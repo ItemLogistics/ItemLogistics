@@ -3,6 +3,8 @@ using InventoryStore.App.Extensions;
 using InventoryStore.App.Logging;
 using InventoryStore.App.Services;
 using InventoryStore.App.Modules;
+using InventoryStore.App.Infrastructure;
+using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
 using InventoryStore.Application.Services;
@@ -1566,10 +1568,18 @@ internal class Program
                 return Results.Ok(client);
             });
 
-            endpoints.MapGet("/api/clients/{id:int}/history", [Authorize] async (int id, ICheckoutService svc) =>
+            endpoints.MapGet("/api/clients/{id:int}/history", [Authorize] async (int id, ICheckoutListService svc) =>
+                Results.Ok(await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id))));
+
+            endpoints.MapGet("/api/clients/{id:int}/history.csv", [Authorize] async (int id, CheckoutState? show, ICheckoutListService svc, IAppTimeZone clock) =>
             {
-                var history = await svc.GetClientHistoryAsync(id);
-                return Results.Ok(history);
+                var state = show ?? CheckoutState.All;
+                if (!Enum.IsDefined(state)) return Results.BadRequest();
+                // The window filters the whole list, so the file has the same order
+                var rows = (await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id)))
+                    .Where(r => state == CheckoutState.All || r.Standing == CheckoutStanding.Of(state));
+                return Results.File(CsvDownload.Bytes(InventoryStore.Application.Services.CheckoutListCsv.Write(rows)),
+                    CsvDownload.ContentType, $"client-{id}-{clock.Today():yyyy-MM-dd}.csv");
             });
 
             // ── Vendors API (Maintenance module) ──────────────────────────

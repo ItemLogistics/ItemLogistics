@@ -24,6 +24,7 @@ public class RecordingCheckoutRepository : ICheckoutRepository
     public Task<IEnumerable<CheckoutRecord>> GetAllByItemAsync(int inventoryItemId) => throw new NotSupportedException();
     public Task<IEnumerable<CheckoutRecord>> GetAllActiveAsync() => throw new NotSupportedException();
     public Task<IEnumerable<CheckoutRecord>> GetAllLostAsync() => throw new NotSupportedException();
+    public Task<IEnumerable<CheckoutRecord>> GetAllAsync() => throw new NotSupportedException();
     public Task<IEnumerable<CheckoutRecord>> GetWrittenOffAsync(DateTime fromUtc, DateTime toUtc) => throw new NotSupportedException();
     public Task<IEnumerable<CheckoutRecord>> GetByClientIdAsync(int clientId) => throw new NotSupportedException();
     public Task DeleteByInventoryItemIdAsync(int inventoryItemId) => throw new NotSupportedException();

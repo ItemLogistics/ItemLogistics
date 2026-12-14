@@ -5,10 +5,16 @@
 
 // Format a UTC instant (ISO-8601 string or Date) into the configured zone.
 // fmt: 'date' (default) | 'datetime' | 'datetime-short' | 'time'.
+var _dateFormats = {}; // creating one is slow, long lists need thousands of dates
 window.fmtUtc = function (utc, fmt) {
     if (!utc) return '';
     var d = (utc instanceof Date) ? utc : new Date(utc);
     if (isNaN(d.getTime())) return '';
+    var format = _dateFormats[fmt] || (_dateFormats[fmt] = dateFormat(fmt));
+    return format.format(d);
+};
+
+function dateFormat(fmt) {
     var opts;
     switch (fmt) {
         case 'datetime':       opts = { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }; break;
@@ -17,12 +23,12 @@ window.fmtUtc = function (utc, fmt) {
         default:               opts = { year: 'numeric', month: 'short', day: 'numeric' }; break; // 'date'
     }
     if (window.APP_TZ) opts.timeZone = window.APP_TZ;
-    try { return new Intl.DateTimeFormat(window.APP_LOCALE, opts).format(d); }
+    try { return new Intl.DateTimeFormat(window.APP_LOCALE, opts); }
     catch (e) { /* invalid configured zone - fall back to the device zone */
         delete opts.timeZone;
-        return new Intl.DateTimeFormat(window.APP_LOCALE, opts).format(d);
+        return new Intl.DateTimeFormat(window.APP_LOCALE, opts);
     }
-};
+}
 
 // Replace the text of every <time class="js-dt" datetime="…Z" data-fmt="…"> under `root` with the
 // value rendered in the configured zone. Safe to call repeatedly (e.g. after inserting rows).

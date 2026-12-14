@@ -111,39 +111,12 @@ public class ReportService : IReportService
             DateTime.UtcNow);
     }
 
-    public async Task<CheckedOutReportDto> GetCheckedOutReportAsync()
-    {
-        var records      = (await _checkoutRepo.GetAllActiveAsync()).ToList();
-        var itemLookup   = (await _inventoryRepo.GetAllAsync()).ToDictionary(i => i.Id);
-        var clientLookup = (await _clientRepo.GetAllAsync()).ToDictionary(c => c.Id, c => c.DisplayName);
-
-        var rows = records.Select(r =>
-        {
-            itemLookup.TryGetValue(r.InventoryItemId, out var item);
-            var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
-            return new CheckedOutItemRow(
-                r.InventoryItemId,
-                item?.Name ?? T("Unknown"),
-                item?.Location,
-                item?.SKU,
-                r.CheckedOutBy,
-                clientName,
-                r.Quantity,
-                r.CheckedOutAt,
-                (int)(DateTime.UtcNow - r.CheckedOutAt).TotalDays);
-        })
-        .OrderByDescending(r => r.DaysOut)
-        .ToList();
-
-        return new CheckedOutReportDto(rows, rows.Sum(r => r.Quantity), DateTime.UtcNow);
-    }
-
     public async Task<LostItemsReportDto> GetLostItemsReportAsync() =>
         await BuildLostReportAsync(await _checkoutRepo.GetAllLostAsync(), r => r.LostAt);
 
     public async Task<LostItemsReportDto> GetWrittenOffReportAsync(DateTime? fromDay = null, DateTime? toDay = null)
     {
-        var (start, end) = DaysUtc(fromDay, toDay);
+        var (start, end) = DayRange.Utc(_clock.Zone, fromDay, toDay);
         return await BuildLostReportAsync(await _checkoutRepo.GetWrittenOffAsync(start, end), r => r.WrittenOffAt);
     }
 
@@ -276,7 +249,7 @@ public class ReportService : IReportService
         IEnumerable<ActivityLog> logs;
         if (fromDay.HasValue || toDay.HasValue)
         {
-            var (start, end) = DaysUtc(fromDay, toDay);
+            var (start, end) = DayRange.Utc(_clock.Zone, fromDay, toDay);
             logs = await _activityRepo.GetByDateRangeAsync(start, end);
         }
         else
@@ -285,22 +258,6 @@ public class ReportService : IReportService
         }
         var lockedAdminId = await GetLockedAdminIdAsync();
         return logs.Where(l => lockedAdminId is null || l.UserId != lockedAdminId).Select(MapLog);
-    }
-
-    // The last day counts in full
-    private (DateTime Start, DateTime End) DaysUtc(DateTime? fromDay, DateTime? toDay) => (
-        fromDay is { } from ? StartOfDayUtc(from) : DateTime.MinValue,
-        toDay is { } to && to.Date < DateTime.MaxValue.Date ? StartOfDayUtc(to.AddDays(1)).AddTicks(-1) : DateTime.MaxValue);
-
-    private DateTime StartOfDayUtc(DateTime day)
-    {
-        var zone  = _clock.Zone;
-        var start = DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified);
-        // Some countries change the clocks at midnight, the day then starts later
-        while (zone.IsInvalidTime(start)) start = start.AddMinutes(15);
-        // Or have midnight twice, the day starts with the first one
-        if (zone.IsAmbiguousTime(start)) return DateTime.SpecifyKind(start - zone.GetAmbiguousTimeOffsets(start).Max(), DateTimeKind.Utc);
-        return TimeZoneInfo.ConvertTimeToUtc(start, zone);
     }
 
     private static ActivityLogDto MapLog(ActivityLog l) => new(

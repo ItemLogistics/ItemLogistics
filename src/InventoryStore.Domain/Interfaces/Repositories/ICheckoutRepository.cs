@@ -10,6 +10,7 @@ public interface ICheckoutRepository
     Task<IEnumerable<CheckoutRecord>> GetActiveByItemAsync(int inventoryItemId);
     Task<IEnumerable<CheckoutRecord>> GetLostByItemAsync(int inventoryItemId);
     Task<IEnumerable<CheckoutRecord>> GetAllByItemAsync(int inventoryItemId);
+    Task<IEnumerable<CheckoutRecord>> GetAllAsync();
     Task<IEnumerable<CheckoutRecord>> GetAllActiveAsync();
     Task<IEnumerable<CheckoutRecord>> GetAllLostAsync();
     Task<IEnumerable<CheckoutRecord>> GetWrittenOffAsync(DateTime fromUtc, DateTime toUtc);

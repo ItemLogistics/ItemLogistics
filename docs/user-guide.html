@@ -464,9 +464,9 @@ sudo systemctl restart inventorystore</code></pre>
       <p>Only a name is required, and a single <code>Name</code> column works in place of first and last name. Dates of birth look like <code>1990-04-02</code> or <code>4/2/1990</code>. A client whose name is already on file is skipped, so importing the same file twice does not create duplicates. Rows that cannot be read are reported by row number and the rest still import.</p>
 
       <h3>Viewing a client's checkout history</h3>
-      <p>Click any client row to open their contact card. Below the contact details (phone, email, address, etc.) you will see a <strong>Checkout History</strong> section listing every item that client has ever borrowed. Each row shows the item name, the date it was checked out, and its current status:</p>
+      <p>Click any client row to open their contact card. Below the contact details (phone, email, address, etc.) you will see a <strong>Checkout History</strong> section listing every item that client has ever borrowed. The buttons above the list show everything or only one status, each with its number. Each row shows the item, the quantity, when it was checked out, and the status with the day it ended. Job number and kit are named below the item. <strong>Export CSV</strong> saves the list as you filtered it.</p>
       <ul>
-        <li><span class="badge-demo badge-green">Active</span> - still checked out</li>
+        <li><span class="badge-demo badge-green">Checked out</span> - still with the client</li>
         <li><span class="badge-demo badge-gray">Returned</span> - checked back in</li>
         <li><span class="badge-demo badge-red">Lost</span> - marked as lost</li>
       </ul>
@@ -852,7 +852,7 @@ sudo systemctl restart inventorystore</code></pre>
     <section id="csv">
       <h2><i class="fa-solid fa-file-csv"></i> CSV Import &amp; Export</h2>
       <h3>Exporting</h3>
-      <p>Go to <strong>Reports</strong> and click <strong>Export CSV</strong> (top right). A dated file is downloaded containing all items with all fields. The Lost Items and Jobs reports download their own list instead. Available to all roles.</p>
+      <p>Go to <strong>Reports</strong> and click <strong>Export inventory (CSV)</strong> (top right). A dated file is downloaded containing all items with all fields. The Checked Out, Lost Items and Jobs reports and the window of a client have the button <strong>Export CSV</strong> instead, which saves their own list. In these lists the columns are separated by semicolons if the app runs in German, as Excel expects it there, otherwise by commas. Staff cannot open Reports, but can export the list in the window of a client.</p>
       <h3>Importing</h3>
       <p>Requires Admin or Manager role. The Import button is not shown to Viewers.</p>
       <ol>
@@ -883,12 +883,12 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="reports">
       <h2><i class="fa-solid fa-chart-bar"></i> Reports</h2>
-      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. In the Lost Items and Jobs reports, <strong>Export CSV</strong> (top right) downloads the whole list, for Written off in the chosen period. The search box on Lost Items does not change the file, the filter on Jobs does. In every other report it downloads all items.</p>
+      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. In the Checked Out, Lost Items and Jobs reports, <strong>Export CSV</strong> (top right) downloads the filtered list. Only the search box on Lost Items does not change the file. In every other report the button is called <strong>Export inventory (CSV)</strong> and downloads all items.</p>
       <p><strong>Print</strong> and <kbd>Ctrl</kbd>+<kbd>P</kbd> both print only the report, with all its rows and columns. If a filter is active, a line under the title names it, for example "7 of 34 items - Location: Container 07". The Activity Log prints its date range, or "Latest 500 entries" if none is set.</p>
       <table>
         <tr><th>Tab</th><th>Shows</th></tr>
         <tr><td><strong>Stock Levels</strong></td><td>All items with quantities, availability, and expiry. Filterable by type and low-stock flag.</td></tr>
-        <tr><td><strong>Checked Out</strong></td><td>All active checkout records - who has what, for how long.</td></tr>
+        <tr><td><strong>Checked Out</strong></td><td>Who has what, for how long. Under <strong>Show</strong> you can switch to what was returned, lost or written off, or to everything. These lists start with the last 30 days. The days apply to the end of a checkout, so in <strong>Everything</strong> an item that is still out is always listed. Also filter by client, and by a part of the item, SKU, location, person or job number.</td></tr>
         <tr><td><strong>Lost Items</strong></td><td>Items marked lost, with the last person who checked them out. <strong>Written off</strong> shows what was written off, by whom and when, for a period you choose. <strong>Export CSV</strong> saves the list as a file. Deleting an item also removes its records here.</td></tr>
         <tr><td><strong>Take Inventory</strong></td><td>Printable checklist for physical stock counts - SKU, location, expected quantity, and a blank field for actual count.</td></tr>
         <tr><td><strong>Incomplete Kits</strong></td><td>Kits that cannot be built right now, with the items that are short. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module is on.</td></tr>
@@ -1245,7 +1245,8 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <tr><th>Action</th><th>Admin</th><th>Manager</th><th>Staff</th><th>Viewer</th></tr>
         <tr><td>View inventory</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>View reports</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
-        <tr><td>Export CSV</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
+        <tr><td>Export CSV from Reports</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
+        <tr><td>Export the checkouts of a client (CSV)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Check out / check in items</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
         <tr><td>Consume stock</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
         <tr><td>Restock items</td><td>✓</td><td>✓</td><td></td><td></td></tr>

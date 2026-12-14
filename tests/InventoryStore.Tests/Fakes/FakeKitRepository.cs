@@ -23,6 +23,7 @@ public class FakeKitRepository : IKitRepository
     public Task RemoveComponentsReferencingItemAsync(int componentItemId) => throw new NotSupportedException();
     public Task<IEnumerable<KitCheckout>> GetActiveByKitAsync(int kitItemId) => throw new NotSupportedException();
     public Task<IEnumerable<KitCheckout>> GetAllActiveAsync() => throw new NotSupportedException();
+    public Task<IReadOnlyDictionary<int, int>> GetKitItemIdsAsync() => throw new NotSupportedException();
     public Task DeleteByKitItemIdAsync(int kitItemId) => throw new NotSupportedException();
     public Task<IEnumerable<KitCheckout>> GetPendingReconciliationsAsync() => throw new NotSupportedException();
 }
