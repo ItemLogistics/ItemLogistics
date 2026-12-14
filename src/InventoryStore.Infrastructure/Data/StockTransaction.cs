@@ -55,6 +55,14 @@ public class StockTransaction : IStockTransaction
         return result;
     }
 
+    // For work that replaces the whole database: no stock change runs in the meantime.
+    internal static async Task PauseAsync(Func<Task> work)
+    {
+        await Gate.WaitAsync();
+        try { await work(); }
+        finally { Gate.Release(); }
+    }
+
     public void AfterCommit(Func<Task> message)
     {
         if (!_running) throw new InvalidOperationException("Messages can only be added while a stock change is running.");

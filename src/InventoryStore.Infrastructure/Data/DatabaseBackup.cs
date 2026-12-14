@@ -1,0 +1,117 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace InventoryStore.Infrastructure.Data;
+
+public class DatabaseBackup
+{
+    private readonly ILoggerFactory _loggers;
+    private readonly string _liveFile;
+
+    public DatabaseBackup(AppDbContext context, ILoggerFactory loggers)
+    {
+        _loggers = loggers;
+        _liveFile = new SqliteConnectionStringBuilder(context.Database.GetConnectionString()).DataSource;
+    }
+
+    // Where the previous data is kept after a restore.
+    public string PreviousFile => _liveFile + ".bak";
+
+    // Writes a complete copy into a new file, while the app keeps running.
+    public async Task CreateAsync(string file)
+    {
+        await using var live = await OpenAsync(_liveFile);
+        // VACUUM INTO leaves no journal files next to the copy.
+        await using var command = live.CreateCommand();
+        command.CommandText = "VACUUM INTO $file";
+        command.Parameters.AddWithValue("$file", file);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    // Replaces all data with the backup. The given file is changed on the way, so pass a copy.
+    // Throws InvalidDataException if it is not an intact backup of this app. The data stays as it is then.
+    public async Task RestoreAsync(string file)
+    {
+        if (!await IsIntactAsync(file))
+            throw new InvalidDataException("Not an intact backup of this app.");
+
+        // An older backup lacks newer tables and columns. Adding them first means a failure cannot hurt the live data.
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ConnectionString(file)).Options;
+        await using (var context = new AppDbContext(options))
+            await new DatabaseInitializer(context, _loggers.CreateLogger<DatabaseInitializer>()).InitializeAsync();
+
+        await StockTransaction.PauseAsync(() => ReplaceAsync(file));
+    }
+
+    private async Task ReplaceAsync(string file)
+    {
+        await using var live = await OpenAsync(_liveFile);
+        await KeepPreviousAsync(live);
+
+        await using var backup = await OpenAsync(file);
+
+        // SQLite cannot change the page size of the live database while it is in use.
+        var pageSize = await QueryAsync(live, "PRAGMA page_size");
+        if (!Equals(await QueryAsync(backup, "PRAGMA page_size"), pageSize))
+            await QueryAsync(backup, $"PRAGMA journal_mode = DELETE; PRAGMA page_size = {pageSize}; VACUUM");
+
+        // The file must not be replaced: connections that are still open would write their old pages into the new one.
+        // This copies the content in one transaction, waits for a running one and leaves everything as it was on an error.
+        await QueryAsync(live, "PRAGMA busy_timeout = 30000");
+        backup.BackupDatabase(live);
+    }
+
+    private async Task KeepPreviousAsync(SqliteConnection live)
+    {
+        var copy = PreviousFile + ".new";
+        try
+        {
+            // Copies the pages without reading what is in them. The live database may be the damaged one.
+            await using (var connection = await OpenAsync(copy))
+                live.BackupDatabase(connection);
+            File.Move(copy, PreviousFile, overwrite: true);
+        }
+        catch
+        {
+            // On a full disk, half a copy would leave no space for the app.
+            foreach (var rest in new[] { copy, copy + "-journal", copy + "-wal", copy + "-shm" })
+                File.Delete(rest);
+            throw;
+        }
+    }
+
+    private static async Task<bool> IsIntactAsync(string file)
+    {
+        try
+        {
+            await using var connection = await OpenAsync(file);
+            // Without a user the setup page would open, and anybody could create the first admin.
+            return await QueryAsync(connection, "PRAGMA integrity_check") is "ok"
+                && await QueryAsync(connection, "SELECT COUNT(*) FROM InventoryItems") is long
+                && await QueryAsync(connection, "SELECT COUNT(*) FROM Users") is > 0L;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    // Without pooling, so that no connection keeps a temporary file open.
+    private static string ConnectionString(string file) =>
+        new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString();
+
+    private static async Task<SqliteConnection> OpenAsync(string file)
+    {
+        var connection = new SqliteConnection(ConnectionString(file));
+        await connection.OpenAsync();
+        return connection;
+    }
+
+    private static async Task<object?> QueryAsync(SqliteConnection connection, string sql)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return await command.ExecuteScalarAsync();
+    }
+}

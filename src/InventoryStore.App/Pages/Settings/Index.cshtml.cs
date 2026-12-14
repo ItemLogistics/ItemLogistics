@@ -1,22 +1,24 @@
 using InventoryStore.App.Extensions;
+using InventoryStore.App.Infrastructure;
 using InventoryStore.App.Services;
 using InventoryStore.App.Utilities;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Enums;
+using InventoryStore.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Data.Sqlite;
 using System.Security.Claims;
 
 namespace InventoryStore.App.Pages.Settings;
 
 // Staff are scoped to the Terminal and have no settings access.
 [Authorize(Roles = "Admin,Manager,Viewer")]
+[BackupUploadLimit]
 public class IndexModel : PageModel
 {
     private readonly IUserAuthService _authService;
@@ -31,6 +33,7 @@ public class IndexModel : PageModel
     private readonly InventoryStore.App.Email.EmailSender _emailSender;
     private readonly InventoryStore.Application.Interfaces.Services.IHostingMode _hostingMode;
     private readonly InventoryStore.Domain.Interfaces.Repositories.IUserRepository _userRepository;
+    private readonly DatabaseBackup _backup;
     private readonly ILogger<IndexModel> _logger;
 
     public string Tab { get; private set; } = "account";
@@ -130,6 +133,7 @@ public class IndexModel : PageModel
         InventoryStore.App.Email.EmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
         InventoryStore.Domain.Interfaces.Repositories.IUserRepository userRepository,
+        DatabaseBackup backup,
         ILogger<IndexModel> logger)
     {
         _authService          = authService;
@@ -144,6 +148,7 @@ public class IndexModel : PageModel
         _emailSender          = emailSender;
         _hostingMode          = hostingMode;
         _userRepository       = userRepository;
+        _backup               = backup;
         _logger               = logger;
     }
 
@@ -678,24 +683,12 @@ public class IndexModel : PageModel
     {
         if (!User.IsInRole("Admin")) return Forbid();
 
-        var dbPath = GetDbPath();
-        if (!System.IO.File.Exists(dbPath))
-            return RedirectWithMessage("database", error: T("Database file not found."));
-
-        // Use a path with no SQL-special characters so we can safely embed it in VACUUM INTO.
         var tempPath = Path.Combine(Path.GetTempPath(), $"invt_{Guid.NewGuid():N}.db");
         try
         {
             try
             {
-                // VACUUM INTO creates a clean, WAL-free snapshot in one operation.
-                // Unlike BackupDatabase(), it does not leave journal files behind,
-                // so the temp file is fully released when this connection disposes.
-                using var conn = new SqliteConnection($"Data Source={dbPath}");
-                await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = $"VACUUM INTO '{tempPath.Replace("'", "''")}'";
-                await cmd.ExecuteNonQueryAsync();
+                await _backup.CreateAsync(tempPath);
             }
             catch (Exception ex)
             {
@@ -720,38 +713,18 @@ public class IndexModel : PageModel
         if (backupFile is null || backupFile.Length == 0)
             return RedirectWithMessage("database", error: T("No file selected."));
 
-        // Validate SQLite magic bytes
-        var header = new byte[16];
-        await using (var peek = backupFile.OpenReadStream())
-            _ = await peek.ReadAsync(header.AsMemory(0, 16));
-
-        if (System.Text.Encoding.ASCII.GetString(header, 0, 15) != "SQLite format 3")
-            return RedirectWithMessage("database", error: T("Invalid file — please upload a valid SQLite database backup (.db)."));
-
-        var dbPath  = GetDbPath();
-        var bakPath = dbPath + ".bak";
-        var tmpPath = Path.Combine(Path.GetTempPath(), $"restore_{Guid.NewGuid():N}.db");
-
+        var tempPath = Path.Combine(Path.GetTempPath(), $"restore_{Guid.NewGuid():N}.db");
         try
         {
-            await using (var src  = backupFile.OpenReadStream())
-            await using (var dest = System.IO.File.OpenWrite(tmpPath))
-                await src.CopyToAsync(dest);
-
-            // Release all pooled SQLite connections so the file can be replaced
-            SqliteConnection.ClearAllPools();
-
-            if (System.IO.File.Exists(dbPath))
-                System.IO.File.Copy(dbPath, bakPath, overwrite: true);
-
-            System.IO.File.Copy(tmpPath, dbPath, overwrite: true);
-
-            // Remove stale WAL/SHM files from the old database
-            foreach (var ext in new[] { "-wal", "-shm" })
-            {
-                var f = dbPath + ext;
-                if (System.IO.File.Exists(f)) System.IO.File.Delete(f);
-            }
+            await using (var upload = System.IO.File.Create(tempPath))
+                await backupFile.CopyToAsync(upload);
+            await _backup.RestoreAsync(tempPath);
+            // Kept in memory, so it would stay the one from before.
+            _appTimeZone.Set(await _settingsService.GetAsync(AppTimeZone.SettingKey));
+        }
+        catch (InvalidDataException)
+        {
+            return RedirectWithMessage("database", error: T("This file is not an intact backup of Inventory Store. Nothing was changed."));
         }
         catch (Exception ex)
         {
@@ -760,13 +733,11 @@ public class IndexModel : PageModel
         }
         finally
         {
-            if (System.IO.File.Exists(tmpPath)) System.IO.File.Delete(tmpPath);
+            try { System.IO.File.Delete(tempPath); } catch { /* temp file, best-effort */ }
         }
 
         return RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."));
     }
-
-    private static string GetDbPath() => Path.Combine(AppPaths.DataDir, "inventory.db");
 
     public async Task<IActionResult> OnPostToggleModuleAsync(string key, bool enabled)
     {
