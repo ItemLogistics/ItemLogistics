@@ -80,7 +80,7 @@ else
                                 @row.ItemName
                                 @if (Model.WrittenOff && !string.IsNullOrWhiteSpace(row.Notes))
                                 {
-                                    <div class="text-muted small fw-normal text-break">@row.Notes</div>
+                                    <div class="text-muted small fw-normal text-break" style="min-width:10rem">@row.Notes</div>
                                 }
                             </td>
                             <td class="text-muted small">@(row.ItemLocation ?? "-")</td>

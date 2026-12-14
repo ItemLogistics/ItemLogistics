@@ -118,7 +118,8 @@ public sealed class ChatTools(AppDbContext db)
         var kitQuery =
             from k in db.KitCheckouts
             join i in db.InventoryItems on k.KitItemId equals i.Id
-            where k.IsLost
+            // Every piece found or written off: the kit is not lost any more
+            where k.IsLost && (!k.ComponentCheckouts.Any() || k.ComponentCheckouts.Any(c => c.IsLost))
             select new { ItemId = k.KitItemId, ItemName = i.Name, k.CheckedOutBy, k.Quantity, k.CheckedOutAt, k.Notes };
 
         if (!string.IsNullOrWhiteSpace(itemNameContains))
