@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using InventoryStore.Application.Services;
 
 namespace InventoryStore.Tray;
 
@@ -64,10 +66,14 @@ public class TrayApplicationContext : ApplicationContext
     {
         try
         {
-            var doc = await _http.GetFromJsonAsync<JsonDocument>($"{BaseUrl}/api/local/status");
-            if (doc is null) throw new Exception();
-
-            var root       = doc.RootElement;
+            using var resp = await SendAsync(HttpMethod.Get, "status");
+            if (resp.StatusCode == HttpStatusCode.Forbidden)
+            {
+                SetServiceRefused();
+                return;
+            }
+            resp.EnsureSuccessStatusCode();
+            var root       = await resp.Content.ReadFromJsonAsync<JsonElement>();
             var tunnelState = root.TryGetProperty("tunnelState", out var ts) ? ts.GetString() : null;
             var tunnelUrl   = root.TryGetProperty("tunnelUrl",   out var tu) ? tu.GetString() : null;
             var networkUrl  = root.TryGetProperty("networkUrl",  out var nu) ? nu.GetString() : null;
@@ -78,6 +84,14 @@ public class TrayApplicationContext : ApplicationContext
         {
             SetServiceDown();
         }
+    }
+
+    private Task<HttpResponseMessage> SendAsync(HttpMethod method, string action, HttpContent? content = null)
+    {
+        // Read every time: the service creates the file, and may do so after this program has started
+        var request = new HttpRequestMessage(method, $"{BaseUrl}/api/local/{action}") { Content = content };
+        request.Headers.Add(LocalApiSecret.HeaderName, LocalApiSecret.Read(DataFolder.Path));
+        return _http.SendAsync(request);
     }
 
     private void SetServiceUp(string? networkUrl, string? tunnelState, string? tunnelUrl)
@@ -114,6 +128,19 @@ public class TrayApplicationContext : ApplicationContext
 
         _resetItem.Enabled = true;
         _openItem.Enabled  = true;
+    }
+
+    // The service runs, but does not accept the key from the data folder: only the browser can be used
+    private void SetServiceRefused()
+    {
+        _serviceUp = true;
+        _tray.Icon          = BuildIcon(running: true);
+        _tray.Text          = T("Inventory Store - running");
+        _networkItem.Text   = T("Local: {0}", BaseUrl);
+        _tunnelItem.Text    = T("No access, please restart the service");
+        _tunnelItem.Enabled = false;
+        _resetItem.Enabled  = false;
+        _openItem.Enabled   = true;
     }
 
     private void SetServiceDown()
@@ -156,7 +183,7 @@ public class TrayApplicationContext : ApplicationContext
         {
             var payload = JsonSerializer.Serialize(new { newPassword = form.NewPassword });
             var content = new StringContent(payload, Encoding.UTF8, "application/json");
-            var resp    = await _http.PostAsync($"{BaseUrl}/api/local/reset-admin", content);
+            using var resp = await SendAsync(HttpMethod.Post, "reset-admin", content);
 
             if (resp.IsSuccessStatusCode)
             {

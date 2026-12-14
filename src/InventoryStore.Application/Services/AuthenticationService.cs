@@ -56,6 +56,10 @@ public class AuthenticationService : IUserAuthService
     public async Task<User> SetupAdminAsync(string username, string? email, string password,
         string? firstName = null, string? lastName = null)
     {
+        // Reachable without a login, so it may only ever create the first account
+        if (!await IsSetupRequiredAsync())
+            throw new InvalidOperationException("Setup has already been completed.");
+
         var admin = new User
         {
             Username = username.Trim(),
