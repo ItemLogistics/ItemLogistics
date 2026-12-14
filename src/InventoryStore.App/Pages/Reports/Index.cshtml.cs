@@ -2,6 +2,7 @@ using InventoryStore.App.Infrastructure;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
+using InventoryStore.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -21,6 +22,7 @@ public class IndexModel : PageModel
     private readonly IJobReportService _jobReport;
     private readonly ICheckoutListService _checkoutList;
     private readonly IClientService _clients;
+    private readonly ILocationService _locations;
 
     public string Tab { get; private set; } = "stock";
     public bool CostEnabled { get; private set; }
@@ -42,7 +44,8 @@ public class IndexModel : PageModel
     public TakeInventoryReportDto? TakeInventory  { get; private set; }
     public IncompleteKitsReportDto? IncompleteKits { get; private set; }
     public IEnumerable<ActivityLogDto> ActivityLogs { get; private set; } = [];
-    public IEnumerable<InventoryItemDto> BarcodeItems { get; private set; } = [];
+    public bool LocationLabels { get; private set; }
+    public IReadOnlyList<BarcodeLabel> Labels { get; private set; } = [];
     public int ItemsWithoutSku { get; private set; }
 
     public DateTime? ActivityFrom { get; private set; }
@@ -56,7 +59,7 @@ public class IndexModel : PageModel
     public IndexModel(IReportService reportService, IInventoryService inventoryService,
         InventoryStore.App.Modules.IModuleRegistry modules, ISettingsService settings,
         IKitService kitService, IAppTimeZone clock, IJobReportService jobReport,
-        ICheckoutListService checkoutList, IClientService clients)
+        ICheckoutListService checkoutList, IClientService clients, ILocationService locations)
     {
         _reportService    = reportService;
         _inventoryService = inventoryService;
@@ -67,6 +70,7 @@ public class IndexModel : PageModel
         _jobReport        = jobReport;
         _checkoutList     = checkoutList;
         _clients          = clients;
+        _locations        = locations;
     }
 
     public async Task<IActionResult> OnGetExportCsvAsync()
@@ -92,7 +96,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnGetExportCheckoutsCsvAsync()
     {
-        var csv = InventoryStore.Application.Services.CheckoutListCsv.Write(await LoadCheckoutsAsync());
+        var csv = CheckoutListCsv.Write(await LoadCheckoutsAsync());
         return File(CsvDownload.Bytes(csv), CsvDownload.ContentType, $"checkouts-{_clock.Today():yyyy-MM-dd}.csv");
     }
 
@@ -106,6 +110,21 @@ public class IndexModel : PageModel
             : new CheckoutFilter(show, client, QueryText("q"),
                 Request.Query.ContainsKey("from") ? QueryDay("from") : _clock.Today().AddDays(-30).ToDateTime(TimeOnly.MinValue), QueryDay("to"));
         return _checkoutList.GetAsync(CheckoutFilter);
+    }
+
+    private async Task LoadLabelsAsync()
+    {
+        LocationLabels = Request.Query["show"] == "locations";
+        if (LocationLabels)
+        {
+            var pick = Request.Query["pick"].ToString();
+            Labels = (await _locations.GetAllAsync())
+                .Select(l => new BarcodeLabel(l.Name, LocationLabel.Of(l.Id), null, l.Id.ToString() == pick)).ToList();
+            return;
+        }
+        var items = (await _reportService.GetStockReportAsync()).AllItems.ToList();
+        Labels = items.Where(i => !string.IsNullOrWhiteSpace(i.SKU)).Select(i => new BarcodeLabel(i.Name, i.SKU!, i.Location)).ToList();
+        ItemsWithoutSku = items.Count - Labels.Count;
     }
 
     private string? QueryText(string name) => Request.Query[name].ToString().Trim() is { Length: > 0 } text ? text : null;
@@ -180,9 +199,7 @@ public class IndexModel : PageModel
                                         .OrderBy(i => i.ExpiryDate).ToList();
                 break;
             case "barcodes":
-                StockReport = await _reportService.GetStockReportAsync();
-                BarcodeItems = StockReport.AllItems.Where(i => !string.IsNullOrWhiteSpace(i.SKU)).ToList();
-                ItemsWithoutSku = StockReport.AllItems.Count() - BarcodeItems.Count();
+                await LoadLabelsAsync();
                 break;
             case "activity":
                 ActivityFrom = QueryDay("from");
@@ -195,3 +212,6 @@ public class IndexModel : PageModel
         }
     }
 }
+
+/// <summary>One card of the Barcode Sheet: an item or a location.</summary>
+public record BarcodeLabel(string Name, string Code, string? Place, bool Ticked = false);

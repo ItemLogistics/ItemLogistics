@@ -9,6 +9,7 @@ public class AppDbContext : DbContext
 
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Location> Locations => Set<Location>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
@@ -39,6 +40,13 @@ public class AppDbContext : DbContext
             e.Property(c => c.Name).IsRequired().HasMaxLength(100);
             e.Property(c => c.Color).HasMaxLength(20);
             e.HasIndex(c => c.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<Location>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Name).IsRequired().HasMaxLength(200);
+            e.HasIndex(l => l.Name).IsUnique();
         });
 
         modelBuilder.Entity<Tag>(e =>

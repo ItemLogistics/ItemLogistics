@@ -190,6 +190,16 @@
             </div>
         </div>
 
+        <!-- A scanned location label: filled by location-card.js -->
+        <div id="term-location" class="card term-card shadow-sm d-none">
+            <div class="card-body">
+                <div id="term-location-box"></div>
+                <button class="btn btn-outline-secondary term-btn w-100 mt-3" onclick="termReset()">
+                    <i class="bi bi-arrow-left me-1"></i> @T("Next item")
+                </button>
+            </div>
+        </div>
+
         <!-- Not found -->
         <div id="term-notfound" class="card term-card shadow-sm d-none">
             <div class="card-body text-center py-4">
@@ -226,6 +236,7 @@
     <script>window.APP_TZ = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AppTimeZone.Id));</script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/tag-input.js" asp-append-version="true"></script>
+    <script src="~/js/location-card.js" asp-append-version="true"></script>
     <script src="~/js/terminal.js" asp-append-version="true"></script>
     <script src="~/js/pwa.js" asp-append-version="true"></script>
 </body>

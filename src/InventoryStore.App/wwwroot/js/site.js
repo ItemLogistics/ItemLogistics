@@ -101,11 +101,23 @@ window.findItemsByName = function (text) {
     });
 };
 
+// The label of a location gives the location, which has `contents`.
 window.findItems = function (code) {
-    return apiGet('/api/inventory/status?sku=' + encodeURIComponent(code)).then(function (item) {
-        return item && item.id ? item : findItemsByName(code);
+    return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
+        if (found.items.length + (found.location ? 1 : 0) > 1) return (found.location ? [found.location] : []).concat(found.items);
+        if (found.location) return found.location;
+        if (found.items.length) return itemStatus(found.items[0].id);
+        if (found.locationGone) throw t('This location no longer exists.');
+        return findItemsByName(code);
     });
 };
+
+window.findLocation = function (code) {
+    return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) { return found.location; });
+};
+
+// The same pattern as LocationLabel on the server
+window.isLocationLabel = function (code) { return /^LOC\d{5,}$/i.test((code || '').trim()); };
 
 // A barcode scanner types like a keyboard. While no field has the cursor, its keys go into this one and replace the
 // code before. The field is not focused in advance, because that opens the on-screen keyboard on phones and tablets.

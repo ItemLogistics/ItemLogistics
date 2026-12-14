@@ -6,6 +6,7 @@ let _detailModal = null;
 let _editModal = null;
 let _editItemId = null;
 let _editOpeningQuantity = null;
+let _editOpeningLocation = '';
 let _editTagInput = null;
 let _canWrite = false;
 let _currentItemData = null;
@@ -879,6 +880,7 @@ function populateEditForm(data) {
     document.getElementById('edit-name').value          = item.name || '';
     document.getElementById('edit-quantity').value      = item.quantity;
     _editOpeningQuantity = item.quantity;
+    _editOpeningLocation = item.location || '';
     document.getElementById('edit-min-quantity').value  = item.minimumQuantity;
     document.getElementById('edit-sku').value           = item.sku || '';
     document.getElementById('edit-location').value      = item.location || '';
@@ -1123,6 +1125,7 @@ async function saveEditItem() {
                 name,
                 quantity:          document.getElementById('edit-quantity').value,
                 openingQuantity:   _editOpeningQuantity,
+                openingLocation:   _editOpeningLocation,
                 minimumQuantity:   document.getElementById('edit-min-quantity').value,
                 sku:               document.getElementById('edit-sku').value.trim(),
                 location:          document.getElementById('edit-location').value.trim(),

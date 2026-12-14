@@ -16,6 +16,8 @@ public interface IInventoryRepository
     Task<int> TotalQuantityAsync();
     Task<IEnumerable<(string Location, int Count)>> GetAllLocationsAsync();
     Task BulkUpdateLocationAsync(string from, string? to);
+    // Upper and lower case do not matter. Several items can have the same SKU.
+    Task<IReadOnlyList<InventoryItem>> GetBySkuAsync(string sku);
     Task ConvertTypeAsync(int id, int newTypeValue);
     Task SetTagsAsync(int itemId, IEnumerable<int> tagIds);
 }

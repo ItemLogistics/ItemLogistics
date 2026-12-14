@@ -251,7 +251,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const count = ticked().length;
         grid.classList.toggle('has-ticked', count > 0);
         $('label-ticked').classList.toggle('d-none', count === 0);
-        $('label-ticked-text').textContent = tn(count, '{0} item selected', '{0} items selected');
+        $('label-ticked-text').textContent = t('{0} selected', count);
         showMissing();
     }
 
@@ -298,6 +298,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     window.addEventListener('afterprint', () => printArea.replaceChildren());
 
+    cards.filter(card => card.dataset.pick).forEach(card => tick(card, true));
     showTicked();
     draw();
 });

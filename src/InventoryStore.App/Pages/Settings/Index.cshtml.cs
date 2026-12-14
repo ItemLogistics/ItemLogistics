@@ -29,6 +29,7 @@ public class IndexModel : PageModel
     private readonly ICategoryService _categoryService;
     private readonly ITagService _tagService;
     private readonly IInventoryService _inventoryService;
+    private readonly ILocationService _locations;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
     private readonly InventoryStore.App.Email.EmailSender _emailSender;
@@ -135,7 +136,7 @@ public class IndexModel : PageModel
 
     public IndexModel(IUserAuthService authService, ISettingsService settingsService, AppTimeZone appTimeZone,
         TunnelService tunnel,
-        ICategoryService categoryService, ITagService tagService, IInventoryService inventoryService,
+        ICategoryService categoryService, ITagService tagService, IInventoryService inventoryService, ILocationService locations,
         IHttpContextAccessor httpContextAccessor, InventoryStore.App.Modules.IModuleRegistry modules,
         InventoryStore.App.Email.EmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
@@ -150,6 +151,7 @@ public class IndexModel : PageModel
         _categoryService      = categoryService;
         _tagService           = tagService;
         _inventoryService     = inventoryService;
+        _locations            = locations;
         _httpContextAccessor  = httpContextAccessor;
         _modules              = modules;
         _emailSender          = emailSender;
@@ -202,7 +204,7 @@ public class IndexModel : PageModel
             Tags = await _tagService.GetAllAsync();
 
         if (tab == "locations")
-            Locations = await _inventoryService.GetAllLocationsAsync();
+            Locations = await _locations.GetAllAsync();
 
         if (tab == "network")
         {
@@ -513,28 +515,24 @@ public class IndexModel : PageModel
         catch (Exception ex) { return RedirectWithMessage("users", error: ex.Message); }
     }
 
-    public async Task<IActionResult> OnPostRenameLocationAsync(string from, string to)
-    {
-        if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) return Forbid();
-        if (string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to))
-            return RedirectWithMessage("locations", error: T("Both current and new location names are required."));
-        try
-        {
-            var (uid, uname) = User.GetIdentity();
-            await _inventoryService.RenameLocationAsync(from, to, uid, uname);
-            return RedirectWithMessage("locations", success: T("Location '{0}' renamed to '{1}'.", from, to));
-        }
-        catch (Exception ex) { return RedirectWithMessage("locations", error: ex.Message); }
-    }
+    public Task<IActionResult> OnPostCreateLocationAsync(string? name) =>
+        ChangeLocationAsync((uid, uname) => _locations.CreateAsync(name ?? "", uid, uname), T("Location '{0}' created.", name?.Trim()));
 
-    public async Task<IActionResult> OnPostClearLocationAsync(string location)
+    public Task<IActionResult> OnPostRenameLocationAsync(int id, string? name, int? mergeInto) =>
+        ChangeLocationAsync((uid, uname) => _locations.RenameAsync(id, name ?? "", mergeInto, uid, uname),
+            mergeInto is null ? T("Location renamed to '{0}'.", name?.Trim()) : T("Locations merged."));
+
+    public Task<IActionResult> OnPostDeleteLocationAsync(int id, int items) =>
+        ChangeLocationAsync((uid, uname) => _locations.DeleteAsync(id, items, uid, uname), T("Location deleted."));
+
+    private async Task<IActionResult> ChangeLocationAsync(Func<int, string, Task> change, string done)
     {
         if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) return Forbid();
         try
         {
             var (uid, uname) = User.GetIdentity();
-            await _inventoryService.ClearLocationAsync(location, uid, uname);
-            return RedirectWithMessage("locations", success: T("Location '{0}' removed from all items.", location));
+            await change(uid, uname);
+            return RedirectWithMessage("locations", success: done);
         }
         catch (Exception ex) { return RedirectWithMessage("locations", error: ex.Message); }
     }
@@ -605,7 +603,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnGetLocationsJsonAsync()
     {
-        var locations = await _inventoryService.GetAllLocationsAsync();
+        var locations = await _locations.GetAllAsync();
         return new JsonResult(locations.Select(l => l.Name));
     }
 

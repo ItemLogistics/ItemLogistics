@@ -19,13 +19,23 @@ public class LocationRequiredTests
     private readonly SilentActivityLogRepository _activity = new();
     private readonly Category _tools = new() { Id = ToolsId, Name = "Tools", LocationRequired = true };
     private readonly Category _parts = new() { Id = PartsId, Name = "Parts" };
+    private readonly FakeLocationRepository _places = new();
+    private readonly LocationService _locations;
     private readonly InventoryService _service;
 
     public LocationRequiredTests()
     {
         _categories.Categories.AddRange([_tools, _parts]);
+        _locations = new LocationService(_places, _inventory, _activity, new FakeStockTransaction());
         // The tag and checkout repositories are only used for tags and deletes, which these tests never do.
-        _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(), new SilentWebhookService(), new FakeStockTransaction());
+        _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(),
+            _locations, _places, new SilentWebhookService(), new FakeStockTransaction());
+    }
+
+    private async Task DeleteLocation(string name)
+    {
+        await _locations.FindOrCreateAsync(name);
+        await _locations.DeleteAsync((await _places.GetByNameAsync(name))!.Id, _inventory.Items.Count(i => i.Location == name), 1, "alex");
     }
 
     private T Existing<T>(T item, string? location = null, Category? category = null, bool locationRequired = false) where T : InventoryItem
@@ -82,7 +92,7 @@ public class LocationRequiredTests
         var kit = Existing(new KitItem(), "Shelf A", _tools);
 
         await Update(kit, "Shelf A", ToolsId);
-        await _service.ClearLocationAsync("Shelf A", 1, "alex");
+        await DeleteLocation("Shelf A");
 
         Assert.Null(kit.Location);
         Assert.Equal(0, await _service.CountItemsWithoutLocationAsync(ToolsId));
@@ -173,7 +183,7 @@ public class LocationRequiredTests
     }
 
     [Fact]
-    public async Task ClearingALocation_IsRefusedAndNamesTheItemsThatNeedIt()
+    public async Task DeletingALocation_IsRefusedAndNamesTheItemsThatNeedIt()
     {
         Existing(new ReusableItem { Name = "Drill" }, "Shelf A", _tools);
         Existing(new ConsumableItem { Name = "Screws" }, "Shelf A", locationRequired: true);
@@ -181,28 +191,28 @@ public class LocationRequiredTests
         Existing(new ReusableItem { Name = "Saw" }, "Shelf B", _tools);
 
         await AssertRefused("Location 'Shelf A' was not removed. These items need one: 'Drill', 'Screws'.",
-            () => _service.ClearLocationAsync("Shelf A", 1, "alex"));
+            () => DeleteLocation("Shelf A"));
 
         Assert.Equal("Shelf A", free.Location);
         Assert.Empty(_activity.Logs);
     }
 
     [Fact]
-    public async Task ClearingALocation_NamesFiveItemsAndCountsTheRest()
+    public async Task DeletingALocation_NamesFiveItemsAndCountsTheRest()
     {
         for (var i = 0; i < 7; i++) Existing(new ReusableItem(), "Shelf A", _tools);
 
         await AssertRefused(
             "Location 'Shelf A' was not removed. These items need one: 'Item 1', 'Item 2', 'Item 3', 'Item 4', 'Item 5' and 2 more.",
-            () => _service.ClearLocationAsync("Shelf A", 1, "alex"));
+            () => DeleteLocation("Shelf A"));
     }
 
     [Fact]
-    public async Task ClearingALocation_Works_WhenNoItemNeedsIt()
+    public async Task DeletingALocation_Works_WhenNoItemNeedsIt()
     {
         var item = Existing(new ReusableItem(), "Shelf A", _parts);
 
-        await _service.ClearLocationAsync("Shelf A", 1, "alex");
+        await DeleteLocation("Shelf A");
 
         Assert.Null(item.Location);
     }

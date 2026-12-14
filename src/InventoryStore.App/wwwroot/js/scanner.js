@@ -12,19 +12,14 @@
     var scanCtl           = null;
     var scanning          = false;
     var currentItem       = null;
+    var lastItem          = null; // stays after its card is gone, so that a location scanned next can take it
+    var listedLocation    = null; // the one in the list of matches
     window.currentScannedSku = null;
     var pendingAddQuery   = '';
     var _scannerDidAction = false;
     var lookupNo          = 0;    // the answer to an earlier lookup is ignored
     var skuInput          = document.getElementById('modal-manual-sku');
     var modalEl           = document.getElementById('scannerModal');
-
-    // Show manage-only elements if the user has write access
-    if (window.canManage) {
-        document.querySelectorAll('.scanner-manage-only').forEach(function (el) {
-            el.classList.remove('d-none');
-        });
-    }
 
     if (!window.isSecureContext) {
         document.getElementById('scanner-idle-label').textContent = t('Tap to take a photo of the barcode');
@@ -33,6 +28,7 @@
 
     window.openScannerModal = function (sku) {
         resetScanner();
+        lastItem = null;
         _scannerDidAction = false;
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
@@ -135,12 +131,13 @@
     // Empties the item card, so nothing of the item before stays visible.
     function clearCard(title) {
         currentItem = null;
+        listedLocation = null;
         document.getElementById('item-name').textContent = title;
         document.getElementById('item-meta').textContent = '';
         document.getElementById('item-stats').innerHTML = '';
         ['item-stock-badge', 'item-edit-link', 'item-image-container', 'scan-warning', 'scan-maintenance-warning',
          'reusable-actions', 'consumable-actions', 'not-found', 'search-results-picker', 'quick-add-form',
-         'checkout-client-dd', 'checkout-client-err'].forEach(function (id) {
+         'checkout-client-dd', 'checkout-client-err', 'scan-location'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) el.classList.add('d-none');
         });
@@ -164,23 +161,27 @@
         var val = skuInput.value.trim();
         if (!val) return;
         var byName = document.getElementById('modal-search-name') && document.getElementById('modal-search-name').checked;
-        if (byName) { searchByName(val); } else { lookupBarcode(val); }
+        if (byName && !isLocationLabel(val)) { searchByName(val); } else { lookupBarcode(val); }
     };
 
     // Shows what `find` returns: one item, a list to choose from, or "not found".
     function lookUp(title, query, find) {
         var no = ++lookupNo;
+        if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
         clearCard(title);
         scannerIdle.classList.add('d-none');
         scannerResult.classList.remove('d-none');
         document.getElementById('scanner-action-alert').classList.add('d-none');
         find().then(function (found) {
             if (no !== lookupNo) return;
-            if (Array.isArray(found) && found.length) showPickDialog(found, query);
-            else if (found && found.id) loadItemStatus(found);
+            if (found && found.contents) { showLocation(found); return; }
+            if (found && found.id) { loadItemStatus(found); return; }
+            if (found && found.length) showPickDialog(found, query);
             else showNotFound(query);
+            if (!listedLocation) lastItem = null;
         }).catch(function (msg) {
             if (no !== lookupNo) return;
+            lastItem = null;
             clearCard('');
             showActionAlert(msg);
         });
@@ -228,7 +229,7 @@
             ['action-notes', 'consume-notes', 'checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
         }
         clearCard(item.name);
-        currentItem = item;
+        currentItem = lastItem = item;
         currentScannedSku = item.sku || null;
         document.getElementById('item-meta').textContent =
             (item.location || '') + (item.sku ? ' · ' + item.sku : '');
@@ -262,6 +263,11 @@
             stats.innerHTML = statsHtml;
             updateScanStockBadge(item);
             renderReusableActions(item);
+        } else if (item.itemType === 2) {
+            // A kit has no stock of its own, and it is handed out on the Terminal or in the inventory list
+            stats.className = 'd-flex flex-wrap gap-2';
+            stats.innerHTML = '<div class="stat-cell text-center"><div class="stat-cell-value">' + item.availableQuantity + '</div><div class="stat-cell-label">' + t('Available') + '</div></div>';
+            updateScanStockBadge(item);
         } else {
             // Mimic the consumable detail view: stat cells + a single − / + stepper.
             var healthCls = item.quantity <= 0 ? 'text-danger' : (item.isLowStock ? 'text-warning' : '');
@@ -277,7 +283,7 @@
     function updateScanStockBadge(item) {
         var badge = document.getElementById('item-stock-badge');
         if (!badge) return;
-        var avail = item.itemType === 1 ? item.availableQuantity : item.quantity;
+        var avail = item.itemType === 0 ? item.quantity : item.availableQuantity;
         if (avail <= 0) {
             badge.className = 'badge bg-danger';
             badge.textContent = t('Out of Stock');
@@ -296,12 +302,40 @@
         document.getElementById('not-found').classList.remove('d-none');
     }
 
+    function showLocation(location) {
+        clearCard('');
+        var box = document.getElementById('scan-location');
+        box.classList.remove('d-none');
+        var item = lastItem, no = lookupNo;
+        showLocationCard(box, location, item,
+            { title: 'fw-bold fs-5', move: 'btn btn-primary w-100', row: 'btn btn-sm btn-outline-secondary text-start' },
+            {
+                open: lookupById,
+                moved: function () {
+                    _scannerDidAction = true;
+                    showActionAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
+                    if (lastItem === item) lastItem = null;
+                    if (no !== lookupNo) return;    // the next item was scanned meanwhile
+                    findLocation(location.code)
+                        .then(function (now) { if (no === lookupNo && now) showLocation(now); })
+                        .catch(function () {});
+                },
+                failed: function (message) { showActionAlert(message || t('Action failed.')); }
+            });
+    }
+    window.pickListedLocation = function () { if (listedLocation) showLocation(listedLocation); };
+
     function showPickDialog(results, query) {
         pendingAddQuery = query || '';
         clearCard(t('Select an item'));
+        listedLocation = results.find(function (r) { return r.contents; }) || null;
+        // The label of a location must not become the SKU of a new item
+        document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query));
         var picker = document.getElementById('search-results-picker');
         picker.classList.remove('d-none');
         document.getElementById('search-results-list').innerHTML = results.map(function (r) {
+            if (r.contents) return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="pickListedLocation()">' +
+                '<i class="bi bi-geo-alt me-1"></i><span class="fw-semibold">' + escHtml(r.name) + '</span></button>';
             var avail = r.availableQuantity > 0
                 ? '<span class="badge bg-success ms-1">' + t('{0} avail', r.availableQuantity) + '</span>'
                 : '<span class="badge bg-secondary ms-1">' + t('{0} avail', 0) + '</span>';
@@ -382,7 +416,7 @@
 
     window.lookupBarcode = function (query) {
         if (!query) return;
-        currentScannedSku = query;
+        currentScannedSku = isLocationLabel(query) ? null : query;
         lookUp(t('Looking up…'), query, function () { return findItems(query); });
     };
 

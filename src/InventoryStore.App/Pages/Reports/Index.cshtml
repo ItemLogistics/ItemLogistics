@@ -145,7 +145,7 @@
 {
     <p class="d-none d-print-block small mb-2">@activityRange</p>
 }
-<p class="d-none d-print-block small mb-2" id="print-filter" data-unit="@(Model.Tab == "activity" ? "entries" : "items")"></p>
+<p class="d-none d-print-block small mb-2" id="print-filter" data-unit="@(Model.Tab == "activity" ? "entries" : Model.LocationLabels ? "locations" : "items")"></p>
 
 @if (Model.Tab == "jobs")
 {
@@ -873,10 +873,11 @@ window.addEventListener('beforeprint', function () {
     var line  = document.getElementById('print-filter');
     var count = {
         items:   t('{0} of {1} items', shown, rows.length),
-        entries: t('{0} of {1} entries', shown, rows.length)
+        entries: t('{0} of {1} entries', shown, rows.length),
+        locations: t('{0} of {1} locations', shown, rows.length)
     }[line.dataset.unit];
     var ticked = document.querySelectorAll('.barcode-card.ticked').length;
-    line.textContent = ticked ? tn(ticked, '{0} item selected', '{0} items selected')
+    line.textContent = ticked ? t('{0} selected', ticked)
         : active.length ? count + ' - ' + active.join(', ') : '';
 });
 </script>
@@ -928,7 +929,7 @@ function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){ret
     }
 
     var _tab = (new URLSearchParams(window.location.search).get('tab') || 'stock');
-    var _storeKey = 'report-filters-' + _tab;
+    var _storeKey = 'report-filters-' + _tab + '@(Model.LocationLabels ? "-locations" : "")';
 
     var _filters = ['f-stock-q','f-lost-q','f-inv-q','f-bc-q','f-act-q',
         'f-stock-type','f-inv-type','f-inv-location','f-bc-location','f-act-action',
@@ -946,6 +947,8 @@ function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){ret
     function restoreFilters() {
         // Otherwise the browser's back button puts its own old values in later, without applying them.
         _filters.forEach(function(el) { el.autocomplete = 'off'; });
+        // A remembered search could hide the one label that was asked for
+        if (new URLSearchParams(window.location.search).has('pick')) return;
         try {
             var s = JSON.parse(sessionStorage.getItem(_storeKey) || '{}');
             _filters.forEach(function(el) {
@@ -1076,7 +1079,8 @@ function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){ret
                 if (show) visible++;
             });
             var countEl = document.getElementById('f-bc-count');
-            if (countEl) countEl.textContent = t('{0} of {1} items', visible, cards.length);
+            if (countEl) countEl.textContent = document.getElementById('print-filter').dataset.unit === 'locations'
+                ? t('{0} of {1} locations', visible, cards.length) : t('{0} of {1} items', visible, cards.length);
             document.getElementById('barcode-grid').dispatchEvent(new Event('filtered'));
         }
         bcQ?.addEventListener('input', debounce(function() { applyBarcodes(); saveFilters(); }, 150));
