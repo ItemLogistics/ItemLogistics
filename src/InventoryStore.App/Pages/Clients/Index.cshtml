@@ -296,14 +296,16 @@ window.openClientView = function(id) {
             if (history.length) {
                 var rows = history.map(function(r) {
                     var date   = new Date(r.checkedOutAt).toLocaleDateString(APP_LOCALE, {month:'short', day:'numeric', year:'numeric'});
-                    var status = r.isLost
+                    var status = r.writtenOffAt
+                        ? '<span class="badge bg-dark">' + t('Written off') + '</span><div class="text-muted">' + escHtml(window.fmtUtc(r.writtenOffAt, 'date') + ', ' + r.writtenOffBy) + '</div>'
+                        : r.isLost
                         ? '<span class="badge bg-danger">' + t('Lost') + '</span>'
                         : r.checkedInAt
                             ? '<span class="badge bg-secondary">' + t('Returned') + '</span>'
                             : '<span class="badge bg-success">' + t('Active') + '</span>';
                     return '<tr><td class="small fw-semibold">' + escHtml(r.itemName) + '</td>' +
                            '<td class="small text-muted">' + date + '</td>' +
-                           '<td>' + status + '</td></tr>';
+                           '<td class="small">' + status + '</td></tr>';
                 }).join('');
                 historyHtml =
                     '<div class="border-top px-3 pt-3 pb-2">' +

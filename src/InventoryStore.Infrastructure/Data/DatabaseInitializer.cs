@@ -103,6 +103,8 @@ public class DatabaseInitializer
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "JobNumber", "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "StockMovements",  "JobNumber", "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "KitCheckouts",    "JobNumber", "TEXT NULL");
+        await AddColumnIfMissingAsync(conn, "CheckoutRecords", "WrittenOffAt", "TEXT NULL");
+        await AddColumnIfMissingAsync(conn, "CheckoutRecords", "WrittenOffBy", "TEXT NULL");
         await EnsureKitConsumableAllocationsTableAsync(conn);
 
         // Maintenance module: vendors, the per-item schedule, the out-for-maintenance visits, and an
@@ -251,7 +253,7 @@ public class DatabaseInitializer
           "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories" };
 
     private static readonly HashSet<string> _allowedColumns = new(StringComparer.OrdinalIgnoreCase)
-        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired" };
+        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy" };
 
     private static async Task AddColumnIfMissingAsync(
         SqliteConnection conn, string table, string column, string definition)

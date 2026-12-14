@@ -1,0 +1,115 @@
+@model InventoryStore.App.Pages.Reports.IndexModel
+@{
+    var report = Model.LostItems!;
+    var period = (Model.WrittenOffFrom, Model.WrittenOffTo) switch
+    {
+        ({ } from, { } to) => T("{0} to {1}", ShortDate(from), ShortDate(to)),
+        ({ } from, null)   => T("From {0}", ShortDate(from)),
+        (null, { } to)     => T("Until {0}", ShortDate(to)),
+        _                  => null
+    };
+}
+<div class="btn-group btn-group-sm mb-3 no-print" role="group" aria-label="@T("Lost Items")">
+    <a href="/Reports?tab=lost" class="btn @(Model.WrittenOff ? "btn-outline-primary" : "btn-primary")">@T("Lost")</a>
+    <a href="/Reports?tab=lost&show=writtenoff" class="btn @(Model.WrittenOff ? "btn-primary" : "btn-outline-primary")">@T("Written off")</a>
+</div>
+
+@if (Model.WrittenOff)
+{
+    <form method="get" class="card card-body py-2 mb-3 no-print">
+        <input type="hidden" name="tab" value="lost" />
+        <input type="hidden" name="show" value="writtenoff" />
+        <div class="d-flex gap-3 align-items-end flex-wrap">
+            <div>
+                <label class="form-label small mb-1" for="wo-from">@T("From")</label>
+                <input type="date" id="wo-from" name="from" autocomplete="off" class="form-control form-control-sm" value="@Model.WrittenOffFrom?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div>
+                <label class="form-label small mb-1" for="wo-to">@T("To")</label>
+                <input type="date" id="wo-to" name="to" autocomplete="off" class="form-control form-control-sm" value="@Model.WrittenOffTo?.ToString("yyyy-MM-dd")" />
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">@T("Apply")</button>
+                @if (period is not null)
+                {
+                    <a href="/Reports?tab=lost&show=writtenoff" class="btn btn-sm btn-outline-secondary">@T("Clear")</a>
+                }
+            </div>
+        </div>
+    </form>
+    <p class="d-none d-print-block small mb-2">@period</p>
+    <p class="text-muted">
+        @(report.TotalLost == 0 ? T("Nothing was written off.") : Tn(report.TotalLost, "{0} piece was written off.", "{0} pieces were written off."))
+    </p>
+}
+else
+{
+    <div class="alert @(report.TotalLost == 0 ? "alert-success" : "alert-danger") mb-4">
+        @if (report.TotalLost == 0)
+        {
+            <text><i class="bi bi-check-circle me-1"></i> <strong>@T("No lost items recorded.")</strong></text>
+        }
+        else
+        {
+            <text><i class="bi bi-x-circle me-1"></i> @THtml("<strong>{0} items</strong> marked as lost.", report.TotalLost)</text>
+        }
+    </div>
+}
+@if (report.Items.Any())
+{
+    <div class="row g-2 mb-3 no-print">
+        <div class="col-12 col-sm-auto flex-sm-grow-1">
+            <input type="search" id="f-lost-q" aria-label="@T("Search")" class="form-control form-control-sm w-100"
+                   placeholder="@T("Search item or person...")">
+        </div>
+        <div class="col-12 col-sm-auto ms-sm-auto">
+            <span class="text-muted small" id="f-lost-count"></span>
+        </div>
+    </div>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" id="lost-table">
+                <thead class="table-light">
+                    <tr><th>@T("Item")</th><th>@T("Location")</th><th>@T("Last With")</th><th class="d-none d-md-table-cell">@T("Client")</th><th class="text-end">@T("Qty")</th><th>@T("Date Lost")</th>@if (Model.WrittenOff) {<th>@T("Written off")</th>}</tr>
+                </thead>
+                <tbody id="rlost-tbody">
+                    @foreach (var row in report.Items)
+                    {
+                        <tr data-search="@row.ItemName @row.LastCheckedOutBy @(row.ClientName ?? "") @(row.ItemLocation ?? "") @(row.WrittenOffBy ?? "")">
+                            <td class="fw-semibold">
+                                @row.ItemName
+                                @if (Model.WrittenOff && !string.IsNullOrWhiteSpace(row.Notes))
+                                {
+                                    <div class="text-muted small fw-normal text-break">@row.Notes</div>
+                                }
+                            </td>
+                            <td class="text-muted small">@(row.ItemLocation ?? "-")</td>
+                            <td>@row.LastCheckedOutBy</td>
+                            <td class="text-muted small d-none d-md-table-cell">@(row.ClientName ?? "-")</td>
+                            <td class="text-end text-danger fw-bold">@row.Quantity</td>
+                            <td class="small"><utc-time value="@row.LostAt" fmt="date" /></td>
+                            @if (row.WrittenOffAt is { } writtenOffAt)
+                            {
+                                <td class="small"><utc-time value="@writtenOffAt" fmt="date" /><div class="text-muted">@row.WrittenOffBy</div></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted no-print" id="rlost-pg-bar">
+            <span id="rlost-pg-range"></span>
+            <div class="d-flex align-items-center gap-1">
+                <select class="form-select form-select-sm py-0" style="width:auto" onchange="pgSz('rlost-pg',this.value)">
+                    <option value="5">@T("{0} / page", 5)</option>
+                    <option value="10">@T("{0} / page", 10)</option>
+                    <option value="50" selected>@T("{0} / page", 50)</option>
+                    <option value="100">@T("{0} / page", 100)</option>
+                </select>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rlost-pg-prev" onclick="pgGo('rlost-pg',-1)">&#8249;</button>
+                <span class="px-1" id="rlost-pg-lbl"></span>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)">&#8250;</button>
+            </div>
+        </div>
+    </div>
+}

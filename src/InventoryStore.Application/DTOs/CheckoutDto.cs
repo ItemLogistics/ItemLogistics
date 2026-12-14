@@ -13,7 +13,9 @@ public record CheckoutRecordDto(
     bool IsLost,
     string? Notes,
     int? ClientId,
-    string? JobNumber = null
+    string? JobNumber = null,
+    DateTime? WrittenOffAt = null,
+    string? WrittenOffBy = null
 );
 
 public record ItemStatusDto(
@@ -70,6 +72,11 @@ public record MarkLostDto(
 );
 
 public record MarkFoundDto(
+    int CheckoutRecordId,
+    string? Notes
+);
+
+public record WriteOffDto(
     int CheckoutRecordId,
     string? Notes
 );

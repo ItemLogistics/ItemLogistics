@@ -2408,7 +2408,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                 <div class="mb-2">
                     <label class="form-label small mb-1">@T("Events")</label>
                     <div id="wh-events" class="d-flex flex-wrap gap-2">
-                        @foreach (var ev in new[]{"item.checkout","item.checkin","item.lost","item.found","item.consumed","item.restocked","item.lowstock","item.created","item.updated","item.deleted"})
+                        @foreach (var ev in new[]{"item.checkout","item.checkin","item.lost","item.found","item.writtenoff","item.consumed","item.restocked","item.lowstock","item.created","item.updated","item.deleted"})
                         {
                             <div class="form-check">
                                 <input class="form-check-input wh-event" type="checkbox" value="@ev" id="wh-ev-@ev" checked />

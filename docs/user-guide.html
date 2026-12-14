@@ -514,6 +514,8 @@ sudo systemctl restart inventorystore</code></pre>
       <p>If an item is not returned, click <strong>Mark Lost</strong> on the checkout record. The quantity is removed from the available count and appears in the Lost Items report.</p>
       <h3>Marking a lost item as found</h3>
       <p>If a previously lost item turns up, open the item's detail screen. A <strong>Lost Items</strong> section appears below Active Checkouts, showing each lost record. Click <strong>Mark Found</strong> - the quantity is restored to available stock and the record is removed from the Lost Items report.</p>
+      <h3>Writing off a lost item</h3>
+      <p>If a lost item will not come back, click <strong>Write off</strong> next to Mark Found. After a confirmation the total quantity goes down, and the available number stays the same. This cannot be undone. If the item turns up after all, raise its quantity. The record stays in the client's history with the date and the name of the person who wrote it off, and <strong>Reports → Lost Items → Written off</strong> lists it.</p>
     </section>
 
     <section id="consumables">
@@ -716,7 +718,7 @@ sudo systemctl restart inventorystore</code></pre>
       <h3>Looking up the jobs for an item</h3>
       <p>Open a consumable or reusable item and choose the <strong>Jobs</strong> tab. It lists every job number recorded against that item, with the date, who it was, what happened and how many. Click a job number, or type in the filter box, to narrow the list.</p>
       <h3>The Jobs report</h3>
-      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost. An item still out is timed up to now. Type in the box to find a job, use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
+      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Type in the box to find a job, use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -733,7 +735,7 @@ sudo systemctl restart inventorystore</code></pre>
         <li>Click <strong>Configure</strong> on the module</li>
         <li>Enter the <strong>payload URL</strong> that should receive the messages</li>
         <li>Optionally enter a <strong>shared secret</strong> so the receiver can verify the message is genuine</li>
-        <li>Tick the <strong>events</strong> you want to send (checkout, check in, lost, found, consumed, restocked, low stock, item created, updated, or deleted)</li>
+        <li>Tick the <strong>events</strong> you want to send (checkout, check in, lost, found, written off, consumed, restocked, low stock, item created, updated, or deleted)</li>
         <li>Click <strong>Add</strong>. Use the <strong>Test</strong> button on a row to send a sample message and confirm it arrives</li>
       </ol>
       <p>Each message is sent as JSON and includes the event name, a timestamp, and details of the item. When you set a shared secret, the app adds a signature header (<code>X-InventoryStore-Signature</code>) so the receiving system can confirm the message really came from your app and was not changed in transit.</p>
@@ -873,13 +875,13 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="reports">
       <h2><i class="fa-solid fa-chart-bar"></i> Reports</h2>
-      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. The <strong>Export CSV</strong> button (top right) downloads all items regardless of which report is active.</p>
+      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. The <strong>Export CSV</strong> button (top right) downloads the list you see in the Lost Items and Jobs reports, and all items in every other report.</p>
       <p><strong>Print</strong> and <kbd>Ctrl</kbd>+<kbd>P</kbd> both print only the report, with all its rows and columns. If a filter is active, a line under the title names it, for example "7 of 34 items - Location: Container 07". The Activity Log prints its date range, or "Latest 500 entries" if none is set.</p>
       <table>
         <tr><th>Tab</th><th>Shows</th></tr>
         <tr><td><strong>Stock Levels</strong></td><td>All items with quantities, availability, and expiry. Filterable by type and low-stock flag.</td></tr>
         <tr><td><strong>Checked Out</strong></td><td>All active checkout records - who has what, for how long.</td></tr>
-        <tr><td><strong>Lost Items</strong></td><td>Items marked lost, with the last person who checked them out.</td></tr>
+        <tr><td><strong>Lost Items</strong></td><td>Items marked lost, with the last person who checked them out. <strong>Written off</strong> shows what was written off, by whom and when, for a period you choose. <strong>Export CSV</strong> saves the list as a file. Deleting an item also removes its records here.</td></tr>
         <tr><td><strong>Take Inventory</strong></td><td>Printable checklist for physical stock counts - SKU, location, expected quantity, and a blank field for actual count.</td></tr>
         <tr><td><strong>Incomplete Kits</strong></td><td>Kits that cannot be built right now, with the items that are short. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module is on.</td></tr>
         <tr><td><strong>Reconciliation</strong></td><td>Checked-in kits that still need their consumables counted. Each one opens a pop-up where you record what came back, and the leftover returns to stock. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module has consumable reconciliation switched on.</td></tr>

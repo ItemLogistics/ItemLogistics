@@ -49,8 +49,9 @@ public sealed class ChatOrchestrationService(
                 who has it, when it was checked out, and any notes. Only active (not yet
                 checked back in, not lost) checkouts are "currently out."
               - Lost items: a checkout can be separately marked "lost" -- once that happens it
-                is no longer a currently-out checkout, it's its own category. Lost is a
-                permanent flag on the checkout record, not something that gets undone.
+                is no longer a currently-out checkout, it's its own category, until the
+                item is found or written off. Written off means gone for good: those units no longer
+                count in the quantity and are not lost items any more.
               - Kits: a kit is "incomplete" when it cannot currently be fully assembled because
                 one of its member items has run too low -- that member is the "bottleneck."
               - Maintenance: some Reusable items have a service schedule (last serviced date +

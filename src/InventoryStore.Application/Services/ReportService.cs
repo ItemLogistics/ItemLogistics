@@ -85,20 +85,7 @@ public class ReportService : IReportService
 
         var lostItems = lostRecords
             .OrderByDescending(r => r.CheckedInAt ?? r.CheckedOutAt)
-            .Select(r =>
-            {
-                itemLookup.TryGetValue(r.InventoryItemId, out var item);
-                var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
-                return new LostItemRow(
-                    r.InventoryItemId,
-                    item?.Name ?? T("Unknown"),
-                    item?.Location,
-                    item?.SKU,
-                    r.CheckedOutBy,
-                    clientName,
-                    r.Quantity,
-                    r.CheckedInAt ?? r.CheckedOutAt);
-            })
+            .Select(r => MapLost(r, itemLookup, clientLookup))
             .ToList();
 
         return new DashboardSummaryDto(
@@ -151,30 +138,37 @@ public class ReportService : IReportService
         return new CheckedOutReportDto(rows, rows.Sum(r => r.Quantity), DateTime.UtcNow);
     }
 
-    public async Task<LostItemsReportDto> GetLostItemsReportAsync()
+    public async Task<LostItemsReportDto> GetLostItemsReportAsync() =>
+        await BuildLostReportAsync(await _checkoutRepo.GetAllLostAsync(), r => r.LostAt);
+
+    public async Task<LostItemsReportDto> GetWrittenOffReportAsync(DateTime? fromDay = null, DateTime? toDay = null)
     {
-        var records      = (await _checkoutRepo.GetAllLostAsync()).ToList();
+        var (start, end) = DaysUtc(fromDay, toDay);
+        return await BuildLostReportAsync(await _checkoutRepo.GetWrittenOffAsync(start, end), r => r.WrittenOffAt);
+    }
+
+    private async Task<LostItemsReportDto> BuildLostReportAsync(IEnumerable<CheckoutRecord> records, Func<LostItemRow, DateTime?> newestFirst)
+    {
         var itemLookup   = (await _inventoryRepo.GetAllAsync()).ToDictionary(i => i.Id);
         var clientLookup = (await _clientRepo.GetAllAsync()).ToDictionary(c => c.Id, c => c.DisplayName);
-
-        var rows = records.Select(r =>
-        {
-            itemLookup.TryGetValue(r.InventoryItemId, out var item);
-            var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
-            return new LostItemRow(
-                r.InventoryItemId,
-                item?.Name ?? T("Unknown"),
-                item?.Location,
-                item?.SKU,
-                r.CheckedOutBy,
-                clientName,
-                r.Quantity,
-                r.CheckedInAt ?? r.CheckedOutAt);
-        })
-        .OrderByDescending(r => r.LostAt)
-        .ToList();
+        var rows = records.Select(r => MapLost(r, itemLookup, clientLookup)).OrderByDescending(newestFirst).ToList();
 
         return new LostItemsReportDto(rows, rows.Sum(r => r.Quantity), DateTime.UtcNow);
+    }
+
+    private static LostItemRow MapLost(CheckoutRecord r, IReadOnlyDictionary<int, InventoryItem> items, IReadOnlyDictionary<int, string> clients)
+    {
+        var item = items.GetValueOrDefault(r.InventoryItemId);
+        return new LostItemRow(
+            r.InventoryItemId,
+            item?.Name ?? T("Unknown"),
+            item?.Location,
+            item?.SKU,
+            r.CheckedOutBy,
+            r.ClientId.HasValue ? clients.GetValueOrDefault(r.ClientId.Value) : null,
+            r.Quantity,
+            r.CheckedInAt ?? r.CheckedOutAt,
+            r.JobNumber, r.Notes, r.WrittenOffAt, r.WrittenOffBy);
     }
 
     public async Task<TakeInventoryReportDto> GetTakeInventoryReportAsync()
@@ -282,9 +276,7 @@ public class ReportService : IReportService
         IEnumerable<ActivityLog> logs;
         if (fromDay.HasValue || toDay.HasValue)
         {
-            // The last day counts in full
-            var start = fromDay is { } from ? StartOfDayUtc(from) : DateTime.MinValue;
-            var end   = toDay is { } to && to.Date < DateTime.MaxValue.Date ? StartOfDayUtc(to.AddDays(1)).AddTicks(-1) : DateTime.MaxValue;
+            var (start, end) = DaysUtc(fromDay, toDay);
             logs = await _activityRepo.GetByDateRangeAsync(start, end);
         }
         else
@@ -294,6 +286,11 @@ public class ReportService : IReportService
         var lockedAdminId = await GetLockedAdminIdAsync();
         return logs.Where(l => lockedAdminId is null || l.UserId != lockedAdminId).Select(MapLog);
     }
+
+    // The last day counts in full
+    private (DateTime Start, DateTime End) DaysUtc(DateTime? fromDay, DateTime? toDay) => (
+        fromDay is { } from ? StartOfDayUtc(from) : DateTime.MinValue,
+        toDay is { } to && to.Date < DateTime.MaxValue.Date ? StartOfDayUtc(to.AddDays(1)).AddTicks(-1) : DateTime.MaxValue);
 
     private DateTime StartOfDayUtc(DateTime day)
     {

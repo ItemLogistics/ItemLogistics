@@ -5,5 +5,5 @@ namespace InventoryStore.Application.Services;
 public static class CheckoutStanding
 {
     public static string Of(CheckoutRecord checkout) =>
-        checkout.IsLost ? "Lost" : checkout.IsCheckedIn ? "Returned" : "Checked out";
+        checkout.WrittenOffAt.HasValue ? "Written off" : checkout.IsLost ? "Lost" : checkout.IsCheckedIn ? "Returned" : "Checked out";
 }

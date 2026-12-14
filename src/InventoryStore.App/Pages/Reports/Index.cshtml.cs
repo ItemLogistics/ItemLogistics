@@ -41,6 +41,11 @@ public class IndexModel : PageModel
     public DateTime? ActivityFrom { get; private set; }
     public DateTime? ActivityTo   { get; private set; }
 
+    /// <summary>The Lost Items tab shows what was written off instead, in the period From to To.</summary>
+    public bool WrittenOff { get; private set; }
+    public DateTime? WrittenOffFrom { get; private set; }
+    public DateTime? WrittenOffTo   { get; private set; }
+
     public IndexModel(IReportService reportService, IInventoryService inventoryService,
         InventoryStore.App.Modules.IModuleRegistry modules, ISettingsService settings,
         IKitService kitService, IAppTimeZone clock, IJobReportService jobReport)
@@ -70,6 +75,23 @@ public class IndexModel : PageModel
         return File(bytes, "text/csv", $"jobs-{_clock.Today():yyyy-MM-dd}.csv");
     }
 
+    public async Task<IActionResult> OnGetExportLostCsvAsync()
+    {
+        var csv = InventoryStore.Application.Services.LostReportCsv.Write((await LoadLostAsync()).Items);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
+        return File(bytes, "text/csv", $"{(WrittenOff ? "written-off" : "lost")}-{_clock.Today():yyyy-MM-dd}.csv");
+    }
+
+    private async Task<LostItemsReportDto> LoadLostAsync()
+    {
+        WrittenOff = Request.Query["show"] == "writtenoff";
+        if (!WrittenOff) return await _reportService.GetLostItemsReportAsync();
+
+        WrittenOffFrom = DateInput.Parse(Request.Query["from"])?.ToDateTime(TimeOnly.MinValue);
+        WrittenOffTo   = DateInput.Parse(Request.Query["to"])?.ToDateTime(TimeOnly.MinValue);
+        return await _reportService.GetWrittenOffReportAsync(WrittenOffFrom, WrittenOffTo);
+    }
+
     public IEnumerable<InventoryItemDto> ExpiredItems  { get; private set; } = [];
     public IEnumerable<InventoryItemDto> ExpiringItems { get; private set; } = [];
 
@@ -93,7 +115,7 @@ public class IndexModel : PageModel
                 CheckedOut = await _reportService.GetCheckedOutReportAsync();
                 break;
             case "lost":
-                LostItems = await _reportService.GetLostItemsReportAsync();
+                LostItems = await LoadLostAsync();
                 break;
             case "inventory":
                 TakeInventory = await _reportService.GetTakeInventoryReportAsync();

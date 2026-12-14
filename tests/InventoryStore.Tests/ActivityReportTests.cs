@@ -65,9 +65,4 @@ public class ActivityReportTests
         var logs = await Service().GetActivityReportAsync(DateTime.MinValue, DateTime.MaxValue);
         Assert.Equal(_activity.Logs.Count, logs.Count());
     }
-
-    private class SelfHosted : IHostingMode
-    {
-        public bool IsProfessionalServicesHosted => false;
-    }
 }

@@ -301,6 +301,10 @@ function buildLostCheckouts(checkouts) {
                             onclick="handleMarkFound(${c.id})">
                         <i class="bi bi-check-circle me-1"></i>${t('Mark Found')}
                     </button>
+                    <button class="btn btn-sm btn-outline-danger"
+                            onclick="handleWriteOff(${c.id}, ${c.quantity})">
+                        <i class="bi bi-trash me-1"></i>${t('Write off')}
+                    </button>
                 </div>` : ''}
             </div>
         </div>`;
@@ -371,6 +375,21 @@ async function handleMarkFound(recordId) {
     const res = await apiPost('MarkFoundItem', { recordId, notes });
     if (res.success) {
         showAlert('modal-alert', t('Marked as found.'), 'success');
+        _needsReload = true;
+        await refreshModal();
+    } else {
+        showAlert('modal-alert', res.error || t('Action failed.'), 'danger');
+    }
+}
+
+async function handleWriteOff(recordId, quantity) {
+    const before = _currentItemData.quantity;
+    if (!confirm(tn(quantity, 'Write off {0} lost piece for good? The quantity goes from {1} to {2}.',
+        'Write off {0} lost pieces for good? The quantity goes from {1} to {2}.', before, Math.max(0, before - quantity)))) return;
+    const notes = (document.getElementById(`found-notes-${recordId}`)?.value || '').trim();
+    const res = await apiPost('WriteOffItem', { recordId, notes });
+    if (res.success) {
+        showAlert('modal-alert', t('Written off.'), 'success');
         _needsReload = true;
         await refreshModal();
     } else {
