@@ -989,3 +989,27 @@ html:not([data-bs-theme="dark"]) .btn-outline-warning {
 .ai-chat-input input {
     flex: 1 1 auto;
 }
+
+/* ── Finding a client while typing ─────────────────────────────────────── */
+.client-list {
+    position: absolute;
+    top: 100%;
+    z-index: 1060;
+    width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: .875rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-body-bg);
+    box-shadow: var(--bs-box-shadow-sm);
+}
+
+.client-row {
+    padding: .25rem .5rem;
+    cursor: pointer;
+}
+
+.client-row:hover {
+    background: var(--bs-secondary-bg);
+}

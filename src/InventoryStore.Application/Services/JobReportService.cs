@@ -29,16 +29,18 @@ public class JobReportService : IJobReportService
     {
         filter ??= new JobReportFilter();
         var items = (await _inventory.GetAllAsync()).ToDictionary(i => i.Id);
-        var clientNames = (await _clients.GetAllAsync()).ToDictionary(c => c.Id, c => c.DisplayName);
+        var clients = (await _clients.GetAllAsync()).ToDictionary(c => c.Id);
         var checkouts = (await _checkouts.GetWithJobNumberAsync()).ToLookup(c => c.JobNumber!, StringComparer.OrdinalIgnoreCase);
         var movements = (await _movements.GetWithJobNumberAsync()).ToLookup(m => m.JobNumber!, StringComparer.OrdinalIgnoreCase);
         var kits = (await _kits.GetWithJobNumberAsync()).ToLookup(k => k.JobNumber!, StringComparer.OrdinalIgnoreCase);
         var now = _time.GetUtcNow().UtcDateTime;
 
         string NameOf(int itemId) => items.TryGetValue(itemId, out var item) ? item.Name : "Deleted item";
-        string? ClientOf(int? clientId) => clientId is { } id ? clientNames.GetValueOrDefault(id) : null;
+        string? ClientOf(int? clientId) => clientId is { } id ? clients.GetValueOrDefault(id)?.DisplayName : null;
         bool IsItem(int itemId) => Matches(filter.Item, NameOf(itemId)) || items.TryGetValue(itemId, out var item) && Matches(filter.Item, item.SKU);
-        bool IsClient(string who, int? clientId) => Matches(filter.Client, who) || Matches(filter.Client, ClientOf(clientId));
+        bool IsClient(string? who, int? clientId) => Matches(filter.Client, who)
+            || clientId is { } id && clients.TryGetValue(id, out var client) && (Matches(filter.Client, client.DisplayName) || Matches(filter.Client, client.Number));
+        bool IsUsedByClient(StockMovement m) => IsClient(m.UsedBy, m.ClientId);
 
         var jobs = new List<JobSummaryDto>();
         foreach (var job in checkouts.Select(g => g.Key).Union(movements.Select(g => g.Key), StringComparer.OrdinalIgnoreCase))
@@ -46,19 +48,20 @@ public class JobReportService : IJobReportService
             if (!Matches(filter.JobNumber, job)) continue;
 
             var shownCheckouts = checkouts[job].Where(c => IsShown(c, filter.Show) && IsClient(c.CheckedOutBy, c.ClientId) && IsItem(c.InventoryItemId)).ToList();
-            // Used items have no client of their own. They belong to the client only if the whole job does.
+            // Used items without a client of their own belong to the client only if the whole job does.
             // A kit of used items only has no checkout records, its client is stored with the kit.
             var takenByClient = checkouts[job].Select(c => IsClient(c.CheckedOutBy, c.ClientId))
-                .Concat(kits[job].Select(k => IsClient(k.CheckedOutBy, k.ClientId))).ToList();
-            var stockIsShown = filter.Show is JobLines.All or JobLines.Used
-                && (filter.Client is null || takenByClient.Count > 0 && takenByClient.All(yes => yes));
-            var shownMovements = stockIsShown ? movements[job].Where(m => IsItem(m.InventoryItemId)).ToList() : [];
+                .Concat(kits[job].Select(k => IsClient(k.CheckedOutBy, k.ClientId)))
+                .Concat(movements[job].Where(m => m.UsedBy is not null).Select(IsUsedByClient)).ToList();
+            var isWholeJob = filter.Client is null || takenByClient.Count > 0 && takenByClient.All(yes => yes);
+            var shownMovements = filter.Show is JobLines.All or JobLines.Used
+                ? movements[job].Where(m => IsItem(m.InventoryItemId) && (isWholeJob || IsUsedByClient(m))).ToList() : [];
             if (shownCheckouts.Count == 0 && shownMovements.Count == 0) continue;
 
             jobs.Add(new JobSummaryDto(
                 job,
                 checkouts[job].Select(c => c.CheckedInAt ?? c.CheckedOutAt).Concat(movements[job].Select(m => m.Timestamp)).Max(),
-                ConsumablesOf(shownMovements, NameOf),
+                ConsumablesOf(shownMovements, NameOf, ClientOf),
                 ReusablesOf(shownCheckouts, NameOf, ClientOf, now)));
         }
         return jobs.OrderByDescending(j => j.LastActivityAt).ToList();
@@ -77,12 +80,14 @@ public class JobReportService : IJobReportService
         _ => false
     };
 
-    private static List<JobConsumableDto> ConsumablesOf(IEnumerable<StockMovement> movements, Func<int, string> nameOf) =>
-        movements.GroupBy(m => m.InventoryItemId)
+    private static List<JobConsumableDto> ConsumablesOf(
+        IEnumerable<StockMovement> movements, Func<int, string> nameOf, Func<int?, string?> clientOf) =>
+        movements.GroupBy(m => (m.InventoryItemId, m.ClientId, Name: m.ClientId is null ? null : clientOf(m.ClientId) ?? m.UsedBy))
             .Select(item => new JobConsumableDto(
-                nameOf(item.Key),
-                item.Sum(m => m.ChangeType == "Consume" ? m.Quantity : -m.Quantity)))
-            .OrderBy(c => c.ItemName)
+                nameOf(item.Key.InventoryItemId),
+                item.Sum(m => m.ChangeType == "Consume" ? m.Quantity : -m.Quantity),
+                item.Key.Name))
+            .OrderBy(c => c.ItemName).ThenBy(c => c.Client)
             .ToList();
 
     private static List<JobReusableDto> ReusablesOf(

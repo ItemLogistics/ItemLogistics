@@ -26,6 +26,9 @@ public class StockMovementRepository : IStockMovementRepository
             .OrderByDescending(m => m.Timestamp)
             .ToListAsync();
 
+    public async Task<IEnumerable<StockMovement>> GetByClientIdAsync(int clientId) =>
+        await _context.StockMovements.AsNoTracking().Where(m => m.ClientId == clientId).ToListAsync();
+
     public async Task<IEnumerable<StockMovement>> GetConsumeSinceAsync(DateTime cutoffUtc) =>
         await _context.StockMovements
             .Where(m => m.ChangeType == "Consume" && m.Timestamp >= cutoffUtc)

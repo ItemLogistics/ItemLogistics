@@ -14,7 +14,7 @@ public static class JobReportCsv
         foreach (var job in jobs)
         {
             foreach (var used in job.Consumables)
-                AppendRow(job.JobNumber, used.ItemName, "Consumable", Number(used.QuantityUsed), "", "", "", "", "", "");
+                AppendRow(job.JobNumber, used.ItemName, "Consumable", Number(used.QuantityUsed), "", "", "", "", "", used.Client);
 
             foreach (var item in job.Reusables)
             foreach (var c in item.Checkouts)

@@ -85,7 +85,8 @@ public record ConsumeItemDto(
     int InventoryItemId,
     int Quantity,
     string? Notes,
-    string? JobNumber = null
+    string? JobNumber = null,
+    int? ClientId = null
 );
 
 public record RestockItemDto(

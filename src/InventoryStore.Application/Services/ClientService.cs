@@ -8,8 +8,13 @@ namespace InventoryStore.Application.Services;
 public class ClientService : IClientService
 {
     private readonly IClientRepository _repo;
+    private readonly IStockTransaction _transaction;
 
-    public ClientService(IClientRepository repo) => _repo = repo;
+    public ClientService(IClientRepository repo, IStockTransaction transaction)
+    {
+        _repo = repo;
+        _transaction = transaction;
+    }
 
     public async Task<IEnumerable<ClientDto>> GetAllAsync()
         => (await _repo.GetAllAsync()).Select(Map);
@@ -23,10 +28,12 @@ public class ClientService : IClientService
     public async Task<IEnumerable<ClientDto>> SearchAsync(string query)
         => (await _repo.SearchAsync(query)).Select(Map);
 
-    public async Task<ClientDto> CreateAsync(CreateClientDto dto)
+    // One after the other, so that two people cannot give away the same number
+    public Task<ClientDto> CreateAsync(CreateClientDto dto) => _transaction.RunAsync(async () =>
     {
         var client = new Client
         {
+            Number      = await FreeNumberAsync(dto.Number, null),
             FirstName   = dto.FirstName.Trim(),
             LastName    = dto.LastName?.Trim(),
             Phone       = dto.Phone?.Trim(),
@@ -38,7 +45,7 @@ public class ClientService : IClientService
             UpdatedAt   = DateTime.UtcNow
         };
         return Map(await _repo.CreateAsync(client));
-    }
+    });
 
     public async Task<ClientDto> QuickCreateAsync(string name)
     {
@@ -62,10 +69,11 @@ public class ClientService : IClientService
         return Map(await _repo.CreateAsync(client));
     }
 
-    public async Task UpdateAsync(int id, UpdateClientDto dto)
+    public Task UpdateAsync(int id, UpdateClientDto dto) => _transaction.RunAsync(async () =>
     {
         var client = await _repo.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Client {id} not found.");
+        client.Number      = await FreeNumberAsync(dto.Number, id);
         client.FirstName   = dto.FirstName.Trim();
         client.LastName    = dto.LastName?.Trim();
         client.Phone       = dto.Phone?.Trim();
@@ -75,11 +83,20 @@ public class ClientService : IClientService
         client.Notes       = dto.Notes?.Trim();
         client.UpdatedAt   = DateTime.UtcNow;
         await _repo.UpdateAsync(client);
+    });
+
+    private async Task<string?> FreeNumberAsync(string? number, int? ownId)
+    {
+        if (string.IsNullOrWhiteSpace(number)) return null;
+        number = number.Trim();
+        if (await _repo.GetByNumberAsync(number) is { } owner && owner.Id != ownId)
+            throw new InvalidOperationException(T("The customer number {0} already belongs to {1}.", number, owner.DisplayName));
+        return number;
     }
 
     public async Task DeleteAsync(int id) => await _repo.DeleteAsync(id);
 
-    private static ClientDto Map(Client c) => new(
+    internal static ClientDto Map(Client c) => new(
         c.Id, c.FirstName, c.LastName, c.Phone, c.Email, c.DateOfBirth,
-        c.Address, c.Notes, c.CreatedAt, c.UpdatedAt, c.DisplayName);
+        c.Address, c.Notes, c.CreatedAt, c.UpdatedAt, c.DisplayName, c.Number);
 }

@@ -456,12 +456,12 @@ sudo systemctl restart inventorystore</code></pre>
       <p>The <strong>Clients</strong> page lets you keep a list of the people who borrow items. Every checkout is linked to a client so you always know who has what.</p>
 
       <h3>Viewing clients</h3>
-      <p>Click <strong>Clients</strong> in the top navigation bar. The list shows each client's name, phone number, and date of birth. Use the search box to find someone by name or phone. Click any row to see their full details.</p>
+      <p>Click <strong>Clients</strong> in the top navigation bar. The list shows each client's name, customer number, phone number, and date of birth. Use the search box to find someone by name, phone or customer number. Click any row to see their full details.</p>
 
       <h3>Importing clients from a CSV file</h3>
       <p>Admins and Managers can add many clients at once. On the <strong>Clients</strong> page click <strong>Import</strong> and choose a CSV file whose first row is a header:</p>
-      <pre><code>FirstName,LastName,Phone,Email,DateOfBirth,Address,Notes</code></pre>
-      <p>Only a name is required, and a single <code>Name</code> column works in place of first and last name. Dates of birth look like <code>1990-04-02</code> or <code>4/2/1990</code>. A client whose name is already on file is skipped, so importing the same file twice does not create duplicates. Rows that cannot be read are reported by row number and the rest still import.</p>
+      <pre><code>FirstName,LastName,Number,Phone,Email,DateOfBirth,Address,Notes</code></pre>
+      <p>Only a name is required, and a single <code>Name</code> column works in place of first and last name. Dates of birth look like <code>1990-04-02</code> or <code>4/2/1990</code>. A client whose name is already on file is skipped, so importing the same file twice does not create duplicates. <code>Number</code> is the customer number. Rows that cannot be read, or with a customer number that already belongs to someone else, are reported by row number and the rest still import.</p>
 
       <h3>Viewing a client's checkout history</h3>
       <p>Click any client row to open their contact card. Below the contact details (phone, email, address, etc.) you will see a <strong>Checkout History</strong> section listing every item that client has ever borrowed. The buttons above the list show everything or only one status, each with its number. Each row shows the item, the quantity, when it was checked out, and the status with the day it ended. Job number and kit are named below the item. <strong>Export CSV</strong> saves the list as you filtered it.</p>
@@ -470,13 +470,25 @@ sudo systemctl restart inventorystore</code></pre>
         <li><span class="badge-demo badge-gray">Returned</span> - checked back in</li>
         <li><span class="badge-demo badge-red">Lost</span> - marked as lost</li>
       </ul>
+      <p>Consumables are listed under <strong>Used</strong> if the client was picked when they were used, see <a href="#pick-client">Picking the client first</a>. What came back unused with a kit is not counted.</p>
       <p>If a client has never borrowed anything, the history section is not shown.</p>
 
       <h3>Adding a client</h3>
-      <p>Click <strong>Add Client</strong> (Admin or Manager only). Fill in at least the first name, then optionally add a last name, phone, date of birth, address, and notes. Click <strong>Save</strong>.</p>
+      <p>Click <strong>Add Client</strong> (Admin or Manager only). Fill in at least the first name, then optionally add a last name, customer number, phone, date of birth, address, and notes. Click <strong>Save</strong>.</p>
 
       <h3>Editing a client</h3>
       <p>Click any client row to open their details, then click <strong>Edit</strong>. You can update any field. Click <strong>Save</strong> when done.</p>
+
+      <h3>Customer numbers</h3>
+      <p>A client can have a customer number. Type your existing number or scan it. Upper and lower case make no difference, and the same number cannot be given to two clients. Every client field finds a client by the number as well as by name.</p>
+
+      <h3 id="pick-client">Picking the client first</h3>
+      <p>To hand out several items to one client, pick the client before you scan. This works on the <a href="#terminal">Terminal</a> and in the scan window:</p>
+      <ol>
+        <li>Scan the customer number, or click <strong>Pick a client first</strong> and type a name. The bar <strong>For: …</strong> shows who is picked.</li>
+        <li>Scan an item and click <strong>Check out to …</strong>. Consumables that you use are recorded for the client too. Then scan the next item.</li>
+      </ol>
+      <p>You can also scan the item first and the customer number after it. The client stays picked until you click the ✕ in the bar, scan another customer number or close the window, or until nothing was scanned for 10 minutes. If a code belongs to an item and to a client, you are asked which one you mean.</p>
 
       <h3>Deleting a client</h3>
       <p>Click the trash icon on the client row and confirm. Requires Admin or Manager role.</p>
@@ -735,7 +747,7 @@ sudo systemctl restart inventorystore</code></pre>
       <h3>Looking up the jobs for an item</h3>
       <p>Open a consumable or reusable item and choose the <strong>Jobs</strong> tab. It lists every job number recorded against that item, with the date, who it was, what happened and how many. Click a job number, or type in the filter box, to narrow the list.</p>
       <h3>The Jobs report</h3>
-      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Filter by client, job number, item or SKU, and by what to show, for example only what is out now or lost. All totals then count only what is shown. A client is also found by a name that was only typed in. Used items have no client of their own, so they are shown for a client only if everything checked out on that job went to this client. <strong>Print</strong> and <strong>Export CSV</strong> contain what is shown. Use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
+      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Filter by client, job number, item or SKU, and by what to show, for example only what is out now or lost. All totals then count only what is shown. A client is also found by a name that was only typed in. Used items are shown for the client who was picked when they were used. Used items without a client are shown for a client only if everything else on that job went to this client. <strong>Print</strong> and <strong>Export CSV</strong> contain what is shown. Use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>

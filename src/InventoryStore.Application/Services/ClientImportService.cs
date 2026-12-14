@@ -12,19 +12,35 @@ public class ClientImportService : IClientImportService
     private static readonly string[] DateFormats = ["yyyy-M-d", "d.M.yyyy", "M/d/yyyy"];
 
     private readonly IClientRepository _clients;
+    private readonly IStockTransaction _transaction;
 
-    public ClientImportService(IClientRepository clients) => _clients = clients;
+    public ClientImportService(IClientRepository clients, IStockTransaction transaction)
+    {
+        _clients = clients;
+        _transaction = transaction;
+    }
 
     public async Task<ClientImportResultDto> ImportAsync(TextReader csv)
     {
         var records = CsvRecordReader.Read(await csv.ReadToEndAsync()).ToList();
+        // Nobody else can give away a number while the rows are checked
+        return await _transaction.RunAsync(() => ImportAsync(records));
+    }
+
+    private async Task<ClientImportResultDto> ImportAsync(List<IReadOnlyList<string>> records)
+    {
         var columns = records.Count == 0 ? new Dictionary<string, int>() : MapColumns(records[0]);
         if (!columns.ContainsKey("name") && !columns.ContainsKey("firstname"))
             return new ClientImportResultDto(0, 0, [T("The first row must be a header with a Name or FirstName column.")]);
 
-        var imported = 0;
+        var imported = new List<Client>();
         var skipped = 0;
         var errors = new List<string>();
+        // Read and saved only once: nothing else can be booked while the import runs
+        var existing = (await _clients.GetAllAsync()).ToList();
+        var names = existing.Select(c => c.DisplayName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var numbers = existing.Where(c => c.Number is not null)
+            .ToDictionary(c => c.Number!, c => c.DisplayName, StringComparer.OrdinalIgnoreCase);
 
         for (var i = 1; i < records.Count; i++)
         {
@@ -52,13 +68,7 @@ public class ClientImportService : IClientImportService
                 continue;
             }
 
-            if (await _clients.GetByNameAsync(firstName, lastName) is not null)
-            {
-                skipped++;
-                continue;
-            }
-
-            await _clients.CreateAsync(new Client
+            var client = new Client
             {
                 FirstName   = firstName,
                 LastName    = lastName,
@@ -67,11 +77,29 @@ public class ClientImportService : IClientImportService
                 DateOfBirth = birthText is null ? null : birth,
                 Address     = Value("address"),
                 Notes       = Value("notes")
-            });
-            imported++;
+            };
+            if (names.Contains(client.DisplayName))
+            {
+                skipped++;
+                continue;
+            }
+
+            var number = (Value("customernumber") ?? Value("number"))?.Trim();
+            if (number is "") number = null;
+            if (number is not null && numbers.TryGetValue(number, out var owner))
+            {
+                errors.Add(T("Row {0}: the customer number {1} already belongs to {2}.", i + 1, number, owner));
+                continue;
+            }
+
+            client.Number = number;
+            if (number is not null) numbers.Add(number, client.DisplayName);
+            names.Add(client.DisplayName);
+            imported.Add(client);
         }
 
-        return new ClientImportResultDto(imported, skipped, errors);
+        await _clients.CreateManyAsync(imported);
+        return new ClientImportResultDto(imported.Count, skipped, errors);
     }
 
     // "First Name", "first_name" and "FirstName" are the same column.

@@ -103,6 +103,7 @@ public class IndexModel : PageModel
     private Task<IReadOnlyList<CheckoutRow>> LoadCheckoutsAsync()
     {
         var show   = QueryChoice(CheckoutState.Out);
+        if (show == CheckoutState.Used) show = CheckoutState.Out;
         var client = int.TryParse(Request.Query["client"], out var id) ? id : (int?)null;
         CheckoutFilter = show == CheckoutState.Out
             ? new CheckoutFilter(show, client, QueryText("q"), OnlyOverdue: Request.Query["overdue"] == "true")

@@ -31,7 +31,7 @@
         <div class="col-6 col-lg">
             <label class="form-label small mb-1" for="co-show">@T("Show")</label>
             <select id="co-show" name="show" class="form-select form-select-sm" autocomplete="off">
-                @foreach (var state in Enum.GetValues<CheckoutState>())
+                @foreach (var state in Enum.GetValues<CheckoutState>().Where(s => s != CheckoutState.Used))
                 {
                     <option value="@state" selected="@(state == filter.Show)">@StateText(state)</option>
                 }

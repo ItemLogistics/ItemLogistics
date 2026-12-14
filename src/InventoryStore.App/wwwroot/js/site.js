@@ -101,11 +101,12 @@ window.findItemsByName = function (text) {
     });
 };
 
-// The label of a location gives the location, which has `contents`.
+// The label of a location gives the location, which has `contents`. A customer number gives the client, who has a `displayName`.
 window.findItems = function (code) {
     return apiGet('/api/scan?code=' + encodeURIComponent(code)).then(function (found) {
-        if (found.items.length + (found.location ? 1 : 0) > 1) return (found.location ? [found.location] : []).concat(found.items);
-        if (found.location) return found.location;
+        var others = [found.client, found.location].filter(Boolean);
+        if (found.items.length + others.length > 1) return others.concat(found.items);
+        if (others.length) return others[0];
         if (found.items.length) return itemStatus(found.items[0].id);
         if (found.locationGone) throw t('This location no longer exists.');
         return findItemsByName(code);
@@ -123,7 +124,9 @@ window.isLocationLabel = function (code) { return /^LOC\d{5,}$/i.test((code || '
 // code before. The field is not focused in advance, because that opens the on-screen keyboard on phones and tablets.
 window.sendScansTo = function (input, isActive) {
     var lastKey = -Infinity;
+    var burst = null;    // keys typed into a number field faster than a person can
     document.addEventListener('keydown', function (e) {
+        if (isActive() && e.target.matches('input[type=number]') && isScanInto(e)) return;
         if (!e.key || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.altKey || e.metaKey) return;
         var sameScan = e.timeStamp - lastKey < 200;
         lastKey = e.timeStamp;
@@ -133,6 +136,26 @@ window.sendScansTo = function (input, isActive) {
         if (sameScan) input.setSelectionRange(input.value.length, input.value.length);
         else input.select();
     });
+
+    // Nobody leaves the quantity before the next scan. The code must not become the quantity: after "2", the customer
+    // number 705 would give 2705.
+    function isScanInto(e) {
+        var isFast = !!burst && e.timeStamp - burst.at < 50;
+        if (e.key === 'Enter' && isFast && burst.code.length > 2) {
+            e.preventDefault();
+            e.target.value = burst.before;
+            input.focus();
+            input.value = burst.code;
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            return true;
+        }
+        if (e.key && e.key.length === 1) {
+            burst = isFast ? burst : { code: '', before: e.target.value };
+            burst.code += e.key;
+            burst.at = e.timeStamp;
+        }
+        return false;
+    }
 };
 
 // Maintenance module: the warning for an item that is due, overdue or away. Returns {text, cls} or null.
@@ -397,6 +420,11 @@ document.addEventListener('DOMContentLoaded', function () {
         window.pgRestoreAll();
     });
 }());
+
+window.consumedText = function (quantity, client) {
+    return client ? tn(quantity, 'Consumed {0} unit for {1}.', 'Consumed {0} units for {1}.', client.displayName)
+                  : tn(quantity, 'Consumed {0} unit.', 'Consumed {0} units.');
+};
 
 // Job Numbers module: the boxes are only rendered while it is on, so a missing one means no job number.
 window.jobNumberFrom = function (inputId) {

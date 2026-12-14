@@ -9,13 +9,21 @@ public class FakeClientRepository : IClientRepository
 
     public Task<Client?> GetByNameAsync(string firstName, string? lastName) =>
         Task.FromResult(Clients.FirstOrDefault(c =>
-            string.Equals(c.FirstName, firstName, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(c.LastName ?? "", lastName ?? "", StringComparison.OrdinalIgnoreCase)));
+            string.Equals(c.DisplayName, new Client { FirstName = firstName, LastName = lastName }.DisplayName, StringComparison.OrdinalIgnoreCase)));
+
+    public Task<Client?> GetByNumberAsync(string number) =>
+        Task.FromResult(Clients.FirstOrDefault(c => string.Equals(c.Number, number.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     public Task<Client> CreateAsync(Client client)
     {
         Clients.Add(client);
         return Task.FromResult(client);
+    }
+
+    public Task CreateManyAsync(IReadOnlyCollection<Client> clients)
+    {
+        Clients.AddRange(clients);
+        return Task.CompletedTask;
     }
 
     public Task<IEnumerable<Client>> GetAllAsync() => Task.FromResult<IEnumerable<Client>>(Clients);
