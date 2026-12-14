@@ -117,11 +117,12 @@ public class CheckoutService : ICheckoutService
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
 
-        if (record.IsCheckedIn)
-            throw new InvalidOperationException(T("This item is already checked in."));
-
+        // Marking as lost also closes the record, so this comes first
         if (record.IsLost)
             throw new InvalidOperationException(T("This item was marked lost and cannot be checked in."));
+
+        if (record.IsCheckedIn)
+            throw new InvalidOperationException(T("This item is already checked in."));
 
         var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
             ?? throw new KeyNotFoundException(T("Item not found."));
@@ -154,6 +155,9 @@ public class CheckoutService : ICheckoutService
     {
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
+
+        if (record.IsLost)
+            throw new InvalidOperationException(T("This item is already marked lost."));
 
         if (record.IsCheckedIn)
             throw new InvalidOperationException(T("Cannot mark a returned item as lost."));
@@ -190,16 +194,16 @@ public class CheckoutService : ICheckoutService
     public async Task<CheckoutRecordDto> MarkFoundAsync(MarkFoundDto dto, int userId, string username)
     {
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
-            ?? throw new KeyNotFoundException("Checkout record not found.");
+            ?? throw new KeyNotFoundException(T("Checkout record not found."));
 
         if (!record.IsLost)
-            throw new InvalidOperationException("Item is not marked as lost.");
+            throw new InvalidOperationException(T("This item is not marked lost."));
 
         var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
-            ?? throw new KeyNotFoundException("Item not found.");
+            ?? throw new KeyNotFoundException(T("Item not found."));
 
         if (item is not ReusableItem reusable)
-            throw new InvalidOperationException("Expected a reusable item for this checkout record.");
+            throw new InvalidOperationException(T("Expected a reusable item for this checkout record."));
 
         record.IsLost      = false;
         record.CheckedInAt = null;

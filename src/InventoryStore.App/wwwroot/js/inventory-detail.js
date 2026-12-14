@@ -34,6 +34,14 @@ async function openItemModal(id) {
     _needsReload = false;
     clearJobNumber('co-job');
     clearJobNumber('adjust-job');
+    // Nothing of the item before: neither its message nor what was typed for it
+    clearAlert('modal-alert');
+    // The fields are missing for a Viewer
+    Object.entries({ 'co-qty': '1', 'adjust-qty': '1', 'co-notes': '', 'adjust-notes': '', 'co-by': '', 'co-client-id': '' }).forEach(([id, value]) => {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
+    });
+    ['co-client-dd', 'co-client-err'].forEach(id => document.getElementById(id)?.classList.add('d-none'));
 
     setLoading(true);
     showViewMode(false);
@@ -378,6 +386,7 @@ async function handleConsume() {
         document.getElementById('adjust-notes').value = '';
         clearJobNumber('adjust-job');
         document.getElementById('adjust-qty').value = '1';
+        clearAlert('modal-alert');
         _needsReload = true;
         await refreshModal();
         // Glow the stock number red instead of a banner that shifts the buttons.
@@ -395,6 +404,7 @@ async function handleRestock() {
     if (res.success) {
         document.getElementById('adjust-notes').value = '';
         document.getElementById('adjust-qty').value = '1';
+        clearAlert('modal-alert');
         _needsReload = true;
         await refreshModal();
         // Glow the stock number green instead of a banner that shifts the buttons.
@@ -473,17 +483,7 @@ function populateKitView(s) {
 // POSTs JSON to a /api/inventory/kit/* endpoint. Resolves to the parsed body, or throws the
 // server's plain-text message so callers can surface it.
 async function kitApiPost(path, body) {
-    const res = await fetch('/api/inventory/kit/' + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body)
-    });
-    if (!res.ok) {
-        let text = (await res.text() || '').trim();
-        if (!text || text.charAt(0) === '<') text = t('Something went wrong ({0}).', res.status);
-        throw text;
-    }
+    const res = await apiSend('/api/inventory/kit/' + path, body);
     try { return await res.json(); } catch { return {}; }
 }
 
@@ -639,16 +639,18 @@ window.handleKitLost = async function (kitCheckoutId) {
 async function apiPost(handler, data) {
     const token = document.getElementById('af-token').value;
     const body  = new URLSearchParams(data);
-    const res   = await fetch(`/Inventory?handler=${handler}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'RequestVerificationToken': token
-        },
-        body: body.toString()
-    });
-    if (!res.ok) return { success: false, error: t('Server error ({0})', res.status) };
-    try { return await res.json(); } catch { return { success: false, error: t('Invalid response') }; }
+    let res;
+    try {
+        res = await apiFetch(`/Inventory?handler=${handler}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'RequestVerificationToken': token
+            },
+            body: body.toString()
+        });
+    } catch (msg) { return { success: false, error: msg }; }
+    try { return await res.json(); } catch { return { success: false, error: t('Server error ({0})', res.status) }; }
 }
 
 function setLoading(show) {
@@ -656,12 +658,14 @@ function setLoading(show) {
     if (show) document.getElementById('modal-content').classList.add('d-none');
 }
 
+let _alertTimer = null;
 function showAlert(elId, msg, type) {
     const el = document.getElementById(elId);
     if (!el) return;
+    clearTimeout(_alertTimer);
     el.className = `alert alert-${type} mb-3`;
-    el.textContent = msg;
-    if (type === 'success') setTimeout(() => clearAlert(elId), 3000);
+    fillAlert(el, msg);
+    if (type === 'success') _alertTimer = setTimeout(() => clearAlert(elId), 3000);
 }
 
 function clearAlert(elId) {
@@ -723,18 +727,17 @@ window.onCoClientInput = function () {
 
 function showCoClientDd(clients, query) {
     var dd = document.getElementById('co-client-dd');
-    var escH = function (s) { return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
     var rows = (clients || []).map(function (c) {
         return '<div class="px-2 py-1" style="cursor:pointer" ' +
-            'onmousedown="selectCoClient(' + c.id + ',\'' + escH(c.displayName).replace(/'/g,"&#39;") + '\')"' +
+            'data-name="' + escHtml(c.displayName) + '" onmousedown="selectCoClient(' + c.id + ', this.dataset.name)" ' +
             'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-            escH(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + escH(c.phone) + '</span>' : '') +
+            escHtml(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + escHtml(c.phone) + '</span>' : '') +
             '</div>';
     });
     rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-        'onmousedown="quickCreateCoClient(\'' + escH(query).replace(/'/g,"&#39;") + '\')"' +
+        'data-name="' + escHtml(query) + '" onmousedown="quickCreateCoClient(this.dataset.name)" ' +
         'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        '<i class="bi bi-person-plus me-1"></i>' + t('Create "{0}"', escH(query)) + '</div>');
+        '<i class="bi bi-person-plus me-1"></i>' + t('Create "{0}"', escHtml(query)) + '</div>');
     dd.innerHTML = rows.join('');
     dd.classList.remove('d-none');
 }
@@ -751,15 +754,10 @@ window.selectCoClient = function (id, name) {
 
 window.quickCreateCoClient = function (name) {
     hideCoClientDd();
-    fetch('/api/clients/quick-create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name: name })
-    })
-    .then(function (r) { return r.json(); })
-    .then(function (c) { selectCoClient(c.id, c.displayName); })
-    .catch(function () {});
+    apiSend('/api/clients/quick-create', { name: name })
+        .then(function (r) { return r.json(); })
+        .then(function (c) { selectCoClient(c.id, c.displayName); })
+        .catch(function (msg) { showAlert('modal-alert', typeof msg === 'string' ? msg : t('Failed to create client.'), 'danger'); });
 };
 
 // ── Edit item modal ───────────────────────────────────────────────────────────
@@ -1096,7 +1094,7 @@ async function saveEditItem() {
 
     const token = document.getElementById('af-token').value;
     try {
-        const res = await fetch('/Inventory?handler=EditItem', {
+        const res = await apiFetch('/Inventory?handler=EditItem', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
@@ -1132,8 +1130,8 @@ async function saveEditItem() {
             showEditAlert(data.error || t('Save failed.'), 'danger');
             saveBtn.disabled = false;
         }
-    } catch {
-        showEditAlert(t('Network error.'), 'danger');
+    } catch (msg) {
+        showEditAlert(typeof msg === 'string' ? msg : t('Save failed.'), 'danger');
         saveBtn.disabled = false;
     }
 }
@@ -1141,8 +1139,7 @@ async function saveEditItem() {
 function showEditAlert(msg, type) {
     const el = document.getElementById('edit-alert');
     el.className = `alert alert-${type} mb-3`;
-    el.textContent = msg;
-    el.classList.remove('d-none');
+    fillAlert(el, msg);
     el.scrollIntoView({ block: 'nearest' });
 }
 
@@ -1502,19 +1499,8 @@ function renderViewMaintenance(s, m) {
         </div>`;
 }
 
-async function maintApiPost(path, body) {
-    const res = await fetch('/api/inventory/maintenance/' + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify(body)
-    });
-    if (!res.ok) {
-        let text = (await res.text() || '').trim();
-        if (!text || text.charAt(0) === '<') text = t('Something went wrong ({0}).', res.status);
-        throw text;
-    }
-    return res;
+function maintApiPost(path, body) {
+    return apiSend('/api/inventory/maintenance/' + path, body);
 }
 
 window.handleMaintenanceOut = async function () {
@@ -1556,16 +1542,15 @@ window.onMaintVendorInput = function () {
 function showMaintVendorDd(vendors, query) {
     const dd = document.getElementById('maint-vendor-dd');
     if (!dd) return;
-    const escH = s => s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     const rows = (vendors || []).map(v =>
         '<div class="px-2 py-1" style="cursor:pointer" ' +
-        'onmousedown="selectMaintVendor(' + v.id + ',\'' + escH(v.name).replace(/'/g,"&#39;") + '\')" ' +
+        'data-name="' + escHtml(v.name) + '" onmousedown="selectMaintVendor(' + v.id + ', this.dataset.name)" ' +
         'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        escH(v.name) + (v.phone ? '<span class="text-muted ms-2">' + escH(v.phone) + '</span>' : '') + '</div>');
+        escHtml(v.name) + (v.phone ? '<span class="text-muted ms-2">' + escHtml(v.phone) + '</span>' : '') + '</div>');
     rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-        'onmousedown="quickCreateMaintVendor(\'' + escH(query).replace(/'/g,"&#39;") + '\')" ' +
+        'data-name="' + escHtml(query) + '" onmousedown="quickCreateMaintVendor(this.dataset.name)" ' +
         'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        '<i class="bi bi-plus-circle me-1"></i>' + t('Create "{0}"', escH(query)) + '</div>');
+        '<i class="bi bi-plus-circle me-1"></i>' + t('Create "{0}"', escHtml(query)) + '</div>');
     dd.innerHTML = rows.join('');
     dd.classList.remove('d-none');
 }
@@ -1643,21 +1628,18 @@ async function saveMaintenance() {
         itemId: _editItemId,
         lastMaintainedDate: document.getElementById('edit-maint-last').value || null,
         intervalValue: parseInt(document.getElementById('edit-maint-interval').value) || 0,
-        intervalUnit: parseInt(document.getElementById('edit-maint-unit').value) || 1,
+        intervalUnit: Number(document.getElementById('edit-maint-unit').value),    // 0 means days
         notes: document.getElementById('edit-maint-notes').value.trim() || null
     };
     btn.disabled = true;
     status.innerHTML = '';
     try {
-        const res = await fetch('/api/inventory/maintenance/schedule', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(payload)
-        });
-        status.innerHTML = res.ok
-            ? `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Saved.')}</span>`
-            : `<span class="text-danger">${t('Save failed.')}</span>`;
-        if (res.ok) { updateEditMaintNext(); _needsReload = true; }
-    } catch {
-        status.innerHTML = `<span class="text-danger">${t('Network error.')}</span>`;
+        await maintApiPost('schedule', payload);
+        status.innerHTML = `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Saved.')}</span>`;
+        updateEditMaintNext();
+        _needsReload = true;
+    } catch (msg) {
+        status.innerHTML = `<span class="text-danger">${esc(msg)}</span>`;
     } finally {
         btn.disabled = false;
     }

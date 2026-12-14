@@ -7,17 +7,15 @@
     var videoEl = document.getElementById('term-scan-video');
 
     function $(id) { return document.getElementById(id); }
-    function esc(s) {
-        return s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
+    var esc = window.escHtml;
 
+    var alertTimer = null;
     function showAlert(msg, type) {
         var el = $('term-alert');
+        clearTimeout(alertTimer);
         el.className = 'alert term-card fs-5 py-3 alert-' + (type || 'danger');
-        el.textContent = msg;
-        el.classList.remove('d-none');
-        if (type === 'success') setTimeout(function () { el.classList.add('d-none'); }, 2500);
+        fillAlert(el, msg);
+        if (type === 'success') alertTimer = setTimeout(function () { el.classList.add('d-none'); }, 2500);
     }
     function hideAlert() { $('term-alert').classList.add('d-none'); }
 
@@ -27,73 +25,73 @@
 
     // ── Search / lookup ───────────────────────────────────────────────
     // One omni search box: try an exact SKU match first, then fall back to a name search.
+    var searchInput = $('term-search-input');
+    var liveTimer = null;
+    var lookupNo = 0;    // the answer to an earlier lookup is ignored
+
     window.termSearch = function () {
-        var val = ($('term-search-input').value || '').trim();
+        var val = searchInput.value.trim();
+        clearTimeout(liveTimer);
         if (!val) return;
-        hideAlert();
-        lookupSku(val);
+        lookUp(findItems(val));
     };
 
-    $('term-search-input').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); termSearch(); }
+    searchInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        termSearch();
+        searchInput.select();    // the next scan replaces this code
     });
+
+    sendScansTo(searchInput, function () { return !document.querySelector('.modal.show'); });
 
     // Live results as you type: show name/SKU matches in the picker without auto-opening,
     // so typing "hyd" surfaces "Hydrogen peroxide" before you finish.
-    var liveTimer = null;
-    $('term-search-input').addEventListener('input', function () {
+    searchInput.addEventListener('input', function () {
         clearTimeout(liveTimer);
-        var v = ($('term-search-input').value || '').trim();
+        var v = searchInput.value.trim();
         if (v.length < 2) { hideAllCards(); return; }
         liveTimer = setTimeout(function () { liveSearch(v); }, 250);
     });
 
     function liveSearch(q) {
-        fetch('/api/inventory/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-            .then(function (r) { return r.json(); })
+        var no = lookupNo;
+        apiGet('/api/inventory/search?q=' + encodeURIComponent(q))
             .then(function (results) {
-                // Ignore stale responses if the box changed while the request was in flight.
-                if (($('term-search-input').value || '').trim() !== q) return;
+                // Too late: the box changed or Enter started the real lookup.
+                if (no !== lookupNo || searchInput.value.trim() !== q) return;
+                lookupNo++;
+                currentItem = null;
                 if (results && results.length) { showPicker(results); }
                 else { hideAllCards(); }
             })
             .catch(function () {});
     }
 
-    function lookupSku(sku) {
-        fetch('/api/inventory/status?sku=' + encodeURIComponent(sku), { credentials: 'include' })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (item) {
-                if (item && item.id) { loadItem(item); return; }
-                // No exact SKU hit - fall back to the name search.
-                searchByName(sku);
-            })
-            // If the exact-SKU lookup itself fails, still try the name search
-            // rather than dead-ending on "not found".
-            .catch(function () { searchByName(sku); });
+    // Shows what was found: one item, a list to choose from, or "not found".
+    function lookUp(find) {
+        var no = ++lookupNo;
+        hideAlert();
+        currentItem = null;    // an action that is still being sent must not bring the old card back
+        find.then(function (found) {
+            if (no !== lookupNo) return;
+            if (Array.isArray(found) && found.length) showPicker(found);
+            else if (found && found.id) loadItem(found);
+            else showNotFound();
+        }).catch(function (msg) {
+            if (no !== lookupNo) return;
+            hideAllCards();
+            showAlert(msg);
+        });
     }
 
-    function searchByName(q) {
-        fetch('/api/inventory/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (results) {
-                if (!results || results.length === 0) { showNotFound(); }
-                else if (results.length === 1) { lookupById(results[0].id); }
-                else { showPicker(results); }
-            })
-            .catch(function () { showNotFound(); });
-    }
-
-    function lookupById(id) {
-        fetch('/api/inventory/status/' + id, { credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (item) { item && item.id ? loadItem(item) : showNotFound(); })
-            .catch(function () { showNotFound(); });
-    }
-
+    // After an action. A lookup that was started meanwhile wins.
     function refresh() {
         if (!currentItem) return;
-        lookupById(currentItem.id);
+        var no = lookupNo;
+        itemStatus(currentItem.id)
+            .then(function (item) { if (no === lookupNo && item && item.id) loadItem(item); })
+            .catch(function () {});
     }
 
     // ── Rendering ─────────────────────────────────────────────────────
@@ -121,7 +119,7 @@
         }).join('');
         $('term-picker').classList.remove('d-none');
     }
-    window.termPick = function (id) { lookupById(id); };
+    window.termPick = function (id) { lookUp(itemStatus(id)); };
 
     function loadItem(item) {
         currentItem = item;
@@ -138,17 +136,11 @@
             $('term-warning').classList.add('d-none');
         }
 
-        // Maintenance due/overdue warning (shares the scanner's logic).
-        var termMaint = $('term-maintenance-warning');
-        if (termMaint) {
-            termMaint.classList.add('d-none');
-            var mw = (window.modules && window.modules.maintenance && window.maintenanceWarning)
-                ? window.maintenanceWarning(item) : null;
-            if (mw) {
-                $('term-maintenance-text').textContent = mw.text;
-                termMaint.className = 'alert ' + mw.cls + ' py-2 px-3 mb-2';
-                termMaint.classList.remove('d-none');
-            }
+        var mw = maintenanceWarning(item);
+        $('term-maintenance-warning').classList.add('d-none');
+        if (mw) {
+            $('term-maintenance-text').textContent = mw.text;
+            $('term-maintenance-warning').className = 'alert ' + mw.cls + ' py-2 px-3 fs-6';
         }
 
         updateStockBadge(item);
@@ -248,12 +240,13 @@
     }
 
     window.termReset = function () {
+        clearTimeout(liveTimer);
+        lookupNo++;
         hideAllCards();
         hideAlert();
         currentItem = null;
-        var input = $('term-search-input');
-        input.value = '';
-        input.focus();
+        searchInput.value = '';
+        searchInput.focus();
     };
 
     window.termStep = function (id, delta) {
@@ -266,21 +259,7 @@
     // ── Actions ───────────────────────────────────────────────────────
     function apiPost(url, body, btn) {
         if (btn) btn.disabled = true;
-        return fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify(body)
-        }).then(function (r) {
-            if (!r.ok) return r.text().then(function (text) {
-                // The API returns a plain friendly message on validation errors. Anything that
-                // looks like an HTML error page is swapped for a generic line so we never dump markup.
-                text = (text || '').trim();
-                if (!text || text.charAt(0) === '<') text = t('Something went wrong ({0}).', r.status);
-                throw text;
-            });
-            return r;
-        }).finally(function () { if (btn) btn.disabled = false; });
+        return apiSend(url, body).finally(function () { if (btn) btn.disabled = false; });
     }
 
     window.termCheckout = function () {
@@ -327,8 +306,7 @@
         var q = ($('term-client-input').value || '').trim();
         if (q.length < 1) { $('term-client-dd').classList.add('d-none'); return; }
         clientTimer = setTimeout(function () {
-            fetch('/api/clients/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-                .then(function (r) { return r.json(); })
+            apiGet('/api/clients/search?q=' + encodeURIComponent(q))
                 .then(function (clients) { showClientDd(clients, q); })
                 .catch(function () { $('term-client-dd').classList.add('d-none'); });
         }, 200);
@@ -337,11 +315,11 @@
     function showClientDd(clients, query) {
         var dd = $('term-client-dd');
         var rows = (clients || []).map(function (c) {
-            return '<div style="cursor:pointer" onmousedown="termSelectClient(' + c.id + ',\'' + esc(c.displayName) + '\')">' +
+            return '<div style="cursor:pointer" data-name="' + esc(c.displayName) + '" onmousedown="termSelectClient(' + c.id + ', this.dataset.name)">' +
                 esc(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + esc(c.phone) + '</span>' : '') + '</div>';
         });
         rows.push('<div class="text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-            'onmousedown="termQuickCreateClient(\'' + esc(query) + '\')">' +
+            'data-name="' + esc(query) + '" onmousedown="termQuickCreateClient(this.dataset.name)">' +
             '<i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', esc(query)) + '</div>');
         dd.innerHTML = rows.join('');
         dd.classList.remove('d-none');
@@ -355,15 +333,10 @@
 
     window.termQuickCreateClient = function (name) {
         $('term-client-dd').classList.add('d-none');
-        fetch('/api/clients/quick-create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ name: name })
-        })
+        apiSend('/api/clients/quick-create', { name: name })
             .then(function (r) { return r.json(); })
             .then(function (c) { termSelectClient(c.id, c.displayName); })
-            .catch(function () { showAlert(t('Could not create borrower.')); });
+            .catch(function (msg) { showAlert(typeof msg === 'string' ? msg : t('Could not create borrower.')); });
     };
 
     // ── Kits ──────────────────────────────────────────────────────────
@@ -411,12 +384,21 @@
             checkoutsHtml;
     }
 
-    function kitAlert(msg, type) {
+    function isShown(kit) { return !!currentItem && currentItem.id === kit.id; }
+
+    function kitAlert(kit, msg, type) {
+        // The next item may have been scanned before the answer came
+        if (!isShown(kit)) { showAlert(kit.name + ': ' + msg, type); return; }
         var el = $('term-kit-alert');
-        if (!el) { showAlert(msg, type); return; }
         el.className = 'alert py-2 px-3 fs-6 alert-' + (type || 'danger');
-        el.innerHTML = msg;
-        el.classList.remove('d-none');
+        fillAlert(el, msg);
+    }
+
+    // Shortages with their buttons. Names in `html` must be escaped.
+    function kitShortageAlert(html, type) {
+        var el = $('term-kit-alert');
+        el.className = 'alert py-2 px-3 fs-6 alert-' + type;
+        el.innerHTML = html;
     }
 
     function kitShortageList(result) {
@@ -428,15 +410,22 @@
 
     // Runs a kit checkout/consume, surfacing the cancel / proceed-with-available choice on shortages.
     function runKitAction(path, body, okMsg) {
+        var kit = currentItem;
         apiPost('/api/inventory/kit/' + path, body)
             .then(function (r) { return r.json(); })
             .then(function (result) {
                 if (result.needsConfirmation) {
-                    if (!result.allowPartial) {
-                        kitAlert(kitShortageList(result) + '<div class="mt-1">' + t('This kit must be complete.') + '</div>', 'danger');
+                    if (!isShown(kit)) {
+                        kitAlert(kit, t('Action failed.') + ' ' + t('Some items are short:') + ' ' + (result.shortages || []).map(function (s) {
+                            return t('{0}: need {1}, {2} avail', s.name, s.required, s.available);
+                        }).join('; '));
                         return;
                     }
-                    kitAlert(kitShortageList(result) +
+                    if (!result.allowPartial) {
+                        kitShortageAlert(kitShortageList(result) + '<div class="mt-1">' + t('This kit must be complete.') + '</div>', 'danger');
+                        return;
+                    }
+                    kitShortageAlert(kitShortageList(result) +
                         '<div class="mt-2 d-flex gap-2">' +
                         '<button class="btn btn-warning" id="term-kit-partial">' + t('Use what\'s available') + '</button>' +
                         '<button class="btn btn-outline-secondary" onclick="$id(\'term-kit-alert\').classList.add(\'d-none\')">' + t('Cancel') + '</button>' +
@@ -445,14 +434,14 @@
                         body.allowPartialFallback = true;
                         apiPost('/api/inventory/kit/' + path, body)
                             .then(function () { showAlert(okMsg, 'success'); refresh(); })
-                            .catch(function (m) { kitAlert(m || t('Action failed.'), 'danger'); });
+                            .catch(function (m) { kitAlert(kit, m || t('Action failed.')); });
                     };
                     return;
                 }
                 showAlert(okMsg, 'success');
                 refresh();
             })
-            .catch(function (m) { kitAlert(m || t('Action failed.'), 'danger'); });
+            .catch(function (m) { kitAlert(kit, m || t('Action failed.')); });
     }
 
     // Small helper so inline onclick can reach elements without polluting globals further.
@@ -462,32 +451,34 @@
         if (!currentItem) return;
         var by = ($('term-kit-by').value || '').trim();
         var qty = parseInt($('term-kit-co-qty').value) || 1;
-        if (!by) { kitAlert(t('Enter a borrower name first.'), 'warning'); $('term-kit-by').focus(); return; }
+        if (!by) { kitAlert(currentItem, t('Enter a borrower name first.'), 'warning'); $('term-kit-by').focus(); return; }
         runKitAction('checkout', { kitId: currentItem.id, quantity: qty, checkedOutBy: by, jobNumber: jobNumberFrom('term-kit-job') }, t('Kit checked out to {0}.', by));
     };
 
-    function doKitCheckin(kitCheckoutId, usage) {
+    function doKitCheckin(kit, kitCheckoutId, usage) {
         var body = usage ? { kitCheckoutId: kitCheckoutId, usage: usage } : { kitCheckoutId: kitCheckoutId };
         return apiPost('/api/inventory/kit/checkin', body)
             .then(function () { showAlert(t('Kit checked in.'), 'success'); refresh(); })
-            .catch(function (m) { kitAlert(m || t('Check in failed.'), 'danger'); });
+            .catch(function (m) { kitAlert(kit, m || t('Check in failed.')); });
     }
 
     window.termKitCheckin = function (kitCheckoutId) {
+        var kit = currentItem;
+        if (!kit) return;
         // When reconciliation is on, ask how many consumables were used before checking in. The
         // meta endpoint returns enabled:false (or no lines) when there is nothing to reconcile.
         fetch('/api/inventory/kit/reconcile/meta/' + kitCheckoutId, { credentials: 'include' })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (meta) {
-                if (!meta || !meta.enabled || !(meta.lines || []).length) { doKitCheckin(kitCheckoutId, null); return; }
-                showKitReconcileModal(kitCheckoutId, meta.mode || 'used', meta.lines);
+                if (!meta || !meta.enabled || !(meta.lines || []).length) { doKitCheckin(kit, kitCheckoutId, null); return; }
+                showKitReconcileModal(kit, kitCheckoutId, meta.mode || 'used', meta.lines);
             })
-            .catch(function () { doKitCheckin(kitCheckoutId, null); });
+            .catch(function () { doKitCheckin(kit, kitCheckoutId, null); });
     };
 
     // Builds a touch-first modal listing each consumable with a big +/- stepper. The user counts up
     // from zero. "used" mode counts what got used; "remain" mode counts what came back unused.
-    function showKitReconcileModal(kitCheckoutId, mode, lines) {
+    function showKitReconcileModal(kit, kitCheckoutId, mode, lines) {
         var existing = $('term-recon-modal');
         if (existing) existing.parentNode.removeChild(existing);
 
@@ -535,9 +526,9 @@
                 return { consumableItemId: parseInt(row.dataset.id, 10), usedQuantity: remainMode ? (alloc - n) : n };
             });
             modal.hide();
-            doKitCheckin(kitCheckoutId, usage);
+            doKitCheckin(kit, kitCheckoutId, usage);
         };
-        $('term-recon-skip').onclick = function () { modal.hide(); doKitCheckin(kitCheckoutId, null); };
+        $('term-recon-skip').onclick = function () { modal.hide(); doKitCheckin(kit, kitCheckoutId, null); };
 
         modal.show();
     }
@@ -559,8 +550,8 @@
         scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
             onResult: function (text) {
                 termStopScan();
-                $('term-search-input').value = text;
-                lookupSku(text);
+                searchInput.value = text;
+                termSearch();
             },
             onError: function (err) {
                 termStopScan();

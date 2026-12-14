@@ -24,8 +24,8 @@
     .pub-header {
       background: #1e2530; color: #fff;
       padding: .65rem 1.25rem;
-      display: flex; align-items: center; justify-content: space-between;
-      gap: .75rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .25rem .75rem;
     }
     .pub-brand { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: .5rem; }
     .pub-badge-box {
@@ -121,7 +121,7 @@ else
         <div class="item-row">
           <span class="type-dot @(item.ItemType == ItemType.Reusable ? "type-reusable" : "type-consumable")"
                 title="@T(item.ItemType.ToString())"></span>
-          <div class="flex-grow-1 min-width-0">
+          <div class="flex-grow-1" style="min-width:0">
             <div class="item-name" title="@item.Name">@item.Name</div>
             @if (!string.IsNullOrEmpty(item.Location))
             {
@@ -134,7 +134,7 @@ else
     </div>
   }
 
-  <div id="pub-pager-bar" style="display:flex;align-items:center;justify-content:space-between;padding:.5rem .75rem;font-size:.75rem;color:#64748b;border-top:1px solid #e2e8f0;margin:.75rem;background:#fff;border-radius:6px;">
+  <div id="pub-pager-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;justify-content:space-between;padding:.5rem .75rem;font-size:.75rem;color:#64748b;border-top:1px solid #e2e8f0;margin:.75rem;background:#fff;border-radius:6px;">
     <span id="pub-range"></span>
     <div style="display:flex;align-items:center;gap:.35rem;">
       <select id="pub-size" style="font-size:.75rem;padding:.15rem .3rem;border:1px solid #cbd5e1;border-radius:4px;background:#fff;" onchange="pubPgSz(this.value)">

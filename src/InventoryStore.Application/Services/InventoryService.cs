@@ -175,7 +175,7 @@ public class InventoryService : IInventoryService
             var active = await _kitRepository.GetActiveByKitAsync(id);
             if (active.Any())
                 throw new InvalidOperationException(
-                    "This kit is currently checked out. Check it in before deleting.");
+                    T("This kit is currently checked out. Check it in before deleting."));
             // Drop its checkout-group history (member lines cascade with the kit row).
             await _kitRepository.DeleteByKitItemIdAsync(id);
         }

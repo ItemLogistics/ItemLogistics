@@ -11,6 +11,9 @@ public interface IAppTimeZone
     /// <summary>Configured IANA id, or empty when unset (server-local is then used for date math).</summary>
     string Id { get; }
 
+    /// <summary>The configured zone (server-local when unset).</summary>
+    TimeZoneInfo Zone { get; }
+
     /// <summary>Current wall-clock time in the configured zone (server-local when unset).</summary>
     DateTime Now();
 

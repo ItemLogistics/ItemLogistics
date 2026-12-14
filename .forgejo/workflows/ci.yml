@@ -35,6 +35,9 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
+      - name: Test the browser scripts
+        run: node --test tests/scripts/*.test.mjs
+
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
       # the release for the test instance and starts it once.
       - name: Package the Linux app

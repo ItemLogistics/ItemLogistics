@@ -576,6 +576,12 @@ internal class Program
                 {
                     OnRedirectToLogin = ctx =>
                     {
+                        // A script cannot do anything with the login page; it needs to know that nothing was done.
+                        if (ctx.Request.Path.StartsWithSegments("/api"))
+                        {
+                            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            return Task.CompletedTask;
+                        }
                         // Preserve the originally requested page (e.g. /Terminal) as ReturnUrl so
                         // login sends the user back where they were headed.
                         ctx.Response.Redirect(ctx.RedirectUri);
@@ -583,7 +589,10 @@ internal class Program
                     },
                     OnRedirectToAccessDenied = ctx =>
                     {
-                        ctx.Response.Redirect("/Auth/Login");
+                        if (ctx.Request.Path.StartsWithSegments("/api"))
+                            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        else
+                            ctx.Response.Redirect("/Auth/Login");
                         return Task.CompletedTask;
                     }
                 };
@@ -791,7 +800,7 @@ internal class Program
             });
 
             // ── Tunnel API ───────────────────────────────────────────────
-            endpoints.MapGet("/api/tunnel/status", [Authorize] (TunnelService tunnel) =>
+            endpoints.MapGet("/api/tunnel/status", [Authorize(Roles = "Admin")] (TunnelService tunnel) =>
                 Results.Ok(new
                 {
                     state   = tunnel.State.ToString(),
@@ -799,13 +808,13 @@ internal class Program
                     error   = tunnel.Error
                 }));
 
-            endpoints.MapPost("/api/tunnel/start-quick", [Authorize] (TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/start-quick", [Authorize(Roles = "Admin")] (TunnelService tunnel) =>
             {
                 _ = Task.Run(() => tunnel.StartQuickAsync());
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-named", [Authorize] async (HttpContext ctx, TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/start-named", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartNamedTunnelRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Token))
@@ -814,7 +823,7 @@ internal class Program
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-localtunnel", [Authorize] async (HttpContext ctx, TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/start-localtunnel", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartLocalTunnelRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Subdomain))
@@ -823,7 +832,7 @@ internal class Program
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-serveo", [Authorize] async (HttpContext ctx, TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/start-serveo", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartServeoRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Subdomain))
@@ -832,19 +841,19 @@ internal class Program
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/generate-serveo-key", [Authorize] async (TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/generate-serveo-key", [Authorize(Roles = "Admin")] async (TunnelService tunnel) =>
             {
                 var publicKey = await tunnel.EnsureServeoKeyAsync();
                 return Results.Ok(new { publicKey });
             });
 
-            endpoints.MapPost("/api/tunnel/regenerate-serveo-key", [Authorize] async (TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/regenerate-serveo-key", [Authorize(Roles = "Admin")] async (TunnelService tunnel) =>
             {
                 var publicKey = await tunnel.RegenerateServeoKeyAsync();
                 return Results.Ok(new { publicKey });
             });
 
-            endpoints.MapPost("/api/tunnel/stop", [Authorize] async (TunnelService tunnel) =>
+            endpoints.MapPost("/api/tunnel/stop", [Authorize(Roles = "Admin")] async (TunnelService tunnel) =>
             {
                 await tunnel.StopAsync();
                 return Results.Ok();
@@ -1283,14 +1292,21 @@ internal class Program
             endpoints.MapPost("/api/inventory/quick-add", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IInventoryService inv, ICheckoutService checkout) =>
             {
                 var dto = await ctx.Request.ReadFromJsonAsync<QuickAddRequest>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.Name)) return Results.BadRequest(new { error = T("Name is required.") });
+                if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
+                    return Results.Text(T("Name is required."), "text/plain", null, StatusCodes.Status400BadRequest);
                 var (uid, uname) = HttpContextExtensions.GetUser(ctx);
                 var itemType = dto.ItemType == 0 ? InventoryStore.Domain.Enums.ItemType.Consumable : InventoryStore.Domain.Enums.ItemType.Reusable;
-                var created = await inv.CreateItemAsync(
-                    new Application.DTOs.CreateInventoryItemDto(dto.Name, dto.Quantity, null, dto.Location, dto.Sku, 0, itemType, null, null, null, dto.MetadataId),
-                    uid, uname);
-                var status = await checkout.GetItemStatusAsync(created.Id);
-                return Results.Ok(status);
+                try
+                {
+                    var created = await inv.CreateItemAsync(
+                        new Application.DTOs.CreateInventoryItemDto(dto.Name, dto.Quantity, null, dto.Location, dto.Sku, 0, itemType, null, null, null, dto.MetadataId),
+                        uid, uname);
+                    return Results.Ok(await checkout.GetItemStatusAsync(created.Id));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
+                }
             });
 
             endpoints.MapPost("/api/inventory/checkout", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, ICheckoutService svc) =>
