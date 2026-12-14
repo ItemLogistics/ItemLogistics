@@ -72,7 +72,7 @@ public class ReportService : IReportService
                 var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
                 return new CheckedOutItemRow(
                     r.InventoryItemId,
-                    item?.Name ?? "Unknown",
+                    item?.Name ?? T("Unknown"),
                     item?.Location,
                     item?.SKU,
                     r.CheckedOutBy,
@@ -91,7 +91,7 @@ public class ReportService : IReportService
                 var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
                 return new LostItemRow(
                     r.InventoryItemId,
-                    item?.Name ?? "Unknown",
+                    item?.Name ?? T("Unknown"),
                     item?.Location,
                     item?.SKU,
                     r.CheckedOutBy,
@@ -136,7 +136,7 @@ public class ReportService : IReportService
             var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
             return new CheckedOutItemRow(
                 r.InventoryItemId,
-                item?.Name ?? "Unknown",
+                item?.Name ?? T("Unknown"),
                 item?.Location,
                 item?.SKU,
                 r.CheckedOutBy,
@@ -163,7 +163,7 @@ public class ReportService : IReportService
             var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
             return new LostItemRow(
                 r.InventoryItemId,
-                item?.Name ?? "Unknown",
+                item?.Name ?? T("Unknown"),
                 item?.Location,
                 item?.SKU,
                 r.CheckedOutBy,
