@@ -2,14 +2,13 @@ using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Services;
 using InventoryStore.Domain.Entities;
 using InventoryStore.Domain.Enums;
-using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Tests.Fakes;
 
 namespace InventoryStore.Tests;
 
 public class AdminSetupTests
 {
-    private readonly UserList _users = new();
+    private readonly FakeUserRepository _users = new();
     private AuthenticationService Service() =>
         new(_users, new SilentActivityLogRepository(), new PlainHasher(), null!, null!, null!, null!);
 
@@ -37,25 +36,5 @@ public class AdminSetupTests
     {
         public string Hash(string password) => password;
         public bool Verify(string password, string hash) => password == hash;
-    }
-
-    private sealed class UserList : IUserRepository
-    {
-        public List<User> All { get; } = [];
-
-        public Task<bool> AnyAsync() => Task.FromResult(All.Count > 0);
-        public Task<User> CreateAsync(User user)
-        {
-            All.Add(user);
-            return Task.FromResult(user);
-        }
-
-        public Task<User?> GetByIdAsync(int id) => throw new NotSupportedException();
-        public Task<User?> GetByUsernameAsync(string username) => throw new NotSupportedException();
-        public Task<User?> GetByEmailAsync(string email) => throw new NotSupportedException();
-        public Task<IEnumerable<User>> GetAllAsync() => throw new NotSupportedException();
-        public Task UpdateAsync(User user) => throw new NotSupportedException();
-        public Task DeleteAsync(int id) => throw new NotSupportedException();
-        public Task<User?> GetAdminAsync() => throw new NotSupportedException();
     }
 }

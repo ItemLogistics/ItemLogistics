@@ -15,6 +15,7 @@ public class ForgotPasswordModel : PageModel
     public InputModel Input { get; set; } = new();
 
     public bool Submitted { get; set; }
+    public string? ErrorMessage { get; set; }
 
     public ForgotPasswordModel(IUserAuthService authService, IEmailSender emailSender,
         InventoryStore.App.Modules.IModuleRegistry modules)
@@ -44,8 +45,14 @@ public class ForgotPasswordModel : PageModel
         if (!ModelState.IsValid)
             return Page();
 
-        var baseUrl = $"{Request.Scheme}://{Request.Host}";
-        await _authService.RequestPasswordResetAsync(Input.UsernameOrEmail.Trim(), baseUrl);
+        // An address that is none cannot belong to this computer either
+        if (!Uri.TryCreate($"{Request.Scheme}://{Request.Host}", UriKind.Absolute, out var baseUrl))
+            baseUrl = new Uri("http://invalid");
+        if (!await _authService.RequestPasswordResetAsync(Input.UsernameOrEmail.Trim(), baseUrl))
+        {
+            ErrorMessage = T("No reset link can be sent from this address. An Admin has to enter the public base URL in Settings first.");
+            return Page();
+        }
 
         // Enumeration-safe: show the same confirmation regardless of whether the account
         // exists or has an email on file.

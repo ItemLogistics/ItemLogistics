@@ -235,13 +235,22 @@ public class AuthenticationService : IUserAuthService
         await _userRepository.DeleteAsync(id);
     }
 
-    public async Task RequestPasswordResetAsync(string usernameOrEmail, string requestHostBaseUrl)
+    public async Task<bool> RequestPasswordResetAsync(string usernameOrEmail, Uri requestBaseUrl)
     {
+        // The link carries the reset code, so it must never lead to a foreign computer. The sender of the request can
+        // choose its address: without an address from Settings, only one that belongs to this computer is used.
+        var configuredBaseUrl = await _settingsService.GetAsync(ISettingsService.PublicBaseUrlSettingKey);
+        if (string.IsNullOrWhiteSpace(configuredBaseUrl) && !OwnAddress.IsThisComputer(requestBaseUrl.Host))
+            return false;
+        var resetBaseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
+            ? requestBaseUrl.GetLeftPart(UriPartial.Authority)
+            : configuredBaseUrl;
+
         usernameOrEmail = usernameOrEmail.Trim();
         var user = await _userRepository.GetByUsernameAsync(usernameOrEmail)
             ?? await _userRepository.GetByEmailAsync(usernameOrEmail);
         if (user is null || !user.IsActive || string.IsNullOrWhiteSpace(user.Email))
-            return; // Enumeration-safe: silently no-op, same as a successful send from the caller's view.
+            return true; // Enumeration-safe: silently no-op, same as a successful send from the caller's view.
 
         await _resetTokenRepository.InvalidateAllForUserAsync(user.Id);
 
@@ -252,14 +261,6 @@ public class AuthenticationService : IUserAuthService
             TokenHash = HashToken(rawToken),
             ExpiresAt = DateTime.UtcNow.Add(ResetTokenLifetime)
         });
-
-        // Never trust the inbound request's Host header for a URL that carries a bearer
-        // reset token -- it's attacker-controllable (Host header injection) and would let an
-        // attacker redirect the emailed link to a domain they control. Use the admin-configured
-        // public base URL when set; only fall back to the request's own host for installs that
-        // haven't configured one yet (typically a local/LAN-only install with no exposed proxy).
-        var configuredBaseUrl = await _settingsService.GetAsync(ISettingsService.PublicBaseUrlSettingKey);
-        var resetBaseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl) ? requestHostBaseUrl : configuredBaseUrl;
 
         var link = $"{resetBaseUrl.TrimEnd('/')}/Auth/ResetPassword?token={Uri.EscapeDataString(rawToken)}";
         var html = $"""
@@ -285,6 +286,7 @@ public class AuthenticationService : IUserAuthService
                 Details = "Password reset link emailed"
             });
         }
+        return true;
     }
 
     public async Task<bool> ResetPasswordWithTokenAsync(string token, string newPassword)
