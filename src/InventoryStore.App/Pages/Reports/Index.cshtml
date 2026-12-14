@@ -53,7 +53,7 @@
         <a href="@exportLink" class="btn btn-sm btn-outline-success">
             <i class="bi bi-download me-1"></i> @T("Export CSV")
         </a>
-        <button class="btn btn-sm btn-outline-secondary" onclick="printReport()">
+        <button id="print-report" class="btn btn-sm btn-outline-secondary" onclick="printReport()">
             <i class="bi bi-printer me-1"></i> @T("Print")
         </button>
     </div>
@@ -824,53 +824,7 @@
 
 @if (Model.Tab == "barcodes")
 {
-    var barcodeLocations = Model.BarcodeItems
-        .Select(i => i.Location).Where(l => !string.IsNullOrEmpty(l))
-        .Distinct().OrderBy(l => l).ToList();
-
-    @if (!Model.BarcodeItems.Any())
-    {
-        <div class="alert alert-info">
-            @THtml("No items have SKUs assigned. <a href=\"/Inventory\">Add SKUs to inventory items</a> to generate barcodes.")
-        </div>
-    }
-    else
-    {
-        <div class="d-flex gap-2 mb-3 align-items-center flex-wrap no-print">
-            <input type="search" id="f-bc-q" aria-label="@T("Search")" class="form-control form-control-sm" style="max-width:220px"
-                   placeholder="@T("Search name or SKU...")">
-            @if (barcodeLocations.Any())
-            {
-                <select id="f-bc-location" aria-label="@T("Location")" class="form-select form-select-sm" style="max-width:180px">
-                    <option value="">@T("All Locations")</option>
-                    @foreach (var loc in barcodeLocations)
-                    {
-                        <option value="@loc">@loc</option>
-                    }
-                </select>
-            }
-            <span class="text-muted small ms-auto" id="f-bc-count"></span>
-        </div>
-        <div id="barcode-grid" class="barcode-grid">
-            @foreach (var item in Model.BarcodeItems)
-            {
-                <div class="barcode-card"
-                     data-name="@item.Name"
-                     data-sku-val="@(item.SKU ?? "")"
-                     data-location="@(item.Location ?? "")">
-                    <div class="barcode-name">@item.Name</div>
-                    @if (!string.IsNullOrEmpty(item.Location))
-                    {
-                        <div class="barcode-location">@item.Location</div>
-                    }
-                    <svg class="barcode-svg" data-sku="@item.SKU" data-name="@item.Name"></svg>
-                    <div class="barcode-sku">@item.SKU</div>
-                </div>
-            }
-        </div>
-        <script src="~/lib/jsbarcode/JsBarcode.all.min.js"></script>
-        <script src="~/js/barcodes.js"></script>
-    }
+    <partial name="_BarcodeSheet" model="Model" />
 }
 
 @if (Model.Tab == "activity")
@@ -1087,7 +1041,9 @@ window.addEventListener('beforeprint', function () {
         entries: t('{0} of {1} entries', shown, rows.length),
         jobs:    t('{0} of {1} jobs', shown, rows.length)
     }[line.dataset.unit];
-    line.textContent = active.length ? count + ' - ' + active.join(', ') : '';
+    var ticked = document.querySelectorAll('.barcode-card.ticked').length;
+    line.textContent = ticked ? tn(ticked, '{0} item selected', '{0} items selected')
+        : active.length ? count + ' - ' + active.join(', ') : '';
 });
 </script>
 @if (Model.Tab == "valuation" && Model.CostEnabled)
@@ -1306,6 +1262,7 @@ function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){ret
             });
             var countEl = document.getElementById('f-bc-count');
             if (countEl) countEl.textContent = t('{0} of {1} items', visible, cards.length);
+            document.getElementById('barcode-grid').dispatchEvent(new Event('filtered'));
         }
         bcQ?.addEventListener('input', debounce(function() { applyBarcodes(); saveFilters(); }, 150));
         bcLoc?.addEventListener('change', function() { applyBarcodes(); saveFilters(); });

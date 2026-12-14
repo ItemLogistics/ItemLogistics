@@ -37,6 +37,7 @@ public class IndexModel : PageModel
     public IncompleteKitsReportDto? IncompleteKits { get; private set; }
     public IEnumerable<ActivityLogDto> ActivityLogs { get; private set; } = [];
     public IEnumerable<InventoryItemDto> BarcodeItems { get; private set; } = [];
+    public int ItemsWithoutSku { get; private set; }
 
     public DateTime? ActivityFrom { get; private set; }
     public DateTime? ActivityTo   { get; private set; }
@@ -143,7 +144,8 @@ public class IndexModel : PageModel
                 break;
             case "barcodes":
                 StockReport = await _reportService.GetStockReportAsync();
-                BarcodeItems = StockReport.AllItems.Where(i => !string.IsNullOrWhiteSpace(i.SKU));
+                BarcodeItems = StockReport.AllItems.Where(i => !string.IsNullOrWhiteSpace(i.SKU)).ToList();
+                ItemsWithoutSku = StockReport.AllItems.Count() - BarcodeItems.Count();
                 break;
             case "activity":
                 if (DateInput.Parse(Request.Query["from"])?.ToDateTime(TimeOnly.MinValue) is { } fromLocal)
