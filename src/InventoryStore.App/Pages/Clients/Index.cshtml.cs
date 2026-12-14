@@ -1,5 +1,6 @@
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
+using InventoryStore.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -13,25 +14,29 @@ public class IndexModel : PageModel
 
     private readonly IClientService _clientService;
     private readonly IClientImportService _clientImport;
+    private readonly InternetSwitches _switches;
 
     public IEnumerable<ClientDto> Clients { get; private set; } = [];
     public string? Query { get; private set; }
     public int? Open { get; private set; }
+    public bool MapLinks { get; private set; }
     public bool CanManage => User.IsInRole("Admin") || User.IsInRole("Manager");
 
     [TempData] public string? ImportSummary { get; set; }
     [TempData] public string? ImportProblems { get; set; }
 
-    public IndexModel(IClientService clientService, IClientImportService clientImport)
+    public IndexModel(IClientService clientService, IClientImportService clientImport, InternetSwitches switches)
     {
         _clientService = clientService;
         _clientImport = clientImport;
+        _switches = switches;
     }
 
     public async Task OnGetAsync(string? q, int? open)
     {
         Query = q;
         Open  = open;
+        MapLinks = await _switches.IsOnAsync(InternetSwitches.Maps);
         Clients = string.IsNullOrWhiteSpace(q)
             ? await _clientService.GetAllAsync()
             : await _clientService.SearchAsync(q);

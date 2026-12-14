@@ -4,6 +4,7 @@ using InventoryStore.App.Services;
 using InventoryStore.App.Utilities;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
+using InventoryStore.Application.Services;
 using InventoryStore.Domain.Enums;
 using InventoryStore.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication;
@@ -34,6 +35,8 @@ public class IndexModel : PageModel
     private readonly InventoryStore.Application.Interfaces.Services.IHostingMode _hostingMode;
     private readonly InventoryStore.Domain.Interfaces.Repositories.IUserRepository _userRepository;
     private readonly DatabaseBackup _backup;
+    private readonly InternetSwitches _switches;
+    private readonly UpdateCheckService _updates;
     private readonly ILogger<IndexModel> _logger;
 
     public string Tab { get; private set; } = "account";
@@ -70,6 +73,10 @@ public class IndexModel : PageModel
     public string TimeZoneId { get; private set; } = string.Empty;
     public IReadOnlyList<InventoryStore.App.Utilities.TimeZones.TzOption> AvailableTimeZones
         => InventoryStore.App.Utilities.TimeZones.Options;
+
+    public InternetConnections? Internet { get; private set; }
+    public bool TunnelsAllowed { get; private set; }
+    public bool UpdatesAllowed { get; private set; }
 
     // HTTPS tab
     public bool    HttpsEnabled       { get; private set; }
@@ -133,7 +140,7 @@ public class IndexModel : PageModel
         InventoryStore.App.Email.EmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
         InventoryStore.Domain.Interfaces.Repositories.IUserRepository userRepository,
-        DatabaseBackup backup,
+        DatabaseBackup backup, InternetSwitches switches, UpdateCheckService updates,
         ILogger<IndexModel> logger)
     {
         _authService          = authService;
@@ -149,6 +156,8 @@ public class IndexModel : PageModel
         _hostingMode          = hostingMode;
         _userRepository       = userRepository;
         _backup               = backup;
+        _switches             = switches;
+        _updates              = updates;
         _logger               = logger;
     }
 
@@ -177,7 +186,11 @@ public class IndexModel : PageModel
             // Empty means "no override" — fall back to the server's local zone.
             TimeZoneId = await _settingsService.GetAsync(AppTimeZone.SettingKey) ?? string.Empty;
             PublicBaseUrl = await _settingsService.GetAsync(ISettingsService.PublicBaseUrlSettingKey);
+            Internet = await InternetConnections.LoadAsync(_switches, _modules, _settingsService, _updates);
         }
+
+        TunnelsAllowed = await _switches.IsOnAsync(InternetSwitches.Tunnels);
+        UpdatesAllowed = _updates.IsConfigured && await _switches.IsOnAsync(InternetSwitches.Updates);
 
         if (tab == "users")
             Users = await _authService.GetAllUsersAsync();
@@ -249,6 +262,24 @@ public class IndexModel : PageModel
                 ? $"{req.Scheme}://{req.Host}/public"
                 : "/public";
         }
+    }
+
+    public async Task<IActionResult> OnPostSaveInternetAsync(bool maps, bool updates, bool tunnels)
+    {
+        if (!User.IsInRole("Admin")) return Forbid();
+
+        await _switches.SetAsync(InternetSwitches.Maps, maps);
+        await _switches.SetAsync(InternetSwitches.Updates, updates);
+        await _switches.SetAsync(InternetSwitches.Tunnels, tunnels);
+        await ApplyInternetAsync();
+
+        return RedirectWithMessage("general", success: T("Connections saved."));
+    }
+
+    private async Task ApplyInternetAsync()
+    {
+        if (!await _switches.IsOnAsync(InternetSwitches.Updates)) _updates.Forget();
+        if (!await _switches.IsOnAsync(InternetSwitches.Tunnels)) await _tunnel.StopAsync();
     }
 
     public async Task<IActionResult> OnPostSaveGeneralAsync(string? timeZoneId)
@@ -721,6 +752,8 @@ public class IndexModel : PageModel
             await _backup.RestoreAsync(tempPath);
             // Kept in memory, so it would stay the one from before.
             _appTimeZone.Set(await _settingsService.GetAsync(AppTimeZone.SettingKey));
+            // The switches may have been different when the backup was made.
+            await ApplyInternetAsync();
         }
         catch (InvalidDataException)
         {

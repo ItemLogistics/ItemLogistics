@@ -19,10 +19,15 @@ public class UpdateCheckService : BackgroundService
 {
     private readonly UpdateInfo _info;
     private readonly IConfiguration _config;
+    private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<UpdateCheckService> _logger;
 
-    public UpdateCheckService(UpdateInfo info, IConfiguration config, ILogger<UpdateCheckService> logger)
+    /// <summary>False in builds that name no repository to ask.</summary>
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_config["GitHub:Repository"]);
+
+    public UpdateCheckService(UpdateInfo info, IConfiguration config, IServiceScopeFactory scopes, ILogger<UpdateCheckService> logger)
     {
+        _scopes = scopes;
         _info   = info;
         _config = config;
         _logger = logger;
@@ -71,6 +76,19 @@ public class UpdateCheckService : BackgroundService
 
     public Task CheckNowAsync() => CheckAsync(CancellationToken.None);
 
+    /// <summary>Takes the notice about a newer version away, after the check was turned off.</summary>
+    public void Forget()
+    {
+        _info.HasUpdate   = false;
+        _info.LastChecked = null;
+    }
+
+    private async Task<bool> IsOnAsync()
+    {
+        using var scope = _scopes.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<InternetSwitches>().IsOnAsync(InternetSwitches.Updates);
+    }
+
     private async Task CheckAsync(CancellationToken ct)
     {
         var repo = _config["GitHub:Repository"];
@@ -78,12 +96,16 @@ public class UpdateCheckService : BackgroundService
 
         try
         {
+            if (!await IsOnAsync()) return;
+
             using var http = new HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0");
             http.Timeout = TimeSpan.FromSeconds(10);
 
             var json = await http.GetStringAsync(
                 $"https://api.github.com/repos/{repo}/releases/latest", ct);
+            // Turned off while it was asking.
+            if (!await IsOnAsync()) return;
 
             using var doc   = JsonDocument.Parse(json);
             var root        = doc.RootElement;

@@ -62,12 +62,20 @@ public static class HelpKnowledgeBase
         return count;
     }
 
-    private static List<HelpSection> Parse()
+    // The guide as it is shown in the app: without the pictures its website loads from other servers.
+    public static string ReadPage() => Regex.Replace(Read(), @"<img\b[^>]*\bsrc=""https?:[^>]*>", "");
+
+    private static string Read()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName);
-        if (stream is null) return [];
+        if (stream is null) return "";
         using var reader = new StreamReader(stream);
-        var html = reader.ReadToEnd();
+        return reader.ReadToEnd();
+    }
+
+    private static List<HelpSection> Parse()
+    {
+        var html = Read();
 
         var sections = new List<HelpSection>();
         foreach (Match m in Regex.Matches(html, @"<section\s+id=""([^""]+)""[^>]*>(.*?)</section>", RegexOptions.Singleline))

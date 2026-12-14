@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using InventoryStore.App.Utilities;
+using InventoryStore.Application.Services;
 
 namespace InventoryStore.App.Services;
 
@@ -56,35 +57,67 @@ public sealed partial class TunnelService : IAsyncDisposable
 
     // ── Public API ────────────────────────────────────────────────────────
 
-    public Task StartQuickAsync()                              => StartCloudflaredAsync(null, null);
-    public Task StartNamedAsync(string token, string? url)    => StartCloudflaredAsync(token, url);
-    public Task StartLocalTunnelAsync(string subdomain)        => StartLocalTunnelImplAsync(subdomain);
-    public Task StartServeoAsync(string subdomain)             => StartServeoImplAsync(subdomain);
+    public Task StartQuickAsync()                              => StartIfAllowedAsync(run => StartCloudflaredAsync(run, null, null));
+    public Task StartNamedAsync(string token, string? url)    => StartIfAllowedAsync(run => StartCloudflaredAsync(run, token, url));
+    public Task StartLocalTunnelAsync(string subdomain)        => StartIfAllowedAsync(run => StartLocalTunnelImplAsync(run, subdomain));
+    public Task StartServeoAsync(string subdomain)             => StartIfAllowedAsync(run => StartServeoImplAsync(run, subdomain));
+
+    // A start can take a while. If the tunnel is stopped in the meantime, the start must not go on, also not when
+    // another one has begun. So every stop raises the number, and a start only does something while its own is current.
+    private readonly object _lock = new();
+    private int _run;
+
+    private bool IfCurrent(int run, Action step)
+    {
+        lock (_lock)
+        {
+            if (run != _run) return false;
+            step();
+            return true;
+        }
+    }
+
+    private async Task StartIfAllowedAsync(Func<int, Task> start)
+    {
+        var run = Volatile.Read(ref _run);
+        if (await IsAllowedAsync()) await start(run);
+    }
+
+    private async Task<bool> IsAllowedAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<InternetSwitches>().IsOnAsync(InternetSwitches.Tunnels);
+    }
 
     public Task StopAsync()
     {
-        // Kill cloudflared
-        try { _cfProcess?.Kill(); } catch { }
-        _cfProcess?.Dispose();
-        _cfProcess = null;
+        lock (_lock)
+        {
+            _run++;
 
-        // Kill SSH (Serveo)
-        try { _sshProcess?.Kill(); } catch { }
-        _sshProcess?.Dispose();
-        _sshProcess = null;
+            // Kill cloudflared
+            try { _cfProcess?.Kill(); } catch { }
+            _cfProcess?.Dispose();
+            _cfProcess = null;
 
-        // Delete the temporary key file
-        try { if (_sshKeyPath is not null) { File.Delete(_sshKeyPath); _sshKeyPath = null; } } catch { }
+            // Kill SSH (Serveo)
+            try { _sshProcess?.Kill(); } catch { }
+            _sshProcess?.Dispose();
+            _sshProcess = null;
 
-        // Cancel localtunnel workers
-        _ltCts?.Cancel();
-        _ltCts?.Dispose();
-        _ltCts = null;
-        _ltWorkers.Clear();
+            // Delete the temporary key file
+            try { if (_sshKeyPath is not null) { File.Delete(_sshKeyPath); _sshKeyPath = null; } } catch { }
 
-        PublicUrl = null;
-        _error    = null;
-        State     = TunnelState.Stopped;
+            // Cancel localtunnel workers
+            _ltCts?.Cancel();
+            _ltCts?.Dispose();
+            _ltCts = null;
+            _ltWorkers.Clear();
+
+            PublicUrl = null;
+            _error    = null;
+            State     = TunnelState.Stopped;
+        }
 
         _ = NotifyAsync();
         return Task.CompletedTask;
@@ -152,23 +185,22 @@ public sealed partial class TunnelService : IAsyncDisposable
 
     // ── Cloudflared (Quick + Named) ───────────────────────────────────────
 
-    private async Task StartCloudflaredAsync(string? token, string? knownUrl)
+    private async Task StartCloudflaredAsync(int run, string? token, string? knownUrl)
     {
         if (State is TunnelState.Downloading or TunnelState.Starting or TunnelState.Running) return;
-
-        _error = null; PublicUrl = null;
+        if (!IfCurrent(run, () => { _error = null; PublicUrl = null; })) return;
 
         try
         {
             if (!File.Exists(CloudflaredPath))
             {
-                State = TunnelState.Downloading;
+                if (!IfCurrent(run, () => State = TunnelState.Downloading)) return;
                 _logger.LogInformation("Downloading cloudflared...");
                 await NotifyAsync();
                 await DownloadFileAsync(CloudflaredPath, CloudflaredDownloadUrl);
             }
 
-            State = TunnelState.Starting;
+            if (!IfCurrent(run, () => State = TunnelState.Starting)) return;
             await NotifyAsync();
 
             var args = token is not null
@@ -183,38 +215,43 @@ public sealed partial class TunnelService : IAsyncDisposable
                 CreateNoWindow   = true
             };
 
-            _cfProcess = Process.Start(psi)!;
+            Process process = null!;
+            if (!IfCurrent(run, () => process = _cfProcess = Process.Start(psi)!)) return;
 
             if (token is not null && !string.IsNullOrWhiteSpace(knownUrl))
             {
                 await Task.Delay(3000);
-                if (_cfProcess.HasExited)
-                    throw new Exception(N("Tunnel process exited early — check your token."));
-                PublicUrl = knownUrl.StartsWith("https://") ? knownUrl : $"https://{knownUrl}";
-                State     = TunnelState.Running;
+                if (!IfCurrent(run, () =>
+                {
+                    if (process.HasExited)
+                        throw new Exception(N("Tunnel process exited early — check your token."));
+                    PublicUrl = knownUrl.StartsWith("https://") ? knownUrl : $"https://{knownUrl}";
+                    State     = TunnelState.Running;
+                })) return;
                 _logger.LogInformation("Named tunnel active: {Url}", PublicUrl);
             }
             else
             {
-                var url = await WaitForCloudflareUrlAsync(_cfProcess);
+                var url = await WaitForCloudflareUrlAsync(process);
                 if (url is not null)
                 {
-                    PublicUrl = url;
-                    State     = TunnelState.Running;
+                    if (!IfCurrent(run, () => { PublicUrl = url; State = TunnelState.Running; })) return;
                     _logger.LogInformation("Quick tunnel active: {Url}", url);
                 }
                 else
                 {
-                    State = TunnelState.Error;
-                    _error = () => T("Tunnel did not return a URL within 30 seconds.");
-                    try { _cfProcess.Kill(); } catch { }
+                    if (!IfCurrent(run, () =>
+                    {
+                        State  = TunnelState.Error;
+                        _error = () => T("Tunnel did not return a URL within 30 seconds.");
+                    })) return;
+                    try { process.Kill(); } catch { }
                 }
             }
         }
         catch (Exception ex)
         {
-            State = TunnelState.Error;
-            _error = () => T(ex.Message);
+            if (!IfCurrent(run, () => { State = TunnelState.Error; _error = () => T(ex.Message); })) return;
             _logger.LogError(ex, "Cloudflared start failed.");
         }
 
@@ -248,15 +285,14 @@ public sealed partial class TunnelService : IAsyncDisposable
 
     // ── localtunnel (native C# TCP proxy) ────────────────────────────────
 
-    private async Task StartLocalTunnelImplAsync(string subdomain)
+    private async Task StartLocalTunnelImplAsync(int run, string subdomain)
     {
         if (State is TunnelState.Downloading or TunnelState.Starting or TunnelState.Running) return;
-
-        _error = null; PublicUrl = null;
+        if (!IfCurrent(run, () => { _error = null; PublicUrl = null; })) return;
 
         try
         {
-            State = TunnelState.Starting;
+            if (!IfCurrent(run, () => State = TunnelState.Starting)) return;
             await NotifyAsync();
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
@@ -268,6 +304,7 @@ public sealed partial class TunnelService : IAsyncDisposable
 
             for (int attempt = 0; attempt <= retryDelaysMs.Length; attempt++)
             {
+                if (run != Volatile.Read(ref _run)) return;
                 try
                 {
                     info = await http.GetFromJsonAsync<LocalTunnelInfo>(
@@ -294,24 +331,25 @@ public sealed partial class TunnelService : IAsyncDisposable
             if (info is null || info.Port == 0)
                 throw new Exception(N("localtunnel.me returned an unexpected response."));
 
-            PublicUrl = info.Url;
-            State     = TunnelState.Running;
+            // Start worker pool — each worker maintains one tunnel ↔ localhost pipe
+            if (!IfCurrent(run, () =>
+            {
+                PublicUrl = info.Url;
+                State     = TunnelState.Running;
+                _ltCts    = new CancellationTokenSource();
+                var ct          = _ltCts.Token;
+                var workerCount = Math.Min(info.MaxConnCount > 0 ? info.MaxConnCount : 10, 10);
+
+                _ltWorkers.Clear();
+                for (int i = 0; i < workerCount; i++)
+                    _ltWorkers.Add(Task.Run(() => LocalTunnelWorkerLoopAsync("localtunnel.me", info.Port, ct)));
+            })) return;
             _logger.LogInformation("localtunnel active: {Url} (server port {Port})", info.Url, info.Port);
             await NotifyAsync();
-
-            // Start worker pool — each worker maintains one tunnel ↔ localhost pipe
-            _ltCts = new CancellationTokenSource();
-            var ct         = _ltCts.Token;
-            var workerCount = Math.Min(info.MaxConnCount > 0 ? info.MaxConnCount : 10, 10);
-
-            _ltWorkers.Clear();
-            for (int i = 0; i < workerCount; i++)
-                _ltWorkers.Add(Task.Run(() => LocalTunnelWorkerLoopAsync("localtunnel.me", info.Port, ct)));
         }
         catch (Exception ex)
         {
-            State = TunnelState.Error;
-            _error = () => T(ex.Message);
+            if (!IfCurrent(run, () => { State = TunnelState.Error; _error = () => T(ex.Message); })) return;
             _logger.LogError(ex, "localtunnel start failed.");
             await NotifyAsync();
         }
@@ -384,15 +422,14 @@ public sealed partial class TunnelService : IAsyncDisposable
 
     // ── Serveo (SSH) ──────────────────────────────────────────────────────
 
-    private async Task StartServeoImplAsync(string subdomain)
+    private async Task StartServeoImplAsync(int run, string subdomain)
     {
         if (State is TunnelState.Downloading or TunnelState.Starting or TunnelState.Running) return;
-
-        _error = null; PublicUrl = null;
+        if (!IfCurrent(run, () => { _error = null; PublicUrl = null; })) return;
 
         try
         {
-            State = TunnelState.Starting;
+            if (!IfCurrent(run, () => State = TunnelState.Starting)) return;
             await NotifyAsync();
 
             using var scope = _scopeFactory.CreateScope();
@@ -407,7 +444,7 @@ public sealed partial class TunnelService : IAsyncDisposable
             // Write to the user temp directory — always writable by the current account
             // and already has permissions that OpenSSH accepts (no Everyone/Users access).
             var keyFile = Path.Combine(Path.GetTempPath(), $"serveo_{Guid.NewGuid():N}.key");
-            _sshKeyPath = keyFile;
+            if (!IfCurrent(run, () => _sshKeyPath = keyFile)) return;
             await File.WriteAllTextAsync(keyFile, privateKey);
 
             string sshExe;
@@ -445,42 +482,49 @@ public sealed partial class TunnelService : IAsyncDisposable
                 CreateNoWindow         = true
             };
 
-            _sshProcess = Process.Start(psi)!;
-            _logger.LogWarning("Serveo: process started PID={Pid}", _sshProcess.Id);
+            Process process = null!;
+            if (!IfCurrent(run, () => process = _sshProcess = Process.Start(psi)!))
+            {
+                File.Delete(keyFile);
+                return;
+            }
+            _logger.LogWarning("Serveo: process started PID={Pid}", process.Id);
 
-            var (url, failure, output) = await WaitForServeoReadyAsync(_sshProcess, subdomain);
+            var (url, failure, output) = await WaitForServeoReadyAsync(process, subdomain);
 
-            var exitedEarly = _sshProcess.HasExited;
+            if (run != Volatile.Read(ref _run)) return;
+            var exitedEarly = process.HasExited;
             if (exitedEarly)
-                _logger.LogWarning("Serveo: process exited with code {Code}", _sshProcess.ExitCode);
+                _logger.LogWarning("Serveo: process exited with code {Code}", process.ExitCode);
 
             if (url is not null)
             {
-                PublicUrl = url;
-                State     = TunnelState.Running;
+                if (!IfCurrent(run, () => { PublicUrl = url; State = TunnelState.Running; })) return;
                 _logger.LogWarning("Serveo: tunnel active at {Url}", url);
             }
             else
             {
-                State = TunnelState.Error;
                 // Surface the raw SSH output directly in the UI error so the user can see it
-                var exitCode = exitedEarly ? _sshProcess.ExitCode : 0;
+                var exitCode = exitedEarly ? process.ExitCode : 0;
                 var detail = failure ?? (!string.IsNullOrWhiteSpace(output)
                     ? () => output
                     : exitedEarly
                         ? () => T("Process exited (code {0}) with no output.", exitCode)
                         : () => T("No output received within 45s."));
-                _error = () => T("Serveo tunnel failed.") + "\n" + detail();
+                if (!IfCurrent(run, () =>
+                {
+                    State  = TunnelState.Error;
+                    _error = () => T("Serveo tunnel failed.") + "\n" + detail();
+                })) return;
                 // This task started with the language of the request, the log stays English.
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
                 _logger.LogError("Serveo failed. Detail: {Detail}", detail());
-                try { _sshProcess?.Kill(); } catch { }
+                try { process.Kill(); } catch { }
             }
         }
         catch (Exception ex)
         {
-            State = TunnelState.Error;
-            _error = () => T(ex.Message);
+            if (!IfCurrent(run, () => { State = TunnelState.Error; _error = () => T(ex.Message); })) return;
             _logger.LogError(ex, "Serveo start failed.");
         }
 
@@ -587,14 +631,25 @@ public sealed partial class TunnelService : IAsyncDisposable
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0");
         var bytes = await http.GetByteArrayAsync(url);
-        await File.WriteAllBytesAsync(destPath, bytes);
 
-        // Downloaded binaries (cloudflared) need the execute bit on Linux/macOS.
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(destPath,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
-                UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        // Under another name first, so that nobody starts half a file.
+        var partFile = $"{destPath}.{Guid.NewGuid():N}";
+        try
+        {
+            await File.WriteAllBytesAsync(partFile, bytes);
+
+            // Downloaded binaries (cloudflared) need the execute bit on Linux/macOS.
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(partFile,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            File.Move(partFile, destPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(partFile);
+        }
     }
 
     private Task NotifyAsync()

@@ -50,6 +50,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\NOTICES.md" Link="NOTICES.md" CopyToPublishDirectory="PreserveNewest" />
     <None Include="log4net.config" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -61,6 +62,11 @@
        the AI assistant's help lookup works offline and always matches the installed version. -->
   <ItemGroup>
     <EmbeddedResource Include="..\..\docs\user-guide.html" LogicalName="InventoryStore.App.Ai.user-guide.html" />
+    <!-- What its page loads, see GuideEndpoints. -->
+    <EmbeddedResource Include="..\..\docs\theme.css;..\..\docs\site.css;..\..\docs\favicon.svg" LogicalName="guide/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\docs\fonts\**" LogicalName="guide/fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\docs\lib\fontawesome\css\*" LogicalName="guide/lib/fontawesome/css/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\docs\lib\fontawesome\webfonts\*" LogicalName="guide/lib/fontawesome/webfonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

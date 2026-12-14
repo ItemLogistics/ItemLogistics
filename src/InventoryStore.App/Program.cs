@@ -547,6 +547,7 @@ internal class Program
                               InventoryStore.App.Services.HostingMode>();
 
         services.AddSingleton<TunnelService>();
+        services.AddScoped<InternetSwitches>();
         services.AddSingleton<AppTimeZone>();
         // Same instance behind the Application-layer interface so services share one source of truth.
         services.AddSingleton<InventoryStore.Application.Interfaces.Services.IAppTimeZone>(
@@ -763,6 +764,7 @@ internal class Program
             endpoints.MapLanguages();
             endpoints.MapJobHistory();
             endpoints.MapRazorPages();
+            endpoints.MapGuide();
 
             // ── Public API (API-key auth) + its key management ────────────
             endpoints.MapPublicApi();
@@ -793,8 +795,10 @@ internal class Program
             });
 
             // ── Update check API ─────────────────────────────────────────
-            endpoints.MapPost("/api/updates/check", [Authorize] async (UpdateCheckService svc, UpdateInfo info) =>
+            endpoints.MapPost("/api/updates/check", [Authorize] async (UpdateCheckService svc, UpdateInfo info, InternetSwitches switches) =>
             {
+                if (!await switches.IsOnAsync(InternetSwitches.Updates))
+                    return Results.Json(new { error = T("The update check is turned off.") }, statusCode: StatusCodes.Status403Forbidden);
                 await svc.CheckNowAsync();
                 return Results.Ok(new
                 {
@@ -814,13 +818,18 @@ internal class Program
                     error   = tunnel.Error
                 }));
 
-            endpoints.MapPost("/api/tunnel/start-quick", [Authorize(Roles = "Admin")] (TunnelService tunnel) =>
+            var startTunnel = endpoints.MapGroup("/api/tunnel").AddEndpointFilter(async (ctx, next) =>
+                await ctx.HttpContext.RequestServices.GetRequiredService<InternetSwitches>().IsOnAsync(InternetSwitches.Tunnels)
+                    ? await next(ctx)
+                    : Results.Json(new { error = T("Tunnels are turned off.") }, statusCode: StatusCodes.Status403Forbidden));
+
+            startTunnel.MapPost("/start-quick", [Authorize(Roles = "Admin")] (TunnelService tunnel) =>
             {
                 _ = Task.Run(() => tunnel.StartQuickAsync());
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-named", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
+            startTunnel.MapPost("/start-named", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartNamedTunnelRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Token))
@@ -829,7 +838,7 @@ internal class Program
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-localtunnel", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
+            startTunnel.MapPost("/start-localtunnel", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartLocalTunnelRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Subdomain))
@@ -838,7 +847,7 @@ internal class Program
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/tunnel/start-serveo", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
+            startTunnel.MapPost("/start-serveo", [Authorize(Roles = "Admin")] async (HttpContext ctx, TunnelService tunnel) =>
             {
                 var body = await ctx.Request.ReadFromJsonAsync<StartServeoRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Subdomain))
@@ -1732,6 +1741,8 @@ internal class Program
                     var http = httpFactory.CreateClient("posthog");
                     await http.PostAsJsonAsync("https://us.i.posthog.com/capture/", payload);
                 }
+                // No connection, so nothing was sent. The card under Settings > General says so.
+                catch (HttpRequestException) { await settings.SetAsync("usage.installid", null); }
                 catch { }
 
                 return Results.Ok(new { success = true });
