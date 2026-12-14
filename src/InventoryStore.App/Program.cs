@@ -5,6 +5,7 @@ using InventoryStore.App.Services;
 using InventoryStore.App.Modules;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
+using InventoryStore.Application.Services;
 using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Infrastructure.Extensions;
@@ -477,6 +478,7 @@ internal class Program
         var dbPath = Path.Combine(InventoryStore.App.Utilities.AppPaths.DataDir, dbFileName);
 
         Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+        services.AddSingleton(LocalApiSecret.LoadOrCreate(InventoryStore.App.Utilities.AppPaths.DataDir));
 
         services.AddInfrastructure($"Data Source={dbPath}");
         // Emit every DateTime as explicit UTC (trailing 'Z') so the browser (the single authority
@@ -639,6 +641,10 @@ internal class Program
     {
         var env = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>();
 
+        if (app.ApplicationServices.GetRequiredService<LocalApiSecret>().Problem is { } problem)
+            app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger<LocalApiSecret>()
+                .LogWarning("The tray program cannot connect, its key file could not be used: {Problem}", problem);
+
         if (env.IsDevelopment())
             app.UseDeveloperExceptionPage();
         else
@@ -762,10 +768,10 @@ internal class Program
             endpoints.MapPublicApi();
             endpoints.MapApiKeyManagement();
 
-            // ── Local tray-companion API (localhost only, no auth) ────────
-            endpoints.MapGet("/api/local/status", (HttpContext ctx, TunnelService tunnel) =>
+            // ── Local tray-companion API (no login, but the secret from the data folder) ────────
+            endpoints.MapGet("/api/local/status", (HttpContext ctx, LocalApiSecret secret, TunnelService tunnel) =>
             {
-                if (!LocalApiGuard.IsLoopback(ctx)) return Results.Forbid();
+                if (!LocalApiGuard.Allows(ctx, secret)) return Results.Forbid();
                 return Results.Ok(new
                 {
                     networkUrl  = $"http://{InventoryStore.App.Utilities.NetworkUtility.GetLocalIpAddress()}:{InventoryStore.App.Utilities.ProxyOptions.EffectiveHttpPort}",
@@ -774,9 +780,9 @@ internal class Program
                 });
             });
 
-            endpoints.MapPost("/api/local/reset-admin", async (HttpContext ctx, IUserAuthService auth) =>
+            endpoints.MapPost("/api/local/reset-admin", async (HttpContext ctx, LocalApiSecret secret, IUserAuthService auth) =>
             {
-                if (!LocalApiGuard.IsLoopback(ctx)) return Results.Forbid();
+                if (!LocalApiGuard.Allows(ctx, secret)) return Results.Forbid();
                 var body = await ctx.Request.ReadFromJsonAsync<ResetAdminRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.NewPassword))
                     return Results.BadRequest("newPassword is required.");
@@ -1785,11 +1791,8 @@ internal record ResetAdminRequest(string NewPassword);
 
 internal static class LocalApiGuard
 {
-    internal static bool IsLoopback(HttpContext ctx)
-    {
-        var ip = ctx.Connection.RemoteIpAddress;
-        return ip is not null && (ip.Equals(System.Net.IPAddress.Loopback) || ip.Equals(System.Net.IPAddress.IPv6Loopback));
-    }
+    internal static bool Allows(HttpContext ctx, LocalApiSecret secret) =>
+        secret.Allows(ctx.Connection.RemoteIpAddress, ctx.Request.Headers[LocalApiSecret.HeaderName]);
 }
 
 internal static class HttpContextExtensions

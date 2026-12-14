@@ -659,6 +659,7 @@
   "Next due: {0}": "Nächste Wartung: {0}",
   "Next item": "Nächster Artikel",
   "no": "nein",
+  "No access, please restart the service": "Kein Zugriff, bitte Dienst neu starten",
   "No account needed. Subdomain is first-come-first-served.": "Kein Konto nötig. Wer eine Subdomain zuerst nutzt, bekommt sie.",
   "No active checkouts.": "Zurzeit nichts ausgeliehen.",
   "No activity recorded yet.": "Noch keine Aktivitäten erfasst.",

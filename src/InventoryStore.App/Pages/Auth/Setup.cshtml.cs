@@ -39,6 +39,9 @@ public class SetupModel : PageModel
 
     public async Task<IActionResult> OnPostAsync()
     {
+        if (!await _authService.IsSetupRequiredAsync())
+            return RedirectToPage("/Index");
+
         if (!ModelState.IsValid) return Page();
 
         if (Input.Password != Input.ConfirmPassword)
