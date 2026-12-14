@@ -19,6 +19,11 @@
 
     // Retail/inventory formats we care about. Names match the BarcodeDetector spec.
     var FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'qr_code'];
+    // A single camera picture can be misread, and the wrong number can even have a valid check digit. A code counts
+    // once it was read this often, each time from a new picture. Not in a row: with two codes on a label, the
+    // browser may report them in turns.
+    var SAME_READS = 3;
+    var NEXT_PICTURE_MS = 50;
     var ZBAR_URL = 'https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js';
 
     // ── Native BarcodeDetector ─────────────────────────────────────────────
@@ -86,6 +91,7 @@
         var stream   = null;
         var detector = null;   // native detector, when available
         var zbar     = null;   // zbar module, when falling back
+        var reads    = new Map();   // text -> how often it was read
 
         function cleanup() {
             stopped = true;
@@ -96,6 +102,8 @@
 
         function found(text) {
             if (stopped || !text) return;
+            reads.set(text, (reads.get(text) || 0) + 1);
+            if (reads.get(text) < SAME_READS) return;
             cleanup();
             onResult(text);
         }
@@ -117,7 +125,7 @@
             }
             // Errors mid-stream (a blurry frame, a busy decoder) are non-fatal; keep going.
             work.catch(function () {}).then(function () {
-                if (!stopped) rafId = requestAnimationFrame(loop);
+                if (!stopped) setTimeout(loop, NEXT_PICTURE_MS);
             });
         }
 
