@@ -16,6 +16,8 @@ public class InventoryService : IInventoryService
     private readonly ITagRepository _tagRepository;
     private readonly ICheckoutRepository _checkoutRepository;
     private readonly IKitRepository _kitRepository;
+    private readonly ILocationService _locations;
+    private readonly ILocationRepository _locationRepository;
     private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
 
@@ -26,6 +28,8 @@ public class InventoryService : IInventoryService
         ITagRepository tagRepository,
         ICheckoutRepository checkoutRepository,
         IKitRepository kitRepository,
+        ILocationService locations,
+        ILocationRepository locationRepository,
         IWebhookService webhooks,
         IStockTransaction stock)
     {
@@ -35,6 +39,8 @@ public class InventoryService : IInventoryService
         _tagRepository        = tagRepository;
         _checkoutRepository   = checkoutRepository;
         _kitRepository        = kitRepository;
+        _locations            = locations;
+        _locationRepository   = locationRepository;
         _webhooks             = webhooks;
         _stock                = stock;
     }
@@ -71,6 +77,12 @@ public class InventoryService : IInventoryService
             throw new InvalidOperationException(T("Location is required for items in category '{0}'.", category.Name));
     }
 
+    // A location that was not changed stays as it is written, even if another one differs only in upper and lower case.
+    private async Task<string?> LocationNameAsync(string? entered, string? current = null) =>
+        string.IsNullOrWhiteSpace(entered)          ? null
+        : entered.Trim() == current?.Trim()         ? current
+        : await _locations.FindOrCreateAsync(entered);
+
     public Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         InventoryItem item = dto.ItemType switch
@@ -85,7 +97,7 @@ public class InventoryService : IInventoryService
         item.Name            = dto.Name.Trim();
         item.Quantity        = dto.Quantity;
         item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
-        item.Location        = string.IsNullOrWhiteSpace(dto.Location) ? null : dto.Location.Trim();
+        item.Location        = await LocationNameAsync(dto.Location);
         item.LocationRequired = dto.LocationRequired;
         item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? null : dto.SKU.Trim();
         item.MinimumQuantity = dto.MinimumQuantity;
@@ -121,7 +133,9 @@ public class InventoryService : IInventoryService
         var quantity = NewQuantity(item, dto);
 
         var locationRequired = dto.LocationRequired ?? item.LocationRequired;
-        await EnsureLocationAsync(item, dto.Location, dto.CategoryId, locationRequired);
+        // Untouched in the form: a move or rename since the form was opened stays
+        var location = dto.OpeningLocation is { } opening && opening.Trim() == (dto.Location ?? "").Trim() ? item.Location : dto.Location;
+        await EnsureLocationAsync(item, location, dto.CategoryId, locationRequired);
 
         // A kit holds no stock of its own; only its AllowPartial flag is editable here.
         if (item is KitItem kit)
@@ -130,7 +144,7 @@ public class InventoryService : IInventoryService
         item.Name            = dto.Name.Trim();
         item.Quantity        = quantity;
         item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
-        item.Location        = string.IsNullOrWhiteSpace(dto.Location) ? null : dto.Location.Trim();
+        item.Location        = await LocationNameAsync(location, item.Location);
         item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? null : dto.SKU.Trim();
         item.MinimumQuantity = dto.MinimumQuantity;
         item.ScanWarning        = string.IsNullOrWhiteSpace(dto.ScanWarning) ? null : dto.ScanWarning.Trim();
@@ -291,33 +305,9 @@ public class InventoryService : IInventoryService
         _            => ItemType.Consumable
     };
 
-    public async Task<IEnumerable<LocationSummaryDto>> GetAllLocationsAsync()
-    {
-        var locations = await _inventoryRepository.GetAllLocationsAsync();
-        return locations.Select(l => new LocationSummaryDto(l.Location, l.Count));
-    }
-
     public async Task<int> CountItemsWithoutLocationAsync(int categoryId)
         => (await _inventoryRepository.GetAllAsync()).Count(i =>
             i is not KitItem && i.CategoryId == categoryId && string.IsNullOrWhiteSpace(i.Location));
-
-    public Task RenameLocationAsync(string from, string to, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        from = from.Trim();
-        to   = to.Trim();
-        if (string.IsNullOrWhiteSpace(to))
-            throw new ArgumentException("New location name cannot be empty.");
-        if (from == to) return;
-
-        await _inventoryRepository.BulkUpdateLocationAsync(from, to);
-
-        await _activityLogRepository.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "LocationRenamed",
-            Details = $"Location '{from}' renamed to '{to}'"
-        });
-    });
 
     public Task SetItemLocationAsync(int itemId, string? location, int userId, string username) => _stock.RunAsync(async () =>
     {
@@ -327,7 +317,8 @@ public class InventoryService : IInventoryService
         await EnsureLocationAsync(item, location, item.CategoryId, item.LocationRequired);
 
         var oldLocation = item.Location;
-        item.Location  = string.IsNullOrWhiteSpace(location) ? null : location.Trim();
+        item.Location  = await LocationNameAsync(location, oldLocation);
+        if (item.Location == oldLocation) return;
         item.UpdatedAt = DateTime.UtcNow;
         await _inventoryRepository.UpdateAsync(item);
 
@@ -337,6 +328,13 @@ public class InventoryService : IInventoryService
             Action = "LocationChanged", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' location changed from '{oldLocation ?? "none"}' to '{item.Location ?? "none"}'"
         });
+    });
+
+    public Task MoveItemAsync(int itemId, int locationId, int userId, string username) => _stock.RunAsync(async () =>
+    {
+        var location = await _locationRepository.GetByIdAsync(locationId)
+            ?? throw new KeyNotFoundException(T("This location no longer exists."));
+        await SetItemLocationAsync(itemId, location.Name, userId, username);
     });
 
     public Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username) => _stock.RunAsync(async () =>
@@ -380,32 +378,6 @@ public class InventoryService : IInventoryService
             UserId = userId, Username = username,
             Action = assigned ? "TagAdded" : "TagRemoved", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' tag '{tagName}' {(assigned ? "added" : "removed")}"
-        });
-    });
-
-    public Task ClearLocationAsync(string location, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        location = location.Trim();
-
-        var needLocation = (await _inventoryRepository.GetAllAsync())
-            .Where(i => i is not KitItem && i.Location == location
-                     && (i.LocationRequired || i.Category?.LocationRequired == true))
-            .Select(i => T("'{0}'", i.Name))
-            .ToList();
-        if (needLocation.Count > 0)
-            throw new InvalidOperationException(
-                needLocation.Count > 5
-                    ? T("Location '{0}' was not removed. These items need one: {1} and {2} more.",
-                        location, string.Join(", ", needLocation.Take(5)), needLocation.Count - 5)
-                    : T("Location '{0}' was not removed. These items need one: {1}.", location, string.Join(", ", needLocation)));
-
-        await _inventoryRepository.BulkUpdateLocationAsync(location, null);
-
-        await _activityLogRepository.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "LocationCleared",
-            Details = $"Location '{location}' cleared from all items"
         });
     });
 

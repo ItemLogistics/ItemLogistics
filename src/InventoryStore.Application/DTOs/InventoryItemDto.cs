@@ -52,7 +52,7 @@ public record CreateInventoryItemDto(
     bool LocationRequired = false
 );
 
-public record LocationSummaryDto(string Name, int Count);
+public record LocationSummaryDto(int Id, string Name, int Count);
 
 // ItemType is intentionally excluded — an item's type cannot change after creation.
 public record UpdateInventoryItemDto(
@@ -71,5 +71,7 @@ public record UpdateInventoryItemDto(
     // Null leaves the setting as it is, so a caller that does not know the field cannot switch it off.
     bool? LocationRequired = null,
     // The quantity the user saw before editing. Null skips the check for a change made in the meantime.
-    int? OpeningQuantity = null
+    int? OpeningQuantity = null,
+    // The same for the location. If it was not changed, the item keeps the one it has now.
+    string? OpeningLocation = null
 );

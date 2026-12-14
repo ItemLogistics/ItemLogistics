@@ -36,12 +36,61 @@ public class DatabaseBackup
         if (!await IsIntactAsync(file))
             throw new InvalidDataException("Not an intact backup of this app.");
 
+        var hadLocations = await HasLocationsAsync(file);
+
         // An older backup lacks newer tables and columns. Adding them first means a failure cannot hurt the live data.
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ConnectionString(file)).Options;
         await using (var context = new AppDbContext(options))
             await new DatabaseInitializer(context, _loggers.CreateLogger<DatabaseInitializer>()).InitializeAsync();
 
-        await StockTransaction.PauseAsync(() => ReplaceAsync(file));
+        await StockTransaction.PauseAsync(async () =>
+        {
+            await KeepLocationLabelsAsync(file, hadLocations);
+            await ReplaceAsync(file);
+        });
+    }
+
+    private static async Task<bool> HasLocationsAsync(string file)
+    {
+        await using var backup = await OpenAsync(file);
+        return await QueryAsync(backup, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Locations'") is not null;
+    }
+
+    // The label of a location contains its id. A label printed after the backup was made must not open another location.
+    private async Task KeepLocationLabelsAsync(string file, bool hadLocations)
+    {
+        // The backup is older than the table and has just been given new ids: use those of the live data instead.
+        const string takeLiveIds = @"
+            UPDATE Locations SET Id = -Id;
+            UPDATE Locations SET Id = (SELECT l.Id FROM live.Locations l WHERE l.Name = Locations.Name)
+                WHERE Name IN (SELECT Name FROM live.Locations);
+            UPDATE Locations SET Id = (SELECT COALESCE(MAX(seq), 0) FROM live.sqlite_sequence WHERE name = 'Locations') - Id
+                WHERE Id < 0;";
+        try
+        {
+            await using var backup = await OpenAsync(file);
+            await using var attach = backup.CreateCommand();
+            attach.CommandText = "ATTACH DATABASE $live AS live";
+            attach.Parameters.AddWithValue("$live", _liveFile);
+            await attach.ExecuteNonQueryAsync();
+
+            // New locations continue after the highest id ever given out, in the backup or in the live data.
+            await QueryAsync(backup, $@"
+                BEGIN;
+                {(hadLocations ? "" : takeLiveIds)}
+                CREATE TEMP TABLE LastId AS SELECT MAX(Id) AS Id FROM (
+                    SELECT seq AS Id FROM main.sqlite_sequence WHERE name = 'Locations'
+                    UNION ALL SELECT seq FROM live.sqlite_sequence WHERE name = 'Locations'
+                    UNION ALL SELECT MAX(Id) FROM main.Locations);
+                DELETE FROM main.sqlite_sequence WHERE name = 'Locations';
+                INSERT INTO main.sqlite_sequence (name, seq) SELECT 'Locations', Id FROM LastId WHERE Id IS NOT NULL;
+                COMMIT");
+        }
+        catch (SqliteException ex)
+        {
+            // The live data may be the damaged one. The restore is more important than the labels.
+            _loggers.CreateLogger<DatabaseBackup>().LogWarning(ex, "Could not compare the locations of the backup with the current ones.");
+        }
     }
 
     private async Task ReplaceAsync(string file)

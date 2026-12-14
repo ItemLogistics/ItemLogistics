@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.DataProtection;
 using InventoryStore.App.Middleware;
 using InventoryStore.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Net.Http.Json;
 using LettuceEncrypt;
@@ -29,6 +30,7 @@ using WinForms = System.Windows.Forms;
 namespace InventoryStore.App;
 
 internal record CheckOutRequest(int ItemId, string CheckedOutBy, int Quantity, string? Notes, int? ClientId = null, string? JobNumber = null);
+internal record MoveItemRequest(int ItemId, int LocationId);
 internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
 internal record QuickCreateClientRequest(string Name);
 internal record QuickCreateVendorRequest(string Name);
@@ -1294,7 +1296,43 @@ internal class Program
             {
                 if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
                 var results = await svc.SearchItemsAsync(q);
-                return Results.Ok(results.Select(i => new { i.Id, i.Name, i.Location, i.SKU, i.ItemType, i.AvailableQuantity, i.CategoryName, i.CategoryColor, Tags = i.Tags.Select(t => t.Name) }));
+                return Results.Ok(results.Select(ListRow));
+            });
+
+            static object ListRow(InventoryItemDto i) =>
+                new { i.Id, i.Name, i.Location, i.SKU, i.ItemType, i.AvailableQuantity, i.CategoryName, i.CategoryColor, Tags = i.Tags.Select(t => t.Name) };
+
+            // What a scanned code stands for: items with this SKU, the location with this label, or both
+            endpoints.MapGet("/api/scan", [Authorize] async (string? code, ClaimsPrincipal user, IScanService svc) =>
+            {
+                if (string.IsNullOrWhiteSpace(code)) return Results.BadRequest();
+                var found = await svc.FindAsync(code);
+                return Results.Ok(new
+                {
+                    Location = found.Location is { } l ? new
+                    {
+                        l.Id, l.Name, Code = LocationLabel.Of(l.Id), Contents = l.Contents.Select(ListRow),
+                        CanMove = user.IsInRole("Admin") || user.IsInRole("Manager") || user.IsInRole("Staff")
+                    } : null,
+                    found.LocationGone,
+                    Items = found.Items.Select(ListRow)
+                });
+            });
+
+            endpoints.MapPost("/api/inventory/move", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IInventoryService svc) =>
+            {
+                var dto = await ctx.Request.ReadFromJsonAsync<MoveItemRequest>();
+                if (dto is null) return Results.BadRequest();
+                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
+                try
+                {
+                    await svc.MoveItemAsync(dto.ItemId, dto.LocationId, uid, uname);
+                    return Results.Ok();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+                {
+                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
+                }
             });
 
             endpoints.MapGet("/api/inventory/available", [Authorize] async (IInventoryService svc) =>

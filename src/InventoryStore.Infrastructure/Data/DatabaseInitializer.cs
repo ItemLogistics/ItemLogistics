@@ -72,6 +72,7 @@ public class DatabaseInitializer
         await AddColumnIfMissingAsync(conn, "InventoryItems", "IsPublic",     "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "InventoryItems", "LocationRequired", "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "Categories",     "LocationRequired", "INTEGER NOT NULL DEFAULT 0");
+        await EnsureLocationsTableAsync(conn);
         await EnsureClientsTableAsync(conn);
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "ClientId",           "INTEGER NULL");
         await AddColumnIfMissingAsync(conn, "Clients",         "Email",              "TEXT NULL");
@@ -302,6 +303,27 @@ public class DatabaseInitializer
             );
             CREATE INDEX IF NOT EXISTS IX_CheckoutRecords_InventoryItemId
                 ON CheckoutRecords (InventoryItemId);";
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // Ids are never used twice, or the label of a deleted location would open another one.
+    // The copy runs at every start, because an older version may have written to the database in between.
+    private static async Task EnsureLocationsTableAsync(SqliteConnection conn)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS Locations (
+                Id   INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT    NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_Locations_Name ON Locations (Name);
+            -- The first releases stored spaces around a location
+            UPDATE InventoryItems SET Location = TRIM(Location, char(9, 10, 13, 32, 160))
+                WHERE Location <> TRIM(Location, char(9, 10, 13, 32, 160));
+            INSERT INTO Locations (Name)
+                SELECT DISTINCT Location FROM InventoryItems
+                WHERE TRIM(Location) <> '' AND Location NOT IN (SELECT Name FROM Locations)
+                ORDER BY Location;";
         await cmd.ExecuteNonQueryAsync();
     }
 

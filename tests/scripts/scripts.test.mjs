@@ -66,13 +66,47 @@ test('a signed-out request fails with a message, whichever way the server answer
     }
 });
 
-test('an unknown code is looked up by name after the empty answer', async () => {
+// Answers every request of a page with the entry of `answers` whose address starts the same
+function answering(answers) {
     const page = load(['site.js']);
-    const asked = [];
-    page.fetch = async url => { asked.push(url); return new Response(url.includes('/search') ? '[]' : ''); };
+    page.asked = [];
+    page.fetch = async url => {
+        page.asked.push(url);
+        return new Response(JSON.stringify(answers[Object.keys(answers).find(start => url.startsWith(start))]));
+    };
+    return page;
+}
+
+const nothing = { location: null, locationGone: false, items: [] };
+const shelf = { id: 12, name: 'Shelf A', code: 'LOC00012', contents: [] };
+
+test('an unknown code is looked up by name after the empty answer', async () => {
+    const page = answering({ '/api/scan': nothing, '/api/inventory/search': [] });
 
     assert.deepEqual([...await page.findItems('X1')], []);
-    assert.deepEqual(asked, ['/api/inventory/status?sku=X1', '/api/inventory/search?q=X1']);
+    assert.deepEqual(page.asked, ['/api/scan?code=X1', '/api/inventory/search?q=X1']);
+});
+
+test('a code finds its item, its location, or the choice between both', async () => {
+    const status = { id: 7, name: 'Drill' };
+    const found = answer => answering({ '/api/scan': { ...nothing, ...answer }, '/api/inventory/': status }).findItems('X1');
+
+    assert.equal((await found({ items: [{ id: 7 }] })).name, 'Drill');
+    assert.equal((await found({ location: shelf })).name, 'Shelf A');
+    assert.deepEqual([...await found({ location: shelf, items: [{ id: 7 }] })].map(one => one.id), [12, 7]);
+});
+
+test('the label of a deleted location says so and is not looked up by name', async () => {
+    const page = answering({ '/api/scan': { ...nothing, locationGone: true } });
+
+    await assert.rejects(() => page.findItems('LOC00012').catch(msg => { throw new Error(msg); }), /no longer exists/);
+    assert.equal(page.asked.length, 1);
+});
+
+test('only the label of a location counts as one', () => {
+    const page = load(['site.js']);
+    assert.deepEqual(['LOC00012', ' loc123456 ', 'LOC12', 'LOC-00012', 'XLOC00012', '', null].map(page.isLocationLabel),
+        [true, true, false, false, false, false, false]);
 });
 
 // Runs the camera scanner on pictures in which the browser reads the given texts, null is a picture without a code

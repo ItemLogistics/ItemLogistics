@@ -399,8 +399,8 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="locations">
       <h2><i class="fa-solid fa-location-dot"></i> Locations</h2>
-      <p>The <strong>Location</strong> field on an item is free text (e.g. "Shelf A3", "Bin 12", "Office Closet"). When typing a location on the Add Item or Edit Item form, existing locations appear as suggestions - select one to keep naming consistent.</p>
-      <p>Manage all locations in one place from <strong>Settings → Locations</strong>. See <a href="#manage-locations">Managing Locations</a> for bulk rename, clear, and item assignment.</p>
+      <p>A location is a shelf, a container or a room (e.g. "Shelf A3", "Bin 12", "Office Closet"). When typing a location on the Add Item or Edit Item form, existing locations appear as suggestions. A new name creates the location. Upper and lower case do not matter: "shelf a3" becomes "Shelf A3" if that one exists.</p>
+      <p>Manage all locations in one place from <strong>Settings → Locations</strong>. See <a href="#manage-locations">Managing Locations</a> for adding, renaming, deleting and item assignment. Each location can have a <a href="#location-labels">label to scan</a>.</p>
       <h3>Making the location required</h3>
       <p>Tick <strong>Location required</strong> below the Location field to require one for a single item, or tick <strong>Items need a location</strong> in a category under <strong>Settings → Categories</strong> to require one for all its items. A red star then marks the field. The item cannot be saved or moved into the category without a location, and its location cannot be removed. Kits never need a location.</p>
       <p>Items that already have no location can still be checked out and returned. You are asked for the location the next time you edit them. The CSV export does not include the <strong>Location required</strong> checkbox.</p>
@@ -542,7 +542,7 @@ sudo systemctl restart inventorystore</code></pre>
       <p>If multiple items match, a list appears. Click any result to load that item. Once an item is loaded you can check it out, check it in, consume, or restock it without navigating away.</p>
 
       <h3>Adding an item from the scanner</h3>
-      <p>If no item is found, an <strong>Add Item</strong> button appears (Admin and Manager only). Click it to fill in a quick form right inside the scanner: name, type (Reusable or Consumable), quantity, and optional location. Click <strong>Add &amp; Continue</strong> to create the item and load it immediately. If you scanned a barcode, the SKU is attached to the new item automatically.</p>
+      <p>If no item is found, an <strong>Add Item</strong> button appears (Admin and Manager only). Click it to fill in a quick form right inside the scanner: name, type (Reusable or Consumable), quantity, and optional location. Click <strong>Add &amp; Continue</strong> to create the item and load it immediately. If you scanned a barcode, the SKU is attached to the new item automatically. The label of a location never offers <strong>Add Item</strong>.</p>
       <p>If you searched by name and got multiple results, an <strong>Add New Item Instead</strong> button appears at the bottom of the results list if you want to create a brand new item rather than picking an existing one.</p>
 
       <h3>Scanning in the inventory list</h3>
@@ -553,9 +553,9 @@ sudo systemctl restart inventorystore</code></pre>
       <p>If an item has a <strong>Scan Warning</strong> set (e.g. "Requires PPE", "Check expiry date"), a yellow alert is shown every time the item is scanned.</p>
       <h3>Printing barcode labels</h3>
       <ol>
-        <li>Ensure items have SKUs assigned</li>
         <li>Go to <strong>Reports → Barcode Sheet</strong></li>
-        <li>To print only some items, click their cards. Ticked items stay selected when you search for the next one. With nothing ticked, everything the search shows is printed.</li>
+        <li>Choose <strong>Items</strong> or <strong>Locations</strong> at the top. Items need a SKU, locations always have a label.</li>
+        <li>To print only some of them, click their cards. Ticked cards stay selected when you search for the next one. With nothing ticked, everything the search shows is printed.</li>
         <li>Click <strong>Print</strong></li>
       </ol>
       <p><strong>Print as</strong> offers three ways:</p>
@@ -565,6 +565,14 @@ sudo systemctl restart inventorystore</code></pre>
         <li><strong>Label printer</strong> - one label per page, in exactly the size you enter. Choose the same size in the printer settings. Set the number of copies in the print window.</li>
       </ul>
       <p>Under <strong>Code</strong> choose barcodes or QR codes. Both contain the SKU, and the scanner reads either. A barcode needs width: a SKU with 17 letters and digits fits from about 61 mm. If a code does not fit, the page says so and prints the SKU only as text. A QR code fits on much smaller labels. Print at 100 % scale, or the labels get the wrong size. Your choices are remembered on this device.</p>
+
+      <h3 id="location-labels">Labels on shelves and containers</h3>
+      <p>Print the label of a location with the printer icon in <strong>Settings → Locations</strong>, or several at once under <strong>Reports → Barcode Sheet → Locations</strong>. It contains a code like <code>LOC00012</code>, which stays the same when you rename the location. Scan it in the scan window or on the <a href="#terminal">Terminal</a>:</p>
+      <ul>
+        <li><strong>The label alone</strong> shows the name of the location and the items that have their place there. Click one to open it.</li>
+        <li><strong>An item first, then the label</strong> also offers to move the item there with one button. This changes only its usual place. What is checked out stays checked out.</li>
+      </ul>
+      <p>Admins, Managers and Staff can move items this way. Viewers only see what is in a location. If a location was deleted or merged, its label says that the location no longer exists.</p>
     </section>
 
     <section id="terminal">
@@ -572,10 +580,11 @@ sudo systemctl restart inventorystore</code></pre>
       <p>Terminal Mode is a simple, full-screen page built for a tablet or shared front-desk device. It has large touch-friendly buttons and only the controls needed to hand items out, take them back, and use up stock. It lives at <code>/terminal</code> (for example <code>http://localhost:5050/terminal</code>).</p>
 
       <h3>Finding an item</h3>
-      <p>There is one search box at the top. Type a SKU or part of an item name and matches appear as you type, or tap <strong>Scan with camera</strong> to read a barcode. Pick a result to open it. If only one item matches it opens on its own.</p>
+      <p>There is one search box at the top. Type a SKU or part of an item name and matches appear as you type, or tap <strong>Scan with camera</strong> to read a barcode. Pick a result to open it. If only one item matches it opens on its own. The <a href="#location-labels">label of a shelf or container</a> shows what is in it.</p>
 
       <h3>What you can do on the Terminal</h3>
       <ul>
+        <li><strong>Move</strong> an item to another location: scan the item, then the label of the location, and tap the button</li>
         <li><strong>Check out</strong> a reusable item to a person, and <strong>check in</strong> items that come back</li>
         <li><strong>Consume</strong> (use up) consumable stock by tapping the red <strong>−</strong> button next to the quantity</li>
         <li><strong>Restock</strong> with the green <strong>+</strong> button - only Admins and Managers see this</li>
@@ -587,7 +596,7 @@ sudo systemctl restart inventorystore</code></pre>
       </div>
 
       <h3>The Staff role</h3>
-      <p>There is a user role called <strong>Staff</strong> made for the Terminal. A Staff user can check out, check in, and consume stock, but cannot add items, restock, or open the reports or settings. When a Staff user logs in they are taken straight to the Terminal, and logging out brings them back to the Terminal sign-in so the device is always ready for the next person.</p>
+      <p>There is a user role called <strong>Staff</strong> made for the Terminal. A Staff user can check out, check in, consume stock and move items to another location, but cannot add items, restock, or open the reports or settings. When a Staff user logs in they are taken straight to the Terminal, and logging out brings them back to the Terminal sign-in so the device is always ready for the next person.</p>
       <p>Create a Staff user the same way as any other - go to <strong>Settings → User Management</strong>, click <strong>Add User</strong>, and choose <strong>Staff (Terminal)</strong> as the role.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -894,7 +903,7 @@ sudo systemctl restart inventorystore</code></pre>
         <tr><td><strong>Incomplete Kits</strong></td><td>Kits that cannot be built right now, with the items that are short. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module is on.</td></tr>
         <tr><td><strong>Reconciliation</strong></td><td>Checked-in kits that still need their consumables counted. Each one opens a pop-up where you record what came back, and the leftover returns to stock. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module has consumable reconciliation switched on.</td></tr>
         <tr><td><strong>Expiry</strong></td><td>Expired items and items expiring within 90 days, grouped and color-coded by urgency.</td></tr>
-        <tr><td><strong>Barcode Sheet</strong></td><td>Barcodes or QR codes for all items that have a SKU, printed as a list, as labels on A4 or on a label printer. See <a href="#barcode-scanning">Printing barcode labels</a>.</td></tr>
+        <tr><td><strong>Barcode Sheet</strong></td><td>Barcodes or QR codes for all items that have a SKU or for all locations, printed as a list, as labels on A4 or on a label printer. See <a href="#barcode-scanning">Printing barcode labels</a>.</td></tr>
         <tr><td><strong>Activity Log</strong></td><td>Full audit trail. Filter by date range and action type. Timestamps shown as date.</td></tr>
       </table>
     </section>
@@ -917,15 +926,16 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="manage-locations">
       <h2><i class="fa-solid fa-geo-alt"></i> Managing Locations</h2>
-      <p>Go to <strong>Settings → Locations</strong> (Admin or Manager). The table lists every location currently assigned to at least one item, along with how many items use it.</p>
+      <p>Go to <strong>Settings → Locations</strong> (Admin or Manager). The table lists every location, also empty ones, with the number of items that have their place there.</p>
       <h3>Adding a location</h3>
-      <p>Click <strong>Add Location</strong>, enter a name, then click <strong>Next</strong>. The item assignment panel opens immediately so you can assign items to the new location right away.</p>
+      <p>Click <strong>Add Location</strong>, enter a name, then click <strong>Add</strong>. The location can stay empty. A location also appears here when somebody types a new one on an item.</p>
       <h3>Assigning items to a location</h3>
       <p>Click the list icon on any location row to open the item panel. It shows all items currently at that location with a <strong>Remove</strong> button on each, plus a dropdown to add other items. Changes take effect immediately without a page reload.</p>
       <h3>Renaming a location</h3>
-      <p>Click the pencil icon on a location row, enter the new name, and click <strong>Rename</strong>. Every item at that location is updated at once.</p>
-      <h3>Clearing a location</h3>
-      <p>Click the X icon to remove the location value from all items that use it. The items remain in inventory with no location set. If one of them <a href="#locations">needs a location</a>, nothing is cleared and the message names the items.</p>
+      <p>Click the pencil icon on a location row, enter the new name, and click <strong>Rename</strong>. Every item at that location is updated at once, and the printed label stays valid.</p>
+      <p>If the new name already exists, the window says so and the button changes to <strong>Merge</strong>. The items of both are then together in the existing location. The other one is deleted, so replace its label.</p>
+      <h3>Deleting a location</h3>
+      <p>Click the trash icon. The app first says how many items will have no location. The items remain in inventory, and the printed label stops working. If one of them <a href="#locations">needs a location</a>, nothing is deleted and the message names the items.</p>
     </section>
 
     <section id="users">
@@ -943,7 +953,7 @@ sudo systemctl restart inventorystore</code></pre>
         <tr><th>Role</th><th>Can do</th></tr>
         <tr><td><strong>Admin</strong></td><td>Everything - manage users, settings, categories, database backup/restore, and all inventory operations</td></tr>
         <tr><td><strong>Manager</strong></td><td>All inventory operations (checkout, consume, restock, add/edit/delete items, manage categories); run all reports; cannot manage users, remote access, or database settings</td></tr>
-        <tr><td><strong>Staff</strong></td><td>Terminal only. Can check out, check in, and consume stock from the <a href="#terminal">Terminal</a>, but cannot restock, add/edit/delete items, or change settings. Sent straight to the Terminal at login.</td></tr>
+        <tr><td><strong>Staff</strong></td><td>Terminal only. Can check out, check in, consume stock and move items to another location from the <a href="#terminal">Terminal</a>, but cannot restock, add/edit/delete items, or change settings. Sent straight to the Terminal at login.</td></tr>
         <tr><td><strong>Viewer</strong></td><td>View inventory and reports only. Can see item details and active checkouts but cannot check out, consume, edit, delete, or import items.</td></tr>
       </table>
     </section>
@@ -1249,6 +1259,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <tr><td>Export the checkouts of a client (CSV)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Check out / check in items</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
         <tr><td>Consume stock</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
+        <tr><td>Move items by scanning the label of a location</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>
         <tr><td>Restock items</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Add / edit / delete items</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Import CSV</td><td>✓</td><td>✓</td><td></td><td></td></tr>

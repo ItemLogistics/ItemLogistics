@@ -69,6 +69,38 @@ public class DatabaseBackupTests : IAsyncLifetime
         Assert.Equal(2L, Execute(_db.File + ".bak", "SELECT COUNT(*) FROM InventoryItems"));
     }
 
+    private Task AddLocation(string name) => _db.Use<ILocationService>(l => l.CreateAsync(name, 1, "alex"));
+    private async Task<string> Locations() =>
+        string.Join(", ", await _db.Read(db => db.Locations.OrderBy(l => l.Id).Select(l => l.Id + " " + l.Name).ToListAsync()));
+
+    [Fact]
+    public async Task ALabelPrintedAfterTheBackup_DoesNotOpenANewLocation()
+    {
+        await AddLocation("A");
+        var backup = await BackupAsync();
+        await AddLocation("X");
+
+        await RestoreAsync(backup);
+        await AddLocation("Y");
+
+        Assert.Equal("1 A, 3 Y", await Locations());
+    }
+
+    [Fact]
+    public async Task ABackupFromBeforeTheLabels_TakesTheLabelsInUse()
+    {
+        foreach (var location in new[] { "B", "C", "D" })
+            await _db.AddAsync(new ConsumableItem { Name = "Tape", Quantity = 1, Location = location });
+        var backup = await BackupAsync("DROP TABLE Locations");
+        foreach (var location in new[] { "A", "D", "C", "E" })
+            await AddLocation(location);
+
+        await RestoreAsync(backup);
+        await AddLocation("Y");
+
+        Assert.Equal("2 D, 3 C, 5 B, 6 Y", await Locations());
+    }
+
     [Fact]
     public async Task RestoringWhileOthersKeepWorking_EndsWithAnIntactDatabase()
     {

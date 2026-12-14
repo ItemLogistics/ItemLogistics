@@ -3,6 +3,8 @@
 // large-button DOM. Staff are limited to this page; Admin/Manager also get a Restock button.
 (function () {
     var currentItem = null;
+    var lastItem = null;       // stays after its card is gone, so that a location scanned next can take it
+    var listedLocation = null; // the one in the list of matches
     var scanCtl = null;
     var videoEl = document.getElementById('term-scan-video');
 
@@ -20,7 +22,8 @@
     function hideAlert() { $('term-alert').classList.add('d-none'); }
 
     function hideAllCards() {
-        ['term-result', 'term-notfound', 'term-picker'].forEach(function (id) { $(id).classList.add('d-none'); });
+        listedLocation = null;
+        ['term-result', 'term-notfound', 'term-picker', 'term-location'].forEach(function (id) { $(id).classList.add('d-none'); });
     }
 
     // ── Search / lookup ───────────────────────────────────────────────
@@ -33,7 +36,7 @@
         var val = searchInput.value.trim();
         clearTimeout(liveTimer);
         if (!val) return;
-        lookUp(findItems(val));
+        lookUp(findItems(val), val);
     };
 
     searchInput.addEventListener('keydown', function (e) {
@@ -62,25 +65,33 @@
                 if (no !== lookupNo || searchInput.value.trim() !== q) return;
                 lookupNo++;
                 currentItem = null;
-                if (results && results.length) { showPicker(results); }
+                if (results && results.length) {
+                    showPicker(results);
+                    // While a label is typed by hand, the item before it is still needed
+                    if (!/^LOC?\d*$/i.test(q)) lastItem = null;
+                }
                 else { hideAllCards(); }
             })
             .catch(function () {});
     }
 
     // Shows what was found: one item, a list to choose from, or "not found".
-    function lookUp(find) {
+    function lookUp(find, query) {
         var no = ++lookupNo;
+        if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
         hideAlert();
         currentItem = null;    // an action that is still being sent must not bring the old card back
         find.then(function (found) {
             if (no !== lookupNo) return;
-            if (Array.isArray(found) && found.length) showPicker(found);
-            else if (found && found.id) loadItem(found);
+            if (found && found.contents) { showLocation(found); return; }
+            if (found && found.id) { loadItem(found); return; }
+            if (found && found.length) showPicker(found);
             else showNotFound();
+            if (!listedLocation) lastItem = null;
         }).catch(function (msg) {
             if (no !== lookupNo) return;
             hideAllCards();
+            lastItem = null;
             showAlert(msg);
         });
     }
@@ -103,7 +114,10 @@
 
     function showPicker(results) {
         hideAllCards();
+        listedLocation = results.find(function (r) { return r.contents; }) || null;
         $('term-picker-list').innerHTML = results.map(function (r) {
+            if (r.contents) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickLocation()"><i class="bi bi-geo-alt"></i>' +
+                '<span class="fw-semibold">' + esc(r.name) + '</span></button>';
             var avail = r.availableQuantity > 0
                 ? '<span class="badge bg-success ms-2">' + t('{0} avail', r.availableQuantity) + '</span>'
                 : '<span class="badge bg-secondary ms-2">' + t('{0} avail', 0) + '</span>';
@@ -120,9 +134,30 @@
         $('term-picker').classList.remove('d-none');
     }
     window.termPick = function (id) { lookUp(itemStatus(id)); };
+    window.termPickLocation = function () { if (listedLocation) showLocation(listedLocation); };
+
+    function showLocation(location) {
+        hideAllCards();
+        $('term-location').classList.remove('d-none');
+        var item = lastItem, no = lookupNo;
+        showLocationCard($('term-location-box'), location, item,
+            { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
+            {
+                open: termPick,
+                moved: function () {
+                    showAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
+                    if (lastItem === item) lastItem = null;
+                    if (no !== lookupNo) return;    // the next item was scanned meanwhile
+                    findLocation(location.code)
+                        .then(function (now) { if (no === lookupNo && now) showLocation(now); })
+                        .catch(function () {});
+                },
+                failed: function (message) { showAlert(message || t('Action failed.')); }
+            });
+    }
 
     function loadItem(item) {
-        currentItem = item;
+        currentItem = lastItem = item;
         hideAllCards();
         $('term-result').classList.remove('d-none');
         $('term-item-name').textContent = item.name;
@@ -244,7 +279,7 @@
         lookupNo++;
         hideAllCards();
         hideAlert();
-        currentItem = null;
+        currentItem = lastItem = null;
         searchInput.value = '';
         searchInput.focus();
     };

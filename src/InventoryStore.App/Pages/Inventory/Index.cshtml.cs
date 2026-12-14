@@ -17,6 +17,7 @@ public class IndexModel : PageModel
     private readonly IInventoryService _inventoryService;
     private readonly ICheckoutService _checkoutService;
     private readonly IKitService _kitService;
+    private readonly ILocationService _locations;
     private readonly ICategoryService _categoryService;
     private readonly ITagService _tagService;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
@@ -41,7 +42,7 @@ public class IndexModel : PageModel
     public bool IsFiltered => !string.IsNullOrWhiteSpace(Query) || CategoryFilter.HasValue;
 
     public IndexModel(IInventoryService inventoryService, ICheckoutService checkoutService,
-        IKitService kitService,
+        IKitService kitService, ILocationService locations,
         ICategoryService categoryService, ITagService tagService,
         InventoryStore.App.Modules.IModuleRegistry modules,
         InventoryStore.Domain.Interfaces.Repositories.ISafetyDataSheetRepository sdsRepo)
@@ -49,6 +50,7 @@ public class IndexModel : PageModel
         _inventoryService = inventoryService;
         _checkoutService  = checkoutService;
         _kitService       = kitService;
+        _locations        = locations;
         _categoryService  = categoryService;
         _tagService       = tagService;
         _modules          = modules;
@@ -103,7 +105,7 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnGetAddItemDataAsync()
     {
         var categories = (await _categoryService.GetAllAsync()).Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired });
-        var locations  = (await _inventoryService.GetAllLocationsAsync()).Select(l => l.Name);
+        var locations  = (await _locations.GetAllAsync()).Select(l => l.Name);
         var tags       = (await _tagService.GetAllAsync()).Select(t => t.Name);
         return new JsonResult(new { categories, locations, tags }, AppJsonOptions.Web);
     }
@@ -167,7 +169,7 @@ public class IndexModel : PageModel
         if (item is null) return new JsonResult(new { success = false, error = T("Item not found.") });
         var categories = (await _categoryService.GetAllAsync())
             .Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired });
-        var locations = (await _inventoryService.GetAllLocationsAsync())
+        var locations = (await _locations.GetAllAsync())
             .Select(l => l.Name);
         var tags = (await _tagService.GetAllAsync()).Select(t => t.Name);
         return new JsonResult(new { success = true, item, categories, locations, tags }, AppJsonOptions.Web);
@@ -186,7 +188,9 @@ public class IndexModel : PageModel
         {
             await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
                 name, quantity, description, location, sku, minimumQuantity, scanWarning, categoryId, expiry,
-                selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired, openingQuantity
+                selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired, openingQuantity,
+                // Not a parameter, because that would turn an empty text into null
+                Request.Form["openingLocation"].FirstOrDefault()
             ), uid, uname);
             return new JsonResult(new { success = true });
         }
