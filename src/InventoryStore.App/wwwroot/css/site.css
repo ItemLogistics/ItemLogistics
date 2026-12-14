@@ -508,6 +508,37 @@ html, body {
 .barcode-location { font-size: 0.75rem; color: #6c757d; margin-bottom: 4px; }
 .barcode-svg      { max-width: 100%; height: auto; display: block; margin: 4px auto; }
 .barcode-sku      { font-size: 0.75rem; color: #6c757d; font-family: monospace; margin-top: 2px; }
+/* A long code without gaps would make its column wider and the bars in the others too thin */
+.barcode-card     { position: relative; cursor: pointer; overflow-wrap: anywhere; }
+.barcode-card.ticked { border-color: var(--bs-primary); box-shadow: 0 0 0 1px var(--bs-primary); }
+.barcode-tick     { position: absolute; top: 6px; left: 8px; margin: 0; }
+.barcode-picture svg { background: #fff; }
+.barcode-picture path { fill: #000; }
+
+/* Labels in their real size, on the screen and on paper */
+.barcode-grid.as-labels { display: flex; flex-wrap: wrap; }
+.as-labels .barcode-card { padding: 8px 8px 8px 32px; max-width: 100%; overflow-x: auto; }
+.as-labels .barcode-card > .barcode-name, .as-labels .barcode-card > .barcode-location, .as-labels .barcode-card > .barcode-sku { display: none; }
+.print-label {
+    box-sizing: border-box; overflow: hidden; background: #fff; color: #000; line-height: 1.2; text-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.print-label > *  { flex: none; max-width: 100%; }
+.print-label svg  { display: block; max-width: none; }
+.print-label path { fill: #000; }
+.print-label-name {
+    font-weight: 700; overflow: hidden; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical;
+}
+.print-label-place { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.print-label-code  { font-family: monospace; overflow-wrap: anywhere; }
+/* A label too small for the name shows it above, or the items could not be told apart */
+.as-labels .barcode-card:not(:has(.print-label-name)) > .barcode-name { display: block; }
+/* The white edge of a QR code is part of it and may reach the edge of the label */
+.print-label.beside { flex-direction: row; justify-content: flex-start; padding: 0 !important; text-align: left; }
+.print-label.beside .print-label-text { flex: 1 1 0; min-width: 0; padding: 1mm; }
+.as-labels .print-label { outline: 1px dashed #adb5bd; }
+#label-print        { display: none; }
 
 @media print {
     .no-print, #topnav, #mobile-nav, #content-wrapper > footer, #toast-container,
@@ -532,6 +563,13 @@ html, body {
     tr, .barcode-card   { break-inside: avoid; }
     .card-header, h5, h6, .job-card .card-body > .d-flex { break-after: avoid; }
     .barcode-grid       { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .barcode-grid.has-ticked .barcode-card { display: none !important; }
+    .barcode-grid.has-ticked .barcode-card.ticked { display: block !important; border-color: #dee2e6; box-shadow: none; }
+    body.print-labels > *:not(#label-print) { display: none !important; }
+    body.print-labels > #label-print { display: block !important; }
+    .label-page         { display: grid; break-after: page; }
+    .label-page:last-child { break-after: auto; }
+    .label-page.cut .print-label { border: 0.1mm solid #bbb; }
     .take-inventory-table td, .take-inventory-table th { padding: 4px 6px; }
     .take-inventory-table th:first-child { min-width: 9rem; }
 }

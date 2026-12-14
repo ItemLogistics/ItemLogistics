@@ -113,3 +113,59 @@ test('two codes on one label do not block the camera', async () => {
     assert.deepEqual(results, ['A']);
     assert.equal(taken, 5);
 });
+
+// The real libraries, because the number of bars and squares decides what fits.
+const labels = () => {
+    const page = load(['../lib/jsbarcode/JsBarcode.all.min.js', '../lib/qrcode/qrcode.js', 'labels.js']);
+    return (code, width, height, kind) => page.labelLayout({ name: 'Drill', place: 'A1', code }, { width, height }, kind);
+};
+
+test('a SKU with 17 characters fits as a barcode from 61 mm, as a QR code on a small label', () => {
+    const layout = labels();
+
+    assert.equal(layout('AB-CDEF-GHIJK-XYZ', 62, 29, 'barcode').module, 0.25);
+    assert.equal(layout('AB-CDEF-GHIJK-XYZ', 60, 29, 'barcode').module, 0);
+    assert.ok(layout('AB-CDEF-GHIJK-XYZ', 30, 20, 'qr').module >= 0.4);
+});
+
+test('a small label goes without the text before it goes without the code', () => {
+    const layout = labels();
+    const texts = (width, height) => { const { name, place, letters, module } = layout('AP-WIFI6', width, height, 'qr'); return { name, place, letters, fits: module > 0 }; };
+
+    assert.deepEqual(texts(50, 60), { name: true, place: true, letters: true, fits: true });
+    assert.deepEqual(texts(25, 25), { name: true, place: false, letters: true, fits: true });
+    assert.deepEqual(texts(15, 15), { name: false, place: false, letters: false, fits: true });
+});
+
+test('bars and squares are never smaller than a scanner can read', () => {
+    const layout = labels();
+    for (let length = 1; length <= 60; length++)
+        for (const width of [15, 30, 62, 100, 200])
+            for (const height of [15, 29, 80]) {
+                const text = 'Aq7-'.repeat(15).slice(0, length);
+                const bars = layout(text, width, height, 'barcode'), qr = layout(text, width, height, 'qr');
+                assert.ok(bars.module === 0 || bars.module >= 0.25 && (bars.bars.length + 20) * bars.module <= width + 1e-9);
+                assert.ok(qr.module === 0 || qr.module >= 0.4 && (qr.squares.size + 8) * qr.module <= Math.min(width, height) + 1e-9);
+            }
+});
+
+test('a barcode refuses characters it cannot hold', () => {
+    const layout = labels();
+
+    for (const code of ['MÜLLER-1', 'ÉCRAN', 'A\u00c9B', '4711€']) {
+        assert.equal(layout(code, 200, 50, 'barcode').module, 0);
+        assert.ok(layout(code, 200, 50, 'qr').module > 0);
+    }
+});
+
+test('labels on A4 stay inside the printable area', () => {
+    const { a4Grid, sizeLimit } = load(['labels.js']);
+    const limit = sizeLimit('a4');
+
+    assert.deepEqual({ ...a4Grid({ width: 62, height: 29 }) }, { columns: 3, rows: 9 });
+    for (let width = 15; width <= limit.width; width++)
+        for (let height = 15; height <= limit.height; height++) {
+            const { columns, rows } = a4Grid({ width, height });
+            assert.ok(columns >= 1 && rows >= 1 && columns * width <= 194 && rows * height <= 281);
+        }
+});

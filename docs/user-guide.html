@@ -555,8 +555,16 @@ sudo systemctl restart inventorystore</code></pre>
       <ol>
         <li>Ensure items have SKUs assigned</li>
         <li>Go to <strong>Reports → Barcode Sheet</strong></li>
-        <li>Click <strong>Print</strong> - the page formats itself with one barcode per item in a label-friendly grid</li>
+        <li>To print only some items, click their cards. Ticked items stay selected when you search for the next one. With nothing ticked, everything the search shows is printed.</li>
+        <li>Click <strong>Print</strong></li>
       </ol>
+      <p><strong>Print as</strong> offers three ways:</p>
+      <ul>
+        <li><strong>List on A4</strong> - four cards in a row, with no size to set</li>
+        <li><strong>Labels on A4</strong> - as many labels of your size as fit on each page, with thin lines for cutting</li>
+        <li><strong>Label printer</strong> - one label per page, in exactly the size you enter. Choose the same size in the printer settings. Set the number of copies in the print window.</li>
+      </ul>
+      <p>Under <strong>Code</strong> choose barcodes or QR codes. Both contain the SKU, and the scanner reads either. A barcode needs width: a SKU with 17 letters and digits fits from about 61 mm. If a code does not fit, the page says so and prints the SKU only as text. A QR code fits on much smaller labels. Print at 100 % scale, or the labels get the wrong size. Your choices are remembered on this device.</p>
     </section>
 
     <section id="terminal">
@@ -886,7 +894,7 @@ sudo systemctl restart inventorystore</code></pre>
         <tr><td><strong>Incomplete Kits</strong></td><td>Kits that cannot be built right now, with the items that are short. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module is on.</td></tr>
         <tr><td><strong>Reconciliation</strong></td><td>Checked-in kits that still need their consumables counted. Each one opens a pop-up where you record what came back, and the leftover returns to stock. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module has consumable reconciliation switched on.</td></tr>
         <tr><td><strong>Expiry</strong></td><td>Expired items and items expiring within 90 days, grouped and color-coded by urgency.</td></tr>
-        <tr><td><strong>Barcode Sheet</strong></td><td>Printable barcode grid for all items that have a SKU.</td></tr>
+        <tr><td><strong>Barcode Sheet</strong></td><td>Barcodes or QR codes for all items that have a SKU, printed as a list, as labels on A4 or on a label printer. See <a href="#barcode-scanning">Printing barcode labels</a>.</td></tr>
         <tr><td><strong>Activity Log</strong></td><td>Full audit trail. Filter by date range and action type. Timestamps shown as date.</td></tr>
       </table>
     </section>

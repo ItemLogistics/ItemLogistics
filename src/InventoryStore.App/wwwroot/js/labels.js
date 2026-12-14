@@ -1,0 +1,303 @@
+// Barcode Sheet: draws the codes and prints them as a list, as labels on A4 or on a label printer.
+// All sizes are in millimetres.
+const LABEL_MIN = 15, LABEL_MAX = 200;
+const A4 = { width: 210, height: 297, margin: 8 };
+const MIN_BAR = 0.25, MIN_SQUARE = 0.4;
+const BAR_QUIET = 10, QR_QUIET = 4;
+// The list has four columns on A4. Its codes get this much room.
+const LIST = { width: 40, qr: 28, minBar: 0.2 };
+
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+// The bars as a row of 0 and 1, or null when a barcode cannot hold the text.
+function barcodeBars(text) {
+    if (!/^[\x20-\x7e]+$/.test(text)) return null;
+    const result = {};
+    JsBarcode(result, text, { format: 'CODE128' });
+    return result.encodings.map(part => part.data).join('');
+}
+
+function qrSquares(text) {
+    try {
+        const { size, data } = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;
+        return { size, data };
+    } catch { return null; } // longer than a QR code can hold
+}
+
+// The widest bar or square that fits. Whole dots of a 203 dpi label printer (0.125 mm) stay sharp.
+function moduleSize(room, count, smallest, largest) {
+    const size = room / count;
+    if (size < smallest) return 0;
+    const dots = Math.floor(size / 0.125 + 1e-6) * 0.125;
+    return Math.min(largest, dots >= smallest ? dots : size);
+}
+
+// Where everything goes on one label. Without module the code does not fit and only the text is printed.
+// The code is more important than the text, so a small label goes without the place, then without the name.
+// The smallest ones hold nothing but a QR code.
+function labelLayout(item, size, code) {
+    const drawing = code === 'qr' ? qrSquares(item.code) : barcodeBars(item.code);
+    const places = item.place && size.height >= 22 ? [true, false] : [false];
+    const layouts = [...places.map(place => ({ name: true, place, letters: true })), { name: false, place: false, letters: true },
+        ...(code === 'qr' ? [{ name: false, place: false, letters: false }] : [])]
+        .map(texts => arrangeLabel(drawing, size, code, texts));
+    return layouts.find(layout => layout.module > 0) || layouts[0];
+}
+
+function arrangeLabel(drawing, size, code, texts) {
+    const pad  = texts.letters ? clamp(size.height * 0.06, 1, 3) : 0;
+    const font = clamp(size.height * 0.12, 2, 4.5);
+    const line = font * 1.2;
+    const textHeight = (texts.letters + texts.name + texts.place) * line;
+    const layout = { ...texts, pad, font, beside: false, module: 0, nameLines: 1 };
+
+    if (code === 'qr') {
+        layout.squares = drawing;
+        layout.beside = size.width >= size.height * 1.5;
+        const room = layout.beside ? Math.min(size.height, size.width * 0.6) : Math.min(size.width, size.height - textHeight - 2 * pad);
+        if (drawing) layout.module = moduleSize(room, drawing.size + 2 * QR_QUIET, MIN_SQUARE, 2);
+        const used = layout.beside || !drawing ? 0 : (drawing.size + 2 * QR_QUIET) * layout.module;
+        layout.nameLines = clamp(1 + Math.floor((size.height - 2 * pad - textHeight - used) / line), 1, 4);
+    } else {
+        layout.bars = drawing;
+        layout.barHeight = Math.min(30, size.height - textHeight - 2 * pad - 1);
+        if (drawing && layout.barHeight >= 5) layout.module = moduleSize(size.width, drawing.length + 2 * BAR_QUIET, MIN_BAR, 0.5);
+    }
+    return layout;
+}
+
+// How many labels fit on one A4 page
+function a4Grid(size) {
+    const fit = (paper, label) => Math.floor((paper - 2 * A4.margin - 0.5) / label);
+    return { columns: fit(A4.width, size.width), rows: fit(A4.height, size.height) };
+}
+
+function sizeLimit(paper) {
+    return { width: paper === 'a4' ? A4.width - 2 * A4.margin - 1 : LABEL_MAX, height: LABEL_MAX };
+}
+
+// Only numbers go in here
+function svgElement(attributes, content) {
+    const box = document.createElement('div');
+    box.innerHTML = `<svg ${attributes} aria-hidden="true">${content}</svg>`;
+    return box.firstChild;
+}
+
+function codeSvg(columns, rows, path, width, height) {
+    const svg = svgElement(`viewBox="0 0 ${columns} ${rows}" preserveAspectRatio="none" shape-rendering="crispEdges"`, `<path d="${path}"/>`);
+    svg.style.width = width + 'mm';
+    svg.style.height = height + 'mm';
+    return svg;
+}
+
+function barsSvg(bars, module, height) {
+    let path = '';
+    for (const bar of bars.matchAll(/1+/g)) path += `M${bar.index} 0h${bar[0].length}v1h-${bar[0].length}z`;
+    return codeSvg(bars.length, 1, path, bars.length * module, height);
+}
+
+function qrSvg({ size, data }, module) {
+    let path = '';
+    for (let row = 0; row < size; row++)
+        for (let column = 0; column < size; column++)
+            if (data[row * size + column]) path += `M${column + QR_QUIET} ${row + QR_QUIET}h1v1h-1z`;
+    const all = size + 2 * QR_QUIET;
+    return codeSvg(all, all, path, all * module, all * module);
+}
+
+function buildLabel(item, size, code) {
+    const layout = labelLayout(item, size, code);
+    const part = (className, text, font) => {
+        const element = document.createElement('div');
+        element.className = className;
+        element.textContent = text;
+        if (font) element.style.fontSize = font + 'mm';
+        return element;
+    };
+    const label = part('print-label' + (layout.beside ? ' beside' : ''), '');
+    label.style.cssText = `width:${size.width}mm;height:${size.height}mm;padding:${layout.pad}mm;font-size:${layout.font}mm`;
+
+    const name = part('print-label-name', item.name);
+    name.style.webkitLineClamp = layout.nameLines;
+    // The code in letters is never cut off, so a long one gets smaller
+    const qrWidth = layout.beside && layout.module ? (layout.squares.size + 2 * QR_QUIET) * layout.module : 0;
+    const room = size.width - 2 * layout.pad - qrWidth;
+    const letters = part('print-label-code', item.code, clamp(room / (item.code.length * 0.62), 1.6, layout.font));
+    const texts = [...(layout.name ? [name] : []), ...(layout.place ? [part('print-label-place', item.place)] : [])];
+    const below = layout.letters ? [letters] : [];
+
+    let drawing = [];
+    if (layout.module) drawing = [code === 'qr' ? qrSvg(layout.squares, layout.module) : barsSvg(layout.bars, layout.module, layout.barHeight)];
+
+    if (layout.beside) {
+        const column = part('print-label-text', '');
+        column.append(...texts, ...below);
+        label.append(...drawing, column);
+    } else {
+        label.append(...texts, ...drawing, ...below);
+    }
+    return { label, fits: layout.module > 0 };
+}
+
+// The picture on a card of the list, or null when the code does not fit
+function listPicture(text, code) {
+    if (code === 'qr') {
+        const squares = qrSquares(text);
+        const module = squares && moduleSize(LIST.qr, squares.size + 2 * QR_QUIET, MIN_SQUARE, 1);
+        return module ? qrSvg(squares, module) : null;
+    }
+    const bars = barcodeBars(text);
+    if (!bars || LIST.width / (bars.length + 9) < LIST.minBar) return null;
+    const svg = svgElement('', '');
+    JsBarcode(svg, text, { format: 'CODE128', displayValue: false, width: 1.8, height: 50, margin: 4, marginLeft: 8, marginRight: 8 });
+    return svg;
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const grid = document.getElementById('barcode-grid');
+    if (!grid) return;
+
+    const $ = id => document.getElementById(id);
+    const paper = $('label-paper'), code = $('label-code'), width = $('label-width'), height = $('label-height');
+    const cards = Array.from(grid.querySelectorAll('.barcode-card'));
+    const item  = card => ({ name: card.dataset.name, place: card.dataset.location, code: card.dataset.skuVal });
+    const ticked = () => cards.filter(card => card.classList.contains('ticked'));
+    // Ticked items are printed even when the search hides them. Nothing ticked prints what the search shows.
+    const chosen = () => ticked().length ? ticked() : cards.filter(card => card.style.display !== 'none');
+    const storeKey = 'label-print';
+
+    const pageStyle = document.head.appendChild(document.createElement('style'));
+    const printArea = document.body.appendChild(document.createElement('div'));
+    printArea.id = 'label-print';
+    let size = { width: 62, height: 29 };
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(storeKey)) || {};
+        if (['list', 'a4', 'printer'].includes(saved.paper)) paper.value = saved.paper;
+        if (['barcode', 'qr'].includes(saved.code)) code.value = saved.code;
+        if (saved.width && saved.height) size = { width: +saved.width, height: +saved.height };
+    } catch { /* nothing saved or not allowed */ }
+    width.value = size.width;
+    height.value = size.height;
+
+    function readSize() {
+        const limit = sizeLimit(paper.value);
+        const valid = (input, high) => {
+            const ok = input.value !== '' && +input.value >= LABEL_MIN && +input.value <= high;
+            input.classList.toggle('is-invalid', !ok);
+            return ok;
+        };
+        const ok = [valid(width, limit.width), valid(height, limit.height)].every(Boolean);
+        $('label-size-error').classList.toggle('d-none', ok);
+        $('label-size-error').textContent = ok ? ''
+            : t('The width must be {0} to {1} mm and the height {0} to {2} mm.', LABEL_MIN, limit.width, limit.height);
+        if (ok) size = { width: +width.value, height: +height.value };
+        return ok;
+    }
+
+    // Draws the cards again. False when the size is wrong, then nothing can be printed.
+    function draw() {
+        const labels = paper.value !== 'list';
+        document.querySelectorAll('.label-size').forEach(box => box.classList.toggle('d-none', !labels));
+        const valid = !labels || readSize();
+        $('print-report').disabled = !valid;
+        if (!valid) return false;
+        if (!labels) $('label-size-error').classList.add('d-none');
+
+        grid.classList.toggle('as-labels', labels);
+        document.body.classList.toggle('print-labels', labels);
+        pageStyle.textContent = !labels ? ''
+            : paper.value === 'a4' ? `@page { size: A4; margin: ${A4.margin}mm; }`
+            : `@page { size: ${size.width}mm ${size.height}mm; margin: 0; }`;
+
+        for (const card of cards) {
+            const picture = card.querySelector('.barcode-picture');
+            let fits;
+            if (labels) {
+                const built = buildLabel(item(card), size, code.value);
+                picture.replaceChildren(built.label);
+                fits = built.fits;
+            } else {
+                const svg = listPicture(card.dataset.skuVal, code.value);
+                svg?.classList.add('barcode-svg');
+                picture.replaceChildren(...(svg ? [svg] : []));
+                fits = Boolean(svg);
+            }
+            card.querySelector('.barcode-missing').classList.toggle('d-none', fits);
+        }
+        showMissing();
+        return true;
+    }
+
+    function showMissing() {
+        const missing = chosen().filter(card => !card.querySelector('.barcode-missing').classList.contains('d-none')).length;
+        $('label-missing').classList.toggle('d-none', missing === 0);
+        $('label-missing-text').textContent = code.value === 'qr'
+            ? tn(missing, '{0} code is too long for this size and is printed as text only.', '{0} codes are too long for this size and are printed as text only.')
+            : tn(missing, '{0} code does not fit as a barcode and is printed as text only.', '{0} codes do not fit as a barcode and are printed as text only.');
+        $('label-use-qr').classList.toggle('d-none', code.value === 'qr');
+    }
+
+    let wait = 0;
+    function apply() {
+        clearTimeout(wait);
+        wait = 0;
+        // Only what could be drawn is remembered, or the next visit would start with an error
+        if (!draw()) return;
+        try { localStorage.setItem(storeKey, JSON.stringify({ paper: paper.value, code: code.value, ...size })); } catch { /* private window */ }
+    }
+
+    function showTicked() {
+        const count = ticked().length;
+        grid.classList.toggle('has-ticked', count > 0);
+        $('label-ticked').classList.toggle('d-none', count === 0);
+        $('label-ticked-text').textContent = tn(count, '{0} item selected', '{0} items selected');
+        showMissing();
+    }
+
+    function tick(card, on) {
+        card.classList.toggle('ticked', on);
+        card.querySelector('.barcode-tick').checked = on;
+    }
+
+    [paper, code].forEach(select => select.addEventListener('change', apply));
+    [width, height].forEach(input => input.addEventListener('input', () => {
+        clearTimeout(wait);
+        wait = setTimeout(apply, 300);
+    }));
+    $('label-use-qr').addEventListener('click', () => { code.value = 'qr'; apply(); });
+    $('label-clear').addEventListener('click', () => { cards.forEach(card => tick(card, false)); showTicked(); });
+    grid.addEventListener('click', event => {
+        const card = event.target.closest('.barcode-card');
+        if (!card) return;
+        tick(card, event.target.matches('.barcode-tick') ? event.target.checked : !card.classList.contains('ticked'));
+        showTicked();
+    });
+
+    grid.addEventListener('filtered', showMissing);
+
+    window.addEventListener('beforeprint', () => {
+        printArea.replaceChildren();
+        if (wait) apply(); // a size typed a moment ago
+        if (paper.value === 'list') return;
+        if ($('print-report').disabled) {
+            // Printed with the keyboard: the reason instead of labels in a wrong size
+            document.body.classList.add('print-labels');
+            printArea.textContent = $('label-size-error').textContent;
+            return;
+        }
+        const items = chosen();
+        const a4 = paper.value === 'a4';
+        const { columns, rows } = a4 ? a4Grid(size) : { columns: 1, rows: 1 };
+        for (let first = 0; first < items.length; first += columns * rows) {
+            const page = printArea.appendChild(document.createElement('div'));
+            page.className = 'label-page' + (a4 ? ' cut' : '');
+            page.style.gridTemplateColumns = `repeat(${columns}, ${size.width}mm)`;
+            for (const card of items.slice(first, first + columns * rows)) page.append(card.querySelector('.print-label').cloneNode(true));
+        }
+    });
+    window.addEventListener('afterprint', () => printArea.replaceChildren());
+
+    showTicked();
+    draw();
+});

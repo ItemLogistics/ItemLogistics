@@ -84,7 +84,7 @@ https://github.com/lindell/JsBarcode/blob/master/MIT-LICENSE.txt
 
 ## node-qrcode
 
-Draws the QR code for the tunnel address. Version 1.5.1 in `wwwroot/lib/qrcode`.
+Draws the QR codes on labels and for the tunnel address. Version 1.5.1 in `wwwroot/lib/qrcode`.
 
 **Copyright** (c) 2012 Ryan Day  
 **License:** MIT  
