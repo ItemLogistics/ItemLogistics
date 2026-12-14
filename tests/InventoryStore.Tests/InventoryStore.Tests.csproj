@@ -19,11 +19,12 @@
     <Using Include="InventoryStore.Application.Localization.Texts" Static="true" />
   </ItemGroup>
 
-  <!-- Domain and Application only. InventoryStore.App targets net9.0-windows on a plain build (WinForms tray),
+  <!-- InventoryStore.App targets net9.0-windows on a plain build (WinForms tray),
        so it cannot be referenced from this net9.0 project. Logic worth testing belongs in Application. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\InventoryStore.Domain\InventoryStore.Domain.csproj" />
     <ProjectReference Include="..\..\src\InventoryStore.Application\InventoryStore.Application.csproj" />
+    <ProjectReference Include="..\..\src\InventoryStore.Infrastructure\InventoryStore.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

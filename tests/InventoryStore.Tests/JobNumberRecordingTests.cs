@@ -29,10 +29,10 @@ public class JobNumberRecordingTests
 
     // The maintenance repository is only read when building item status, which these tests never do.
     private CheckoutService Checkouts() => new(_inventory, _checkouts, _activity, _movements, _kits, null!,
-        new SilentNtfyService(), new SilentWebhookService());
+        new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
 
     private KitService Kits() => new(_inventory, _kits, _checkouts, _activity, _movements,
-        new SilentNtfyService(), new SilentWebhookService());
+        new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
 
     [Fact]
     public async Task CheckingOut_StoresTheJobNumber()

@@ -3,6 +3,7 @@ using InventoryStore.App.Infrastructure;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
+using InventoryStore.Application.Services;
 using InventoryStore.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -176,7 +177,7 @@ public class IndexModel : PageModel
         int id, string name, int quantity, int minimumQuantity,
         string? sku, string? location, int? categoryId, string? expiryDate,
         string? scanWarning, string? description, int? selectedMetadataId = null, string? tags = null,
-        bool allowPartial = false, bool? locationRequired = null)
+        bool allowPartial = false, bool? locationRequired = null, int? openingQuantity = null)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
@@ -185,13 +186,21 @@ public class IndexModel : PageModel
         {
             await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
                 name, quantity, description, location, sku, minimumQuantity, scanWarning, categoryId, expiry,
-                selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired
+                selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired, openingQuantity
             ), uid, uname);
             return new JsonResult(new { success = true });
+        }
+        catch (StockChangedException ex)
+        {
+            return new JsonResult(new { success = false, error = ex.Message, currentQuantity = ex.Current });
         }
         catch (InvalidOperationException ex)
         {
             return new JsonResult(new { success = false, error = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return new JsonResult(new { success = false, error = T("Item not found.") });
         }
         catch (Exception)
         {
@@ -261,27 +270,6 @@ public class IndexModel : PageModel
             return new JsonResult(new { id = cat.Id, name = cat.Name, color = cat.Color });
         }
         catch (Exception) { return BadRequest(T("Failed to create category.")); }
-    }
-
-    public async Task<IActionResult> OnPostUpdateItemAsync(
-        int id, string name, int quantity, string? description, string? location,
-        string? sku, int minimumQuantity, string? scanWarning)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        var (uid, uname) = GetUser();
-        var existing = await _inventoryService.GetItemAsync(id);
-        try
-        {
-            await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
-                name, quantity, description, location, sku, minimumQuantity, scanWarning,
-                existing?.CategoryId, existing?.ExpiryDate
-            ), uid, uname);
-            return new JsonResult(new { success = true });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
     }
 
     public async Task<IActionResult> OnPostImportCsvAsync(IFormFile? csvFile)

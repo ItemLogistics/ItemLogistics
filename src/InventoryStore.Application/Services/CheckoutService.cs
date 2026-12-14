@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
@@ -17,11 +16,7 @@ public class CheckoutService : ICheckoutService
     private readonly IMaintenanceRepository _maintenanceRepo;
     private readonly INtfyService _ntfy;
     private readonly IWebhookService _webhooks;
-
-    private static readonly ConcurrentDictionary<int, SemaphoreSlim> _itemLocks = new();
-
-    private static SemaphoreSlim GetItemLock(int itemId) =>
-        _itemLocks.GetOrAdd(itemId, _ => new SemaphoreSlim(1, 1));
+    private readonly IStockTransaction _stock;
 
     public CheckoutService(
         IInventoryRepository inventoryRepo,
@@ -31,7 +26,8 @@ public class CheckoutService : ICheckoutService
         IKitRepository kitRepo,
         IMaintenanceRepository maintenanceRepo,
         INtfyService ntfy,
-        IWebhookService webhooks)
+        IWebhookService webhooks,
+        IStockTransaction stock)
     {
         _inventoryRepo     = inventoryRepo;
         _checkoutRepo      = checkoutRepo;
@@ -41,7 +37,12 @@ public class CheckoutService : ICheckoutService
         _maintenanceRepo   = maintenanceRepo;
         _ntfy              = ntfy;
         _webhooks          = webhooks;
+        _stock             = stock;
     }
+
+    // Takes the payload as it is now, not as it is when the message goes out.
+    private void Webhook(string eventName, object payload) =>
+        _stock.AfterCommit(() => _webhooks.DispatchAsync(eventName, payload));
 
     private static object ItemPayload(InventoryItem item) =>
         new { id = item.Id, name = item.Name, sku = item.SKU, quantity = item.Quantity };
@@ -60,59 +61,52 @@ public class CheckoutService : ICheckoutService
         return item is null ? null : await BuildStatusDtoAsync(item);
     }
 
-    public async Task<CheckoutRecordDto> CheckOutAsync(CheckOutItemDto dto, int userId, string username)
+    public Task<CheckoutRecordDto> CheckOutAsync(CheckOutItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
-        var itemLock = GetItemLock(dto.InventoryItemId);
-        await itemLock.WaitAsync();
-        try
+        StockQuantity.EnsurePositive(dto.Quantity);
+
+        var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
+            ?? throw new KeyNotFoundException(T("Item not found."));
+
+        if (item is not ReusableItem reusable)
+            throw new InvalidOperationException(T("Only reusable items can be checked out."));
+
+        if (reusable.AvailableQuantity < dto.Quantity)
+            throw new InvalidOperationException(
+                T("Only {0} available. Cannot check out {1}.", reusable.AvailableQuantity, dto.Quantity));
+
+        var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
+        var record = new CheckoutRecord
         {
-            var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
-                ?? throw new KeyNotFoundException(T("Item not found."));
+            InventoryItemId = dto.InventoryItemId,
+            CheckedOutBy    = dto.CheckedOutBy,
+            Quantity        = dto.Quantity,
+            Notes           = dto.Notes,
+            CheckedOutAt    = DateTime.UtcNow,
+            ClientId        = dto.ClientId,
+            JobNumber       = jobNumber
+        };
 
-            if (item is not ReusableItem reusable)
-                throw new InvalidOperationException(T("Only reusable items can be checked out."));
+        var created = await _checkoutRepo.CreateAsync(record);
 
-            if (reusable.AvailableQuantity < dto.Quantity)
-                throw new InvalidOperationException(
-                    T("Only {0} available. Cannot check out {1}.", reusable.AvailableQuantity, dto.Quantity));
+        reusable.CheckedOutCount += dto.Quantity;
+        reusable.UpdatedAt        = DateTime.UtcNow;
+        await _inventoryRepo.UpdateAsync(reusable);
 
-            var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
-            var record = new CheckoutRecord
-            {
-                InventoryItemId = dto.InventoryItemId,
-                CheckedOutBy    = dto.CheckedOutBy,
-                Quantity        = dto.Quantity,
-                Notes           = dto.Notes,
-                CheckedOutAt    = DateTime.UtcNow,
-                ClientId        = dto.ClientId,
-                JobNumber       = jobNumber
-            };
-
-            var created = await _checkoutRepo.CreateAsync(record);
-
-            reusable.CheckedOutCount += dto.Quantity;
-            reusable.UpdatedAt        = DateTime.UtcNow;
-            await _inventoryRepo.UpdateAsync(reusable);
-
-            await _activityRepo.CreateAsync(new ActivityLog
-            {
-                UserId = userId, Username = username,
-                Action = "CheckOut", EntityType = "InventoryItem", EntityId = item.Id,
-                Details = $"'{dto.CheckedOutBy}' checked out {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
-            });
-
-            _ = _ntfy.NotifyCheckoutAsync(item.Name, dto.CheckedOutBy, null);
-            _ = _webhooks.DispatchAsync("item.checkout",
-                new { item = ItemPayload(item), actor = username, checkedOutBy = dto.CheckedOutBy, quantity = dto.Quantity });
-            return MapRecord(created, item.Name);
-        }
-        finally
+        await _activityRepo.CreateAsync(new ActivityLog
         {
-            itemLock.Release();
-        }
-    }
+            UserId = userId, Username = username,
+            Action = "CheckOut", EntityType = "InventoryItem", EntityId = item.Id,
+            Details = $"'{dto.CheckedOutBy}' checked out {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
+        });
 
-    public async Task<CheckoutRecordDto> CheckInAsync(CheckInItemDto dto, int userId, string username)
+        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(item.Name, dto.CheckedOutBy, null));
+        Webhook("item.checkout",
+            new { item = ItemPayload(item), actor = username, checkedOutBy = dto.CheckedOutBy, quantity = dto.Quantity });
+        return MapRecord(created, item.Name);
+    });
+
+    public Task<CheckoutRecordDto> CheckInAsync(CheckInItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
@@ -145,13 +139,13 @@ public class CheckoutService : ICheckoutService
             Details = $"'{record.CheckedOutBy}' checked in {record.Quantity}x '{item.Name}'"
         });
 
-        _ = _ntfy.NotifyCheckinAsync(item.Name, record.CheckedOutBy);
-        _ = _webhooks.DispatchAsync("item.checkin",
+        _stock.AfterCommit(() => _ntfy.NotifyCheckinAsync(item.Name, record.CheckedOutBy));
+        Webhook("item.checkin",
             new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
         return MapRecord(record, item.Name);
-    }
+    });
 
-    public async Task<CheckoutRecordDto> MarkLostAsync(MarkLostDto dto, int userId, string username)
+    public Task<CheckoutRecordDto> MarkLostAsync(MarkLostDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
@@ -185,13 +179,13 @@ public class CheckoutService : ICheckoutService
             Details = $"{record.Quantity}x '{item.Name}' marked as lost (checked out by '{record.CheckedOutBy}')"
         });
 
-        _ = _ntfy.NotifyLostAsync(item.Name, record.CheckedOutBy);
-        _ = _webhooks.DispatchAsync("item.lost",
+        _stock.AfterCommit(() => _ntfy.NotifyLostAsync(item.Name, record.CheckedOutBy));
+        Webhook("item.lost",
             new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
         return MapRecord(record, item.Name);
-    }
+    });
 
-    public async Task<CheckoutRecordDto> MarkFoundAsync(MarkFoundDto dto, int userId, string username)
+    public Task<CheckoutRecordDto> MarkFoundAsync(MarkFoundDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
@@ -222,66 +216,61 @@ public class CheckoutService : ICheckoutService
             Details = $"{record.Quantity}x '{item.Name}' marked as found (was checked out by '{record.CheckedOutBy}')"
         });
 
-        _ = _webhooks.DispatchAsync("item.found",
+        Webhook("item.found",
             new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
         return MapRecord(record, item.Name);
-    }
+    });
 
-    public async Task ConsumeAsync(ConsumeItemDto dto, int? userId, string username)
+    public Task ConsumeAsync(ConsumeItemDto dto, int? userId, string username) => _stock.RunAsync(async () =>
     {
-        var itemLock = GetItemLock(dto.InventoryItemId);
-        await itemLock.WaitAsync();
-        try
+        StockQuantity.EnsurePositive(dto.Quantity);
+
+        var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
+            ?? throw new KeyNotFoundException(T("Item not found."));
+
+        if (item is not ConsumableItem consumable)
+            throw new InvalidOperationException(T("Use checkout/checkin for reusable items."));
+
+        if (consumable.Quantity < dto.Quantity)
+            throw new InsufficientQuantityException(dto.Quantity, consumable.Quantity);
+
+        var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
+        consumable.Quantity  -= dto.Quantity;
+        consumable.UpdatedAt  = DateTime.UtcNow;
+        await _inventoryRepo.UpdateAsync(consumable);
+
+        await _activityRepo.CreateAsync(new ActivityLog
         {
-            var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
-                ?? throw new KeyNotFoundException(T("Item not found."));
+            UserId = userId, Username = username,
+            Action = "Consume", EntityType = "InventoryItem", EntityId = item.Id,
+            Details = $"Consumed {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
+                      + (dto.Notes is not null ? $": {dto.Notes}" : "")
+        });
 
-            if (item is not ConsumableItem consumable)
-                throw new InvalidOperationException(T("Use checkout/checkin for reusable items."));
-
-            if (consumable.Quantity < dto.Quantity)
-                throw new InsufficientQuantityException(dto.Quantity, consumable.Quantity);
-
-            var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
-            consumable.Quantity  -= dto.Quantity;
-            consumable.UpdatedAt  = DateTime.UtcNow;
-            await _inventoryRepo.UpdateAsync(consumable);
-
-            await _activityRepo.CreateAsync(new ActivityLog
-            {
-                UserId = userId, Username = username,
-                Action = "Consume", EntityType = "InventoryItem", EntityId = item.Id,
-                Details = $"Consumed {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
-                          + (dto.Notes is not null ? $": {dto.Notes}" : "")
-            });
-
-            // Ledger entry feeding the Consumption Forecasting module (recorded regardless of
-            // whether that module is enabled, so history is ready when it is turned on).
-            await _stockMovementRepo.AddAsync(new StockMovement
-            {
-                InventoryItemId = item.Id, ChangeType = "Consume", Quantity = dto.Quantity,
-                UserId = userId, Username = username, Notes = dto.Notes, Timestamp = DateTime.UtcNow,
-                JobNumber = jobNumber
-            });
-
-            _ = _webhooks.DispatchAsync("item.consumed",
-                new { item = ItemPayload(item), actor = username, quantity = dto.Quantity, notes = dto.Notes });
-
-            if (consumable.IsLowStock)
-            {
-                _ = _ntfy.NotifyLowStockAsync(item.Name, consumable.Quantity, consumable.MinimumQuantity);
-                _ = _webhooks.DispatchAsync("item.lowstock",
-                    new { item = ItemPayload(item), available = consumable.Quantity, minimum = consumable.MinimumQuantity });
-            }
-        }
-        finally
+        // Ledger entry feeding the Consumption Forecasting module (recorded regardless of
+        // whether that module is enabled, so history is ready when it is turned on).
+        await _stockMovementRepo.AddAsync(new StockMovement
         {
-            itemLock.Release();
-        }
-    }
+            InventoryItemId = item.Id, ChangeType = "Consume", Quantity = dto.Quantity,
+            UserId = userId, Username = username, Notes = dto.Notes, Timestamp = DateTime.UtcNow,
+            JobNumber = jobNumber
+        });
 
-    public async Task RestockAsync(RestockItemDto dto, int? userId, string username)
+        Webhook("item.consumed",
+            new { item = ItemPayload(item), actor = username, quantity = dto.Quantity, notes = dto.Notes });
+
+        if (consumable.IsLowStock)
+        {
+            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(item.Name, consumable.Quantity, consumable.MinimumQuantity));
+            Webhook("item.lowstock",
+                new { item = ItemPayload(item), available = consumable.Quantity, minimum = consumable.MinimumQuantity });
+        }
+    });
+
+    public Task RestockAsync(RestockItemDto dto, int? userId, string username) => _stock.RunAsync(async () =>
     {
+        StockQuantity.EnsurePositive(dto.Quantity);
+
         var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
             ?? throw new KeyNotFoundException(T("Item not found."));
 
@@ -306,9 +295,9 @@ public class CheckoutService : ICheckoutService
             UserId = userId, Username = username, Notes = dto.Notes, Timestamp = DateTime.UtcNow
         });
 
-        _ = _webhooks.DispatchAsync("item.restocked",
+        Webhook("item.restocked",
             new { item = ItemPayload(item), actor = username, quantity = dto.Quantity, notes = dto.Notes });
-    }
+    });
 
     public async Task<IEnumerable<CheckoutRecordDto>> GetAllActiveCheckoutsAsync()
     {

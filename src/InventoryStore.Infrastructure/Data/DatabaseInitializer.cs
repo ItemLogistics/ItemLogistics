@@ -28,6 +28,22 @@ public class DatabaseInitializer
             _logger.LogError(ex, "Failed to initialize database.");
             throw;
         }
+
+        await LogStockDifferencesAsync();
+    }
+
+    private async Task LogStockDifferencesAsync()
+    {
+        try
+        {
+            foreach (var difference in await StockCounterCheck.FindDifferencesAsync(_context))
+                _logger.LogWarning("Stock counter does not match the records. {Difference}", difference);
+        }
+        catch (Exception ex)
+        {
+            // Only a report, so it must not keep the app from starting.
+            _logger.LogWarning(ex, "Stock counters could not be compared with the records.");
+        }
     }
 
     private async Task ApplySchemaUpgradesAsync()

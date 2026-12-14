@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
@@ -19,11 +18,7 @@ public class KitService : IKitService
     private readonly IStockMovementRepository _stockMovementRepo;
     private readonly INtfyService _ntfy;
     private readonly IWebhookService _webhooks;
-
-    // Per-item locks, mirroring CheckoutService, so kit and single-item stock math stay consistent.
-    private static readonly ConcurrentDictionary<int, SemaphoreSlim> _itemLocks = new();
-    private static SemaphoreSlim GetItemLock(int itemId) =>
-        _itemLocks.GetOrAdd(itemId, _ => new SemaphoreSlim(1, 1));
+    private readonly IStockTransaction _stock;
 
     public KitService(
         IInventoryRepository inventoryRepo,
@@ -32,7 +27,8 @@ public class KitService : IKitService
         IActivityLogRepository activityRepo,
         IStockMovementRepository stockMovementRepo,
         INtfyService ntfy,
-        IWebhookService webhooks)
+        IWebhookService webhooks,
+        IStockTransaction stock)
     {
         _inventoryRepo     = inventoryRepo;
         _kitRepo           = kitRepo;
@@ -41,7 +37,12 @@ public class KitService : IKitService
         _stockMovementRepo = stockMovementRepo;
         _ntfy              = ntfy;
         _webhooks          = webhooks;
+        _stock             = stock;
     }
+
+    // Takes the payload as it is now, not as it is when the message goes out.
+    private void Webhook(string eventName, object payload) =>
+        _stock.AfterCommit(() => _webhooks.DispatchAsync(eventName, payload));
 
     private async Task<KitItem> GetKitAsync(int id)
     {
@@ -53,7 +54,7 @@ public class KitService : IKitService
     }
 
     // ── Editing kit contents ──────────────────────────────────────────
-    public async Task LinkComponentAsync(LinkKitComponentDto dto, int userId, string username)
+    public Task LinkComponentAsync(LinkKitComponentDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var kit = await GetKitAsync(dto.KitItemId);
 
@@ -83,18 +84,18 @@ public class KitService : IKitService
 
         await LogAsync(userId, username, "KitComponentLinked", kit.Id,
             $"Linked {qty}x '{component.Name}' to kit '{kit.Name}'");
-    }
+    });
 
-    public async Task UnlinkComponentAsync(int kitItemId, int componentItemId, int userId, string username)
+    public Task UnlinkComponentAsync(int kitItemId, int componentItemId, int userId, string username) => _stock.RunAsync(async () =>
     {
         var kit = await GetKitAsync(kitItemId);
         var component = await _inventoryRepo.GetByIdAsync(componentItemId);
         await _kitRepo.RemoveComponentAsync(kitItemId, componentItemId);
         await LogAsync(userId, username, "KitComponentUnlinked", kit.Id,
             $"Removed '{component?.Name ?? componentItemId.ToString()}' from kit '{kit.Name}'");
-    }
+    });
 
-    public async Task SetComponentQuantityAsync(int kitItemId, int componentItemId, int quantity, int userId, string username)
+    public Task SetComponentQuantityAsync(int kitItemId, int componentItemId, int quantity, int userId, string username) => _stock.RunAsync(async () =>
     {
         var kit = await GetKitAsync(kitItemId);
         var existing = await _kitRepo.GetComponentAsync(kitItemId, componentItemId)
@@ -103,16 +104,18 @@ public class KitService : IKitService
         await _kitRepo.UpdateComponentAsync(existing);
         await LogAsync(userId, username, "KitComponentQuantity", kit.Id,
             $"Set '{existing.ComponentItem?.Name ?? componentItemId.ToString()}' to {existing.Quantity} per kit in '{kit.Name}'");
-    }
+    });
 
     // ── Whole-kit actions ─────────────────────────────────────────────
-    public async Task<KitActionResultDto> CheckOutKitAsync(KitActionDto dto, int userId, string username)
+    public Task<KitActionResultDto> CheckOutKitAsync(KitActionDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
+        StockQuantity.EnsurePositive(dto.Quantity);
+
         var kit = await GetKitAsync(dto.KitItemId);
         if (kit.Components.Count == 0)
             throw new InvalidOperationException(T("This kit has no items. Add members before checking it out."));
 
-        var qty = Math.Max(1, dto.Quantity);
+        var qty = dto.Quantity;
         var members = kit.Components.ToList();
 
         var shortages = ComputeShortages(members, qty, consumablesOnly: false);
@@ -125,82 +128,72 @@ public class KitService : IKitService
                 return new KitActionResultDto(false, true, true, shortages);
         }
 
-        var ids = members.Select(m => m.ComponentItemId).Distinct().OrderBy(i => i).ToList();
-        await LockAllAsync(ids);
-        try
+        var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
+        var kitCheckout = await _kitRepo.CreateCheckoutAsync(new KitCheckout
         {
-            var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
-            var kitCheckout = await _kitRepo.CreateCheckoutAsync(new KitCheckout
-            {
-                KitItemId    = kit.Id,
-                CheckedOutBy = dto.CheckedOutBy ?? "",
-                Quantity     = qty,
-                ClientId     = dto.ClientId,
-                Notes        = dto.Notes,
-                CheckedOutAt = DateTime.UtcNow,
-                JobNumber    = jobNumber
-            });
+            KitItemId    = kit.Id,
+            CheckedOutBy = dto.CheckedOutBy ?? "",
+            Quantity     = qty,
+            ClientId     = dto.ClientId,
+            Notes        = dto.Notes,
+            CheckedOutAt = DateTime.UtcNow,
+            JobNumber    = jobNumber
+        });
 
-            foreach (var m in members)
-            {
-                var component = await _inventoryRepo.GetByIdAsync(m.ComponentItemId);
-                if (component is null) continue;
-                var need   = m.Quantity * qty;
-                var actual = Math.Min(need, Math.Max(0, component.AvailableQuantity));
-                if (actual <= 0) continue;
+        foreach (var m in members)
+        {
+            var component = await _inventoryRepo.GetByIdAsync(m.ComponentItemId);
+            if (component is null) continue;
+            var actual = (int)Math.Min((long)m.Quantity * qty, component.AvailableQuantity);
+            if (actual <= 0) continue;
 
-                if (component is ReusableItem reusable)
+            if (component is ReusableItem reusable)
+            {
+                await _checkoutRepo.CreateAsync(new CheckoutRecord
                 {
-                    await _checkoutRepo.CreateAsync(new CheckoutRecord
-                    {
-                        InventoryItemId = component.Id,
-                        CheckedOutBy    = dto.CheckedOutBy ?? "",
-                        Quantity        = actual,
-                        ClientId        = dto.ClientId,
-                        Notes           = dto.Notes,
-                        CheckedOutAt    = DateTime.UtcNow,
-                        KitCheckoutId   = kitCheckout.Id,
-                        JobNumber       = jobNumber
-                    });
-                    reusable.CheckedOutCount += actual;
-                    reusable.UpdatedAt        = DateTime.UtcNow;
-                    await _inventoryRepo.UpdateAsync(reusable);
-                }
-                else if (component is ConsumableItem consumable)
-                {
-                    // A kit being checked out draws down its consumable members. We record how much
-                    // was allocated so the unused remainder can be returned when the kit is checked
-                    // back in and someone counts what was actually used.
-                    consumable.Quantity  = Math.Max(0, consumable.Quantity - actual);
-                    consumable.UpdatedAt = DateTime.UtcNow;
-                    await _inventoryRepo.UpdateAsync(consumable);
-                    await RecordConsumeAsync(consumable, actual, userId, username, $"Kit '{kit.Name}' checkout", jobNumber);
-                    await _kitRepo.AddAllocationAsync(new KitConsumableAllocation
-                    {
-                        KitCheckoutId     = kitCheckout.Id,
-                        ConsumableItemId  = consumable.Id,
-                        AllocatedQuantity = actual,
-                        UsedQuantity      = actual
-                    });
-                }
+                    InventoryItemId = component.Id,
+                    CheckedOutBy    = dto.CheckedOutBy ?? "",
+                    Quantity        = actual,
+                    ClientId        = dto.ClientId,
+                    Notes           = dto.Notes,
+                    CheckedOutAt    = DateTime.UtcNow,
+                    KitCheckoutId   = kitCheckout.Id,
+                    JobNumber       = jobNumber
+                });
+                reusable.CheckedOutCount += actual;
+                reusable.UpdatedAt        = DateTime.UtcNow;
+                await _inventoryRepo.UpdateAsync(reusable);
             }
+            else if (component is ConsumableItem consumable)
+            {
+                // A kit being checked out draws down its consumable members. We record how much
+                // was allocated so the unused remainder can be returned when the kit is checked
+                // back in and someone counts what was actually used.
+                consumable.Quantity  = Math.Max(0, consumable.Quantity - actual);
+                consumable.UpdatedAt = DateTime.UtcNow;
+                await _inventoryRepo.UpdateAsync(consumable);
+                await RecordConsumeAsync(consumable, actual, userId, username, $"Kit '{kit.Name}' checkout", jobNumber);
+                await _kitRepo.AddAllocationAsync(new KitConsumableAllocation
+                {
+                    KitCheckoutId     = kitCheckout.Id,
+                    ConsumableItemId  = consumable.Id,
+                    AllocatedQuantity = actual,
+                    UsedQuantity      = actual
+                });
+            }
+        }
 
-            await LogAsync(userId, username, "KitCheckOut", kit.Id,
-                $"'{dto.CheckedOutBy}' checked out {qty}x kit '{kit.Name}'" + JobNumberFormat.Suffix(jobNumber));
-            _ = _ntfy.NotifyCheckoutAsync(kit.Name, dto.CheckedOutBy ?? "", null);
-            _ = _webhooks.DispatchAsync("kit.checkout",
-                new { kit = new { id = kit.Id, name = kit.Name }, actor = username, checkedOutBy = dto.CheckedOutBy, quantity = qty });
-        }
-        finally
-        {
-            ReleaseAll(ids);
-        }
+        await LogAsync(userId, username, "KitCheckOut", kit.Id,
+            $"'{dto.CheckedOutBy}' checked out {qty}x kit '{kit.Name}'" + JobNumberFormat.Suffix(jobNumber));
+        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(kit.Name, dto.CheckedOutBy ?? "", null));
+        Webhook("kit.checkout",
+            new { kit = new { id = kit.Id, name = kit.Name }, actor = username, checkedOutBy = dto.CheckedOutBy, quantity = qty });
 
         return new KitActionResultDto(true, false, kit.AllowPartial, Array.Empty<KitShortageDto>());
-    }
+    });
 
-    public async Task CheckInKitAsync(int kitCheckoutId, IReadOnlyList<KitConsumableUsageDto>? usage,
-        bool flagIfNotReconciled, int userId, string username)
+    public Task CheckInKitAsync(int kitCheckoutId, IReadOnlyList<KitConsumableUsageDto>? usage,
+        bool flagIfNotReconciled, int userId, string username) => _stock.RunAsync(async () =>
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
@@ -228,18 +221,18 @@ public class KitService : IKitService
         var kit = await _inventoryRepo.GetByIdAsync(kitCheckout.KitItemId);
         await LogAsync(userId, username, "KitCheckIn", kitCheckout.KitItemId,
             $"'{kitCheckout.CheckedOutBy}' checked in kit '{kit?.Name ?? kitCheckout.KitItemId.ToString()}'");
-        _ = _ntfy.NotifyCheckinAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy);
-    }
+        _stock.AfterCommit(() => _ntfy.NotifyCheckinAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy));
+    });
 
     // ── Consumable reconciliation ──────────────────────────────────────
-    public async Task ReconcileKitAsync(int kitCheckoutId, IReadOnlyList<KitConsumableUsageDto> usage,
-        int userId, string username)
+    public Task ReconcileKitAsync(int kitCheckoutId, IReadOnlyList<KitConsumableUsageDto> usage,
+        int userId, string username) => _stock.RunAsync(async () =>
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
         await ApplyReconciliationAsync(kitCheckout, usage, userId, username);
         await _kitRepo.UpdateCheckoutAsync(kitCheckout);
-    }
+    });
 
     public async Task<IReadOnlyList<KitReconcileDto>> GetPendingReconciliationsAsync()
     {
@@ -286,42 +279,34 @@ public class KitService : IKitService
                 .GroupBy(u => u.ConsumableItemId)
                 .ToDictionary(g => g.Key, g => g.Last().UsedQuantity);
 
-            var ids = allocs.Select(a => a.ConsumableItemId).Distinct().OrderBy(i => i).ToList();
-            await LockAllAsync(ids);
-            try
+            foreach (var a in allocs)
             {
-                foreach (var a in allocs)
+                var used = usageMap.TryGetValue(a.ConsumableItemId, out var u)
+                    ? Math.Clamp(u, 0, a.AllocatedQuantity)
+                    : a.AllocatedQuantity; // no figure given for this line → treat as fully used
+                a.UsedQuantity = used;
+                a.ReconciledAt = DateTime.UtcNow;
+
+                var returnQty = a.AllocatedQuantity - used;
+                // It may have become a reusable item since the checkout, and the unused pieces still come back.
+                if (returnQty > 0 && await _inventoryRepo.GetByIdAsync(a.ConsumableItemId) is { } item and not KitItem)
                 {
-                    var used = usageMap.TryGetValue(a.ConsumableItemId, out var u)
-                        ? Math.Clamp(u, 0, a.AllocatedQuantity)
-                        : a.AllocatedQuantity; // no figure given for this line → treat as fully used
-                    a.UsedQuantity = used;
-                    a.ReconciledAt = DateTime.UtcNow;
+                    item.Quantity += returnQty;
+                    item.UpdatedAt = DateTime.UtcNow;
+                    await _inventoryRepo.UpdateAsync(item);
 
-                    var returnQty = a.AllocatedQuantity - used;
-                    if (returnQty > 0 && await _inventoryRepo.GetByIdAsync(a.ConsumableItemId) is ConsumableItem consumable)
+                    await _stockMovementRepo.AddAsync(new StockMovement
                     {
-                        consumable.Quantity += returnQty;
-                        consumable.UpdatedAt = DateTime.UtcNow;
-                        await _inventoryRepo.UpdateAsync(consumable);
-
-                        await _stockMovementRepo.AddAsync(new StockMovement
-                        {
-                            InventoryItemId = consumable.Id, ChangeType = "Restock", Quantity = returnQty,
-                            UserId = userId, Username = username,
-                            Notes = "Kit reconcile: unused consumable returned", Timestamp = DateTime.UtcNow,
-                            JobNumber = kitCheckout.JobNumber
-                        });
-                        _ = _webhooks.DispatchAsync("item.restocked",
-                            new { item = new { id = consumable.Id, name = consumable.Name }, actor = username, quantity = returnQty });
-                    }
-
-                    await _kitRepo.UpdateAllocationAsync(a);
+                        InventoryItemId = item.Id, ChangeType = "Restock", Quantity = returnQty,
+                        UserId = userId, Username = username,
+                        Notes = "Kit reconcile: unused consumable returned", Timestamp = DateTime.UtcNow,
+                        JobNumber = kitCheckout.JobNumber
+                    });
+                    Webhook("item.restocked",
+                        new { item = new { id = item.Id, name = item.Name }, actor = username, quantity = returnQty });
                 }
-            }
-            finally
-            {
-                ReleaseAll(ids);
+
+                await _kitRepo.UpdateAllocationAsync(a);
             }
         }
 
@@ -333,7 +318,7 @@ public class KitService : IKitService
             $"Reconciled consumables for kit '{kit?.Name ?? kitCheckout.KitItemId.ToString()}' (checked out by '{kitCheckout.CheckedOutBy}')");
     }
 
-    public async Task MarkKitLostAsync(int kitCheckoutId, int userId, string username)
+    public Task MarkKitLostAsync(int kitCheckoutId, int userId, string username) => _stock.RunAsync(async () =>
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
@@ -355,8 +340,8 @@ public class KitService : IKitService
         var kit = await _inventoryRepo.GetByIdAsync(kitCheckout.KitItemId);
         await LogAsync(userId, username, "KitLost", kitCheckout.KitItemId,
             $"Kit '{kit?.Name ?? kitCheckout.KitItemId.ToString()}' (checked out by '{kitCheckout.CheckedOutBy}') marked as lost");
-        _ = _ntfy.NotifyLostAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy);
-    }
+        _stock.AfterCommit(() => _ntfy.NotifyLostAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy));
+    });
 
     // ── Helpers ────────────────────────────────────────────────────────
 
@@ -369,7 +354,7 @@ public class KitService : IKitService
         {
             if (m.ComponentItem is null) continue;
             if (consumablesOnly && m.ComponentItem is not ConsumableItem) continue;
-            var required  = m.Quantity * qty;
+            var required  = (int)Math.Min((long)m.Quantity * qty, int.MaxValue);
             var available = m.ComponentItem.AvailableQuantity;
             if (available < required)
             {
@@ -404,10 +389,10 @@ public class KitService : IKitService
             UserId = userId, Username = username, Notes = note, Timestamp = DateTime.UtcNow,
             JobNumber = jobNumber
         });
-        _ = _webhooks.DispatchAsync("item.consumed",
+        Webhook("item.consumed",
             new { item = new { id = consumable.Id, name = consumable.Name }, actor = username, quantity = amount, notes = note });
         if (consumable.IsLowStock)
-            _ = _ntfy.NotifyLowStockAsync(consumable.Name, consumable.Quantity, consumable.MinimumQuantity);
+            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(consumable.Name, consumable.Quantity, consumable.MinimumQuantity));
     }
 
     private Task LogAsync(int userId, string username, string action, int kitId, string details) =>
@@ -416,14 +401,4 @@ public class KitService : IKitService
             UserId = userId, Username = username,
             Action = action, EntityType = "InventoryItem", EntityId = kitId, Details = details
         });
-
-    private static async Task LockAllAsync(IEnumerable<int> ids)
-    {
-        foreach (var id in ids) await GetItemLock(id).WaitAsync();
-    }
-
-    private static void ReleaseAll(IEnumerable<int> ids)
-    {
-        foreach (var id in ids) GetItemLock(id).Release();
-    }
 }

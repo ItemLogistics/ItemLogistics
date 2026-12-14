@@ -17,6 +17,7 @@ public class InventoryService : IInventoryService
     private readonly ICheckoutRepository _checkoutRepository;
     private readonly IKitRepository _kitRepository;
     private readonly IWebhookService _webhooks;
+    private readonly IStockTransaction _stock;
 
     public InventoryService(
         IInventoryRepository inventoryRepository,
@@ -25,7 +26,8 @@ public class InventoryService : IInventoryService
         ITagRepository tagRepository,
         ICheckoutRepository checkoutRepository,
         IKitRepository kitRepository,
-        IWebhookService webhooks)
+        IWebhookService webhooks,
+        IStockTransaction stock)
     {
         _inventoryRepository  = inventoryRepository;
         _activityLogRepository = activityLogRepository;
@@ -34,7 +36,12 @@ public class InventoryService : IInventoryService
         _checkoutRepository   = checkoutRepository;
         _kitRepository        = kitRepository;
         _webhooks             = webhooks;
+        _stock                = stock;
     }
+
+    // Takes the payload as it is now, not as it is when the message goes out.
+    private void Webhook(string eventName, object payload) =>
+        _stock.AfterCommit(() => _webhooks.DispatchAsync(eventName, payload));
 
     private static object ItemPayload(InventoryItem item) =>
         new { id = item.Id, name = item.Name, sku = item.SKU, quantity = item.Quantity };
@@ -51,7 +58,6 @@ public class InventoryService : IInventoryService
         return item is null ? null : MapToDto(item);
     }
 
-    // Called before an item is changed: the context tracks it, so a later save would store a refused change.
     private async Task EnsureLocationAsync(InventoryItem item, string? location, int? categoryId, bool locationRequired)
     {
         // Kits hold no stock of their own, so they never need a location.
@@ -65,7 +71,7 @@ public class InventoryService : IInventoryService
             throw new InvalidOperationException(T("Location is required for items in category '{0}'.", category.Name));
     }
 
-    public async Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username)
+    public Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         InventoryItem item = dto.ItemType switch
         {
@@ -103,19 +109,16 @@ public class InventoryService : IInventoryService
             Details = $"Created {dto.ItemType} item '{created.Name}'"
         });
 
-        _ = _webhooks.DispatchAsync("item.created", new { item = ItemPayload(created), actor = username });
+        Webhook("item.created", new { item = ItemPayload(created), actor = username });
         return MapToDto(created);
-    }
+    });
 
-    public async Task UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username)
+    public Task UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Inventory item {id} not found.");
 
-        if (item is ReusableItem reusable && dto.Quantity < reusable.CheckedOutCount)
-            throw new InvalidOperationException(Tn(reusable.CheckedOutCount,
-                "Cannot set Quantity to {1}: {0} unit is currently checked out.",
-                "Cannot set Quantity to {1}: {0} units are currently checked out.", dto.Quantity));
+        var quantity = NewQuantity(item, dto);
 
         var locationRequired = dto.LocationRequired ?? item.LocationRequired;
         await EnsureLocationAsync(item, dto.Location, dto.CategoryId, locationRequired);
@@ -125,7 +128,7 @@ public class InventoryService : IInventoryService
             kit.AllowPartial = dto.AllowPartial;
 
         item.Name            = dto.Name.Trim();
-        item.Quantity        = dto.Quantity;
+        item.Quantity        = quantity;
         item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
         item.Location        = string.IsNullOrWhiteSpace(dto.Location) ? null : dto.Location.Trim();
         item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? null : dto.SKU.Trim();
@@ -160,10 +163,32 @@ public class InventoryService : IInventoryService
             Details = $"Updated item '{item.Name}'"
         });
 
-        _ = _webhooks.DispatchAsync("item.updated", new { item = ItemPayload(item), actor = username });
+        Webhook("item.updated", new { item = ItemPayload(item), actor = username });
+    });
+
+    private static int NewQuantity(InventoryItem item, UpdateInventoryItemDto dto)
+    {
+        // Not touched by the user, so a change made in the meantime stays.
+        if (dto.Quantity == dto.OpeningQuantity) return item.Quantity;
+
+        if (dto.OpeningQuantity is { } opening && opening != item.Quantity)
+            throw new StockChangedException(item.Quantity);
+
+        // Only lowering is refused: an item that is already below can still be renamed or corrected upwards.
+        if (dto.Quantity >= item.Quantity) return dto.Quantity;
+
+        if (item is ReusableItem r && dto.Quantity < r.CheckedOutCount + r.LostCount + r.OutForMaintenanceCount)
+            throw new InvalidOperationException(T(
+                "Cannot set Quantity to {0}: {1} checked out, {2} lost, {3} in maintenance.",
+                dto.Quantity, r.CheckedOutCount, r.LostCount, r.OutForMaintenanceCount));
+
+        if (dto.Quantity < 0)
+            throw new InvalidOperationException(T("Quantity cannot be negative."));
+
+        return dto.Quantity;
     }
 
-    public async Task DeleteItemAsync(int id, int userId, string username)
+    public Task DeleteItemAsync(int id, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Inventory item {id} not found.");
@@ -176,7 +201,7 @@ public class InventoryService : IInventoryService
             if (active.Any())
                 throw new InvalidOperationException(
                     T("This kit is currently checked out. Check it in before deleting."));
-            // Drop its checkout-group history (member lines cascade with the kit row).
+            // Drop its checkout-group history (member lines cascade with the kit row, their checkout records stay).
             await _kitRepository.DeleteByKitItemIdAsync(id);
         }
 
@@ -195,8 +220,8 @@ public class InventoryService : IInventoryService
             Details = $"Deleted item '{item.Name}'"
         });
 
-        _ = _webhooks.DispatchAsync("item.deleted", new { item = ItemPayload(item), actor = username });
-    }
+        Webhook("item.deleted", new { item = ItemPayload(item), actor = username });
+    });
 
     public async Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync()
         => (await _inventoryRepository.GetLowStockAsync()).Select(MapToDto);
@@ -204,14 +229,14 @@ public class InventoryService : IInventoryService
     public async Task<IEnumerable<InventoryItemDto>> GetPublicItemsAsync()
         => (await _inventoryRepository.GetPublicAsync()).Select(MapToDto);
 
-    public async Task SetItemPublicAsync(int id, bool isPublic)
+    public Task SetItemPublicAsync(int id, bool isPublic) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Inventory item {id} not found.");
         item.IsPublic  = isPublic;
         item.UpdatedAt = DateTime.UtcNow;
         await _inventoryRepository.UpdateAsync(item);
-    }
+    });
 
     internal static InventoryItemDto MapToDto(InventoryItem item)
     {
@@ -276,7 +301,7 @@ public class InventoryService : IInventoryService
         => (await _inventoryRepository.GetAllAsync()).Count(i =>
             i is not KitItem && i.CategoryId == categoryId && string.IsNullOrWhiteSpace(i.Location));
 
-    public async Task RenameLocationAsync(string from, string to, int userId, string username)
+    public Task RenameLocationAsync(string from, string to, int userId, string username) => _stock.RunAsync(async () =>
     {
         from = from.Trim();
         to   = to.Trim();
@@ -292,9 +317,9 @@ public class InventoryService : IInventoryService
             Action = "LocationRenamed",
             Details = $"Location '{from}' renamed to '{to}'"
         });
-    }
+    });
 
-    public async Task SetItemLocationAsync(int itemId, string? location, int userId, string username)
+    public Task SetItemLocationAsync(int itemId, string? location, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(itemId)
             ?? throw new KeyNotFoundException(T("Item {0} not found.", itemId));
@@ -312,9 +337,9 @@ public class InventoryService : IInventoryService
             Action = "LocationChanged", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' location changed from '{oldLocation ?? "none"}' to '{item.Location ?? "none"}'"
         });
-    }
+    });
 
-    public async Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username)
+    public Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(itemId)
             ?? throw new KeyNotFoundException(T("Item {0} not found.", itemId));
@@ -336,9 +361,9 @@ public class InventoryService : IInventoryService
             Action = "CategoryChanged", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' category changed from '{oldName}' to '{newName}'"
         });
-    }
+    });
 
-    public async Task SetItemTagAsync(int itemId, int tagId, bool assigned, int userId, string username)
+    public Task SetItemTagAsync(int itemId, int tagId, bool assigned, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(itemId)
             ?? throw new KeyNotFoundException(T("Item {0} not found.", itemId));
@@ -356,9 +381,9 @@ public class InventoryService : IInventoryService
             Action = assigned ? "TagAdded" : "TagRemoved", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' tag '{tagName}' {(assigned ? "added" : "removed")}"
         });
-    }
+    });
 
-    public async Task ClearLocationAsync(string location, int userId, string username)
+    public Task ClearLocationAsync(string location, int userId, string username) => _stock.RunAsync(async () =>
     {
         location = location.Trim();
 
@@ -382,7 +407,7 @@ public class InventoryService : IInventoryService
             Action = "LocationCleared",
             Details = $"Location '{location}' cleared from all items"
         });
-    }
+    });
 
     public async Task<string> ExportToCsvAsync()
     {
@@ -533,7 +558,7 @@ public class InventoryService : IInventoryService
         return (imported, failed, errors);
     }
 
-    public async Task<InventoryItemDto> ConvertItemTypeAsync(int id, int userId, string username)
+    public Task<InventoryItemDto> ConvertItemTypeAsync(int id, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Inventory item {id} not found.");
@@ -554,6 +579,10 @@ public class InventoryService : IInventoryService
                 throw new InvalidOperationException(Tn(reusable.LostCount,
                     "Cannot convert: {0} unit is marked as lost.",
                     "Cannot convert: {0} units are marked as lost."));
+            if (reusable.OutForMaintenanceCount > 0)
+                throw new InvalidOperationException(Tn(reusable.OutForMaintenanceCount,
+                    "Cannot convert: {0} unit is in maintenance.",
+                    "Cannot convert: {0} units are in maintenance."));
             oldType = "Reusable";
             newType = "Consumable";
             newTypeValue = (int)ItemType.Consumable;
@@ -574,11 +603,11 @@ public class InventoryService : IInventoryService
             Details = $"Converted '{item.Name}' from {oldType} to {newType}"
         });
 
-        _ = _webhooks.DispatchAsync("item.updated", new { item = ItemPayload(item), actor = username });
+        Webhook("item.updated", new { item = ItemPayload(item), actor = username });
 
         var updated = await _inventoryRepository.GetByIdAsync(id);
         return MapToDto(updated!);
-    }
+    });
 
     private static string CsvEscape(string? value)
     {

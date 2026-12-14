@@ -5,6 +5,7 @@ let _needsReload = false;
 let _detailModal = null;
 let _editModal = null;
 let _editItemId = null;
+let _editOpeningQuantity = null;
 let _editTagInput = null;
 let _canWrite = false;
 let _currentItemData = null;
@@ -858,6 +859,7 @@ function populateEditForm(data) {
 
     document.getElementById('edit-name').value          = item.name || '';
     document.getElementById('edit-quantity').value      = item.quantity;
+    _editOpeningQuantity = item.quantity;
     document.getElementById('edit-min-quantity').value  = item.minimumQuantity;
     document.getElementById('edit-sku').value           = item.sku || '';
     document.getElementById('edit-location').value      = item.location || '';
@@ -1101,6 +1103,7 @@ async function saveEditItem() {
                 id:                _editItemId,
                 name,
                 quantity:          document.getElementById('edit-quantity').value,
+                openingQuantity:   _editOpeningQuantity,
                 minimumQuantity:   document.getElementById('edit-min-quantity').value,
                 sku:               document.getElementById('edit-sku').value.trim(),
                 location:          document.getElementById('edit-location').value.trim(),
@@ -1127,6 +1130,8 @@ async function saveEditItem() {
             });
             _editModal.hide();
         } else {
+            // The message names the new stock, so saving again is a decision made with that number.
+            if (data.currentQuantity !== undefined) _editOpeningQuantity = data.currentQuantity;
             showEditAlert(data.error || t('Save failed.'), 'danger');
             saveBtn.disabled = false;
         }
