@@ -75,10 +75,16 @@ public class KitRepository : IKitRepository
             .OrderByDescending(k => k.CheckedOutAt)
             .ToListAsync();
 
-    public async Task DeleteByKitItemIdAsync(int kitItemId) =>
-        await _context.KitCheckouts
-            .Where(k => k.KitItemId == kitItemId)
-            .ExecuteDeleteAsync();
+    public async Task DeleteByKitItemIdAsync(int kitItemId)
+    {
+        var checkouts = _context.KitCheckouts.Where(k => k.KitItemId == kitItemId);
+
+        // The records of the members stay: some may still be out or lost, and the members' counters include them.
+        await _context.CheckoutRecords
+            .Where(r => checkouts.Any(k => k.Id == r.KitCheckoutId))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.KitCheckoutId, (int?)null));
+        await checkouts.ExecuteDeleteAsync();
+    }
 
     // ── Consumable reconciliation ──────────────────────────────────────
     public async Task AddAllocationAsync(KitConsumableAllocation allocation)

@@ -137,9 +137,13 @@ public class InventoryRepository : IInventoryRepository
 
     public async Task ConvertTypeAsync(int id, int newTypeValue)
     {
-        await _context.Database.ExecuteSqlRawAsync(
-            "UPDATE InventoryItems SET ItemType = {0}, CheckedOutCount = 0, LostCount = 0 WHERE Id = {1}",
-            newTypeValue, id);
+        // Older versions allowed converting while maintenance was open, so that count comes from the visits.
+        await _context.Database.ExecuteSqlRawAsync("""
+            UPDATE InventoryItems SET ItemType = {0}, CheckedOutCount = 0, LostCount = 0,
+                OutForMaintenanceCount = (SELECT COALESCE(SUM(Quantity), 0) FROM MaintenanceVisits
+                                          WHERE InventoryItemId = {1} AND ReturnedAt IS NULL)
+            WHERE Id = {1}
+            """, newTypeValue, id);
         _context.ChangeTracker.Clear();
     }
 }

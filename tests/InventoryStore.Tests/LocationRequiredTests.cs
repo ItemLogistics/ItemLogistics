@@ -25,7 +25,7 @@ public class LocationRequiredTests
     {
         _categories.Categories.AddRange([_tools, _parts]);
         // The tag and checkout repositories are only used for tags and deletes, which these tests never do.
-        _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(), new SilentWebhookService());
+        _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(), new SilentWebhookService(), new FakeStockTransaction());
     }
 
     private T Existing<T>(T item, string? location = null, Category? category = null, bool locationRequired = false) where T : InventoryItem
@@ -231,7 +231,7 @@ public class LocationRequiredTests
         var item = Existing(new ReusableItem { Quantity = 1 }, category: _tools);
         var records = new RecordingCheckoutRepository();
         var checkouts = new CheckoutService(_inventory, records, _activity, new RecordingStockMovementRepository(),
-            new FakeKitRepository(), null!, new SilentNtfyService(), new SilentWebhookService());
+            new FakeKitRepository(), null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
 
         await checkouts.CheckOutAsync(new CheckOutItemDto(item.Id, "Sam", 1, null), 1, "alex");
         Assert.Equal(1, item.CheckedOutCount);

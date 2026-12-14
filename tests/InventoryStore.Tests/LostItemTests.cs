@@ -12,10 +12,10 @@ public class LostItemTests
     private readonly FakeKitRepository _kits = new();
 
     private CheckoutService Checkouts() => new(null!, _records, new SilentActivityLogRepository(),
-        new RecordingStockMovementRepository(), _kits, null!, new SilentNtfyService(), new SilentWebhookService());
+        new RecordingStockMovementRepository(), _kits, null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
 
     private KitService Kits() => new(null!, _kits, _records, new SilentActivityLogRepository(),
-        new RecordingStockMovementRepository(), new SilentNtfyService(), new SilentWebhookService());
+        new RecordingStockMovementRepository(), new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
 
     private static async Task<string> RefusalOf(Func<Task> action) =>
         (await Assert.ThrowsAsync<InvalidOperationException>(action)).Message;

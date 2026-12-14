@@ -69,5 +69,7 @@ public record UpdateInventoryItemDto(
     IReadOnlyList<string>? Tags = null,
     bool AllowPartial = false,
     // Null leaves the setting as it is, so a caller that does not know the field cannot switch it off.
-    bool? LocationRequired = null
+    bool? LocationRequired = null,
+    // The quantity the user saw before editing. Null skips the check for a change made in the meantime.
+    int? OpeningQuantity = null
 );
