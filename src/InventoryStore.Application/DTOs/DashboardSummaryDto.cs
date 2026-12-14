@@ -31,12 +31,6 @@ public record StockReportDto(
     DateTime GeneratedAt
 );
 
-public record CheckedOutReportDto(
-    IEnumerable<CheckedOutItemRow> Items,
-    int TotalCheckedOut,
-    DateTime GeneratedAt
-);
-
 public record CheckedOutItemRow(
     int InventoryItemId,
     string ItemName,

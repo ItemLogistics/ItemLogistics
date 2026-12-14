@@ -15,7 +15,10 @@ public class InventoryImportTests
         var csv = "Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate\n"
                 + "Consumable,Glue,1,0,,,,31.12.2026\nConsumable,Paint,1,0,,,,31/12/2026\nConsumable,Screws,1,0,,,,\n";
 
-        var (imported, failed, errors) = await service.ImportFromCsvAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)), 1, "alex");
+        // An exported file starts with the byte order mark
+        byte[] file = [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv)];
+
+        var (imported, failed, errors) = await service.ImportFromCsvAsync(new MemoryStream(file), 1, "alex");
 
         Assert.Equal((2, 1), (imported, failed));
         Assert.StartsWith("Row 3:", Assert.Single(errors));

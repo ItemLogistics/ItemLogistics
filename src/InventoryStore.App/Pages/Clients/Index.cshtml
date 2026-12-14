@@ -130,7 +130,7 @@ else
 
 <!-- View Modal (contact card style) -->
 <div class="modal fade" id="clientViewModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-scrollable" style="max-width:400px">
+    <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px">
         <div class="modal-content overflow-hidden">
             <div class="modal-body p-0" id="view-modal-body">
                 <div>
@@ -267,6 +267,46 @@ function contactField(icon, label, value, isHtml) {
 
 var _closeRow = '<div class="d-flex justify-content-end p-2"><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' + escHtml(t('Close')) + '"></button></div>';
 
+// The checkouts of a client: one button for each state with its number, the export takes the same list.
+function showClientHistory(id, history, show) {
+    var states = [['All', t('Everything')], ['Out', t('Checked out')], ['Returned', t('Returned')], ['Lost', t('Lost')], ['WrittenOff', t('Written off')]];
+    var standing = { Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off' };
+    var badge = { 'Checked out': 'success', 'Returned': 'secondary', 'Lost': 'danger', 'Written off': 'dark' };
+    var rowsOf = function(state) { return history.filter(function(r) { return state === 'All' || r.standing === standing[state]; }); };
+
+    var buttons = states.filter(function(s) { return s[0] !== 'WrittenOff' || rowsOf(s[0]).length; }).map(function(s) {
+        return '<button type="button" class="btn btn-sm ' + (s[0] === show ? 'btn-primary' : 'btn-outline-secondary') + '" data-show="' + s[0] +
+               '" aria-pressed="' + (s[0] === show) + '">' + escHtml(s[1]) + ' ' + rowsOf(s[0]).length + '</button>';
+    }).join('');
+    var rows = rowsOf(show).map(function(r) {
+        var details = [r.jobNumber && t('Job {0}', r.jobNumber), r.kitName && t('Kit: {0}', r.kitName)].filter(Boolean).join(', ');
+        var ended   = r.endedAt ? window.fmtUtc(r.endedAt, 'date') + (r.writtenOffBy ? ', ' + r.writtenOffBy : '') : '';
+        return '<tr><td class="small"><span class="fw-semibold">' + escHtml(r.itemName) + '</span>' +
+                    (details ? '<div class="text-muted">' + escHtml(details) + '</div>' : '') + '</td>' +
+               '<td class="small text-end">' + r.quantity + '</td>' +
+               '<td class="small text-muted">' + escHtml(window.fmtUtc(r.checkedOutAt, 'date')) + '</td>' +
+               '<td class="small"><span class="badge bg-' + badge[r.standing] + '">' + escHtml(t(r.standing)) + '</span>' +
+                    (ended ? '<div class="text-muted">' + escHtml(ended) + '</div>' : '') + '</td></tr>';
+    }).join('');
+
+    var box = document.getElementById('client-history');
+    box.innerHTML =
+        '<div class="d-flex justify-content-between align-items-center mb-2">' +
+            '<div class="small fw-semibold text-muted text-uppercase" style="letter-spacing:.05em">' + t('Checkout History') + '</div>' +
+            '<a class="btn btn-sm btn-outline-success" href="/api/clients/' + id + '/history.csv?show=' + show + '"><i class="bi bi-download me-1"></i>' + t('Export CSV') + '</a>' +
+        '</div>' +
+        '<div class="d-flex flex-wrap gap-1 mb-2">' + buttons + '</div>' +
+        (rows ? '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th class="small">' + t('Item') + '</th><th class="small text-end">' + t('Qty') +
+                '</th><th class="small">' + t('Checked out') + '</th><th class="small">' + t('Status') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+              : '<p class="text-muted small mb-1">' + t('Nothing here.') + '</p>');
+    box.querySelectorAll('[data-show]').forEach(function(button) {
+        button.addEventListener('click', function() {
+            showClientHistory(id, history, button.dataset.show);
+            box.querySelector('[data-show="' + button.dataset.show + '"]').focus();
+        });
+    });
+}
+
 window.openClientView = function(id) {
     document.getElementById('view-modal-body').innerHTML =
         _closeRow + '<div class="text-center pb-5"><span class="spinner-border spinner-border-sm text-muted"></span></div>';
@@ -292,29 +332,6 @@ window.openClientView = function(id) {
             var mapsHtml = !c.address ? null : !MAP_LINKS ? escHtml(c.address)
                 : '<a href="https://maps.google.com/?q=' + encodeURIComponent(c.address) + '" target="_blank" rel="noopener">' + escHtml(c.address) + '</a>';
 
-            var historyHtml = '';
-            if (history.length) {
-                var rows = history.map(function(r) {
-                    var date   = new Date(r.checkedOutAt).toLocaleDateString(APP_LOCALE, {month:'short', day:'numeric', year:'numeric'});
-                    var status = r.writtenOffAt
-                        ? '<span class="badge bg-dark">' + t('Written off') + '</span><div class="text-muted">' + escHtml(window.fmtUtc(r.writtenOffAt, 'date') + ', ' + r.writtenOffBy) + '</div>'
-                        : r.isLost
-                        ? '<span class="badge bg-danger">' + t('Lost') + '</span>'
-                        : r.checkedInAt
-                            ? '<span class="badge bg-secondary">' + t('Returned') + '</span>'
-                            : '<span class="badge bg-success">' + t('Active') + '</span>';
-                    return '<tr><td class="small fw-semibold">' + escHtml(r.itemName) + '</td>' +
-                           '<td class="small text-muted">' + date + '</td>' +
-                           '<td class="small">' + status + '</td></tr>';
-                }).join('');
-                historyHtml =
-                    '<div class="border-top px-3 pt-3 pb-2">' +
-                    '<div class="small fw-semibold text-muted text-uppercase mb-2" style="letter-spacing:.05em">' + t('Checkout History') + '</div>' +
-                    '<table class="table table-sm mb-0"><thead><tr>' +
-                    '<th class="small">' + t('Item') + '</th><th class="small">' + t('Date') + '</th><th class="small">' + t('Status') + '</th>' +
-                    '</tr></thead><tbody>' + rows + '</tbody></table></div>';
-            }
-
             document.getElementById('view-modal-body').innerHTML =
                 '<div class="contact-card-hero" style="--cc-accent:' + color + '">' +
                     '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' + escHtml(t('Close')) + '"></button>' +
@@ -328,7 +345,8 @@ window.openClientView = function(id) {
                     contactField('cake', t('Date of Birth'), dob, false) +
                     contactField('journal-text', t('Notes'), c.notes, false) +
                 '</div>' +
-                historyHtml;
+                (history.length ? '<div class="border-top px-3 pt-3 pb-2" id="client-history"></div>' : '');
+            if (history.length) showClientHistory(id, history, 'All');
         })
         .catch(function() {
             document.getElementById('view-modal-body').innerHTML =

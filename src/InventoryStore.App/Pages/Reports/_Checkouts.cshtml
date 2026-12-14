@@ -1,0 +1,188 @@
+@using InventoryStore.Application.DTOs
+@using InventoryStore.Application.Services
+@model InventoryStore.App.Pages.Reports.IndexModel
+@{
+    var filter  = Model.CheckoutFilter;
+    var rows    = Model.Checkouts;
+    var onlyOut = filter.Show == CheckoutState.Out;
+    var pieces  = rows.Sum(r => r.Quantity);
+    var plain   = onlyOut && filter is { ClientId: null, Text: null, OnlyOverdue: false };
+    string StateText(CheckoutState state) => state == CheckoutState.All ? T("Everything") : T(CheckoutStanding.Of(state));
+    string DayText(DateTime day) => ShortDate(day);
+    var period = (filter.FromDay, filter.ToDay) switch
+    {
+        ({ } from, { } to) => T("{0} to {1}", DayText(from), DayText(to)),
+        ({ } from, null)   => T("From {0}", DayText(from)),
+        (null, { } to)     => T("Until {0}", DayText(to)),
+        _                  => null
+    };
+    var active = new[]
+    {
+        onlyOut ? null : StateText(filter.Show),
+        filter.ClientId is { } clientId ? T("Client") + ": " + (Model.Clients.FirstOrDefault(c => c.Id == clientId)?.DisplayName ?? "-") : null,
+        filter.Text is null ? null : T("Search") + ": " + filter.Text,
+        filter.OnlyOverdue ? T("Overdue Only (>7 days)") : null,
+        period
+    }.Where(text => text is not null).ToList();
+}
+<form method="get" class="card card-body py-2 mb-3 no-print">
+    <input type="hidden" name="tab" value="checkout" />
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="co-show">@T("Show")</label>
+            <select id="co-show" name="show" class="form-select form-select-sm" autocomplete="off">
+                @foreach (var state in Enum.GetValues<CheckoutState>())
+                {
+                    <option value="@state" selected="@(state == filter.Show)">@StateText(state)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="co-client">@T("Client")</label>
+            <select id="co-client" name="client" class="form-select form-select-sm" autocomplete="off">
+                <option value="">@T("All clients")</option>
+                @foreach (var client in Model.Clients.OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    <option value="@client.Id" selected="@(client.Id == filter.ClientId)">@client.DisplayName</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-lg">
+            <label class="form-label small mb-1" for="co-text">@T("Item or person")</label>
+            <input type="search" id="co-text" name="q" class="form-control form-control-sm" value="@filter.Text" autocomplete="off" />
+        </div>
+        @if (onlyOut)
+        {
+            <div class="col-12 col-lg-auto">
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="co-overdue" name="overdue" value="true" checked="@filter.OnlyOverdue" autocomplete="off">
+                    <label class="form-check-label small" for="co-overdue">@T("Overdue Only (>7 days)")</label>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="col-6 col-lg-auto">
+                <label class="form-label small mb-1" for="co-from">@T("Ended from")</label>
+                <input type="date" id="co-from" name="from" class="form-control form-control-sm" value="@filter.FromDay?.ToString("yyyy-MM-dd")" autocomplete="off" />
+            </div>
+            <div class="col-6 col-lg-auto">
+                <label class="form-label small mb-1" for="co-to">@T("To")</label>
+                <input type="date" id="co-to" name="to" class="form-control form-control-sm" value="@filter.ToDay?.ToString("yyyy-MM-dd")" autocomplete="off" />
+            </div>
+        }
+        <div class="col-12 col-lg-auto d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">@T("Apply")</button>
+            @if (!plain)
+            {
+                <a href="/Reports?tab=checkout" class="btn btn-sm btn-outline-secondary">@T("Clear")</a>
+            }
+        </div>
+    </div>
+</form>
+@if (active.Count > 0)
+{
+    <p class="d-none d-print-block small mb-2">@T("Filter: {0}", string.Join(", ", active))</p>
+}
+@if (!onlyOut || !plain && rows.Count == 0)
+{
+    <p class="text-muted">
+        @(rows.Count == 0 ? T("Nothing matches the filter.") : Tn(rows.Count, "{0} checkout with {1} in total", "{0} checkouts with {1} in total", Tn(pieces, "{0} piece", "{0} pieces")))
+    </p>
+}
+else
+{
+    <div class="alert @(rows.Count == 0 ? "alert-success" : "alert-warning") mb-4">
+        @if (rows.Count == 0)
+        {
+            <text><i class="bi bi-check-circle me-1"></i> @THtml("<strong>All clear</strong>: no items currently checked out.")</text>
+        }
+        else
+        {
+            <text><i class="bi bi-exclamation-triangle me-1"></i> @THtml("<strong>{0} items</strong> currently checked out across {1} records.", pieces, rows.Count)</text>
+        }
+    </div>
+}
+@if (rows.Count > 0)
+{
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" id="checkout-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>@T("Item")</th>
+                        @if (onlyOut)
+                        {
+                            <th class="d-none d-md-table-cell">@T("Location")</th>
+                        }
+                        <th class="d-none d-lg-table-cell">@T("SKU")</th>
+                        <th>@T("Checked Out By")</th>
+                        <th class="d-none d-md-table-cell">@T("Client")</th>
+                        <th class="text-end d-none d-sm-table-cell">@T("Qty")</th>
+                        <th class="d-none d-md-table-cell">@T("Date Out")</th>
+                        @if (onlyOut)
+                        {
+                            <th class="text-end">@T("Days Out")</th>
+                        }
+                        else
+                        {
+                            <th>@T("Ended")</th>
+                            <th>@T("Status")</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody id="rco-tbody">
+                    @* The pager shows 50 rows first. The browser is much faster if the others start hidden. *@
+                    @foreach (var (index, row) in rows.Index())
+                    {
+                        <tr class="@(row.IsOverdue ? "table-warning" : string.Empty)" style="@(index < 50 ? null : "display:none!important")">
+                            <td class="fw-semibold">
+                                @row.ItemName
+                                @if (row.KitName is not null)
+                                {
+                                    <div class="text-muted small fw-normal">@T("Kit: {0}", row.KitName)</div>
+                                }
+                                @if (row.JobNumber is not null)
+                                {
+                                    <div class="text-muted small fw-normal">@T("Job {0}", row.JobNumber)</div>
+                                }
+                            </td>
+                            @if (onlyOut)
+                            {
+                                <td class="text-muted small d-none d-md-table-cell">@(row.ItemLocation ?? "-")</td>
+                            }
+                            <td class="text-muted small d-none d-lg-table-cell">@(row.SKU ?? "-")</td>
+                            <td>@row.CheckedOutBy</td>
+                            <td class="text-muted small d-none d-md-table-cell">@(row.ClientName ?? "-")</td>
+                            <td class="text-end d-none d-sm-table-cell">@row.Quantity</td>
+                            <td class="small d-none d-md-table-cell"><utc-time value="@row.CheckedOutAt" fmt="date" /></td>
+                            @if (onlyOut)
+                            {
+                                <td class="@(row.IsOverdue ? "text-end text-warning fw-bold" : "text-end")">@row.DaysOut</td>
+                            }
+                            else
+                            {
+                                <td class="small"><utc-time value="@row.EndedAt" fmt="date" empty="-" /></td>
+                                <td class="small">@T(row.Standing)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted no-print" id="rco-pg-bar">
+            <span id="rco-pg-range"></span>
+            <div class="d-flex align-items-center gap-1">
+                <select class="form-select form-select-sm py-0" style="width:auto" onchange="pgSz('rco-pg',this.value)">
+                    <option value="5">@T("{0} / page", 5)</option>
+                    <option value="10">@T("{0} / page", 10)</option>
+                    <option value="50" selected>@T("{0} / page", 50)</option>
+                    <option value="100">@T("{0} / page", 100)</option>
+                </select>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rco-pg-prev" onclick="pgGo('rco-pg',-1)">&#8249;</button>
+                <span class="px-1" id="rco-pg-lbl"></span>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rco-pg-next" onclick="pgGo('rco-pg',1)">&#8250;</button>
+            </div>
+        </div>
+    </div>
+}

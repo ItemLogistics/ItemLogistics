@@ -48,6 +48,9 @@ public class CheckoutRepository : ICheckoutRepository
             .OrderByDescending(r => r.CheckedOutAt)
             .ToListAsync();
 
+    public async Task<IEnumerable<CheckoutRecord>> GetAllAsync() =>
+        await _context.CheckoutRecords.AsNoTracking().ToListAsync();
+
     public async Task<IEnumerable<CheckoutRecord>> GetAllActiveAsync() =>
         await _context.CheckoutRecords
             .Where(r => r.CheckedInAt == null && !r.IsLost)

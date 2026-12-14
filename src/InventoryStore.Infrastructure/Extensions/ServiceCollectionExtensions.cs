@@ -49,6 +49,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IClientImportService, ClientImportService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IJobReportService, JobReportService>();
+        services.AddScoped<ICheckoutListService, CheckoutListService>();
         services.AddScoped<IKitService, KitService>();
         services.AddScoped<IVendorService, VendorService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();

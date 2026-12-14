@@ -1,3 +1,4 @@
+using InventoryStore.App.Infrastructure;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
@@ -18,6 +19,8 @@ public class IndexModel : PageModel
     private readonly IKitService _kitService;
     private readonly IAppTimeZone _clock;
     private readonly IJobReportService _jobReport;
+    private readonly ICheckoutListService _checkoutList;
+    private readonly IClientService _clients;
 
     public string Tab { get; private set; } = "stock";
     public bool CostEnabled { get; private set; }
@@ -32,7 +35,9 @@ public class IndexModel : PageModel
     public IReadOnlyList<KitReconcileDto> PendingReconciliations { get; private set; } = [];
 
     public StockReportDto?        StockReport     { get; private set; }
-    public CheckedOutReportDto?   CheckedOut      { get; private set; }
+    public IReadOnlyList<CheckoutRow> Checkouts   { get; private set; } = [];
+    public CheckoutFilter         CheckoutFilter  { get; private set; } = new();
+    public IEnumerable<ClientDto> Clients         { get; private set; } = [];
     public LostItemsReportDto?    LostItems       { get; private set; }
     public TakeInventoryReportDto? TakeInventory  { get; private set; }
     public IncompleteKitsReportDto? IncompleteKits { get; private set; }
@@ -50,7 +55,8 @@ public class IndexModel : PageModel
 
     public IndexModel(IReportService reportService, IInventoryService inventoryService,
         InventoryStore.App.Modules.IModuleRegistry modules, ISettingsService settings,
-        IKitService kitService, IAppTimeZone clock, IJobReportService jobReport)
+        IKitService kitService, IAppTimeZone clock, IJobReportService jobReport,
+        ICheckoutListService checkoutList, IClientService clients)
     {
         _reportService    = reportService;
         _inventoryService = inventoryService;
@@ -59,38 +65,58 @@ public class IndexModel : PageModel
         _kitService       = kitService;
         _clock            = clock;
         _jobReport        = jobReport;
+        _checkoutList     = checkoutList;
+        _clients          = clients;
     }
 
     public async Task<IActionResult> OnGetExportCsvAsync()
     {
         var csv = await _inventoryService.ExportToCsvAsync();
-        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
         var filename = $"inventory-{DateTime.UtcNow:yyyy-MM-dd}.csv";
-        return File(bytes, "text/csv", filename);
+        return File(CsvDownload.Bytes(csv), CsvDownload.ContentType, filename);
     }
 
     public async Task<IActionResult> OnGetExportJobsCsvAsync()
     {
         if (!await _modules.IsEnabledAsync("jobs")) return NotFound();
         var csv = InventoryStore.Application.Services.JobReportCsv.Write(await LoadJobsAsync());
-        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
-        return File(bytes, "text/csv", $"jobs-{_clock.Today():yyyy-MM-dd}.csv");
+        return File(CsvDownload.Bytes(csv), CsvDownload.ContentType, $"jobs-{_clock.Today():yyyy-MM-dd}.csv");
     }
 
     // The address holds the filter, so the page, the print and the export show the same.
     private Task<IReadOnlyList<JobSummaryDto>> LoadJobsAsync()
     {
-        string? Text(string name) => Request.Query[name].ToString().Trim() is { Length: > 0 } text ? text : null;
-        var show = Enum.TryParse<JobLines>(Request.Query["show"], ignoreCase: true, out var lines) && Enum.IsDefined(lines) ? lines : JobLines.All;
-        JobFilter = new JobReportFilter(Text("client"), Text("job"), Text("item"), show);
+        JobFilter = new JobReportFilter(QueryText("client"), QueryText("job"), QueryText("item"), QueryChoice(JobLines.All));
         return _jobReport.GetAsync(JobFilter);
     }
+
+    public async Task<IActionResult> OnGetExportCheckoutsCsvAsync()
+    {
+        var csv = InventoryStore.Application.Services.CheckoutListCsv.Write(await LoadCheckoutsAsync());
+        return File(CsvDownload.Bytes(csv), CsvDownload.ContentType, $"checkouts-{_clock.Today():yyyy-MM-dd}.csv");
+    }
+
+    private Task<IReadOnlyList<CheckoutRow>> LoadCheckoutsAsync()
+    {
+        var show   = QueryChoice(CheckoutState.Out);
+        var client = int.TryParse(Request.Query["client"], out var id) ? id : (int?)null;
+        CheckoutFilter = show == CheckoutState.Out
+            ? new CheckoutFilter(show, client, QueryText("q"), OnlyOverdue: Request.Query["overdue"] == "true")
+            // Nothing chosen yet: the last 30 days, or the list would contain everything that ever came back
+            : new CheckoutFilter(show, client, QueryText("q"),
+                Request.Query.ContainsKey("from") ? QueryDay("from") : _clock.Today().AddDays(-30).ToDateTime(TimeOnly.MinValue), QueryDay("to"));
+        return _checkoutList.GetAsync(CheckoutFilter);
+    }
+
+    private string? QueryText(string name) => Request.Query[name].ToString().Trim() is { Length: > 0 } text ? text : null;
+    private DateTime? QueryDay(string name) => DateInput.Parse(Request.Query[name])?.ToDateTime(TimeOnly.MinValue);
+    private T QueryChoice<T>(T otherwise) where T : struct, Enum =>
+        Enum.TryParse<T>(Request.Query["show"], ignoreCase: true, out var choice) && Enum.IsDefined(choice) ? choice : otherwise;
 
     public async Task<IActionResult> OnGetExportLostCsvAsync()
     {
         var csv = InventoryStore.Application.Services.LostReportCsv.Write((await LoadLostAsync()).Items);
-        var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
-        return File(bytes, "text/csv", $"{(WrittenOff ? "written-off" : "lost")}-{_clock.Today():yyyy-MM-dd}.csv");
+        return File(CsvDownload.Bytes(csv), CsvDownload.ContentType, $"{(WrittenOff ? "written-off" : "lost")}-{_clock.Today():yyyy-MM-dd}.csv");
     }
 
     private async Task<LostItemsReportDto> LoadLostAsync()
@@ -98,8 +124,8 @@ public class IndexModel : PageModel
         WrittenOff = Request.Query["show"] == "writtenoff";
         if (!WrittenOff) return await _reportService.GetLostItemsReportAsync();
 
-        WrittenOffFrom = DateInput.Parse(Request.Query["from"])?.ToDateTime(TimeOnly.MinValue);
-        WrittenOffTo   = DateInput.Parse(Request.Query["to"])?.ToDateTime(TimeOnly.MinValue);
+        WrittenOffFrom = QueryDay("from");
+        WrittenOffTo   = QueryDay("to");
         return await _reportService.GetWrittenOffReportAsync(WrittenOffFrom, WrittenOffTo);
     }
 
@@ -123,7 +149,8 @@ public class IndexModel : PageModel
         switch (tab)
         {
             case "checkout":
-                CheckedOut = await _reportService.GetCheckedOutReportAsync();
+                Checkouts = await LoadCheckoutsAsync();
+                Clients   = await _clients.GetAllAsync();
                 break;
             case "lost":
                 LostItems = await LoadLostAsync();
@@ -158,10 +185,8 @@ public class IndexModel : PageModel
                 ItemsWithoutSku = StockReport.AllItems.Count() - BarcodeItems.Count();
                 break;
             case "activity":
-                if (DateInput.Parse(Request.Query["from"])?.ToDateTime(TimeOnly.MinValue) is { } fromLocal)
-                    ActivityFrom = fromLocal;
-                if (DateInput.Parse(Request.Query["to"])?.ToDateTime(TimeOnly.MinValue) is { } toLocal)
-                    ActivityTo = toLocal;
+                ActivityFrom = QueryDay("from");
+                ActivityTo   = QueryDay("to");
                 ActivityLogs = await _reportService.GetActivityReportAsync(ActivityFrom, ActivityTo);
                 break;
             default:
