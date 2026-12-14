@@ -224,6 +224,7 @@ else
 
 @section Scripts {
 <script>
+var MAP_LINKS = @(Model.MapLinks ? "true" : "false");
 var _editClientId = null;
 var _deleteClientId = null;
 var _clientViewModal = null;
@@ -288,9 +289,8 @@ window.openClientView = function(id) {
             var emailHtml = c.email
                 ? '<a href="mailto:' + escHtml(c.email) + '">' + escHtml(c.email) + '</a>'
                 : null;
-            var mapsHtml = c.address
-                ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(c.address) + '" target="_blank" rel="noopener">' + escHtml(c.address) + '</a>'
-                : null;
+            var mapsHtml = !c.address ? null : !MAP_LINKS ? escHtml(c.address)
+                : '<a href="https://maps.google.com/?q=' + encodeURIComponent(c.address) + '" target="_blank" rel="noopener">' + escHtml(c.address) + '</a>';
 
             var historyHtml = '';
             if (history.length) {

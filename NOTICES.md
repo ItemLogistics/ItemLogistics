@@ -65,20 +65,40 @@ https://github.com/twbs/icons/blob/main/LICENSE
 
 ## @undecaf/zbar-wasm (ZBar barcode reader, WebAssembly build)
 
-Camera-fallback barcode decoding for browsers without the native BarcodeDetector API.
+Camera-fallback barcode decoding for browsers without the native BarcodeDetector API. Version 0.11.0, unchanged, in `wwwroot/lib/zbar-wasm`. Both files can be replaced by another build.
 
-**Copyright** (c) Ferdinand Prantl (wrapper); ZBar authors (library)  
-**License:** MIT (wrapper), LGPL-2.1 (bundled ZBar library)  
-https://github.com/undecaf/zbar-wasm/blob/master/LICENSE  
-https://github.com/mchehab/zbar/blob/master/COPYING
+**License:** LGPL-2.1 or later, text in `wwwroot/lib/zbar-wasm/LICENSE`  
+Source code: https://github.com/undecaf/zbar-wasm/tree/0.11.0 and https://github.com/mchehab/zbar
 
 ---
 
 ## JsBarcode
 
-**Copyright** (c) Johan Lindell  
+Version 3.11.6 in `wwwroot/lib/jsbarcode`.
+
+**Copyright** (c) 2016 Johan Lindell  
 **License:** MIT  
 https://github.com/lindell/JsBarcode/blob/master/MIT-LICENSE.txt
+
+---
+
+## node-qrcode
+
+Draws the QR code for the tunnel address. Version 1.5.1 in `wwwroot/lib/qrcode`.
+
+**Copyright** (c) 2012 Ryan Day  
+**License:** MIT  
+https://github.com/soldair/node-qrcode/blob/master/license
+
+---
+
+## User guide: theme, fonts and icons
+
+Built into the program and shown under User Guide.
+
+- Theme adapted from [Housefix](https://www.figma.com/community/file/1479561357645494407) by Al Razi Siam, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+- Inter and Manrope, SIL Open Font License 1.1, texts in `docs/fonts`
+- Font Awesome Free, icons CC BY 4.0, fonts SIL OFL 1.1, code MIT (https://fontawesome.com/license/free)
 
 ---
 

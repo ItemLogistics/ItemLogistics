@@ -24,7 +24,7 @@
     // browser may report them in turns.
     var SAME_READS = 3;
     var NEXT_PICTURE_MS = 50;
-    var ZBAR_URL = 'https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js';
+    var ZBAR_URL = '/lib/zbar-wasm/index.js';
 
     // ── Native BarcodeDetector ─────────────────────────────────────────────
     // Resolves to a detector instance, or null if the platform can't do 1D codes.

@@ -221,6 +221,7 @@
       <li><a href="#password-reset">Email &amp; Password Reset</a></li>
       <li><a href="#dark-mode">Dark Mode</a></li>
       <li><a href="#database">Database Backup</a></li>
+      <li><a href="#internet">Connections to the Internet</a></li>
       <li><a href="#updates">Updates</a></li>
 
       <li class="section-label">Reference</li>
@@ -1192,6 +1193,17 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <i class="fa-solid fa-triangle-exclamation"></i>
         <strong>Restore replaces all current data.</strong> Every item, user, checkout record, and setting is overwritten with the contents of the backup file. Always download a fresh backup immediately before restoring so you have a copy of the current state.
       </div>
+    </section>
+
+    <section id="internet">
+      <h2><i class="fa-solid fa-globe"></i> Connections to the Internet</h2>
+      <p>The app works without internet. A few functions contact other servers, and <strong>Settings → General → Connections to the internet</strong> (Admin only) lists all of them.</p>
+      <ul>
+        <li><strong>Map links</strong> open a client's address in Google Maps. When off, the address is plain text.</li>
+        <li><strong>Update check</strong> asks GitHub once a day for a newer version.</li>
+        <li><strong>Tunnels</strong> make the app reachable from outside. Turning this off stops a running tunnel and hides the section under Network.</li>
+      </ul>
+      <p>The other functions are modules or need an account of their own. The list shows which of them are on and links to the page where you can change that.</p>
     </section>
 
     <section id="updates">
