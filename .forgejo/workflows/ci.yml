@@ -10,6 +10,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # Run by hand on master to publish a commit again.
+  workflow_dispatch:
 
 env:
   # Same exact version as .github/workflows/tests.yml.
@@ -43,7 +45,7 @@ jobs:
       # Last on purpose: a green commit means its release is there. The test instance (.forgejo/deploy) polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
       - name: Publish for the test instance
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           SHA: ${{ github.sha }}
