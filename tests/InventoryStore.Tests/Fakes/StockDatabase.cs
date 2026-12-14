@@ -26,6 +26,7 @@ public sealed class StockDatabase : IAsyncLifetime
         services.AddSingleton<IWebhookService>(Messages);
         services.AddSingleton<INtfyService>(Messages);
         services.AddSingleton<IAppTimeZone>(new FixedZoneClock("UTC"));
+        services.AddSingleton<IHostingMode, SelfHosted>();
         services.AddSingleton(Failure);
         services.AddScoped<IActivityLogRepository, BreakableActivityLog>();
         _services = services.BuildServiceProvider();

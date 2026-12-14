@@ -6,5 +6,6 @@ public record JobSummaryDto(
     IReadOnlyList<JobConsumableDto> Consumables,
     IReadOnlyList<JobReusableDto> Reusables)
 {
+    public int WrittenOffUnits => Reusables.Sum(r => r.UnitsWrittenOff);
     public int LostUnits => Reusables.Sum(r => r.UnitsLost);
 }

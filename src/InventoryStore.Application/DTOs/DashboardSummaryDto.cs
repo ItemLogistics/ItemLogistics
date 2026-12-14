@@ -63,7 +63,11 @@ public record LostItemRow(
     string LastCheckedOutBy,
     string? ClientName,
     int Quantity,
-    DateTime LostAt
+    DateTime LostAt,
+    string? JobNumber,
+    string? Notes,
+    DateTime? WrittenOffAt,
+    string? WrittenOffBy
 );
 
 public record TakeInventoryReportDto(

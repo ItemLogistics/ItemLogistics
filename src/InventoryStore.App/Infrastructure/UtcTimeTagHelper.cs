@@ -24,6 +24,8 @@ public sealed class UtcTimeTagHelper : TagHelper
     public override void Process(TagHelperContext context, TagHelperOutput output)
     {
         output.TagName = "time";
+        // Pages write it as <utc-time />. Without an end tag the browser would put everything after it inside.
+        output.TagMode = TagMode.StartTagAndEndTag;
 
         if (Value is null)
         {

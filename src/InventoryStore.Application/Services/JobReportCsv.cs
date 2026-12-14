@@ -1,6 +1,6 @@
-using System.Globalization;
 using System.Text;
 using InventoryStore.Application.DTOs;
+using static InventoryStore.Application.Services.CsvRow;
 
 namespace InventoryStore.Application.Services;
 
@@ -19,22 +19,11 @@ public static class JobReportCsv
             foreach (var item in job.Reusables)
             foreach (var c in item.Checkouts)
                 AppendRow(job.JobNumber, item.ItemName, "Reusable", Number(c.Quantity), c.Who, Time(c.CheckedOutAt),
-                    c.EndedAt is { } ended ? Time(ended) : "", Number((long)c.Duration.TotalMinutes), c.Standing);
+                    Time(c.EndedAt), Number((long)c.Duration.TotalMinutes), c.Standing);
         }
 
         return csv.ToString();
 
-        void AppendRow(params string[] cells) => csv.AppendLine(string.Join(',', cells.Select(Escape)));
-    }
-
-    private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static string Time(DateTime value) => value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-
-    // A leading =, +, - or @ makes a spreadsheet run the cell as a formula; these values are typed by users.
-    private static string Escape(string cell)
-    {
-        if (cell.Length > 0 && "=+-@\t".Contains(cell[0]) && !long.TryParse(cell, out _)) cell = "'" + cell;
-        return cell.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? $"\"{cell.Replace("\"", "\"\"")}\"" : cell;
+        void AppendRow(params string[] cells) => csv.AppendLine(CsvRow.Of(cells));
     }
 }

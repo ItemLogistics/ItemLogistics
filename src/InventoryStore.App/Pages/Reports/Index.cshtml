@@ -7,7 +7,7 @@
     {
         "stock"       => T("Stock Levels Report"),
         "checkout"    => T("Checked Out Items"),
-        "lost"        => T("Lost Items Report"),
+        "lost"        => Model.WrittenOff ? T("Written-Off Items") : T("Lost Items Report"),
         "inventory"   => T("Take Inventory"),
         "kits"        => T("Incomplete Kits"),
         "reconcile"   => T("Kit Reconciliation"),
@@ -19,6 +19,13 @@
         "maintenance" => T("Maintenance Due Report"),
         "jobs"        => T("Jobs Report"),
         _             => T("Reports")
+    };
+    var exportLink = Model.Tab switch
+    {
+        "jobs" => "/Reports?handler=ExportJobsCsv",
+        "lost" when Model.WrittenOff => $"/Reports?handler=ExportLostCsv&show=writtenoff&from={Model.WrittenOffFrom:yyyy-MM-dd}&to={Model.WrittenOffTo:yyyy-MM-dd}",
+        "lost" => "/Reports?handler=ExportLostCsv",
+        _      => "/Reports?handler=ExportCsv"
     };
     var activityRange = (Model.ActivityFrom, Model.ActivityTo) switch
     {
@@ -43,7 +50,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4 no-print">
     <h1 class="h3 mb-0">@T("Reports")</h1>
     <div class="d-flex gap-2">
-        <a href="/Reports?handler=@(Model.Tab == "jobs" ? "ExportJobsCsv" : "ExportCsv")" class="btn btn-sm btn-outline-success">
+        <a href="@exportLink" class="btn btn-sm btn-outline-success">
             <i class="bi bi-download me-1"></i> @T("Export CSV")
         </a>
         <button class="btn btn-sm btn-outline-secondary" onclick="printReport()">
@@ -153,6 +160,10 @@
                         {
                             <span class="badge bg-danger me-2">@T("{0} lost", job.LostUnits)</span>
                         }
+                        @if (job.WrittenOffUnits > 0)
+                        {
+                            <span class="badge bg-dark me-2">@T("{0} written off", job.WrittenOffUnits)</span>
+                        }
                         @T("Last activity") <utc-time value="@job.LastActivityAt" fmt="date" />
                     </span>
                 </div>
@@ -189,7 +200,7 @@
                                     <tbody>
                                         @foreach (var c in item.Checkouts)
                                         {
-                                            <tr class="@(c.Standing == "Lost" ? "table-danger" : "")">
+                                            <tr class="@(c.Standing is "Lost" or "Written off" ? "table-danger" : "")">
                                                 <td>@c.Who</td>
                                                 <td class="text-end">@c.Quantity</td>
                                                 <td><utc-time value="@c.CheckedOutAt" fmt="datetime-short" /></td>
@@ -483,64 +494,7 @@
 
 @if (Model.Tab == "lost" && Model.LostItems is not null)
 {
-    <div class="alert @(Model.LostItems.TotalLost == 0 ? "alert-success" : "alert-danger") mb-4">
-        @if (Model.LostItems.TotalLost == 0)
-        {
-            <text><i class="bi bi-check-circle me-1"></i> <strong>@T("No lost items recorded.")</strong></text>
-        }
-        else
-        {
-            <text><i class="bi bi-x-circle me-1"></i> @THtml("<strong>{0} items</strong> marked as lost.", Model.LostItems.TotalLost)</text>
-        }
-    </div>
-    @if (Model.LostItems.Items.Any())
-    {
-        <div class="row g-2 mb-3 no-print">
-            <div class="col-12 col-sm-auto flex-sm-grow-1">
-                <input type="search" id="f-lost-q" aria-label="@T("Search")" class="form-control form-control-sm w-100"
-                       placeholder="@T("Search item or person...")">
-            </div>
-            <div class="col-12 col-sm-auto ms-sm-auto">
-                <span class="text-muted small" id="f-lost-count"></span>
-            </div>
-        </div>
-        <div class="card">
-            <div class="table-responsive">
-                <table class="table table-sm mb-0" id="lost-table">
-                    <thead class="table-light">
-                        <tr><th>@T("Item")</th><th>@T("Location")</th><th>@T("Last With")</th><th class="d-none d-md-table-cell">@T("Client")</th><th class="text-end">@T("Qty")</th><th>@T("Date Lost")</th></tr>
-                    </thead>
-                    <tbody id="rlost-tbody">
-                        @foreach (var row in Model.LostItems.Items)
-                        {
-                            <tr data-search="@row.ItemName @row.LastCheckedOutBy @(row.ClientName ?? "") @(row.ItemLocation ?? "")">
-                                <td class="fw-semibold">@row.ItemName</td>
-                                <td class="text-muted small">@(row.ItemLocation ?? "-")</td>
-                                <td>@row.LastCheckedOutBy</td>
-                                <td class="text-muted small d-none d-md-table-cell">@(row.ClientName ?? "-")</td>
-                                <td class="text-end text-danger fw-bold">@row.Quantity</td>
-                                <td class="small"><utc-time value="@row.LostAt" fmt="date" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted no-print" id="rlost-pg-bar">
-                <span id="rlost-pg-range"></span>
-                <div class="d-flex align-items-center gap-1">
-                    <select class="form-select form-select-sm py-0" style="width:auto" onchange="pgSz('rlost-pg',this.value)">
-                        <option value="5">@T("{0} / page", 5)</option>
-                        <option value="10">@T("{0} / page", 10)</option>
-                        <option value="50" selected>@T("{0} / page", 50)</option>
-                        <option value="100">@T("{0} / page", 100)</option>
-                    </select>
-                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rlost-pg-prev" onclick="pgGo('rlost-pg',-1)">&#8249;</button>
-                    <span class="px-1" id="rlost-pg-lbl"></span>
-                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)">&#8250;</button>
-                </div>
-            </div>
-        </div>
-    }
+    <partial name="_LostItems" model="Model" />
 }
 
 @if (Model.Tab == "inventory" && Model.TakeInventory is not null)

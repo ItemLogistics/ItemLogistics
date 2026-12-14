@@ -13,6 +13,11 @@ public class CheckoutRecord
     public int? ClientId { get; set; }
     public string? JobNumber { get; set; }
 
+    // Lost for good. The pieces are taken out of the quantity, so the record is no longer lost (IsLost),
+    // and CheckedInAt keeps the day it was lost.
+    public DateTime? WrittenOffAt { get; set; }
+    public string? WrittenOffBy { get; set; }
+
     // Set when this record is a reusable member of a kit checkout; null for a standalone item checkout.
     public int? KitCheckoutId { get; set; }
 

@@ -112,6 +112,7 @@ public class CheckoutService : ICheckoutService
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
 
         // Marking as lost also closes the record, so this comes first
+        RefuseIfWrittenOff(record);
         if (record.IsLost)
             throw new InvalidOperationException(T("This item was marked lost and cannot be checked in."));
 
@@ -150,6 +151,7 @@ public class CheckoutService : ICheckoutService
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
 
+        RefuseIfWrittenOff(record);
         if (record.IsLost)
             throw new InvalidOperationException(T("This item is already marked lost."));
 
@@ -190,6 +192,7 @@ public class CheckoutService : ICheckoutService
         var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
             ?? throw new KeyNotFoundException(T("Checkout record not found."));
 
+        RefuseIfWrittenOff(record);
         if (!record.IsLost)
             throw new InvalidOperationException(T("This item is not marked lost."));
 
@@ -220,6 +223,50 @@ public class CheckoutService : ICheckoutService
             new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
         return MapRecord(record, item.Name);
     });
+
+    public Task<CheckoutRecordDto> WriteOffAsync(WriteOffDto dto, int userId, string username) => _stock.RunAsync(async () =>
+    {
+        var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
+            ?? throw new KeyNotFoundException(T("Checkout record not found."));
+
+        RefuseIfWrittenOff(record);
+        if (!record.IsLost)
+            throw new InvalidOperationException(T("This item is not marked lost."));
+
+        var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
+            ?? throw new KeyNotFoundException(T("Item not found."));
+
+        if (item is not ReusableItem reusable)
+            throw new InvalidOperationException(T("Expected a reusable item for this checkout record."));
+
+        record.IsLost       = false;
+        record.WrittenOffAt = DateTime.UtcNow;
+        record.WrittenOffBy = username;
+        record.Notes        = dto.Notes ?? record.Notes;
+        await _checkoutRepo.UpdateAsync(record);
+
+        reusable.LostCount = Math.Max(0, reusable.LostCount - record.Quantity);
+        reusable.Quantity  = Math.Max(0, reusable.Quantity - record.Quantity);
+        reusable.UpdatedAt = DateTime.UtcNow;
+        await _inventoryRepo.UpdateAsync(reusable);
+
+        await _activityRepo.CreateAsync(new ActivityLog
+        {
+            UserId = userId, Username = username,
+            Action = "WriteOff", EntityType = "InventoryItem", EntityId = item.Id,
+            Details = $"{record.Quantity}x '{item.Name}' written off (lost by '{record.CheckedOutBy}'), quantity is now {reusable.Quantity}"
+        });
+
+        Webhook("item.writtenoff",
+            new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
+        return MapRecord(record, item.Name);
+    });
+
+    private static void RefuseIfWrittenOff(CheckoutRecord record)
+    {
+        if (record.WrittenOffAt.HasValue)
+            throw new InvalidOperationException(T("This was written off. If it turned up again, raise the quantity of the item."));
+    }
 
     public Task ConsumeAsync(ConsumeItemDto dto, int? userId, string username) => _stock.RunAsync(async () =>
     {
@@ -390,6 +437,7 @@ public class CheckoutService : ICheckoutService
 
     private static CheckoutRecordDto MapRecord(CheckoutRecord r, string itemName) => new(
         r.Id, r.InventoryItemId, itemName, r.CheckedOutBy,
-        r.Quantity, r.CheckedOutAt, r.CheckedInAt, r.IsLost, r.Notes, r.ClientId, r.JobNumber
+        r.Quantity, r.CheckedOutAt, r.CheckedInAt, r.IsLost, r.Notes, r.ClientId, r.JobNumber,
+        r.WrittenOffAt, r.WrittenOffBy
     );
 }

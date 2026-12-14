@@ -318,6 +318,13 @@ public class IndexModel : PageModel
         return await StockChangeAsync(() => _checkoutService.MarkFoundAsync(new MarkFoundDto(recordId, notes), uid, uname));
     }
 
+    public async Task<IActionResult> OnPostWriteOffItemAsync(int recordId, string? notes)
+    {
+        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
+        var (uid, uname) = GetUser();
+        return await StockChangeAsync(() => _checkoutService.WriteOffAsync(new WriteOffDto(recordId, notes), uid, uname));
+    }
+
     public async Task<IActionResult> OnPostConsumeItemAsync(int itemId, int quantity, string? notes, string? jobNumber = null)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };

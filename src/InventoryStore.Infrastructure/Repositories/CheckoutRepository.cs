@@ -60,6 +60,12 @@ public class CheckoutRepository : ICheckoutRepository
             .OrderByDescending(r => r.CheckedInAt)
             .ToListAsync();
 
+    public async Task<IEnumerable<CheckoutRecord>> GetWrittenOffAsync(DateTime fromUtc, DateTime toUtc) =>
+        await _context.CheckoutRecords
+            .Where(r => r.WrittenOffAt >= fromUtc && r.WrittenOffAt <= toUtc)
+            .OrderByDescending(r => r.WrittenOffAt)
+            .ToListAsync();
+
     public async Task<IEnumerable<CheckoutRecord>> GetByClientIdAsync(int clientId) =>
         await _context.CheckoutRecords
             .Where(r => r.ClientId == clientId)

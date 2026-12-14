@@ -7,6 +7,7 @@ public interface IReportService
     Task<StockReportDto>        GetStockReportAsync();
     Task<CheckedOutReportDto>   GetCheckedOutReportAsync();
     Task<LostItemsReportDto>    GetLostItemsReportAsync();
+    Task<LostItemsReportDto>    GetWrittenOffReportAsync(DateTime? fromDay = null, DateTime? toDay = null);
     Task<TakeInventoryReportDto> GetTakeInventoryReportAsync();
     Task<IncompleteKitsReportDto> GetIncompleteKitsReportAsync();
     Task<MaintenanceReportDto>  GetMaintenanceDueReportAsync();
