@@ -186,7 +186,7 @@
                     <div class="card-body">
                         <p class="text-muted small mb-3">
                             @T("The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails).")
-                            @THtml("<strong>Set this if the app is reachable over the internet</strong> (including via a tunnel); without it, those links are built from the incoming request's own address, which isn't safe to trust on an internet-facing server.")
+                            @THtml("<strong>Set this if the app is reachable over the internet</strong> (including via a tunnel) or through a proxy. Without it, these emails are only sent if the app was opened with the name or IP address of this computer.")
                         </p>
                         <form method="post" asp-page-handler="SavePublicBaseUrl">
                             <div class="mb-3">
