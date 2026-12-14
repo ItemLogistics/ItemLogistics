@@ -1,5 +1,6 @@
-# /etc/nginx/sites-available/inventar: takes requests from BunkerWeb only. $inventar_edge_ok comes from a map on the
-# X-Edge-Auth header in /etc/nginx/conf.d/inventar-edge.conf (0600), which holds the shared secret.
+# /etc/nginx/sites-available/inventar: takes requests from BunkerWeb only. The snippet (0600) holds the shared secret:
+#   if ($http_x_edge_auth != "<secret>") { return 403; }
+# It is not a map in conf.d because the hash settings of maps are shared by all sites on the host.
 
 server {
     listen 100.64.0.43:8100;
@@ -8,9 +9,7 @@ server {
     client_max_body_size 25m;
     server_tokens off;
 
-    if ($inventar_edge_ok = 0) {
-        return 403;
-    }
+    include /etc/nginx/snippets/inventar-edge.conf;
 
     location / {
         proxy_pass http://127.0.0.1:5050;
