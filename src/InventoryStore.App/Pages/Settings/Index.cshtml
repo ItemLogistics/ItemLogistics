@@ -218,10 +218,10 @@
                 <thead class="table-light">
                     <tr>
                         <th>@T("Username")</th>
-                        <th>@T("Email")</th>
+                        <th class="d-none d-md-table-cell">@T("Email")</th>
                         <th>@T("Role")</th>
-                        <th>@T("Status")</th>
-                        <th>@T("Last Login")</th>
+                        <th class="d-none d-sm-table-cell">@T("Status")</th>
+                        <th class="d-none d-md-table-cell">@T("Last Login")</th>
                         <th class="text-end">@T("Actions")</th>
                     </tr>
                 </thead>
@@ -242,13 +242,13 @@
                                     <div class="text-muted small">@user.DisplayUsername</div>
                                 }
                             </td>
-                            <td class="small">@(user.DisplayEmail ?? "—")</td>
+                            <td class="small d-none d-md-table-cell">@(user.DisplayEmail ?? "—")</td>
                             <td>
                                 <span class="badge @(user.Role == UserRole.Admin ? "bg-danger" : user.Role == UserRole.Manager ? "bg-warning text-dark" : user.Role == UserRole.Staff ? "bg-info text-dark" : "bg-secondary")">
                                     @T(user.Role.ToString())
                                 </span>
                             </td>
-                            <td>
+                            <td class="d-none d-sm-table-cell">
                                 @if (user.IsActive)
                                 {
                                     <span class="badge bg-success">@T("Active")</span>
@@ -258,10 +258,10 @@
                                     <span class="badge bg-secondary">@T("Suspended")</span>
                                 }
                             </td>
-                            <td class="small text-muted">
+                            <td class="small text-muted d-none d-md-table-cell">
                                 <utc-time value="@user.LastLoginAt" fmt="datetime" empty="@T("Never")" />
                             </td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 @if (user.IsSystemLocked)
                                 {
                                     <span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>@T("Protected")</span>
@@ -281,8 +281,8 @@
                                 </button>
                                 @if (user.Id != Model.CurrentUserId)
                                 {
-                                    <form method="post" asp-page-handler="ToggleSuspend" class="d-inline me-1"
-                                          onsubmit="return confirm(@(user.IsActive ? "true" : "false") ? t('Suspend {0}? They will be unable to log in.', '@user.Username') : t('Reactivate {0}?', '@user.Username'))">
+                                    <form method="post" asp-page-handler="ToggleSuspend" class="d-inline me-1" data-name="@user.Username"
+                                          onsubmit="return confirm(@(user.IsActive ? "true" : "false") ? t('Suspend {0}? They will be unable to log in.', this.dataset.name) : t('Reactivate {0}?', this.dataset.name))">
                                         <input type="hidden" name="userId" value="@user.Id" />
                                         <input type="hidden" name="suspend" value="@user.IsActive.ToString().ToLower()" />
                                         <button type="submit" class="btn btn-sm @(user.IsActive ? "btn-outline-warning" : "btn-outline-success")"
@@ -290,8 +290,8 @@
                                             <i class="bi @(user.IsActive ? "bi-pause-circle" : "bi-play-circle")"></i>
                                         </button>
                                     </form>
-                                    <form method="post" asp-page-handler="DeleteUser" class="d-inline"
-                                          onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', '@user.Username'))">
+                                    <form method="post" asp-page-handler="DeleteUser" class="d-inline" data-name="@user.Username"
+                                          onsubmit="return confirm(t('Permanently delete {0}? This cannot be undone.', this.dataset.name))">
                                         <input type="hidden" name="userId" value="@user.Id" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="@T("Delete")">
                                             <i class="bi bi-trash"></i>
@@ -876,17 +876,18 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                 <td class="text-muted small">@(cat.Color ?? "—")</td>
                                 <td class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
-                                            onclick="openManageCategoryModal(@cat.Id, '@cat.Name.Replace("'","\\'")')"
+                                            data-name="@cat.Name" onclick="openManageCategoryModal(@cat.Id, this.dataset.name)"
                                             title="@T("Manage items")">
                                         <i class="bi bi-list-ul"></i>
                                     </button>
                                     <button class="btn btn-sm btn-outline-secondary me-1"
-                                            onclick="openEditCategoryModal(@cat.Id, '@cat.Name.Replace("'","\\'")', '@(cat.Color ?? "")', @(cat.LocationRequired ? "true" : "false"))"
+                                            data-name="@cat.Name" data-color="@(cat.Color ?? "")"
+                                            onclick="openEditCategoryModal(@cat.Id, this.dataset.name, this.dataset.color, @(cat.LocationRequired ? "true" : "false"))"
                                             title="@T("Edit")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <form method="post" asp-page-handler="DeleteCategory" class="d-inline"
-                                          onsubmit="return confirm(t('Delete category \'{0}\'? Items in this category will become uncategorized.', '@cat.Name'))">
+                                    <form method="post" asp-page-handler="DeleteCategory" class="d-inline" data-name="@cat.Name"
+                                          onsubmit="return confirm(t('Delete category \'{0}\'? Items in this category will become uncategorized.', this.dataset.name))">
                                         <input type="hidden" name="categoryId" value="@cat.Id" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="@T("Delete")">
                                             <i class="bi bi-trash"></i>
@@ -1064,17 +1065,17 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                 </td>
                                 <td class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
-                                            onclick="openManageTagModal(@tag.Id, '@tag.Name.Replace("'","\\'")')"
+                                            data-name="@tag.Name" onclick="openManageTagModal(@tag.Id, this.dataset.name)"
                                             title="@T("Manage items")">
                                         <i class="bi bi-list-ul"></i>
                                     </button>
                                     <button class="btn btn-sm btn-outline-secondary me-1"
-                                            onclick="openEditTagModal(@tag.Id, '@tag.Name.Replace("'","\\'")')"
+                                            data-name="@tag.Name" onclick="openEditTagModal(@tag.Id, this.dataset.name)"
                                             title="@T("Rename")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <form method="post" asp-page-handler="DeleteTag" class="d-inline"
-                                          onsubmit="return confirm(t('Delete tag \'{0}\'? It will be removed from all items.', '@tag.Name'))">
+                                    <form method="post" asp-page-handler="DeleteTag" class="d-inline" data-name="@tag.Name"
+                                          onsubmit="return confirm(t('Delete tag \'{0}\'? It will be removed from all items.', this.dataset.name))">
                                         <input type="hidden" name="tagId" value="@tag.Id" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="@T("Delete")">
                                             <i class="bi bi-trash"></i>
@@ -1217,17 +1218,17 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                 <td class="text-end text-muted">@loc.Count</td>
                                 <td class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
-                                            onclick="openManageLocationModal('@loc.Name.Replace("'","\\'")')"
+                                            data-name="@loc.Name" onclick="openManageLocationModal(this.dataset.name)"
                                             title="@T("Manage items")">
                                         <i class="bi bi-list-ul"></i>
                                     </button>
                                     <button class="btn btn-sm btn-outline-secondary me-1"
-                                            onclick="openRenameLocationModal('@loc.Name.Replace("'","\\'")')"
+                                            data-name="@loc.Name" onclick="openRenameLocationModal(this.dataset.name)"
                                             title="@T("Rename")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <form method="post" asp-page-handler="ClearLocation" class="d-inline"
-                                          onsubmit="return confirm(tn(@loc.Count, 'Remove location \'{1}\' from {0} item? It will have no location set.', 'Remove location \'{1}\' from all {0} items? They will have no location set.', '@loc.Name'))">
+                                    <form method="post" asp-page-handler="ClearLocation" class="d-inline" data-name="@loc.Name"
+                                          onsubmit="return confirm(tn(@loc.Count, 'Remove location \'{1}\' from {0} item? It will have no location set.', 'Remove location \'{1}\' from all {0} items? They will have no location set.', this.dataset.name))">
                                         <input type="hidden" name="location" value="@loc.Name" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="@T("Clear from all items")">
                                             <i class="bi bi-x-lg"></i>
@@ -1441,9 +1442,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
         }
     }
 
-    function esc(str) {
-        return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
+    function esc(s) { return escHtml(s); }    // site.js is loaded after this script
     </script>
 }
 
@@ -1865,7 +1864,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
     var _vendorEditModal = null;
     var _vendorDeleteModal = null;
 
-    function vEsc(s) { return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function vEsc(s) { return escHtml(s); }    // site.js is loaded after this script
     function getVendorEditModal()   { return _vendorEditModal   || (_vendorEditModal   = new bootstrap.Modal(document.getElementById('vendorEditModal'))); }
     function getVendorDeleteModal() { return _vendorDeleteModal || (_vendorDeleteModal = new bootstrap.Modal(document.getElementById('vendorDeleteModal'))); }
 
@@ -1885,7 +1884,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                         '<td class="text-muted small d-none d-lg-table-cell">' + (v.email ? vEsc(v.email) : '—') + '</td>' +
                         '<td class="text-end">' +
                             '<button class="btn btn-sm btn-outline-secondary me-1" onclick="openVendorEdit(' + v.id + ')" title="' + vEsc(t('Edit')) + '"><i class="bi bi-pencil"></i></button>' +
-                            '<button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteVendor(' + v.id + ',\'' + vEsc(v.name).replace(/'/g,"&#39;") + '\')" title="' + vEsc(t('Delete')) + '"><i class="bi bi-trash"></i></button>' +
+                            '<button class="btn btn-sm btn-outline-danger" data-name="' + vEsc(v.name) + '" onclick="confirmDeleteVendor(' + v.id + ', this.dataset.name)" title="' + vEsc(t('Delete')) + '"><i class="bi bi-trash"></i></button>' +
                         '</td></tr>';
                 }).join('');
             })
@@ -1943,7 +1942,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                 if (r.status === 403) throw t('You do not have permission to do that.');
                 if (!r.ok) throw t('Server error {0}', r.status);
                 getVendorEditModal().hide();
-                showFlashToast(_vendorEditId ? t('Vendor saved.') : t('Vendor added.'));
+                showToast(_vendorEditId ? t('Vendor saved.') : t('Vendor added.'));
                 loadVendors();
             })
             .catch(function (msg) {
@@ -1963,9 +1962,14 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
 
     window.deleteVendor = function () {
         if (!_vendorDeleteId) return;
-        fetch('/api/vendors/' + _vendorDeleteId, { method: 'DELETE', credentials: 'include' })
-            .then(function () { getVendorDeleteModal().hide(); showFlashToast(t('Vendor deleted.'), 'secondary'); loadVendors(); })
-            .catch(function () {});
+        apiFetch('/api/vendors/' + _vendorDeleteId, { method: 'DELETE' })
+            .then(function (r) {
+                if (!r.ok) throw t('Delete failed.');
+                getVendorDeleteModal().hide();
+                showToast(t('Vendor deleted.'), 'secondary');
+                loadVendors();
+            })
+            .catch(function (msg) { showToast(msg, 'danger'); });
     };
 
     document.addEventListener('DOMContentLoaded', loadVendors);
@@ -2931,11 +2935,11 @@ function clearToken() {
                   + '<span class="text-white-50 small">' + t('random URL') + '</span></button>';
             if (serveoSub) {
                 html += '<button class="btn btn-sm btn-success" onclick="startTunnel(\'serveo\')">'
-                      + '<i class="bi bi-shield-lock me-1"></i> ' + serveoSub + '.serveousercontent.com</button>';
+                      + '<i class="bi bi-shield-lock me-1"></i> ' + escHtml(serveoSub) + '.serveousercontent.com</button>';
             }
             if (ltSub) {
                 html += '<button class="btn btn-sm btn-outline-success" onclick="startTunnel(\'localtunnel\')">'
-                      + '<i class="bi bi-link-45deg me-1"></i> ' + ltSub + '.loca.lt</button>';
+                      + '<i class="bi bi-link-45deg me-1"></i> ' + escHtml(ltSub) + '.loca.lt</button>';
             }
             html += '</div>';
         } else if (state === 'Running') {
@@ -3106,10 +3110,6 @@ async function mgrCatPost(itemId, newCategoryId) {
         document.getElementById('mgr-cat-error').textContent = t('Network error.');
         document.getElementById('mgr-cat-error').classList.remove('d-none');
     }
-}
-
-function escHtml(str) {
-    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
 function openEditCategoryModal(id, name, color, locationRequired) {
@@ -3289,7 +3289,7 @@ function checkForUpdates() {
             btn.disabled = false;
             btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> ' + t('Check for Updates');
             if (d.hasUpdate) {
-                result.innerHTML = '<a href="' + d.releaseUrl + '" target="_blank" class="badge bg-info text-decoration-none">' + t('v{0} available', d.latestVersion) + '</a>';
+                result.innerHTML = '<a href="' + escHtml(d.releaseUrl) + '" target="_blank" class="badge bg-info text-decoration-none">' + t('v{0} available', escHtml(d.latestVersion)) + '</a>';
             } else {
                 result.textContent = t('v{0} is up to date.', d.currentVersion);
                 result.className = 'ms-2 small text-muted';

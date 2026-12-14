@@ -214,7 +214,10 @@
 
     <script>
         window.termCanRestock = @(Model.CanRestock ? "true" : "false");
-        window.modules = { jobs: @((await Modules.IsEnabledAsync("jobs")) ? "true" : "false") };
+        window.modules = {
+            jobs: @((await Modules.IsEnabledAsync("jobs")) ? "true" : "false"),
+            maintenance: @((await Modules.IsEnabledAsync("maintenance")) ? "true" : "false")
+        };
     </script>
     <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/barcode-scanner.js" asp-append-version="true"></script>

@@ -1,5 +1,6 @@
 @page
 @model InventoryStore.App.Pages.Inventory.IndexModel
+@inject InventoryStore.App.Services.AppTimeZone Clock
 @{
     ViewData["Title"] = T("Inventory");
     ViewData["ActivePage"] = "Inventory";
@@ -41,12 +42,12 @@
 <div class="card mb-3">
     <div class="card-body py-2">
         <form method="get" class="d-flex gap-2 flex-wrap">
-            <input type="search" id="inv-q" name="q" value="@Model.Query" class="form-control"
+            <input type="search" id="inv-q" name="q" autocomplete="off" value="@Model.Query" class="form-control"
                    style="max-width: 300px" placeholder="@T("Search by name, SKU, location, category...")"
                    oninput="filterInventoryRows(this.value)" />
             @if (Model.Categories.Any())
             {
-                <select name="category" class="form-select" style="max-width: 180px"
+                <select name="category" class="form-select" style="max-width: 180px" autocomplete="off"
                         onchange="this.form.submit()">
                     <option value="">@T("All Categories")</option>
                     @foreach (var cat in Model.Categories)
@@ -140,9 +141,9 @@ else
                             <td class="text-end d-none d-lg-table-cell">@item.Quantity</td>
                             <td class="text-end">@item.AvailableQuantity</td>
                             <td class="text-end text-muted d-none d-lg-table-cell">@item.MinimumQuantity</td>
-                            <td class="text-muted small text-nowrap d-none d-md-table-cell">
+                            <td class="text-muted small text-nowrap d-none d-md-table-cell" data-sort="@(item.ExpiryDate?.ToString("yyyyMMdd") ?? "")">
                                 @{
-                                    var today = DateOnly.FromDateTime(DateTime.Today);
+                                    var today = Clock.Today();
                                     if (item.ExpiryDate.HasValue)
                                     {
                                         var daysLeft = item.ExpiryDate.Value.DayNumber - today.DayNumber;
@@ -545,11 +546,7 @@ initSkuScanner('add-sku', 'add-sku-scan-btn', 'add-sku-scan-cancel', 'add-sku-sc
             var tbody = table.querySelector('tbody');
             var rows = Array.from(tbody.querySelectorAll('tr'));
             rows.sort(function (a, b) {
-                var aVal = (a.cells[i] ? a.cells[i].textContent.trim() : '');
-                var bVal = (b.cells[i] ? b.cells[i].textContent.trim() : '');
-                var aNum = parseFloat(aVal), bNum = parseFloat(bVal);
-                if (!isNaN(aNum) && !isNaN(bNum)) return sortState.asc ? aNum - bNum : bNum - aNum;
-                return sortState.asc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+                return compareSortKeys(sortKey(a.cells[i]), sortKey(b.cells[i]), sortState.asc);
             });
             rows.forEach(function (row) { tbody.appendChild(row); });
             if (typeof pgRedraw === 'function') pgRedraw('inv-pg');
@@ -788,7 +785,7 @@ async function saveAddItem() {
             allowPartial: document.getElementById('add-kit-allow-partial').checked,
             __RequestVerificationToken: token
         };
-        const res = await fetch('/Inventory?handler=CreateItem', {
+        const res = await apiFetch('/Inventory?handler=CreateItem', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams(params).toString()
@@ -810,10 +807,9 @@ async function saveAddItem() {
             alertEl.classList.remove('d-none');
             alertEl.scrollIntoView({ block: 'nearest' });
         }
-    } catch {
+    } catch (msg) {
         alertEl.className = 'alert alert-danger mb-3';
-        alertEl.textContent = t('Network error. Please try again.');
-        alertEl.classList.remove('d-none');
+        fillAlert(alertEl, typeof msg === 'string' ? msg : t('Failed to save item.'));
     } finally { btn.disabled = false; }
 }
 
@@ -901,14 +897,14 @@ async function mdRefresh(btn) {
         if (data.success && data.item) {
             var tr = document.getElementById('md-row-' + id);
             if (tr) tr.outerHTML = mdRowHtml(data.item);
-            showFlashToast(t('Metadata refreshed.'));
+            showToast(t('Metadata refreshed.'));
         } else {
-            showFlashToast(data.error || t('No data returned from the source.'));
+            showToast(data.error || t('No data returned from the source.'), 'danger');
             btn.disabled = false;
             icon.classList.remove('spin');
         }
     } catch {
-        showFlashToast(t('Refresh failed.'));
+        showToast(t('Refresh failed.'), 'danger');
         btn.disabled = false;
         icon.classList.remove('spin');
     }
@@ -945,18 +941,18 @@ async function mdDoDelete(btn) {
             var tr = document.getElementById('md-row-' + id);
             if (tr) tr.remove();
             var msg = data.unlinked > 0 ? tn(data.unlinked, 'Deleted. Unlinked from {0} item.', 'Deleted. Unlinked from {0} items.') : t('Deleted.');
-            showFlashToast(msg);
+            showToast(msg);
             if (!document.querySelectorAll('#md-explorer-tbody tr').length) {
                 document.getElementById('md-explorer-table-wrap').classList.add('d-none');
                 document.getElementById('md-explorer-empty').classList.remove('d-none');
             }
         } else {
-            showFlashToast(data.error || t('Delete failed.'));
+            showToast(data.error || t('Delete failed.'), 'danger');
             btn.disabled = false;
             mdDeleteReset(btn);
         }
     } catch {
-        showFlashToast(t('Delete failed.'));
+        showToast(t('Delete failed.'), 'danger');
         btn.disabled = false;
         mdDeleteReset(btn);
     }

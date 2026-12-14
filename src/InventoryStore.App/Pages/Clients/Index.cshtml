@@ -116,7 +116,7 @@ else
                             <td class="text-end align-middle" onclick="event.stopPropagation()">
                                 @if (Model.CanManage)
                                 {
-                                    <button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteClient(@c.Id, '@Html.Raw(c.DisplayName.Replace("'","\\\'"))')" title="@T("Delete")"><i class="bi bi-trash"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger" data-name="@c.DisplayName" onclick="confirmDeleteClient(@c.Id, this.dataset.name)" title="@T("Delete")"><i class="bi bi-trash"></i></button>
                                 }
                             </td>
                         </tr>
@@ -378,7 +378,7 @@ window.saveClient = function() {
     btn.disabled = true;
     var url    = _editClientId ? '/api/clients/' + _editClientId : '/api/clients';
     var method = _editClientId ? 'PUT' : 'POST';
-    fetch(url, { method: method, headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'}, credentials:'include', body: JSON.stringify(body) })
+    apiFetch(url, { method: method, headers: {'Content-Type':'application/json', 'X-Requested-With':'XMLHttpRequest'}, body: JSON.stringify(body) })
         .then(function(r) {
             if (r.status === 403) throw t('You do not have permission to perform this action.');
             if (r.status === 404) throw t('Client not found.');
@@ -391,8 +391,7 @@ window.saveClient = function() {
         .catch(function(msg) {
             var al = document.getElementById('edit-alert');
             al.className = 'alert alert-danger py-2 px-3 mb-3';
-            al.textContent = (typeof msg === 'string' ? msg : (msg && msg.message) || t('Failed to save.'));
-            al.classList.remove('d-none');
+            fillAlert(al, typeof msg === 'string' ? msg : (msg && msg.message) || t('Failed to save.'));
         })
         .finally(function() { btn.disabled = false; });
 };
@@ -405,9 +404,14 @@ window.confirmDeleteClient = function(id, name) {
 
 window.deleteClient = function() {
     if (!_deleteClientId) return;
-    fetch('/api/clients/' + _deleteClientId, { method: 'DELETE', credentials: 'include' })
-        .then(function() { getDeleteModal().hide(); showFlashToast(t('Client deleted.'), 'secondary'); location.reload(); })
-        .catch(function() {});
+    apiFetch('/api/clients/' + _deleteClientId, { method: 'DELETE' })
+        .then(function(r) {
+            if (!r.ok) throw t('Delete failed.');
+            getDeleteModal().hide();
+            showFlashToast(t('Client deleted.'), 'secondary');
+            location.reload();
+        })
+        .catch(function(msg) { showToast(msg, 'danger'); });
 };
 
 @if (Model.Open.HasValue)

@@ -47,14 +47,11 @@ public class AppTimeZone : IAppTimeZone
         _loaded = true;
     }
 
+    /// <summary>The configured zone (server-local when unset).</summary>
+    public TimeZoneInfo Zone => TimeZones.TryGetInfo(Id, out var zone) ? zone : TimeZoneInfo.Local;
+
     /// <summary>Current wall-clock time in the configured zone (server-local when unset).</summary>
-    public DateTime Now()
-    {
-        var id = Id;
-        return !string.IsNullOrEmpty(id) && TimeZones.TryGetInfo(id, out var tz)
-            ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz)
-            : DateTime.Now;
-    }
+    public DateTime Now() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone);
 
     /// <summary>Today's calendar date in the configured zone (server-local when unset).</summary>
     public DateOnly Today() => DateOnly.FromDateTime(Now());

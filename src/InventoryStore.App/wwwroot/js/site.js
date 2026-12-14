@@ -35,7 +35,117 @@ window.hydrateDates = function (root) {
 // ── Shared utilities ─────────────────────────────────────────────────────────
 
 window.escHtml = function(s) {
-    return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+};
+
+// ── Requests to our own server ───────────────────────────────────────────────
+// Like fetch, but fails with a message for the user. Without it, an expired sign-in looks like an empty or
+// successful answer: page handlers lead to the login page, /api answers 401.
+window.apiFetch = function (url, options) {
+    return fetch(url, Object.assign({ credentials: 'include' }, options)).then(function (r) {
+        if (r.status === 401 || (r.redirected && new URL(r.url).pathname === '/Auth/Login'))
+            throw t('You have been signed out. Nothing was saved.');
+        return r;
+    }, function () { throw t('Network error.'); });
+};
+
+function throwIfFailed(r) {
+    if (r.ok) return r;
+    if (r.status === 403) throw t('You do not have permission to do that.');
+    return r.text().then(function (text) {
+        text = (text || '').trim();
+        // An error page is not a message for the user
+        throw text && text.charAt(0) !== '<' ? text : t('Something went wrong ({0}).', r.status);
+    });
+}
+
+window.apiGet = function (url) {
+    // "Nothing found" is an empty answer
+    return apiFetch(url).then(throwIfFailed).then(function (r) { return r.text(); }).then(function (text) {
+        return text ? JSON.parse(text) : null;
+    });
+};
+
+window.apiSend = function (url, body) {
+    return apiFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(throwIfFailed);
+};
+
+// Puts a message into an alert. A signed-out user also gets the way back in.
+window.fillAlert = function (el, msg) {
+    el.textContent = msg;
+    if (msg !== t('You have been signed out. Nothing was saved.')) return;
+    var link = document.createElement('a');
+    link.href = '/Auth/Login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search);
+    link.className = 'alert-link ms-1';
+    link.textContent = t('Sign In');
+    el.appendChild(link);
+};
+
+// ── Finding and scanning items ───────────────────────────────────────────────
+// One exact hit is returned as the item with its status, everything else as a list to choose from.
+window.itemStatus = function (id) { return apiGet('/api/inventory/status/' + id); };
+
+window.findItemsByName = function (text) {
+    return apiGet('/api/inventory/search?q=' + encodeURIComponent(text)).then(function (found) {
+        return found.length === 1 ? itemStatus(found[0].id) : found;
+    });
+};
+
+window.findItems = function (code) {
+    return apiGet('/api/inventory/status?sku=' + encodeURIComponent(code)).then(function (item) {
+        return item && item.id ? item : findItemsByName(code);
+    });
+};
+
+// A barcode scanner types like a keyboard. While no field has the cursor, its keys go into this one and replace the
+// code before. The field is not focused in advance, because that opens the on-screen keyboard on phones and tablets.
+window.sendScansTo = function (input, isActive) {
+    var lastKey = -Infinity;
+    document.addEventListener('keydown', function (e) {
+        if (!e.key || e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.altKey || e.metaKey) return;
+        var sameScan = e.timeStamp - lastKey < 200;
+        lastKey = e.timeStamp;
+        if (!isActive() || e.target.closest('input:not([type=radio]):not([type=checkbox]), select, textarea')) return;
+        input.focus();
+        // A window that is just opening can take the cursor away in the middle of a scan
+        if (sameScan) input.setSelectionRange(input.value.length, input.value.length);
+        else input.select();
+    });
+};
+
+// Maintenance module: the warning for an item that is due, overdue or away. Returns {text, cls} or null.
+window.maintenanceWarning = function (item) {
+    if (!item || !(window.modules && window.modules.maintenance)) return null;
+    if (item.maintenanceOut) {
+        return { text: t('This item is currently out for maintenance.'), cls: 'alert-info' };
+    }
+    if (!item.nextMaintenanceDue) return null;
+    var d = new Date(item.nextMaintenanceDue + 'T00:00:00');
+    if (isNaN(d)) return null;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var days = Math.round((d - today) / 86400000);
+    var pretty = d.toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
+    if (days < 0) return { text: t('Maintenance overdue - service was due {0}.', pretty), cls: 'alert-danger' };
+    if (days <= 14) return { text: t('Maintenance due soon - service is due {0}.', pretty), cls: 'alert-warning' };
+    return null;
+};
+
+// ── Sorting tables ───────────────────────────────────────────────────────────
+// What a cell is sorted by: its data-sort if the shown text does not sort well (dates), otherwise its text.
+window.sortKey = function (cell) {
+    if (!cell) return '';
+    return cell.dataset.sort === undefined ? cell.textContent.trim() : cell.dataset.sort;
+};
+
+// As text, with the numbers in it by value: 9 before 10. Empty values come last in both directions.
+window.compareSortKeys = function (a, b, ascending) {
+    if (a === '' || b === '') return a === b ? 0 : a === '' ? 1 : -1;
+    var order = a.localeCompare(b, APP_LOCALE, { numeric: true });
+    return ascending ? order : -order;
 };
 
 // Maps a GHS pictogram name (e.g. "Flammable") to its bundled symbol path. Keep in sync with

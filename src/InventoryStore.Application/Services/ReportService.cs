@@ -283,8 +283,8 @@ public class ReportService : IReportService
         if (fromDay.HasValue || toDay.HasValue)
         {
             // The last day counts in full
-            var start = fromDay?.Date.ToUniversalTime() ?? DateTime.MinValue;
-            var end   = toDay?.Date.AddTicks(TimeSpan.TicksPerDay - 1).ToUniversalTime() ?? DateTime.UtcNow;
+            var start = fromDay is { } from ? StartOfDayUtc(from) : DateTime.MinValue;
+            var end   = toDay is { } to && to.Date < DateTime.MaxValue.Date ? StartOfDayUtc(to.AddDays(1)).AddTicks(-1) : DateTime.MaxValue;
             logs = await _activityRepo.GetByDateRangeAsync(start, end);
         }
         else
@@ -293,6 +293,17 @@ public class ReportService : IReportService
         }
         var lockedAdminId = await GetLockedAdminIdAsync();
         return logs.Where(l => lockedAdminId is null || l.UserId != lockedAdminId).Select(MapLog);
+    }
+
+    private DateTime StartOfDayUtc(DateTime day)
+    {
+        var zone  = _clock.Zone;
+        var start = DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified);
+        // Some countries change the clocks at midnight, the day then starts later
+        while (zone.IsInvalidTime(start)) start = start.AddMinutes(15);
+        // Or have midnight twice, the day starts with the first one
+        if (zone.IsAmbiguousTime(start)) return DateTime.SpecifyKind(start - zone.GetAmbiguousTimeOffsets(start).Max(), DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeToUtc(start, zone);
     }
 
     private static ActivityLogDto MapLog(ActivityLog l) => new(

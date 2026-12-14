@@ -408,10 +408,6 @@ document.addEventListener('DOMContentLoaded', function () {
     if (document.getElementById('act-list'))   pgInit('act-pg',  'act-list',   5);
 });
 
-function escHtml(s) {
-    return s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 if (new URLSearchParams(location.search).get('scan') === '1') {
     window.addEventListener('load', function () { openScannerModal(null); });
 }

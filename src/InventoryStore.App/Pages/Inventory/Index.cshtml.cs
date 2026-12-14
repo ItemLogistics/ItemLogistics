@@ -145,7 +145,18 @@ public class IndexModel : PageModel
     {
         if (!CanWrite()) return Forbid();
         var (uid, uname) = GetUser();
-        await _inventoryService.DeleteItemAsync(id, uid, uname);
+        try
+        {
+            await _inventoryService.DeleteItemAsync(id, uid, uname);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return RedirectToPage(new { importResult = "error:" + ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return RedirectToPage(new { importResult = "error:" + T("Item not found.") });
+        }
         return RedirectToPage();
     }
 
@@ -294,63 +305,43 @@ public class IndexModel : PageModel
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        try
-        {
-            var record = await _checkoutService.CheckOutAsync(
-                new CheckOutItemDto(itemId, checkedOutBy, quantity, notes, clientId, jobNumber), uid, uname);
-            return new JsonResult(new { success = true, record }, AppJsonOptions.Web);
-        }
-        catch (Exception)
-        {
-            return new JsonResult(new { success = false, error = T("Check out failed.") });
-        }
+        return await StockChangeAsync(() => _checkoutService.CheckOutAsync(
+            new CheckOutItemDto(itemId, checkedOutBy, quantity, notes, clientId, jobNumber), uid, uname));
     }
 
     public async Task<IActionResult> OnPostCheckInItemAsync(int recordId, string? notes)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        await _checkoutService.CheckInAsync(new CheckInItemDto(recordId, notes), uid, uname);
-        return new JsonResult(new { success = true });
+        return await StockChangeAsync(() => _checkoutService.CheckInAsync(new CheckInItemDto(recordId, notes), uid, uname));
     }
 
     public async Task<IActionResult> OnPostMarkLostItemAsync(int recordId, string? notes)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        await _checkoutService.MarkLostAsync(new MarkLostDto(recordId, notes), uid, uname);
-        return new JsonResult(new { success = true });
+        return await StockChangeAsync(() => _checkoutService.MarkLostAsync(new MarkLostDto(recordId, notes), uid, uname));
     }
 
     public async Task<IActionResult> OnPostMarkFoundItemAsync(int recordId, string? notes)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        await _checkoutService.MarkFoundAsync(new MarkFoundDto(recordId, notes), uid, uname);
-        return new JsonResult(new { success = true });
+        return await StockChangeAsync(() => _checkoutService.MarkFoundAsync(new MarkFoundDto(recordId, notes), uid, uname));
     }
 
     public async Task<IActionResult> OnPostConsumeItemAsync(int itemId, int quantity, string? notes, string? jobNumber = null)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        try
-        {
-            await _checkoutService.ConsumeAsync(new ConsumeItemDto(itemId, quantity, notes, jobNumber), uid, uname);
-            return new JsonResult(new { success = true });
-        }
-        catch (Exception)
-        {
-            return new JsonResult(new { success = false, error = T("Consume failed.") });
-        }
+        return await StockChangeAsync(() => _checkoutService.ConsumeAsync(new ConsumeItemDto(itemId, quantity, notes, jobNumber), uid, uname));
     }
 
     public async Task<IActionResult> OnPostRestockItemAsync(int itemId, int quantity, string? notes)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
-        await _checkoutService.RestockAsync(new RestockItemDto(itemId, quantity, notes), uid, uname);
-        return new JsonResult(new { success = true });
+        return await StockChangeAsync(() => _checkoutService.RestockAsync(new RestockItemDto(itemId, quantity, notes), uid, uname));
     }
 
     public async Task<IActionResult> OnPostConvertItemTypeAsync(int id)
@@ -369,6 +360,20 @@ public class IndexModel : PageModel
         catch (Exception)
         {
             return new JsonResult(new { success = false, error = T("Conversion failed.") });
+        }
+    }
+
+    // These messages are written for the user and say why nothing was changed.
+    private static async Task<IActionResult> StockChangeAsync(Func<Task> change)
+    {
+        try
+        {
+            await change();
+            return new JsonResult(new { success = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            return new JsonResult(new { success = false, error = ex.Message });
         }
     }
 

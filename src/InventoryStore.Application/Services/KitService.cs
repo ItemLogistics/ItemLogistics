@@ -204,10 +204,10 @@ public class KitService : IKitService
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
-        if (kitCheckout.IsCheckedIn)
-            throw new InvalidOperationException(T("This kit is already checked in."));
         if (kitCheckout.IsLost)
             throw new InvalidOperationException(T("This kit was marked lost and cannot be checked in."));
+        if (kitCheckout.IsCheckedIn)
+            throw new InvalidOperationException(T("This kit is already checked in."));
 
         foreach (var record in kitCheckout.ComponentCheckouts)
         {
@@ -337,10 +337,10 @@ public class KitService : IKitService
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
-        if (kitCheckout.IsCheckedIn)
-            throw new InvalidOperationException(T("Cannot mark a returned kit as lost."));
         if (kitCheckout.IsLost)
             throw new InvalidOperationException(T("This kit is already marked lost."));
+        if (kitCheckout.IsCheckedIn)
+            throw new InvalidOperationException(T("Cannot mark a returned kit as lost."));
 
         foreach (var record in kitCheckout.ComponentCheckouts)
         {
