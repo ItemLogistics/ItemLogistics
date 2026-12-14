@@ -4,5 +4,5 @@ namespace InventoryStore.Application.Interfaces.Services;
 
 public interface IJobReportService
 {
-    Task<IReadOnlyList<JobSummaryDto>> GetAsync();
+    Task<IReadOnlyList<JobSummaryDto>> GetAsync(JobReportFilter? filter = null);
 }

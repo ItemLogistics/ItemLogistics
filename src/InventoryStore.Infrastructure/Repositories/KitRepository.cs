@@ -99,6 +99,9 @@ public class KitRepository : IKitRepository
         await _context.SaveChangesAsync();
     }
 
+    public async Task<IEnumerable<KitCheckout>> GetWithJobNumberAsync() =>
+        await _context.KitCheckouts.AsNoTracking().Where(k => k.JobNumber != null).ToListAsync();
+
     public async Task<IEnumerable<KitCheckout>> GetPendingReconciliationsAsync() =>
         await _context.KitCheckouts
             .Include(k => k.ConsumableAllocations)

@@ -9,7 +9,7 @@ public class JobReportCsvTests
 
     private static JobSummaryDto Job(string jobNumber, string who) => new(jobNumber, Monday,
         [new JobConsumableDto("Screws, wood", 11)],
-        [new JobReusableDto("Drill", [new JobCheckoutDto(who, 1, Monday, Monday.AddMinutes(90), TimeSpan.FromMinutes(90), "Returned")])]);
+        [new JobReusableDto("Drill", [new JobCheckoutDto(who, 1, Monday, Monday.AddMinutes(90), TimeSpan.FromMinutes(90), "Returned", "Acme")])]);
 
     [Fact]
     public void ThereIsOneRowPerConsumableAndPerCheckout_WithDurationInMinutes()
@@ -17,8 +17,8 @@ public class JobReportCsvTests
         var lines = JobReportCsv.Write([Job("J-1", "Sam")]).TrimEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
 
         Assert.Equal(3, lines.Count);
-        Assert.Equal("J-1,\"Screws, wood\",Consumable,11,,,,,", lines[1]);
-        Assert.Equal("J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned", lines[2]);
+        Assert.Equal("J-1,\"Screws, wood\",Consumable,11,,,,,,", lines[1]);
+        Assert.Equal("J-1,Drill,Reusable,1,Sam,2026-03-02 09:00,2026-03-02 10:30,90,Returned,Acme", lines[2]);
     }
 
     [Fact]

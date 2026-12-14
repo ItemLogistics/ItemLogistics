@@ -18,7 +18,7 @@ public class FakeClientRepository : IClientRepository
         return Task.FromResult(client);
     }
 
-    public Task<IEnumerable<Client>> GetAllAsync() => throw new NotSupportedException();
+    public Task<IEnumerable<Client>> GetAllAsync() => Task.FromResult<IEnumerable<Client>>(Clients);
     public Task<Client?> GetByIdAsync(int id) => throw new NotSupportedException();
     public Task<IEnumerable<Client>> SearchAsync(string query) => throw new NotSupportedException();
     public Task UpdateAsync(Client client) => throw new NotSupportedException();

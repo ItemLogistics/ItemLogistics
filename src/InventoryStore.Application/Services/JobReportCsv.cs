@@ -9,21 +9,21 @@ public static class JobReportCsv
     public static string Write(IEnumerable<JobSummaryDto> jobs)
     {
         var csv = new StringBuilder();
-        csv.AppendLine("Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status");
+        csv.AppendLine("Job,Item,Type,Quantity,Who,CheckedOut (UTC),Ended (UTC),MinutesOut,Status,Client");
 
         foreach (var job in jobs)
         {
             foreach (var used in job.Consumables)
-                AppendRow(job.JobNumber, used.ItemName, "Consumable", Number(used.QuantityUsed), "", "", "", "", "");
+                AppendRow(job.JobNumber, used.ItemName, "Consumable", Number(used.QuantityUsed), "", "", "", "", "", "");
 
             foreach (var item in job.Reusables)
             foreach (var c in item.Checkouts)
                 AppendRow(job.JobNumber, item.ItemName, "Reusable", Number(c.Quantity), c.Who, Time(c.CheckedOutAt),
-                    Time(c.EndedAt), Number((long)c.Duration.TotalMinutes), c.Standing);
+                    Time(c.EndedAt), Number((long)c.Duration.TotalMinutes), c.Standing, c.Client);
         }
 
         return csv.ToString();
 
-        void AppendRow(params string[] cells) => csv.AppendLine(CsvRow.Of(cells));
+        void AppendRow(params string?[] cells) => csv.AppendLine(CsvRow.Of(cells));
     }
 }

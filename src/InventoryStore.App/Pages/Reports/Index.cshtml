@@ -22,7 +22,11 @@
     };
     var exportLink = Model.Tab switch
     {
-        "jobs" => "/Reports?handler=ExportJobsCsv",
+        "jobs" => "/Reports" + QueryString.Create(new Dictionary<string, string?>
+        {
+            ["handler"] = "ExportJobsCsv", ["client"] = Model.JobFilter.Client, ["job"] = Model.JobFilter.JobNumber,
+            ["item"] = Model.JobFilter.Item, ["show"] = Model.JobFilter.Show.ToString()
+        }),
         "lost" when Model.WrittenOff => $"/Reports?handler=ExportLostCsv&show=writtenoff&from={Model.WrittenOffFrom:yyyy-MM-dd}&to={Model.WrittenOffTo:yyyy-MM-dd}",
         "lost" => "/Reports?handler=ExportLostCsv",
         _      => "/Reports?handler=ExportCsv"
@@ -134,111 +138,11 @@
 {
     <p class="d-none d-print-block small mb-2">@activityRange</p>
 }
-<p class="d-none d-print-block small mb-2" id="print-filter" data-unit="@(Model.Tab switch { "jobs" => "jobs", "activity" => "entries", _ => "items" })"></p>
+<p class="d-none d-print-block small mb-2" id="print-filter" data-unit="@(Model.Tab == "activity" ? "entries" : "items")"></p>
 
 @if (Model.Tab == "jobs")
 {
-    @if (!Model.Jobs.Any())
-    {
-        <div class="text-center py-5 text-muted">
-            <i class="bi bi-hash display-4"></i>
-            <p class="mt-2">@T("Nothing has been checked out or used against a job number yet.")</p>
-        </div>
-    }
-    else
-    {
-        <input type="search" id="job-report-filter" class="form-control form-control-sm mb-3 no-print" style="max-width:280px"
-               placeholder="@T("Find a job number")" aria-label="@T("Job number")" autocomplete="off" />
-        <p class="text-muted small d-none" id="job-report-none">@T("No job number matches.")</p>
-        foreach (var job in Model.Jobs)
-        {
-            <div class="card mb-3 job-card" data-job="@job.JobNumber">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="fw-semibold">@T("Job {0}", job.JobNumber)</span>
-                    <span class="small text-muted">
-                        @if (job.LostUnits > 0)
-                        {
-                            <span class="badge bg-danger me-2">@T("{0} lost", job.LostUnits)</span>
-                        }
-                        @if (job.WrittenOffUnits > 0)
-                        {
-                            <span class="badge bg-dark me-2">@T("{0} written off", job.WrittenOffUnits)</span>
-                        }
-                        @T("Last activity") <utc-time value="@job.LastActivityAt" fmt="date" />
-                    </span>
-                </div>
-                <div class="card-body">
-                    @if (job.Consumables.Any())
-                    {
-                        <h6 class="fw-semibold">@T("Consumables used")</h6>
-                        <div class="table-responsive">
-                            <table class="table table-sm">
-                                <thead><tr><th>@T("Item")</th><th class="text-end">@T("Quantity")</th></tr></thead>
-                                <tbody>
-                                    @foreach (var used in job.Consumables)
-                                    {
-                                        <tr><td>@used.ItemName</td><td class="text-end">@used.QuantityUsed</td></tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                    @if (job.Reusables.Any())
-                    {
-                        <h6 class="fw-semibold">@T("Reusables checked out")</h6>
-                        foreach (var item in job.Reusables)
-                        {
-                            <div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
-                                <span class="fw-semibold small">@item.ItemName</span>
-                                <span class="text-muted small">
-                                    @Tn(item.TimesCheckedOut, "{0} checkout, {1} in total", "{0} checkouts, {1} in total", InventoryStore.Application.Services.DurationText.Of(item.TotalTimeOut))
-                                </span>
-                            </div>
-                            <div class="table-responsive">
-                                <table class="table table-sm small mb-0">
-                                    <thead><tr><th>@T("Who")</th><th class="text-end">@T("Qty")</th><th>@T("Out")</th><th>@T("Ended")</th><th>@T("Duration")</th><th>@T("Status")</th></tr></thead>
-                                    <tbody>
-                                        @foreach (var c in item.Checkouts)
-                                        {
-                                            <tr class="@(c.Standing is "Lost" or "Written off" ? "table-danger" : "")">
-                                                <td>@c.Who</td>
-                                                <td class="text-end">@c.Quantity</td>
-                                                <td><utc-time value="@c.CheckedOutAt" fmt="datetime-short" /></td>
-                                                <td>
-                                                    @if (c.EndedAt is { } ended)
-                                                    {
-                                                        <utc-time value="@ended" fmt="datetime-short" />
-                                                    }
-                                                    else
-                                                    {
-                                                        <span>-</span>
-                                                    }
-                                                </td>
-                                                <td>@(c.EndedAt is null ? T("{0} so far", InventoryStore.Application.Services.DurationText.Of(c.Duration)) : InventoryStore.Application.Services.DurationText.Of(c.Duration))</td>
-                                                <td>@T(c.Standing)</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                    }
-                </div>
-            </div>
-        }
-        <script>
-            document.getElementById('job-report-filter').addEventListener('input', function () {
-                var query = this.value.trim().toLowerCase();
-                var shown = 0;
-                document.querySelectorAll('.job-card').forEach(function (card) {
-                    var match = card.dataset.job.toLowerCase().includes(query);
-                    card.classList.toggle('d-none', !match);
-                    if (match) shown++;
-                });
-                document.getElementById('job-report-none').classList.toggle('d-none', shown > 0);
-            });
-        </script>
-    }
+    <partial name="_Jobs" model="Model" />
 }
 
 @if (Model.Tab == "maintenance" && Model.MaintenanceReport is not null)
@@ -1026,20 +930,19 @@ function printReport() {
 // Runs after the print handler in site.js, when every matching row is visible.
 window.addEventListener('beforeprint', function () {
     var active = [];
-    document.querySelectorAll('input[id^="f-"], select[id^="f-"], #job-report-filter').forEach(function (el) {
+    document.querySelectorAll('input[id^="f-"], select[id^="f-"]').forEach(function (el) {
         if (el.type === 'checkbox') {
             if (el.checked) active.push(el.labels[0].textContent);
         } else if (el.value.trim()) {
             active.push(el.getAttribute('aria-label') + ': ' + (el.selectedOptions ? el.selectedOptions[0].text : el.value.trim()));
         }
     });
-    var rows  = Array.from(document.querySelectorAll('.page-content tbody[id] tr, .barcode-card, .job-card'));
+    var rows  = Array.from(document.querySelectorAll('.page-content tbody[id] tr, .barcode-card'));
     var shown = rows.filter(function (row) { return getComputedStyle(row).display !== 'none'; }).length;
     var line  = document.getElementById('print-filter');
     var count = {
         items:   t('{0} of {1} items', shown, rows.length),
-        entries: t('{0} of {1} entries', shown, rows.length),
-        jobs:    t('{0} of {1} jobs', shown, rows.length)
+        entries: t('{0} of {1} entries', shown, rows.length)
     }[line.dataset.unit];
     var ticked = document.querySelectorAll('.barcode-card.ticked').length;
     line.textContent = ticked ? tn(ticked, '{0} item selected', '{0} items selected')

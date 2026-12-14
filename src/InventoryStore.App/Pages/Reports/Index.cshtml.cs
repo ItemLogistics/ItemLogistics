@@ -27,6 +27,7 @@ public class IndexModel : PageModel
     public bool MaintenanceEnabled { get; private set; }
     public bool JobsEnabled { get; private set; }
     public IReadOnlyList<JobSummaryDto> Jobs { get; private set; } = [];
+    public JobReportFilter JobFilter { get; private set; } = new();
     public MaintenanceReportDto? MaintenanceReport { get; private set; }
     public IReadOnlyList<KitReconcileDto> PendingReconciliations { get; private set; } = [];
 
@@ -71,9 +72,18 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnGetExportJobsCsvAsync()
     {
         if (!await _modules.IsEnabledAsync("jobs")) return NotFound();
-        var csv = InventoryStore.Application.Services.JobReportCsv.Write(await _jobReport.GetAsync());
+        var csv = InventoryStore.Application.Services.JobReportCsv.Write(await LoadJobsAsync());
         var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
         return File(bytes, "text/csv", $"jobs-{_clock.Today():yyyy-MM-dd}.csv");
+    }
+
+    // The address holds the filter, so the page, the print and the export show the same.
+    private Task<IReadOnlyList<JobSummaryDto>> LoadJobsAsync()
+    {
+        string? Text(string name) => Request.Query[name].ToString().Trim() is { Length: > 0 } text ? text : null;
+        var show = Enum.TryParse<JobLines>(Request.Query["show"], ignoreCase: true, out var lines) && Enum.IsDefined(lines) ? lines : JobLines.All;
+        JobFilter = new JobReportFilter(Text("client"), Text("job"), Text("item"), show);
+        return _jobReport.GetAsync(JobFilter);
     }
 
     public async Task<IActionResult> OnGetExportLostCsvAsync()
@@ -128,7 +138,7 @@ public class IndexModel : PageModel
                 PendingReconciliations = await _kitService.GetPendingReconciliationsAsync();
                 break;
             case "jobs":
-                Jobs = await _jobReport.GetAsync();
+                Jobs = await LoadJobsAsync();
                 break;
             case "maintenance":
                 MaintenanceReport = await _reportService.GetMaintenanceDueReportAsync();

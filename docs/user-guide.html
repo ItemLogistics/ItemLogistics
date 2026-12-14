@@ -726,7 +726,7 @@ sudo systemctl restart inventorystore</code></pre>
       <h3>Looking up the jobs for an item</h3>
       <p>Open a consumable or reusable item and choose the <strong>Jobs</strong> tab. It lists every job number recorded against that item, with the date, who it was, what happened and how many. Click a job number, or type in the filter box, to narrow the list.</p>
       <h3>The Jobs report</h3>
-      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Type in the box to find a job, use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
+      <p>With the module on, <strong>Reports → Jobs</strong> totals everything by job number (Admins, Managers and Viewers). For each job it shows the consumables used, less any unused kit stock returned at reconciliation; each reusable item with how many times it was checked out and how long each checkout lasted; and anything marked lost or written off. An item still out is timed up to now. Filter by client, job number, item or SKU, and by what to show, for example only what is out now or lost. All totals then count only what is shown. A client is also found by a name that was only typed in. Used items have no client of their own, so they are shown for a client only if everything checked out on that job went to this client. <strong>Print</strong> and <strong>Export CSV</strong> contain what is shown. Use <strong>Print</strong> for a paper copy, or <strong>Export CSV</strong> for a spreadsheet, where durations are in minutes and times are in UTC. Deleting an item also removes its checkout records.</p>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -883,7 +883,7 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="reports">
       <h2><i class="fa-solid fa-chart-bar"></i> Reports</h2>
-      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. In the Lost Items and Jobs reports, <strong>Export CSV</strong> (top right) downloads the whole list, for Written off in the chosen period. The search box does not change the file. In every other report it downloads all items.</p>
+      <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. In the Lost Items and Jobs reports, <strong>Export CSV</strong> (top right) downloads the whole list, for Written off in the chosen period. The search box on Lost Items does not change the file, the filter on Jobs does. In every other report it downloads all items.</p>
       <p><strong>Print</strong> and <kbd>Ctrl</kbd>+<kbd>P</kbd> both print only the report, with all its rows and columns. If a filter is active, a line under the title names it, for example "7 of 34 items - Location: Container 07". The Activity Log prints its date range, or "Latest 500 entries" if none is set.</p>
       <table>
         <tr><th>Tab</th><th>Shows</th></tr>
