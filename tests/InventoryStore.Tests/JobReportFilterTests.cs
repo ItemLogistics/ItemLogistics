@@ -125,4 +125,43 @@ public class JobReportFilterTests
 
         Assert.Equal("J-1,Drill,Reusable,1,Kim,2026-03-02 09:00,2026-03-02 11:00,120,Lost,Acme", Assert.Single(csv.ReplaceLineEndings("\n").Trim().Split('\n').Skip(1)));
     }
+
+    [Fact]
+    public async Task UsedItems_WithTheirOwnClient_AreShownForThisClientOnly()
+    {
+        _movements.Movements.Add(new StockMovement { JobNumber = "J-3", InventoryItemId = 3, ChangeType = "Consume", Quantity = 4, Timestamp = Monday, ClientId = 1 });
+        _movements.Movements.Add(new StockMovement { JobNumber = "J-3", InventoryItemId = 3, ChangeType = "Consume", Quantity = 6, Timestamp = Monday, ClientId = 2 });
+
+        Assert.Equal(["J-2 Screws 20 Used", "J-3 Screws 4 Used"], await Lines(new JobReportFilter(Client: "müller", Show: JobLines.Used)));
+        Assert.Equal(["J-3 Screws 6 Used"], await Lines(new JobReportFilter(Client: "acme", Show: JobLines.Used)));
+        Assert.Equal([null, "Acme", "Müller GmbH"], (await Report(new JobReportFilter(JobNumber: "J-3"))).Single().Consumables.Select(c => c.Client));
+    }
+
+    [Fact]
+    public async Task ADeletedClient_KeepsItsNameForUsedItems()
+    {
+        _movements.Movements.Add(new StockMovement { JobNumber = "J-3", InventoryItemId = 3, ChangeType = "Consume", Quantity = 4, Timestamp = Monday, ClientId = 9, UsedBy = "Gone" });
+
+        _movements.Movements.Add(new StockMovement { JobNumber = "J-3", InventoryItemId = 3, ChangeType = "Consume", Quantity = 6, Timestamp = Monday, ClientId = 2, UsedBy = "Acme" });
+
+        Assert.Equal(["J-3 Screws 4 Used"], await Lines(new JobReportFilter(Client: "gone")));
+        Assert.Equal([null, "Acme", "Gone"], (await Report(new JobReportFilter(JobNumber: "J-3"))).Single().Consumables.Select(c => c.Client));
+    }
+
+    [Fact]
+    public async Task AClient_IsFoundByTheCustomerNumber()
+    {
+        _clients.Clients[1].Number = "K-200";
+
+        Assert.Equal(["J-1 Drill 1 Lost", "J-1 Ladder 1 Returned"], await Lines(new JobReportFilter(Client: "k-200")));
+    }
+
+    // As with reusable items, only a client from the list is named as the client
+    [Fact]
+    public async Task ATypedBorrowerOfAKit_IsNoClientButCanBeFound()
+    {
+        _movements.Movements.Add(new StockMovement { JobNumber = "J-5", InventoryItemId = 3, ChangeType = "Consume", Quantity = 4, Timestamp = Monday, UsedBy = "Alex" });
+
+        Assert.Null((await Report(new JobReportFilter(Client: "alex"))).Single().Consumables.Single().Client);
+    }
 }

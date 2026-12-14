@@ -9,7 +9,7 @@ public class ClientImportServiceTests
     private readonly FakeClientRepository _clients = new();
 
     private Task<InventoryStore.Application.DTOs.ClientImportResultDto> Import(string csv) =>
-        new ClientImportService(_clients).ImportAsync(new StringReader(csv));
+        new ClientImportService(_clients, new FakeStockTransaction()).ImportAsync(new StringReader(csv));
 
     [Fact]
     public async Task EveryColumnIsRead_WhateverTheHeaderSpellingOrOrder()
@@ -56,6 +56,22 @@ public class ClientImportServiceTests
 
         Assert.Equal(1, result.Imported);
         Assert.Equal(2, result.Skipped);
+    }
+
+    [Theory]
+    [InlineData("Number")]
+    [InlineData("Customer number")]
+    public async Task ACustomerNumberThatIsTaken_IsAProblem_AndTheRestStillImport(string header)
+    {
+        _clients.Clients.Add(new Client { FirstName = "Sam", Number = "K-1" });
+
+        var result = await Import($"Name,{header}\nAlex, k-1\nKim,K-2\nMia,k-2\nJo,\nBo,\n");
+
+        Assert.Equal(3, result.Imported);
+        Assert.Collection(result.Errors,
+            e => Assert.Equal("Row 2: the customer number k-1 already belongs to Sam.", e),
+            e => Assert.Equal("Row 4: the customer number k-2 already belongs to Kim.", e));
+        Assert.Equal(["K-1", "K-2", null, null], _clients.Clients.Select(c => c.Number));
     }
 
     [Theory]

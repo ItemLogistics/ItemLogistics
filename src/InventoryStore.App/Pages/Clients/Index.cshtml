@@ -47,9 +47,10 @@
                     <div class="modal-body">
                         <p class="text-muted small mb-3">
                             @T("CSV columns (header row required):")<br />
-                            <code>FirstName, LastName, Phone, Email, DateOfBirth, Address, Notes</code><br />
+                            <code>FirstName, LastName, Number, Phone, Email, DateOfBirth, Address, Notes</code><br />
                             @THtml("Only a name is needed, and a single <code>Name</code> column also works.")
                             @T("Dates look like 1990-04-02 or 4/2/1990.") @T("Clients whose name is already on file are skipped.")
+                            @THtml("<code>Number</code> is the customer number. Each one belongs to one client only.")
                         </p>
                         <div class="mb-3">
                             <label class="form-label" for="client-csv">@T("CSV File") <span class="text-danger">*</span></label>
@@ -69,7 +70,7 @@
 <div class="card mb-3">
     <div class="card-body py-2">
         <form method="get" class="d-flex gap-2">
-            <input type="search" name="q" value="@Model.Query" class="form-control" style="max-width:300px" placeholder="@T("Search by name or phone…")" />
+            <input type="search" name="q" value="@Model.Query" class="form-control" style="max-width:340px" placeholder="@T("Name, phone or customer number…")" />
             <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
             @if (!string.IsNullOrEmpty(Model.Query))
             {
@@ -107,7 +108,13 @@ else
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     <div class="client-list-avatar" data-name="@c.DisplayName"></div>
-                                    <span class="fw-semibold">@c.DisplayName</span>
+                                    <div>
+                                        <span class="fw-semibold">@c.DisplayName</span>
+                                        @if (c.Number is not null)
+                                        {
+                                            <div class="text-muted small">@c.Number</div>
+                                        }
+                                    </div>
                                 </div>
                             </td>
                             <td class="text-muted small d-none d-md-table-cell align-middle">@(c.Phone ?? "-")</td>
@@ -182,6 +189,10 @@ else
                     <div class="col-6">
                         <label class="form-label small mb-1">@T("Date of Birth")</label>
                         <input id="edit-dob" type="date" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="edit-number">@T("Customer number")</label>
+                        <input id="edit-number" type="text" class="form-control form-control-sm" maxlength="50" placeholder="@T("Type or scan…")" autocomplete="off" />
                     </div>
                     <div class="col-12">
                         <label class="form-label small mb-1">@T("Address")</label>
@@ -269,18 +280,18 @@ var _closeRow = '<div class="d-flex justify-content-end p-2"><button type="butto
 
 // The checkouts of a client: one button for each state with its number, the export takes the same list.
 function showClientHistory(id, history, show) {
-    var states = [['All', t('Everything')], ['Out', t('Checked out')], ['Returned', t('Returned')], ['Lost', t('Lost')], ['WrittenOff', t('Written off')]];
-    var standing = { Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off' };
-    var badge = { 'Checked out': 'success', 'Returned': 'secondary', 'Lost': 'danger', 'Written off': 'dark' };
+    var states = [['All', t('Everything')], ['Out', t('Checked out')], ['Returned', t('Returned')], ['Lost', t('Lost')], ['WrittenOff', t('Written off')], ['Used', t('Used')]];
+    var standing = { Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used' };
+    var badge = { 'Checked out': 'success', 'Returned': 'secondary', 'Lost': 'danger', 'Written off': 'dark', 'Used': 'primary' };
     var rowsOf = function(state) { return history.filter(function(r) { return state === 'All' || r.standing === standing[state]; }); };
 
-    var buttons = states.filter(function(s) { return s[0] !== 'WrittenOff' || rowsOf(s[0]).length; }).map(function(s) {
+    var buttons = states.filter(function(s) { return (s[0] !== 'WrittenOff' && s[0] !== 'Used') || rowsOf(s[0]).length; }).map(function(s) {
         return '<button type="button" class="btn btn-sm ' + (s[0] === show ? 'btn-primary' : 'btn-outline-secondary') + '" data-show="' + s[0] +
                '" aria-pressed="' + (s[0] === show) + '">' + escHtml(s[1]) + ' ' + rowsOf(s[0]).length + '</button>';
     }).join('');
     var rows = rowsOf(show).map(function(r) {
         var details = [r.jobNumber && t('Job {0}', r.jobNumber), r.kitName && t('Kit: {0}', r.kitName)].filter(Boolean).join(', ');
-        var ended   = r.endedAt ? window.fmtUtc(r.endedAt, 'date') + (r.writtenOffBy ? ', ' + r.writtenOffBy : '') : '';
+        var ended   = r.endedAt && r.standing !== 'Used' ? window.fmtUtc(r.endedAt, 'date') + (r.writtenOffBy ? ', ' + r.writtenOffBy : '') : '';
         return '<tr><td class="small"><span class="fw-semibold">' + escHtml(r.itemName) + '</span>' +
                     (details ? '<div class="text-muted">' + escHtml(details) + '</div>' : '') + '</td>' +
                '<td class="small text-end">' + r.quantity + '</td>' +
@@ -339,6 +350,7 @@ window.openClientView = function(id) {
                     '<div class="contact-card-hero-name">' + escHtml(name) + '</div>' +
                 '</div>' +
                 '<div class="contact-card-fields">' +
+                    contactField('person-vcard', t('Customer number'), c.number, false) +
                     contactField('telephone', t('Phone'), c.phone, false) +
                     contactField('envelope', t('Email'), emailHtml, true) +
                     contactField('geo-alt', t('Address'), mapsHtml, true) +
@@ -359,7 +371,7 @@ window.openClientEdit = function(id) {
     document.getElementById('edit-modal-title').textContent = id ? t('Edit Client') : t('Add Client');
     document.getElementById('edit-alert').classList.add('d-none');
     document.getElementById('edit-firstname-err').classList.add('d-none');
-    ['edit-firstname','edit-lastname','edit-phone','edit-email','edit-dob','edit-address','edit-notes'].forEach(function(x) {
+    ['edit-firstname','edit-lastname','edit-phone','edit-email','edit-dob','edit-number','edit-address','edit-notes'].forEach(function(x) {
         var el = document.getElementById(x);
         if (el) el.value = '';
     });
@@ -372,6 +384,7 @@ window.openClientEdit = function(id) {
                 document.getElementById('edit-phone').value     = c.phone     || '';
                 document.getElementById('edit-email').value     = c.email     || '';
                 document.getElementById('edit-dob').value       = c.dateOfBirth ? c.dateOfBirth.substring(0,10) : '';
+                document.getElementById('edit-number').value    = c.number    || '';
                 document.getElementById('edit-address').value   = c.address   || '';
                 document.getElementById('edit-notes').value     = c.notes     || '';
             })
@@ -391,6 +404,7 @@ window.saveClient = function() {
         phone:       document.getElementById('edit-phone').value.trim()    || null,
         email:       document.getElementById('edit-email').value.trim()    || null,
         dateOfBirth: document.getElementById('edit-dob').value             || null,
+        number:      document.getElementById('edit-number').value.trim()   || null,
         address:     document.getElementById('edit-address').value.trim()  || null,
         notes:       document.getElementById('edit-notes').value.trim()    || null
     };

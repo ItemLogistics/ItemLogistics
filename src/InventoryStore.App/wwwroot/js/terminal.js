@@ -4,7 +4,9 @@
 (function () {
     var currentItem = null;
     var lastItem = null;       // stays after its card is gone, so that a location scanned next can take it
-    var listedLocation = null; // the one in the list of matches
+    var unbooked = nothingUnbooked;    // the item scanned last if nothing was done with it yet
+    var cardItem = null;       // the item the fields were filled in for
+    var listed = {};           // the location and the client in the list of matches, with the item of before
     var scanCtl = null;
     var videoEl = document.getElementById('term-scan-video');
 
@@ -22,7 +24,7 @@
     function hideAlert() { $('term-alert').classList.add('d-none'); }
 
     function hideAllCards() {
-        listedLocation = null;
+        listed = {};
         ['term-result', 'term-notfound', 'term-picker', 'term-location'].forEach(function (id) { $(id).classList.add('d-none'); });
     }
 
@@ -31,6 +33,7 @@
     var searchInput = $('term-search-input');
     var liveTimer = null;
     var lookupNo = 0;    // the answer to an earlier lookup is ignored
+    var pickNo = 0;      // the lookup the picked client is from
 
     window.termSearch = function () {
         var val = searchInput.value.trim();
@@ -77,29 +80,37 @@
 
     // Shows what was found: one item, a list to choose from, or "not found".
     function lookUp(find, query) {
+        picked.touch();
         var no = ++lookupNo;
+        var before = unbooked;
+        unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
         hideAlert();
         currentItem = null;    // an action that is still being sent must not bring the old card back
         find.then(function (found) {
-            if (no !== lookupNo) return;
+            // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
+            if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
             if (found && found.id) { loadItem(found); return; }
-            if (found && found.length) showPicker(found);
+            if (found && found.length) showPicker(found, before);
             else showNotFound();
-            if (!listedLocation) lastItem = null;
+            if (!listed.location) lastItem = null;
         }).catch(function (msg) {
-            if (no !== lookupNo) return;
+            if (no !== lookupNo) { missed(msg); return; }
             hideAllCards();
             lastItem = null;
             showAlert(msg);
         });
+
+        // It could have been the number of the next client, so it must not go unnoticed under the next item
+        function missed(msg) { if (query) showAlert(query + ': ' + msg); }
     }
 
     // After an action. A lookup that was started meanwhile wins.
-    function refresh() {
-        if (!currentItem) return;
-        var no = lookupNo;
+    function refresh(no) {
+        picked.touch();
+        if (!currentItem || no !== lookupNo) return;
         itemStatus(currentItem.id)
             .then(function (item) { if (no === lookupNo && item && item.id) loadItem(item); })
             .catch(function () {});
@@ -112,12 +123,14 @@
         $('term-notfound').classList.remove('d-none');
     }
 
-    function showPicker(results) {
+    function showPicker(results, before) {
         hideAllCards();
-        listedLocation = results.find(function (r) { return r.contents; }) || null;
+        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before };
         $('term-picker-list').innerHTML = results.map(function (r) {
             if (r.contents) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickLocation()"><i class="bi bi-geo-alt"></i>' +
                 '<span class="fw-semibold">' + esc(r.name) + '</span></button>';
+            if (r.displayName) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickClient()"><i class="bi bi-person"></i>' +
+                '<span class="fw-semibold">' + esc(r.displayName) + '</span></button>';
             var avail = r.availableQuantity > 0
                 ? '<span class="badge bg-success ms-2">' + t('{0} avail', r.availableQuantity) + '</span>'
                 : '<span class="badge bg-secondary ms-2">' + t('{0} avail', 0) + '</span>';
@@ -134,12 +147,53 @@
         $('term-picker').classList.remove('d-none');
     }
     window.termPick = function (id) { lookUp(itemStatus(id)); };
-    window.termPickLocation = function () { if (listedLocation) showLocation(listedLocation); };
+    window.termPickLocation = function () { if (listed.location) showLocation(listed.location); };
+    window.termPickClient = function () { if (listed.client) takeClient(listed.client, ++lookupNo, listed.before); };
+
+    // ── The client everything is booked on ────────────────────────────
+    var picked = clientPick($('term-for'), {
+        button: 'btn btn-link p-0 fs-6', bar: 'mb-0 py-2 px-3 fs-5', ask: 'd-flex gap-2', input: 'form-control term-input', close: 'btn btn-outline-secondary term-btn px-3'
+    }, {
+        changed: function (client) {
+            if (client) pickNo = lookupNo;
+            if ($('term-kit-alert')) $('term-kit-alert').classList.add('d-none');    // its button books on the client of before
+            if (client) { $('term-client-input').value = ''; $('term-client-id').value = ''; $('term-client-dd').classList.add('d-none'); }
+            showPicked();
+        },
+        failed: function (message) { showAlert(message); }
+    });
+
+    // The card asks for a name only if nobody is picked
+    function showPicked() {
+        var client = picked.get();
+        ['term-client', 'term-kit-client'].forEach(function (id) { if ($(id)) $(id).classList.toggle('d-none', !!client); });
+        $('term-checkout-text').textContent = client ? t('Check out to {0}', client.displayName) : t('Check Out');
+        if ($('term-kit-text')) $('term-kit-text').textContent = client ? t('Check out to {0}', client.displayName) : t('Check Out Kit');
+    }
+
+    // A customer number was scanned. If an item was scanned just before, it is for this client.
+    function takeClient(client, no, before) {
+        if (no > pickNo) { picked.set(client); pickNo = no; }
+        if (no !== lookupNo) return;
+        hideAllCards();
+        currentItem = null;
+        before.then(function (item) { if (item && no === lookupNo) bringBack(item); });
+    }
+
+    function bringBack(item) {
+        unbooked = Promise.resolve(item);
+        if (cardItem !== item) { loadItem(item); return; }
+        // What was already typed for it stays
+        var typed = ['term-co-qty', 'term-co-job', 'term-adjust-qty', 'term-adjust-job', 'term-kit-co-qty', 'term-kit-job']
+            .filter($).map(function (id) { return [id, $(id).value]; });
+        loadItem(item);
+        typed.forEach(function (field) { if ($(field[0])) $(field[0]).value = field[1]; });
+    }
 
     function showLocation(location) {
         hideAllCards();
         $('term-location').classList.remove('d-none');
-        var item = lastItem, no = lookupNo;
+        var item = lastItem, no = lookupNo, mine = unbooked;
         showLocationCard($('term-location-box'), location, item,
             { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
             {
@@ -147,6 +201,7 @@
                 moved: function () {
                     showAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
                     if (lastItem === item) lastItem = null;
+                    if (unbooked === mine) unbooked = nothingUnbooked;
                     if (no !== lookupNo) return;    // the next item was scanned meanwhile
                     findLocation(location.code)
                         .then(function (now) { if (no === lookupNo && now) showLocation(now); })
@@ -157,7 +212,7 @@
     }
 
     function loadItem(item) {
-        currentItem = lastItem = item;
+        currentItem = lastItem = cardItem = item;
         hideAllCards();
         $('term-result').classList.remove('d-none');
         $('term-item-name').textContent = item.name;
@@ -229,6 +284,7 @@
             $('term-consumable').classList.remove('d-none');
             $('term-kit').classList.add('d-none');
             $('term-adjust-qty').value = '1';
+            clearJobNumber('term-adjust-job');
             // Can't use stock that isn't there; restock (+) stays enabled.
             $('term-consume-btn').disabled = outOfStock;
         }
@@ -280,6 +336,7 @@
         hideAllCards();
         hideAlert();
         currentItem = lastItem = null;
+        unbooked = nothingUnbooked;
         searchInput.value = '';
         searchInput.focus();
     };
@@ -294,33 +351,44 @@
     // ── Actions ───────────────────────────────────────────────────────
     function apiPost(url, body, btn) {
         if (btn) btn.disabled = true;
-        return apiSend(url, body).finally(function () { if (btn) btn.disabled = false; });
+        var before = unbooked, no = lookupNo;
+        unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
+        return apiSend(url, body).catch(function (msg) {
+            if (no === lookupNo) unbooked = before;
+            throw msg;
+        }).finally(function () { if (btn) btn.disabled = false; });
     }
 
     window.termCheckout = function () {
         if (!currentItem) return;
-        var name = $('term-client-input').value.trim();
-        var clientId = parseInt($('term-client-id').value) || null;
+        var client = picked.get();
+        var name = client ? client.displayName : $('term-client-input').value.trim();
+        var clientId = client ? client.id : parseInt($('term-client-id').value) || null;
         var qty = parseInt($('term-co-qty').value) || 1;
         if (!name) { showAlert(t('Enter a borrower name first.'), 'warning'); $('term-client-input').focus(); return; }
+        var no = lookupNo;
         apiPost('/api/inventory/checkout',
             { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-co-job') },
             $('term-checkout-btn'))
-            .then(function () { clearJobNumber('term-co-job'); showAlert(t('Checked out to {0}.', name), 'success'); refresh(); })
+            .then(function (r) { return r.json(); })
+            .then(function (record) { if (no === lookupNo) clearJobNumber('term-co-job'); showAlert(t('Checked out to {0}.', record.checkedOutBy), 'success'); refresh(no); })
             .catch(function (msg) { showAlert(msg || t('Check out failed.')); });
     };
 
     window.termCheckin = function (recordId) {
+        var no = lookupNo;
         apiPost('/api/inventory/checkin', { recordId: recordId, notes: null })
-            .then(function () { showAlert(t('Checked in.'), 'success'); refresh(); })
+            .then(function () { showAlert(t('Checked in.'), 'success'); refresh(no); })
             .catch(function (msg) { showAlert(msg || t('Check in failed.')); });
     };
 
     window.termConsume = function () {
         if (!currentItem) return;
+        if (picked.expired()) { showAlert(t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
         var qty = parseInt($('term-adjust-qty').value) || 1;
-        apiPost('/api/inventory/consume', { itemId: currentItem.id, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-adjust-job') })
-            .then(function () { clearJobNumber('term-adjust-job'); showAlert(tn(qty, 'Consumed {0} unit.', 'Consumed {0} units.'), 'success'); refresh(); })
+        var client = picked.get(), no = lookupNo;
+        apiPost('/api/inventory/consume', { itemId: currentItem.id, quantity: qty, notes: null, jobNumber: jobNumberFrom('term-adjust-job'), clientId: client && client.id }, $('term-consume-btn'))
+            .then(function () { if (no === lookupNo) clearJobNumber('term-adjust-job'); showAlert(consumedText(qty, client), 'success'); refresh(no); })
             .catch(function (msg) { showAlert(msg || t('Consume failed.')); });
     };
 
@@ -328,51 +396,13 @@
         if (!currentItem || !window.termCanRestock) return;
         var qty = parseInt($('term-adjust-qty').value) || 1;
         clearJobNumber('term-adjust-job');
-        apiPost('/api/inventory/restock', { itemId: currentItem.id, quantity: qty, notes: null })
-            .then(function () { showAlert(tn(qty, 'Restocked {0} unit.', 'Restocked {0} units.'), 'success'); refresh(); })
+        var no = lookupNo;
+        apiPost('/api/inventory/restock', { itemId: currentItem.id, quantity: qty, notes: null }, $('term-restock-btn'))
+            .then(function () { showAlert(tn(qty, 'Restocked {0} unit.', 'Restocked {0} units.'), 'success'); refresh(no); })
             .catch(function (msg) { showAlert(msg || t('Restock failed.')); });
     };
 
-    // ── Client picker ─────────────────────────────────────────────────
-    var clientTimer = null;
-    window.termClientInput = function () {
-        clearTimeout(clientTimer);
-        $('term-client-id').value = '';
-        var q = ($('term-client-input').value || '').trim();
-        if (q.length < 1) { $('term-client-dd').classList.add('d-none'); return; }
-        clientTimer = setTimeout(function () {
-            apiGet('/api/clients/search?q=' + encodeURIComponent(q))
-                .then(function (clients) { showClientDd(clients, q); })
-                .catch(function () { $('term-client-dd').classList.add('d-none'); });
-        }, 200);
-    };
-
-    function showClientDd(clients, query) {
-        var dd = $('term-client-dd');
-        var rows = (clients || []).map(function (c) {
-            return '<div style="cursor:pointer" data-name="' + esc(c.displayName) + '" onmousedown="termSelectClient(' + c.id + ', this.dataset.name)">' +
-                esc(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + esc(c.phone) + '</span>' : '') + '</div>';
-        });
-        rows.push('<div class="text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-            'data-name="' + esc(query) + '" onmousedown="termQuickCreateClient(this.dataset.name)">' +
-            '<i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', esc(query)) + '</div>');
-        dd.innerHTML = rows.join('');
-        dd.classList.remove('d-none');
-    }
-
-    window.termSelectClient = function (id, name) {
-        $('term-client-id').value = id;
-        $('term-client-input').value = name;
-        $('term-client-dd').classList.add('d-none');
-    };
-
-    window.termQuickCreateClient = function (name) {
-        $('term-client-dd').classList.add('d-none');
-        apiSend('/api/clients/quick-create', { name: name })
-            .then(function (r) { return r.json(); })
-            .then(function (c) { termSelectClient(c.id, c.displayName); })
-            .catch(function (msg) { showAlert(typeof msg === 'string' ? msg : t('Could not create borrower.')); });
-    };
+    clientField($('term-client-input'), $('term-client-id'), $('term-client-dd'), { failed: function (message) { showAlert(message); } });
 
     // ── Kits ──────────────────────────────────────────────────────────
     // Builds the kit panel: contents summary, big checkout/consume/restock buttons, and any
@@ -402,8 +432,9 @@
         $('term-kit').innerHTML =
             '<div id="term-kit-alert" class="alert d-none py-2 px-3 fs-6"></div>' +
             '<div class="mb-2">' + (members || '<span class="text-muted">' + t('This kit has no items.') + '</span>') + '</div>' +
-            '<label class="form-label fs-6 fw-semibold mb-1">' + t('Borrower') + '</label>' +
-            '<input type="text" id="term-kit-by" class="form-control term-input mb-2" placeholder="' + esc(t('Name')) + '" autocomplete="off">' +
+            '<div id="term-kit-client"><label class="form-label fs-6 fw-semibold mb-1">' + t('Borrower') + '</label>' +
+            '<div class="position-relative mb-2"><input type="text" id="term-kit-by" class="form-control term-input" placeholder="' + esc(t('Search name…')) + '" autocomplete="off">' +
+            '<input type="hidden" id="term-kit-client-id"><div id="term-kit-dd" class="client-list d-none"></div></div></div>' +
             (window.modules && window.modules.jobs
                 ? '<input type="text" id="term-kit-job" class="form-control term-input mb-2" maxlength="50" placeholder="' + esc(t('Job number (optional)')) + '" aria-label="' + esc(t('Job number')) + '" autocomplete="off">'
                 : '') +
@@ -415,8 +446,10 @@
             '<button class="btn btn-outline-secondary term-step-btn" type="button" onclick="termStep(\'term-kit-co-qty\',1)">+</button>' +
             '</div></div>' +
             '<button class="btn btn-primary term-btn term-btn-lg w-100" onclick="termKitCheckout()" ' + (avail <= 0 ? 'disabled' : '') + '>' +
-            '<i class="bi bi-box-arrow-up-right me-1"></i> ' + t('Check Out Kit') + '</button>' +
+            '<i class="bi bi-box-arrow-up-right me-1"></i> <span id="term-kit-text" class="text-break"></span></button>' +
             checkoutsHtml;
+        clientField($('term-kit-by'), $('term-kit-client-id'), $('term-kit-dd'), { failed: function (message) { kitAlert(item, message); } });
+        showPicked();
     }
 
     function isShown(kit) { return !!currentItem && currentItem.id === kit.id; }
@@ -445,12 +478,13 @@
 
     // Runs a kit checkout/consume, surfacing the cancel / proceed-with-available choice on shortages.
     function runKitAction(path, body, okMsg) {
-        var kit = currentItem;
-        apiPost('/api/inventory/kit/' + path, body)
+        var kit = currentItem, client = picked.get(), before = unbooked, no = lookupNo;
+        apiPost('/api/inventory/kit/' + path, body, $('term-kit').querySelector('.term-btn-lg'))
             .then(function (r) { return r.json(); })
             .then(function (result) {
                 if (result.needsConfirmation) {
-                    if (!isShown(kit)) {
+                    if (isShown(kit)) unbooked = before;
+                    if (!isShown(kit) || picked.get() !== client) {
                         kitAlert(kit, t('Action failed.') + ' ' + t('Some items are short:') + ' ' + (result.shortages || []).map(function (s) {
                             return t('{0}: need {1}, {2} avail', s.name, s.required, s.available);
                         }).join('; '));
@@ -466,15 +500,16 @@
                         '<button class="btn btn-outline-secondary" onclick="$id(\'term-kit-alert\').classList.add(\'d-none\')">' + t('Cancel') + '</button>' +
                         '</div>', 'warning');
                     $('term-kit-partial').onclick = function () {
+                        if (picked.get() !== client) return;
                         body.allowPartialFallback = true;
-                        apiPost('/api/inventory/kit/' + path, body)
-                            .then(function () { showAlert(okMsg, 'success'); refresh(); })
+                        apiPost('/api/inventory/kit/' + path, body, this)
+                            .then(function () { showAlert(okMsg, 'success'); refresh(no); })
                             .catch(function (m) { kitAlert(kit, m || t('Action failed.')); });
                     };
                     return;
                 }
                 showAlert(okMsg, 'success');
-                refresh();
+                refresh(no);
             })
             .catch(function (m) { kitAlert(kit, m || t('Action failed.')); });
     }
@@ -484,16 +519,19 @@
 
     window.termKitCheckout = function () {
         if (!currentItem) return;
-        var by = ($('term-kit-by').value || '').trim();
+        var client = picked.get();
+        var by = client ? client.displayName : ($('term-kit-by').value || '').trim();
+        var clientId = client ? client.id : parseInt($('term-kit-client-id').value) || null;
         var qty = parseInt($('term-kit-co-qty').value) || 1;
         if (!by) { kitAlert(currentItem, t('Enter a borrower name first.'), 'warning'); $('term-kit-by').focus(); return; }
-        runKitAction('checkout', { kitId: currentItem.id, quantity: qty, checkedOutBy: by, jobNumber: jobNumberFrom('term-kit-job') }, t('Kit checked out to {0}.', by));
+        runKitAction('checkout', { kitId: currentItem.id, quantity: qty, checkedOutBy: by, clientId: clientId, jobNumber: jobNumberFrom('term-kit-job') }, t('Kit checked out to {0}.', by));
     };
 
     function doKitCheckin(kit, kitCheckoutId, usage) {
         var body = usage ? { kitCheckoutId: kitCheckoutId, usage: usage } : { kitCheckoutId: kitCheckoutId };
-        return apiPost('/api/inventory/kit/checkin', body)
-            .then(function () { showAlert(t('Kit checked in.'), 'success'); refresh(); })
+        var no = isShown(kit) ? lookupNo : -1;
+        return (isShown(kit) ? apiPost : apiSend)('/api/inventory/kit/checkin', body)
+            .then(function () { showAlert(t('Kit checked in.'), 'success'); refresh(no); })
             .catch(function (m) { kitAlert(kit, m || t('Check in failed.')); });
     }
 

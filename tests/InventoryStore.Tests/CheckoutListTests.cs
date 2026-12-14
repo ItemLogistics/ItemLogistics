@@ -55,6 +55,7 @@ public class CheckoutListTests : IAsyncLifetime
     private Task<IReadOnlyList<CheckoutRow>> List(CheckoutFilter filter, string zone = "UTC") => _db.Use<AppDbContext, IReadOnlyList<CheckoutRow>>(db =>
         new CheckoutListService(new Infrastructure.Repositories.CheckoutRepository(db), new Infrastructure.Repositories.InventoryRepository(db),
             new Infrastructure.Repositories.ClientRepository(db), new Infrastructure.Repositories.KitRepository(db),
+            new Infrastructure.Repositories.StockMovementRepository(db),
             new FixedZoneClock(zone), new FakeTimeProvider { Now = new DateTimeOffset(Now) }).GetAsync(filter));
 
     private async Task<string> Names(CheckoutFilter filter, string zone = "UTC") => string.Join(' ', (await List(filter, zone)).Select(r => r.CheckedOutBy));

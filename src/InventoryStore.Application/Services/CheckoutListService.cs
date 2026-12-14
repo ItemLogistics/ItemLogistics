@@ -12,16 +12,18 @@ public class CheckoutListService : ICheckoutListService
     private readonly IInventoryRepository _inventory;
     private readonly IClientRepository _clients;
     private readonly IKitRepository _kits;
+    private readonly IStockMovementRepository _movements;
     private readonly IAppTimeZone _clock;
     private readonly TimeProvider _time;
 
     public CheckoutListService(ICheckoutRepository checkouts, IInventoryRepository inventory, IClientRepository clients,
-        IKitRepository kits, IAppTimeZone clock, TimeProvider time)
+        IKitRepository kits, IStockMovementRepository movements, IAppTimeZone clock, TimeProvider time)
     {
         _checkouts = checkouts;
         _inventory = inventory;
         _clients   = clients;
         _kits      = kits;
+        _movements = movements;
         _clock     = clock;
         _time      = time;
     }
@@ -43,6 +45,8 @@ public class CheckoutListService : ICheckoutListService
         var rows = records
             .Where(r => filter.Show == CheckoutState.All || CheckoutStanding.Of(r) == CheckoutStanding.Of(filter.Show))
             .Select(Map)
+            .Concat(filter is { WithUsed: true, ClientId: { } user, Show: CheckoutState.All or CheckoutState.Used }
+                ? UsedRows(await _movements.GetByClientIdAsync(user)) : [])
             .Where(row => row.EndedAt is not { } ended || ended >= from && ended <= to)
             .Where(row => !filter.OnlyOverdue || row.IsOverdue)
             .Where(row => filter.Text is null || Contains(row, filter.Text));
@@ -52,11 +56,26 @@ public class CheckoutListService : ICheckoutListService
             ? rows.OrderBy(r => r.CheckedOutAt)
             : rows.OrderByDescending(r => r.EndedAt ?? DateTime.MaxValue).ThenByDescending(r => r.CheckedOutAt)).ToList();
 
+        // What came back unused with a kit is not counted
+        IEnumerable<CheckoutRow> UsedRows(IEnumerable<StockMovement> movements) => movements
+            .GroupBy(m => (m.InventoryItemId, m.KitCheckoutId, m.KitCheckoutId is null ? m.Id : 0))
+            .Select(g => (Out: g.MinBy(m => m.Id)!, Used: g.Sum(m => m.ChangeType == "Consume" ? m.Quantity : -m.Quantity)))
+            .Where(u => u.Used > 0)
+            .Select(u =>
+            {
+                var item = items.GetValueOrDefault(u.Out.InventoryItemId);
+                var client = u.Out.ClientId is { } c ? clients.GetValueOrDefault(c) : null;
+                return new CheckoutRow(u.Out.Id, u.Out.InventoryItemId, item?.Name ?? T("Unknown"), item?.Location, item?.SKU, KitOf(u.Out.KitCheckoutId)?.Name,
+                    client ?? "", u.Out.ClientId, client, u.Used, u.Out.Timestamp, u.Out.Timestamp, null, null, u.Out.JobNumber, u.Out.Notes,
+                    CheckoutStanding.Of(CheckoutState.Used), 0);
+            });
+
+        InventoryItem? KitOf(int? checkout) => checkout is { } c && kits.TryGetValue(c, out var id) ? items.GetValueOrDefault(id) : null;
+
         CheckoutRow Map(CheckoutRecord r)
         {
             var item = items.GetValueOrDefault(r.InventoryItemId);
-            var kit  = r.KitCheckoutId is { } checkout && kits.TryGetValue(checkout, out var id) ? items.GetValueOrDefault(id) : null;
-            return new CheckoutRow(r.Id, r.InventoryItemId, item?.Name ?? T("Unknown"), item?.Location, item?.SKU, kit?.Name,
+            return new CheckoutRow(r.Id, r.InventoryItemId, item?.Name ?? T("Unknown"), item?.Location, item?.SKU, KitOf(r.KitCheckoutId)?.Name,
                 r.CheckedOutBy, r.ClientId, r.ClientId is { } c ? clients.GetValueOrDefault(c) : null,
                 r.Quantity, r.CheckedOutAt, r.CheckedInAt, r.WrittenOffAt, r.WrittenOffBy, r.JobNumber, r.Notes,
                 CheckoutStanding.Of(r), (int)((r.CheckedInAt ?? now) - r.CheckedOutAt).TotalDays);

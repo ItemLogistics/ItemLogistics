@@ -76,6 +76,7 @@ public class DatabaseInitializer
         await EnsureClientsTableAsync(conn);
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "ClientId",           "INTEGER NULL");
         await AddColumnIfMissingAsync(conn, "Clients",         "Email",              "TEXT NULL");
+        await AddColumnIfMissingAsync(conn, "Clients",         "Number",             "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "IsMetadataMatched",  "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "MetadataSource",     "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "SelectedMetadataId", "INTEGER NULL");
@@ -104,6 +105,9 @@ public class DatabaseInitializer
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "JobNumber", "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "StockMovements",  "JobNumber", "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "KitCheckouts",    "JobNumber", "TEXT NULL");
+        await AddColumnIfMissingAsync(conn, "StockMovements",  "ClientId",      "INTEGER NULL");
+        await AddColumnIfMissingAsync(conn, "StockMovements",  "UsedBy",        "TEXT NULL");
+        await AddColumnIfMissingAsync(conn, "StockMovements",  "KitCheckoutId", "INTEGER NULL");
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "WrittenOffAt", "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "WrittenOffBy", "TEXT NULL");
         await EnsureKitConsumableAllocationsTableAsync(conn);
@@ -254,7 +258,7 @@ public class DatabaseInitializer
           "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories" };
 
     private static readonly HashSet<string> _allowedColumns = new(StringComparer.OrdinalIgnoreCase)
-        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy" };
+        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy" };
 
     private static async Task AddColumnIfMissingAsync(
         SqliteConnection conn, string table, string column, string definition)

@@ -241,7 +241,7 @@ public class LocationRequiredTests
         var item = Existing(new ReusableItem { Quantity = 1 }, category: _tools);
         var records = new RecordingCheckoutRepository();
         var checkouts = new CheckoutService(_inventory, records, _activity, new RecordingStockMovementRepository(),
-            new FakeKitRepository(), null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction());
+            new FakeKitRepository(), null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
 
         await checkouts.CheckOutAsync(new CheckOutItemDto(item.Id, "Sam", 1, null), 1, "alex");
         Assert.Equal(1, item.CheckedOutCount);

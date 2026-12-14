@@ -13,11 +13,14 @@
     var scanning          = false;
     var currentItem       = null;
     var lastItem          = null; // stays after its card is gone, so that a location scanned next can take it
-    var listedLocation    = null; // the one in the list of matches
+    var unbooked          = nothingUnbooked; // the item scanned last if nothing was done with it yet
+    var cardItem          = null; // the item the fields were filled in for
+    var listed            = {};   // the location and the client in the list of matches, with the item of before
     window.currentScannedSku = null;
     var pendingAddQuery   = '';
     var _scannerDidAction = false;
     var lookupNo          = 0;    // the answer to an earlier lookup is ignored
+    var pickNo            = 0;    // the lookup the picked client is from
     var skuInput          = document.getElementById('modal-manual-sku');
     var modalEl           = document.getElementById('scannerModal');
 
@@ -29,6 +32,7 @@
     window.openScannerModal = function (sku) {
         resetScanner();
         lastItem = null;
+        unbooked = nothingUnbooked;
         _scannerDidAction = false;
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
@@ -52,6 +56,8 @@
 
     modalEl.addEventListener('hidden.bs.modal', function () {
         stopLive(true);
+        pickNo = ++lookupNo;    // a number that was scanned last must not pick a client for the next time
+        picked.release();
         if (_scannerDidAction) {
             _scannerDidAction = false;
             showFlashToast(t('Action completed.'));
@@ -128,10 +134,41 @@
         currentScannedSku = null;
     };
 
+    // ── The client everything is booked on ───────────────────────────────────
+    var picked = clientPick(document.getElementById('scan-for'), {
+        button: 'btn btn-sm btn-link p-0', bar: 'mb-0 py-2 px-3', ask: 'd-flex gap-1', input: 'form-control form-control-sm', close: 'btn btn-sm btn-outline-secondary'
+    }, {
+        changed: function (client) {
+            if (client) pickNo = lookupNo;
+            ['checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
+            ['checkout-client-dd', 'checkout-client-err'].forEach(function (id) { document.getElementById(id).classList.add('d-none'); });
+            document.getElementById('checkout-client').classList.toggle('d-none', !!client);    // asks for a name only if nobody is picked
+            document.getElementById('checkout-text').textContent = client ? t('Check out to {0}', client.displayName) : t('Check Out');
+        },
+        failed: function (message) { showToast(message, 'danger'); }
+    });
+
+    // A customer number was scanned. If an item was scanned just before, it is for this client.
+    function takeClient(client, no, before) {
+        if (no > pickNo) { picked.set(client); pickNo = no; }
+        if (no !== lookupNo) return;
+        clearCard('');
+        scannerResult.classList.add('d-none');
+        scannerIdle.classList.remove('d-none');
+        before.then(function (item) {
+            if (!item || no !== lookupNo) return;
+            unbooked = Promise.resolve(item);
+            scannerResult.classList.remove('d-none');
+            scannerIdle.classList.add('d-none');
+            if (cardItem === item) currentItem = item;    // what was already typed for it stays
+            loadItemStatus(item);
+        });
+    }
+
     // Empties the item card, so nothing of the item before stays visible.
     function clearCard(title) {
         currentItem = null;
-        listedLocation = null;
+        listed = {};
         document.getElementById('item-name').textContent = title;
         document.getElementById('item-meta').textContent = '';
         document.getElementById('item-stats').innerHTML = '';
@@ -165,31 +202,43 @@
     };
 
     // Shows what `find` returns: one item, a list to choose from, or "not found".
-    function lookUp(title, query, find) {
+    function lookUp(title, query, search) {
+        picked.touch();
         var no = ++lookupNo;
+        var before = unbooked, find = search();
+        unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
         clearCard(title);
         scannerIdle.classList.add('d-none');
         scannerResult.classList.remove('d-none');
         document.getElementById('scanner-action-alert').classList.add('d-none');
-        find().then(function (found) {
-            if (no !== lookupNo) return;
+        find.then(function (found) {
+            // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
+            if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
             if (found && found.id) { loadItemStatus(found); return; }
-            if (found && found.length) showPickDialog(found, query);
+            if (found && found.length) showPickDialog(found, query, before);
             else showNotFound(query);
-            if (!listedLocation) lastItem = null;
+            if (!listed.location) lastItem = null;
         }).catch(function (msg) {
-            if (no !== lookupNo) return;
+            if (no !== lookupNo) { missed(msg); return; }
             lastItem = null;
             clearCard('');
             showActionAlert(msg);
         });
+
+        function missed(msg) { if (query) showActionAlert(query + ': ' + msg); }
     }
 
     function searchByName(query) {
         currentScannedSku = null;
-        lookUp(t('Searching…'), query, function () { return findItemsByName(query); });
+        lookUp(t('Searching…'), query, function () {
+            // A scanned customer number works in this mode too
+            return apiGet('/api/scan?code=' + encodeURIComponent(query)).then(function (found) {
+                return found.client ? findItems(query) : findItemsByName(query);
+            });
+        });
     }
 
     // SDS ("hazmat") module: show a Safety section (signal word + GHS pictograms) for the scanned item.
@@ -229,7 +278,7 @@
             ['action-notes', 'consume-notes', 'checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
         }
         clearCard(item.name);
-        currentItem = lastItem = item;
+        currentItem = lastItem = cardItem = item;
         currentScannedSku = item.sku || null;
         document.getElementById('item-meta').textContent =
             (item.location || '') + (item.sku ? ' · ' + item.sku : '');
@@ -306,7 +355,7 @@
         clearCard('');
         var box = document.getElementById('scan-location');
         box.classList.remove('d-none');
-        var item = lastItem, no = lookupNo;
+        var item = lastItem, no = lookupNo, mine = unbooked;
         showLocationCard(box, location, item,
             { title: 'fw-bold fs-5', move: 'btn btn-primary w-100', row: 'btn btn-sm btn-outline-secondary text-start' },
             {
@@ -315,6 +364,7 @@
                     _scannerDidAction = true;
                     showActionAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
                     if (lastItem === item) lastItem = null;
+                    if (unbooked === mine) unbooked = nothingUnbooked;
                     if (no !== lookupNo) return;    // the next item was scanned meanwhile
                     findLocation(location.code)
                         .then(function (now) { if (no === lookupNo && now) showLocation(now); })
@@ -323,12 +373,13 @@
                 failed: function (message) { showActionAlert(message || t('Action failed.')); }
             });
     }
-    window.pickListedLocation = function () { if (listedLocation) showLocation(listedLocation); };
+    window.pickListedLocation = function () { if (listed.location) showLocation(listed.location); };
+    window.pickListedClient = function () { if (listed.client) takeClient(listed.client, ++lookupNo, listed.before); };
 
-    function showPickDialog(results, query) {
+    function showPickDialog(results, query, before) {
         pendingAddQuery = query || '';
         clearCard(t('Select an item'));
-        listedLocation = results.find(function (r) { return r.contents; }) || null;
+        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before };
         // The label of a location must not become the SKU of a new item
         document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query));
         var picker = document.getElementById('search-results-picker');
@@ -336,6 +387,8 @@
         document.getElementById('search-results-list').innerHTML = results.map(function (r) {
             if (r.contents) return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="pickListedLocation()">' +
                 '<i class="bi bi-geo-alt me-1"></i><span class="fw-semibold">' + escHtml(r.name) + '</span></button>';
+            if (r.displayName) return '<button class="btn btn-sm btn-outline-secondary w-100 text-start mb-1 py-1" onclick="pickListedClient()">' +
+                '<i class="bi bi-person me-1"></i><span class="fw-semibold">' + escHtml(r.displayName) + '</span></button>';
             var avail = r.availableQuantity > 0
                 ? '<span class="badge bg-success ms-1">' + t('{0} avail', r.availableQuantity) + '</span>'
                 : '<span class="badge bg-secondary ms-1">' + t('{0} avail', 0) + '</span>';
@@ -421,9 +474,9 @@
     };
 
     // After an action: new numbers, but the message stays. A lookup that was started meanwhile wins.
-    function refreshCurrentItem() {
-        if (!currentItem) return;
-        var no = lookupNo;
+    function refreshCurrentItem(no) {
+        picked.touch();
+        if (!currentItem || no !== lookupNo) return;
         itemStatus(currentItem.id)
             .then(function (item) { if (no === lookupNo && item && item.id) loadItemStatus(item); })
             .catch(function () {});
@@ -440,10 +493,11 @@
         var sku      = document.getElementById('qa-sku').value.trim() || null;
         var metadataId = parseInt(document.getElementById('qa-metadata-id').value) || null;
         setBtn('btn-quick-add', true);
+        var no = lookupNo;
         apiSend('/api/inventory/quick-add', { name: name, quantity: qty, itemType: type, location: location, sku: sku, metadataId: metadataId })
             .then(function (r) { return r.json(); })
             .then(function (status) {
-                loadItemStatus(status);
+                if (no === lookupNo) { unbooked = Promise.resolve(status); loadItemStatus(status); }
                 showActionAlert(t('Item added successfully.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
@@ -489,39 +543,53 @@
         btn.disabled = loading;
     }
 
+    function book(url, body) {
+        var before = unbooked, no = lookupNo;
+        unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
+        return apiSend(url, body).catch(function (msg) {
+            if (no === lookupNo) unbooked = before;
+            throw msg;
+        });
+    }
+
     window.doCheckout = function () {
         if (!currentItem) return;
-        var name     = document.getElementById('checkout-client-input').value.trim();
-        var clientId = parseInt(document.getElementById('checkout-client-id').value) || null;
+        var client   = picked.get();
+        var name     = client ? client.displayName : document.getElementById('checkout-client-input').value.trim();
+        var clientId = client ? client.id : parseInt(document.getElementById('checkout-client-id').value) || null;
         var qty      = parseInt(document.getElementById('action-qty').value) || 1;
         var notes    = document.getElementById('action-notes').value.trim() || null;
         var nameErr  = document.getElementById('checkout-client-err');
         if (!name) { nameErr.classList.remove('d-none'); document.getElementById('checkout-client-input').focus(); return; }
         nameErr.classList.add('d-none');
         setBtn('btn-checkout', true);
-        apiSend('/api/inventory/checkout', { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: notes, jobNumber: jobNumberFrom('action-job') })
+        var no = lookupNo;
+        book('/api/inventory/checkout', { itemId: currentItem.id, checkedOutBy: name, clientId: clientId, quantity: qty, notes: notes, jobNumber: jobNumberFrom('action-job') })
             .then(function () {
-                document.getElementById('checkout-client-input').value = '';
-                document.getElementById('checkout-client-id').value = '';
-                document.getElementById('checkout-client-dd').classList.add('d-none');
-                clearJobNumber('action-job');
-                showActionAlert(t('Checked out successfully.'), 'success');
+                if (no === lookupNo) {
+                    document.getElementById('checkout-client-input').value = '';
+                    document.getElementById('checkout-client-id').value = '';
+                    document.getElementById('checkout-client-dd').classList.add('d-none');
+                    clearJobNumber('action-job');
+                }
+                showActionAlert(client ? t('Checked out to {0}.', name) : t('Checked out successfully.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
-                refreshCurrentItem();
+                refreshCurrentItem(no);
             })
             .catch(function (msg) { showActionAlert(msg || t('Check out failed.')); })
             .finally(function () { setBtn('btn-checkout', false); });
     };
 
     window.doCheckin = function (recordId) {
+        var no = lookupNo;
         document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = true; });
-        apiSend('/api/inventory/checkin', { recordId: recordId, notes: null })
+        book('/api/inventory/checkin', { recordId: recordId, notes: null })
             .then(function () {
                 showActionAlert(t('Checked in successfully.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
-                refreshCurrentItem();
+                refreshCurrentItem(no);
             })
             .catch(function (msg) {
                 showActionAlert(msg || t('Check in failed.'));
@@ -531,13 +599,14 @@
 
     window.doMarkLost = function (recordId) {
         if (!confirm(t('Mark this item as lost?'))) return;
+        var no = lookupNo;
         document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = true; });
-        apiSend('/api/inventory/lost', { recordId: recordId, notes: null })
+        book('/api/inventory/lost', { recordId: recordId, notes: null })
             .then(function () {
                 showActionAlert(t('Item marked as lost.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
-                refreshCurrentItem();
+                refreshCurrentItem(no);
             })
             .catch(function (msg) {
                 showActionAlert(msg || t('Action failed.'));
@@ -547,15 +616,18 @@
 
     window.doConsume = function () {
         if (!currentItem) return;
+        if (picked.expired()) { showActionAlert(t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning'); return; }
         var qty   = parseInt(document.getElementById('consume-qty').value) || 1;
         var notes = document.getElementById('consume-notes').value.trim() || null;
+        var client = picked.get();
         setBtn('btn-consume', true);
-        apiSend('/api/inventory/consume', { itemId: currentItem.id, quantity: qty, notes: notes, jobNumber: jobNumberFrom('consume-job') })
+        var no = lookupNo;
+        book('/api/inventory/consume', { itemId: currentItem.id, quantity: qty, notes: notes, jobNumber: jobNumberFrom('consume-job'), clientId: client && client.id })
             .then(function () {
-                showActionAlert(tn(qty, 'Consumed {0} unit.', 'Consumed {0} units.'), 'success');
+                showActionAlert(consumedText(qty, client), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
-                refreshCurrentItem();
+                refreshCurrentItem(no);
             })
             .catch(function (msg) { showActionAlert(msg || t('Consume failed.')); })
             .finally(function () { setBtn('btn-consume', false); });
@@ -567,66 +639,21 @@
         var qty   = parseInt(document.getElementById('consume-qty').value) || 1;
         var notes = document.getElementById('consume-notes').value.trim() || null;
         setBtn('btn-restock', true);
+        var no = lookupNo;
         clearJobNumber('consume-job');
-        apiSend('/api/inventory/restock', { itemId: currentItem.id, quantity: qty, notes: notes })
+        book('/api/inventory/restock', { itemId: currentItem.id, quantity: qty, notes: notes })
             .then(function () {
                 showActionAlert(tn(qty, 'Restocked {0} unit.', 'Restocked {0} units.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
-                refreshCurrentItem();
+                refreshCurrentItem(no);
             })
             .catch(function (msg) { showActionAlert(msg || t('Restock failed.')); })
             .finally(function () { setBtn('btn-restock', false); });
     };
 
-    var _clientTimer = null;
-
-    window.onClientInput = function () {
-        clearTimeout(_clientTimer);
-        document.getElementById('checkout-client-id').value = '';
-        var q = (document.getElementById('checkout-client-input').value || '').trim();
-        if (q.length < 1) { hideClientDd(); return; }
-        _clientTimer = setTimeout(function () {
-            apiGet('/api/clients/search?q=' + encodeURIComponent(q))
-                .then(function (clients) { showClientDd(clients, q); })
-                .catch(function () { hideClientDd(); });
-        }, 200);
-    };
-
-    function showClientDd(clients, query) {
-        var dd = document.getElementById('checkout-client-dd');
-        var rows = (clients || []).map(function (c) {
-            return '<div class="px-2 py-1" style="cursor:pointer" ' +
-                'data-name="' + escHtml(c.displayName) + '" onmousedown="selectClient(' + c.id + ', this.dataset.name)" ' +
-                'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-                escHtml(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + escHtml(c.phone) + '</span>' : '') +
-                '</div>';
-        });
-        rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-            'data-name="' + escHtml(query) + '" onmousedown="quickCreateClient(this.dataset.name)" ' +
-            'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-            '<i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', escHtml(query)) + '</div>');
-        dd.innerHTML = rows.join('');
-        dd.classList.remove('d-none');
-    }
-
-    function hideClientDd() {
-        document.getElementById('checkout-client-dd').classList.add('d-none');
-    }
-
-    window.selectClient = function (id, name) {
-        document.getElementById('checkout-client-id').value = id;
-        document.getElementById('checkout-client-input').value = name;
-        hideClientDd();
-    };
-
-    window.quickCreateClient = function (name) {
-        hideClientDd();
-        apiSend('/api/clients/quick-create', { name: name })
-            .then(function (r) { return r.json(); })
-            .then(function (c) { selectClient(c.id, c.displayName); })
-            .catch(function (msg) { showActionAlert(typeof msg === 'string' ? msg : t('Failed to create client.')); });
-    };
+    clientField(document.getElementById('checkout-client-input'), document.getElementById('checkout-client-id'), document.getElementById('checkout-client-dd'),
+        { failed: function (message) { showActionAlert(message); } });
 
     window.showMetadataInfo = function () {
         if (!(window.modules && window.modules.lookup)) return;

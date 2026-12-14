@@ -87,13 +87,16 @@ test('an unknown code is looked up by name after the empty answer', async () => 
     assert.deepEqual(page.asked, ['/api/scan?code=X1', '/api/inventory/search?q=X1']);
 });
 
-test('a code finds its item, its location, or the choice between both', async () => {
+test('a code finds its item, its location, its client, or the choice between them', async () => {
     const status = { id: 7, name: 'Drill' };
     const found = answer => answering({ '/api/scan': { ...nothing, ...answer }, '/api/inventory/': status }).findItems('X1');
 
     assert.equal((await found({ items: [{ id: 7 }] })).name, 'Drill');
     assert.equal((await found({ location: shelf })).name, 'Shelf A');
     assert.deepEqual([...await found({ location: shelf, items: [{ id: 7 }] })].map(one => one.id), [12, 7]);
+    const client = { id: 3, displayName: 'Müller', number: 'X1' };
+    assert.equal((await found({ client })).displayName, 'Müller');
+    assert.deepEqual([...await found({ client, items: [{ id: 7 }] })].map(one => one.id), [3, 7]);
 });
 
 test('the label of a deleted location says so and is not looked up by name', async () => {

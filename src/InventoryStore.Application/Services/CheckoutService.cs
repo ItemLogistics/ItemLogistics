@@ -17,6 +17,7 @@ public class CheckoutService : ICheckoutService
     private readonly INtfyService _ntfy;
     private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
+    private readonly IClientRepository _clients;
 
     public CheckoutService(
         IInventoryRepository inventoryRepo,
@@ -27,7 +28,8 @@ public class CheckoutService : ICheckoutService
         IMaintenanceRepository maintenanceRepo,
         INtfyService ntfy,
         IWebhookService webhooks,
-        IStockTransaction stock)
+        IStockTransaction stock,
+        IClientRepository clients)
     {
         _inventoryRepo     = inventoryRepo;
         _checkoutRepo      = checkoutRepo;
@@ -38,6 +40,7 @@ public class CheckoutService : ICheckoutService
         _ntfy              = ntfy;
         _webhooks          = webhooks;
         _stock             = stock;
+        _clients           = clients;
     }
 
     // Takes the payload as it is now, not as it is when the message goes out.
@@ -75,15 +78,16 @@ public class CheckoutService : ICheckoutService
             throw new InvalidOperationException(
                 T("Only {0} available. Cannot check out {1}.", reusable.AvailableQuantity, dto.Quantity));
 
+        var (clientId, borrower) = await Borrower.FindAsync(_clients, dto.ClientId, dto.CheckedOutBy);
         var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
         var record = new CheckoutRecord
         {
             InventoryItemId = dto.InventoryItemId,
-            CheckedOutBy    = dto.CheckedOutBy,
+            CheckedOutBy    = borrower,
             Quantity        = dto.Quantity,
             Notes           = dto.Notes,
             CheckedOutAt    = DateTime.UtcNow,
-            ClientId        = dto.ClientId,
+            ClientId        = clientId,
             JobNumber       = jobNumber
         };
 
@@ -97,12 +101,12 @@ public class CheckoutService : ICheckoutService
         {
             UserId = userId, Username = username,
             Action = "CheckOut", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"'{dto.CheckedOutBy}' checked out {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
+            Details = $"'{borrower}' checked out {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
         });
 
-        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(item.Name, dto.CheckedOutBy, null));
+        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(item.Name, borrower, null));
         Webhook("item.checkout",
-            new { item = ItemPayload(item), actor = username, checkedOutBy = dto.CheckedOutBy, quantity = dto.Quantity });
+            new { item = ItemPayload(item), actor = username, checkedOutBy = borrower, quantity = dto.Quantity });
         return MapRecord(created, item.Name);
     });
 
@@ -281,6 +285,8 @@ public class CheckoutService : ICheckoutService
         if (consumable.Quantity < dto.Quantity)
             throw new InsufficientQuantityException(dto.Quantity, consumable.Quantity);
 
+        var client = dto.ClientId is not { } clientId ? null
+            : await _clients.GetByIdAsync(clientId) ?? throw new KeyNotFoundException(T("Client not found."));
         var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
         consumable.Quantity  -= dto.Quantity;
         consumable.UpdatedAt  = DateTime.UtcNow;
@@ -290,7 +296,7 @@ public class CheckoutService : ICheckoutService
         {
             UserId = userId, Username = username,
             Action = "Consume", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"Consumed {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
+            Details = $"Consumed {dto.Quantity}x '{item.Name}'" + (client is not null ? $" for '{client.DisplayName}'" : "") + JobNumberFormat.Suffix(jobNumber)
                       + (dto.Notes is not null ? $": {dto.Notes}" : "")
         });
 
@@ -300,7 +306,7 @@ public class CheckoutService : ICheckoutService
         {
             InventoryItemId = item.Id, ChangeType = "Consume", Quantity = dto.Quantity,
             UserId = userId, Username = username, Notes = dto.Notes, Timestamp = DateTime.UtcNow,
-            JobNumber = jobNumber
+            JobNumber = jobNumber, ClientId = client?.Id, UsedBy = client?.DisplayName
         });
 
         Webhook("item.consumed",

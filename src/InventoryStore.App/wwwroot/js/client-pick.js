@@ -1,0 +1,144 @@
+// A field that finds clients by name, phone or customer number, and the client who is picked for everything scanned next.
+
+// input: the visible field, idField: gets the id of the chosen client, list: the box for what was found.
+// on.chosen(client) is optional, on.failed(message) shows why a new client could not be created.
+window.clientField = function (input, idField, list, on) {
+    var timer = null, no = 0;    // the answer to an earlier search is ignored
+
+    function close() {
+        clearTimeout(timer);
+        no++;
+        list.classList.add('d-none');
+    }
+
+    function choose(client) {
+        close();
+        idField.value = client.id;
+        input.value = client.displayName;
+        if (on.chosen) on.chosen(client);
+    }
+
+    // The field was closed, emptied for the next item or changed while the answer was on its way
+    function isLate(mine, query) { return mine !== no || !input.isConnected || input.value.trim() !== query; }
+
+    function create(name) {
+        close();
+        var mine = no;
+        apiSend('/api/clients/quick-create', { name: name })
+            .then(function (r) { return r.json(); })
+            .then(function (client) { if (!isLate(mine, name)) choose(client); })
+            .catch(function (msg) { on.failed(typeof msg === 'string' ? msg : t('Failed to create client.')); });
+    }
+
+    function show(clients, query) {
+        list.innerHTML = clients.map(function (c, i) {
+            var details = [c.number, c.phone].filter(Boolean).join(' · ');
+            return '<div class="client-row" data-index="' + i + '">' + escHtml(c.displayName) +
+                (details ? '<span class="text-muted ms-2">' + escHtml(details) + '</span>' : '') + '</div>';
+        }).join('') +
+            '<div class="client-row text-primary border-top" data-create><i class="bi bi-person-plus me-1"></i>' + t('Create “{0}”', escHtml(query)) + '</div>';
+        list.querySelectorAll('[data-index]').forEach(function (row) {
+            row.addEventListener('mousedown', function () { choose(clients[+row.dataset.index]); });
+        });
+        list.querySelector('[data-create]').addEventListener('mousedown', function () { create(query); });
+        list.classList.remove('d-none');
+    }
+
+    function search(entered) {
+        clearTimeout(timer);
+        var query = input.value.trim(), mine = ++no;
+        if (!query) { close(); return; }
+        apiGet('/api/clients/search?q=' + encodeURIComponent(query)).then(function (clients) {
+            if (isLate(mine, query)) return;
+            var scanned = entered && clients.find(function (c) { return c.number && c.number.toUpperCase() === query.toUpperCase(); });
+            if (scanned) choose(scanned); else show(clients, query);
+        }).catch(function () { if (mine === no) close(); });
+    }
+
+    input.addEventListener('input', function () {
+        idField.value = '';
+        no++;
+        clearTimeout(timer);
+        if (input.value.trim()) timer = setTimeout(search, 200); else close();
+    });
+    // A scanner ends with Enter, so a complete customer number is taken at once
+    input.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!idField.value) search(true);
+    });
+};
+
+// The item a customer number scanned next belongs to, as a promise, because the number can be scanned before the answer
+// about the item is here. before: the same for the scan before, it still counts after a customer number or a location.
+window.nothingUnbooked = Promise.resolve(null);
+window.unbookedAfter = function (find, before) {
+    return find.then(function (found) {
+        if (!found) return null;
+        if (found.displayName || found.contents) return before;
+        return found.id ? found : null;
+    }, function () { return before; });
+};
+
+// The bar "For: Müller GmbH". It lives in the open page only and is empty again after 10 minutes without a scan, so that
+// nobody books on the client of the person before.
+// look: the classes of the parts. changed(client): after every change, null if nobody is picked. failed(message).
+window.clientPick = function (box, look, on) {
+    var IDLE = 10 * 60 * 1000;
+    var client = null, lastUse = 0, timer = null;
+
+    function set(next) {
+        client = next;
+        touch();
+        draw();
+        on.changed(client);
+    }
+
+    function touch() {
+        clearTimeout(timer);
+        if (!client) return;
+        lastUse = Date.now();
+        timer = setTimeout(expire, IDLE);
+    }
+
+    // The timer stands still while a tablet sleeps, therefore the clock decides
+    function expire() { if (client && Date.now() - lastUse >= IDLE) set(null); }
+    document.addEventListener('visibilitychange', expire);
+
+    function draw() {
+        if (!client) {
+            box.innerHTML = '<button type="button" class="' + look.button + '"><i class="bi bi-person me-1"></i>' + t('Pick a client first') + '</button>';
+            box.querySelector('button').addEventListener('click', ask);
+            return;
+        }
+        box.innerHTML = '<div class="alert alert-primary d-flex align-items-center gap-2 ' + look.bar + '" role="status">' +
+            '<i class="bi bi-person-check-fill"></i><div class="flex-grow-1 text-break">' +
+            t('For: {0}', '<strong>' + escHtml(client.displayName) + '</strong>') +
+            (client.number ? ' <span class="small">' + escHtml(client.number) + '</span>' : '') + '</div>' +
+            '<button type="button" class="' + look.close + '" title="' + escHtml(t('Release client')) + '" aria-label="' + escHtml(t('Release client')) + '">' +
+            '<i class="bi bi-x-lg"></i></button></div>';
+        box.querySelector('button').addEventListener('click', function () { set(null); });
+    }
+
+    function ask() {
+        box.innerHTML = '<div class="' + look.ask + '"><div class="position-relative flex-grow-1">' +
+            '<input type="text" class="' + look.input + '" placeholder="' + escHtml(t('Name or customer number…')) + '" aria-label="' + escHtml(t('Client')) + '" autocomplete="off">' +
+            '<div class="client-list d-none"></div></div>' +
+            '<button type="button" class="' + look.close + '" title="' + escHtml(t('Cancel')) + '" aria-label="' + escHtml(t('Cancel')) + '"><i class="bi bi-x-lg"></i></button></div>';
+        var input = box.querySelector('input');
+        clientField(input, {}, box.querySelector('.client-list'), { chosen: set, failed: on.failed });
+        box.querySelector('button').addEventListener('click', draw);
+        input.focus();
+    }
+
+    draw();
+    return {
+        get: function () { expire(); return client; },
+        set: set,
+        // True if the client shown until now is released by this call. Then nothing may be booked.
+        expired: function () { var was = client; expire(); return !!was && !client; },
+        // Something was scanned or booked
+        touch: function () { expire(); touch(); },
+        release: function () { if (client) set(null); else draw(); }
+    };
+};

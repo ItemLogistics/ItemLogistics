@@ -25,6 +25,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (el) {
         _detailModal = new bootstrap.Modal(el);
         _canWrite = el.dataset.canWrite === '1';
+        if (_canWrite) clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
+            { failed: message => showAlert('modal-alert', message, 'danger') });
         el.addEventListener('hidden.bs.modal', () => {
             if (_needsReload) { showFlashToast(t('Changes saved.')); location.reload(); }
         });
@@ -490,7 +492,8 @@ function populateKitView(s) {
             <input type="text" id="kit-co-job" class="form-control form-control-sm" maxlength="50" placeholder="${esc(t('Optional'))}" autocomplete="off"></div>` : ''}
         <div class="row g-2 mb-3 align-items-end">
             <div class="col"><label class="form-label small mb-1">${t('Borrower')}</label>
-                <input type="text" id="kit-co-by" class="form-control form-control-sm" placeholder="${esc(t('Name'))}"></div>
+                <div class="position-relative"><input type="text" id="kit-co-by" class="form-control form-control-sm" placeholder="${esc(t('Search by name…'))}" autocomplete="off">
+                <input type="hidden" id="kit-co-client-id"><div id="kit-co-dd" class="client-list d-none"></div></div></div>
             <div class="col-2"><label class="form-label small mb-1">${t('Kits')}</label>
                 <input type="number" id="kit-co-qty" class="form-control form-control-sm" value="1" min="1"></div>
             <div class="col-auto"><button class="btn btn-sm btn-primary" onclick="handleKitCheckout()">
@@ -499,6 +502,8 @@ function populateKitView(s) {
     ` : '';
 
     document.getElementById('actions-kit').innerHTML = membersTable + checkoutsHtml + actionPanel;
+    if (canWrite) clientField(document.getElementById('kit-co-by'), document.getElementById('kit-co-client-id'), document.getElementById('kit-co-dd'),
+        { failed: message => showAlert('modal-alert', message, 'danger') });
 }
 
 // POSTs JSON to a /api/inventory/kit/* endpoint. Resolves to the parsed body, or throws the
@@ -566,9 +571,10 @@ async function runKitAction(path, body, successMsg) {
 
 window.handleKitCheckout = function () {
     const by  = (document.getElementById('kit-co-by').value || '').trim();
+    const clientId = parseInt(document.getElementById('kit-co-client-id').value) || null;
     const qty = parseInt(document.getElementById('kit-co-qty').value) || 1;
     if (!by) { showAlert('modal-alert', t('Enter a borrower name first.'), 'warning'); return; }
-    runKitAction('checkout', { kitId: _currentItemId, quantity: qty, checkedOutBy: by, jobNumber: jobNumberFrom('kit-co-job') }, t('Kit checked out.'));
+    runKitAction('checkout', { kitId: _currentItemId, quantity: qty, checkedOutBy: by, clientId, jobNumber: jobNumberFrom('kit-co-job') }, t('Kit checked out.'));
 };
 
 async function doKitCheckin(kitCheckoutId, usage) {
@@ -729,57 +735,6 @@ function formatExpiry(dateStr) {
     }
     return esc(pretty);
 }
-
-// ── Client typeahead for checkout ─────────────────────────────────────────────
-var _coClientTimer = null;
-
-window.onCoClientInput = function () {
-    clearTimeout(_coClientTimer);
-    document.getElementById('co-client-id').value = '';
-    var q = (document.getElementById('co-by').value || '').trim();
-    if (q.length < 1) { hideCoClientDd(); return; }
-    _coClientTimer = setTimeout(function () {
-        fetch('/api/clients/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (clients) { showCoClientDd(clients, q); })
-            .catch(function () { hideCoClientDd(); });
-    }, 200);
-};
-
-function showCoClientDd(clients, query) {
-    var dd = document.getElementById('co-client-dd');
-    var rows = (clients || []).map(function (c) {
-        return '<div class="px-2 py-1" style="cursor:pointer" ' +
-            'data-name="' + escHtml(c.displayName) + '" onmousedown="selectCoClient(' + c.id + ', this.dataset.name)" ' +
-            'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-            escHtml(c.displayName) + (c.phone ? '<span class="text-muted ms-2">' + escHtml(c.phone) + '</span>' : '') +
-            '</div>';
-    });
-    rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-        'data-name="' + escHtml(query) + '" onmousedown="quickCreateCoClient(this.dataset.name)" ' +
-        'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        '<i class="bi bi-person-plus me-1"></i>' + t('Create "{0}"', escHtml(query)) + '</div>');
-    dd.innerHTML = rows.join('');
-    dd.classList.remove('d-none');
-}
-
-function hideCoClientDd() {
-    document.getElementById('co-client-dd').classList.add('d-none');
-}
-
-window.selectCoClient = function (id, name) {
-    document.getElementById('co-client-id').value = id;
-    document.getElementById('co-by').value = name;
-    hideCoClientDd();
-};
-
-window.quickCreateCoClient = function (name) {
-    hideCoClientDd();
-    apiSend('/api/clients/quick-create', { name: name })
-        .then(function (r) { return r.json(); })
-        .then(function (c) { selectCoClient(c.id, c.displayName); })
-        .catch(function (msg) { showAlert('modal-alert', typeof msg === 'string' ? msg : t('Failed to create client.'), 'danger'); });
-};
 
 // ── Edit item modal ───────────────────────────────────────────────────────────
 

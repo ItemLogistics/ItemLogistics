@@ -92,7 +92,16 @@
                         <tbody>
                             @foreach (var used in job.Consumables)
                             {
-                                <tr><td>@used.ItemName</td><td class="text-end">@used.QuantityUsed</td></tr>
+                                <tr>
+                                    <td>
+                                        @used.ItemName
+                                        @if (used.Client is not null)
+                                        {
+                                            <div class="text-muted small">@used.Client</div>
+                                        }
+                                    </td>
+                                    <td class="text-end">@used.QuantityUsed</td>
+                                </tr>
                             }
                         </tbody>
                     </table>

@@ -14,6 +14,7 @@ public static class CheckoutStanding
         CheckoutState.Returned   => "Returned",
         CheckoutState.Lost       => "Lost",
         CheckoutState.WrittenOff => "Written off",
+        CheckoutState.Used       => "Used",
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null)
     };
 }

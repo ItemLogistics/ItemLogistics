@@ -3,6 +3,7 @@ namespace InventoryStore.Domain.Entities;
 public class Client
 {
     public int Id { get; set; }
+    public string? Number { get; set; } // "Customer number", can be scanned like a SKU
     public string FirstName { get; set; } = string.Empty;
     public string? LastName { get; set; }
     public string? Phone { get; set; }

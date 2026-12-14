@@ -245,6 +245,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Client>(e =>
         {
             e.HasKey(c => c.Id);
+            e.Property(c => c.Number).HasMaxLength(50);
             e.Property(c => c.FirstName).IsRequired().HasMaxLength(100);
             e.Property(c => c.LastName).HasMaxLength(100);
             e.Property(c => c.Phone).HasMaxLength(50);

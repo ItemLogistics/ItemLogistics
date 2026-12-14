@@ -39,7 +39,7 @@ internal record MaintenanceReturnRequest(int ItemId, string? Notes = null);
 internal record MaintenanceScheduleRequest(int ItemId, string? LastMaintainedDate, int IntervalValue, int IntervalUnit, string? Notes);
 internal record CheckInRequest(int RecordId, string? Notes);
 internal record MarkLostRequest(int RecordId, string? Notes);
-internal record ConsumeRequest(int ItemId, int Quantity, string? Notes, string? JobNumber = null);
+internal record ConsumeRequest(int ItemId, int Quantity, string? Notes, string? JobNumber = null, int? ClientId = null);
 internal record RestockRequest(int ItemId, int Quantity, string? Notes);
 internal record KitActionRequest(int KitId, int Quantity = 1, string? CheckedOutBy = null, int? ClientId = null, string? Notes = null, bool AllowPartialFallback = false, string? JobNumber = null);
 internal record KitCheckoutRefRequest(int KitCheckoutId);
@@ -1302,7 +1302,7 @@ internal class Program
             static object ListRow(InventoryItemDto i) =>
                 new { i.Id, i.Name, i.Location, i.SKU, i.ItemType, i.AvailableQuantity, i.CategoryName, i.CategoryColor, Tags = i.Tags.Select(t => t.Name) };
 
-            // What a scanned code stands for: items with this SKU, the location with this label, or both
+            // What a scanned code stands for: items with this SKU, the location with this label, the client with this number, or several of them
             endpoints.MapGet("/api/scan", [Authorize] async (string? code, ClaimsPrincipal user, IScanService svc) =>
             {
                 if (string.IsNullOrWhiteSpace(code)) return Results.BadRequest();
@@ -1314,6 +1314,7 @@ internal class Program
                         l.Id, l.Name, Code = LocationLabel.Of(l.Id), Contents = l.Contents.Select(ListRow),
                         CanMove = user.IsInRole("Admin") || user.IsInRole("Manager") || user.IsInRole("Staff")
                     } : null,
+                    Client = found.Client is { } c ? new { c.Id, c.DisplayName, c.Number } : null,
                     found.LocationGone,
                     Items = found.Items.Select(ListRow)
                 });
@@ -1419,7 +1420,7 @@ internal class Program
                 var (uid, uname) = HttpContextExtensions.GetUser(ctx);
                 try
                 {
-                    await svc.ConsumeAsync(new Application.DTOs.ConsumeItemDto(dto.ItemId, dto.Quantity, dto.Notes, dto.JobNumber), uid, uname);
+                    await svc.ConsumeAsync(new Application.DTOs.ConsumeItemDto(dto.ItemId, dto.Quantity, dto.Notes, dto.JobNumber, dto.ClientId), uid, uname);
                     return Results.Ok();
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
@@ -1564,7 +1565,7 @@ internal class Program
             {
                 if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
                 var clients = await svc.SearchAsync(q);
-                return Results.Ok(clients.Select(c => new { c.Id, c.DisplayName, c.FirstName, c.LastName, c.Phone }));
+                return Results.Ok(clients.Select(c => new { c.Id, c.DisplayName, c.FirstName, c.LastName, c.Phone, c.Number }));
             });
 
             endpoints.MapGet("/api/clients/{id:int}", [Authorize] async (int id, IClientService svc) =>
@@ -1578,8 +1579,8 @@ internal class Program
                 var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.CreateClientDto>();
                 if (dto is null || string.IsNullOrWhiteSpace(dto.FirstName))
                     return Results.BadRequest(new { error = T("FirstName is required.") });
-                var client = await svc.CreateAsync(dto);
-                return Results.Ok(client);
+                try { return Results.Ok(await svc.CreateAsync(dto)); }
+                catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
             });
 
             endpoints.MapPut("/api/clients/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, HttpContext ctx, IClientService svc) =>
@@ -1589,6 +1590,7 @@ internal class Program
                     return Results.BadRequest(new { error = T("FirstName is required.") });
                 try { await svc.UpdateAsync(id, dto); return Results.Ok(); }
                 catch (KeyNotFoundException) { return Results.NotFound(); }
+                catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
             });
 
             endpoints.MapDelete("/api/clients/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, IClientService svc) =>
@@ -1607,14 +1609,14 @@ internal class Program
             });
 
             endpoints.MapGet("/api/clients/{id:int}/history", [Authorize] async (int id, ICheckoutListService svc) =>
-                Results.Ok(await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id))));
+                Results.Ok(await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id, WithUsed: true))));
 
             endpoints.MapGet("/api/clients/{id:int}/history.csv", [Authorize] async (int id, CheckoutState? show, ICheckoutListService svc, IAppTimeZone clock) =>
             {
                 var state = show ?? CheckoutState.All;
                 if (!Enum.IsDefined(state)) return Results.BadRequest();
                 // The window filters the whole list, so the file has the same order
-                var rows = (await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id)))
+                var rows = (await svc.GetAsync(new CheckoutFilter(CheckoutState.All, id, WithUsed: true)))
                     .Where(r => state == CheckoutState.All || r.Standing == CheckoutStanding.Of(state));
                 return Results.File(CsvDownload.Bytes(InventoryStore.Application.Services.CheckoutListCsv.Write(rows)),
                     CsvDownload.ContentType, $"client-{id}-{clock.Today():yyyy-MM-dd}.csv");

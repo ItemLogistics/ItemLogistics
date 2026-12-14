@@ -14,4 +14,7 @@ public class StockMovement
     public string? Username { get; set; }
     public string? Notes { get; set; }
     public string? JobNumber { get; set; }
+    public int? ClientId { get; set; }                      // who it was used for, if a client was picked
+    public string? UsedBy { get; set; }                     // the name at that time, it stays after the client was deleted
+    public int? KitCheckoutId { get; set; }                 // what came back unused belongs to what went out with the same kit
 }

@@ -11,7 +11,8 @@ public record ClientDto(
     string? Notes,
     DateTime CreatedAt,
     DateTime UpdatedAt,
-    string DisplayName
+    string DisplayName,
+    string? Number = null
 );
 
 public record CreateClientDto(
@@ -21,7 +22,8 @@ public record CreateClientDto(
     string? Email,
     DateOnly? DateOfBirth,
     string? Address,
-    string? Notes
+    string? Notes,
+    string? Number = null
 );
 
 public record UpdateClientDto(
@@ -31,5 +33,6 @@ public record UpdateClientDto(
     string? Email,
     DateOnly? DateOfBirth,
     string? Address,
-    string? Notes
+    string? Notes,
+    string? Number = null
 );

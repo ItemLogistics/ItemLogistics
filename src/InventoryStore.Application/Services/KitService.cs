@@ -19,6 +19,7 @@ public class KitService : IKitService
     private readonly INtfyService _ntfy;
     private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
+    private readonly IClientRepository _clients;
 
     public KitService(
         IInventoryRepository inventoryRepo,
@@ -28,7 +29,8 @@ public class KitService : IKitService
         IStockMovementRepository stockMovementRepo,
         INtfyService ntfy,
         IWebhookService webhooks,
-        IStockTransaction stock)
+        IStockTransaction stock,
+        IClientRepository clients)
     {
         _inventoryRepo     = inventoryRepo;
         _kitRepo           = kitRepo;
@@ -38,6 +40,7 @@ public class KitService : IKitService
         _ntfy              = ntfy;
         _webhooks          = webhooks;
         _stock             = stock;
+        _clients           = clients;
     }
 
     // Takes the payload as it is now, not as it is when the message goes out.
@@ -128,13 +131,14 @@ public class KitService : IKitService
                 return new KitActionResultDto(false, true, true, shortages);
         }
 
+        var (clientId, borrower) = await Borrower.FindAsync(_clients, dto.ClientId, dto.CheckedOutBy);
         var jobNumber = JobNumberFormat.Normalize(dto.JobNumber);
         var kitCheckout = await _kitRepo.CreateCheckoutAsync(new KitCheckout
         {
             KitItemId    = kit.Id,
-            CheckedOutBy = dto.CheckedOutBy ?? "",
+            CheckedOutBy = borrower,
             Quantity     = qty,
-            ClientId     = dto.ClientId,
+            ClientId     = clientId,
             Notes        = dto.Notes,
             CheckedOutAt = DateTime.UtcNow,
             JobNumber    = jobNumber
@@ -152,9 +156,9 @@ public class KitService : IKitService
                 await _checkoutRepo.CreateAsync(new CheckoutRecord
                 {
                     InventoryItemId = component.Id,
-                    CheckedOutBy    = dto.CheckedOutBy ?? "",
+                    CheckedOutBy    = borrower,
                     Quantity        = actual,
-                    ClientId        = dto.ClientId,
+                    ClientId        = clientId,
                     Notes           = dto.Notes,
                     CheckedOutAt    = DateTime.UtcNow,
                     KitCheckoutId   = kitCheckout.Id,
@@ -172,7 +176,7 @@ public class KitService : IKitService
                 consumable.Quantity  = Math.Max(0, consumable.Quantity - actual);
                 consumable.UpdatedAt = DateTime.UtcNow;
                 await _inventoryRepo.UpdateAsync(consumable);
-                await RecordConsumeAsync(consumable, actual, userId, username, $"Kit '{kit.Name}' checkout", jobNumber);
+                await RecordConsumeAsync(consumable, actual, userId, username, $"Kit '{kit.Name}' checkout", kitCheckout);
                 await _kitRepo.AddAllocationAsync(new KitConsumableAllocation
                 {
                     KitCheckoutId     = kitCheckout.Id,
@@ -184,10 +188,10 @@ public class KitService : IKitService
         }
 
         await LogAsync(userId, username, "KitCheckOut", kit.Id,
-            $"'{dto.CheckedOutBy}' checked out {qty}x kit '{kit.Name}'" + JobNumberFormat.Suffix(jobNumber));
-        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(kit.Name, dto.CheckedOutBy ?? "", null));
+            $"'{borrower}' checked out {qty}x kit '{kit.Name}'" + JobNumberFormat.Suffix(jobNumber));
+        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(kit.Name, borrower, null));
         Webhook("kit.checkout",
-            new { kit = new { id = kit.Id, name = kit.Name }, actor = username, checkedOutBy = dto.CheckedOutBy, quantity = qty });
+            new { kit = new { id = kit.Id, name = kit.Name }, actor = username, checkedOutBy = borrower, quantity = qty });
 
         return new KitActionResultDto(true, false, kit.AllowPartial, Array.Empty<KitShortageDto>());
     });
@@ -295,12 +299,14 @@ public class KitService : IKitService
                     item.UpdatedAt = DateTime.UtcNow;
                     await _inventoryRepo.UpdateAsync(item);
 
+                    // Older versions did not store the client of what went out, then it is missing here as well
+                    var wentOut = (await _stockMovementRepo.GetByInventoryItemIdAsync(item.Id)).FirstOrDefault(m => m.KitCheckoutId == kitCheckout.Id);
                     await _stockMovementRepo.AddAsync(new StockMovement
                     {
                         InventoryItemId = item.Id, ChangeType = "Restock", Quantity = returnQty,
                         UserId = userId, Username = username,
                         Notes = "Kit reconcile: unused consumable returned", Timestamp = DateTime.UtcNow,
-                        JobNumber = kitCheckout.JobNumber
+                        JobNumber = kitCheckout.JobNumber, ClientId = wentOut?.ClientId, UsedBy = wentOut?.UsedBy, KitCheckoutId = wentOut?.KitCheckoutId
                     });
                     Webhook("item.restocked",
                         new { item = new { id = item.Id, name = item.Name }, actor = username, quantity = returnQty });
@@ -381,13 +387,13 @@ public class KitService : IKitService
         }
     }
 
-    private async Task RecordConsumeAsync(ConsumableItem consumable, int amount, int userId, string username, string note, string? jobNumber)
+    private async Task RecordConsumeAsync(ConsumableItem consumable, int amount, int userId, string username, string note, KitCheckout kitCheckout)
     {
         await _stockMovementRepo.AddAsync(new StockMovement
         {
             InventoryItemId = consumable.Id, ChangeType = "Consume", Quantity = amount,
             UserId = userId, Username = username, Notes = note, Timestamp = DateTime.UtcNow,
-            JobNumber = jobNumber
+            JobNumber = kitCheckout.JobNumber, ClientId = kitCheckout.ClientId, UsedBy = kitCheckout.CheckedOutBy, KitCheckoutId = kitCheckout.Id
         });
         Webhook("item.consumed",
             new { item = new { id = consumable.Id, name = consumable.Name }, actor = username, quantity = amount, notes = note });
