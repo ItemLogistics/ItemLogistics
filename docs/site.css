@@ -62,7 +62,7 @@ html.in-iframe > body > .site-footer { display: none !important; }
 .page-hero p, .content-hero p { color: rgba(255, 255, 255, 0.85); }
 html.in-iframe .content-hero { padding-top: 1.5rem; }
 .callout { border-radius: 0 var(--mk-radius) var(--mk-radius) 0; }
-.content pre { border-radius: var(--mk-radius); background: var(--mk-ink); }
+.content pre { border-radius: var(--mk-radius); background: var(--mk-ink); color: var(--mk-on-dark); }
 
 /* Centred hero: the theme caps the heading width, so centre that box too */
 .hero h1 { margin-left: auto; margin-right: auto; }
