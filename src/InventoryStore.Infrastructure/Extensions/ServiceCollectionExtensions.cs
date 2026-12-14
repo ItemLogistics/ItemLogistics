@@ -54,6 +54,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMaintenanceService, MaintenanceService>();
 
         services.AddScoped<DatabaseInitializer>();
+        services.AddScoped<DatabaseBackup>();
 
         return services;
     }

@@ -12,7 +12,7 @@ namespace InventoryStore.Tests.Fakes;
 // A real SQLite file with the app's own services. Every call gets its own scope, like a request.
 public sealed class StockDatabase : IAsyncLifetime
 {
-    private readonly string _file = Path.Combine(Path.GetTempPath(), $"stock-{Guid.NewGuid():N}.db");
+    public string File { get; } = Path.Combine(Path.GetTempPath(), $"stock-{Guid.NewGuid():N}.db");
     private readonly ServiceProvider _services;
 
     public RecordingMessages Messages { get; } = new();
@@ -22,7 +22,7 @@ public sealed class StockDatabase : IAsyncLifetime
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddInfrastructure($"Data Source={_file}");
+        services.AddInfrastructure($"Data Source={File}");
         services.AddSingleton<IWebhookService>(Messages);
         services.AddSingleton<INtfyService>(Messages);
         services.AddSingleton<IAppTimeZone>(new FixedZoneClock("UTC"));
@@ -37,7 +37,7 @@ public sealed class StockDatabase : IAsyncLifetime
     {
         await _services.DisposeAsync();
         SqliteConnection.ClearAllPools();
-        foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(_file) + "*")) File.Delete(file);
+        foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(File) + "*")) System.IO.File.Delete(file);
     }
 
     public async Task<TResult> Use<T, TResult>(Func<T, Task<TResult>> work) where T : notnull
