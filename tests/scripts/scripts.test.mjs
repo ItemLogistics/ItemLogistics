@@ -74,3 +74,42 @@ test('an unknown code is looked up by name after the empty answer', async () => 
     assert.deepEqual([...await page.findItems('X1')], []);
     assert.deepEqual(asked, ['/api/inventory/status?sku=X1', '/api/inventory/search?q=X1']);
 });
+
+// Runs the camera scanner on pictures in which the browser reads the given texts, null is a picture without a code
+async function scan(pictures) {
+    const page = load(['barcode-scanner.js']);
+    page.requestAnimationFrame = work => setTimeout(work, 0);
+    page.cancelAnimationFrame = clearTimeout;
+    let stopped = 0, taken = 0;
+    page.navigator = { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => stopped++ }] }) } };
+    page.BarcodeDetector = class {
+        static getSupportedFormats = async () => ['ean_13', 'code_128'];
+        detect = async () => {
+            const text = pictures[taken++];
+            return text ? [{ rawValue: text }] : [];
+        };
+    };
+    const video = { readyState: 4, videoWidth: 640, setAttribute() {}, play: async () => {} };
+    const results = [];
+    const control = page.BarcodeScanner.scanFromVideo(video, { onResult: text => results.push(text) });
+    while (!results.length && taken < pictures.length) await new Promise(done => setTimeout(done, 5));
+    await new Promise(done => setTimeout(done, 120));
+    control.stop();
+    return { results, taken, stopped };
+}
+
+test('a number the camera misread once is not used', async () => {
+    // Both have a valid check digit
+    const right = '4042448563446', wrong = '9040449563446';
+    const { results, stopped } = await scan([wrong, right, null, right, right, right, right]);
+    assert.deepEqual(results, [right]);
+    assert.equal(stopped, 1);
+
+    assert.deepEqual((await scan([wrong, null, null])).results, []);
+});
+
+test('two codes on one label do not block the camera', async () => {
+    const { results, taken } = await scan(['A', 'B', 'A', 'B', 'A', 'B', 'A']);
+    assert.deepEqual(results, ['A']);
+    assert.equal(taken, 5);
+});
