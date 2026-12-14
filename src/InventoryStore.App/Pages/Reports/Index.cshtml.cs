@@ -154,8 +154,10 @@ public class IndexModel : PageModel
     public async Task OnGetAsync(string tab = "stock")
     {
         Tab = tab;
-        CostEnabled     = await _modules.IsEnabledAsync("cost");
-        ForecastEnabled = await _modules.IsEnabledAsync("forecast");
+        // The server gives the data of these two only to Admin and Manager
+        var canManage   = User.IsInRole("Admin") || User.IsInRole("Manager");
+        CostEnabled     = canManage && await _modules.IsEnabledAsync("cost");
+        ForecastEnabled = canManage && await _modules.IsEnabledAsync("forecast");
         KitsEnabled     = await _modules.IsEnabledAsync("kits");
         ReconcileEnabled = KitsEnabled && await _settings.GetAsync("module.kits.reconcile") == "true";
         MaintenanceEnabled = await _modules.IsEnabledAsync("maintenance");
@@ -165,6 +167,8 @@ public class IndexModel : PageModel
         if (tab == "kits" && !KitsEnabled) { Tab = tab = "stock"; }
         if (tab == "reconcile" && !ReconcileEnabled) { Tab = tab = "stock"; }
         if (tab == "maintenance" && !MaintenanceEnabled) { Tab = tab = "stock"; }
+        if (tab == "valuation" && !CostEnabled) { Tab = tab = "stock"; }
+        if (tab == "forecast" && !ForecastEnabled) { Tab = tab = "stock"; }
         switch (tab)
         {
             case "checkout":
