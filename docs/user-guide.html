@@ -702,7 +702,7 @@ sudo systemctl restart inventorystore</code></pre>
       <p>The item's detail panel then shows its unit cost and the line value (unit cost times quantity).</p>
 
       <h3>Seeing your inventory value</h3>
-      <p>Click <strong>Configure</strong> on the module, or open <strong>Reports → Valuation</strong>, to see your <strong>total value</strong>, a <strong>book value</strong> after straight-line depreciation, a breakdown by category, and a per-item table. You can set your preferred currency symbol on the Configure screen.</p>
+      <p>Click <strong>Configure</strong> on the module, or open <strong>Reports → Valuation</strong> (Admin and Manager), to see your <strong>total value</strong>, a <strong>book value</strong> after straight-line depreciation, a breakdown by category, and a per-item table. You can set your preferred currency symbol on the Configure screen.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
         Depreciation applies only to reusable items that have both a purchase date and a useful life. Consumables are always valued at full cost.
@@ -715,7 +715,7 @@ sudo systemctl restart inventorystore</code></pre>
       <p>The app keeps a usage history every time you consume or restock a consumable. It then works out an <strong>average daily usage</strong> over a recent window of days and projects a <strong>run-out date</strong> from your current stock.</p>
 
       <h3>Viewing the forecast</h3>
-      <p>Click <strong>Configure</strong> on the module, or open <strong>Reports → Forecast</strong>, to see each consumable with its average daily use, the days of stock remaining, and the projected run-out date, sorted soonest first. Items due to run out within two weeks are highlighted.</p>
+      <p>Click <strong>Configure</strong> on the module, or open <strong>Reports → Forecast</strong> (Admin and Manager), to see each consumable with its average daily use, the days of stock remaining, and the projected run-out date, sorted soonest first. Items due to run out within two weeks are highlighted.</p>
 
       <h3>Setting the window</h3>
       <p>On the Configure screen you can change the <strong>usage window</strong> (30 days by default). A shorter window reacts faster to recent changes; a longer window smooths out day-to-day swings.</p>
@@ -1255,6 +1255,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <tr><th>Action</th><th>Admin</th><th>Manager</th><th>Staff</th><th>Viewer</th></tr>
         <tr><td>View inventory</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>View reports</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
+        <tr><td>View the Valuation and Forecast reports</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Export CSV from Reports</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
         <tr><td>Export the checkouts of a client (CSV)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Check out / check in items</td><td>✓</td><td>✓</td><td>✓</td><td></td></tr>

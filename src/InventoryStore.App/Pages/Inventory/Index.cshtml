@@ -524,11 +524,14 @@ else
 @await Html.PartialAsync("_SkuScannerScript")
 
 @section Scripts {
+@if (canWrite)
+{
 <script>
 initSkuScanner('add-sku', 'add-sku-scan-btn', 'add-sku-scan-cancel', 'add-sku-scanner-area',
                'add-sku-scanner-viewport', 'add-sku-scanner-video',
                'add-sku-capture-input', 'add-sku-scan-hint');
 </script>
+}
 <script>
 (function () {
     var table = document.querySelector('.table');
@@ -708,6 +711,7 @@ function selectAddSwatch(btn) {
 }
 
 (function() {
+    if (!document.getElementById('add-new-cat-btn')) return;    // only Admin and Manager have the window
     document.getElementById('add-new-cat-btn').addEventListener('click', function() {
         var f = document.getElementById('add-new-cat-form');
         f.classList.toggle('d-none');
