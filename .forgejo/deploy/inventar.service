@@ -1,0 +1,58 @@
+# The test instance behind BunkerWeb. Runs the release /srv/inventar/current points at. Copy to /etc/systemd/system.
+
+[Unit]
+Description=Inventory Store Plus (test instance)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=inventar
+Group=inventar
+WorkingDirectory=/srv/inventar/current
+ExecStartPre=/bin/sh /srv/inventar/current/deploy/backup-db.sh /var/lib/inventar
+ExecStart=/srv/inventar/current/InventoryStore.App
+# "Restart Service" in the app is a clean exit.
+Restart=always
+RestartSec=5
+TimeoutStartSec=90
+
+StateDirectory=inventar
+StateDirectoryMode=0750
+UMask=0027
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=INVENTORYSTORE_DATA=/var/lib/inventar
+# Login cookies are protected with keys kept under HOME; without a writable one every restart signs everybody out.
+Environment=HOME=/var/lib/inventar
+# Proxy mode: plain HTTP on this port only, client address and scheme taken from the nginx on this host.
+Environment=Proxy__Port=5050
+Environment=Proxy__TrustedProxies=127.0.0.1
+
+# The app listens on every address. Only nginx on this host may reach it, and the app itself (webhooks, lookups) may
+# reach the internet but nothing in the tailnet or a private network.
+IPAddressAllow=localhost
+IPAddressDeny=100.64.0.0/10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+MemoryMax=1G
+# Not MemoryDenyWriteExecute: the .NET runtime compiles into executable memory.
+
+[Install]
+WantedBy=multi-user.target

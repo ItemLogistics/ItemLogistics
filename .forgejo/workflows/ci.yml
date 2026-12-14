@@ -1,4 +1,4 @@
-# CI for this repository on Forgejo: run the tests and prove that the Linux app still builds.
+# CI for this repository on Forgejo: run the tests, package the Linux app and publish it for the test instance.
 #
 # Forgejo only reads .github/workflows when .forgejo/workflows does not exist, so this file also keeps the
 # upstream workflows (GitHub-only test reporter, Windows installer, GitHub release) from running here.
@@ -19,7 +19,7 @@ env:
 
 jobs:
   test:
-    name: Test and build
+    name: Test and package
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -33,6 +33,35 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
-      # The test project does not reference the web app, so a broken page or endpoint would pass the tests.
-      - name: Build the app (linux-x64)
-        run: dotnet build src/InventoryStore.App/InventoryStore.App.csproj --configuration Release --runtime linux-x64 --no-self-contained
+      # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
+      # the release for the test instance and starts it once.
+      - name: Package the Linux app
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: sh .forgejo/scripts/package-linux.sh release
+
+      # Last on purpose: a green commit means its release is there. The test instance (.forgejo/deploy) polls for it.
+      # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
+      - name: Publish for the test instance
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "::warning::RELEASE_TOKEN is not set, release not published"
+            exit 0
+          fi
+          base="${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY%%/*}/generic/inventory-store-plus/${SHA}"
+          upload() {
+            curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token ${RELEASE_TOKEN}" --upload-file "release/$1" "$base/$1"
+          }
+          for f in "app-${SHA}.tar.gz" "app-${SHA}.tar.gz.sha256"; do
+            code=$(upload "$f")
+            if [ "$code" = 409 ]; then
+              # A second run for the same commit: replace what the first one left.
+              curl -fsS -X DELETE -H "Authorization: token ${RELEASE_TOKEN}" "$base/$f"
+              code=$(upload "$f")
+            fi
+            [ "$code" = 201 ] || { echo "upload of $f failed: HTTP $code"; exit 1; }
+          done

@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a new Inventory Store Plus release every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

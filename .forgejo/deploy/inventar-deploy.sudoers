@@ -1,0 +1,2 @@
+# /etc/sudoers.d/inventar-deploy (0440, check with visudo -cf): the deployer may restart the app and nothing else.
+inventar-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart inventar.service
