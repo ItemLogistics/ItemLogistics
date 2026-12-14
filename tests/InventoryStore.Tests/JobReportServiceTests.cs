@@ -14,13 +14,14 @@ public class JobReportServiceTests
     private readonly FakeInventoryRepository _inventory = new();
     private readonly RecordingCheckoutRepository _checkouts = new();
     private readonly RecordingStockMovementRepository _movements = new();
+    private readonly FakeClientRepository _clients = new();
     private readonly FakeTimeProvider _time = new() { Now = new DateTimeOffset(Monday.AddDays(3)) };
 
     public JobReportServiceTests() => _inventory.Items.AddRange(
         [new ReusableItem { Id = DrillId, Name = "Drill" }, new ConsumableItem { Id = ScrewsId, Name = "Screws" }]);
 
-    private Task<IReadOnlyList<JobSummaryDto>> Report() =>
-        new JobReportService(_inventory, _checkouts, _movements, _time).GetAsync();
+    private Task<IReadOnlyList<JobSummaryDto>> Report(JobReportFilter? filter = null) =>
+        new JobReportService(_inventory, _checkouts, _movements, new FakeKitRepository(), _clients, _time).GetAsync(filter);
 
     private void CheckOut(string job, TimeSpan? returnedAfter = null, bool lost = false, int quantity = 1) =>
         _checkouts.Records.Add(new CheckoutRecord

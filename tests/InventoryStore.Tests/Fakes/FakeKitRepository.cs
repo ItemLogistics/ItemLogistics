@@ -5,13 +5,16 @@ namespace InventoryStore.Tests.Fakes;
 
 public class FakeKitRepository : IKitRepository
 {
-    public KitCheckout? Checkout { get; private set; }
+    public KitCheckout? Checkout { get; set; }
 
     public Task<KitCheckout> CreateCheckoutAsync(KitCheckout checkout) { Checkout = checkout; return Task.FromResult(checkout); }
     public Task<KitCheckout?> GetCheckoutAsync(int id) => Task.FromResult(Checkout);
     public Task UpdateCheckoutAsync(KitCheckout checkout) => Task.CompletedTask;
     public Task AddAllocationAsync(KitConsumableAllocation allocation) { Checkout!.ConsumableAllocations.Add(allocation); return Task.CompletedTask; }
     public Task UpdateAllocationAsync(KitConsumableAllocation allocation) => Task.CompletedTask;
+
+    public Task<IEnumerable<KitCheckout>> GetWithJobNumberAsync() =>
+        Task.FromResult<IEnumerable<KitCheckout>>(Checkout?.JobNumber is null ? [] : [Checkout]);
 
     public Task<KitComponent?> GetComponentAsync(int kitItemId, int componentItemId) => throw new NotSupportedException();
     public Task AddComponentAsync(KitComponent component) => throw new NotSupportedException();

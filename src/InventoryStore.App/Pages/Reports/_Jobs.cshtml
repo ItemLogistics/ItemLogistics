@@ -1,0 +1,149 @@
+@using InventoryStore.Application.DTOs
+@using InventoryStore.Application.Services
+@model InventoryStore.App.Pages.Reports.IndexModel
+@{
+    var filter = Model.JobFilter;
+    var lines = new (JobLines Value, string Text)[]
+    {
+        (JobLines.All, T("Everything")), (JobLines.Reusable, T("Reusable items")), (JobLines.Out, T("Out now")),
+        (JobLines.Returned, T("Returned")), (JobLines.Lost, T("Lost")), (JobLines.WrittenOff, T("Written off")), (JobLines.Used, T("Used up"))
+    };
+    var active = new[]
+    {
+        filter.Client is null ? null : T("Client") + ": " + filter.Client,
+        filter.JobNumber is null ? null : T("Job number") + ": " + filter.JobNumber,
+        filter.Item is null ? null : T("Item") + ": " + filter.Item,
+        filter.Show == JobLines.All ? null : lines.First(l => l.Value == filter.Show).Text
+    }.Where(text => text is not null);
+}
+@if (!Model.Jobs.Any() && filter.IsEmpty)
+{
+    <div class="text-center py-5 text-muted">
+        <i class="bi bi-hash display-4"></i>
+        <p class="mt-2">@T("Nothing has been checked out or used against a job number yet.")</p>
+    </div>
+    return;
+}
+<form method="get" class="card card-body py-2 mb-3 no-print">
+    <input type="hidden" name="tab" value="jobs" />
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="jobs-client">@T("Client")</label>
+            <input type="search" id="jobs-client" name="client" class="form-control form-control-sm" value="@filter.Client" autocomplete="off" />
+        </div>
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="jobs-job">@T("Job number")</label>
+            <input type="search" id="jobs-job" name="job" class="form-control form-control-sm" value="@filter.JobNumber" autocomplete="off" />
+        </div>
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="jobs-item">@T("Item or SKU")</label>
+            <input type="search" id="jobs-item" name="item" class="form-control form-control-sm" value="@filter.Item" autocomplete="off" />
+        </div>
+        <div class="col-6 col-lg">
+            <label class="form-label small mb-1" for="jobs-show">@T("Show")</label>
+            <select id="jobs-show" name="show" class="form-select form-select-sm" autocomplete="off">
+                @foreach (var line in lines)
+                {
+                    <option value="@line.Value" selected="@(line.Value == filter.Show)">@line.Text</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-lg-auto d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">@T("Apply")</button>
+            @if (!filter.IsEmpty)
+            {
+                <a href="/Reports?tab=jobs" class="btn btn-sm btn-outline-secondary">@T("Clear")</a>
+            }
+        </div>
+    </div>
+</form>
+@if (!filter.IsEmpty)
+{
+    <p class="d-none d-print-block small mb-2">@T("Filter: {0}", string.Join(", ", active))</p>
+}
+@if (!Model.Jobs.Any())
+{
+    <p class="text-muted">@T("Nothing matches the filter.")</p>
+}
+@foreach (var job in Model.Jobs)
+{
+    <div class="card mb-3 job-card">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">@T("Job {0}", job.JobNumber)</span>
+            <span class="small text-muted">
+                @if (job.LostUnits > 0)
+                {
+                    <span class="badge bg-danger me-2">@T("{0} lost", job.LostUnits)</span>
+                }
+                @if (job.WrittenOffUnits > 0)
+                {
+                    <span class="badge bg-dark me-2">@T("{0} written off", job.WrittenOffUnits)</span>
+                }
+                @T("Last activity") <utc-time value="@job.LastActivityAt" fmt="date" />
+            </span>
+        </div>
+        <div class="card-body">
+            @if (job.Consumables.Any())
+            {
+                <h6 class="fw-semibold">@T("Consumables used")</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>@T("Item")</th><th class="text-end">@T("Quantity")</th></tr></thead>
+                        <tbody>
+                            @foreach (var used in job.Consumables)
+                            {
+                                <tr><td>@used.ItemName</td><td class="text-end">@used.QuantityUsed</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (job.Reusables.Any())
+            {
+                <h6 class="fw-semibold">@T("Reusables checked out")</h6>
+                foreach (var item in job.Reusables)
+                {
+                    <div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
+                        <span class="fw-semibold small">@item.ItemName</span>
+                        <span class="text-muted small">
+                            @Tn(item.TimesCheckedOut, "{0} checkout, {1} in total", "{0} checkouts, {1} in total", DurationText.Of(item.TotalTimeOut))
+                        </span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm small mb-0">
+                            <thead><tr><th>@T("Who")</th><th class="text-end">@T("Qty")</th><th>@T("Out")</th><th>@T("Ended")</th><th>@T("Duration")</th><th>@T("Status")</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in item.Checkouts)
+                                {
+                                    <tr class="@(c.Standing is "Lost" or "Written off" ? "table-danger" : "")">
+                                        <td>
+                                            @c.Who
+                                            @if (c.Client is not null && c.Client != c.Who)
+                                            {
+                                                <div class="text-muted">@c.Client</div>
+                                            }
+                                        </td>
+                                        <td class="text-end">@c.Quantity</td>
+                                        <td><utc-time value="@c.CheckedOutAt" fmt="datetime-short" /></td>
+                                        <td>
+                                            @if (c.EndedAt is { } ended)
+                                            {
+                                                <utc-time value="@ended" fmt="datetime-short" />
+                                            }
+                                            else
+                                            {
+                                                <span>-</span>
+                                            }
+                                        </td>
+                                        <td>@(c.EndedAt is null ? T("{0} so far", DurationText.Of(c.Duration)) : DurationText.Of(c.Duration))</td>
+                                        <td>@T(c.Standing)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
