@@ -1,0 +1,73 @@
+# Windows installer, built without a Windows runner (see .forgejo/scripts/build-installer.sh).
+#
+#   git tag -s v26.1214.1500-plus -m "v26.1214.1500-plus" && git push origin v26.1214.1500-plus
+#
+# publishes a release with the installer. The "-plus" keeps these tags apart from the upstream ones. Started by hand
+# (Actions > Windows installer > Run), it only builds and keeps the installer as an artifact of the run.
+
+name: Windows installer
+
+on:
+  push:
+    tags: ["v*-plus"]
+  workflow_dispatch:
+
+env:
+  DOTNET_SDK: "9.0.320"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  installer:
+    name: Build installer
+    runs-on: ubuntu-latest
+    container:
+      image: node:24-trixie-slim
+    timeout-minutes: 45
+
+    steps:
+      - name: Tools
+        run: |
+          dpkg --add-architecture i386
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ca-certificates curl git jq libicu76 wine wine32:i386 wine64 xauth xvfb >/dev/null
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK }}
+
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="$(date -u +%y.%m%d.%H%M)-plus"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
+
+      - name: Build installer
+        run: sh .forgejo/scripts/build-installer.sh "$VERSION"
+
+      - name: Keep as artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v3
+        with:
+          name: InventoryStore-Setup-${{ env.VERSION }}
+          path: installer/Output/
+          retention-days: 14
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: actions/forgejo-release@v2
+        with:
+          direction: upload
+          url: ${{ github.server_url }}
+          repo: ${{ github.repository }}
+          tag: ${{ github.ref_name }}
+          release-dir: installer/Output
+          token: ${{ secrets.GITHUB_TOKEN }}
+          override: false
+          prerelease: ${{ contains(github.ref_name, '-rc') }}
+          release-notes: "Windows installer for ${{ github.ref_name }}. It updates an existing Inventory Store installation in place and keeps the data."
