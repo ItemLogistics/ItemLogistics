@@ -218,7 +218,8 @@ backup_current_install() {
     done < <(absolute_data_paths)
 
     if [ "${#external_paths[@]}" -gt 0 ]; then
-        tar czf "$EXTERNAL_DATA_BACKUP_FILE" -C / "${external_paths[@]}" \
+        # Owner-only: the data folder holds the database and the keys that protect sign-ins.
+        (umask 077 && tar czf "$EXTERNAL_DATA_BACKUP_FILE" -C / "${external_paths[@]}") \
             || err "Data backup failed; aborting."
         tar tzf "$EXTERNAL_DATA_BACKUP_FILE" >/dev/null 2>&1 || err "Data backup archive is unreadable; aborting."
         HAS_EXTERNAL_DATA=true

@@ -28,10 +28,14 @@
                     <input id="username" name="username" class="form-control"
                            autocomplete="username" autofocus />
                 </div>
-                <div class="mb-4">
+                <div class="mb-3">
                     <label for="password" class="form-label">@T("Password")</label>
                     <input id="password" name="password" class="form-control"
                            type="password" autocomplete="current-password" />
+                </div>
+                <div class="form-check mb-4">
+                    <input id="stay" name="stay" class="form-check-input" type="checkbox" value="true" />
+                    <label for="stay" class="form-check-label">@T("Stay signed in on this device")</label>
                 </div>
                 <button id="login-btn" type="submit" class="btn btn-primary w-100">
                     @T("Sign In")
@@ -71,6 +75,7 @@ document.getElementById('login-form').addEventListener('submit', async function 
         username: document.getElementById('username').value,
         password: document.getElementById('password').value,
         returnUrl: document.getElementById('returnUrl').value,
+        stay: document.getElementById('stay').checked ? 'true' : '',
         __RequestVerificationToken: document.getElementById('af-token').value
     });
 

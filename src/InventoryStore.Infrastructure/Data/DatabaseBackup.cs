@@ -6,11 +6,13 @@ namespace InventoryStore.Infrastructure.Data;
 
 public class DatabaseBackup
 {
+    private readonly AppDbContext _context;
     private readonly ILoggerFactory _loggers;
     private readonly string _liveFile;
 
     public DatabaseBackup(AppDbContext context, ILoggerFactory loggers)
     {
+        _context = context;
         _loggers = loggers;
         _liveFile = new SqliteConnectionStringBuilder(context.Database.GetConnectionString()).DataSource;
     }
@@ -41,13 +43,22 @@ public class DatabaseBackup
         // An older backup lacks newer tables and columns. Adding them first means a failure cannot hurt the live data.
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ConnectionString(file)).Options;
         await using (var context = new AppDbContext(options))
+        {
             await new DatabaseInitializer(context, _loggers.CreateLogger<DatabaseInitializer>()).InitializeAsync();
+
+            // The backup brings back old stamps, and with them sign-ins that a new password had ended since. After a
+            // restore everybody signs in again; the device that restores keeps its sign-in (see SignInCookie).
+            await context.Database.ExecuteSqlRawAsync("UPDATE Users SET SecurityStamp = upper(hex(randomblob(16)))");
+        }
 
         await StockTransaction.PauseAsync(async () =>
         {
             await KeepLocationLabelsAsync(file, hadLocations);
             await ReplaceAsync(file);
         });
+
+        // What this request read before is the old data; reading it again must give the restored data.
+        _context.ChangeTracker.Clear();
     }
 
     private static async Task<bool> HasLocationsAsync(string file)

@@ -43,7 +43,8 @@ done
 [ "${#backup_paths[@]}" -gt 0 ] || { echo "None of the data paths for $APP_SLUG exist yet." >&2; exit 1; }
 
 BACKUP_FILE="$NIGHTLY_DIR/$APP_SLUG-autobackup-$(date +%Y%m%d-%H%M%S).tar.gz"
-if ! tar czf "$BACKUP_FILE" -C / "${backup_paths[@]}" || ! tar tzf "$BACKUP_FILE" >/dev/null 2>&1; then
+# Readable by its owner only: the archive holds the data and, for some apps, keys.
+if ! (umask 077 && tar czf "$BACKUP_FILE" -C / "${backup_paths[@]}") || ! tar tzf "$BACKUP_FILE" >/dev/null 2>&1; then
     echo "Nightly backup of $APP_SLUG failed or is unreadable." >&2
     rm -f "$BACKUP_FILE"
     exit 1

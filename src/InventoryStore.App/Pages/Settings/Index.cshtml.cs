@@ -455,6 +455,8 @@ public class IndexModel : PageModel
             return RedirectWithMessage("account", error: T("Passwords do not match."));
 
         await _authService.ResetUserPasswordAsync(userId, newPassword);
+        // The new password signs out all other devices; this one stays signed in
+        await InventoryStore.App.Infrastructure.SignInCookie.RenewAsync(HttpContext, _authService, userId);
         return RedirectWithMessage("account", success: T("Password updated successfully."));
     }
 
@@ -481,12 +483,21 @@ public class IndexModel : PageModel
             if (!string.IsNullOrWhiteSpace(edit.NewPassword))
             {
                 if (edit.NewPassword.Length < 8)
-                    return RedirectWithMessage("users", error: T("New password must be at least 8 characters."));
+                    return await KeepOwnSignInAsync(RedirectWithMessage("users", error: T("New password must be at least 8 characters.")));
                 await _authService.ResetUserPasswordAsync(edit.UserId, edit.NewPassword);
             }
-            return RedirectWithMessage("users", success: T("User updated."));
+            return await KeepOwnSignInAsync(RedirectWithMessage("users", success: T("User updated.")));
         }
         catch (Exception ex) { return RedirectWithMessage("users", error: ex.Message); }
+
+        // An admin who changes the own role or password stays signed in on this device, with the new role.
+        // Changes to other accounts sign those out on all their devices.
+        async Task<IActionResult> KeepOwnSignInAsync(IActionResult result)
+        {
+            if (edit.UserId == User.GetIdentity().userId)
+                await InventoryStore.App.Infrastructure.SignInCookie.RenewAsync(HttpContext, _authService, edit.UserId);
+            return result;
+        }
     }
 
     public async Task<IActionResult> OnPostToggleSuspendAsync(int userId, bool suspend)
@@ -766,6 +777,10 @@ public class IndexModel : PageModel
         {
             try { System.IO.File.Delete(tempPath); } catch { /* temp file, best-effort */ }
         }
+
+        // The restored data has its own accounts and passwords: this device stays signed in only if its account is in it
+        if (!await InventoryStore.App.Infrastructure.SignInCookie.KeepAfterRestoreAsync(HttpContext, _authService))
+            return RedirectToPage("/Auth/Login", new { success = T("The data was restored. Sign in with the password of the restored data.") });
 
         return RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."));
     }

@@ -284,6 +284,7 @@ sudo systemctl restart inventorystore</code></pre>
       <h2><i class="fa-solid fa-key"></i> First Login</h2>
       <p>Open <strong>http://localhost:5050</strong> in a browser, or double-click the tray icon. You will see a one-time setup page - create your admin username and password (minimum 8 characters). This page disappears permanently once an account is created.</p>
       <p>To share access with your team, create additional user accounts in <strong>Settings → User Management</strong>.</p>
+      <p>On the sign-in page, <strong>Stay signed in on this device</strong> keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password.</p>
     </section>
 
     <section id="dashboard">
@@ -1220,7 +1221,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <li>Click <strong>Choose File</strong> under <em>Restore from Backup</em> and select a <code>.db</code> file previously downloaded from this page.</li>
         <li>Click <strong>Restore Database</strong> and confirm the prompt.</li>
       </ol>
-      <p>The app automatically saves a copy of your current data before overwriting, giving you a safety net if the restore needs to be undone. Others can keep working, but whatever they change during the restore is lost too. A file that is damaged or does not come from Inventory Store is refused, and nothing is changed. A backup from an older version is updated automatically.</p>
+      <p>The app automatically saves a copy of your current data before overwriting, giving you a safety net if the restore needs to be undone. Others can keep working, but whatever they change during the restore is lost too. A file that is damaged or does not come from Inventory Store is refused, and nothing is changed. A backup from an older version is updated automatically. Accounts and passwords also come from the backup, so everybody else signs in again, with the password from the backup. You stay signed in if your account is in the backup.</p>
       <div class="callout warn">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <strong>Restore replaces all current data.</strong> Every item, user, checkout record, and setting is overwritten with the contents of the backup file. Always download a fresh backup immediately before restoring so you have a copy of the current state.

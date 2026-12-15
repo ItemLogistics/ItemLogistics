@@ -1,8 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using InventoryStore.Application.Interfaces.Services;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -63,15 +60,7 @@ public class SetupModel : PageModel
                 _appTimeZone.Set(tz);
             }
 
-            var claims = new List<Claim>
-            {
-                new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new(ClaimTypes.Name, user.DisplayName),
-                new(InventoryStore.App.Extensions.ClaimsPrincipalExtensions.UsernameClaimType, user.Username),
-                new(ClaimTypes.Role, user.Role.ToString())
-            };
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+            await InventoryStore.App.Infrastructure.SignInCookie.SignInAsync(HttpContext, user, stay: false);
 
             return RedirectToPage("/Index");
         }
