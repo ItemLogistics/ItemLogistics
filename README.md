@@ -91,7 +91,7 @@ sudo systemctl restart inventorystore
 
 Inventory Store can manage its own certificate. Go to **Settings → Network → HTTPS / TLS** and choose:
 
-- **Automatic (Let's Encrypt)** - enter your domain and email, accept the Terms of Service, save, then restart the service. The app obtains a free certificate over the ACME HTTP-01 challenge and renews it automatically in the background. Requirements:
+- **Automatic (Let's Encrypt)** - enter your domain and email, accept the Terms of Service, save, then restart the service. The app obtains a free certificate from Let's Encrypt (it proves the domain on port 443, or on port 80 if that does not work) and renews it automatically in the background, 30 days before it runs out. Requirements:
   - The domain's DNS A/AAAA record points at this server
   - Inbound TCP **80** and **443** are reachable (open them in `ufw` and any cloud provider security group)
   - When HTTPS is enabled, port 80 redirects to 443 (the ACME challenge path is always served on 80 so renewals keep working); plain HTTP stays available on 5050 for LAN use
