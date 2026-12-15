@@ -32,6 +32,7 @@ public class AppDbContext : DbContext
     public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<ScanRequest> ScanRequests => Set<ScanRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -324,6 +325,16 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(t => t.UserId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The same names as in DatabaseInitializer, which adds the table to older databases
+        modelBuilder.Entity<ScanRequest>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.RequestId).IsRequired().HasMaxLength(100);
+            e.Property(r => r.Result).IsRequired();
+            e.HasIndex(r => new { r.UserId, r.RequestId }).IsUnique().HasDatabaseName("IX_ScanRequests_UserId_RequestId");
+            e.HasIndex(r => r.CreatedAt).HasDatabaseName("IX_ScanRequests_CreatedAt");
         });
     }
 }

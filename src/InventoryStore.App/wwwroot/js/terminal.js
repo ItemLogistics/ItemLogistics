@@ -14,14 +14,16 @@
     var esc = window.escHtml;
 
     var alertTimer = null;
+    var refusedScans = [];    // the lines of the alert while it lists scans the list could not take
     function showAlert(msg, type) {
         var el = $('term-alert');
         clearTimeout(alertTimer);
+        refusedScans = [];
         el.className = 'alert term-card fs-5 py-3 alert-' + (type || 'danger');
         fillAlert(el, msg);
         if (type === 'success') alertTimer = setTimeout(function () { el.classList.add('d-none'); }, 2500);
     }
-    function hideAlert() { $('term-alert').classList.add('d-none'); }
+    function hideAlert() { refusedScans = []; $('term-alert').classList.add('d-none'); }
 
     function hideAllCards() {
         listed = {};
@@ -34,6 +36,10 @@
     var liveTimer = null;
     var lookupNo = 0;    // the answer to an earlier lookup is ignored
     var pickNo = 0;      // the lookup the picked client is from
+    var switchNo = 0;    // how often "Scan several" was switched on or off: an answer from before is not shown in the other mode
+
+    // A scan whose answer came after the mode was switched: said, to be scanned again
+    function switchedAway(name) { showAlert((name ? name + ': ' : '') + t('The mode was switched before the answer came. Scan it again.'), 'warning'); }
 
     window.termSearch = function () {
         var val = searchInput.value.trim();
@@ -80,8 +86,9 @@
 
     // Shows what was found: one item, a list to choose from, or "not found".
     function lookUp(find, query) {
+        if (listOn) { toList(find, query); return; }
         picked.touch();
-        var no = ++lookupNo;
+        var no = ++lookupNo, at = switchNo;
         var before = unbooked;
         unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
@@ -90,6 +97,7 @@
         find.then(function (found) {
             // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
             if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (no !== lookupNo && at !== switchNo) { switchedAway(query || found && (found.sku || found.name)); return; }
             if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
             if (found && found.id) { loadItem(found); return; }
@@ -134,7 +142,7 @@
 
     function showPicker(results, before) {
         hideAllCards();
-        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before };
+        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before, items: results };
         $('term-picker-list').innerHTML = results.map(function (r) {
             if (r.contents) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickLocation()"><i class="bi bi-geo-alt"></i>' +
                 '<span class="fw-semibold">' + esc(r.name) + '</span></button>';
@@ -155,9 +163,13 @@
         }).join('');
         $('term-picker').classList.remove('d-none');
     }
-    window.termPick = function (id) { lookUp(itemStatus(id)); };
-    window.termPickLocation = function () { if (listed.location) showLocation(listed.location); };
-    window.termPickClient = function () { if (listed.client) takeClient(listed.client, ++lookupNo, listed.before); };
+    // In the list, a choice the list cannot take now is named like a scanned code
+    window.termPick = function (id) {
+        var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
+        if (listOn) toList(itemStatus(id), chosen && chosen.name); else lookUp(itemStatus(id));
+    };
+    window.termPickLocation = function () { if (listed.location) listOn ? toList(Promise.resolve(listed.location), listed.location.name) : showLocation(listed.location); };
+    window.termPickClient = function () { if (listed.client) listOn ? toList(Promise.resolve(listed.client), listed.client.displayName) : takeClient(listed.client, ++lookupNo, listed.before); };
 
     // ── The client everything is booked on ────────────────────────────
     var picked = clientPick($('term-for'), {
@@ -168,6 +180,7 @@
             if ($('term-kit-alert')) $('term-kit-alert').classList.add('d-none');    // its button books on the client of before
             if (client) { $('term-client-input').value = ''; $('term-client-id').value = ''; $('term-client-dd').classList.add('d-none'); }
             showPicked();
+            if (listOn) list.setClient(client);
         },
         failed: function (message) { showAlert(message); }
     });
@@ -626,6 +639,104 @@
         var v = (parseInt(input.value, 10) || 0) + delta;
         input.value = Math.max(0, isNaN(max) ? v : Math.min(max, v));
     };
+
+    // ── Scan several ──────────────────────────────────────────────────
+    // Everything scanned goes into one list instead of onto the card, in the order it was scanned.
+    var listOn = false, listTurn = Promise.resolve();
+    var list = scanList($('term-list-box'),
+        { btn: 'btn btn-outline-primary term-btn', chosen: 'btn btn-primary term-btn', remove: 'btn btn-outline-danger term-btn px-3',
+          input: 'form-control term-input', big: 'btn btn-primary term-btn term-btn-lg w-100 mt-2', close: 'btn btn-outline-secondary term-btn px-3' },
+        {
+            done: function (message, kitsBack) {
+                list.setClient(picked.get());
+                showAlert(message, kitsBack.length ? 'info' : 'success');
+                kitsBack.forEach(function (kit) { alertButton(t('All parts of kit {0} are back. Check the kit in to finish.', kit.name), t('Open kit'), kit.kitId); });
+            },
+            // Not now (a booking on its way or open) is a warning, not an error
+            failed: function (message) { showAlert(message, message === list.locked() ? 'warning' : 'danger'); },
+            notice: function (message) { showAlert(message, 'info'); },
+            // A scanner typed into "Where to" or the job number: it is a scan like any other
+            scan: function (code) { searchInput.value = code; termSearch(); },
+            // The client in "Where to" is the client picked for everything, there is only one on the screen
+            person: function (client) { var now = picked.get(); if ((now && now.id) !== (client && client.id)) picked.set(client); },
+            kit: function (kit) { showAlert('', 'warning'); alertButton(t('{0} is a kit. Open the kit to check it out or return it.', kit.name), t('Open kit'), kit.id); },
+            canSend: function () {
+                if (!picked.expired()) return true;
+                showAlert(t('The client was released because nothing was scanned for 10 minutes. Nothing was booked.'), 'warning');
+                return false;
+            }
+        }, { jobs: window.modules && window.modules.jobs, keep: $('term-list-box').dataset.keep,
+             account: $('term-list-box').dataset.account, name: $('term-list-box').dataset.name });
+
+    // A line of the alert with a button that opens the kit on its card
+    function alertButton(text, label, kitId) {
+        var line = document.createElement('div'), button = document.createElement('button');
+        line.className = 'mt-1';
+        line.textContent = text + ' ';
+        button.type = 'button';
+        button.className = 'btn btn-primary term-btn px-3 mt-1';
+        button.textContent = label;
+        button.addEventListener('click', function () { if (listOn) termToggleList(); lookUp(itemStatus(kitId)); });
+        line.appendChild(button);
+        $('term-alert').appendChild(line);
+    }
+
+    window.termToggleList = function () {
+        listOn = !listOn;
+        lookupNo++;
+        switchNo++;
+        hideAllCards();
+        hideAlert();
+        currentItem = lastItem = null;
+        unbooked = nothingUnbooked;
+        $('term-list').classList.toggle('d-none', !listOn);
+        $('term-for').classList.toggle('d-none', listOn);    // "Where to" of the list says to whom, only once on the screen
+        $('term-list-btn').className = 'btn term-btn w-100 mt-2 ' + (listOn ? 'btn-primary' : 'btn-outline-primary');
+        $('term-list-btn').setAttribute('aria-pressed', String(listOn));
+        $('term-list-text').textContent = listOn ? t('One at a time') : t('Scan several');
+        if (listOn) list.setClient(picked.get(), !!list.target());
+    };
+
+    // A booking left open by an earlier page (a reload, a closed tab, the phone ended the app): the list shows it locked,
+    // to be sent again or discarded. It is never sent by itself.
+    (function () {
+        var said = list.reopen();
+        if (list.locked()) termToggleList();
+        if (said) showAlert(said.text, said.warning ? 'warning' : 'info');
+    }());
+
+    // A scan the list cannot take now: named, to be scanned again afterwards. Several are listed in one alert.
+    function refuseScan(code) {
+        var line = (code ? code + ': ' : '') + list.lockedScan();
+        var lines = refusedScans.filter(function (l) { return l !== line; }).concat(line);
+        showAlert(lines[0], 'warning');
+        lines.slice(1).forEach(function (l) {
+            var div = document.createElement('div');
+            div.textContent = l;
+            $('term-alert').appendChild(div);
+        });
+        refusedScans = lines;
+    }
+
+    // A customer number picks the client, a shelf label is where it goes, several matches are asked about
+    function toList(find, query) {
+        if (list.locked()) { refuseScan(query); return; }
+        picked.touch();
+        lookupNo++;    // a live search that is still on its way must not show its matches over the list
+        hideAlert();
+        var at = switchNo;
+        listTurn = listTurn.then(function () { return find; }).then(function (found) {
+            // Switched to one at a time meanwhile: not into the hidden list. A client is picked in both modes.
+            if (at !== switchNo) { if (found && found.displayName) picked.set(found); else switchedAway(query || found && (found.sku || found.name)); return; }
+            if (list.locked()) { refuseScan(query || found && (found.sku || found.name || found.displayName)); return; }    // a booking began meanwhile
+            if (found && found.displayName) picked.set(found);
+            else if (found && found.contents) list.setPlace(found);
+            else if (found && found.id) list.add(found);
+            else if (found && found.length) { showPicker(found); return; }
+            else throw t('No item found.');
+            hideAllCards();
+        }).catch(function (msg) { showAlert((query ? query + ': ' : '') + msg); });
+    }
 
     // ── Camera scanning ───────────────────────────────────────────────
     window.termStartScan = function () {

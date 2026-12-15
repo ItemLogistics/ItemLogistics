@@ -120,8 +120,8 @@ test('scripts, answers of the server and sent forms are left alone', async () =>
 
 // pwa.js in an empty page. `online` is navigator.onLine, `health` answers /health (true, false or a promise).
 function page({ online = true, standalone = false, health = true } = {}) {
-    const capture = [], bubble = [];
-    const toasts = [], checks = [], sent = [];
+    const capture = [], bubble = [], others = {};
+    const toasts = [], checks = [], sent = [], released = [];
     const window = {
         console, Promise, clearTimeout,
         setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref(); return timer; },   // the test does not wait for them
@@ -131,9 +131,13 @@ function page({ online = true, standalone = false, health = true } = {}) {
         document: {
             readyState: 'complete', currentScript: null, documentElement: { lang: 'de' },
             getElementById: () => null, querySelectorAll: () => [],
-            addEventListener() {}
+            addEventListener() {},
+            createEvent: () => ({ initEvent(type) { this.type = type; } })
         },
-        addEventListener: (type, fn, useCapture) => { if (type === 'submit') (useCapture ? capture : bubble).push(fn); },
+        addEventListener: (type, fn, useCapture) => {
+            if (type === 'submit') (useCapture ? capture : bubble).push(fn); else (others[type] = others[type] || []).push(fn);
+        },
+        removeEventListener: (type, fn) => { others[type] = (others[type] || []).filter(other => other !== fn); },
         fetch: (url, init) => {
             checks.push([url, init.cache]);
             return Promise.resolve(health).then(ok => (ok === 'down' ? Promise.reject(new TypeError('Failed to fetch')) : { ok }));
@@ -164,6 +168,7 @@ function page({ online = true, standalone = false, health = true } = {}) {
         const f = {
             name, tagName: 'FORM', pageRuns: 0,
             getAttribute: attr => (attr === 'method' ? method : null),
+            dispatchEvent(e) { released.push([f.name, e.type]); },
             requestSubmit(submitter) { dispatch(f, submitter, f.pageHandler); }
         };
         f.pageHandler = e => { f.pageRuns++; if (pageHandler) pageHandler(e); };
@@ -171,7 +176,9 @@ function page({ online = true, standalone = false, health = true } = {}) {
         return f;
     }
     const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-    return { window, toasts, checks, sent, form, settle };
+    // Other events on window: beforeunload, pointerdown, keydown, focus
+    const fire = (type, event = {}) => (others[type] || []).slice().forEach(fn => fn(event));
+    return { window, toasts, checks, sent, released, form, settle, fire };
 }
 
 test('the way to install follows the browser', () => {
@@ -271,4 +278,41 @@ test('reading something says there is no connection', async () => {
     const { window } = siteScript();
     await assert.rejects(window.apiGet('/api/inventory/status/1'), message => message === window.noServer());
     assert.equal(window.noServer(), 'No connection to the server.');
+});
+
+test('the page hears when a form really goes (site.js forgets what signing out forgets only then), not when it is held back', async () => {
+    for (const [online, health, goes] of [[true, true, true], [false, true, false], [true, false, false], [true, 'down', false]]) {
+        const { released, form, settle } = page({ online, health });
+        form('post', { name: 'logout' }).click();
+        await settle();
+        assert.deepEqual(released, goes ? [['logout', 'pwa-release']] : [], `${online} ${health}`);
+    }
+});
+
+test('the page asked before leaving and Cancel kept it: the form is free again at the next tap, not after 15 seconds', async () => {
+    const { checks, sent, form, settle, fire } = page({ online: true });
+    const f = form('post');
+    f.click();
+    await settle();
+    assert.equal(sent.length, 1);
+    fire('beforeunload', { defaultPrevented: true });     // the page asked, and the answer was Cancel: the page is still there
+    f.click();                                           // without a tap first the form is still busy (a keyboard user's Enter comes with keydown)
+    await settle();
+    assert.equal(sent.length, 1);
+    fire('pointerdown');
+    f.click();
+    await settle();
+    assert.equal(checks.length, 2);
+    assert.equal(sent.length, 2);
+
+    // Not asked: the page leaves, a second click meanwhile still sends nothing
+    const other = page({ online: true });
+    const g = other.form('post');
+    g.click();
+    await other.settle();
+    other.fire('beforeunload', { defaultPrevented: false });
+    other.fire('pointerdown');
+    g.click();
+    await other.settle();
+    assert.equal(other.sent.length, 1);
 });

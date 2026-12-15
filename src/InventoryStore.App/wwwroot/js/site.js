@@ -96,16 +96,45 @@ window.apiSend = function (url, body) {
     }).then(throwIfFailed);
 };
 
-// Puts a message into an alert. A signed-out user also gets the way back in.
+// Puts a message into an alert. A signed-out user also gets the way back in, in a new tab if the page keeps something.
 window.fillAlert = function (el, msg) {
     el.textContent = msg;
-    if (msg !== t('You have been signed out. Nothing was saved.')) return;
+    var newTab = msg === t('Signed out. Sign in again in a new tab; the list stays here.');
+    if (msg !== t('You have been signed out. Nothing was saved.') && !newTab) return;
     var link = document.createElement('a');
     link.href = '/Auth/Login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search);
     link.className = 'alert-link ms-1';
     link.textContent = t('Sign In');
+    if (newTab) { link.target = '_blank'; link.rel = 'noopener'; }
     el.appendChild(link);
 };
+
+// Signing out on the Terminal forgets what this device kept for the account (data-forget: its key, see scan-list-core.js),
+// but only once the sign-out has really happened: the sign-in page that follows it in the same tab removes the key.
+// Until then the key is only noted for this tab (sessionStorage), so a sign-out held back without a connection (pwa.js
+// says 'pwa-release' only when it sends the form), a Cancel on the question before leaving, or a tab closed or ended by
+// the phone after that keeps everything.
+(function () {
+    var NOTE = 'it-forget-after-sign-out', forget = null;
+    var note = function (key) {
+        try { if (key) sessionStorage.setItem(NOTE, key); else sessionStorage.removeItem(NOTE); } catch (x) { /* no storage */ }
+    };
+    document.addEventListener('pwa-release', function (e) {
+        var key = e.target.getAttribute && e.target.getAttribute('data-forget');
+        if (key) { forget = key; note(key); }
+    });
+    ['pointerdown', 'keydown'].forEach(function (type) {
+        document.addEventListener(type, function () { if (forget) { forget = null; note(null); } }, true);
+    });
+    // For a page that keeps something: leaving it now forgets it, so it asks first
+    window.signingOut = function () { return !!forget; };
+    // The next page in this tab: on the sign-in page the sign-out went through, anywhere else it did not
+    var noted = null;
+    try { noted = sessionStorage.getItem(NOTE); sessionStorage.removeItem(NOTE); } catch (x) { /* no storage */ }
+    if (noted && /^\/Auth\/Login/i.test(location.pathname)) {
+        try { localStorage.removeItem(noted); } catch (x) { /* nothing kept */ }
+    }
+}());
 
 // ── Finding and scanning items ───────────────────────────────────────────────
 // One exact hit is returned as the item with its status, everything else as a list to choose from.

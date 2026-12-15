@@ -65,7 +65,7 @@ internal static class SignInCookie
             : null;
         var claims = new SignInClaims(principal.FindFirstValue(ClaimsPrincipalExtensions.UsernameClaimType),
             principal.FindFirstValue(SignInRules.StampClaimType), principal.FindFirstValue(ClaimTypes.Name),
-            principal.FindFirstValue(ClaimTypes.Role));
+            principal.FindFirstValue(ClaimTypes.Role), principal.FindFirstValue(SignInRules.AccountClaimType));
 
         switch (SignInRules.Check(user, claims, context.Properties.IsPersistent, context.Properties.IssuedUtc, DateTimeOffset.UtcNow))
         {
@@ -89,6 +89,7 @@ internal static class SignInCookie
         new(ClaimTypes.Name, user.DisplayName),
         new(ClaimsPrincipalExtensions.UsernameClaimType, user.Username),
         new(ClaimTypes.Role, user.Role.ToString()),
-        new(SignInRules.StampClaimType, user.SecurityStamp ?? "")
+        new(SignInRules.StampClaimType, user.SecurityStamp ?? ""),
+        new(SignInRules.AccountClaimType, SignInRules.AccountKey(user))
     ], Scheme));
 }

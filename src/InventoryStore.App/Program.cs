@@ -758,6 +758,7 @@ internal class Program
             endpoints.MapAppManifests();
             endpoints.MapJobHistory();
             endpoints.MapNumberTemplates();
+            endpoints.MapScanMoves();
             endpoints.MapRazorPages();
             endpoints.MapGuide();
 

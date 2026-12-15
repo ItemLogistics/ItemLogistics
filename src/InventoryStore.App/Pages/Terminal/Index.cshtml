@@ -71,7 +71,7 @@
                         <i class="bi bi-house"></i>
                     </a>
                 }
-                <form method="post" asp-page="/Auth/Logout" class="m-0">
+                <form method="post" asp-page="/Auth/Logout" class="m-0" data-forget="@Model.KeepKey">
                     <input type="hidden" name="returnUrl" value="/Terminal" />
                     <button type="submit" class="btn btn-outline-danger term-btn px-3" title="@T("Log out")">
                         <i class="bi bi-box-arrow-left"></i>
@@ -89,6 +89,9 @@
                     <button class="btn btn-primary term-btn px-4" onclick="termSearch()" title="@T("Search")"><i class="bi bi-search"></i></button>
                 </div>
                 <div id="term-for" class="mt-2"></div>
+                <button type="button" id="term-list-btn" class="btn btn-outline-primary term-btn w-100 mt-2" aria-pressed="false" onclick="termToggleList()">
+                    <i class="bi bi-list-check"></i> <span id="term-list-text">@T("Scan several")</span>
+                </button>
             </div>
         </div>
 
@@ -104,6 +107,11 @@
 
         <!-- Status / feedback -->
         <div id="term-alert" class="alert d-none term-card fs-5 py-3" role="alert"></div>
+
+        <!-- Scan several: filled by scan-list.js -->
+        <div id="term-list" class="card term-card shadow-sm mb-3 d-none">
+            <div id="term-list-box" class="card-body" data-keep="@Model.KeepKey" data-account="@Model.AccountKey" data-name="@Model.DisplayName"></div>
+        </div>
 
         <!-- Result card -->
         <div id="term-result" class="card term-card shadow-sm d-none">
@@ -243,6 +251,8 @@
     <script src="~/js/tag-input.js" asp-append-version="true"></script>
     <script src="~/js/location-card.js" asp-append-version="true"></script>
     <script src="~/js/client-pick.js" asp-append-version="true"></script>
+    <script src="~/js/scan-list-core.js" asp-append-version="true"></script>
+    <script src="~/js/scan-list.js" asp-append-version="true"></script>
     <script src="~/js/terminal.js" asp-append-version="true"></script>
     <partial name="_PwaScript" />
 </body>

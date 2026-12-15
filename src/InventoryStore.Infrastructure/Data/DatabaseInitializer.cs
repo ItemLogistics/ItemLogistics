@@ -131,6 +131,9 @@ public class DatabaseInitializer
         // Email module: password-reset tokens.
         await EnsurePasswordResetTokensTableAsync(conn);
 
+        // Terminal "Scan several": the booked lists, so that one sent again is not booked twice.
+        await EnsureScanRequestsTableAsync(conn);
+
         await BackfillActivityLogUsernamesAsync(conn);
         await CleanupOrphanedCheckoutRecordsAsync(conn);
     }
@@ -260,10 +263,10 @@ public class DatabaseInitializer
     private static readonly HashSet<string> _allowedTables = new(StringComparer.OrdinalIgnoreCase)
         { "Users", "InventoryItems", "CheckoutRecords", "Clients", "ProductMetadata", "SafetyDataSheets",
           "ItemCosts", "StockMovements", "WebhookEndpoints", "KitComponents", "KitCheckouts",
-          "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories" };
+          "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories", "ScanRequests" };
 
     private static readonly HashSet<string> _allowedColumns = new(StringComparer.OrdinalIgnoreCase)
-        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy", "SecurityStamp", "NumberTemplateId" };
+        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy", "SecurityStamp", "NumberTemplateId", "Discarded" };
 
     private static async Task AddColumnIfMissingAsync(
         SqliteConnection conn, string table, string column, string definition)
@@ -656,6 +659,26 @@ public class DatabaseInitializer
             CREATE UNIQUE INDEX IF NOT EXISTS IX_PasswordResetTokens_TokenHash ON PasswordResetTokens (TokenHash);
             CREATE INDEX IF NOT EXISTS IX_PasswordResetTokens_UserId ON PasswordResetTokens (UserId);";
         await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task EnsureScanRequestsTableAsync(SqliteConnection conn)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS ScanRequests (
+                Id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId    INTEGER NOT NULL,
+                RequestId TEXT    NOT NULL,
+                CreatedAt TEXT    NOT NULL,
+                Result    TEXT    NOT NULL,
+                Discarded INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_ScanRequests_UserId_RequestId ON ScanRequests (UserId, RequestId);
+            CREATE INDEX IF NOT EXISTS IX_ScanRequests_CreatedAt ON ScanRequests (CreatedAt);";
+        await cmd.ExecuteNonQueryAsync();
+
+        // A table made by an early test build of this feature had no Discarded column
+        await AddColumnIfMissingAsync(conn, "ScanRequests", "Discarded", "INTEGER NOT NULL DEFAULT 0");
     }
 
     private static async Task EnsureTagsTablesAsync(SqliteConnection conn)

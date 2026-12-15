@@ -1,4 +1,6 @@
+using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
+using InventoryStore.Application.Services;
 
 namespace InventoryStore.App.Services;
 
@@ -82,6 +84,25 @@ public class NtfyService : INtfyService
         await LoadAsync();
         if (!IsConfigured || !_onCheckin) return;
         FireAndForget("Item Returned", $"{checkedInBy} returned {itemName}", "white_check_mark", "low");
+    }
+
+    // One message for a list booked at once, with a line for each item and person. Only the kinds that are switched on.
+    public async Task NotifyBatchAsync(IReadOnlyList<ItemPush> pushes)
+    {
+        await LoadAsync();
+        if (!IsConfigured) return;
+        var wanted = pushes.Where(p => p.Kind == PushKind.CheckOut ? _onCheckout : _onCheckin).ToList();
+        if (wanted.Count == 0) return;
+        if (wanted.Count == 1)
+        {
+            var push = wanted[0];
+            if (push.Kind == PushKind.CheckOut) FireAndForget("Item Checked Out", $"{push.Who} checked out {push.ItemName}", "arrow_up", "default");
+            else FireAndForget("Item Returned", $"{push.Who} returned {push.ItemName}", "white_check_mark", "low");
+            return;
+        }
+
+        var (title, tags) = BatchPush.Title(wanted);
+        FireAndForget(title, BatchPush.Body(wanted), tags, wanted.Any(p => p.Kind == PushKind.CheckOut) ? "default" : "low");
     }
 
     public async Task NotifyLostAsync(string itemName, string checkedOutBy)

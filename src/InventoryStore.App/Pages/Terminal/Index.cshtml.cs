@@ -1,3 +1,4 @@
+using InventoryStore.App.Extensions;
 using InventoryStore.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -15,6 +16,11 @@ public class IndexModel : PageModel
     public string DisplayName { get; private set; } = "";
     public string RoleName { get; private set; } = "";
 
+    // The account the page is for: its "Scan several" lists are sent and kept for it only. Where this device keeps its
+    // open bookings; signing out forgets them.
+    public string AccountKey { get; private set; } = "";
+    public string KeepKey { get; private set; } = "";
+
     public void OnGet()
     {
         CanRestock  = User.IsInRole(nameof(UserRole.Admin)) || User.IsInRole(nameof(UserRole.Manager));
@@ -22,5 +28,7 @@ public class IndexModel : PageModel
         RoleName    = User.IsInRole(nameof(UserRole.Admin)) ? "Admin"
                     : User.IsInRole(nameof(UserRole.Manager)) ? "Manager"
                     : "Staff";
+        AccountKey  = User.AccountKey();
+        KeepKey     = User.ScanKeepKey();
     }
 }

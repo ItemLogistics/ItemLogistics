@@ -116,6 +116,14 @@ body #term-app {
 
     .topnav-btn, #topnav-toggle { min-width: 44px; }
 
+    /* "Pick a client first" looks like a link, but it is the button to pick one: as tall as a button. Other text
+       links keep their size. */
+    .client-pick-link {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+    }
+
     /* A narrow button, such as one with only an icon, is 44 px wide: an empty line of that width above its
        content. Unlike a min-width, it lets a row of buttons shrink no further than their text, as before. */
     .btn:not(.btn-link):not(:where(.term-btn, .term-step-btn))::before {

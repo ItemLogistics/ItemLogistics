@@ -151,6 +151,20 @@
         document.querySelectorAll('form').forEach(function (form) { form.pwaBusy = false; });
     });
 
+    // The page asked before leaving (it has something to lose) and the answer was Cancel: the page stays, so the form is
+    // free again at once, on the next tap, key or focus, and not only after a while.
+    function freeWhenStaying(form) {
+        window.addEventListener('beforeunload', function asked(e) {
+            window.removeEventListener('beforeunload', asked);
+            if (!e.defaultPrevented) return;
+            var free = function () {
+                form.pwaBusy = false;
+                ['pointerdown', 'keydown', 'focus'].forEach(function (type) { window.removeEventListener(type, free, true); });
+            };
+            ['pointerdown', 'keydown', 'focus'].forEach(function (type) { window.addEventListener(type, free, true); });
+        });
+    }
+
     function serverAnswers() {
         var ctl = typeof AbortController === 'function' ? new AbortController() : null;
         var timer = setTimeout(function () { if (ctl) ctl.abort(); }, CHECK_MS);
@@ -160,6 +174,11 @@
     }
 
     function send(form, submitter) {
+        // It goes now: for the page (site.js forgets what signing out forgets only then)
+        var event = document.createEvent('Event');
+        event.initEvent('pwa-release', true, false);
+        form.dispatchEvent(event);
+        freeWhenStaying(form);
         if (form.requestSubmit) {
             released = form;     // the submit event comes at once, inside requestSubmit
             try { form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); released = null; return; }

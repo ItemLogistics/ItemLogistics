@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 
 namespace InventoryStore.Tests.Fakes;
@@ -19,6 +20,7 @@ public class RecordingMessages : IWebhookService, INtfyService
     public Task DispatchAsync(string eventName, object payload) => Send(eventName);
     public Task NotifyCheckoutAsync(string itemName, string checkedOutBy, string? clientName) => Send("push.checkout");
     public Task NotifyCheckinAsync(string itemName, string checkedInBy) => Send("push.checkin");
+    public Task NotifyBatchAsync(IReadOnlyList<ItemPush> pushes) => Send($"push.batch:{pushes.Count}");
     public Task NotifyLostAsync(string itemName, string checkedOutBy) => Send("push.lost");
     public Task NotifyLowStockAsync(string itemName, int available, int minimum) => Send("push.lowstock");
     public Task NotifyLoginAsync(string username) => Send("push.login");
