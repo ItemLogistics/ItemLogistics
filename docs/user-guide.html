@@ -534,6 +534,7 @@ sudo systemctl restart inventorystore</code></pre>
         <li>Scan an item and click <strong>Check out to …</strong>. Consumables that you use are recorded for the client too. Then scan the next item.</li>
       </ol>
       <p>You can also scan the item first and the customer number after it. The client stays picked until you click the ✕ in the bar, scan another customer number or close the window, or until nothing was scanned for 10 minutes. If a code belongs to an item and to a client, you are asked which one you mean.</p>
+      <p>On the Terminal you can also scan all the items first and book them with one tap, see <a href="#scan-several">Scan several items</a>.</p>
 
       <h3>Deleting a client</h3>
       <p>Click the trash icon on the client row and confirm. Requires Admin or Manager role.</p>
@@ -651,6 +652,28 @@ sudo systemctl restart inventorystore</code></pre>
         <i class="fa-solid fa-circle-info"></i>
         If an item has none left, a red <strong>Out of stock</strong> message appears at the top of its card and the check out or consume button is turned off, so you cannot hand out something you do not have.
       </div>
+
+      <h3 id="scan-several">Scan several items</h3>
+      <p>To hand out, take back or put away several items at once, tap <strong>Scan several</strong> under the search box. Everything you scan now goes into a list instead of opening its card, the newest on top. Scanning an item that is already in the list adds one piece and brings its row to the top for a moment. Tap <strong>One at a time</strong> to go back; the list stays until you book it. A scan whose answer arrives only after you switched is not shown in the other mode; the Terminal says so, scan it again.</p>
+      <p>Under the list, <strong>Where to</strong> says where all of it goes:</p>
+      <ul>
+        <li>a <strong>name</strong>, or a <strong>customer number</strong> (typed or scanned): the items are checked out to that person or client, and consumables are used up for them. With the Job Numbers module on, a job number can be added for the whole list.</li>
+        <li>the <a href="#location-labels">label of a shelf</a> (scanned, or typed and Enter): the items are put on that shelf. Tap the ✕ on the shelf to go back to the client you picked.</li>
+        <li>nothing: items that are checked out come back.</li>
+      </ul>
+      <p>Each row says what will happen to it, and the big button says what happens to all of them, for example <strong>Check out 6 to Muster GmbH</strong>, <strong>Put 5 on Workbench</strong> or <strong>Return 3</strong>. Items that are not checked out and have nowhere to go turn the button into <strong>Scan a shelf or enter who gets it</strong>. An item that is already on the shelf is not counted.</p>
+      <ul>
+        <li><strong>Whose is it?</strong> If several people have the same item, its row asks whose pieces came back. Tap the right person.</li>
+        <li><strong>Part of it back:</strong> set the quantity to the number of pieces that came back. The rest stays checked out to the same person, with the same date and job number.</li>
+        <li><strong>Back onto another shelf:</strong> if pieces of the item are still on their usual shelf, the usual place stays and only the returned pieces are booked. Tap <strong>Move all pieces to … instead</strong> to make the new shelf the usual place of all of them.</li>
+        <li><strong>Kits</strong> cannot be in the list. Scanning one shows a hint with an <strong>Open kit</strong> button. The parts of a kit can be returned in the list one by one; when the last one is back, the Terminal says so and offers to open the kit to check it in.</li>
+      </ul>
+      <p>All rows are booked together or not at all. If one row cannot be booked, nothing is saved, that row turns red and is brought into view, and the reason is shown under the button. Fix or remove the row and tap the button again.</p>
+      <div class="callout">
+        <i class="fa-solid fa-circle-info"></i>
+        While a list is being sent, it cannot be changed. A scan in the meantime is not added to the list: the message names its code, so scan it again once the answer is there. If the connection drops while booking, the Terminal cannot know whether the list was saved. The list is then locked. <strong>Send again</strong> sends it with the same number as before, and the server books it only once, also after a restart (it remembers booked lists for 30 days). <strong>Discard</strong> first asks the server: if the list was saved, it is shown as booked and emptied; if not, the server will not book it any more, even if the lost request still arrives, and the list can be changed and sent again. If the server cannot be reached, the list stays locked.
+      </div>
+      <p>A list that is being sent or is locked is kept on the device, for your account only. After a reload, a closed tab, or a phone that closed the app, the Terminal opens it again under <strong>Scan several</strong>, locked; it is never sent by itself. If several are kept (for example from two tabs), the oldest opens first and the Terminal says how many more are waiting; the next one opens when the Terminal is opened again. If you were signed out, sign in again and the list is still there. If someone else signed in on the device meanwhile, the list cannot be sent or discarded until you sign in again as yourself. If you send or discard the same list in another tab, the other tabs say so and drop their copy; a discarded one can be brought back with <strong>Undo</strong>. If the server answers that the list was discarded, wherever that happened, nothing is saved and the list is emptied with <strong>Undo</strong> instead of being offered again: check whether it was booked another way before you scan it again. Only signing out on the Terminal removes your lists from the device, and it asks first; signing out on another page, or a sign-out held back without a connection, keeps them. After 30 days a list is removed with a note, because <strong>Send again</strong> could then book it twice: check whether it was saved. On a shared device, the lists of someone whose session ended without signing out stay on the device, never shown to anyone else, until that person opens the Terminal again or for at most 30 days. A list that has not been sent yet lives only in the open page: reloading or leaving the page loses it, so the browser asks first. <strong>Empty the list</strong> can be undone for a few seconds.</p>
 
       <h3>The Staff role</h3>
       <p>There is a user role called <strong>Staff</strong> made for the Terminal. A Staff user can check out, check in, consume stock and move items to another location, but cannot add items, restock, or open the reports or settings. When a Staff user logs in they are taken straight to the Terminal, and logging out brings them back to the Terminal sign-in so the device is always ready for the next person.</p>
@@ -923,7 +946,7 @@ sudo systemctl restart inventorystore</code></pre>
       </ul>
 
       <h3>Kits on the Terminal</h3>
-      <p>Kits work on the <a href="#terminal">Terminal</a> too. Staff can scan or search for a kit and check it out or check it back in as a single unit, with the same low-stock prompts. If consumable reconciliation is on, checking a kit in on the Terminal shows the same count pop-up, with a <strong>Skip for now</strong> option. The individual items inside a kit are not handled separately on the Terminal; the kit is always treated as one thing.</p>
+      <p>Kits work on the <a href="#terminal">Terminal</a> too. Staff can scan or search for a kit and check it out or check it back in as a single unit, with the same low-stock prompts. If consumable reconciliation is on, checking a kit in on the Terminal shows the same count pop-up, with a <strong>Skip for now</strong> option. A kit is checked out and checked in as one thing. Its parts can also be returned one by one with <a href="#scan-several">Scan several items</a>; when all parts are back, check the kit in to finish.</p>
 
       <h3>Incomplete Kits report</h3>
       <p>While the module is on, <strong>Reports</strong> gains an <strong>Incomplete Kits</strong> tab. It lists every kit that cannot be built right now, along with the exact items that are short and how many more you need. Kits with no items added yet show up here too. It is a quick way to see what to reorder so your kits are ready when you need them.</p>

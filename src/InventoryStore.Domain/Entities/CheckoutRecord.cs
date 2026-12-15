@@ -23,4 +23,19 @@ public class CheckoutRecord
 
     public bool IsCheckedIn => CheckedInAt.HasValue;
     public bool IsOut => !CheckedInAt.HasValue && !IsLost;
+
+    /// <summary>
+    /// Some of the pieces as a record of their own, not saved yet. It is a copy of every field, also of fields added
+    /// later, so client, job number, checkout time and kit stay with both parts. This record keeps the rest.
+    /// </summary>
+    public CheckoutRecord SplitOff(int quantity)
+    {
+        if (quantity < 1 || quantity >= Quantity)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "A part must leave pieces on both records.");
+        var part = (CheckoutRecord)MemberwiseClone();
+        part.Id = 0;
+        part.Quantity = quantity;
+        Quantity -= quantity;
+        return part;
+    }
 }

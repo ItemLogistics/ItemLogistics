@@ -67,6 +67,8 @@ window.clientField = function (input, idField, list, on) {
         e.preventDefault();
         if (!idField.value) search(true);
     });
+    // close(): forget a search on its way, after the page put back what was in the field
+    return { close: close };
 };
 
 // The item a customer number scanned next belongs to, as a promise, because the number can be scanned before the answer
@@ -107,7 +109,7 @@ window.clientPick = function (box, look, on) {
 
     function draw() {
         if (!client) {
-            box.innerHTML = '<button type="button" class="' + look.button + '"><i class="bi bi-person me-1"></i>' + t('Pick a client first') + '</button>';
+            box.innerHTML = '<button type="button" class="client-pick-link ' + look.button + '"><i class="bi bi-person me-1"></i>' + t('Pick a client first') + '</button>';
             box.querySelector('button').addEventListener('click', ask);
             return;
         }

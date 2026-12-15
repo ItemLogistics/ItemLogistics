@@ -1,3 +1,4 @@
+using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ public class StockTransaction : IStockTransaction
     private readonly List<Func<Task>> _messages = new();
     private bool _running;
     private bool _failed;
+    private List<ItemPush>? _pushes;    // while a batch runs
 
     public StockTransaction(AppDbContext context, ILogger<StockTransaction> logger)
     {
@@ -68,6 +70,26 @@ public class StockTransaction : IStockTransaction
         if (!_running) throw new InvalidOperationException("Messages can only be added while a stock change is running.");
         _messages.Add(message);
     }
+
+    public void Push(ItemPush push, Func<Task> alone)
+    {
+        if (_pushes is null) AfterCommit(alone);
+        else _pushes.Add(push);
+    }
+
+    public Task<T> RunBatchAsync<T>(Func<Task<T>> work, Func<IReadOnlyList<ItemPush>, Task> combined) => RunAsync(async () =>
+    {
+        // A batch within a batch belongs to the outer one
+        if (_pushes is not null) return await work();
+        var pushes = _pushes = new List<ItemPush>();
+        try
+        {
+            var result = await work();
+            if (pushes.Count > 0) AfterCommit(() => combined(pushes));
+            return result;
+        }
+        finally { _pushes = null; }
+    });
 
     private async Task<T> JoinAsync<T>(Func<Task<T>> work)
     {

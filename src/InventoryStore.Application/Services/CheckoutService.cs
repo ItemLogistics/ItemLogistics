@@ -104,7 +104,7 @@ public class CheckoutService : ICheckoutService
             Details = $"'{borrower}' checked out {dto.Quantity}x '{item.Name}'" + JobNumberFormat.Suffix(jobNumber)
         });
 
-        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(item.Name, borrower, null));
+        _stock.Push(new ItemPush(PushKind.CheckOut, item.Name, borrower, dto.Quantity), () => _ntfy.NotifyCheckoutAsync(item.Name, borrower, null));
         Webhook("item.checkout",
             new { item = ItemPayload(item), actor = username, checkedOutBy = borrower, quantity = dto.Quantity });
         return MapRecord(created, item.Name);
@@ -144,7 +144,7 @@ public class CheckoutService : ICheckoutService
             Details = $"'{record.CheckedOutBy}' checked in {record.Quantity}x '{item.Name}'"
         });
 
-        _stock.AfterCommit(() => _ntfy.NotifyCheckinAsync(item.Name, record.CheckedOutBy));
+        _stock.Push(new ItemPush(PushKind.CheckIn, item.Name, record.CheckedOutBy, record.Quantity), () => _ntfy.NotifyCheckinAsync(item.Name, record.CheckedOutBy));
         Webhook("item.checkin",
             new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
         return MapRecord(record, item.Name);

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using InventoryStore.Application.Services;
 
 namespace InventoryStore.App.Extensions;
 
@@ -22,4 +23,13 @@ internal static class ClaimsPrincipalExtensions
             ?? "Unknown";
         return (id, username);
     }
+
+    // The account itself, not only its id (SignInRules.AccountKey). The cookie check puts the current one into the
+    // principal on every request, so it is the account in the database, not the one of an old cookie.
+    internal static string AccountKey(this ClaimsPrincipal user) =>
+        user.FindFirstValue(SignInRules.AccountClaimType) ?? "";
+
+    // The key under which a device keeps the account's open "Scan several" bookings (scan-list-core.js). The sign-out
+    // forms name it, so that signing out forgets them.
+    internal static string ScanKeepKey(this ClaimsPrincipal user) => "it-scan-open-" + user.AccountKey();
 }

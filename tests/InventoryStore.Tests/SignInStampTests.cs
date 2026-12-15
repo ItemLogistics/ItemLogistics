@@ -223,7 +223,7 @@ public class SignInStampTests : IAsyncLifetime
             await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
             var intern = await Auth(a => a.CreateUserAsync(new CreateUserDto("intern", null, null, null, "intern password", UserRole.Staff)));
             var account = (await Account(intern.Id))!;
-            var cookie = new SignInClaims("intern", account.SecurityStamp, account.DisplayName, "Staff");
+            var cookie = new SignInClaims("intern", account.SecurityStamp, account.DisplayName, "Staff", SignInRules.AccountKey(account));
             var now = DateTimeOffset.UtcNow;
             Assert.Equal(SignInCheck.Keep, SignInRules.Check(account, cookie, true, now, now));
 
@@ -237,6 +237,41 @@ public class SignInStampTests : IAsyncLifetime
             Assert.Equal(SignInCheck.Reject, SignInRules.Check(reused, cookie with { Stamp = null }, true, now, now));
             Assert.Equal(SignInCheck.Reject, SignInRules.Check(reused, cookie with { Username = "boss" }, true, now, now));
             Assert.False(SignInRules.IsSameAccount(reused, "intern"));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(backup) + "*")) File.Delete(file);
+        }
+    }
+
+    // "Scan several" keeps a list under the account and refuses it from a page of another account. A new account that a
+    // restore gives the id of a removed one, even under the same name, is another account.
+    [Fact]
+    public async Task ANewAccountWithTheIdAndNameOfARemovedOne_HasAnotherAccountKey()
+    {
+        var backup = Path.Combine(Path.GetTempPath(), $"signin-backup-{Guid.NewGuid():N}.db");
+        try
+        {
+            await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
+            var first = await Auth(a => a.CreateUserAsync(new CreateUserDto("lee", null, null, null, "lee password", UserRole.Staff)));
+            var firstKey = SignInRules.AccountKey((await Account(first.Id))!);
+            // Stable: read again, the same account has the same key
+            Assert.Equal(firstKey, SignInRules.AccountKey((await Account(first.Id))!));
+
+            await _db.Use<DatabaseBackup>(b => b.RestoreAsync(backup));
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+            var second = await Auth(a => a.CreateUserAsync(new CreateUserDto("lee", null, null, null, "lee password", UserRole.Staff)));
+            var account = (await Account(second.Id))!;
+
+            Assert.Equal(first.Id, second.Id);
+            Assert.NotEqual(firstKey, SignInRules.AccountKey(account));
+            Assert.True(MoveService.IsOtherAccount(firstKey, SignInRules.AccountKey(account)));
+            // The cookie of the first one carries its key: it is replaced by the current account's, so the page and the
+            // server see the account that is in the database now
+            var cookie = new SignInClaims("lee", account.SecurityStamp, account.DisplayName, "Staff", firstKey);
+            var now = DateTimeOffset.UtcNow;
+            Assert.Equal(SignInCheck.Replace, SignInRules.Check(account, cookie, true, now, now));
         }
         finally
         {

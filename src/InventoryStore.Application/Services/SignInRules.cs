@@ -12,6 +12,9 @@ public static class SignInRules
 {
     public const string StampClaimType = "stamp";
 
+    // The account itself, see AccountKey
+    public const string AccountClaimType = "account";
+
     // Without "Stay signed in": a session cookie, as before.
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
 
@@ -21,6 +24,14 @@ public static class SignInRules
     // A lasting sign-in is renewed when it is older than this, so it lasts 30 days from the last use
     // without a new cookie on every request.
     public static readonly TimeSpan RenewAfter = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// The account itself, not only its id: the id and the moment the account was made. Stable for the account, also
+    /// after a restore of a backup that has it; a new account that gets the id of a removed one (a restore of an older
+    /// backup, a new database) was made at another moment and has another key. A page keeps what belongs to the account
+    /// under it (the open "Scan several" booking), and the server refuses it from a page of another account.
+    /// </summary>
+    public static string AccountKey(User user) => $"{user.Id}-{user.CreatedAt.Ticks:x}";
 
     public static string NewStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
@@ -49,15 +60,16 @@ public static class SignInRules
     {
         if (!IsSameAccount(user, claims.Username) || !Allows(user, claims.Stamp))
             return SignInCheck.Reject;
-        // The stamp matches, but the name shown (or a role changed directly in the database) may differ
-        if (claims.Name != user!.DisplayName || claims.Role != user.Role.ToString())
+        // The stamp matches, but the name shown (or a role changed directly in the database) may differ, and a cookie
+        // from before the account key has none
+        if (claims.Name != user!.DisplayName || claims.Role != user.Role.ToString() || claims.Account != AccountKey(user))
             return SignInCheck.Replace;
         return ShouldRenew(stay, issued, now) ? SignInCheck.Renew : SignInCheck.Keep;
     }
 }
 
 /// <summary>What a sign-in cookie says about its account.</summary>
-public sealed record SignInClaims(string? Username, string? Stamp, string? Name, string? Role);
+public sealed record SignInClaims(string? Username, string? Stamp, string? Name, string? Role, string? Account = null);
 
 public enum SignInCheck
 {

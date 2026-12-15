@@ -18,11 +18,12 @@ public class SignInCheckTests : IDisposable
 
     private static User Sam(string? stamp = "S1") => new()
     {
-        Id = 2, Username = "sam", FirstName = "Sam", Role = UserRole.Staff, IsActive = true, SecurityStamp = stamp
+        Id = 2, Username = "sam", FirstName = "Sam", Role = UserRole.Staff, IsActive = true, SecurityStamp = stamp,
+        CreatedAt = new DateTime(2026, 3, 1, 8, 30, 0, DateTimeKind.Utc)
     };
 
     private static SignInClaims CookieOf(User user) =>
-        new(user.Username, user.SecurityStamp, user.DisplayName, user.Role.ToString());
+        new(user.Username, user.SecurityStamp, user.DisplayName, user.Role.ToString(), SignInRules.AccountKey(user));
 
     private static SignInCheck Check(User? user, SignInClaims cookie, bool stay = false, double hoursOld = 0) =>
         SignInRules.Check(user, cookie, stay, Now.AddHours(-hoursOld), Now);
@@ -40,6 +41,31 @@ public class SignInCheckTests : IDisposable
     {
         Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: true, hoursOld: 1));
         Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: true, hoursOld: 24 * 20));
+    }
+
+    [Fact]
+    public void ACookieWithoutTheAccountKey_OrWithAnotherOne_GetsTheCurrentOne()
+    {
+        // Made before the key existed: still signed in, with a new cookie that carries it
+        Assert.Equal(SignInCheck.Replace, Check(Sam(), CookieOf(Sam()) with { Account = null }));
+        // The key of an account made at another moment under the same id and name
+        var earlier = Sam();
+        earlier.CreatedAt = earlier.CreatedAt.AddDays(-3);
+        Assert.Equal(SignInCheck.Replace, Check(Sam(), CookieOf(earlier)));
+        Assert.NotEqual(SignInRules.AccountKey(earlier), SignInRules.AccountKey(Sam()));
+        Assert.Equal(SignInRules.AccountKey(Sam()), SignInRules.AccountKey(Sam()));
+    }
+
+    [Fact]
+    public void ARequestAboutAList_FromAPageOfAnotherAccount_IsRefused()
+    {
+        var sam = SignInRules.AccountKey(Sam());
+        Assert.False(MoveService.IsOtherAccount(sam, sam));
+        Assert.True(MoveService.IsOtherAccount("3-" + sam.Split('-')[1], sam));
+        Assert.True(MoveService.IsOtherAccount(sam.ToUpperInvariant() + "0", sam));
+        // A caller that names no account (a script) books for the one signed in
+        Assert.False(MoveService.IsOtherAccount(null, sam));
+        Assert.False(MoveService.IsOtherAccount("", sam));
     }
 
     [Fact]
