@@ -13,7 +13,7 @@ env:
   SOLUTION: tests/InventoryStore.Tests/InventoryStore.Tests.csproj
   TEST_PROJECT: tests/InventoryStore.Tests/InventoryStore.Tests.csproj
   # Exact version on purpose, same reason as release.yml.
-  DOTNET_SDK: "9.0.320"
+  DOTNET_SDK: "11.0.101"
 
 jobs:
   test:

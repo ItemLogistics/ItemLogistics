@@ -54,8 +54,9 @@ A self-hosted inventory management system for small teams. Runs as a Windows ser
 
 ### System requirements
 
-- Windows 10 version 1803 or later (x64)
-- OpenSSH Client (built-in on Windows 10 1809+) - required only for Serveo remote access
+- Windows 11, or Windows 10 version 1809 or later (x64) with the updates of October 2024 or later
+- A processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD)
+- OpenSSH Client (built into Windows) - required only for Serveo remote access
 - No other software required - the installer is self-contained
 
 ### Linux (Ubuntu / Debian)
@@ -83,6 +84,7 @@ sudo systemctl restart inventorystore
 **Linux system requirements:**
 
 - A 64-bit Ubuntu/Debian-based distribution with systemd (the release archive is self-contained, no .NET install required)
+- A processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD). In a virtual machine, set the CPU type to `host` or `x86-64-v2`
 - `openssh-client` (`sudo apt install openssh-client`) - required only for Serveo remote access
 
 ### HTTPS / TLS
@@ -189,7 +191,7 @@ Leave the variable unset, or set to any value other than `true`, for normal self
 
 ### Prerequisites
 
-- .NET 8 SDK
+- .NET 11 SDK
 - Windows for the tray/installer build (WinForms); Linux builds and runs headless
 
 ### Run locally
@@ -201,7 +203,7 @@ dotnet run
 
 On Windows the app starts in tray mode; on Linux it runs headless. Either way it hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
 
-The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net8.0` build (no WinForms, no tray), and anything else compiles the Windows `net8.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
+The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net11.0` build (no WinForms, no tray), and anything else compiles the Windows `net11.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
 
 ### Build for Linux
 

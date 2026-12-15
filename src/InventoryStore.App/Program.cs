@@ -671,7 +671,7 @@ internal class Program
             // proxy runs on another host. Clearing accepts them from any upstream -- fine
             // when the app port is reachable only by the proxy. Set Proxy:TrustedProxies
             // to pin it to the proxy's address when the port is more widely exposed.
-            forwarded.KnownNetworks.Clear();
+            forwarded.KnownIPNetworks.Clear();
             forwarded.KnownProxies.Clear();
             foreach (var ip in proxy.TrustedProxies)
                 if (System.Net.IPAddress.TryParse(ip, out var parsed))

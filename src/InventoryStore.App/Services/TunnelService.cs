@@ -268,10 +268,8 @@ public sealed partial class TunnelService : IAsyncDisposable
         {
             try
             {
-                while (!process.StandardError.EndOfStream)
+                while (await process.StandardError.ReadLineAsync() is { } line)
                 {
-                    var line = await process.StandardError.ReadLineAsync();
-                    if (line is null) break;
                     var m = TrycloudflareUrlRegex().Match(line);
                     if (m.Success) { tcs.TrySetResult(m.Value); return; }
                 }

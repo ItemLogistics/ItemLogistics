@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -19,8 +19,8 @@
     <Using Include="InventoryStore.Application.Localization.Texts" Static="true" />
   </ItemGroup>
 
-  <!-- InventoryStore.App targets net9.0-windows on a plain build (WinForms tray),
-       so it cannot be referenced from this net9.0 project. Logic worth testing belongs in Application. -->
+  <!-- InventoryStore.App targets net11.0-windows on a plain build (WinForms tray),
+       so it cannot be referenced from this net11.0 project. Logic worth testing belongs in Application. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\InventoryStore.Domain\InventoryStore.Domain.csproj" />
     <ProjectReference Include="..\..\src\InventoryStore.Application\InventoryStore.Application.csproj" />

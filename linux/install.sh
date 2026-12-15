@@ -29,6 +29,13 @@ if [[ ! -f "$SCRIPT_DIR/app/InventoryStore.App" ]]; then
   exit 1
 fi
 
+# .NET 11 does not start without SSE4.2, and an update would replace a version that still runs.
+if ! grep -qw sse4_2 /proc/cpuinfo || ! grep -qw popcnt /proc/cpuinfo; then
+  echo "The processor of this computer cannot run this version (SSE4.2 is missing). What is installed stays as it is." >&2
+  echo "In a virtual machine, set the CPU type to host or x86-64-v2." >&2
+  exit 1
+fi
+
 # 1. Dedicated, login-less service account.
 if ! id "$SERVICE_USER" &>/dev/null; then
   useradd --system --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
