@@ -278,24 +278,27 @@ async function mgrAddItem() {
 async function mgrPost(itemId, newLocation) {
     document.getElementById('mgr-error').classList.add('d-none');
     var token = document.getElementById('af-token').value;
+    // Only the request itself can fail for lack of a connection; the list loads again on its own.
+    var data;
     try {
-        var res = await fetch('/Settings?handler=SetItemLocation', {
+        var res = await apiFetch('/Settings?handler=SetItemLocation', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
             body: new URLSearchParams({ itemId: itemId, newLocation: newLocation, __RequestVerificationToken: token }).toString()
         });
-        var data = await res.json();
-        if (data.success) {
-            _mgrChanged = true;
-            await mgrLoad();
-        } else {
-            document.getElementById('mgr-error').textContent = data.error || t('Action failed.');
-            document.getElementById('mgr-error').classList.remove('d-none');
-            document.getElementById('mgr-error').scrollIntoView({ block: 'nearest' });
-        }
-    } catch {
-        document.getElementById('mgr-error').textContent = t('Network error.');
+        data = await res.json();
+    } catch (e) {
+        document.getElementById('mgr-error').textContent = typeof e === 'string' ? e : t('Action failed.');
         document.getElementById('mgr-error').classList.remove('d-none');
+        return;
+    }
+    if (data.success) {
+        _mgrChanged = true;
+        await mgrLoad();
+    } else {
+        document.getElementById('mgr-error').textContent = data.error || t('Action failed.');
+        document.getElementById('mgr-error').classList.remove('d-none');
+        document.getElementById('mgr-error').scrollIntoView({ block: 'nearest' });
     }
 }
 

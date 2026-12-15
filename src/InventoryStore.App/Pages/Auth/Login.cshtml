@@ -98,7 +98,8 @@ document.getElementById('login-form').addEventListener('submit', async function 
             btn.textContent = t('Sign In');
         }
     } catch (err) {
-        errorEl.textContent = t('Network error. Please try again.');
+        // Signing in again does no harm, so the plain message is enough.
+        errorEl.textContent = navigator.onLine === false ? noConnection() : noServer();
         errorEl.classList.remove('d-none');
         btn.disabled = false;
         btn.textContent = t('Sign In');

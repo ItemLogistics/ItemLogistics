@@ -9,21 +9,22 @@
 <html lang="@Texts.Current.Code">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>@T("Terminal") - Inventory Store</title>
     <script>(function(){var t=localStorage.getItem('it-theme');if(t)document.documentElement.setAttribute('data-bs-theme',t);}())</script>
     <partial name="_LanguageScripts" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="manifest" href="/terminal.webmanifest">
+    <link rel="manifest" href="/terminal.webmanifest" crossorigin="use-credentials">
     <meta name="theme-color" content="#2563eb">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Terminal">
+    <meta name="apple-mobile-web-app-title" content="@T("Terminal")">
     <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/phone.css" asp-append-version="true" />
     <style>
         /* Touch-first sizing: everything here is built for a finger on a tablet. */
         html, body { height: 100%; }
@@ -243,6 +244,6 @@
     <script src="~/js/location-card.js" asp-append-version="true"></script>
     <script src="~/js/client-pick.js" asp-append-version="true"></script>
     <script src="~/js/terminal.js" asp-append-version="true"></script>
-    <script src="~/js/pwa.js" asp-append-version="true"></script>
+    <partial name="_PwaScript" />
 </body>
 </html>

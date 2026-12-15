@@ -755,6 +755,7 @@ internal class Program
         {
             endpoints.MapHealthEndpoint();
             endpoints.MapLanguages();
+            endpoints.MapAppManifests();
             endpoints.MapJobHistory();
             endpoints.MapRazorPages();
             endpoints.MapGuide();

@@ -733,13 +733,17 @@ function selectAddSwatch(btn) {
         if (!name) { errEl.textContent = t('Name is required.'); errEl.classList.remove('d-none'); return; }
         this.disabled = true;
         errEl.classList.add('d-none');
+        var token = document.getElementById('af-token').value;
+        var res;
         try {
-            var token = document.getElementById('af-token').value;
-            var res = await fetch('/Inventory?handler=CreateCategory', {
+            // Only the request itself can fail for lack of a connection.
+            res = await apiFetch('/Inventory?handler=CreateCategory', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 body: new URLSearchParams({ name, color, __RequestVerificationToken: token }).toString()
             });
+        } catch (msg) { errEl.textContent = msg; errEl.classList.remove('d-none'); this.disabled = false; return; }
+        try {
             if (res.ok) {
                 var cat = await res.json();
                 var sel = document.getElementById('add-category');
@@ -753,7 +757,7 @@ function selectAddSwatch(btn) {
                 errEl.textContent = await res.text() || t('Failed to create category.');
                 errEl.classList.remove('d-none');
             }
-        } catch { errEl.textContent = t('Network error.'); errEl.classList.remove('d-none'); }
+        } catch { errEl.textContent = t('Failed to create category.'); errEl.classList.remove('d-none'); }
         finally { this.disabled = false; }
     });
 }());

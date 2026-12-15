@@ -116,6 +116,15 @@
             .catch(function () {});
     }
 
+    // After a request without an answer: new numbers, and what was typed stays for another try.
+    function refreshKeepingTyped(no) {
+        if (!currentItem || no !== lookupNo) return;
+        var id = currentItem.id;
+        itemStatus(id)
+            .then(function (item) { if (no === lookupNo && currentItem && currentItem.id === id && item && item.id) loadItemKeepingTyped(item); })
+            .catch(function () {});
+    }
+
     // ── Rendering ─────────────────────────────────────────────────────
     function showNotFound() {
         hideAllCards();
@@ -183,8 +192,12 @@
     function bringBack(item) {
         unbooked = Promise.resolve(item);
         if (cardItem !== item) { loadItem(item); return; }
-        // What was already typed for it stays
-        var typed = ['term-co-qty', 'term-co-job', 'term-adjust-qty', 'term-adjust-job', 'term-kit-co-qty', 'term-kit-job']
+        loadItemKeepingTyped(item);
+    }
+
+    // What was already typed for the item stays
+    function loadItemKeepingTyped(item) {
+        var typed = ['term-client-input', 'term-client-id', 'term-co-qty', 'term-co-job', 'term-adjust-qty', 'term-adjust-job', 'term-kit-co-qty', 'term-kit-job']
             .filter($).map(function (id) { return [id, $(id).value]; });
         loadItem(item);
         typed.forEach(function (field) { if ($(field[0])) $(field[0]).value = field[1]; });
@@ -355,6 +368,7 @@
         unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
         return apiSend(url, body).catch(function (msg) {
             if (no === lookupNo) unbooked = before;
+            if (msg === noAnswer()) refreshKeepingTyped(no);    // it may have been booked: the card shows what is true now
             throw msg;
         }).finally(function () { if (btn) btn.disabled = false; });
     }

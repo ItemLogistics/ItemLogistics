@@ -45,14 +45,30 @@ window.escHtml = function(s) {
 };
 
 // ── Requests to our own server ───────────────────────────────────────────────
+// Messages for a request without an answer. A request that failed on the way may still have reached the
+// server, so only a request that was never sent says so. Nothing is kept to be sent later; the form keeps
+// what was typed.
+window.noConnection = function () {      // never sent: the device has no network
+    return t('Not sent: there is no connection to the server. What was typed is still here. Try again when the connection is back.');
+};
+window.noAnswer = function () {          // sent, but no answer came back
+    return t('No answer from the server. It may have been saved. Check before trying again.');
+};
+window.noServer = function () {          // something to read could not be loaded
+    return t('No connection to the server.');
+};
+
 // Like fetch, but fails with a message for the user. Without it, an expired sign-in looks like an empty or
 // successful answer: page handlers lead to the login page, /api answers 401.
 window.apiFetch = function (url, options) {
+    var method = ((options && options.method) || 'GET').toUpperCase();
+    var reading = method === 'GET' || method === 'HEAD';
+    if (!reading && navigator.onLine === false) return Promise.reject(noConnection());
     return fetch(url, Object.assign({ credentials: 'include' }, options)).then(function (r) {
         if (r.status === 401 || (r.redirected && new URL(r.url).pathname === '/Auth/Login'))
             throw t('You have been signed out. Nothing was saved.');
         return r;
-    }, function () { throw t('Network error.'); });
+    }, function () { throw reading ? noServer() : noAnswer(); });
 };
 
 function throwIfFailed(r) {

@@ -176,6 +176,7 @@
       <li class="section-label">Getting Started</li>
       <li><a href="#installation">Installation</a></li>
       <li><a href="#first-login">First Login</a></li>
+      <li><a href="#phone-app">App on the Phone or Tablet</a></li>
       <li><a href="#dashboard">Dashboard</a></li>
 
       <li class="section-label">Inventory</li>
@@ -285,6 +286,48 @@ sudo systemctl restart inventorystore</code></pre>
       <p>Open <strong>http://localhost:5050</strong> in a browser, or double-click the tray icon. You will see a one-time setup page - create your admin username and password (minimum 8 characters). This page disappears permanently once an account is created.</p>
       <p>To share access with your team, create additional user accounts in <strong>Settings → User Management</strong>.</p>
       <p>On the sign-in page, <strong>Stay signed in on this device</strong> keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password.</p>
+    </section>
+
+    <section id="phone-app">
+      <h2><i class="fa-solid fa-mobile-screen"></i> Use it as an app on the phone or tablet</h2>
+      <p>Inventory Store can be installed on iPhones, iPads and Android phones and tablets, without an app store. The installed app opens with its own icon and without the address bar of the browser. It is the same Inventory Store: everything stays on your server.</p>
+
+      <h3>HTTPS is needed</h3>
+      <p>Phones and tablets install apps and open the camera only from a secure address that starts with <code>https://</code>. A plain <code>http://</code> address in the local network works in the browser, but cannot be installed, and <strong>Install as app</strong> says so. Two ways give the app an https address:</p>
+      <ul>
+        <li><a href="#remote-access">Remote access</a> through a tunnel</li>
+        <li><a href="#custom-https">HTTPS / TLS</a> with your own domain, for example with a free certificate from Let's Encrypt</li>
+      </ul>
+
+      <h3>Install it</h3>
+      <p>Open Inventory Store on the phone or tablet, sign in, then open the user menu (the person icon at the top right) and choose <strong>Install as app</strong>.</p>
+      <ul>
+        <li><strong>Android</strong> (Chrome, also Edge and Samsung Internet): the phone asks right away. Tap <strong>Install</strong>. The app appears on the home screen.</li>
+        <li><strong>iPhone and iPad</strong> (Safari): a short dialog shows the two steps. Tap <strong>Share</strong> (on newer iPhones it is in the <strong>⋯</strong> menu of Safari), choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+        <li><strong>On a computer</strong>: the dialog shows a QR code of the page. Scan it with the camera of the phone to open Inventory Store there, then install it on the phone. Chrome and Edge can also install it on the computer.</li>
+      </ul>
+      <p>In the installed app the entry is not shown. On Android phones with Google Play, a long press on the icon offers <strong>Scan</strong>, <strong>Terminal</strong> and <strong>Inventory</strong> (Terminal only for users who may use it). The <a href="#terminal">Terminal</a> can be installed as an app of its own for a tablet at the counter: open it, then use <strong>Add to Home Screen</strong> or <strong>Install app</strong> from the menu of the browser.</p>
+      <p>The name and the shortcuts of the app follow the language chosen in Inventory Store. The phone takes a new language over when it checks the app again, which can take a day.</p>
+      <p>To stay signed in after closing the app, tick <strong>Stay signed in on this device</strong> when signing in (see <a href="#first-login">First Login</a>).</p>
+
+      <h3>Without a network</h3>
+      <p>When the server cannot be reached, the app shows its own page <strong>No connection</strong>. It continues by itself as soon as the connection is back.</p>
+      <p><strong>Nothing is booked offline.</strong> A checkout, return or other booking that cannot be sent says so, and what was typed stays on the screen: send it again when the connection is back. If the connection breaks while a booking is on its way, the app cannot know whether the server saved it. It then says <strong>No answer from the server</strong> and, where it can, shows the item as it is now: check it before sending again. Bookings are never kept to be sent later, because two people could otherwise take the same item and the stock would be wrong.</p>
+      <p>After an update of Inventory Store the app uses the new version the next time a page is opened. There is nothing to clear by hand.</p>
+
+      <h3>Supported versions</h3>
+      <p>Supported is every version that still gets security updates from Apple or Google. As of December 2026:</p>
+      <table>
+        <tr><th></th><th>Supported from</th><th>Oldest devices</th></tr>
+        <tr><td>iPhone</td><td>iOS 18</td><td>iPhone XS, XR</td></tr>
+        <tr><td>iPad</td><td>iPadOS 18</td><td>iPad 7th generation, Air 3, mini 5</td></tr>
+        <tr><td>Android phones and tablets</td><td>Android 14</td><td>depends on the maker</td></tr>
+      </table>
+      <ul>
+        <li>The browser is Safari on iPhone and iPad, and the current Chrome on Android. Samsung Internet and Edge should work too, because they use the same technology.</li>
+        <li>Older devices are not locked out. Chrome still runs on Android 10 and newer, so the app will probably work there, but it is not tested.</li>
+        <li>When Apple or Google drop a version, Inventory Store drops it too.</li>
+      </ul>
     </section>
 
     <section id="dashboard">

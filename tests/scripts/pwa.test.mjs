@@ -1,0 +1,274 @@
+// Tests for the service worker and pwa.js, run with: node --test tests/scripts/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const source = name => readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/${name}`, import.meta.url), 'utf8');
+
+// The service worker in an empty worker scope. `stored` holds the caches by name, `network` answers fetch.
+function worker(version, { stored = {}, network = () => Promise.resolve({ from: 'network' }) } = {}) {
+    const listeners = {};
+    const caches = {
+        open: async name => {
+            const cache = stored[name] || (stored[name] = {});
+            return {
+                add: async request => { cache[request.url] = { from: 'cache', url: request.url, mode: request.cache }; },
+                match: async url => cache[url]
+            };
+        },
+        keys: async () => Object.keys(stored),
+        delete: async name => delete stored[name]
+    };
+    const scope = {
+        URL, Promise,
+        location: { href: `https://inventory.test/sw.js?v=${encodeURIComponent(version)}` },
+        caches, fetch: network,
+        Request: class { constructor(url, init) { this.url = url; this.cache = init && init.cache; } },
+        Response: { error: () => ({ from: 'error' }) },
+        addEventListener: (type, fn) => { listeners[type] = fn; },
+        skipWaiting: async () => { scope.skipped = true; },
+        clients: { claim: async () => { scope.claimed = true; } },
+        registration: { navigationPreload: { enable: async () => { scope.preload = true; } } }
+    };
+    scope.self = scope;
+    vm.createContext(scope);
+    vm.runInContext(source('sw.js'), scope);
+    const run = async (type, event = {}) => {
+        let waited = null, answer;
+        listeners[type](Object.assign(event, { waitUntil: p => { waited = p; }, respondWith: p => { answer = p; } }));
+        await waited;
+        return answer;
+    };
+    return { scope, stored, run };
+}
+
+const headers = accept => ({ get: name => (name.toLowerCase() === 'accept' ? accept : null) });
+const navigation = (url, method = 'GET', accept = 'text/html,application/xhtml+xml,*/*;q=0.8') =>
+    ({ request: { url, mode: 'navigate', method, headers: headers(accept) } });
+
+test('the cache is named after the version, and holds only the offline page', async () => {
+    const { stored, run, scope } = worker('26.1215.1000-abc');
+    await run('install');
+
+    assert.deepEqual(Object.keys(stored), ['inventory-store-26.1215.1000-abc']);
+    assert.deepEqual(Object.keys(stored['inventory-store-26.1215.1000-abc']), ['/Offline']);
+    assert.equal(stored['inventory-store-26.1215.1000-abc']['/Offline'].mode, 'reload');   // never from the browser's cache
+    assert.equal(scope.skipped, true);
+});
+
+test('a new version deletes the caches of all older ones', async () => {
+    const stored = { 'inventory-store-static-v1': {}, 'inventory-store-1.0-old': { '/Offline': {} } };
+    const { run, scope } = worker('1.1-new', { stored });
+    await run('install');
+    await run('activate');
+
+    assert.deepEqual(Object.keys(stored), ['inventory-store-1.1-new']);
+    assert.equal(scope.claimed, true);
+});
+
+test('pages come from the server while it answers', async () => {
+    const { run } = worker('1');
+    await run('install');
+    assert.deepEqual(await run('fetch', navigation('https://inventory.test/Terminal')), { from: 'network' });
+});
+
+test('without a connection, opening a page shows the offline page', async () => {
+    const { run } = worker('1', { network: () => Promise.reject(new TypeError('Failed to fetch')) });
+    await run('install');
+    const page = await run('fetch', navigation('https://inventory.test/Terminal'));
+    assert.equal(page.url, '/Offline');
+});
+
+test('a file opened like a page never gets the offline page', async () => {
+    const { run } = worker('1', { network: () => Promise.reject(new TypeError('Failed to fetch')) });
+    await run('install');
+    for (const url of [
+        'https://inventory.test/Reports?handler=ExportCsv',
+        'https://inventory.test/Reports?handler=ExportLostCsv&show=writtenoff',
+        'https://inventory.test/Settings?handler=DownloadBackup',
+        'https://inventory.test/api/clients/3/history.csv?show=All',
+        'https://inventory.test/api/inventory/search?q=x'
+    ]) await assert.rejects(run('fetch', navigation(url)), TypeError, url);
+    // Only a page the browser shows
+    await assert.rejects(run('fetch', navigation('https://inventory.test/Inventory', 'GET', 'application/octet-stream')), TypeError);
+    assert.equal((await run('fetch', navigation('https://inventory.test/guide/index.html'))).url, '/Offline');
+});
+
+test('a file comes from the answer the browser loaded ahead, so it is made once', async () => {
+    const { run } = worker('1', { network: () => assert.fail('asked twice') });
+    const file = await run('fetch', Object.assign(navigation('https://inventory.test/Settings?handler=DownloadBackup'),
+        { preloadResponse: Promise.resolve({ from: 'preload' }) }));
+    assert.deepEqual(file, { from: 'preload' });
+});
+
+test('the answer the browser loaded ahead is used', async () => {
+    const { run } = worker('1', { network: () => assert.fail('asked twice') });
+    const page = await run('fetch', Object.assign(navigation('https://inventory.test/'), { preloadResponse: Promise.resolve({ from: 'preload' }) }));
+    assert.deepEqual(page, { from: 'preload' });
+});
+
+test('scripts, answers of the server and sent forms are left alone', async () => {
+    const { run } = worker('1');
+    for (const request of [
+        { url: 'https://inventory.test/js/site.js', mode: 'no-cors', method: 'GET' },
+        { url: 'https://inventory.test/api/inventory/status/1', mode: 'cors', method: 'GET' },
+        { url: 'https://inventory.test/api/inventory/checkout', mode: 'cors', method: 'POST' },
+        { url: 'https://inventory.test/Settings?handler=Save', mode: 'navigate', method: 'POST' }
+    ]) assert.equal(await run('fetch', { request }), undefined, request.url);
+});
+
+// pwa.js in an empty page. `online` is navigator.onLine, `health` answers /health (true, false or a promise).
+function page({ online = true, standalone = false, health = true } = {}) {
+    const capture = [], bubble = [];
+    const toasts = [], checks = [], sent = [];
+    const window = {
+        console, Promise, clearTimeout,
+        setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref(); return timer; },   // the test does not wait for them
+        localStorage: { setItem() {} },
+        navigator: { onLine: online, userAgent: 'test', maxTouchPoints: 0 },
+        matchMedia: () => ({ matches: standalone }),
+        document: {
+            readyState: 'complete', currentScript: null, documentElement: { lang: 'de' },
+            getElementById: () => null, querySelectorAll: () => [],
+            addEventListener() {}
+        },
+        addEventListener: (type, fn, useCapture) => { if (type === 'submit') (useCapture ? capture : bubble).push(fn); },
+        fetch: (url, init) => {
+            checks.push([url, init.cache]);
+            return Promise.resolve(health).then(ok => (ok === 'down' ? Promise.reject(new TypeError('Failed to fetch')) : { ok }));
+        },
+        AbortController: class { constructor() { this.signal = {}; } abort() {} },
+        showToast: (text, kind) => toasts.push([text, kind]),
+        noConnection: () => 'no connection'
+    };
+    window.window = window;
+    vm.createContext(window);
+    vm.runInContext(source('js/pwa.js'), window);
+
+    // The browser: capture on window, the page's own handlers, then the bubbling ones on window. Without
+    // preventDefault the form is sent.
+    function dispatch(form, submitter, pageHandler) {
+        const event = {
+            target: form, submitter, defaultPrevented: false, stopped: false,
+            preventDefault() { this.defaultPrevented = true; },
+            stopImmediatePropagation() { this.stopped = true; }
+        };
+        for (const fn of capture) { fn(event); if (event.stopped) break; }
+        if (!event.stopped && pageHandler) pageHandler(event);
+        if (!event.stopped) for (const fn of bubble) fn(event);
+        if (!event.defaultPrevented) sent.push([form.name, submitter ? submitter.value : null]);
+        return event;
+    }
+    function form(method, { name = 'form', pageHandler = null } = {}) {
+        const f = {
+            name, tagName: 'FORM', pageRuns: 0,
+            getAttribute: attr => (attr === 'method' ? method : null),
+            requestSubmit(submitter) { dispatch(f, submitter, f.pageHandler); }
+        };
+        f.pageHandler = e => { f.pageRuns++; if (pageHandler) pageHandler(e); };
+        f.click = (submitter = null) => dispatch(f, submitter, f.pageHandler);
+        return f;
+    }
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    return { window, toasts, checks, sent, form, settle };
+}
+
+test('the way to install follows the browser', () => {
+    const { pwaInstallKind } = page().window;
+    const env = (o) => Object.assign({ standalone: false, secure: true, prompt: false, ios: false, android: false }, o);
+
+    assert.equal(pwaInstallKind(env({ standalone: true, prompt: true })), 'installed');
+    assert.equal(pwaInstallKind(env({ prompt: true, android: true })), 'prompt');
+    assert.equal(pwaInstallKind(env({ ios: true })), 'ios');
+    assert.equal(pwaInstallKind(env({ ios: true, secure: false })), 'http');
+    assert.equal(pwaInstallKind(env({ android: true, secure: false })), 'http');
+    assert.equal(pwaInstallKind(env({})), 'other');
+});
+
+test('a form is not sent without a connection, and says so', async () => {
+    const { toasts, checks, sent, form, settle } = page({ online: false });
+    const f = form('post');
+    assert.equal(f.click().defaultPrevented, true);
+    await settle();
+    assert.deepEqual(toasts, [['no connection', 'danger']]);
+    assert.deepEqual(checks, []);                        // nothing was asked either
+    assert.deepEqual(sent, []);
+    form('get').click();                                 // searching and filtering open a page, which shows the offline page
+    assert.deepEqual(sent, [['form', null]]);
+});
+
+test('a form is sent once the server has answered, with the button that was pressed', async () => {
+    const { toasts, checks, sent, form, settle } = page({ online: true });
+    const f = form('post');
+    assert.equal(f.click({ form: f, value: 'save', getAttribute: () => null }).defaultPrevented, true);   // held back for the question
+    assert.deepEqual(checks, [['/health', 'no-store']]);
+    await settle();
+    assert.deepEqual(sent, [['form', 'save']]);
+    assert.equal(f.pageRuns, 1);                         // a confirm() of the page is not asked twice
+    assert.deepEqual(toasts, []);
+});
+
+test('the server is down but the device is online: the form stays, with the message', async () => {
+    for (const health of [false, 'down']) {
+        const { toasts, sent, form, settle } = page({ online: true, health });
+        form('post').click();
+        await settle();
+        assert.deepEqual(sent, [], String(health));
+        assert.deepEqual(toasts, [['no connection', 'danger']]);
+    }
+});
+
+test('a double click sends the form once', async () => {
+    let answer;
+    const { checks, sent, form, settle } = page({ online: true, health: new Promise(resolve => { answer = resolve; }) });
+    const f = form('post');
+    f.click();
+    f.click();
+    answer(true);
+    await settle();
+    f.click();                                           // the page is on its way to the next one
+    await settle();
+    assert.equal(checks.length, 1);
+    assert.equal(sent.length, 1);
+});
+
+test('a form the page stops itself is left alone', async () => {
+    const { checks, sent, form, settle } = page({ online: true });
+    form('post', { pageHandler: e => e.preventDefault() }).click();     // a confirm() answered with Cancel, or a form sent by script
+    await settle();
+    assert.deepEqual(checks, []);
+    assert.deepEqual(sent, []);
+});
+
+// site.js in an empty page. `online` is navigator.onLine, `network` answers fetch.
+function siteScript({ online = true, network = () => Promise.reject(new TypeError('Failed to fetch')) } = {}) {
+    const calls = [];
+    const window = { console, Promise, URL, t: text => text, fetch: (url, init) => { calls.push([url, init && init.method]); return network(); },
+        document: { addEventListener() {} }, addEventListener() {}, navigator: { onLine: online } };
+    window.window = window;
+    vm.createContext(window);
+    vm.runInContext(source('js/site.js'), window);
+    return { window, calls };
+}
+
+test('a booking without an answer does not claim it was not sent', async () => {
+    const { window } = siteScript();
+    await assert.rejects(window.apiSend('/api/inventory/checkout', { itemId: 1 }), message => message === window.noAnswer());
+    await assert.rejects(window.apiFetch('/api/clients/3', { method: 'DELETE' }), message => message === window.noAnswer());
+    assert.match(window.noAnswer(), /^No answer from the server\. It may have been saved\. Check before trying again\.$/);
+    assert.doesNotMatch(window.noAnswer(), /Not sent/);
+});
+
+test('without a network a booking is not sent at all, and says so', async () => {
+    const { window, calls } = siteScript({ online: false });
+    await assert.rejects(window.apiSend('/api/inventory/checkout', { itemId: 1 }), message => message === window.noConnection());
+    assert.deepEqual(calls, []);
+    assert.match(window.noConnection(), /^Not sent: .*What was typed is still here/);
+});
+
+test('reading something says there is no connection', async () => {
+    const { window } = siteScript();
+    await assert.rejects(window.apiGet('/api/inventory/status/1'), message => message === window.noServer());
+    assert.equal(window.noServer(), 'No connection to the server.');
+});
