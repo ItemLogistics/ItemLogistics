@@ -20,7 +20,6 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Net.Http.Json;
-using LettuceEncrypt;
 #if !LINUX
 using InventoryStore.App.Tray;
 using Microsoft.Extensions.Hosting.WindowsServices;
@@ -398,18 +397,12 @@ internal class Program
 
                     if (useLetsEncrypt)
                     {
-                        // In-process ACME (HTTP-01). LettuceEncrypt obtains the cert on
-                        // startup, serves the challenge via an IStartupFilter, and renews
-                        // automatically in the background with SNI hot-reload.
-                        services.AddLettuceEncrypt(o =>
-                        {
-                            o.AcceptTermsOfService = true;
-                            o.EmailAddress = https.Email ?? string.Empty;
-                            o.DomainNames  = new[] { https.Domain! };
-                        })
-                        .PersistDataToDirectory(
-                            new DirectoryInfo(InventoryStore.App.Utilities.AppPaths.DataDir),
-                            https.CertPassword);
+                        // In-process ACME (TLS-ALPN-01 on the HTTPS port, else HTTP-01 on port 80),
+                        // see LetsEncryptService: gets the certificate after startup and renews it
+                        // in the background; the new certificate is served without a restart.
+                        services.AddLetsEncrypt(new LetsEncryptSettings(
+                            https.Domain!, https.Email, https.CertPassword,
+                            InventoryStore.App.Utilities.AppPaths.DataDir));
                     }
                 });
 
@@ -428,7 +421,7 @@ internal class Program
                         options.ListenAnyIP(https.Port, listen =>
                         {
                             if (useLetsEncrypt)
-                                listen.UseHttps(h => h.UseLettuceEncrypt(options.ApplicationServices));
+                                listen.UseLetsEncrypt(options.ApplicationServices);
                             else
                                 listen.UseHttps(https.CertPath, https.CertPassword);
                         });
@@ -697,7 +690,7 @@ internal class Program
         }
 
         // When HTTPS is enabled, redirect plain HTTP arriving on port 80 to HTTPS. The ACME
-        // HTTP-01 challenge (served first by LettuceEncrypt's startup filter) is excluded so
+        // HTTP-01 challenge (served first by AcmeChallengeStartupFilter) is excluded so
         // certificate issuance and renewal keep working over port 80.
         if (https.Enabled)
         {

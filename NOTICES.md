@@ -81,17 +81,15 @@ https://github.com/ericsink/SQLitePCL.raw/blob/master/LICENSE.TXT
 
 ---
 
-## LettuceEncrypt and McMaster.AspNetCore.Kestrel.Certificates
+## Certes
 
-**Copyright** (c) Nate McMaster  
-**License:** Apache License 2.0  
-https://github.com/natemcmaster/LettuceEncrypt/blob/main/LICENSE.txt
+**Copyright** (c) 2018 Certes Project  
+**License:** MIT  
+https://github.com/fszlin/certes/blob/main/LICENSE
 
-Gets and renews the HTTPS certificate from Let's Encrypt. It brings these libraries along:
+Gets and renews the HTTPS certificate from Let's Encrypt (ACME). It brings this library along:
 
-- Certes, (c) Certes Contributors, MIT, https://github.com/fszlin/certes/blob/main/LICENSE
-- Bouncy Castle (Portable.BouncyCastle), (c) The Legion of the Bouncy Castle Inc., MIT, https://www.bouncycastle.org/licence.html
-- Newtonsoft.Json, (c) James Newton-King, MIT, https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md
+- Bouncy Castle (BouncyCastle.Cryptography), (c) 2000-2026 The Legion of the Bouncy Castle Inc., MIT, https://www.bouncycastle.org/licence.html
 
 ---
 
