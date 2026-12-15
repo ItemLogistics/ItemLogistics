@@ -75,10 +75,13 @@ public class DatabaseInitializer
         await AddColumnIfMissingAsync(conn, "InventoryItems", "LocationRequired", "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "Categories",     "LocationRequired", "INTEGER NOT NULL DEFAULT 0");
         await EnsureLocationsTableAsync(conn);
+        await EnsureNumberTemplatesTableAsync(conn);
+        await AddColumnIfMissingAsync(conn, "Categories",     "NumberTemplateId", "INTEGER NULL");
         await EnsureClientsTableAsync(conn);
         await AddColumnIfMissingAsync(conn, "CheckoutRecords", "ClientId",           "INTEGER NULL");
         await AddColumnIfMissingAsync(conn, "Clients",         "Email",              "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "Clients",         "Number",             "TEXT NULL");
+        await EnsureNumberIndexesAsync(conn);
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "IsMetadataMatched",  "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "MetadataSource",     "TEXT NULL");
         await AddColumnIfMissingAsync(conn, "InventoryItems",  "SelectedMetadataId", "INTEGER NULL");
@@ -260,7 +263,7 @@ public class DatabaseInitializer
           "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories" };
 
     private static readonly HashSet<string> _allowedColumns = new(StringComparer.OrdinalIgnoreCase)
-        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy", "SecurityStamp" };
+        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy", "SecurityStamp", "NumberTemplateId" };
 
     private static async Task AddColumnIfMissingAsync(
         SqliteConnection conn, string table, string column, string definition)
@@ -330,6 +333,30 @@ public class DatabaseInitializer
                 SELECT DISTINCT Location FROM InventoryItems
                 WHERE TRIM(Location) <> '' AND Location NOT IN (SELECT Name FROM Locations)
                 ORDER BY Location;";
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private static async Task EnsureNumberTemplatesTableAsync(SqliteConnection conn)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE TABLE IF NOT EXISTS NumberTemplates (
+                Id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                Kind       INTEGER NOT NULL,
+                Prefix     TEXT    NOT NULL,
+                NextNumber INTEGER NOT NULL,
+                Digits     INTEGER NOT NULL
+            );";
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // A number template asks whether its next numbers are taken, ignoring the case of the letters A to Z
+    private static async Task EnsureNumberIndexesAsync(SqliteConnection conn)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"
+            CREATE INDEX IF NOT EXISTS IX_Clients_Number ON Clients (Number COLLATE NOCASE);
+            CREATE INDEX IF NOT EXISTS IX_InventoryItems_SKU ON InventoryItems (SKU COLLATE NOCASE);";
         await cmd.ExecuteNonQueryAsync();
     }
 

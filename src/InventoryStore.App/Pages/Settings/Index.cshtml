@@ -44,6 +44,10 @@
         <option value="/Settings?tab=categories" selected="@(Model.Tab=="categories")">@T("Categories")</option>
         <option value="/Settings?tab=tags"       selected="@(Model.Tab=="tags")">@T("Tags")</option>
         <option value="/Settings?tab=locations"  selected="@(Model.Tab=="locations")">@T("Locations")</option>
+        @if (Model.NumberTemplatesEnabled)
+        {
+            <option value="/Settings?tab=numbers" selected="@(Model.Tab=="numbers")">@T("Number Templates")</option>
+        }
         @if (Model.MaintenanceModuleEnabled)
         {
             <option value="/Settings?tab=vendors" selected="@(Model.Tab=="vendors")">@T("Vendors")</option>
@@ -94,6 +98,12 @@
         <a href="/Settings?tab=locations" class="nav-link @(Model.Tab == "locations" ? "active" : "")">
             <i class="bi bi-geo-alt"></i> @T("Locations")
         </a>
+        @if (Model.NumberTemplatesEnabled)
+        {
+            <a href="/Settings?tab=numbers" class="nav-link @(Model.Tab == "numbers" ? "active" : "")">
+                <i class="bi bi-123"></i> @T("Number Templates")
+            </a>
+        }
         @if (Model.MaintenanceModuleEnabled)
         {
             <a href="/Settings?tab=vendors" class="nav-link @(Model.Tab == "vendors" ? "active" : "")">
@@ -888,6 +898,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                         <span class="me-2 d-inline-block rounded-circle" style="width:12px;height:12px;background:@cat.Color;vertical-align:middle"></span>
                                     }
                                     @cat.Name
+                                    @if (Model.NumberTemplates.FirstOrDefault(t => t.Id == cat.NumberTemplateId) is { } template)
+                                    {
+                                        <span class="text-muted small ms-2 text-nowrap" title="@T("Number template")"><i class="bi bi-123"></i> @template.Next</span>
+                                    }
                                 </td>
                                 <td class="text-muted small">@(cat.Color ?? "—")</td>
                                 <td class="text-end">
@@ -897,8 +911,8 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                         <i class="bi bi-list-ul"></i>
                                     </button>
                                     <button class="btn btn-sm btn-outline-secondary me-1"
-                                            data-name="@cat.Name" data-color="@(cat.Color ?? "")"
-                                            onclick="openEditCategoryModal(@cat.Id, this.dataset.name, this.dataset.color, @(cat.LocationRequired ? "true" : "false"))"
+                                            data-name="@cat.Name" data-color="@(cat.Color ?? "")" data-template="@cat.NumberTemplateId"
+                                            onclick="openEditCategoryModal(@cat.Id, this.dataset.name, this.dataset.color, @(cat.LocationRequired ? "true" : "false"), this.dataset.template)"
                                             title="@T("Edit")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
@@ -990,6 +1004,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                             <input class="form-check-input" type="checkbox" name="locationRequired" value="true" id="addCatLocationRequired" />
                             <label class="form-check-label" for="addCatLocationRequired">@T("Items need a location")</label>
                         </div>
+                        @if (Model.ItemTemplates.Any())
+                        {
+                            @await Html.PartialAsync("_CategoryTemplate", ("addCatNumberTemplate", Model.ItemTemplates))
+                        }
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@T("Cancel")</button>
@@ -1032,6 +1050,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                             <input type="hidden" name="locationRequired" value="false" />
                             <label class="form-check-label" for="editCatLocationRequired">@T("Items need a location")</label>
                         </div>
+                        @if (Model.ItemTemplates.Any())
+                        {
+                            @await Html.PartialAsync("_CategoryTemplate", ("editCatNumberTemplate", Model.ItemTemplates))
+                        }
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@T("Cancel")</button>
@@ -1200,6 +1222,11 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
 @if (Model.Tab == "locations" && (User.IsInRole("Admin") || User.IsInRole("Manager")))
 {
     <partial name="_Locations" model="Model" />
+}
+
+@if (Model.Tab == "numbers" && (User.IsInRole("Admin") || User.IsInRole("Manager")) && Model.NumberTemplatesEnabled)
+{
+    <partial name="_NumberTemplates" model="Model" />
 }
 
 @if (Model.Tab == "publicview" && User.IsInRole("Admin"))
@@ -2874,10 +2901,12 @@ async function mgrCatPost(itemId, newCategoryId) {
     }
 }
 
-function openEditCategoryModal(id, name, color, locationRequired) {
+function openEditCategoryModal(id, name, color, locationRequired, numberTemplate) {
     document.getElementById('editCatId').value = id;
     document.getElementById('editCatName').value = name;
     document.getElementById('editCatLocationRequired').checked = locationRequired;
+    var template = document.getElementById('editCatNumberTemplate');    // only when the module is on
+    if (template) template.value = numberTemplate || '';
     selectSwatch('editCatSwatches', 'editCatColor', color || '');
     new bootstrap.Modal(document.getElementById('editCategoryModal')).show();
 }

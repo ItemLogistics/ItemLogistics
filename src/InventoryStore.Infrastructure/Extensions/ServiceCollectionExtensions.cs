@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<INumberTemplateRepository, NumberTemplateRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<ITagRepository, TagRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -41,6 +42,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IStockTransaction, StockTransaction>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<INumberTemplateService, NumberTemplateService>();
         services.AddScoped<IScanService, ScanService>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITagService, TagService>();

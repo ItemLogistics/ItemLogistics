@@ -2,6 +2,7 @@ using System.Globalization;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
+using InventoryStore.Domain.Enums;
 using InventoryStore.Domain.Interfaces.Repositories;
 
 namespace InventoryStore.Application.Services;
@@ -13,21 +14,23 @@ public class ClientImportService : IClientImportService
 
     private readonly IClientRepository _clients;
     private readonly IStockTransaction _transaction;
+    private readonly INumberTemplateService _numbers;
 
-    public ClientImportService(IClientRepository clients, IStockTransaction transaction)
+    public ClientImportService(IClientRepository clients, IStockTransaction transaction, INumberTemplateService numbers)
     {
         _clients = clients;
         _transaction = transaction;
+        _numbers = numbers;
     }
 
-    public async Task<ClientImportResultDto> ImportAsync(TextReader csv)
+    public async Task<ClientImportResultDto> ImportAsync(TextReader csv, int? numberTemplateId = null)
     {
         var records = CsvRecordReader.Read(await csv.ReadToEndAsync()).ToList();
         // Nobody else can give away a number while the rows are checked
-        return await _transaction.RunAsync(() => ImportAsync(records));
+        return await _transaction.RunAsync(() => ImportAsync(records, numberTemplateId));
     }
 
-    private async Task<ClientImportResultDto> ImportAsync(List<IReadOnlyList<string>> records)
+    private async Task<ClientImportResultDto> ImportAsync(List<IReadOnlyList<string>> records, int? numberTemplateId)
     {
         var columns = records.Count == 0 ? new Dictionary<string, int>() : MapColumns(records[0]);
         if (!columns.ContainsKey("name") && !columns.ContainsKey("firstname"))
@@ -96,6 +99,15 @@ public class ClientImportService : IClientImportService
             if (number is not null) numbers.Add(number, client.DisplayName);
             names.Add(client.DisplayName);
             imported.Add(client);
+        }
+
+        // After all rows, so that a number typed in a later row is not given away before
+        if (numberTemplateId is not null)
+        {
+            var withoutNumber = imported.Where(c => c.Number is null).ToList();
+            var given = await _numbers.TakeManyAsync(numberTemplateId, NumberKind.Client, withoutNumber.Count, numbers.Keys);
+            foreach (var (client, number) in withoutNumber.Zip(given))
+                client.Number = number;
         }
 
         await _clients.CreateManyAsync(imported);

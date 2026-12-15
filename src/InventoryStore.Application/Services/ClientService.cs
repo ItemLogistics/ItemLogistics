@@ -1,6 +1,7 @@
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
+using InventoryStore.Domain.Enums;
 using InventoryStore.Domain.Interfaces.Repositories;
 
 namespace InventoryStore.Application.Services;
@@ -9,11 +10,13 @@ public class ClientService : IClientService
 {
     private readonly IClientRepository _repo;
     private readonly IStockTransaction _transaction;
+    private readonly INumberTemplateService _numbers;
 
-    public ClientService(IClientRepository repo, IStockTransaction transaction)
+    public ClientService(IClientRepository repo, IStockTransaction transaction, INumberTemplateService numbers)
     {
         _repo = repo;
         _transaction = transaction;
+        _numbers = numbers;
     }
 
     public async Task<IEnumerable<ClientDto>> GetAllAsync()
@@ -33,7 +36,9 @@ public class ClientService : IClientService
     {
         var client = new Client
         {
-            Number      = await FreeNumberAsync(dto.Number, null),
+            // A typed or scanned number comes first
+            Number      = await FreeNumberAsync(dto.Number, null)
+                          ?? await _numbers.TakeAsync(dto.NumberTemplateId, NumberKind.Client),
             FirstName   = dto.FirstName.Trim(),
             LastName    = dto.LastName?.Trim(),
             Phone       = dto.Phone?.Trim(),
@@ -47,7 +52,7 @@ public class ClientService : IClientService
         return Map(await _repo.CreateAsync(client));
     });
 
-    public async Task<ClientDto> QuickCreateAsync(string name)
+    public Task<ClientDto> QuickCreateAsync(string name) => _transaction.RunAsync(async () =>
     {
         var parts     = name.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var firstName = parts[0];
@@ -59,15 +64,18 @@ public class ClientService : IClientService
         if (existing is not null)
             return Map(existing);
 
+        // Without a choice to make, the only template gives the number
+        var templates = await _numbers.IsOnAsync() ? await _numbers.GetAllAsync(NumberKind.Client) : [];
         var client = new Client
         {
+            Number    = templates.Count == 1 ? await _numbers.TakeAsync(templates[0].Id, NumberKind.Client) : null,
             FirstName = firstName,
             LastName  = lastName,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
         return Map(await _repo.CreateAsync(client));
-    }
+    });
 
     public Task UpdateAsync(int id, UpdateClientDto dto) => _transaction.RunAsync(async () =>
     {

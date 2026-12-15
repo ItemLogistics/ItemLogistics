@@ -386,6 +386,10 @@ else
       </div>
     </div>
     <script src="~/js/tag-input.js" asp-append-version="true"></script>
+    @if (_moduleMap[InventoryStore.Application.Services.NumberTemplateService.ModuleKey])
+    {
+        <script src="~/js/own-number.js" asp-append-version="true"></script>
+    }
     <script src="~/js/client-pick.js" asp-append-version="true"></script>
     <script src="~/js/inventory-detail.js" asp-append-version="true"></script>
 
@@ -513,6 +517,7 @@ else
                           </button>
                         }
                       </div>
+                      <div id="edit-own-number" class="mt-1 d-none"></div>
                       <input type="hidden" id="edit-metadata-id" value="" />
                       <span id="edit-match-badge" class="badge bg-success mt-1 d-none"><i class="bi bi-check-lg me-1"></i>@T("Product matched")</span>
                     </div>

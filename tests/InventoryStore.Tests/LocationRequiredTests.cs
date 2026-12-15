@@ -27,9 +27,9 @@ public class LocationRequiredTests
     {
         _categories.Categories.AddRange([_tools, _parts]);
         _locations = new LocationService(_places, _inventory, _activity, new FakeStockTransaction());
-        // The tag and checkout repositories are only used for tags and deletes, which these tests never do.
+        // The tag and checkout repositories are only used for tags and deletes, and number templates for own numbers, which these tests never do.
         _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(),
-            _locations, _places, new SilentWebhookService(), new FakeStockTransaction());
+            _locations, _places, new SilentWebhookService(), new FakeStockTransaction(), null!);
     }
 
     private async Task DeleteLocation(string name)

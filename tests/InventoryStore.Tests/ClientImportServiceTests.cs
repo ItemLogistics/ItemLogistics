@@ -9,7 +9,7 @@ public class ClientImportServiceTests
     private readonly FakeClientRepository _clients = new();
 
     private Task<InventoryStore.Application.DTOs.ClientImportResultDto> Import(string csv) =>
-        new ClientImportService(_clients, new FakeStockTransaction()).ImportAsync(new StringReader(csv));
+        new ClientImportService(_clients, new FakeStockTransaction(), null!).ImportAsync(new StringReader(csv));
 
     [Fact]
     public async Task EveryColumnIsRead_WhateverTheHeaderSpellingOrOrder()

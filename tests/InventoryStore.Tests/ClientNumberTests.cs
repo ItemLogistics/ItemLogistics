@@ -127,8 +127,12 @@ public class ClientNumberTests : IAsyncLifetime
         Assert.Equal((0, 1), (import.Imported, import.Skipped));
     }
 
-    private static Task<ClientImportResultDto> Import(AppDbContext db, string csv) =>
-        new ClientImportService(new ClientRepository(db), new StockTransaction(db, NullLogger<StockTransaction>.Instance)).ImportAsync(new StringReader(csv));
+    private static Task<ClientImportResultDto> Import(AppDbContext db, string csv)
+    {
+        var transaction = new StockTransaction(db, NullLogger<StockTransaction>.Instance);
+        var numbers = new NumberTemplateService(new NumberTemplateRepository(db), new SettingsService(new AppSettingRepository(db)), transaction);
+        return new ClientImportService(new ClientRepository(db), transaction, numbers).ImportAsync(new StringReader(csv));
+    }
 
     [Fact]
     public async Task UsedItems_AppearInTheWindowOfTheirClientOnly()

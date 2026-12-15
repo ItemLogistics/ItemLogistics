@@ -20,7 +20,7 @@ namespace InventoryStore.App.Pages.Settings;
 // Staff are scoped to the Terminal and have no settings access.
 [Authorize(Roles = "Admin,Manager,Viewer")]
 [BackupUploadLimit]
-public class IndexModel : PageModel
+public partial class IndexModel : PageModel
 {
     private readonly IUserAuthService _authService;
     private readonly ISettingsService _settingsService;
@@ -30,6 +30,7 @@ public class IndexModel : PageModel
     private readonly ITagService _tagService;
     private readonly IInventoryService _inventoryService;
     private readonly ILocationService _locations;
+    private readonly INumberTemplateService _numbers;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
     private readonly InventoryStore.App.Email.EmailSender _emailSender;
@@ -137,7 +138,7 @@ public class IndexModel : PageModel
     public IndexModel(IUserAuthService authService, ISettingsService settingsService, AppTimeZone appTimeZone,
         TunnelService tunnel,
         ICategoryService categoryService, ITagService tagService, IInventoryService inventoryService, ILocationService locations,
-        IHttpContextAccessor httpContextAccessor, InventoryStore.App.Modules.IModuleRegistry modules,
+        INumberTemplateService numbers, IHttpContextAccessor httpContextAccessor, InventoryStore.App.Modules.IModuleRegistry modules,
         InventoryStore.App.Email.EmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
         InventoryStore.Domain.Interfaces.Repositories.IUserRepository userRepository,
@@ -152,6 +153,7 @@ public class IndexModel : PageModel
         _tagService           = tagService;
         _inventoryService     = inventoryService;
         _locations            = locations;
+        _numbers              = numbers;
         _httpContextAccessor  = httpContextAccessor;
         _modules              = modules;
         _emailSender          = emailSender;
@@ -181,6 +183,7 @@ public class IndexModel : PageModel
         LocalIpAddress = NetworkUtility.GetLocalIpAddress();
         CurrentUserId  = User.GetIdentity().userId;
         MaintenanceModuleEnabled = await _modules.IsEnabledAsync("maintenance");
+        await LoadNumberTemplatesAsync(tab);
         CanManageProtectedSettings = await ComputeCanManageProtectedSettingsAsync();
 
         if (tab == "general")
@@ -618,23 +621,25 @@ public class IndexModel : PageModel
         return new JsonResult(locations.Select(l => l.Name));
     }
 
-    public async Task<IActionResult> OnPostAddCategoryAsync(string name, string? color, bool locationRequired = false)
+    public async Task<IActionResult> OnPostAddCategoryAsync(string name, string? color, bool locationRequired = false, int? numberTemplateId = null)
     {
         if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) return Forbid();
         try
         {
-            await _categoryService.CreateAsync(new Application.DTOs.CreateCategoryDto(name, color, locationRequired));
+            var created = await _categoryService.CreateAsync(new Application.DTOs.CreateCategoryDto(name, color, locationRequired));
+            await SetCategoryTemplateAsync(created.Id, numberTemplateId);
             return RedirectWithMessage("categories", success: T("Category '{0}' created.", name));
         }
         catch (Exception ex) { return RedirectWithMessage("categories", error: ex.Message); }
     }
 
-    public async Task<IActionResult> OnPostEditCategoryAsync(int categoryId, string name, string? color, bool? locationRequired = null)
+    public async Task<IActionResult> OnPostEditCategoryAsync(int categoryId, string name, string? color, bool? locationRequired = null, int? numberTemplateId = null)
     {
         if (!User.IsInRole("Admin") && !User.IsInRole("Manager")) return Forbid();
         try
         {
             await _categoryService.UpdateAsync(categoryId, new Application.DTOs.UpdateCategoryDto(name, color, locationRequired));
+            await SetCategoryTemplateAsync(categoryId, numberTemplateId);
             var missing = locationRequired == true ? await _inventoryService.CountItemsWithoutLocationAsync(categoryId) : 0;
             return RedirectWithMessage("categories", success: missing == 0
                 ? T("Category updated.")

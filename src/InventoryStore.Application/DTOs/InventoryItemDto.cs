@@ -49,7 +49,9 @@ public record CreateInventoryItemDto(
     int? SelectedMetadataId = null,
     IReadOnlyList<string>? Tags = null,
     bool AllowPartial = false,
-    bool LocationRequired = false
+    bool LocationRequired = false,
+    // Gives the next number of this template when no SKU was typed
+    int? NumberTemplateId = null
 );
 
 public record LocationSummaryDto(int Id, string Name, int Count);
@@ -73,5 +75,7 @@ public record UpdateInventoryItemDto(
     // The quantity the user saw before editing. Null skips the check for a change made in the meantime.
     int? OpeningQuantity = null,
     // The same for the location. If it was not changed, the item keeps the one it has now.
-    string? OpeningLocation = null
+    string? OpeningLocation = null,
+    // Gives the next number of this template to an item that has no SKU yet
+    int? NumberTemplateId = null
 );

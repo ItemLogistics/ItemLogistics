@@ -62,5 +62,5 @@ public class CategoryService : ICategoryService
     public async Task DeleteAsync(int id)
         => await _repo.DeleteAsync(id);
 
-    private static CategoryDto ToDto(Category c) => new(c.Id, c.Name, c.Color, c.LocationRequired);
+    private static CategoryDto ToDto(Category c) => new(c.Id, c.Name, c.Color, c.LocationRequired, c.NumberTemplateId);
 }
