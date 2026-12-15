@@ -44,6 +44,11 @@ public static class CentralLogging
     /// </summary>
     public static string PrepareEnvironment(string sourceId, string fallbackRoot)
     {
+        // log4net locks the log file with a named mutex. On Linux, .NET keeps it in this folder or else in the home
+        // folder of the account, and a service account often has none that it can write to. Then there is no log file.
+        if (OperatingSystem.IsLinux() && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")))
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", Path.GetTempPath());
+
         var configuredRoot = Environment.GetEnvironmentVariable(CentralLogFolder.RootEnvironmentVariable);
         var root = CentralLogFolder.ChooseRoot(configuredRoot, OperatingSystem.IsWindows(),
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData));

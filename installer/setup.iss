@@ -51,12 +51,14 @@ english.InstallingService=Installing service...
 german.InstallingService=Dienst wird installiert...
 english.RegisteringEventLog=Registering event log source...
 german.RegisteringEventLog=Ereignisprotokoll wird eingerichtet...
-english.Configuring=Configuring...
-german.Configuring=Wird konfiguriert...
 english.StartingService=Starting service...
 german.StartingService=Dienst wird gestartet...
 english.LaunchTray=Launch Inventory Store tray
 german.LaunchTray=Inventory Store starten (Symbol neben der Uhr)
+english.OldProcessor=The processor of this computer cannot run this version (SSE4.2 is missing). What is installed stays as it is.
+german.OldProcessor=Diese Version kann auf dem Prozessor dieses Computers nicht laufen (SSE4.2 fehlt). Die vorhandene Installation bleibt, wie sie ist.
+english.OldWindows=This version needs a Windows 10 with the updates of October 2024 or later. Please install all updates in the Windows settings, then start this setup again. What is installed stays as it is.
+german.OldWindows=Diese Version braucht ein Windows 10 mit den Updates ab Oktober 2024. Bitte in den Windows-Einstellungen alle Updates installieren und dieses Setup danach erneut starten. Die vorhandene Installation bleibt, wie sie ist.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -97,13 +99,8 @@ Filename: "{sys}\sc.exe"; \
 ; Register the Windows Event Log source so error-level log entries (e.g. a failed Mailjet
 ; send) have somewhere to go; safe to re-run on upgrade since it no-ops if already registered.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \
-  Parameters: "-NoProfile -Command ""if (-not [System.Diagnostics.EventLog]::SourceExists('InventoryStore')) {{ [System.Diagnostics.EventLog]::CreateEventSource('InventoryStore', 'Application') }}"""; \
+  Parameters: "-NoProfile -Command ""if (-not [System.Diagnostics.EventLog]::SourceExists('InventoryStore')) {{ [System.Diagnostics.EventLog]::CreateEventSource('InventoryStore', 'Application') }"""; \
   Flags: runhidden waituntilterminated; StatusMsg: "{cm:RegisteringEventLog}"
-
-; Stamp the build version into appsettings.json so the app knows its own version
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \
-  Parameters: "-NoProfile -Command ""$f='{app}\appsettings.json'; $j=Get-Content $f -Raw | ConvertFrom-Json; $j.AppVersion='{#AppVersion}'; $j | ConvertTo-Json -Depth 10 | Set-Content $f"""; \
-  Flags: runhidden waituntilterminated; StatusMsg: "{cm:Configuring}"
 
 ; Start the service immediately
 Filename: "{sys}\net.exe"; Parameters: "start InventoryStore"; \
@@ -123,6 +120,32 @@ Filename: "{sys}\sc.exe"; Parameters: "delete InventoryStore"; Flags: runhidden 
 Type: dirifempty; Name: "{commonappdata}\InventoryStore"
 
 [Code]
+function IsProcessorFeaturePresent(Feature: Cardinal): Boolean;
+  external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
+
+// .NET 11 does not start on such a computer, and an update would replace a version that still runs.
+function InitializeSetup(): Boolean;
+var
+  Version: TWindowsVersion;
+  Revision: Cardinal;
+  Problem: String;
+begin
+  GetWindowsVersionEx(Version);
+
+  // Windows before build 19041 cannot answer this question and always says no. 38 is SSE4.2.
+  if (Version.Build >= 19041) and not IsProcessorFeaturePresent(38) then
+    Problem := 'OldProcessor';
+
+  // Windows 10 from build 19041 supports a protection of newer processors (CET) only halfway before KB5044273.
+  if (Version.Build >= 19041) and (Version.Build <= 19045) and
+     RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\Windows NT\CurrentVersion', 'UBR', Revision) and (Revision < 5011) then
+    Problem := 'OldWindows';
+
+  Result := Problem = '';
+  if not Result then
+    SuppressibleMsgBox(CustomMessage(Problem), mbCriticalError, MB_OK, IDOK);
+end;
+
 // Stop the service and tray before installing new files
 procedure CurStepChanged(CurStep: TSetupStep);
 var

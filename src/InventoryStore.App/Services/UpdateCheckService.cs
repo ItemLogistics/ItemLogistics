@@ -33,11 +33,11 @@ public class UpdateCheckService : BackgroundService
         _logger = logger;
 
         // Version comes from one of two places, in order:
-        //  1. appsettings ("AppVersion") - the Windows installer rewrites this at install time.
+        //  1. appsettings ("AppVersion"), if somebody sets it there.
         //  2. The assembly's InformationalVersion - stamped into both the Windows and Linux
-        //     builds by the release workflow (-p:InformationalVersion=...). We read it from the
+        //     builds by every build script (-p:InformationalVersion=...). We read it from the
         //     assembly attribute rather than FileVersionInfo because Assembly.Location is empty
-        //     in a single-file published app (the Linux build), which would otherwise fall to "dev".
+        //     in a single-file published app, which would otherwise fall to "dev".
         var configured = config["AppVersion"];
         if (!string.IsNullOrWhiteSpace(configured) && configured != "dev")
         {
@@ -123,7 +123,8 @@ public class UpdateCheckService : BackgroundService
             _logger.LogInformation("Update check: current={Current} latest={Latest} hasUpdate={Has}",
                 _info.CurrentVersion, latestVer, _info.HasUpdate);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // An answer that takes too long is an OperationCanceledException as well. If it got out, it would end the app.
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             _logger.LogWarning("Update check failed: {Msg}", ex.Message);
         }

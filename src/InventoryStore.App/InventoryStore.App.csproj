@@ -6,8 +6,8 @@
          defaults to the Windows configuration. -->
     <IsLinuxBuild Condition="$(RuntimeIdentifier.StartsWith('linux'))">true</IsLinuxBuild>
 
-    <TargetFramework Condition="'$(IsLinuxBuild)' == 'true'">net9.0</TargetFramework>
-    <TargetFramework Condition="'$(IsLinuxBuild)' != 'true'">net9.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(IsLinuxBuild)' == 'true'">net11.0</TargetFramework>
+    <TargetFramework Condition="'$(IsLinuxBuild)' != 'true'">net11.0-windows</TargetFramework>
 
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -28,12 +28,11 @@
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsLinuxBuild)' == 'true'">
-    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="9.0.9" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsLinuxBuild)' != 'true'">
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.9" />
-    <PackageReference Include="System.Diagnostics.EventLog" Version="9.0.9" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

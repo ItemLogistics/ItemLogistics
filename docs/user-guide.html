@@ -251,7 +251,7 @@
       </ol>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        <strong>Windows requirements:</strong> Windows 10 version 1803 or later (x64). OpenSSH Client is required only for Serveo remote access (built in on Windows 10 1809+).
+        <strong>Windows requirements:</strong> Windows 11, or Windows 10 version 1809 or later (x64) with the updates of October 2024 or later. OpenSSH Client is required only for Serveo remote access (built into Windows).
       </div>
 
       <h3>Linux (Ubuntu / Debian)</h3>
@@ -270,7 +270,7 @@ journalctl -u inventorystore -f     # watch the logs
 sudo systemctl restart inventorystore</code></pre>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        <strong>Linux requirements:</strong> a 64-bit Ubuntu or Debian-based system with systemd. Nothing else to install - the download includes everything it needs. For Serveo remote access only, also install <code>openssh-client</code>.
+        <strong>Linux requirements:</strong> a 64-bit Ubuntu or Debian-based system with systemd, and a processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD). In a virtual machine, set the CPU type to <code>host</code> or <code>x86-64-v2</code>. Nothing else to install - the download includes everything it needs. For Serveo remote access only, also install <code>openssh-client</code>.
       </div>
 
       <h3>Upgrading</h3>
