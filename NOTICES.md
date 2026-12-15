@@ -49,13 +49,17 @@ licensed under Apache License 2.0 (https://github.com/swagger-api/swagger-ui/blo
 
 ## Bootstrap 5
 
-**Copyright** (c) 2011-2024 The Bootstrap Authors  
+Version 5.3.9 in `wwwroot/lib/bootstrap`.
+
+**Copyright** (c) 2011-2026 The Bootstrap Authors  
 **License:** MIT  
 https://github.com/twbs/bootstrap/blob/main/LICENSE
 
 ---
 
 ## Bootstrap Icons
+
+Version 1.13.2 in `wwwroot/lib/bootstrap-icons`.
 
 **Copyright** (c) 2019-2024 The Bootstrap Authors  
 **License:** MIT  
@@ -74,7 +78,7 @@ Source code: https://github.com/undecaf/zbar-wasm/tree/0.11.0 and https://github
 
 ## JsBarcode
 
-Version 3.11.6 in `wwwroot/lib/jsbarcode`.
+Version 3.12.3 in `wwwroot/lib/jsbarcode`.
 
 **Copyright** (c) 2016 Johan Lindell  
 **License:** MIT  
