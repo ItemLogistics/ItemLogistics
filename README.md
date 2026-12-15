@@ -203,7 +203,7 @@ dotnet run
 
 On Windows the app starts in tray mode; on Linux it runs headless. Either way it hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
 
-The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net8.0` build (no WinForms, no tray), and anything else compiles the Windows `net8.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
+The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net11.0` build (no WinForms, no tray), and anything else compiles the Windows `net11.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
 
 ### Build for Linux
 
