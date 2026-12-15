@@ -33,9 +33,9 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
             ca-certificates curl git jq libicu76 wine wine32:i386 wine64 xauth xvfb >/dev/null
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_SDK }}
 
@@ -52,7 +52,7 @@ jobs:
 
       - name: Keep as artifact
         if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v7
         with:
           name: InventoryStore-Setup-${{ env.VERSION }}
           path: installer/Output/

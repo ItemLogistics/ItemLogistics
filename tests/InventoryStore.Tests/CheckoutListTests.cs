@@ -16,7 +16,7 @@ public class CheckoutListTests : IAsyncLifetime
     private readonly StockDatabase _db = new();
     private int _acme, _other;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _db.InitializeAsync();
         var drill  = await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "DR-1", Location = "Shelf 4", Quantity = 20 });
@@ -50,7 +50,7 @@ public class CheckoutListTests : IAsyncLifetime
         });
     }
 
-    public Task DisposeAsync() => _db.DisposeAsync();
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     private Task<IReadOnlyList<CheckoutRow>> List(CheckoutFilter filter, string zone = "UTC") => _db.Use<AppDbContext, IReadOnlyList<CheckoutRow>>(db =>
         new CheckoutListService(new Infrastructure.Repositories.CheckoutRepository(db), new Infrastructure.Repositories.InventoryRepository(db),

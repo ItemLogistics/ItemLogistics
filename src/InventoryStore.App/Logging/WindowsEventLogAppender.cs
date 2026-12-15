@@ -1,4 +1,3 @@
-#if !LINUX
 using System.Diagnostics;
 using log4net.Appender;
 using log4net.Core;
@@ -9,7 +8,8 @@ namespace InventoryStore.App.Logging;
 // .NET Core and later, so this writes directly instead. The
 // "InventoryStore" event source must already exist -- install-service.ps1 and the Inno Setup
 // installer both register it; if it's missing (e.g. running unelevated in dev), writes are
-// silently skipped rather than throwing.
+// silently skipped rather than throwing. It is built on Linux too, where it does nothing, so the shared
+// log4net.config loads there without an error.
 public sealed class WindowsEventLogAppender : AppenderSkeleton
 {
     public string LogName { get; set; } = "Application";
@@ -34,4 +34,3 @@ public sealed class WindowsEventLogAppender : AppenderSkeleton
         }
     }
 }
-#endif

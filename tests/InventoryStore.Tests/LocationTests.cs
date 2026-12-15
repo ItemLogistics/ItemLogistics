@@ -13,8 +13,8 @@ public class LocationTests : IAsyncLifetime
 {
     private readonly StockDatabase _db = new();
 
-    public Task InitializeAsync() => _db.InitializeAsync();
-    public Task DisposeAsync() => _db.DisposeAsync();
+    public ValueTask InitializeAsync() => _db.InitializeAsync();
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     private Task<int> Item(string name, string? location, string? sku = null) =>
         _db.AddAsync(new ReusableItem { Name = name, Location = location, SKU = sku, Quantity = 1 });

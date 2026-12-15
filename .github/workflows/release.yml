@@ -32,7 +32,7 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Set version
         id: ver
@@ -42,7 +42,7 @@ jobs:
           echo "ASM_VERSION=1.0.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_SDK }}
 
@@ -87,7 +87,7 @@ jobs:
           tar czf inventorystore-hosted.tar.gz -C stage inventorystore
 
       - name: Upload tarball artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-tarballs
           path: |
@@ -101,12 +101,12 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download Linux tarballs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: linux-tarballs
           path: linux-release
@@ -136,7 +136,7 @@ jobs:
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ env.DOTNET_SDK }}
 
@@ -183,7 +183,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           prerelease: ${{ steps.channel.outputs.prerelease }}
           name: ${{ steps.channel.outputs.prerelease == 'true' && format('Inventory Store {0} (pre-release)', steps.ver.outputs.VERSION) || format('Inventory Store {0}', steps.ver.outputs.VERSION) }}

@@ -47,6 +47,54 @@ licensed under Apache License 2.0 (https://github.com/swagger-api/swagger-ui/blo
 
 ---
 
+## Microsoft.OpenApi and Microsoft.Extensions.Hosting.Systemd
+
+**Copyright** (c) Microsoft Corporation and .NET Foundation and Contributors  
+**License:** MIT  
+https://github.com/microsoft/OpenAPI.NET/blob/main/LICENSE and https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+---
+
+## Apache log4net
+
+**Copyright** 2004-2026 The Apache Software Foundation  
+**License:** Apache License 2.0  
+https://www.apache.org/licenses/LICENSE-2.0
+
+This product includes software developed at The Apache Software Foundation (https://www.apache.org/).
+
+---
+
+## Microsoft.Extensions.Logging.Log4Net.AspNetCore
+
+**Copyright** (c) Huor Swords and contributors  
+**License:** Apache License 2.0  
+https://github.com/huorswords/Microsoft.Extensions.Logging.Log4Net.AspNetCore/blob/master/LICENSE
+
+---
+
+## SQLitePCLRaw
+
+**Copyright** (c) Eric Sink and contributors  
+**License:** Apache License 2.0  
+https://github.com/ericsink/SQLitePCL.raw/blob/master/LICENSE.TXT
+
+---
+
+## LettuceEncrypt and McMaster.AspNetCore.Kestrel.Certificates
+
+**Copyright** (c) Nate McMaster  
+**License:** Apache License 2.0  
+https://github.com/natemcmaster/LettuceEncrypt/blob/main/LICENSE.txt
+
+Gets and renews the HTTPS certificate from Let's Encrypt. It brings these libraries along:
+
+- Certes, (c) Certes Contributors, MIT, https://github.com/fszlin/certes/blob/main/LICENSE
+- Bouncy Castle (Portable.BouncyCastle), (c) The Legion of the Bouncy Castle Inc., MIT, https://www.bouncycastle.org/licence.html
+- Newtonsoft.Json, (c) James Newton-King, MIT, https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md
+
+---
+
 ## Bootstrap 5
 
 **Copyright** (c) 2011-2024 The Bootstrap Authors  
