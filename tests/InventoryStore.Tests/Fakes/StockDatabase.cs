@@ -32,9 +32,9 @@ public sealed class StockDatabase : IAsyncLifetime
         _services = services.BuildServiceProvider();
     }
 
-    public Task InitializeAsync() => Use<DatabaseInitializer>(i => i.InitializeAsync());
+    public async ValueTask InitializeAsync() => await Use<DatabaseInitializer>(i => i.InitializeAsync());
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _services.DisposeAsync();
         SqliteConnection.ClearAllPools();

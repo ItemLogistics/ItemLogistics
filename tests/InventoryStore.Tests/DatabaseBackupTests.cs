@@ -15,7 +15,7 @@ public class DatabaseBackupTests : IAsyncLifetime
     private readonly string _folder = Directory.CreateTempSubdirectory("backup-").FullName;
     private int _screws;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _db.InitializeAsync();
         await _db.Use<AppDbContext>(async db =>
@@ -26,7 +26,7 @@ public class DatabaseBackupTests : IAsyncLifetime
         _screws = await _db.AddAsync(new ConsumableItem { Name = "Screws", Quantity = Plenty });
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _db.DisposeAsync();
         Directory.Delete(_folder, recursive: true);
@@ -193,13 +193,13 @@ public class DatabaseBackupTests : IAsyncLifetime
             "no user"   => "DELETE FROM Users",
             _           => null
         });
-        if (kind == "text") await File.WriteAllTextAsync(file, "Name;Quantity");
-        if (kind == "empty") await File.WriteAllBytesAsync(file, []);
+        if (kind == "text") await File.WriteAllTextAsync(file, "Name;Quantity", TestContext.Current.CancellationToken);
+        if (kind == "empty") await File.WriteAllBytesAsync(file, [], TestContext.Current.CancellationToken);
         if (kind == "damaged")
         {
-            var bytes = await File.ReadAllBytesAsync(file);
+            var bytes = await File.ReadAllBytesAsync(file, TestContext.Current.CancellationToken);
             Array.Fill(bytes, (byte)0xAB, 8 * 4096, bytes.Length - 8 * 4096);
-            await File.WriteAllBytesAsync(file, bytes);
+            await File.WriteAllBytesAsync(file, bytes, TestContext.Current.CancellationToken);
         }
         await Consume();
 

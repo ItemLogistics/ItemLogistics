@@ -13,8 +13,8 @@ public class StockTransactionTests : IAsyncLifetime
 {
     private readonly StockDatabase _db = new();
 
-    public Task InitializeAsync() => _db.InitializeAsync();
-    public Task DisposeAsync() => _db.DisposeAsync();
+    public ValueTask InitializeAsync() => _db.InitializeAsync();
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     private Task<CheckoutRecordDto> CheckOut(int item, int quantity = 1) => _db.Use<ICheckoutService, CheckoutRecordDto>(
         s => s.CheckOutAsync(new CheckOutItemDto(item, "Sam", quantity, null), 1, "alex"));

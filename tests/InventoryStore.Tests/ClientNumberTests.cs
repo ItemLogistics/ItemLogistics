@@ -15,7 +15,7 @@ public class ClientNumberTests : IAsyncLifetime
     private readonly StockDatabase _db = new();
     private int _screws, _kit;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _db.InitializeAsync();
         _screws = await _db.AddAsync(new ConsumableItem { Name = "Screws", SKU = "sc-1", Quantity = 100 });
@@ -24,7 +24,7 @@ public class ClientNumberTests : IAsyncLifetime
         await _db.Use<IKitService>(k => k.LinkComponentAsync(new LinkKitComponentDto(_kit, _screws, 10), 1, "alex"));
     }
 
-    public Task DisposeAsync() => _db.DisposeAsync();
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     private Task<ClientDto> Add(string name, string? number) =>
         _db.Use<IClientService, ClientDto>(c => c.CreateAsync(new CreateClientDto(name, null, null, null, null, null, null, number)));

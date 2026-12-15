@@ -612,7 +612,7 @@ internal class Program
         services.AddEndpointsApiExplorer();
         services.AddSwaggerGen(c =>
         {
-            c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+            c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
             {
                 Title = "Inventory Store API",
                 Version = "v1",
@@ -621,23 +621,16 @@ internal class Program
                             + "Every error uses the same shape: { \"error\": { \"code\": \"...\", \"message\": \"...\" } }."
             });
             c.DocInclusionPredicate((doc, api) => api.GroupName == doc);
-            c.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            c.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.OpenApiSecurityScheme
             {
-                Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-                In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+                Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
+                In = Microsoft.OpenApi.ParameterLocation.Header,
                 Name = "X-Api-Key",
                 Description = "API key created in Settings > Modules > Public API."
             });
-            c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+            c.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
             {
-                [new Microsoft.OpenApi.Models.OpenApiSecurityScheme
-                {
-                    Reference = new Microsoft.OpenApi.Models.OpenApiReference
-                    {
-                        Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                        Id = "ApiKey"
-                    }
-                }] = Array.Empty<string>()
+                [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("ApiKey", document)] = []
             });
         });
     }

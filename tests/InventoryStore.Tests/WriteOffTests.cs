@@ -13,13 +13,13 @@ public class WriteOffTests : IAsyncLifetime
     private readonly StockDatabase _db = new();
     private int _drill;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         await _db.InitializeAsync();
         _drill = await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "DR-1", Quantity = 5 });
     }
 
-    public Task DisposeAsync() => _db.DisposeAsync();
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     private async Task<int> LoseAsync(int quantity = 1, string? job = null)
     {
@@ -123,12 +123,12 @@ public class WriteOffTests : IAsyncLifetime
     {
         await using (var old = new SqliteConnection($"Data Source={_db.File}"))
         {
-            await old.OpenAsync();
+            await old.OpenAsync(TestContext.Current.CancellationToken);
             foreach (var column in new[] { "WrittenOffAt", "WrittenOffBy" })
             {
                 await using var drop = old.CreateCommand();
                 drop.CommandText = $"ALTER TABLE CheckoutRecords DROP COLUMN {column}";
-                await drop.ExecuteNonQueryAsync();
+                await drop.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
             }
         }
 
