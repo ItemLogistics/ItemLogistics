@@ -54,7 +54,8 @@ mkdir -p "$BACKUP_DIR"
 rm -f "$BACKUP_DIR"/inventorystore-data-*.tar.gz
 
 BACKUP_FILE="$BACKUP_DIR/inventorystore-data-$(date +%Y%m%d-%H%M%S).tar.gz"
-if ! tar czf "$BACKUP_FILE" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"; then
+# Readable by its owner only: the archive holds the database and the sign-in keys.
+if ! (umask 077 && tar czf "$BACKUP_FILE" -C "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"); then
   echo "Backup failed - aborting update. No changes were made." >&2
   rm -f "$BACKUP_FILE"
   exit 1

@@ -14,6 +14,8 @@ public class User
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? LastLoginAt { get; set; }
+    // Changes with the password, the role and the suspension. A sign-in made before such a change no longer counts.
+    public string? SecurityStamp { get; set; }
 
     public string DisplayName => !string.IsNullOrWhiteSpace(FirstName) || !string.IsNullOrWhiteSpace(LastName)
         ? $"{FirstName} {LastName}".Trim()

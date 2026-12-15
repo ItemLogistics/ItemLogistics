@@ -566,8 +566,8 @@ internal class Program
             options.Cookie.SecurePolicy = CookieSecurePolicy.None;
         });
 
-        // Without a name, sign-ins are tied to the folder the app runs from, and an update that moves it signs everybody out.
-        services.AddDataProtection().SetApplicationName("InventoryStore");
+        // The keys of the sign-in cookies live in the data folder, so sign-ins survive restarts and updates.
+        services.AddSignInKeys(InventoryStore.App.Utilities.AppPaths.DataDir);
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(options =>
@@ -575,12 +575,15 @@ internal class Program
                 options.LoginPath = "/Auth/Login";
                 options.LogoutPath = "/Auth/Logout";
                 options.AccessDeniedPath = "/Auth/Login";
-                options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                // "Stay signed in" gives the cookie its own lifetime of 30 days, see SignInCookie
+                options.ExpireTimeSpan = SignInRules.SessionLifetime;
                 options.SlidingExpiration = true;
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.None;
                 options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
                 {
+                    // A new password, a suspension, a new role or a deleted account ends the sign-in at once
+                    OnValidatePrincipal = SignInCookie.ValidateAsync,
                     OnRedirectToLogin = ctx =>
                     {
                         // A script cannot do anything with the login page; it needs to know that nothing was done.

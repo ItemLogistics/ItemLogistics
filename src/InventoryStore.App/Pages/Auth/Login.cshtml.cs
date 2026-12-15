@@ -1,9 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using InventoryStore.Application.Interfaces.Services;
-using Microsoft.AspNetCore.Authentication;
-
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
@@ -55,15 +51,8 @@ public class LoginModel : PageModel
         if (user is null)
             return BadRequest(T("Invalid username or password."));
 
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Name, user.DisplayName),
-            new(InventoryStore.App.Extensions.ClaimsPrincipalExtensions.UsernameClaimType, user.Username),
-            new(ClaimTypes.Role, user.Role.ToString())
-        };
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+        // "Stay signed in on this device" is off unless ticked
+        await InventoryStore.App.Infrastructure.SignInCookie.SignInAsync(HttpContext, user, stay: Request.Form["stay"] == "true");
 
         _ = _ntfy.NotifyLoginAsync(user.DisplayName);
 

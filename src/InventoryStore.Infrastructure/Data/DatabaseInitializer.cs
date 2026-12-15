@@ -58,6 +58,8 @@ public class DatabaseInitializer
 
         // SQLite doesn't support ALTER COLUMN - rebuild Users to make Email nullable
         await MakeUsersEmailNullableAsync(conn);
+        // After the rebuild above, which does not know this column
+        await AddColumnIfMissingAsync(conn, "Users", "SecurityStamp", "TEXT NULL");
 
         await AddColumnIfMissingAsync(conn, "InventoryItems", "ItemType",        "INTEGER NOT NULL DEFAULT 0");
         await AddColumnIfMissingAsync(conn, "InventoryItems", "CheckedOutCount", "INTEGER NOT NULL DEFAULT 0");
@@ -258,7 +260,7 @@ public class DatabaseInitializer
           "KitConsumableAllocations", "Vendors", "MaintenanceSchedules", "MaintenanceVisits", "Categories" };
 
     private static readonly HashSet<string> _allowedColumns = new(StringComparer.OrdinalIgnoreCase)
-        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy" };
+        { "FirstName", "LastName", "ItemType", "CheckedOutCount", "LostCount", "ScanWarning", "CategoryId", "ExpiryDate", "IsPublic", "ClientId", "Email", "IsMetadataMatched", "MetadataSource", "SelectedMetadataId", "Size", "Weight", "AllowPartial", "KitCheckoutId", "OutForMaintenanceCount", "NeedsReconciliation", "ReconciledAt", "JobNumber", "LocationRequired", "WrittenOffAt", "WrittenOffBy", "Number", "UsedBy", "SecurityStamp" };
 
     private static async Task AddColumnIfMissingAsync(
         SqliteConnection conn, string table, string column, string definition)

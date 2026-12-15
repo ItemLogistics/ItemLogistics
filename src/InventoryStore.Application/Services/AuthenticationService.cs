@@ -69,7 +69,9 @@ public class AuthenticationService : IUserAuthService
             PasswordHash = _passwordHasher.Hash(password),
             Role = UserRole.Admin,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            // A sign-in of an account that was removed by a restore must never count for a new one with the same id
+            SecurityStamp = SignInRules.NewStamp()
         };
 
         var created = await _userRepository.CreateAsync(admin);
@@ -111,6 +113,7 @@ public class AuthenticationService : IUserAuthService
             ?? throw new InvalidOperationException("No admin account found.");
 
         admin.PasswordHash = _passwordHasher.Hash(newPassword);
+        admin.SecurityStamp = SignInRules.NewStamp();
         await _userRepository.UpdateAsync(admin);
 
         await _activityLogRepository.CreateAsync(new ActivityLog
@@ -129,6 +132,9 @@ public class AuthenticationService : IUserAuthService
         var user = await _userRepository.GetByIdAsync(id);
         return user is null ? null : MapToDto(user, await GetLockedAdminIdAsync());
     }
+
+    public async Task<User?> GetActiveUserAsync(int id) =>
+        await _userRepository.GetByIdAsync(id) is { IsActive: true } user ? user : null;
 
     public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
     {
@@ -153,7 +159,9 @@ public class AuthenticationService : IUserAuthService
             PasswordHash = _passwordHasher.Hash(dto.Password),
             Role = dto.Role,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            // A sign-in of an account that was removed by a restore must never count for a new one with the same id
+            SecurityStamp = SignInRules.NewStamp()
         };
 
         var created = await _userRepository.CreateAsync(user);
@@ -180,6 +188,9 @@ public class AuthenticationService : IUserAuthService
         user.FirstName = dto.FirstName?.Trim();
         user.LastName = dto.LastName?.Trim();
         user.Email = dto.Email?.Trim();
+        // A new name only changes what is shown; a new role or suspension ends the sign-ins of the account
+        if (user.Role != dto.Role || user.IsActive != dto.IsActive)
+            user.SecurityStamp = SignInRules.NewStamp();
         user.Role = dto.Role;
         user.IsActive = dto.IsActive;
         await _userRepository.UpdateAsync(user);
@@ -191,6 +202,7 @@ public class AuthenticationService : IUserAuthService
             ?? throw new KeyNotFoundException(T("User {0} not found.", id));
 
         user.PasswordHash = _passwordHasher.Hash(newPassword);
+        user.SecurityStamp = SignInRules.NewStamp();
         await _userRepository.UpdateAsync(user);
 
         await _activityLogRepository.CreateAsync(new ActivityLog
@@ -212,6 +224,7 @@ public class AuthenticationService : IUserAuthService
 
 
         user.IsActive = !suspended;
+        user.SecurityStamp = SignInRules.NewStamp();
         await _userRepository.UpdateAsync(user);
 
         await _activityLogRepository.CreateAsync(new ActivityLog
@@ -300,6 +313,7 @@ public class AuthenticationService : IUserAuthService
             return false;
 
         user.PasswordHash = _passwordHasher.Hash(newPassword);
+        user.SecurityStamp = SignInRules.NewStamp();
         await _userRepository.UpdateAsync(user);
         await _resetTokenRepository.MarkUsedAsync(resetToken.Id);
 
