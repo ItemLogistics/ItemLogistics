@@ -22,7 +22,10 @@ public class FirstRunMiddleware
                         || path.StartsWith("/i18n/", StringComparison.OrdinalIgnoreCase)
                         || path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase);
 
-        if (!isSetupPath && !isStaticFile && !HealthEndpoints.IsHealthRequest(context.Request.Path)
+        // The manifests and the offline page are the same before the setup: the service worker keeps the offline page.
+        var isAppFile = AppManifestEndpoints.Paths.Any(p => path.Equals(p, StringComparison.OrdinalIgnoreCase));
+
+        if (!isSetupPath && !isStaticFile && !isAppFile && !HealthEndpoints.IsHealthRequest(context.Request.Path)
             && await authService.IsSetupRequiredAsync())
         {
             context.Response.Redirect("/Auth/Setup");

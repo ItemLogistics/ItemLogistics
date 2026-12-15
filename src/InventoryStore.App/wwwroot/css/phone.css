@@ -1,0 +1,218 @@
+/* Phones and tablets, and the installed app (#52). Loaded after site.css by the layout and the Terminal. */
+
+/* ── Camera cut-out and the bar at the bottom ───────────────────────────────
+   The pages fill the whole screen (viewport-fit=cover). These parts keep out of the areas the phone covers;
+   env() is 0 everywhere else. */
+#app-wrapper { height: 100vh; height: 100dvh; }
+
+#topnav {
+    height: calc(var(--topnav-height) + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+#mobile-nav {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* The open menu scrolls when it is taller than the screen, as on a phone held sideways. */
+#mobile-nav.open {
+    max-height: calc(100vh - var(--topnav-height) - env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--topnav-height) - env(safe-area-inset-top));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+}
+
+#content-wrapper {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+#content-wrapper > footer { padding-bottom: max(.5rem, env(safe-area-inset-bottom)) !important; }
+
+.position-fixed.bottom-0 { margin-bottom: env(safe-area-inset-bottom); }
+.position-fixed.end-0    { margin-right: env(safe-area-inset-right); }
+
+.ai-chat-widget {
+    right: calc(1.25rem + env(safe-area-inset-right));
+    bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.modal {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+@media (max-width: 576px) {
+    #scannerModal .modal-dialog,
+    #scannerModal .modal-content { min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+}
+
+body #term-app {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+/* ── Fields: at least 16 px, or iPhone and iPad zoom into the page when one is tapped ──
+   The Terminal's own fields are larger already. */
+@media (max-width: 767.98px), (pointer: coarse) {
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]):not(.term-input):not(.term-step-input),
+    select, textarea {
+        font-size: 16px !important;
+    }
+
+    /* The search field of the overview grows with its text, so the whole hint stays readable. */
+    .quick-sku-bar { min-width: 0; max-width: 100%; }
+    .quick-sku { width: 260px !important; min-width: 0; flex-shrink: 1; }
+}
+
+/* ── The bar at the top fits the screen ───────────────────────────────────
+   On a phone the guide, the theme and the Terminal are in the menu (☰) as well, so the bar keeps the scan
+   button, the user menu and the menu. The name gives way before anything is pushed off the screen. */
+.topnav-brand { flex-shrink: 1; min-width: 0; }
+.topnav-brand span { overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 767.98px) {
+    #topnav a.topnav-btn[href="/UserGuide"],
+    #topnav a.topnav-btn[href="/Terminal"],
+    #theme-toggle,
+    #theme-toggle + .topnav-divider { display: none !important; }
+}
+
+/* A tablet upright has the links and the larger buttons in the bar: the icon alone stands for the name. */
+@media (min-width: 768px) and (max-width: 1199.98px) and (pointer: coarse) {
+    .topnav-brand span { display: none; }
+}
+
+/* ── Large enough for a finger: 44 px, on touch screens ──────────────────────
+   The Terminal's buttons and fields are built for a finger already, and larger: they keep their size.
+   (:where() leaves out the Terminal without making these rules outweigh the ones that follow.) */
+@media (pointer: coarse) {
+    /* Taller by their padding, so the text stays where it is. */
+    .btn:not(:where(.term-btn, .term-step-btn)) {
+        --bs-btn-padding-y: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
+    }
+
+    .btn:not(.btn-link):not(:where(.term-btn, .term-step-btn)),
+    .form-control:not(textarea):not(:where(.term-input, .term-step-input)),
+    .form-select,
+    .topnav-btn,
+    .topnav-link,
+    #topnav-toggle,
+    #mobile-nav a,
+    .dropdown-item,
+    .page-sidenav .nav-link,
+    .nav-tabs .nav-link,
+    .list-group-item-action {
+        min-height: 44px;
+    }
+
+    .topnav-btn, #topnav-toggle { min-width: 44px; }
+
+    /* A narrow button, such as one with only an icon, is 44 px wide: an empty line of that width above its
+       content. Unlike a min-width, it lets a row of buttons shrink no further than their text, as before. */
+    .btn:not(.btn-link):not(:where(.term-btn, .term-step-btn))::before {
+        content: "";
+        display: block;
+        height: 0;
+        width: calc(44px - 2 * var(--bs-btn-padding-x) - 2 * var(--bs-btn-border-width));
+    }
+    .input-group-sm > .btn::before { width: calc(44px - 1rem - 2 * var(--bs-btn-border-width)); }
+
+    /* The arrows of a list have no padding above and below: centred in the larger button. */
+    .btn.py-0:not(.btn-link) {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+    .input-group-sm > .btn {
+        padding-top: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
+        padding-bottom: calc((44px - 2 * var(--bs-btn-border-width) - var(--bs-btn-font-size) * var(--bs-btn-line-height)) / 2);
+    }
+    .topnav-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .topnav-link {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    /* Switches: a larger switch, the text beside it moves along. */
+    .form-switch { padding-left: 4rem; min-height: 1.75rem; }
+    .form-switch .form-check-input {
+        width: 3.25rem;
+        height: 1.75rem;
+        margin-left: -4rem;
+        margin-top: -.125rem;
+    }
+
+    .dropdown-item, .page-sidenav .nav-link, .nav-tabs .nav-link {
+        display: flex;
+        align-items: center;
+    }
+
+    .page-link {
+        min-width: 44px;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* The cross stays as it is, the area around it grows. */
+    .btn-close {
+        box-sizing: border-box;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+    }
+}
+
+/* ── Install as app ──────────────────────────────────────────────────────── */
+.install-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: step;
+}
+
+.install-steps li {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .75rem;
+    counter-increment: step;
+}
+
+.install-steps li::before {
+    content: counter(step) ".";
+    font-weight: 600;
+    min-width: 1.25rem;
+}
+
+.install-step-icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--bs-border-color);
+    background: var(--bs-tertiary-bg);
+    color: #0d6efd;
+    font-size: 1.4rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.install-code { text-align: center; }
+.install-code canvas { max-width: 100%; height: auto; background: #fff; border-radius: 6px; }

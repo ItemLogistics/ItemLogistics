@@ -1,62 +1,58 @@
 /*
- * Service worker for Inventory Store.
+ * Service worker for Inventory Store: makes the app and the Terminal installable, and shows our own page
+ * while the server cannot be reached.
  *
- * Purpose is twofold:
- *   1. Make the main app and the Terminal installable ("Add to Home Screen") by
- *      providing a fetch handler, which browsers require for installability.
- *   2. Cache only static, non-sensitive assets so the app shell loads fast and
- *      survives a flaky connection.
+ * It stores one thing only: the offline page, which carries everything it needs. Pages, scripts and answers
+ * of the server always come from the server, so a phone never runs old scripts with new pages, and nobody
+ * sees stored data of a sign-in. Nothing is sent or booked later: a request without a connection fails.
  *
- * It deliberately NEVER caches navigations, API responses, or any authenticated
- * content. Those always go straight to the network so a logged-in user never
- * sees stale or another session's data, and a logged-out user is never served a
- * cached page they should not see.
+ * The page registers it as /sw.js?v=<version>. A new version is a new address, so the browser installs it,
+ * and its activation deletes the caches of every older version.
  */
-const CACHE = 'inventory-store-static-v1';
+var VERSION = new URL(self.location.href).searchParams.get('v') || '0';
+var CACHE = 'inventory-store-' + VERSION;
+var OFFLINE = '/Offline';
 
-// Same-origin path prefixes that only ever hold static, public assets.
-const STATIC_PREFIXES = ['/lib/', '/css/', '/js/', '/img/'];
-const STATIC_FILES = ['/favicon.svg', '/favicon.ico'];
+self.addEventListener('install', function (event) {
+    event.waitUntil(
+        caches.open(CACHE)
+            .then(function (cache) { return cache.add(new Request(OFFLINE, { cache: 'reload' })); })
+            .then(function () { return self.skipWaiting(); })
+    );
+});
 
-function isStaticAsset(url) {
-  if (STATIC_FILES.includes(url.pathname)) return true;
-  return STATIC_PREFIXES.some(p => url.pathname.startsWith(p));
+self.addEventListener('activate', function (event) {
+    event.waitUntil(
+        caches.keys()
+            .then(function (keys) { return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); })
+            .then(function () { return self.registration.navigationPreload ? self.registration.navigationPreload.enable() : null; })
+            .then(function () { return self.clients.claim(); })
+    );
+});
+
+// Only opening a page is handled: from the server, or the offline page when the server cannot be reached.
+// Everything else, sending a form included, goes to the server untouched.
+self.addEventListener('fetch', function (event) {
+    var request = event.request;
+    if (request.mode !== 'navigate' || request.method !== 'GET') return;
+    var fromServer = Promise.resolve(event.preloadResponse).then(function (preloaded) { return preloaded || fetch(request); });
+    // A file (CSV, backup) is opened like a page as well. It never gets the offline page: that page would
+    // fetch the file again and again once the server is back.
+    if (!isPage(request)) { event.respondWith(fromServer); return; }
+    event.respondWith(fromServer.catch(function () {
+        return caches.open(CACHE)
+            .then(function (cache) { return cache.match(OFFLINE); })
+            .then(function (page) { return page || Response.error(); });
+    }));
+});
+
+// A page the browser shows, as opposed to a file it saves.
+function isPage(request) {
+    var accept = (request.headers && request.headers.get('Accept')) || '';
+    if (accept.indexOf('text/html') < 0) return false;
+    var url = new URL(request.url);
+    if (/^(export|download)/i.test(url.searchParams.get('handler') || '')) return false;
+    if (/^\/api\//i.test(url.pathname)) return false;
+    var extension = /\.([a-z0-9]+)$/i.exec(url.pathname);
+    return !extension || /^html?$/i.test(extension[1]);
 }
-
-self.addEventListener('install', () => {
-  // Take over as soon as installed; nothing to pre-cache up front.
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Only static assets are cached. Everything else (pages, APIs) hits the
-  // network untouched so authenticated content is always fresh.
-  if (!isStaticAsset(url)) return;
-
-  // Stale-while-revalidate: serve cache instantly, refresh in the background.
-  event.respondWith(
-    caches.open(CACHE).then(cache =>
-      cache.match(req).then(cached => {
-        const network = fetch(req).then(res => {
-          if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
-          return res;
-        }).catch(() => cached);
-        return cached || network;
-      })
-    )
-  );
-});

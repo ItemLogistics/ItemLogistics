@@ -548,6 +548,7 @@
         unbooked = nothingUnbooked;    // now, because the next client can be scanned before the answer is here
         return apiSend(url, body).catch(function (msg) {
             if (no === lookupNo) unbooked = before;
+            if (msg === noAnswer()) refreshCurrentItem(no);    // it may have been booked: the card shows what is true now
             throw msg;
         });
     }

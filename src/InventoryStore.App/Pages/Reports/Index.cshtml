@@ -837,15 +837,11 @@ async function submitReconcile() {
     var btn = document.getElementById('rec-confirm');
     btn.disabled = true;
     try {
-        var res = await fetch('/api/inventory/kit/reconcile', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kitCheckoutId: _recKitCheckoutId, usage: usage })
-        });
-        if (!res.ok) throw new Error(await res.text());
+        await apiSend('/api/inventory/kit/reconcile', { kitCheckoutId: _recKitCheckoutId, usage: usage });
         location.reload();
-    } catch (e) {
+    } catch (msg) {
         var err = document.getElementById('rec-error');
-        err.textContent = (e && e.message) ? e.message : t('Could not reconcile.');
+        fillAlert(err, msg || t('Could not reconcile.'));
         err.classList.remove('d-none');
         btn.disabled = false;
     }

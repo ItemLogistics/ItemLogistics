@@ -7,13 +7,13 @@
 <html lang="@Texts.Current.Code">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>@ViewData["Title"] - Inventory Store</title>
     <script>(function(){var t=localStorage.getItem('it-theme');if(t)document.documentElement.setAttribute('data-bs-theme',t);}())</script>
     <partial name="_LanguageScripts" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="alternate icon" href="/favicon.ico">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
     <meta name="theme-color" content="#2563eb">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/phone.css" asp-append-version="true" />
 </head>
 <body>
 @if (User.Identity?.IsAuthenticated == true)
@@ -87,6 +88,7 @@
                     <li><span class="dropdown-header">@System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase((User.Identity?.Name ?? "").ToLower())</span></li>
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="/Settings?tab=account"><i class="bi bi-person me-2"></i>@T("My Account")</a></li>
+                    <li id="install-app-entry" hidden><button type="button" class="dropdown-item" onclick="installApp()"><i class="bi bi-phone me-2"></i>@T("Install as app")</button></li>
                     <li><partial name="_LanguageLinks" model='"dropdown-item"' /></li>
                     <li><form method="post" asp-page="/Auth/Logout" class="d-inline w-100">
                         <button type="submit" class="dropdown-item w-100 text-start"><i class="bi bi-box-arrow-left me-2"></i>@T("Logout")</button>
@@ -158,7 +160,7 @@ else
 <script>window.APP_TZ = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AppTimeZone.Id));</script>
 <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
-<script src="~/js/pwa.js"></script>
+<partial name="_PwaScript" />
 @if (User.Identity?.IsAuthenticated == true)
 {
     var _canWrite = User.IsInRole("Admin") || User.IsInRole("Manager");
@@ -171,6 +173,7 @@ else
     var _showUsagePrompt = User.IsInRole("Admin") && (await Settings.GetAsync("usage.prompt.resolved")) != "true";
     <text>
     <input type="hidden" id="af-token" value="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+    <partial name="_InstallApp" />
 
     <!-- Global item detail modal -->
     <div class="modal fade" id="itemDetailModal" tabindex="-1" data-can-write="@(_canWrite ? "1" : "0")">
