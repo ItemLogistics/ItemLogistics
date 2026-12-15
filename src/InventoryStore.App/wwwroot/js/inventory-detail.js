@@ -8,6 +8,7 @@ let _editItemId = null;
 let _editOpeningQuantity = null;
 let _editOpeningLocation = '';
 let _editTagInput = null;
+let _editOwnNumber = null;
 let _canWrite = false;
 let _currentItemData = null;
 let _currentSdsRows = [];
@@ -849,7 +850,7 @@ function populateEditForm(data) {
     const catSel = document.getElementById('edit-category');
     catSel.innerHTML = `<option value="">${t('-- None --')}</option>` +
         (data.categories || []).map(c =>
-            `<option value="${c.id}"${item.categoryId === c.id ? ' selected' : ''}${c.locationRequired ? ' data-location-required="true"' : ''}>${esc(c.name)}</option>`
+            `<option value="${c.id}"${item.categoryId === c.id ? ' selected' : ''}${c.locationRequired ? ' data-location-required="true"' : ''}${c.numberTemplateId ? ` data-number-template="${c.numberTemplateId}"` : ''}>${esc(c.name)}</option>`
         ).join('');
 
     document.getElementById('edit-location-required').checked = !!item.locationRequired;
@@ -858,6 +859,10 @@ function populateEditForm(data) {
 
     initEditCategoryWidget();
     _editTagInput = initTagInput('edit-tags', data.tags || [], item.tags || []);
+    // Number templates module: an item without a SKU can get the next number of a template.
+    _editOwnNumber = window.ownItemNumber
+        ? ownItemNumber(document.getElementById('edit-own-number'), document.getElementById('edit-sku'), catSel, !!item.sku)
+        : null;
     setupEditSds(item);
     setupEditCost(item);
     setupEditMaintenance(item);
@@ -1092,11 +1097,14 @@ async function saveEditItem() {
                 selectedMetadataId: document.getElementById('edit-metadata-id').value,
                 tags:              _editTagInput ? _editTagInput.getTags().join(',') : '',
                 allowPartial:      document.getElementById('edit-kit-allow-partial').checked,
+                numberTemplateId:  _editOwnNumber ? _editOwnNumber.templateId() : '',
                 __RequestVerificationToken: token
             }).toString()
         });
         const data = await res.json();
         if (data.success) {
+            if (data.ownNumber) showToast(t('The item got the number {0}.', data.ownNumber), 'success');
+            else if (data.keptNumber) showToast(t('The item already had the number {0} and keeps it.', data.keptNumber), 'warning');
             // Wait for the edit modal to fully close, then reopen the refreshed
             // view so the two never stack. Flag a list reload for when it closes.
             const editEl = document.getElementById('editItemModal');

@@ -54,6 +54,7 @@ public class DatabaseBackup
         await StockTransaction.PauseAsync(async () =>
         {
             await KeepLocationLabelsAsync(file, hadLocations);
+            await KeepNumbersGoingForwardAsync(file);
             await ReplaceAsync(file);
         });
 
@@ -102,6 +103,48 @@ public class DatabaseBackup
             // The live data may be the damaged one. The restore is more important than the labels.
             _loggers.CreateLogger<DatabaseBackup>().LogWarning(ex, "Could not compare the locations of the backup with the current ones.");
         }
+    }
+
+    // A number given after the backup was made may already be on a label: a template of the backup goes on from
+    // where the same template (same id or same prefix, ignoring the case) has got to in the current data.
+    private async Task KeepNumbersGoingForwardAsync(string file)
+    {
+        try
+        {
+            List<(long Id, string Prefix, long Next)> current;
+            await using (var live = await OpenAsync(_liveFile))
+                current = await NumberTemplatesAsync(live);
+
+            await using var backup = await OpenAsync(file);
+            foreach (var (id, prefix, next) in await NumberTemplatesAsync(backup))
+            {
+                var reached = current
+                    .Where(t => t.Id == id || string.Equals(t.Prefix, prefix, StringComparison.OrdinalIgnoreCase))
+                    .Select(t => t.Next).DefaultIfEmpty(next).Max();
+                if (reached <= next) continue;
+                await using var update = backup.CreateCommand();
+                update.CommandText = "UPDATE NumberTemplates SET NextNumber = $next WHERE Id = $id";
+                update.Parameters.AddWithValue("$next", reached);
+                update.Parameters.AddWithValue("$id", id);
+                await update.ExecuteNonQueryAsync();
+            }
+        }
+        catch (SqliteException ex)
+        {
+            // As with the locations: the restore is more important.
+            _loggers.CreateLogger<DatabaseBackup>().LogWarning(ex, "Could not compare the number templates of the backup with the current ones.");
+        }
+    }
+
+    private static async Task<List<(long Id, string Prefix, long Next)>> NumberTemplatesAsync(SqliteConnection connection)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Id, Prefix, NextNumber FROM NumberTemplates";
+        await using var reader = await command.ExecuteReaderAsync();
+        var templates = new List<(long, string, long)>();
+        while (await reader.ReadAsync())
+            templates.Add((reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+        return templates;
     }
 
     private async Task ReplaceAsync(string file)

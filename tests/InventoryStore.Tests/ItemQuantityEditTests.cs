@@ -10,7 +10,7 @@ public class ItemQuantityEditTests
     private readonly FakeInventoryRepository _inventory = new();
 
     private InventoryService Service() => new(_inventory, new SilentActivityLogRepository(), new FakeCategoryRepository(), null!, null!,
-        new FakeKitRepository(), null!, null!, new SilentWebhookService(), new FakeStockTransaction());
+        new FakeKitRepository(), null!, null!, new SilentWebhookService(), new FakeStockTransaction(), null!);
 
     private Task Save(InventoryItem item, int quantity, int? opening)
     {

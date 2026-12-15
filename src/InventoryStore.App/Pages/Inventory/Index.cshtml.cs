@@ -22,6 +22,7 @@ public class IndexModel : PageModel
     private readonly ITagService _tagService;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
     private readonly InventoryStore.Domain.Interfaces.Repositories.ISafetyDataSheetRepository _sdsRepo;
+    private readonly INumberTemplateService _numbers;
 
     public IEnumerable<InventoryItemDto> Items { get; private set; } = [];
     public IEnumerable<CategoryDto> Categories { get; private set; } = [];
@@ -32,6 +33,8 @@ public class IndexModel : PageModel
     public bool KitsEnabled { get; private set; }
     // Online Product Lookup module: gates the lookup and Metadata buttons.
     public bool LookupEnabled { get; private set; }
+    // Number templates module, with at least one template for items: the import can give numbers.
+    public bool OwnNumbers { get; private set; }
     public IReadOnlyDictionary<int, List<string>> ItemPictograms { get; private set; } =
         new Dictionary<int, List<string>>();
     public string? Query { get; private set; }
@@ -45,7 +48,8 @@ public class IndexModel : PageModel
         IKitService kitService, ILocationService locations,
         ICategoryService categoryService, ITagService tagService,
         InventoryStore.App.Modules.IModuleRegistry modules,
-        InventoryStore.Domain.Interfaces.Repositories.ISafetyDataSheetRepository sdsRepo)
+        InventoryStore.Domain.Interfaces.Repositories.ISafetyDataSheetRepository sdsRepo,
+        INumberTemplateService numbers)
     {
         _inventoryService = inventoryService;
         _checkoutService  = checkoutService;
@@ -55,6 +59,7 @@ public class IndexModel : PageModel
         _tagService       = tagService;
         _modules          = modules;
         _sdsRepo          = sdsRepo;
+        _numbers          = numbers;
     }
 
     public async Task OnGetAsync(string? q, int? open, int? category, string? importResult)
@@ -78,6 +83,7 @@ public class IndexModel : PageModel
         KitsEnabled   = await _modules.IsEnabledAsync("kits");
         HazmatEnabled = await _modules.IsEnabledAsync("sds");
         LookupEnabled = await _modules.IsEnabledAsync("lookup");
+        OwnNumbers    = CanWrite() && await _numbers.IsOnAsync() && (await _numbers.GetAllAsync(NumberKind.Item)).Count > 0;
         if (HazmatEnabled)
         {
             var ids = Items.Select(i => i.Id).ToHashSet();
@@ -104,7 +110,7 @@ public class IndexModel : PageModel
 
     public async Task<IActionResult> OnGetAddItemDataAsync()
     {
-        var categories = (await _categoryService.GetAllAsync()).Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired });
+        var categories = (await _categoryService.GetAllAsync()).Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired, c.NumberTemplateId });
         var locations  = (await _locations.GetAllAsync()).Select(l => l.Name);
         var tags       = (await _tagService.GetAllAsync()).Select(t => t.Name);
         return new JsonResult(new { categories, locations, tags }, AppJsonOptions.Web);
@@ -114,7 +120,7 @@ public class IndexModel : PageModel
         string name, int quantity, int minimumQuantity, string itemType,
         string? sku, string? location, int? categoryId, string? expiryDate,
         string? scanWarning, string? description, string? tags = null, bool allowPartial = false,
-        bool locationRequired = false)
+        bool locationRequired = false, int? numberTemplateId = null)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         if (string.IsNullOrWhiteSpace(name))
@@ -130,9 +136,10 @@ public class IndexModel : PageModel
         {
             var created = await _inventoryService.CreateItemAsync(new CreateInventoryItemDto(
                 name, quantity, description, location, sku, minimumQuantity, type, scanWarning, categoryId, expiry,
-                null, SplitTags(tags), allowPartial, locationRequired
+                null, SplitTags(tags), allowPartial, locationRequired, numberTemplateId
             ), uid, uname);
-            return new JsonResult(new { success = true, id = created.Id });
+            // The message names the number the template gave
+            return new JsonResult(new { success = true, id = created.Id, ownNumber = string.IsNullOrWhiteSpace(sku) ? created.SKU : null });
         }
         catch (InvalidOperationException ex)
         {
@@ -168,7 +175,7 @@ public class IndexModel : PageModel
         var item = await _inventoryService.GetItemAsync(id);
         if (item is null) return new JsonResult(new { success = false, error = T("Item not found.") });
         var categories = (await _categoryService.GetAllAsync())
-            .Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired });
+            .Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired, c.NumberTemplateId });
         var locations = (await _locations.GetAllAsync())
             .Select(l => l.Name);
         var tags = (await _tagService.GetAllAsync()).Select(t => t.Name);
@@ -179,20 +186,23 @@ public class IndexModel : PageModel
         int id, string name, int quantity, int minimumQuantity,
         string? sku, string? location, int? categoryId, string? expiryDate,
         string? scanWarning, string? description, int? selectedMetadataId = null, string? tags = null,
-        bool allowPartial = false, bool? locationRequired = null, int? openingQuantity = null)
+        bool allowPartial = false, bool? locationRequired = null, int? openingQuantity = null, int? numberTemplateId = null)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
         var (uid, uname) = GetUser();
         var expiry = DateInput.Parse(expiryDate);
         try
         {
-            await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
+            var ownNumber = await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
                 name, quantity, description, location, sku, minimumQuantity, scanWarning, categoryId, expiry,
                 selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired, openingQuantity,
                 // Not a parameter, because that would turn an empty text into null
-                Request.Form["openingLocation"].FirstOrDefault()
+                Request.Form["openingLocation"].FirstOrDefault(), numberTemplateId
             ), uid, uname);
-            return new JsonResult(new { success = true });
+            // A SKU given while the form was open stays, and the message says so
+            var keptNumber = ownNumber is null && numberTemplateId is not null && string.IsNullOrWhiteSpace(sku)
+                ? (await _inventoryService.GetItemAsync(id))?.SKU : null;
+            return new JsonResult(new { success = true, ownNumber, keptNumber });
         }
         catch (StockChangedException ex)
         {
@@ -276,7 +286,7 @@ public class IndexModel : PageModel
         catch (Exception) { return BadRequest(T("Failed to create category.")); }
     }
 
-    public async Task<IActionResult> OnPostImportCsvAsync(IFormFile? csvFile)
+    public async Task<IActionResult> OnPostImportCsvAsync(IFormFile? csvFile, bool giveNumbers = false)
     {
         if (!CanWrite()) return RedirectToPage();
         if (csvFile is null || csvFile.Length == 0)
@@ -284,7 +294,7 @@ public class IndexModel : PageModel
 
         var (uid, uname) = GetUser();
         await using var stream = csvFile.OpenReadStream();
-        var (imported, failed, errors) = await _inventoryService.ImportFromCsvAsync(stream, uid, uname);
+        var (imported, failed, errors) = await _inventoryService.ImportFromCsvAsync(stream, uid, uname, giveNumbers);
 
         var msg = failed == 0
             ? "ok:" + Tn(imported, "{0} item imported successfully.", "{0} items imported successfully.")

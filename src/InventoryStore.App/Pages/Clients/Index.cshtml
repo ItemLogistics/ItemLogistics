@@ -56,6 +56,21 @@
                             <label class="form-label" for="client-csv">@T("CSV File") <span class="text-danger">*</span></label>
                             <input type="file" id="client-csv" name="csvFile" class="form-control" accept=".csv,text/csv" required />
                         </div>
+                        @if (Model.NumberTemplates.Any())
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="giveNumbers" value="true" id="client-csv-numbers"
+                                       onchange="document.getElementById('client-csv-template').disabled = !this.checked" />
+                                <label class="form-check-label" for="client-csv-numbers">@T("Give a number to entries without one")</label>
+                            </div>
+                            <select name="numberTemplateId" id="client-csv-template" class="form-select form-select-sm mt-1 @(Model.NumberTemplates.Count == 1 ? "d-none" : "")"
+                                    aria-label="@T("Number template")" disabled>
+                                @foreach (var template in Model.NumberTemplates)
+                                {
+                                    <option value="@template.Id">@template.Next</option>
+                                }
+                            </select>
+                        }
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@T("Cancel")</button>
@@ -193,6 +208,7 @@ else
                     <div class="col-6">
                         <label class="form-label small mb-1" for="edit-number">@T("Customer number")</label>
                         <input id="edit-number" type="text" class="form-control form-control-sm" maxlength="50" placeholder="@T("Type or scan…")" autocomplete="off" />
+                        <select id="edit-number-template" class="form-select form-select-sm mt-1 d-none" aria-label="@T("Number template")"></select>
                     </div>
                     <div class="col-12">
                         <label class="form-label small mb-1">@T("Address")</label>
@@ -241,6 +257,7 @@ var _deleteClientId = null;
 var _clientViewModal = null;
 var _clientEditModal = null;
 var _clientDeleteModal = null;
+var _ownClientNumber = null;  // number templates module
 
 var _avatarPalette = ['#0d6efd','#6610f2','#6f42c1','#d63384','#dc3545','#fd7e14','#198754','#0dcaf0','#20c997'];
 
@@ -375,6 +392,9 @@ window.openClientEdit = function(id) {
         var el = document.getElementById(x);
         if (el) el.value = '';
     });
+    _ownClientNumber = window.ownClientNumber
+        ? ownClientNumber(document.getElementById('edit-number-template'), document.getElementById('edit-number'), !id)
+        : null;
     if (id) {
         fetch('/api/clients/' + id, { credentials: 'include' })
             .then(r => r.json())
@@ -406,7 +426,8 @@ window.saveClient = function() {
         dateOfBirth: document.getElementById('edit-dob').value             || null,
         number:      document.getElementById('edit-number').value.trim()   || null,
         address:     document.getElementById('edit-address').value.trim()  || null,
-        notes:       document.getElementById('edit-notes').value.trim()    || null
+        notes:       document.getElementById('edit-notes').value.trim()    || null,
+        numberTemplateId: (_ownClientNumber && +_ownClientNumber.templateId()) || null
     };
     var btn = document.getElementById('btn-save-client');
     btn.disabled = true;
@@ -419,9 +440,15 @@ window.saveClient = function() {
             if (!r.ok) return r.json()
                 .then(function(j) { throw j.error || j.title || t('Server error {0}', r.status); })
                 .catch(function(e) { if (typeof e === 'string') throw e; throw t('Server error {0}', r.status); });
-            return r;
+            return _editClientId ? null : r.json();
         })
-        .then(function() { getEditModal().hide(); showFlashToast(_editClientId ? t('Client saved.') : t('Client added.')); location.reload(); })
+        .then(function(added) {
+            getEditModal().hide();
+            // The number of a template is given when saving, so only now it is known
+            showFlashToast(_editClientId ? t('Client saved.')
+                : added && added.number && !body.number ? t('Client added with the number {0}.', added.number) : t('Client added.'));
+            location.reload();
+        })
         .catch(function(msg) {
             var al = document.getElementById('edit-alert');
             al.className = 'alert alert-danger py-2 px-3 mb-3';

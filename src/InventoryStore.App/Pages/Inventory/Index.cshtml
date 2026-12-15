@@ -253,6 +253,14 @@ else
                         <label class="form-label">@T("CSV File") <span class="text-danger">*</span></label>
                         <input type="file" name="csvFile" class="form-control" accept=".csv,text/csv" required />
                     </div>
+                    @if (Model.OwnNumbers)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="giveNumbers" value="true" id="import-give-numbers" />
+                            <label class="form-check-label" for="import-give-numbers">@T("Give a number to entries without one")</label>
+                            <div class="form-text">@T("Items without a SKU get the next number of the template of their category.")</div>
+                        </div>
+                    }
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@T("Cancel")</button>
@@ -366,6 +374,7 @@ else
                                 }
                                 <span id="add-match-badge" class="badge d-none"></span>
                             </div>
+                            <div id="add-own-number" class="mt-1 d-none"></div>
                             <input type="hidden" id="add-is-matched" value="false" />
                             <input type="hidden" id="add-metadata-source" value="" />
                         </div>
@@ -572,6 +581,7 @@ function confirmDelete(btn) {
 // ── Add Item Modal ────────────────────────────────────────────────────────────
 var _addItemModal = null;
 var _addTagInput = null;  // tag type-ahead controller for the Add modal
+var _addOwnNumber = null; // number templates module: the template chosen for an own number
 var _addSdsName = null;   // confirmed chemical name to attach to the new item on save (SDS module)
 
 // Preview an SDS lookup in the Add modal (the item does not exist yet, so itemId=0 = no save).
@@ -624,6 +634,8 @@ async function openAddItemModal() {
     document.getElementById('add-quantity').value = '0';
     document.getElementById('add-min-quantity').value = '0';
     document.getElementById('add-sku').value = '';
+    _addOwnNumber = null;
+    document.getElementById('add-own-number').classList.add('d-none');
     document.getElementById('add-location').value = '';
     document.getElementById('add-location-required').checked = false;
     document.getElementById('add-expiry').value = '';
@@ -651,12 +663,14 @@ async function openAddItemModal() {
             const data = await res.json();
             const sel = document.getElementById('add-category');
             sel.innerHTML = '<option value="">' + t('— None —') + '</option>' +
-                (data.categories || []).map(c => `<option value="${c.id}"${c.locationRequired ? ' data-location-required="true"' : ''}>${escHtml(c.name)}</option>`).join('');
+                (data.categories || []).map(c => `<option value="${c.id}"${c.locationRequired ? ' data-location-required="true"' : ''}${c.numberTemplateId ? ` data-number-template="${c.numberTemplateId}"` : ''}>${escHtml(c.name)}</option>`).join('');
             updateLocationRequired('add');
             const dl = document.getElementById('add-location-list');
             dl.innerHTML = (data.locations || []).map(l => `<option value="${escHtml(l)}"></option>`).join('');
             initAddCatSwatches(data.categories || []);
             _addTagInput = initTagInput('add-tags', data.tags || [], []);
+            // Number templates module: "Own number" under the SKU field.
+            if (window.ownItemNumber) _addOwnNumber = ownItemNumber(document.getElementById('add-own-number'), document.getElementById('add-sku'), sel, false);
         } else {
             const alertEl = document.getElementById('add-alert');
             alertEl.className = 'alert alert-warning mb-3';
@@ -791,6 +805,7 @@ async function saveAddItem() {
             description: document.getElementById('add-description').value.trim(),
             tags: _addTagInput ? _addTagInput.getTags().join(',') : '',
             allowPartial: document.getElementById('add-kit-allow-partial').checked,
+            numberTemplateId: _addOwnNumber ? _addOwnNumber.templateId() : '',
             __RequestVerificationToken: token
         };
         const res = await apiFetch('/Inventory?handler=CreateItem', {
@@ -807,7 +822,7 @@ async function saveAddItem() {
                 } catch {}
             }
             _addItemModal.hide();
-            showFlashToast(t('Item added.'));
+            showFlashToast(data.ownNumber ? t('Item added with the number {0}.', data.ownNumber) : t('Item added.'));
             location.reload();
         } else {
             alertEl.className = 'alert alert-danger mb-3';

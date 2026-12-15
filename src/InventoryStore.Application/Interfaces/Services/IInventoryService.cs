@@ -8,7 +8,8 @@ public interface IInventoryService
     Task<IEnumerable<InventoryItemDto>> SearchItemsAsync(string query);
     Task<InventoryItemDto?> GetItemAsync(int id);
     Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username);
-    Task UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username);
+    // The number a template gave the item, if any
+    Task<string?> UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username);
     Task DeleteItemAsync(int id, int userId, string username);
     Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync();
     Task<IEnumerable<InventoryItemDto>> GetPublicItemsAsync();
@@ -19,6 +20,6 @@ public interface IInventoryService
     Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username);
     Task SetItemTagAsync(int itemId, int tagId, bool assigned, int userId, string username);
     Task<string> ExportToCsvAsync();
-    Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(Stream csvStream, int userId, string username);
+    Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(Stream csvStream, int userId, string username, bool giveNumbers = false);
     Task<InventoryItemDto> ConvertItemTypeAsync(int id, int userId, string username);
 }

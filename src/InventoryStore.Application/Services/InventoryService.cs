@@ -20,6 +20,7 @@ public class InventoryService : IInventoryService
     private readonly ILocationRepository _locationRepository;
     private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
+    private readonly INumberTemplateService _numbers;
 
     public InventoryService(
         IInventoryRepository inventoryRepository,
@@ -31,7 +32,8 @@ public class InventoryService : IInventoryService
         ILocationService locations,
         ILocationRepository locationRepository,
         IWebhookService webhooks,
-        IStockTransaction stock)
+        IStockTransaction stock,
+        INumberTemplateService numbers)
     {
         _inventoryRepository  = inventoryRepository;
         _activityLogRepository = activityLogRepository;
@@ -43,6 +45,7 @@ public class InventoryService : IInventoryService
         _locationRepository   = locationRepository;
         _webhooks             = webhooks;
         _stock                = stock;
+        _numbers              = numbers;
     }
 
     // Takes the payload as it is now, not as it is when the message goes out.
@@ -83,7 +86,12 @@ public class InventoryService : IInventoryService
         : entered.Trim() == current?.Trim()         ? current
         : await _locations.FindOrCreateAsync(entered);
 
-    public Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
+    public Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username) =>
+        CreateItemAsync(dto, userId, username, []);
+
+    /// <param name="notSavedYet">Numbers a template must not give, such as the SKUs in the rows of an import</param>
+    private Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username,
+        IReadOnlyCollection<string> notSavedYet) => _stock.RunAsync(async () =>
     {
         InventoryItem item = dto.ItemType switch
         {
@@ -99,7 +107,8 @@ public class InventoryService : IInventoryService
         item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
         item.Location        = await LocationNameAsync(dto.Location);
         item.LocationRequired = dto.LocationRequired;
-        item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? null : dto.SKU.Trim();
+        // A typed or scanned code comes first
+        item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? await OwnNumberAsync(dto.NumberTemplateId, notSavedYet) : dto.SKU.Trim();
         item.MinimumQuantity = dto.MinimumQuantity;
         item.ScanWarning        = string.IsNullOrWhiteSpace(dto.ScanWarning) ? null : dto.ScanWarning.Trim();
         item.CategoryId         = dto.CategoryId;
@@ -125,7 +134,7 @@ public class InventoryService : IInventoryService
         return MapToDto(created);
     });
 
-    public Task UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
+    public Task<string?> UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Inventory item {id} not found.");
@@ -145,7 +154,13 @@ public class InventoryService : IInventoryService
         item.Quantity        = quantity;
         item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
         item.Location        = await LocationNameAsync(location, item.Location);
-        item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? null : dto.SKU.Trim();
+        // A template never replaces a SKU the item already has, not even one given while the form was open.
+        // Without a template, an emptied field removes the SKU.
+        var ownNumber        = string.IsNullOrWhiteSpace(dto.SKU) && dto.NumberTemplateId is not null && string.IsNullOrWhiteSpace(item.SKU)
+                             ? await OwnNumberAsync(dto.NumberTemplateId, []) : null;
+        item.SKU             = !string.IsNullOrWhiteSpace(dto.SKU) ? dto.SKU.Trim()
+                             : dto.NumberTemplateId is not null && !string.IsNullOrWhiteSpace(item.SKU) ? item.SKU
+                             : ownNumber;
         item.MinimumQuantity = dto.MinimumQuantity;
         item.ScanWarning        = string.IsNullOrWhiteSpace(dto.ScanWarning) ? null : dto.ScanWarning.Trim();
         item.CategoryId         = dto.CategoryId;
@@ -178,7 +193,11 @@ public class InventoryService : IInventoryService
         });
 
         Webhook("item.updated", new { item = ItemPayload(item), actor = username });
+        return ownNumber;
     });
+
+    private async Task<string?> OwnNumberAsync(int? templateId, IReadOnlyCollection<string> notSavedYet) =>
+        templateId is null ? null : (await _numbers.TakeManyAsync(templateId, NumberKind.Item, 1, notSavedYet)).FirstOrDefault();
 
     private static int NewQuantity(InventoryItem item, UpdateInventoryItemDto dto)
     {
@@ -411,7 +430,7 @@ public class InventoryService : IInventoryService
     }
 
     public async Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(
-        Stream csvStream, int userId, string username)
+        Stream csvStream, int userId, string username, bool giveNumbers = false)
     {
         var errors = new List<string>();
         int imported = 0, failed = 0;
@@ -422,9 +441,17 @@ public class InventoryService : IInventoryService
         var header = await reader.ReadLineAsync();
         if (header is null) return (0, 0, errors);
 
+        var lines = new List<string>();
+        for (string? read; (read = await reader.ReadLineAsync()) is not null; ) lines.Add(read);
+
+        // A SKU in a later row must not be given to an earlier row without one
+        var skusInFile = giveNumbers
+            ? lines.Select(ParseCsvLine).Where(c => c.Length > 4 && !string.IsNullOrWhiteSpace(c[4])).Select(c => c[4].Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : [];
+
         int lineNum = 1;
-        string? line;
-        while ((line = await reader.ReadLineAsync()) is not null)
+        foreach (var line in lines)
         {
             lineNum++;
             if (string.IsNullOrWhiteSpace(line)) continue;
@@ -496,7 +523,7 @@ public class InventoryService : IInventoryService
             }
 
             // Resolve category by name, creating it if needed
-            int? categoryId = null;
+            int? categoryId = null, numberTemplateId = null;
             if (!string.IsNullOrWhiteSpace(catName))
             {
                 var cat = categories.FirstOrDefault(c =>
@@ -507,6 +534,8 @@ public class InventoryService : IInventoryService
                     categories.Add(cat);
                 }
                 categoryId = cat.Id;
+                // Rows without a SKU get the next number of the template of their category
+                if (giveNumbers) numberTemplateId = cat.NumberTemplateId;
             }
 
             try
@@ -517,7 +546,7 @@ public class InventoryService : IInventoryService
                     string.IsNullOrWhiteSpace(sku) ? null : sku,
                     minQty, itemType,
                     string.IsNullOrWhiteSpace(warning) ? null : warning,
-                    categoryId, expiryDate, null, tagNames), userId, username);
+                    categoryId, expiryDate, null, tagNames, NumberTemplateId: numberTemplateId), userId, username, skusInFile);
                 imported++;
             }
             catch (Exception ex)

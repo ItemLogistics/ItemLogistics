@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Location> Locations => Set<Location>();
+    public DbSet<NumberTemplate> NumberTemplates => Set<NumberTemplate>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
@@ -47,6 +48,12 @@ public class AppDbContext : DbContext
             e.HasKey(l => l.Id);
             e.Property(l => l.Name).IsRequired().HasMaxLength(200);
             e.HasIndex(l => l.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<NumberTemplate>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Prefix).IsRequired().HasMaxLength(50);
         });
 
         modelBuilder.Entity<Tag>(e =>

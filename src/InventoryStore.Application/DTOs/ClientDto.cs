@@ -23,7 +23,9 @@ public record CreateClientDto(
     DateOnly? DateOfBirth,
     string? Address,
     string? Notes,
-    string? Number = null
+    string? Number = null,
+    // Gives the next number of this template when no number was typed
+    int? NumberTemplateId = null
 );
 
 public record UpdateClientDto(

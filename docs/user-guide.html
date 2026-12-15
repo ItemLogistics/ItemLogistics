@@ -207,6 +207,7 @@
       <li><a href="#public-api">Public API</a></li>
       <li><a href="#kits">Kits &amp; Bundles</a></li>
       <li><a href="#job-numbers">Job Numbers</a></li>
+      <li><a href="#number-templates">Number Templates</a></li>
 
       <li class="section-label">Reports</li>
       <li><a href="#reports">All Reports</a></li>
@@ -711,7 +712,7 @@ sudo systemctl restart inventorystore</code></pre>
         <li>Find the module and flip its switch to <strong>Enabled</strong> or <strong>Disabled</strong></li>
         <li>When a module is on, click <strong>Configure</strong> to manage its settings and data</li>
       </ol>
-      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Job Numbers</strong>, and <strong>Online Product Lookup</strong>, among others.</p>
+      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Job Numbers</strong>, <strong>Number Templates</strong>, and <strong>Online Product Lookup</strong>, among others.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
         Turning a module off hides its buttons and screens but does not delete anything it has stored. Turn it back on and your data is still there.
@@ -797,6 +798,24 @@ sudo systemctl restart inventorystore</code></pre>
         <i class="fa-solid fa-circle-info"></i>
         Only activity recorded with a job number is listed. Earlier checkouts and usage have none.
       </div>
+    </section>
+
+    <section id="number-templates">
+      <h2><i class="fa-solid fa-hashtag"></i> Number Templates</h2>
+      <p>The optional <strong>Number Templates</strong> module gives new clients and items the next number of a template, such as <code>K-0100</code>. An Admin turns it on under <strong>Settings → Modules → Number Templates</strong>. With the module off, nothing of it is shown, and the numbers already given stay.</p>
+
+      <h3>Setting up templates</h3>
+      <p>Admins and Managers add templates under <strong>Settings → Number Templates</strong>. A template is written as its next number, for example <code>ABC-12</code>. The number at the end counts up, and leading zeros stay: <code>K-0099</code> is followed by <code>K-0100</code>. Each template is for clients or for items, and there can be several of each. Two templates cannot start the same way, so a scanned number always belongs to one of them. Changing a template sets its next number. Deleting it keeps the numbers already given.</p>
+      <p>Every category can have a template for its items, reusable items, consumables and kits alike. Choose it under <strong>Settings → Categories</strong> when you add or edit the category. One number stands for the item with all its pieces.</p>
+
+      <h3>Using them</h3>
+      <ul>
+        <li><strong>New client:</strong> the customer number field offers the next number. With several templates, choose one, or <em>No number</em>.</li>
+        <li><strong>New item, or an item without a SKU:</strong> click <strong>Own number</strong> under the SKU field. The template of the category is selected already, and choosing another category offers the number of its template.</li>
+        <li>A number typed or scanned into the field always comes first, so a barcode of the manufacturer stays the first choice. A SKU an item already has is never replaced.</li>
+      </ul>
+      <p>The number is given when you save, and the message after saving shows it. Two people who save at the same time get two different numbers. Numbers already in use by a client or an item are skipped, whatever their upper and lower case, and a number is never given again after its client or item was deleted.</p>
+      <p>The client and item imports have a tick box <strong>Give a number to entries without one</strong>, off at first. Items get the next number of the template of their category. When a client is created quickly on the Terminal or during checkout, it gets a number only if there is exactly one template for clients.</p>
     </section>
 
     <section id="webhooks">
