@@ -2,7 +2,9 @@
 
 End-to-end tests in real browsers (Playwright, Chromium and Firefox) against a running Inventory Store with demo data.
 Linux only. Needs the .NET SDK in `~/.dotnet`, Node 24, Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
-(chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them).
+(chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them). Elsewhere, `DOTNET`
+names the dotnet that builds and runs `ticketforge`, and the browsers are looked for where `PLAYWRIGHT_BROWSERS_PATH`
+points, as Playwright does.
 
 ```bash
 cd tests/e2e
@@ -18,6 +20,16 @@ screenshots and files the test writes (`out(port)` in `lib.mjs`). Suites on diff
 with the same tests and on the same worktree: the app's data and the outputs are per port, a worktree is built by one
 suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as well. A test that needs a port of its
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
+
+`ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
+on the worktree that holds it: `t-n7` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep` on `BASE_PORT`+1;
+the `rv-regression*` and `t-restore*` tests on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
+`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 5.5 minutes, as long as `t-n7`. Left out:
+`rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
+
+```bash
+BASE_PORT=7150 ./ci.sh
+```
 
 Every test prints `ok` or `FAIL` per check (some older ones `PASS`), indented lines are information, and the exit code
 is 1 on any `FAIL` or error. The checks named `#61` cover restoring a backup while other tabs are busy: in `t-restore`,

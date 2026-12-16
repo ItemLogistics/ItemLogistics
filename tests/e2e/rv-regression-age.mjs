@@ -4,11 +4,10 @@
 // With it: 30 days from the last use, renewed after 1 hour: 0.5 h kept, 2 h and 20 days renewed, 31 days out.
 // A renewed cookie is of the same kind and runs the whole time again from now.
 import { execFileSync } from 'child_process';
-import { homedir } from 'os';
-import { open, ok, summary, ticketforge, launch, PASS } from './lib.mjs';
+import { open, ok, summary, ticketforge, launch, PASS, dotnet } from './lib.mjs';
 const port = +process.argv[2], keys = new URL(`./.data/${port}/keys`, import.meta.url).pathname;
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
-const forge = (...a) => execFileSync(homedir() + '/.dotnet/dotnet', [ticketforge(), keys, ...a]).toString().trim();
+const forge = (...a) => execFileSync(dotnet, [ticketforge(), keys, ...a]).toString().trim();
 const show = c => { const l = forge('show', c).split('\n')[0]; const m = /issued=(\S+) expires=(\S+) persistent=(\S+)/.exec(l);
   return { issued: Date.parse(m[1]), expires: Date.parse(m[2]), persistent: m[3] === 'True', line: l }; };
 { const s = await open(port); await s.browser.close(); } // the test admin exists

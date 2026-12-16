@@ -3,11 +3,17 @@
 // signing in. Both give the browser a dead proxy, so that it cannot reach the internet (see noNet).
 import { createRequire } from 'module';
 import { homedir } from 'os';
+import { dirname, join } from 'path';
 import { execFileSync } from 'child_process';
 import { existsSync, statSync, mkdirSync } from 'fs';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
-const C = homedir() + '/.cache/ms-playwright/';
+// The browsers: where PLAYWRIGHT_BROWSERS_PATH points if it is set ("0": inside node_modules, as Playwright has it), else
+// Playwright's default folder. DOTNET: the dotnet that builds ticketforge and runs it, else the one in ~/.dotnet.
+const P = process.env.PLAYWRIGHT_BROWSERS_PATH;
+const C = (P === '0' ? join(dirname(require.resolve('playwright-core/package.json')), '.local-browsers')
+  : P || join(homedir(), '.cache/ms-playwright')) + '/';
+export const dotnet = process.env.DOTNET ?? join(homedir(), '.dotnet/dotnet');
 export const exe = { chromium: C + 'chromium-1228/chrome-linux64/chrome', firefox: C + 'firefox-1532/firefox/firefox' };
 export const PASS = 'Local-Test-Only-42!';
 const user = 'testadmin';
@@ -105,7 +111,7 @@ export function ticketforge() {
   if (!existsSync(dll) || statSync(src).mtimeMs > statSync(dll).mtimeMs) {
     mkdirSync(h + '.data', { recursive: true });
     execFileSync('flock', [h + '.data/ticketforge.lock', 'sh', '-c', '[ "$1" -nt "$2" ] || "$3" build "$4" -c Release -o "$5" --nologo -v q -nodeReuse:false',
-      '-', dll, src, homedir() + '/.dotnet/dotnet', h + 'ticketforge', h + '.data/ticketforge'], { stdio: 'ignore',
+      '-', dll, src, dotnet, h + 'ticketforge', h + '.data/ticketforge'], { stdio: 'ignore',
       env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', HTTP_PROXY: noNet.server, HTTPS_PROXY: noNet.server } });
   }
   return dll;
