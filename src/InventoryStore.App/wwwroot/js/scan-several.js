@@ -19,6 +19,7 @@ window.scanSeveral = function (box, look, page) {
     var BACK = 500;         // ms more for a maker's code (a box turned slowly): its line and sound come only then
     var KNOWN = 200;        // codes of the camera whose answer is remembered
     var on = false, switches = 0, turn = Promise.resolve();
+    var booked = 0;         // how many lists were booked: a quiet line held from before does not replace what was booked
     var problems = null;    // the scans the list did not take, while the message lists them:
                             // { lines: [{ names, message, kitId, text }], type, text }
     var handed = false;     // the search field has the keys of a keyboard, without the on-screen one
@@ -36,6 +37,7 @@ window.scanSeveral = function (box, look, page) {
 
     var list = scanList(box, look, {
         done: function (message, kitsBack) {
+            booked++;
             client(page.picked.get());
             page.alert(message, kitsBack.length ? 'info' : 'success');
             kitsBack.forEach(function (kit) { kitLine(t('All parts of kit {0} are back. Check the kit in to finish.', kit.name), kit.kitId); });
@@ -199,9 +201,10 @@ window.scanSeveral = function (box, look, page) {
     // just before the label). A maker's code is also beside one read in the pictures of the last moment (near: a box
     // turned), and it waits HOLD and BACK. Alone, it is named with the other sound: the label of another box. Beside a
     // known label, a maker's code gets a quiet line, so that a box with only its maker's code is not lost without a word;
-    // any other code is dropped (a serial number sticker).
+    // not when the list was booked meanwhile: that box was booked, and the message says so (#68). Any other code is
+    // dropped (a serial number sticker).
     function hold(code, frame, near, format) {
-        var at = switches, since = lately.has(code) ? lately.get(code).at : Date.now(), makers = maker(code, format);
+        var at = switches, was = booked, since = lately.has(code) ? lately.get(code).at : Date.now(), makers = maker(code, format);
         holding++;
         var held = new Promise(function (resolve) { setTimeout(resolve, makers ? HOLD + BACK : HOLD); }).then(function () {
             var others = [];
@@ -214,7 +217,7 @@ window.scanSeveral = function (box, look, page) {
             if (at !== switches) return;
             var lines = listing() ? problems.lines : [], named = function (l) { return l.names.join() === code; };
             if (answers.indexOf(true) < 0) { drop(function (l) { return named(l) && quiet(l); }); problem(code, t('No item found.'), 'danger'); }
-            else if (makers && !lines.some(function (l) { return named(l) && l.message === t('No item found.'); })) note(code, quietText(), listing() ? problems.type : 'info');
+            else if (makers && was === booked && !lines.some(function (l) { return named(l) && l.message === t('No item found.'); })) note(code, quietText(), listing() ? problems.type : 'info');
         });
         holds = Promise.all([holds, held]);
     }
