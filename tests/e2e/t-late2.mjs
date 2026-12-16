@@ -2,7 +2,9 @@
 // booking whose answer comes while the next item is typed (what was typed stays), a client looked up while the button is
 // pressed (booked for that client), a customer number that is also an SKU, a scan into a quantity field (not added to the
 // quantity), double presses (booked once), a client let go of while a scanned one is on its way (8t, 8w, 8l: not picked;
-// 8lc, 8li: also when the client still shown in "Where to" was released by closing the window or by the 10 minutes).
+// 8lc, 8li: also when the client still shown in "Where to" was released by closing the window or by the 10 minutes;
+// 8le: also when "Where to" is emptied or typed in and keeps the cursor, and the note goes when that client is picked;
+// 8ls: a scanner that types into "Where to" is no change by hand, and a name typed where no client was is not "removed").
 // Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 7 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
 import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2]; const F = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -213,6 +215,51 @@ for (const [n, url] of [['8lc', '/Inventory'], ['8li', '/Inventory'], ['8li', '/
   await page.fill(who, ''); await page.locator(who).blur(); await w(1500);
   const a = await T(alert); v = await V(who);
   ok(v === '' && a.includes(NOTE) && !(await send()).includes('Beispiel'), `${n} ${T8 ? 'Terminal' : 'window'}: "Where to" emptied while B-200 was on its way: not picked again, named`, `who "${v}" | ${a} | ${await send()}`);
+});
+// "Where to" emptied or typed in, the cursor still in it, while B-200 is on its way: the answer does not overwrite it
+// (#8 round 5). The name typed is booked; B-200 scanned again picks the client and its notes go.
+for (const [n, url] of [['8le', '/Terminal'], ['8le', '/Inventory']]) await t(n, url, async () => {
+  const T8 = url === '/Terminal', box = T8 ? '#term-list-box' : '#scan-list-box', scan = T8 ? S : W, alert = T8 ? '#term-alert' : '#scanner-action-alert';
+  const who = box + ' input[aria-label="Where to"]', send = async () => (await page.locator(box + ' [data-act=send]').innerText()).trim(), wh = T8 ? 'Terminal' : 'window';
+  if (!T8) await openW();
+  await page.click(T8 ? '#term-list-btn' : '#scan-list-btn'); await w(300);
+  await scan('A-100'); await scan('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 900); await scan('B-200', 200);
+  await page.click(who); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace'); await w(1300);
+  let a = await T(alert), v = await V(who);
+  ok(v === '' && a.includes(NOTE), `${n} ${wh}: emptied, the cursor still in "Where to": B-200 not filled in, named`, `who "${v}" | ${a}`);
+  await page.keyboard.type('Eva', { delay: 60 }); await page.locator(who).blur(); await w(300);
+  const c0 = lastC(); await page.locator(box + ' [data-act=send]').click(); await w(1200); const c = lastC();
+  ok(c.Id !== c0.Id && c.c === null && c.b === 'Eva', `${n} ${wh}: booked for the name typed, not for B-200`, JSON.stringify(c));
+  await scan('SSD-480-SATA'); await scan('B-200', 50); await page.click(who); await page.keyboard.type('Ev', { delay: 300 }); await w(900);
+  a = await T(alert); v = await V(who);
+  ok(v === 'Ev' && a.includes('B-200: ignored, “Where to” was changed meanwhile.') && (await send()).includes('to Ev'), `${n} ${wh}: typed in while B-200 is on its way: what is typed stays, named`, `who "${v}" | ${a} | ${await send()}`);
+  await page.unroute('**/api/scan?code=B-200'); await scan('B-200', 900); a = await T(alert); v = await V(who);
+  ok(v === 'Beispiel AG' && (a.startsWith('[hidden]') || !a.includes('B-200: ignored')), `${n} ${wh}: B-200 scanned again: picked, its note goes`, `who "${v}" | ${a}`);
+});
+// A scanner types a code into "Where to" while B-200 is on its way: the field gets back what it had and B-200 still picks
+// its client (#8 round 6). Typed by hand where no client was: named as changed, not as removed.
+for (const [n, url] of [['8ls', '/Terminal'], ['8ls', '/Inventory']]) await t(n, url, async () => {
+  const T8 = url === '/Terminal', box = T8 ? '#term-list-box' : '#scan-list-box', scan = T8 ? S : W, alert = T8 ? '#term-alert' : '#scanner-action-alert';
+  const who = box + ' input[aria-label="Where to"]', wh = T8 ? 'Terminal' : 'window';
+  const typeIn = async code => { await page.click(who); await page.keyboard.type(code, { delay: 6 }); await page.keyboard.press('Enter'); };
+  if (!T8) await openW();
+  await page.click(T8 ? '#term-list-btn' : '#scan-list-btn'); await w(300);
+  await scan('A-100'); await scan('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 1200); await scan('B-200', 150);
+  await typeIn('HDD-4TB'); await w(1800);
+  let a = await T(alert), v = await V(who);
+  ok(v === 'Beispiel AG' && !a.includes('ignored'), `${n} ${wh}: a scanner typed into "Where to" while B-200 was on its way: B-200 picks its client`, `who "${v}" | ${a}`);
+  const c0 = lastC(); await page.locator(box + ' [data-act=send]').click(); await w(1200);
+  const booked = run('select ClientId c, i.SKU s from CheckoutRecords r join InventoryItems i on i.Id=r.InventoryItemId where r.Id>? order by r.Id', c0.Id);
+  ok(booked.length === 2 && booked.every(r => r.c === 2) && booked.some(r => r.s === 'HDD-4TB'), `${n} ${wh}: both items booked for Beispiel AG`, JSON.stringify(booked));
+  await page.locator(box + ' [data-act=clear]').click().catch(() => {}); await page.fill(who, ''); await page.locator(who).blur(); await w(300);
+  await scan('SSD-480-SATA'); await scan('B-200', 150); await typeIn('A-100'); await w(1800);
+  a = await T(alert); v = await V(who);
+  ok(v === 'Muster GmbH' && !a.includes('ignored'), `${n} ${wh}: a customer number scanned into "Where to" after B-200: the last one counts, nothing named`, `who "${v}" | ${a}`);
+  await page.fill(who, ''); await page.locator(who).blur(); await w(300);
+  await scan('B-200', 150); await page.click(who); await page.keyboard.type('E', { delay: 50 }); await page.keyboard.press('Backspace'); await w(1600);
+  a = await T(alert); v = await V(who);
+  ok(v === '' && a.includes('B-200: ignored, “Where to” was changed meanwhile.') && !a.includes('removed'), `${n} ${wh}: typed and erased where no client was: named as changed, not as removed`, `who "${v}" | ${a}`);
+  await page.unroute('**/api/scan?code=B-200');
 });
 await t('11b', '/Terminal', async () => {
   await S('A-100'); await S('SSD-480-SATA'); await page.click('#term-co-qty'); await page.keyboard.press('Control+A'); await page.keyboard.type('12', { delay: 150 });

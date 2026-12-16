@@ -161,10 +161,10 @@
     // In the list, a choice the list cannot take now is named like a scanned code
     window.termPick = function (id) {
         var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
-        if (scans.on()) scans.take(itemStatus(id), chosen && chosen.name); else lookUp(itemStatus(id));
+        if (scans.on()) scans.take(itemStatus(id), chosen && chosen.name, { chosen: true }); else lookUp(itemStatus(id));
     };
-    window.termPickLocation = function () { if (listed.location) scans.on() ? scans.take(Promise.resolve(listed.location), listed.location.name) : showLocation(listed.location); };
-    window.termPickClient = function () { if (listed.client) scans.on() ? scans.take(Promise.resolve(listed.client), listed.client.displayName) : takeClient(listed.client, ++lookupNo, listed.before); };
+    window.termPickLocation = function () { if (listed.location) scans.on() ? scans.take(Promise.resolve(listed.location), listed.location.name, { chosen: true }) : showLocation(listed.location); };
+    window.termPickClient = function () { if (listed.client) scans.on() ? scans.take(Promise.resolve(listed.client), listed.client.displayName, { chosen: true }) : takeClient(listed.client, ++lookupNo, listed.before); };
 
     // ── The client everything is booked on ────────────────────────────
     var picked = clientPick($('term-for'), {
@@ -675,8 +675,8 @@
         scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
             // In the list the camera stays on: one label after the other, each counted once while it is in the picture
             continuous: scans.on,
-            onResult: function (text, picture) {
-                if (scans.on()) { scans.camera(text, picture); return; }
+            onResult: function (text, picture, near, format) {
+                if (scans.on()) { scans.camera(text, picture, near, format); return; }
                 termStopScan();
                 searchInput.value = text;
                 termSearch();

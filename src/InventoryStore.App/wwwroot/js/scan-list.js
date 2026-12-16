@@ -4,14 +4,14 @@
 //
 // box: the element for the list. look: the classes of its parts { btn, chosen, remove, input, big, close }.
 // on.done(message, kitsBack): booked, the list is empty again. kitsBack: [{ kitId, name }], kits whose parts are all back.
-// on.failed(message): nothing was booked, or the list cannot be changed now. on.kit(item): a kit was scanned, it cannot be
-// in the list. on.canSend(): optional, false stops the booking. on.scan(code): optional, a scanner typed a code into one of
-// the fields; the field gets back what it had and the code is looked up like any scan. on.person(client): optional, the
-// person in "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field.
-// on.notice(message): optional, news that is not an error. options.jobs: with the field for the job number.
-// options.keep: the key under which the bookings on their way or without an answer are kept on this device (see keeping).
-// options.account, options.name: the account the page is for and its name. Every request about a list names the account;
-// the server refuses it (409) when another account signed in on this device meanwhile.
+// on.failed(message): nothing was booked, or the list cannot be changed now. on.kit(item): a kit was scanned, it cannot be in
+// the list. on.canSend(): optional, false stops the booking. on.scan(code): optional, a scanner typed a code into one of the
+// fields; the field gets back what it had and the code is looked up like any scan. on.person(client): optional, the person in
+// "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field. on.typed(): optional, each
+// key in it; what it gives back is undone for a scan. on.notice(message): optional, news that is not an error. options.jobs:
+// with the field for the job number. options.keep: the key under which the bookings on their way or without an answer are
+// kept on this device (see keeping). options.account, options.name: the account the page is for and its name. Every request
+// about a list names the account; the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
     var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
     var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h;
@@ -71,10 +71,11 @@
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
         // gets back what it had (the same test as in sendScansTo). data-own-scans: scan-keys.js leaves them to it.
-        function catchScans(field, putBack) {
+        function catchScans(field, putBack, typed) {
+            var burst = null;    // the keys of a scan that may be coming in; what typed() gave back for them is undone (#8)
+            if (typed) field.addEventListener('input', function () { var undo = !busy() && typed(); if (undo && burst) burst.before.undo.push(undo); });
             if (!on.scan) return;
             field.setAttribute('data-own-scans', '');
-            var burst = null;
             field.addEventListener('keydown', function (e) {
                 var fast = !!burst && e.timeStamp - burst.at < 50;
                 if (e.key === 'Enter' && fast && burst.code.length > 2) {
@@ -83,12 +84,13 @@
                     var code = burst.code, before = burst.before;
                     burst = null;
                     if (!busy()) putBack(before);
+                    before.undo.reverse().forEach(function (undo) { undo(); });
                     field.blur();
                     on.scan(code);
                     return;
                 }
                 if (!e.key || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
-                if (!fast) burst = { code: '', before: { value: field.value, target: target, id: whoId.value } };
+                if (!fast) burst = { code: '', before: { value: field.value, target: target, id: whoId.value, undo: [] } };
                 burst.code += e.key;
                 burst.at = e.timeStamp;
             });
@@ -99,7 +101,7 @@
             whoId.value = before.id;
             found.classList.add('d-none');
             setTarget(before.target, true);
-        });
+        }, function () { var undo = on.typed && on.typed(); setTarget(who.value.trim() ? { person: who.value.trim(), clientId: null } : null, true); return undo; });
         if (job) catchScans(job, function (before) { job.value = before.value; changed(); });
 
         // A shelf label typed or scanned into the field is a shelf, not the name of a client to create
@@ -121,7 +123,6 @@
             },
             failed: on.failed
         });
-        who.addEventListener('input', function () { if (!busy()) setTarget(who.value.trim() ? { person: who.value.trim(), clientId: null } : null, true); });
         // Typed over or emptied: no client is picked any more
         who.addEventListener('change', function () { if (!busy() && !whoId.value && on.person) on.person(null); });
         // A choice is taken on mousedown, before the field loses the cursor. Afterwards the matches must not cover the button.

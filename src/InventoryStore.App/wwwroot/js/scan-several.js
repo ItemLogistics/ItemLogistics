@@ -16,7 +16,7 @@
 window.scanSeveral = function (box, look, page) {
     var SHOW = 150;         // ms before the scans being looked up are shown, so that the list does not jump at each scan
     var HOLD = 800;         // ms a code of the camera that is not found waits for a label to count before it is named
-    var BACK = 500;         // ms after it is named in which a label that counts takes it back (a box turned slowly)
+    var BACK = 500;         // ms more for a maker's code (a box turned slowly): its line and sound come only then
     var KNOWN = 200;        // codes of the camera whose answer is remembered
     var on = false, switches = 0, turn = Promise.resolve();
     var problems = null;    // the scans the list did not take, while the message lists them:
@@ -25,7 +25,9 @@ window.scanSeveral = function (box, look, page) {
     var waiting = 0, waitTimer = null;
     var holding = 0, holds = Promise.resolve();    // codes of the camera not found, waiting to be named (HOLD)
     var lately = new Map(); // the codes the camera counted, the last count last: code -> { at, known: Promise of true if it is known }
-    var named = [];         // the codes of the camera last named as not found: { code, at }
+    var ignored = [];       // customer numbers answered too late, named: { id, text }; the line goes when that client is picked
+    var choosing = null;    // the line of the code whose matches are shown to choose from: { names, message }
+    var lastKey = -Infinity, slowEnter = false;    // a code typed by hand ends with an Enter 50 ms or more after its last key
     var used = Date.now();  // when the list was last scanned into or got its client (a booking reopened: the page opened);
                             // the client goes after 10 minutes without
     var stale = null;       // the "Where to" whose client went so: it stays on the screen, but nothing is booked on it
@@ -51,7 +53,11 @@ window.scanSeveral = function (box, look, page) {
             used = Date.now();
             var now = page.picked.get();
             if (!client || (now && now.id) !== client.id) page.picked.set(client, true);
+            if (client) forgive(client);
         },
+        // Typed into "Where to": a customer number still being looked up is late, as after a change by hand. Not if the
+        // keys were a scan (undone). A client it showed until now is let go of.
+        typed: function () { var was = list.target(); return page.picked.byHand(!!was && !!was.clientId); },
         // Listed with the codes the list did not take; the sound comes with the answer (take)
         kit: function (kit) { note(null, t('{0} is a kit.', kit.name), 'warning', kit.id); },
         // Not while scans are being looked up: the list would be booked without them. Not on a client released (released()):
@@ -110,6 +116,7 @@ window.scanSeveral = function (box, look, page) {
         if (!picked) { list.setClient(null, true); return; }
         list.setClient(picked);
         used = Date.now();
+        forgive(picked);
     }
 
     // A button that opens the kit on its card, one at a time
@@ -172,41 +179,71 @@ window.scanSeveral = function (box, look, page) {
         lately.set(code, { at: Date.now(), known: known });
         if (lately.size > KNOWN) lately.delete(lately.keys().next().value);
     }
-    // A code of the camera that is not found, often the maker's EAN beside the label, coming into the picture just before
-    // it or still in it after the label went (a box turned): not named at once. Dropped if a code of its picture is known,
-    // or one counted within HOLD before or after it is known; named after HOLD otherwise, with the other sound. A label
-    // that counts within BACK after that takes it back (camera()).
-    function hold(code, beside) {
-        var at = switches, since = lately.has(code) ? lately.get(code).at : Date.now();
+    // A maker's code: by the format the camera read it in (BarcodeDetector's names); not known, 8, 12, 13 or 14 digits with
+    // their check digit (EAN, UPC, GTIN; 8 also as UPC-E). The labels of this app are Code 128 or QR, never one.
+    function maker(code, format) {
+        if (format) return ['ean_13', 'ean_8', 'upc_a', 'upc_e'].indexOf(format) >= 0;
+        if (!/^(\d{8}|\d{12,14})$/.test(code)) return false;
+        var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5];
+        function valid(digits) {
+            var sum = 0;
+            for (var i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += digits[i] * weight;
+            return (10 - sum % 10) % 10 === digits[digits.length - 1];
+        }
+        return valid(d) || d.length === 8 && valid([d[0]].concat(f < 3 ? [m[0], m[1], f, 0, 0, 0, 0, m[2], m[3], m[4]]
+            : f === 3 ? [m[0], m[1], m[2], 0, 0, 0, 0, 0, m[3], m[4]] : f === 4 ? [m[0], m[1], m[2], m[3], 0, 0, 0, 0, 0, m[4]]
+            : [m[0], m[1], m[2], m[3], m[4], 0, 0, 0, 0, f], [d[7]]));
+    }
+    // A code of the camera that is not found: not named at once. Beside a known label it is the other code on that box:
+    // known are a code in its picture or one counted within HOLD before it or until it is named (it came into the picture
+    // just before the label). A maker's code is also beside one read in the pictures of the last moment (near: a box
+    // turned), and it waits HOLD and BACK. Alone, it is named with the other sound: the label of another box. Beside a
+    // known label, a maker's code gets a quiet line, so that a box with only its maker's code is not lost without a word;
+    // any other code is dropped (a serial number sticker).
+    function hold(code, frame, near, format) {
+        var at = switches, since = lately.has(code) ? lately.get(code).at : Date.now(), makers = maker(code, format);
         holding++;
-        var held = new Promise(function (resolve) { setTimeout(resolve, HOLD); }).then(function () {
+        var held = new Promise(function (resolve) { setTimeout(resolve, makers ? HOLD + BACK : HOLD); }).then(function () {
             var others = [];
-            lately.forEach(function (seen, other) { if (other !== code && (seen.at >= since - HOLD || beside.indexOf(other) >= 0)) others.push(seen.known); });
+            lately.forEach(function (seen, other) {
+                if (other !== code && (frame.indexOf(other) >= 0 || seen.at >= since - HOLD || makers && near.indexOf(other) >= 0)) others.push(seen.known);
+            });
             return Promise.all(others);
         }).then(function (answers) {
             holding--;
-            if (answers.indexOf(true) >= 0 || at !== switches) return;
-            problem(code, t('No item found.'), 'danger');
-            named = named.filter(function (n) { return Date.now() - n.at < 10 * BACK; }).concat([{ code: code, at: Date.now() }]);
+            if (at !== switches) return;
+            var lines = listing() ? problems.lines : [], named = function (l) { return l.names.join() === code; };
+            if (answers.indexOf(true) < 0) { drop(function (l) { return named(l) && quiet(l); }); problem(code, t('No item found.'), 'danger'); }
+            else if (makers && !lines.some(function (l) { return named(l) && l.message === t('No item found.'); })) note(code, quietText(), listing() ? problems.type : 'info');
         });
         holds = Promise.all([holds, held]);
     }
-    // A known label the camera counted at `at`: the codes named as not found just before are taken back
-    function takeBack(at) {
-        var back = named.filter(function (n) { return n.at >= at - BACK; }).map(function (n) { return n.code; });
-        named = named.filter(function (n) { return back.indexOf(n.code) < 0; });
-        if (!back.length || !listing()) return;
-        show(problems.lines.map(function (l) {
-            return l.kitId || l.message !== t('No item found.') ? l
-                : { names: l.names.filter(function (n) { return back.indexOf(n) < 0; }), message: l.message, kitId: null };
-        }).filter(function (l) { return l.names.length || l.kitId || l.message !== t('No item found.'); }), problems.type);
+    // The quiet line of a maker's code beside a known label (hold). It goes when the code goes into the list after all,
+    // or the list is emptied.
+    function quietText() { return t('Unknown maker\'s code, not counted.'); }
+    function quiet(l) { return l.message === quietText(); }
+    // Lines that go: the scans meant by them were taken after all
+    function drop(gone) {
+        if (listing()) show(problems.lines.filter(function (l) { return !gone(l); }), problems.type);
+    }
+    // A client picked: the customer numbers of that client named as answered too late go
+    function forgive(picked) {
+        var texts = ignored.filter(function (i) { return i.id === picked.id; }).map(function (i) { return i.text; });
+        ignored = ignored.filter(function (i) { return i.id !== picked.id; });
+        if (texts.length) drop(function (l) { return !l.names.length && texts.indexOf(l.message) >= 0; });
     }
 
     // A customer number answered after the client was let go of by hand (×, "Where to" emptied) is not picked again,
     // but named; one picked by hand meanwhile stays (#51). since: picked.hand() when it was scanned. True if it picks.
+    // In the list, a client is picked by hand only when "Where to" shows one: emptied or typed in, the cursor still in it,
+    // the late answer is named too, as removed only if a client was let go of meanwhile.
     function pick(found, query, since) {
         if (!page.picked.late(since)) { page.picked.set(found); return true; }
-        if (!page.picked.get()) problem(null, t('{0}: ignored, the client was removed.', query || found.displayName), 'warning');
+        var target = on ? list.target() : null, name = query || found.displayName;
+        if (page.picked.get() && (!on || target && target.clientId)) return false;
+        var text = page.picked.removed(since) ? t('{0}: ignored, the client was removed.', name) : t('{0}: ignored, “Where to” was changed meanwhile.', name);
+        ignored.push({ id: found.id, text: text });
+        problem(null, text, 'warning');
         return false;
     }
 
@@ -217,9 +254,17 @@ window.scanSeveral = function (box, look, page) {
     }
 
     // A customer number picks the client, a shelf label is where it goes, several matches are asked about.
-    // from: { camera, beside } for a code of the camera, with the other codes of its picture.
+    // from: { camera, frame, near, format } for a code of the camera, with the other codes of its picture and of the last
+    // moment, and the format it was read in;
+    // { chosen } for a choice among the matches of a code, whose line then goes.
     function take(find, query, from) {
         from = from || {};
+        if (from.chosen && choosing) {
+            var was = choosing;
+            choosing = null;
+            drop(function (l) { return l.names.join() === was.names && l.message === was.message; });
+        }
+        var several = slowEnter && query && page.field.value.trim() === query ? t('Several matches. Choose one.') : t('Several matches. Scan it again.');
         find.catch(function () {});    // answered in its turn, after the scans before it: not an unhandled error meanwhile
         if (list.locked()) { problem(query, list.lockedScan(), 'warning'); return; }
         var since = page.picked.hand();
@@ -246,9 +291,10 @@ window.scanSeveral = function (box, look, page) {
             if (found && found.displayName) { if (!pick(found, query, since)) return; }
             else if (found && found.contents) taken = list.setPlace(found);
             else if (found && found.id) taken = list.add(found);
-            else if (found && found.length) { page.pick(found); sound('bad'); return; }
-            else if (from.camera) { hold(query, from.beside || []); return; }
+            else if (found && found.length) { page.pick(found); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
+            else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }
             else throw t('No item found.');
+            if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });
             sound(taken ? 'ok' : 'bad');
             page.clear();
         }).catch(function (msg) { problem(query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
@@ -257,19 +303,20 @@ window.scanSeveral = function (box, look, page) {
 
     function code(text) { take(findItems(text), text); }
 
-    // A label the camera counted, with the codes still in the picture (BarcodeScanner)
-    function camera(text, picture) {
-        var find = findItems(text), at = Date.now();
+    // A label the camera counted, with the codes in its picture, those read in the pictures of the last moment and its
+    // format (BarcodeScanner)
+    function camera(text, picture, near, format) {
+        var find = findItems(text), others = function (codes) { return (codes || []).filter(function (c) { return c && c !== text; }); };
         counted(text, find);
-        lately.get(text).known.then(function (known) { if (known) takeBack(at); });
-        take(find, text, { camera: true, beside: (picture || []).filter(function (c) { return c && c !== text; }) });
+        take(find, text, { camera: true, frame: others(picture), near: others(near || picture), format: format });
     }
 
     function toggle() {
         on = !on;
         switches++;
         problems = null;
-        named = [];
+        ignored = [];
+        choosing = null;
         left = null;
         page.field.value = '';    // what was searched in the other mode is not in this one
         page.switched(on);
@@ -300,9 +347,16 @@ window.scanSeveral = function (box, look, page) {
         if (append) field.setSelectionRange(field.value.length, field.value.length); else field.select();
     }
     function free() { if (handed) { handed = false; page.field.removeAttribute('inputmode'); } }
+    // "Empty the list": the quiet lines go with it
+    box.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-act=clear]') && !list.locked()) drop(quiet); });
     page.field.setAttribute('data-own-scans', '');
     page.field.addEventListener('pointerdown', free);
     page.field.addEventListener('blur', free);
+    // An Enter in the search field, slow after the key before: typed by hand, so several matches are to be chosen from
+    window.addEventListener('keydown', function (e) {
+        slowEnter = e.key === 'Enter' && e.target === page.field && e.timeStamp - lastKey >= 50;
+        lastKey = e.timeStamp;
+    }, true);
 
     // Enter in the empty search field books the list when it is ready, without the mouse. Not while a scan is still being
     // looked up: the Enter is ignored, the list would be booked without it.

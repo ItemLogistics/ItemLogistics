@@ -275,6 +275,7 @@ html, body {
 /* The scans the list did not take: a long list scrolls in its box (the newest line shown), the rows stay in sight */
 .scan-listing #scanner-action-alert { max-height: 10rem; overflow-y: auto; }
 @media (max-height: 720px) { .scan-listing #scanner-action-alert { max-height: 6rem; } }
+@media (max-height: 720px) and (pointer: fine) { .scan-listing #scanner-action-alert { max-height: 4rem; } }
 
 /* ── Stat cards ──────────────────────────────── */
 

@@ -2,7 +2,7 @@
 // run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { press, several, later } from './scan-page.mjs';
+import { element, load, press, several, later } from './scan-page.mjs';
 
 test('nothing scanned for 10 minutes: "Where to" keeps the client, but the list is not booked until it is picked again', async () => {
     const muster = { id: 5, displayName: 'Muster GmbH' };
@@ -143,6 +143,116 @@ test('a customer number answered after the client was let go of by hand is not p
     assert.equal(t.picked.get(), beispiel);
 });
 
+test('"Where to" typed in while a customer number is looked up, before the field is left: the answer is ignored and named (#8 round 5)', async () => {
+    const muster = { id: 5, displayName: 'Muster GmbH' }, beispiel = { id: 6, displayName: 'Beispiel AG' };
+    const t = several({ answers: { 'A-100': Promise.resolve(muster), 'B-200': later(beispiel, 20), DRILL: Promise.resolve({ id: 1, name: 'Drill' }) } });
+    t.scans.code('A-100');
+    await t.settled();
+    t.scans.code('B-200');
+    t.type('');    // emptied, the cursor stays in the field: Muster GmbH is still picked
+    await t.scans.settled();
+    assert.deepEqual([t.picked.get(), t.target(), t.alertBox.textContent], [muster, null, 'B-200: ignored, the client was removed.']);
+    t.scans.code('B-200');
+    t.type('Ev');    // a name begun
+    await t.scans.settled();
+    assert.deepEqual([t.target(), t.alertBox.textContent], [{ person: 'Ev', clientId: null },
+        'B-200: ignored, the client was removed.B-200: ignored, “Where to” was changed meanwhile.']);
+    // Picked after all, by a scan or by hand: the lines about that client go, the others stay
+    t.scans.code('DRILL');
+    t.scans.code('B-200');
+    await t.scans.settled();
+    assert.deepEqual([t.picked.get(), t.scans.listing(), t.alertBox.classList.contains('d-none')], [beispiel, false, true]);
+    t.scans.code('A-100');
+    t.type('Eva');
+    t.scans.code('NOPE');
+    await t.scans.settled();
+    t.events().person(muster);    // chosen in "Where to", while it is still the client picked
+    assert.equal(t.alertBox.textContent, 'NOPE: No item found.');
+});
+
+test('"Where to" typed in where no client was, or keys of a scanner: no client "removed" (#8 round 6)', async () => {
+    const muster = { id: 5, displayName: 'Muster GmbH' }, beispiel = { id: 6, displayName: 'Beispiel AG' };
+    const answers = { 'A-100': Promise.resolve(muster), 'B-200': later(beispiel, 20) }, t = several({ answers });
+    t.scans.code('B-200');
+    t.type('E');
+    t.type('');    // typed and erased, the cursor still in the field: no client was ever there
+    await t.scans.settled();
+    assert.deepEqual([t.picked.get(), t.alertBox.textContent], [null, 'B-200: ignored, “Where to” was changed meanwhile.']);
+    // A scanner types into "Where to" while B-200 is on its way: scan-list.js undoes its keys, B-200 picks its client
+    t.scans.code('A-100');
+    await t.settled();
+    answers['B-200'] = later(beispiel, 20);
+    t.scans.code('B-200');
+    const undo = [t.type('Muster GmbHH'), t.type('Muster GmbHHD')];
+    undo.reverse().forEach(u => u());
+    t.scans.code('HDD');
+    await t.scans.settled();
+    assert.deepEqual([t.picked.get(), t.target()], [beispiel, { person: 'Beispiel AG', clientId: 6 }]);
+    // Emptied by hand: removed
+    t.scans.code('A-100');
+    answers['B-200'] = later(beispiel, 20);
+    t.scans.code('B-200');
+    t.type('');
+    await t.scans.settled();
+    assert.equal(t.alertBox.textContent.endsWith('B-200: ignored, the client was removed.'), true, t.alertBox.textContent);
+});
+
+test('clientPick: keys in "Where to" count as a change by hand, undone for a scan; "removed" only when a client was let go of', () => {
+    const { clientPick } = load(['client-pick.js'], { setTimeout: () => 0, clearTimeout() {}, escHtml: text => text });
+    const box = element();
+    box.querySelector = () => element('button');
+    const picked = clientPick(box, {}, { changed() {}, failed() {} });
+    picked.set({ id: 5, displayName: 'Muster GmbH' });
+    const since = picked.hand();
+    const undo = [picked.byHand(true), picked.byHand(false)];    // "Where to" showed the client until the first key
+    assert.deepEqual([picked.late(since), picked.removed(since)], [true, true]);
+    undo.reverse().forEach(u => u());    // the keys were a scan
+    assert.deepEqual([picked.late(since), picked.removed(since)], [false, false]);
+    picked.byHand(false);
+    assert.deepEqual([picked.late(since), picked.removed(since)], [true, false]);
+    picked.set(null, true);    // ×
+    assert.equal(picked.removed(since), true);
+});
+
+test('several matches: a code typed by hand is to be chosen from, a scanned one to be scanned again; choosing drops the line', async () => {
+    const many = [{ id: 1, name: 'SSD 1' }, { id: 2, name: 'SSD 2' }];
+    const t = several({ answers: { SSD: Promise.resolve(many), HDD: Promise.resolve(many) } });
+    t.field.focus();
+    ['S', 'S', 'D'].forEach((key, i) => press(key, 1000 + i * 150));
+    press('Enter', 1600);    // the page searches the field
+    t.scans.take(Promise.resolve(many), t.field.value);
+    await t.settled();
+    assert.equal(t.alertBox.textContent, 'SSD: Several matches. Choose one.');
+    t.field.focus();
+    [...'HDD'].forEach((key, i) => press(key, 3000 + i * 8));
+    press('Enter', 3024);    // a scanner
+    t.scans.take(Promise.resolve(many), t.field.value);
+    await t.settled();
+    assert.equal(t.alertBox.textContent, 'SSD: Several matches. Choose one.HDD: Several matches. Scan it again.');
+    t.scans.take(Promise.resolve(many[0]), 'SSD 1', { chosen: true });
+    await t.settled();
+    assert.equal(t.alertBox.textContent, 'SSD: Several matches. Choose one.');
+});
+
+test('the camera: the quiet line of a maker\'s code goes when that code goes into the list after all, or the list is emptied', async () => {
+    const QUIET = ': Unknown maker\'s code, not counted.';
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), ['4006381333931']: Promise.resolve([]), '5901234123457': Promise.resolve([]) };
+    const { scans, played, alertBox, box, clock } = several({ answers });
+    scans.camera('4006381333931', ['4006381333931', 'PSU-800'], undefined, 'ean_13');
+    scans.camera('PSU-800', ['4006381333931', 'PSU-800']);
+    clock.now += 100;
+    scans.camera('5901234123457', ['5901234123457'], ['5901234123457', 'PSU-800'], 'ean_13');
+    await scans.settled();
+    assert.equal(alertBox.textContent, '4006381333931' + QUIET + '5901234123457' + QUIET);
+    answers['4006381333931'] = Promise.resolve({ id: 3, name: 'Box' });    // registered meanwhile, scanned again
+    scans.code('4006381333931');
+    await scans.settled();
+    assert.deepEqual([played, alertBox.textContent], [['ok', 'ok'], '5901234123457' + QUIET]);
+    const clear = { closest: selector => selector === '[data-act=clear]' ? {} : null };    // "Empty the list"
+    box.listeners.click.forEach(listener => listener({ target: clear }));
+    assert.equal(alertBox.classList.contains('d-none'), true);
+});
+
 test('the scans the list did not take are still listed in the message (the scan window keeps them when it closes)', async () => {
     const t = several({ answers: { DRILL: Promise.resolve({ id: 1, name: 'Drill' }) } });
     t.scans.code('NOPE');
@@ -159,7 +269,8 @@ test('"Where to" emptied while a customer number is looked up, its client releas
     await t.settled();
     t.release();    // "Where to" still shows Muster GmbH, nobody is picked
     t.scans.code('B-200');
-    t.events().person(null);    // "Where to" emptied by hand
+    t.type('');    // "Where to" emptied by hand, then left
+    t.events().person(null);
     await t.scans.settled();
     assert.deepEqual([t.picked.get(), t.alertBox.textContent], [null, 'B-200: ignored, the client was removed.']);
 });

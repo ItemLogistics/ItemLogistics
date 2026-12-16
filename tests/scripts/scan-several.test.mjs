@@ -261,9 +261,14 @@ test('one sound for a scan the list took, another for one it did not take, which
     assert.deepEqual(taken, ['Drill', '@Workbench', 'choose 1 of 2']);
     assert.deepEqual(clients, ['Muster GmbH']);
     assert.deepEqual(alerts.at(-1), ['NOPE: No item found.', 'danger']);
-    assert.equal(alertBox.textContent, 'NOPE: No item found.Kit is a kit.Open kitNADA: No item found.',
-        'the unknown codes and the kit, with its button beside it, are listed together');
+    assert.equal(alertBox.textContent, 'NOPE: No item found.Kit is a kit.Open kitCABLE: Several matches. Scan it again.NADA: No item found.',
+        'the unknown codes, the kit with its button beside it, and the code with several matches are listed together');
     assert.equal(alertBox.children[0].children[1].textContent, 'Open kit');
+    // One of the matches chosen: its line goes, it is in the list now
+    scans.take(Promise.resolve({ id: 2, name: 'Cable 2' }), 'Cable 2', { chosen: true });
+    await settled();
+    assert.deepEqual([taken.at(-1), played.at(-1)], ['Cable 2', 'ok']);
+    assert.equal(alertBox.textContent, 'NOPE: No item found.Kit is a kit.Open kitNADA: No item found.');
 });
 
 test('while a booking is on its way, a scan is refused by its code with the other sound', async () => {
@@ -302,7 +307,7 @@ test('the camera: a label not counted yet beside the maker\'s code is asked abou
     scans.camera(EAN, [EAN, 'PSU-800']);
     await settled();
     assert.deepEqual([played, alertBox.textContent], [[], ''], 'not named at once');
-    await pause(850);
+    await scans.settled();
     assert.deepEqual([played, alertBox.textContent], [['bad'], EAN + ': No item found.'], 'no label counted within the moment');
     // The next box: both count. The answer for the label wins over the moment that passed without it.
     for (let box = 0; box < 2; box++) {
@@ -314,80 +319,137 @@ test('the camera: a label not counted yet beside the maker\'s code is asked abou
     // Once known, the label is known beside the EAN also when only the EAN counts again
     clock.now += 3000;
     scans.camera(EAN, [EAN, 'PSU-800']);
-    await pause(850);
+    await scans.settled();
     assert.deepEqual([taken, played], [['PSU', 'PSU'], ['bad', 'ok', 'ok']]);
 });
 
-test('the camera: the maker\'s code beside a known label is not named; an unknown code alone is, after a moment', async () => {
+const QUIET = ': Unknown maker\'s code, not counted.';
+
+test('the camera: the maker\'s code beside a known label gets a quiet line, no sound; an unknown code alone is named, after a moment', async () => {
     const answers = { 'PSU-800': later({ id: 1, name: 'PSU' }, 5), [EAN]: Promise.resolve([]), 'XX-1': Promise.resolve([]) };
-    const { scans, played, taken, alertBox, settled, clock } = several({ answers });
+    const { scans, played, taken, alertBox, alerts, settled, clock } = several({ answers });
     scans.camera(EAN, [EAN, 'PSU-800']);    // counted in the same picture, the EAN first
     scans.camera('PSU-800', [EAN, 'PSU-800']);
     await settled();
     await scans.settled();    // the EAN's moment is over
-    assert.deepEqual([taken, played, alertBox.textContent], [['PSU'], ['ok'], '']);
+    assert.deepEqual([taken, played, alertBox.textContent, alerts.at(-1)[1]], [['PSU'], ['ok'], EAN + QUIET, 'info']);
     clock.now += 3000;
     scans.camera('XX-1', ['XX-1']);
     await settled();
     assert.deepEqual([played, scans.waiting()], [['ok'], 1], 'held, and waited for when the window closes');
     await scans.settled();
-    assert.deepEqual([played, alertBox.textContent, scans.waiting()], [['ok', 'bad'], 'XX-1: No item found.', 0]);
+    assert.deepEqual([played, alertBox.textContent, scans.waiting(), alerts.at(-1)[1]], [['ok', 'bad'], EAN + QUIET + 'XX-1: No item found.', 0, 'danger']);
 });
 
-test('the camera: the maker\'s code coming into the picture before the label is dropped when the label counts within the moment', async () => {
+test('the camera: the maker\'s code coming into the picture before the label gets the quiet line when the label counts within the moment', async () => {
     const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]), DRILL: Promise.resolve({ id: 2, name: 'Drill' }) };
     const { scans, played, taken, alertBox, clock } = several({ answers });
-    for (const lead of [150, 400]) {
+    for (const lead of [150, 400, 1100]) {    // 1.1 s: the label counts after the moment, before the EAN is named
         scans.camera(EAN, [EAN]);    // alone first
         await pause(lead);
         clock.now += lead;
         scans.camera('PSU-800', [EAN, 'PSU-800']);
-        await pause(900);
+        await scans.settled();
         clock.now += 3000;
     }
-    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU'], ['ok', 'ok'], '']);
-    // Alone for longer than the moment: named. A code from the barcode scanner meanwhile does not drop it.
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'PSU'], ['ok', 'ok', 'ok'], EAN + QUIET], 'one line for the code');
+    // Alone for longer than the moment: named, instead of its quiet line. A code from the barcode scanner meanwhile does
+    // not drop it.
     scans.camera(EAN, [EAN]);
     scans.code('DRILL');
-    await pause(900);
-    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'Drill'], ['ok', 'ok', 'ok', 'bad'], EAN + ': No item found.']);
+    await scans.settled();
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'PSU', 'Drill'], ['ok', 'ok', 'ok', 'ok', 'bad'], EAN + ': No item found.']);
 });
 
-test('the camera: the maker\'s code seen alone just after its label counted (a box turned past the camera) is not named', async () => {
+test('the camera: the maker\'s code seen alone just after its label counted (a box turned past the camera) gets the quiet line', async () => {
     const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]) };
     const { scans, played, taken, alertBox, clock } = several({ answers });
     scans.camera('PSU-800', ['PSU-800']);
     clock.now += 600;    // counted within the moment before it
     scans.camera(EAN, [EAN]);
-    await pause(850);
+    await scans.settled();
     clock.now += 3000;
     scans.camera('PSU-800', ['PSU-800']);
-    clock.now += 2000;    // the label held long, it was in the picture just before (BarcodeScanner: near)
+    clock.now += 2000;    // the label held long, it left the picture just before (BarcodeScanner: near)
+    scans.camera(EAN, [EAN], [EAN, 'PSU-800']);
+    await scans.settled();
+    clock.now += 3000;
+    scans.camera('PSU-800', ['PSU-800']);
+    clock.now += 2000;    // the same in one picture
     scans.camera(EAN, [EAN, 'PSU-800']);
-    await pause(850);
-    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU'], ['ok', 'ok'], '']);
+    await scans.settled();
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'PSU'], ['ok', 'ok', 'ok'], EAN + QUIET]);
 });
 
-test('the camera: the maker\'s code named just before its label counts (a slow turn) is taken back; one named long before stays', async () => {
+test('the camera: another code beside a known label is dropped without a word; alone, also right after one, it is named (#8 round 6)', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), 'NIC-2': Promise.resolve({ id: 2, name: 'NIC' }),
+        'XX-7': Promise.resolve([]), 'SN-1': Promise.resolve([]), '4006381333932': Promise.resolve([]), 'QR-1': Promise.resolve([]) };
+    const { scans, played, taken, alertBox, clock } = several({ answers });
+    scans.camera('PSU-800', ['PSU-800']);
+    clock.now += 1500;    // held 1.5 s, then the next box at once: the label is still near, but this is no maker's code
+    scans.camera('XX-7', ['XX-7'], ['XX-7', 'PSU-800']);
+    await pause(850);
+    clock.now += 1300;    // and a known box after it (a pile)
+    scans.camera('NIC-2', ['NIC-2'], ['NIC-2', 'XX-7']);
+    await scans.settled();
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'NIC'], ['ok', 'bad', 'ok'], 'XX-7: No item found.']);
+    // A serial number sticker on the same box, in the picture 0.25 s before the label or just after it: no line, no sound
+    clock.now += 3000;
+    scans.camera('SN-1', ['SN-1']);
+    clock.now += 250;
+    scans.camera('PSU-800', ['SN-1', 'PSU-800']);
+    clock.now += 3000;
+    scans.camera('NIC-2', ['NIC-2']);
+    clock.now += 300;
+    scans.camera('QR-1', ['QR-1'], ['QR-1', 'NIC-2']);
+    await scans.settled();
+    assert.deepEqual([taken.length, played, alertBox.textContent], [4, ['ok', 'bad', 'ok', 'ok', 'ok'], 'XX-7: No item found.']);
+    // 13 digits, but the check digit is wrong: not a maker's code, named after the short moment, the label only near
+    clock.now += 3000;
+    scans.camera('PSU-800', ['PSU-800']);
+    clock.now += 1500;
+    scans.camera('4006381333932', ['4006381333932'], ['4006381333932', 'PSU-800']);
+    await pause(850);
+    assert.equal(alertBox.textContent, 'XX-7: No item found.4006381333932: No item found.');
+    await scans.settled();
+});
+
+test('the camera: the maker\'s code is named only after a longer moment, with its sound; a label counting until then makes it quiet', async () => {
     const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]), 'XX-1': Promise.resolve([]) };
     const { scans, played, taken, alertBox, clock } = several({ answers });
     scans.camera('XX-1', ['XX-1']);
-    await pause(850);
-    clock.now += 2000;
     scans.camera(EAN, [EAN]);
     await pause(850);
-    assert.equal(alertBox.textContent, 'XX-1: No item found.' + EAN + ': No item found.');
-    clock.now += 200;    // the label counts 0.2 s after the code was named
+    assert.deepEqual([played, alertBox.textContent], [['bad'], 'XX-1: No item found.'], 'the EAN not yet, nor its sound');
+    clock.now += 1000;    // the label counts 1 s after the EAN (a slow turn)
     scans.camera('PSU-800', [EAN, 'PSU-800']);
-    await pause(20);
-    assert.deepEqual([taken, played, alertBox.textContent, scans.listing()], [['PSU'], ['bad', 'bad', 'ok'], 'XX-1: No item found.', true]);
+    await scans.settled();
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU'], ['bad', 'ok'], 'XX-1: No item found.' + EAN + QUIET]);
     clock.now += 3000;
     scans.camera(EAN, [EAN]);
     await pause(850);
-    clock.now += 700;
+    clock.now += 1400;    // the label only after the EAN was named: the line says so now, and its sound came
+    await pause(500);
     scans.camera('PSU-800', [EAN, 'PSU-800']);
-    await pause(20);
-    assert.equal(alertBox.textContent, 'XX-1: No item found.' + EAN + ': No item found.', 'named 0.7 s before: it stays');
+    await scans.settled();
+    assert.deepEqual([played, alertBox.textContent], [['bad', 'ok', 'bad', 'ok'], 'XX-1: No item found.' + EAN + ': No item found.']);
+});
+
+test('the camera: the codes of the makers by the format they were read in; not known, also UPC-E, by their check digit', async () => {
+    const codes = ['96385074', '04252614', '042100005264', '04210000526', '00012345600012', '4006381333931', '4006381333930', '12345678'];
+    const read = { '12345678': 'ean_8', '96385074': 'code_128', '4006381333930': 'ean_13' };    // a store's tag in Code 128
+    const answers = Object.fromEntries(codes.map(c => [c, Promise.resolve([])]));
+    for (const formats of [{}, read]) {
+        const { scans, alertBox, clock } = several({ answers: { ...answers, 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }) } });
+        scans.camera('PSU-800', ['PSU-800']);
+        for (const code of codes) { clock.now += 100; scans.camera(code, [code], [code, 'PSU-800'], formats[code]); }
+        await scans.settled();
+        // Makers' codes: EAN-8, UPC-E (04252614 is 042100005264, its check digit is wrong as EAN-8), UPC-A, GTIN-14, EAN-13.
+        // Not: 11 digits, a wrong check digit, 8 digits valid neither way. The format, when known, decides.
+        const makers = formats === read ? ['04252614', '042100005264', '00012345600012', '4006381333931', '4006381333930', '12345678']
+            : ['96385074', '04252614', '042100005264', '00012345600012', '4006381333931'];
+        assert.equal(alertBox.textContent, makers.map(c => c + QUIET).join(''));
+    }
 });
 
 test('the camera: the codes still in the picture when a label counts are those of the last moment', () => {
@@ -398,6 +460,12 @@ test('the camera: the codes still in the picture when a label counts are those o
     assert.deepEqual(plain(shown.near()), ['PSU-800', EAN], 'the label left the picture 0.1 s ago');
     shown.seen([EAN], 2000);
     assert.deepEqual(plain(shown.near()), [EAN]);
+});
+
+test('the camera: the format of a code as zbar names it, as BarcodeDetector does', () => {
+    const { zbarFormat } = load(['barcode-scanner.js']).BarcodeScanner;
+    assert.deepEqual(['ZBAR_EAN13', 'ZBAR_UPCE', 'ZBAR_ISBN13', 'ZBAR_CODE128', 'ZBAR_QRCODE', 'ZBAR_CODE39'].map(zbarFormat),
+        ['ean_13', 'upc_e', 'ean_13', 'code_128', 'qr_code', 'code39']);
 });
 
 test('the search field: emptied when a code typed into it is in the list, and when the switch is used', async () => {

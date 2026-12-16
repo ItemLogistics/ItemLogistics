@@ -95,15 +95,17 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     };
     const alertBox = element(), box = element();
     box.querySelector = selector => selector === '[data-act=send]' ? send : null;
-    // The client picked for everything, as clientPick has it: when it was last used, and how often it changed by hand.
-    // As on the pages, a change is passed on to the list while the list is on.
-    let client = null, hand = 0, lastUse = 0, scanned = clock.now;
+    // The client picked for everything, as clientPick has it: when it was last used, how often it changed by hand, and
+    // when a client was let go of so. As on the pages, a change is passed on to the list while the list is on.
+    let client = null, hand = 0, gone = -1, lastUse = 0, scanned = clock.now;
     const clients = [], field = element('input', 'text');
     const picked = {
         get: () => client,
-        set: (c, byHand) => { if (byHand) hand++; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
+        set: (c, byHand) => { if (byHand) hand++; if (byHand && client && !c) gone = hand; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
         touch() { scanned = clock.now; if (client) lastUse = clock.now; },
-        used: () => client ? lastUse : 0, scanned: () => scanned, hand: () => hand, late: since => since !== undefined && since !== hand
+        used: () => client ? lastUse : 0, scanned: () => scanned, hand: () => hand, late: since => since !== undefined && since !== hand,
+        removed: since => gone > since,
+        byHand(left) { const mine = ++hand, was = gone; if (left) gone = hand; return () => { if (hand === mine) { hand--; gone = was; } }; }
     };
     const scans = page.scanSeveral(box, { chosen: 'btn' }, {
         alert: (message, type) => { alertBox.textContent = message; alertBox.classList.remove('d-none'); alerts.push([message, type]); },
@@ -112,8 +114,11 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     });
     scans.toggle();
     const settled = () => new Promise(resolve => setTimeout(resolve, 30));
-    return { scans, played, taken, alerts, alertBox, clients, field, settled, clock, sent, send, events: () => on, target: () => target,
+    return { scans, played, taken, alerts, alertBox, box, clients, field, settled, clock, sent, send, events: () => on, target: () => target,
         setLocked: why => { locked = why; }, picked,
+        // Typed into "Where to" (scan-list.js): a name, or emptied, while the field keeps the cursor. Gives back what
+        // scan-list.js calls when the keys were a scanner's.
+        type: text => { const undo = on.typed(); target = text ? { person: text, clientId: null } : null; return undo; },
         // Released by the timer or by closing the window (not by hand), as clientPick does
         release: () => { client = null; if (scans.on()) scans.client(null); } };
 }
