@@ -255,6 +255,20 @@ Tags in the old `vYYYYMMDD.HHMM` format no longer trigger a release.
 The extra `inventorystore-hosted.tar.gz` asset is for hosted deployments that install releases automatically; it is not
 needed for the steps above.
 
+### Server code: TypeScript from now on
+
+The C# server is being replaced step by step by a TypeScript server that runs beside it (plan in issue #65). New server
+features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of C# in `src/`
+and `tests/`:
+
+```bash
+sh .forgejo/scripts/csharp-lines.sh            # counts the tracked .cs and .cshtml lines against .forgejo/csharp-limit
+sh .forgejo/scripts/csharp-lines.sh --update   # after removing C#: lower the limit to today's count
+```
+
+A fix that has to add lines raises the number in `.forgejo/csharp-limit` by hand in the same pull request and says why
+in the commit message.
+
 ---
 
 ## Architecture
