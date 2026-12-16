@@ -13,11 +13,11 @@ await page.screenshot({path:O+'n7-phone.png',fullPage:true});
 const before=item('PC-6A-3').Quantity; await page.tap('#term-list-box [data-act=send]'); await w(1200);
 ok(item('PC-6A-3').Quantity===before-2&&db("select Notes n from StockMovements where InventoryItemId=? order by Id desc limit 1",id('PC-6A-3'))[0].n==='Taken by Anna','consumable used up with a note');
 ok(openRecs('CBL-CONSOLE','Anna').length===1&&(await alert()).includes('3 items checked out to Anna'),'checked out',await alert());
-await scan('KIT-FIBER'); ok((await alert()).includes('Fiber Installation Kit is a kit. Open the kit'),'English kit hint',await alert());
+await scan('KIT-FIBER'); ok((await alert()).includes('Fiber Installation Kit is a kit.')&&await page.locator('#term-alert button',{hasText:'Open kit'}).count()===1,'English kit hint, with its button (#8: one line)',await alert());
 // A and C in English
 await page.route('**/api/scan/move',async r=>{ await new Promise(res=>setTimeout(res,2000)); await r.continue(); });
 await scan('TL-LABEL'); await to('Slow'); await page.tap('#term-list-box [data-act=send]'); await w(300);
-await scan('BAT-2032',300); ok((await alert())==='BAT-2032: A booking is being sent. Scan it again afterwards.'&&await count()===1,'English: a scan during the send is refused by code',await alert());
+await scan('BAT-2032',300); ok((await alert()).endsWith('BAT-2032: A booking is being sent. Scan it again afterwards.')&&(await alert()).startsWith('Fiber Installation Kit is a kit.')&&await count()===1,'English: a scan during the send is refused by code (#8: listed after the kit)',await alert());
 await w(2500); await page.unroute('**/api/scan/move'); ok((await alert()).includes('1 item checked out to Slow')&&await count()===0,'English: then booked',await alert());
 let lost=true; await page.route('**/api/scan/move',async r=>{ if(!lost) return r.continue(); lost=false; await r.fetch(); await r.abort('connectionreset'); });
 await scan('NB-15-WS'); await to('Lost EN'); await page.tap('#term-list-box [data-act=send]'); await w(1200);

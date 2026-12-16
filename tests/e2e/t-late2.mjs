@@ -1,7 +1,7 @@
 // t-late2.mjs <port> [case ...]: picking the client first (#51), in English, second round: failed and unknown scans, a
 // booking whose answer comes while the next item is typed (what was typed stays), a client looked up while the button is
 // pressed (booked for that client), a customer number that is also an SKU, a scan into a quantity field (not added to the
-// quantity), double presses (booked once).
+// quantity), double presses (booked once), a client let go of while a scanned one is on its way (8t, 8w, 8l: not picked).
 // Clients by number: A-100 Muster GmbH, B-200 Beispiel AG, 7 Praxis Dr. Probe, Z-900 Stadtwerke Demo.
 import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2]; const F = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -155,6 +155,46 @@ await t('8h', '/Terminal', async () => {
   await S('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 1500); await S('B-200', 100);
   await page.click('#term-for button'); await page.fill('#term-for input', 'A-100'); await page.press('#term-for input', 'Enter'); await w(400); await w(1600);
   const s = await term(); ok(isFor(s, 'A-100'), '8h: client picked by hand while a scanned one was on its way: the one by hand stays', s.bar);
+});
+// #51, decided: the client let go of (×) while a scanned customer number is on its way: the late answer is dropped and
+// named, on the Terminal and in the scan window, one at a time and in the list. A client picked by hand meanwhile wins.
+const NOTE = 'B-200: ignored, the client was removed.';
+await t('8t', '/Terminal', async () => {
+  await S('A-100'); await S('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 900); await S('B-200', 200);
+  await page.click('#term-for button'); await w(1500);
+  const s = await term(); ok(free(s) && s.alert === NOTE, '8t: Terminal: released while B-200 was on its way: not picked again, named', JSON.stringify(s));
+  ok(s.name === 'SSD 480 GB SATA' && await page.locator('#term-client-input').isVisible(), '8t: the item stays on its card, which asks for a borrower', s.name);
+  const c0 = lastC(); await page.fill('#term-client-input', 'Eva'); await page.click(btn); await w(900); const c = lastC();
+  ok(c.Id !== c0.Id && c.i === itemId('SSD-480-SATA') && c.c === null && c.b === 'Eva', '8t: booked for the name typed, not for B-200', JSON.stringify(c));
+});
+await t('8w', '/Inventory', async () => {
+  await openW(); await W('A-100'); await W('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 900); await W('B-200', 200);
+  await page.click('#scan-for button'); await w(1500);
+  const s = await win(); ok(free(s) && s.alert === NOTE, '8w: scan window: released while B-200 was on its way: not picked again, named', JSON.stringify(s));
+  ok(await page.locator('#checkout-client-input').isVisible(), '8w: the card asks for a borrower');
+  const c0 = lastC(); await page.fill('#checkout-client-input', 'Eva'); await page.click('#btn-checkout'); await w(900); const c = lastC();
+  ok(c.Id !== c0.Id && c.i === itemId('SSD-480-SATA') && c.c === null && c.b === 'Eva', '8w: booked for the name typed, not for B-200', JSON.stringify(c));
+});
+await t('8hw', '/Inventory', async () => {
+  await openW(); await W('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 1500); await W('B-200', 100);
+  await page.click('#scan-for button'); await page.fill('#scan-for input', 'A-100'); await page.press('#scan-for input', 'Enter'); await w(2000);
+  const s = await win(); ok(isFor(s, 'A-100') && !s.alert.includes('B-200'), '8hw: scan window: client picked by hand while a scanned one was on its way: the one by hand stays', JSON.stringify(s));
+});
+for (const [n, url] of [['8lt', '/Terminal'], ['8lw', '/Inventory']]) await t(n, url, async () => {
+  const T8 = url === '/Terminal', box = T8 ? '#term-list-box' : '#scan-list-box', scan = T8 ? S : W, alert = T8 ? '#term-alert' : '#scanner-action-alert';
+  const who = box + ' input[aria-label="Where to"]', send = async () => (await page.locator(box + ' [data-act=send]').innerText()).trim();
+  if (!T8) await openW();
+  await page.click(T8 ? '#term-list-btn' : '#scan-list-btn'); await w(300);
+  await scan('A-100'); await scan('SSD-480-SATA'); await delay('**/api/scan?code=B-200', 900); await scan('B-200', 200);
+  await page.fill(who, ''); await page.locator(who).blur(); await w(1500);
+  let a = await T(alert), v = await V(who);
+  ok(v === '' && a.includes(NOTE) && !(await send()).includes('Beispiel'), `${n}: list: "Where to" emptied while B-200 was on its way: not picked again, named`, `who "${v}" | ${a} | ${await send()}`);
+  const before = a; await scan('B-200', 200);
+  await page.fill(who, 'Z-900'); await page.press(who, 'Enter'); await w(1800);
+  a = await T(alert); v = await V(who);
+  ok(v === 'Stadtwerke Demo' && a === before && (await send()).includes('Stadtwerke Demo'), `${n}: list: a client picked by hand meanwhile stays, the late answer goes without a word`, `who "${v}" | ${a} | ${await send()}`);
+  await scan('B-200', 1800); v = await V(who);
+  ok(v === 'Beispiel AG', `${n}: list: scanned again, it is picked`, v);
 });
 await t('11b', '/Terminal', async () => {
   await S('A-100'); await S('SSD-480-SATA'); await page.click('#term-co-qty'); await page.keyboard.press('Control+A'); await page.keyboard.type('12', { delay: 150 });
