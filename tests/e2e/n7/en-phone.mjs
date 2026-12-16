@@ -1,5 +1,5 @@
 // n7/en-phone.mjs: English, 390 px, touch: the button and rows, the lock, a lost answer, a refused row on a long list,
-// two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px.
+// two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px, a long message on a low screen (#8).
 import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools } from './common.mjs';
 export async function run(){
 const {browser,page,errs}=await session(0,{locale:'en-US',viewport:{width:390,height:844},hasTouch:true,isMobile:true}); const {w,scan,button,alert,row,count,book,to,note,inView}=tools(page);
@@ -13,11 +13,11 @@ await page.screenshot({path:O+'n7-phone.png',fullPage:true});
 const before=item('PC-6A-3').Quantity; await page.tap('#term-list-box [data-act=send]'); await w(1200);
 ok(item('PC-6A-3').Quantity===before-2&&db("select Notes n from StockMovements where InventoryItemId=? order by Id desc limit 1",id('PC-6A-3'))[0].n==='Taken by Anna','consumable used up with a note');
 ok(openRecs('CBL-CONSOLE','Anna').length===1&&(await alert()).includes('3 items checked out to Anna'),'checked out',await alert());
-await scan('KIT-FIBER'); ok((await alert()).includes('Fiber Installation Kit is a kit. Open the kit'),'English kit hint',await alert());
+await scan('KIT-FIBER'); ok((await alert()).includes('Fiber Installation Kit is a kit.')&&await page.locator('#term-alert button',{hasText:'Open kit'}).count()===1,'English kit hint, with its button (#8: one line)',await alert());
 // A and C in English
 await page.route('**/api/scan/move',async r=>{ await new Promise(res=>setTimeout(res,2000)); await r.continue(); });
 await scan('TL-LABEL'); await to('Slow'); await page.tap('#term-list-box [data-act=send]'); await w(300);
-await scan('BAT-2032',300); ok((await alert())==='BAT-2032: A booking is being sent. Scan it again afterwards.'&&await count()===1,'English: a scan during the send is refused by code',await alert());
+await scan('BAT-2032',300); ok((await alert()).endsWith('BAT-2032: A booking is being sent. Scan it again afterwards.')&&(await alert()).startsWith('Fiber Installation Kit is a kit.')&&await count()===1,'English: a scan during the send is refused by code (#8: listed after the kit)',await alert());
 await w(2500); await page.unroute('**/api/scan/move'); ok((await alert()).includes('1 item checked out to Slow')&&await count()===0,'English: then booked',await alert());
 let lost=true; await page.route('**/api/scan/move',async r=>{ if(!lost) return r.continue(); lost=false; await r.fetch(); await r.abort('connectionreset'); });
 await scan('NB-15-WS'); await to('Lost EN'); await page.tap('#term-list-box [data-act=send]'); await w(1200);
@@ -69,5 +69,10 @@ if(tp){ const pick=await tp.locator('#term-for button').boundingBox(); ok(pick&&
   const lang=await tp.evaluate(()=>[...document.querySelectorAll('#term-app a.small, #term-app .small a')].filter(a=>a.offsetParent).map(a=>Math.round(a.getBoundingClientRect().height)));
   await tp.goto('/'); await tp.waitForTimeout(800); const links=await tp.evaluate(()=>[...document.querySelectorAll('.btn-link:not(.client-pick-link)')].filter(b=>b.offsetParent).map(b=>getComputedStyle(b).minHeight+'/'+Math.round(b.getBoundingClientRect().height)));
   ok(links.length>0&&links.every(l=>l.startsWith('0px/'))&&lang.every(h=>h<44),'6: other text links keep their size (no minimum height; a name on two lines is taller)',links.join()+' | lang '+lang.join()); await tp.close(); }
+// #8: many scans not taken on a low phone screen: the message scrolls in its box, the newest line shown, the rows stay below
+await page.setViewportSize({width:360,height:640}); await w(300);
+for(let i=1;i<=6;i++) await scan('XX-NIX-'+i,500); await w(500);
+const box=await page.evaluate(()=>{const a=document.getElementById('term-alert'); return {h:a.getBoundingClientRect().height,end:a.scrollTop+a.clientHeight>=a.scrollHeight-1,text:a.innerText};});
+ok(box.h<=6*16+1&&box.end&&box.text.includes('XX-NIX-1: No item found.')&&box.text.includes('XX-NIX-6: No item found.'),'#8: six unknown codes at 360x640: listed in a box at most 6rem high, scrolled to the newest',JSON.stringify(box).slice(0,160));
 ok(!errs.length,'no script errors (en, phone)',errs.join(' | ')); await browser.close();
 }

@@ -164,6 +164,8 @@ else
 @if (User.Identity?.IsAuthenticated == true)
 {
     var _canWrite = User.IsInRole("Admin") || User.IsInRole("Manager");
+    // "Scan several" in the scan window: for the roles that may book a list (MoveService.Roles)
+    var _canBookList = InventoryStore.Application.Services.MoveService.Roles.Any(User.IsInRole);
     var _moduleMap = await Modules.GetEnabledMapAsync();
     var _jobsOn = _moduleMap["jobs"];
     var _lookupOn = _moduleMap["lookup"];
@@ -804,6 +806,12 @@ else
                             <input type="text" id="modal-manual-sku" class="form-control" placeholder="@T("Type or scan…")" />
                             <button class="btn btn-outline-secondary" onclick="doManualSearch()"><i class="bi bi-search"></i></button>
                         </div>
+                        @if (_canBookList)
+                        {
+                            <button type="button" id="scan-list-btn" class="btn btn-sm btn-outline-primary w-100 mt-2" aria-pressed="false" onclick="toggleScanList()">
+                                <i class="bi bi-list-check"></i> <span id="scan-list-text">@T("Scan several")</span>
+                            </button>
+                        }
                     </div>
 
                     <div id="scanner-idle" class="text-center text-muted py-2 mb-2">
@@ -821,7 +829,7 @@ else
                             <video id="scanner-video" autoplay muted playsinline></video>
                         </div>
                         <div class="d-flex justify-content-between align-items-center mt-1">
-                            <span class="text-muted small">@T("Point the camera at the barcode")</span>
+                            <span class="text-muted small" id="scanner-hint">@T("Point the camera at the barcode")</span>
                             <button id="scanStopBtn" class="btn btn-sm btn-danger" type="button">
                                 <i class="bi bi-stop-circle me-1"></i> @T("Stop")
                             </button>
@@ -985,6 +993,15 @@ else
                             <i class="bi bi-arrow-left me-1"></i> @T("Scan Another Item")
                         </button>
                     </div>
+
+                    @if (_canBookList)
+                    {
+                        <!-- Scan several: filled by scan-list.js -->
+                        <div id="scan-list" class="d-none">
+                            <div id="scan-list-box" data-keep="@InventoryStore.App.Extensions.ClaimsPrincipalExtensions.ScanKeepKey(User)"
+                                 data-account="@InventoryStore.App.Extensions.ClaimsPrincipalExtensions.AccountKey(User)" data-name="@User.Identity?.Name"></div>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
@@ -1038,6 +1055,14 @@ else
     <script>window.costCurrency = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(_costCurrency));</script>
     <script src="~/js/barcode-scanner.js" asp-append-version="true"></script>
     <script src="~/js/location-card.js" asp-append-version="true"></script>
+    @if (_canBookList)
+    {
+        <script src="~/js/scan-list-core.js" asp-append-version="true"></script>
+        <script src="~/js/scan-list.js" asp-append-version="true"></script>
+        <script src="~/js/scan-keys.js" asp-append-version="true"></script>
+        <script src="~/js/scan-feedback.js" asp-append-version="true"></script>
+        <script src="~/js/scan-several.js" asp-append-version="true"></script>
+    }
     <script src="~/js/scanner.js" asp-append-version="true"></script>
 
     @if (_moduleMap.TryGetValue("ai", out var _aiEnabled) && _aiEnabled)

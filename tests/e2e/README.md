@@ -48,7 +48,8 @@ answered after it). Its sign-out part is issue #63 and only printed.
   the port and runs under `suite.sh`.
 - `probes/`: probes, not tests. They print what the app does where the right behaviour is still open, and check
   nothing. Run them by hand: `node probes/<name>.mjs <port>` on a running demo (`demo.sh`). `late-release.mjs` holds
-  the open questions of #51 from `t-late2` (a client let go while a scan is on its way; a quantity typed fast).
+  the open question of #51 from `t-late2` (a quantity typed fast); a client let go of while a scan is on its way is
+  decided and checked in `t-late2` (cases 8t, 8w, 8hw, 8lt, 8lw).
 
 Some tests need more than `suite.sh` gives them; the first lines of each file say how to run it:
 

@@ -86,10 +86,16 @@ window.unbookedAfter = function (find, before) {
 // nobody books on the client of the person before.
 // look: the classes of the parts. changed(client): after every change, null if nobody is picked. failed(message).
 window.clientPick = function (box, look, on) {
-    var IDLE = 10 * 60 * 1000;
-    var client = null, lastUse = 0, timer = null;
+    var IDLE = window.clientPick.IDLE;
+    var client = null, lastUse = 0, timer = null, scanned = Date.now();
+    var hand = 0;    // how often the client was picked or let go of by hand
+    var gone = -1;   // hand when a client was last let go of by hand
 
-    function set(next) {
+    // byHand: picked or let go of by a person, not by a scan, the timer or a closed window. Also when nobody was picked:
+    // "Where to" of a list may still show a client released meanwhile, and emptying it lets go of that one (#51).
+    function set(next, byHand) {
+        if (byHand) hand++;
+        if (byHand && client && !next) gone = hand;
         client = next;
         touch();
         draw();
@@ -119,7 +125,7 @@ window.clientPick = function (box, look, on) {
             (client.number ? ' <span class="small">' + escHtml(client.number) + '</span>' : '') + '</div>' +
             '<button type="button" class="' + look.close + '" title="' + escHtml(t('Release client')) + '" aria-label="' + escHtml(t('Release client')) + '">' +
             '<i class="bi bi-x-lg"></i></button></div>';
-        box.querySelector('button').addEventListener('click', function () { set(null); });
+        box.querySelector('button').addEventListener('click', function () { set(null, true); });
     }
 
     function ask() {
@@ -128,7 +134,7 @@ window.clientPick = function (box, look, on) {
             '<div class="client-list d-none"></div></div>' +
             '<button type="button" class="' + look.close + '" title="' + escHtml(t('Cancel')) + '" aria-label="' + escHtml(t('Cancel')) + '"><i class="bi bi-x-lg"></i></button></div>';
         var input = box.querySelector('input');
-        clientField(input, {}, box.querySelector('.client-list'), { chosen: set, failed: on.failed });
+        clientField(input, {}, box.querySelector('.client-list'), { chosen: function (c) { set(c, true); }, failed: on.failed });
         box.querySelector('button').addEventListener('click', draw);
         input.focus();
     }
@@ -140,7 +146,26 @@ window.clientPick = function (box, look, on) {
         // True if the client shown until now is released by this call. Then nothing may be booked.
         expired: function () { var was = client; expire(); return !!was && !client; },
         // Something was scanned or booked
-        touch: function () { expire(); touch(); },
+        touch: function () { expire(); scanned = Date.now(); touch(); },
+        // When something was last scanned or booked, also with nobody picked (since the page opened)
+        scanned: function () { return scanned; },
+        // When the client picked was last scanned for, picked or booked for (Date.now())
+        used: function () { return client ? lastUse : 0; },
+        // A customer number scanned when hand() was `since` and answered now is too late if the client was picked or let
+        // go of by hand meanwhile: the one by hand wins, a client let go of is not picked again (#51)
+        hand: function () { return hand; },
+        late: function (since) { return since !== undefined && since !== hand; },
+        // Late because a client was let go of meanwhile, not only changed
+        removed: function (since) { return gone > since; },
+        // Changed by hand elsewhere, as when "Where to" of a list is typed in: a customer number on its way is late. left: a
+        // client it showed was let go of so. Gives back how to undo it, for keys that were a scan (scan-list.js).
+        byHand: function (left) {
+            var mine = ++hand, was = gone;
+            if (left) gone = hand;
+            return function () { if (hand === mine) { hand--; gone = was; } };
+        },
         release: function () { if (client) set(null); else draw(); }
     };
 };
+// Without a scan for this long, the client is released (scan-several.js does the same for the client of its list)
+window.clientPick.IDLE = 10 * 60 * 1000;

@@ -15,10 +15,11 @@ start)
   [ "${4:-}" = fresh ] && rm -rf "$D/$port"
   mkdir -p "$D/$port"
   # One build per worktree at a time (suites side by side may share one); the build gets the dead proxy too, no NuGet
-  # audit and no MSBuild node that stays behind, so nothing is downloaded.
+  # audit and no MSBuild node that stays behind, so nothing is downloaded. The compiler server a build may leave running
+  # must not keep the lock (flock -o), or the next build waits for it.
   lock="$D/build-$(printf %s "$(cd "$wt" && pwd)" | md5sum | cut -c1-12).lock"
   (cd "$wt" && HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 MSBUILDDISABLENODEREUSE=1 \
-    flock "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false) || exit 1
+    flock -o "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false) || exit 1
   cd "$wt/src/InventoryStore.App"
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
   INVENTORYSTORE_DATA="$D/$port" INVENTORYSTORE_PROXY_PORT=$pp ASPNETCORE_ENVIRONMENT=Development \
