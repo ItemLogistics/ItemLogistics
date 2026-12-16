@@ -23,7 +23,7 @@ ok(await cameraOff(), 'Terminal: camera off afterwards');
 console.log('     focus:', await p.evaluate(() => document.activeElement.tagName));
 await p.goto('/'); await p.evaluate(() => bootstrap.Modal.getOrCreateInstance(document.getElementById('scannerModal')).show()); await p.waitForTimeout(600);
 await p.evaluate(() => { window.__n = 0; });
-await p.evaluate(() => [...document.querySelectorAll('#scannerModal button')].find(x => x.id.includes('scan') || /scan/i.test(x.textContent)).click());
+await p.click('#scanBtn');    // the camera, not "Scan several" (#8)
 await p.waitForTimeout(2500);
 const n2 = await p.evaluate(() => __n), name = (await p.textContent('#item-name'))?.trim();
 ok(name === 'SFP 1G LX' && n2 === 4, 'scan window: the item after one misread and three equal reads', name + ', ' + n2 + ' pictures');

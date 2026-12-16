@@ -341,6 +341,17 @@ test('the camera: the maker\'s code beside a known label gets a quiet line, no s
     assert.deepEqual([played, alertBox.textContent, scans.waiting(), alerts.at(-1)[1]], [['ok', 'bad'], EAN + QUIET + 'XX-1: No item found.', 0, 'danger']);
 });
 
+test('the camera: a list booked before the maker\'s code\'s moment is over keeps its message; no quiet line comes after it (#68)', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]) };
+    const { scans, played, taken, alertBox, alerts, settled, events } = several({ answers });
+    scans.camera(EAN, [EAN, 'PSU-800']);
+    scans.camera('PSU-800', [EAN, 'PSU-800']);
+    await settled();
+    events().done('1 item checked out to Muster GmbH.', []);    // Book tapped at once, the EAN still held
+    await scans.settled();
+    assert.deepEqual([taken, played, alertBox.textContent, alerts.at(-1)[1], scans.listing()], [['PSU'], ['ok'], '1 item checked out to Muster GmbH.', 'success', false]);
+});
+
 test('the camera: the maker\'s code coming into the picture before the label gets the quiet line when the label counts within the moment', async () => {
     const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]), DRILL: Promise.resolve({ id: 2, name: 'Drill' }) };
     const { scans, played, taken, alertBox, clock } = several({ answers });
