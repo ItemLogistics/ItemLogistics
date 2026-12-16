@@ -1,0 +1,48 @@
+import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync as run } from 'node:child_process';
+const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port), live=H+`.data/${port}/inventory-dev.db`; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
+const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.prepare(s).all(...a); d.close(); return r;};
+const ids=q('select Id,Name,SKU from InventoryItems where SKU is not null order by Id limit 6'); const LONG='AB-CDEF-GHIJK-XYZ', UML='MÜLLER-01', HUGE='Serial/'+'x9Q-'.repeat(15);
+q('update InventoryItems set SKU=? where Id=?',LONG,ids[0].Id); q('update InventoryItems set SKU=? where Id=?',UML,ids[1].Id);
+  q('update InventoryItems set SKU=?, Name=? where Id=?',HUGE,'<img src=x onerror=window.hacked=1> A very long item name that goes on and on for several lines',ids[2].Id);
+  q('update InventoryItems set SKU=null where Id=?',ids[3].Id);
+const {browser,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message));
+const pdf=async(name,opt={})=>{const f=O+name+'.pdf'; await page.pdf({path:f,preferCSSPageSize:true,...opt});
+  const i=run('pdfinfo',['-f','1','-l','999',f]).toString(); const pages=+i.match(/Pages:\s+(\d+)/)[1];
+  const mm=i.match(/size:\s+([\d.]+) x ([\d.]+)/).slice(1).map(x=>Math.round(x/72*254)/10); return {f,pages,mm,text:run('pdftotext',['-layout',f,'-']).toString()};};
+const scan=(f,dpi=300)=>{run('sh',['-c',`rm -f ${f}-*.png; pdftoppm -r ${dpi} -png ${f} ${f}`]); let out=''; const d=f.slice(0,f.lastIndexOf('/')+1);
+  for(const p of fs.readdirSync(d).filter(x=>(d+x).startsWith(f+'-')&&x.endsWith('.png'))) {try{out+=run('zbarimg',['-q',d+p]).toString();
+  }catch{}} return [...new Set(out.trim().split('\n').filter(Boolean))];};
+await page.goto('/Reports?tab=barcodes'); await page.waitForTimeout(500); const total=await page.locator('.barcode-card').count();
+ok((await page.locator('.page-content').innerText()).includes('1 Artikel hat keine SKU'),'hint for items without SKU'); console.log('     ',await page.locator('#label-missing').innerText()); await page.screenshot({path:O+'lb-list.png'});
+let r=await pdf('lb-list',{format:'A4',preferCSSPageSize:false}); let got=scan(r.f); const all=q('select SKU from InventoryItems where SKU is not null').map(x=>x.SKU);
+  console.log('      unread:',all.filter(a=>!got.includes('CODE-128:'+a)).join(' , '),'| at 600:',(()=>{const g=scan(r.f,600);
+  return all.filter(a=>!g.includes('CODE-128:'+a)).join(' , ');})()); console.log('      list',r.pages,'pages',r.mm,got.length,'of',total,'codes read');
+  ok(got.length>=total-3,'list: all fitting codes can be scanned'); ok(!got.some(x=>x.includes(LONG)),'long one is not printed as thin bars');
+  ok(!await page.evaluate(()=>window.hacked),'name is text');
+await page.click('#label-use-qr'); r=await pdf('lb-listqr',{format:'A4',preferCSSPageSize:false}); got=scan(r.f); ok(got.length===total&&got.includes('QR-Code:'+LONG)&&got.includes('QR-Code:'+UML)&&got.includes('QR-Code:'+HUGE),'list as QR: every code',got.length+' of '+total);
+// label printer, 3 ticked, one hidden by the search
+await page.selectOption('#label-paper','printer'); await page.selectOption('#label-code','barcode'); ok(await page.inputValue('#label-width')==='62','default size',await page.inputValue('#label-width')+'x'+await page.inputValue('#label-height'));
+const card=s=>page.locator('.barcode-card').filter({has:page.locator('.print-label-code',{hasText:s})}).first(); await card(LONG).click(); await card(ids[4].SKU).click();
+  await card(ids[5].SKU).locator('.barcode-tick').click(); await page.fill('#f-bc-q',ids[4].SKU); await page.waitForTimeout(400);
+  console.log('     ',await page.locator('#label-ticked-text').innerText()); await page.screenshot({path:O+'lb-printer.png'});
+r=await pdf('lb-printer'); ok(r.pages===3&&Math.abs(r.mm[0]-62)<.4&&Math.abs(r.mm[1]-29)<.4,'3 ticked: 3 pages in the size',r.pages+' '+r.mm); got=scan(r.f,203); ok(got.length===3&&got.includes('CODE-128:'+LONG),'scanned at 203 dpi',got.join(' '));
+await page.selectOption('#label-code','qr'); r=await pdf('lb-printerqr'); got=scan(r.f,203); ok(r.pages===3&&got.length===3&&got.includes('QR-Code:'+LONG),'same as QR',got.join(' '));
+for(const [w,h] of [[15,15],[25,25],[30,20],[100,50],[50,100],[200,200],[12.5,30]]){ await page.fill('#label-width',''+w); await page.fill('#label-height',''+h);
+  await page.waitForTimeout(450); const err=await page.locator('#label-size-error').isVisible(); r=await pdf('lb-s'+w); got=scan(r.f,300);
+  if(got.length<3) got=scan(r.f,200);
+  console.log('      ',w,h,err?'refused: '+await page.locator('#label-size-error').innerText():`${r.pages} pages ${r.mm} ${got.length} read; ${await page.locator('#label-missing').isVisible()?await page.locator('#label-missing-text').innerText():''}`);
+  if(!err) ok(r.pages===3,'3 pages'); }
+// A4 labels
+await page.fill('#f-bc-q',''); await page.click('#label-clear'); await page.selectOption('#label-paper','a4'); await page.fill('#label-width','62');
+  await page.fill('#label-height','29'); await page.waitForTimeout(450); r=await pdf('lb-a4'); got=scan(r.f);
+  ok(r.pages===Math.ceil(total/27)&&Math.abs(r.mm[0]-210)<1,'A4: pages',r.pages+' '+r.mm); ok(got.length===total,'A4: every QR read',got.length+' of '+total);
+const cut=await page.evaluate(()=>[...document.querySelectorAll('.barcode-card .print-label')].filter(l=>{const b=l.getBoundingClientRect();
+  return [...l.querySelectorAll('svg,.print-label-code')].some(x=>{const y=x.getBoundingClientRect();
+  return y.right>b.right+1||y.bottom>b.bottom+1||x.scrollWidth>x.clientWidth+1;});}).map(l=>l.innerText)); ok(!cut.length,'nothing sticks out of a label',cut.join('|'));
+await page.selectOption('#label-code','barcode'); await page.waitForTimeout(100); r=await pdf('lb-a4bar'); got=scan(r.f); console.log('      A4 bars',got.length,'read;',await page.locator('#label-missing-text').innerText()); ok(got.includes('CODE-128:'+LONG),'17 characters as barcode from A4');
+await page.fill('#label-width','195'); await page.waitForTimeout(450); console.log('     ',await page.locator('#label-size-error').innerText());
+  await page.fill('#label-width','62'); await page.waitForTimeout(450); await page.reload(); ok(await page.inputValue('#label-paper')==='a4','choices are remembered');
+  await page.screenshot({path:O+'lb-a4.png'});
+await page.emulateMedia({colorScheme:'dark'}); await page.setViewportSize({width:390,height:800}); await page.reload(); await page.waitForTimeout(400);
+  ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'fits on a phone'); await page.screenshot({path:O+'lb-phone.png'});
+ok(!errs.length,'no script errors',errs.join('|')); await browser.close(); console.log(bad?bad+' FAILED':'all ok');
