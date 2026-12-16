@@ -280,6 +280,51 @@ public class SignInStampTests : IAsyncLifetime
         }
     }
 
+    // A cookie that no longer counts is not deleted in the browser (SignInCookie), so it must never count again. A backup
+    // made while it counted holds its stamp; a restore gives every account a new one, each time it is restored.
+    [Fact]
+    public async Task ACookieEndedByARestore_NeverCountsAgain_AlsoWhenTheDataItWasMadeWithComesBack()
+    {
+        var backup = Path.Combine(Path.GetTempPath(), $"signin-backup-{Guid.NewGuid():N}.db");
+        try
+        {
+            var account = (await Account(_admin))!;
+            var cookie = new SignInClaims("admin", account.SecurityStamp, account.DisplayName, "Admin", SignInRules.AccountKey(account));
+            var now = DateTimeOffset.UtcNow;
+            SignInCheck Check(User? user, bool stay = true, double hoursOld = 0) =>
+                SignInRules.Check(user, cookie, stay, now.AddHours(-hoursOld), now);
+            Assert.Equal(SignInCheck.Keep, Check(account));
+            await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
+            using (var copy = new SqliteConnection($"Data Source={backup};Mode=ReadOnly;Pooling=False"))
+            {
+                copy.Open();
+                using var read = copy.CreateCommand();
+                read.CommandText = $"SELECT SecurityStamp FROM Users WHERE Id = {_admin}";
+                Assert.Equal(account.SecurityStamp, read.ExecuteScalar());
+            }
+
+            foreach (var round in Enumerable.Range(0, 3))
+            {
+                await _db.Use<DatabaseBackup>(b => b.RestoreAsync(backup));
+                var restored = await Auth(a => a.GetActiveUserAsync(_admin));
+                Assert.True(SignInRules.IsSameAccount(restored, "admin"));
+                Assert.Equal(SignInCheck.Reject, Check(restored));
+                Assert.Equal(SignInCheck.Reject, Check(restored, stay: true, hoursOld: 2));
+                Assert.Equal(SignInCheck.Reject, Check(restored, stay: false, hoursOld: 2));
+            }
+
+            // A new sign-in counts
+            var current = await Auth(a => a.GetActiveUserAsync(_admin));
+            var fresh = cookie with { Stamp = current!.SecurityStamp };
+            Assert.Equal(SignInCheck.Keep, SignInRules.Check(current, fresh, true, now, now));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(backup) + "*")) File.Delete(file);
+        }
+    }
+
     // The restore page signs this device in again from the restored account. What the request read before the
     // restore must not be handed out again.
     [Fact]

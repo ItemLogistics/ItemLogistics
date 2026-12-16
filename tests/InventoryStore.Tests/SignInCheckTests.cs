@@ -32,7 +32,8 @@ public class SignInCheckTests : IDisposable
     public void AnUnchangedAccount_KeepsItsSignIn()
     {
         Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam())));
-        Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 5));
+        Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 1));
+        Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 3.9));
         Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam()), stay: true, hoursOld: 0.5));
     }
 
@@ -41,6 +42,37 @@ public class SignInCheckTests : IDisposable
     {
         Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: true, hoursOld: 1));
         Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: true, hoursOld: 24 * 20));
+    }
+
+    // All renewal is decided here: the session cookie as ASP.NET Core's own sliding renewal did, once half of its
+    // 8 hours have passed (that one is off, as it also renewed cookies that no longer count)
+    [Fact]
+    public void ASessionSignIn_IsRenewedOnceHalfOfItsLifetimeHasPassed()
+    {
+        Assert.Equal(TimeSpan.FromHours(4), SignInRules.SessionLifetime / 2);
+        Assert.Equal(SignInCheck.Keep, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 3.99));
+        Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 4));
+        Assert.Equal(SignInCheck.Renew, Check(Sam(), CookieOf(Sam()), stay: false, hoursOld: 7.9));
+        Assert.False(SignInRules.ShouldRenew(false, null, Now));
+        Assert.False(SignInRules.ShouldRenew(true, null, Now));
+    }
+
+    // The same ages as the browser test rv-regression-age: kept, renewed, and past the lifetime the cookie handler
+    // gives it (8 hours; 30 days with "Stay signed in"), after which it is no longer read at all
+    [Theory]
+    [InlineData(false, 1, SignInCheck.Keep)]
+    [InlineData(false, 5, SignInCheck.Renew)]
+    [InlineData(false, 7.9, SignInCheck.Renew)]
+    [InlineData(true, 0.5, SignInCheck.Keep)]
+    [InlineData(true, 2, SignInCheck.Renew)]
+    [InlineData(true, 480, SignInCheck.Renew)]
+    public void TheLifetimes_AreKeptOrRenewedAsBefore(bool stay, double hoursOld, SignInCheck expected)
+    {
+        Assert.Equal(expected, Check(Sam(), CookieOf(Sam()), stay, hoursOld));
+        var lifetime = stay ? SignInRules.StayLifetime : SignInRules.SessionLifetime;
+        Assert.True(TimeSpan.FromHours(hoursOld) < lifetime);
+        Assert.True(TimeSpan.FromHours(stay ? 744 : 9) > lifetime);
+        Assert.Equal(stay ? TimeSpan.FromDays(30) : TimeSpan.FromHours(8), lifetime);
     }
 
     [Fact]
@@ -82,6 +114,26 @@ public class SignInCheckTests : IDisposable
     {
         Assert.Equal(SignInCheck.Reject, Check(Sam("S2"), CookieOf(Sam("S1"))));
         Assert.Equal(SignInCheck.Reject, Check(Sam("S2"), CookieOf(Sam("S1")), stay: true, hoursOld: 2));
+    }
+
+    // A cookie that no longer counts stays in the browser (a newer one may be there already, see SignInCookie). Its age
+    // and kind never make it count again, and it is never renewed, also past the session cookie's half-life.
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 4)]
+    [InlineData(false, 5)]
+    [InlineData(false, 7.9)]
+    [InlineData(true, 0.5)]
+    [InlineData(true, 1)]
+    [InlineData(true, 24 * 29)]
+    public void ACookieThatNoLongerCounts_IsNeitherKeptNorRenewed(bool stay, double hoursOld)
+    {
+        var suspended = Sam();
+        suspended.IsActive = false;
+        Assert.Equal(SignInCheck.Reject, Check(null, CookieOf(Sam()), stay, hoursOld));
+        Assert.Equal(SignInCheck.Reject, Check(suspended, CookieOf(Sam()), stay, hoursOld));
+        Assert.Equal(SignInCheck.Reject, Check(Sam("S2"), CookieOf(Sam("S1")), stay, hoursOld));
+        Assert.Equal(SignInCheck.Reject, Check(Sam(), CookieOf(Sam()) with { Username = "boss" }, stay, hoursOld));
     }
 
     [Fact]
