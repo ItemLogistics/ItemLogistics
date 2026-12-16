@@ -22,7 +22,9 @@ public static class SignInRules
     public static readonly TimeSpan StayLifetime = TimeSpan.FromDays(30);
 
     // A lasting sign-in is renewed when it is older than this, so it lasts 30 days from the last use
-    // without a new cookie on every request.
+    // without a new cookie on every request. A session cookie is renewed once half of its 8 hours have passed, as
+    // ASP.NET Core's own sliding renewal did. All renewal is decided here (Check), never for a cookie that no longer
+    // counts; the built-in one is off, as it ran before the check and also renewed such a cookie (Program.cs).
     public static readonly TimeSpan RenewAfter = TimeSpan.FromHours(1);
 
     /// <summary>
@@ -43,7 +45,7 @@ public static class SignInRules
         user is { IsActive: true } && string.Equals(user.SecurityStamp ?? "", stamp ?? "", StringComparison.Ordinal);
 
     public static bool ShouldRenew(bool stay, DateTimeOffset? issued, DateTimeOffset now) =>
-        stay && issued is { } at && now - at >= RenewAfter;
+        issued is { } at && now - at >= (stay ? RenewAfter : SessionLifetime / 2);
 
     /// <summary>
     /// Whether the account found under the cookie's id is still the one that signed in. After a restore of an older
@@ -75,10 +77,11 @@ public enum SignInCheck
 {
     // The sign-in counts as it is
     Keep,
-    // It counts, and a new cookie extends a lasting sign-in
+    // It counts, and a new cookie extends it (see RenewAfter)
     Renew,
     // It counts, but carries an old name or role: a new cookie with the current ones
     Replace,
-    // It no longer counts: signed out
+    // It no longer counts: the request is not signed in. The cookie is neither deleted, as the browser may hold a newer
+    // one by then (see SignInCookie.ValidateAsync), nor renewed. It never counts again, as the stamp it carries is gone.
     Reject
 }

@@ -2,9 +2,8 @@
 // account, the old cookie is sent to the sign-in on every request and the API answers 401; it never counts again (also
 // not after a reactivation), and a new sign-in in the same browser replaces it. Signing out by hand deletes the cookie,
 // and the admin is untouched by all of it.
-// Known issue #61, still open on master: a request that the check rejects answers with a header that deletes the cookie
-// of the whole browser, even one that a restore has just given it. The checks "#61 (known issue): ... not deleted" fail
-// until #61 is fixed.
+// #61: a request that the check rejects must not delete the cookie of the whole browser, which may be one that a
+// restore has just given it ("#61: ... not deleted").
 import { open, ok, summary, launch, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], base = `http://localhost:${port}`;
 const dbFile = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -41,7 +40,7 @@ for (const [what, stay, change, undo] of [
   const p1 = await probe(a.ctx), p2 = await probe(a.ctx), api = await a.ctx.request.get('/api/metadata', { maxRedirects: 0 });
   ok(p1.toLogin && p2.toLogin, `${what}: the old cookie is sent to the sign-in on every request`, `${p1.status} ${p2.status}`);
   ok(api.status() === 401, `${what}: the API answers 401`, String(api.status()));
-  ok(!p1.deletes && !p2.deletes && (await jar(a.ctx))?.value === old, `#61 (known issue): ${what}: its answers do not delete the cookie`,
+  ok(!p1.deletes && !p2.deletes && (await jar(a.ctx))?.value === old, `#61: ${what}: its answers do not delete the cookie`,
     `deleted by the 1st answer: ${p1.deletes}, by the 2nd: ${p2.deletes}`);
   await a.page.goto('/Inventory'); ok(new URL(a.page.url()).pathname === '/Auth/Login', `${what}: a page leads to the sign-in`, a.page.url());
   if (undo) { await undo(); ok((await probe(a.ctx)).toLogin, `${what}: undone, the old cookie still does not count`); }
@@ -74,7 +73,7 @@ for (const [what, stay, change, undo] of [
   ok(await post('DeleteUser', { userId: pat }) < 400, 'pat deleted');
   const p1 = await probe(s.ctx), p2 = await probe(s.ctx);
   ok(p1.toLogin && p2.toLogin, 'deleted account: sent to the sign-in on every request', `${p1.status} ${p2.status}`);
-  ok(!p1.deletes && !p2.deletes, '#61 (known issue): deleted account: its answers do not delete the cookie', `deleted by the 1st answer: ${p1.deletes}, by the 2nd: ${p2.deletes}`);
+  ok(!p1.deletes && !p2.deletes, '#61: deleted account: its answers do not delete the cookie', `deleted by the 1st answer: ${p1.deletes}, by the 2nd: ${p2.deletes}`);
 }
 // The admin is untouched by all of it.
 ok(!(await probe(admin.context())).toLogin, 'the admin is still signed in');

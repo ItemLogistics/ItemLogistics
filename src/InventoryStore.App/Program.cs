@@ -570,7 +570,10 @@ internal class Program
                 options.AccessDeniedPath = "/Auth/Login";
                 // "Stay signed in" gives the cookie its own lifetime of 30 days, see SignInCookie
                 options.ExpireTimeSpan = SignInRules.SessionLifetime;
-                options.SlidingExpiration = true;
+                // Renewal is decided in SignInCookie.ValidateAsync (SignInRules.ShouldRenew). The built-in one runs
+                // before that check and would also renew a cookie that no longer counts.
+                options.SlidingExpiration = false;
+                options.CookieManager = new SignInCookie.Manager();
                 options.Cookie.SameSite = SameSiteMode.Lax;
                 options.Cookie.SecurePolicy = CookieSecurePolicy.None;
                 options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
