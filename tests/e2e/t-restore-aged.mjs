@@ -1,13 +1,13 @@
 // t-restore-aged.mjs <port> [session|stay]: #61 in a fixed order. The admin restores a backup, and its answer gives this
 // device a new cookie. Then the answer to a request of another tab of the same browser arrives, sent with the cookie from
 // before the restore. That cookie is aged first (ticketforge), up to past half its lifetime, where the built-in sliding
-// renewal sets in. The admin must still be signed in afterwards. Known issue #61, still open on master: that answer
-// deletes the new cookie, so these checks fail until #61 is fixed. Both kinds of cookie if none is named.
-import { execFileSync } from 'child_process'; import { homedir } from 'os'; import fs from 'node:fs';
-import { open, ok, summary, ticketforge, signIn } from './lib.mjs';
+// renewal sets in. The admin must still be signed in afterwards: that answer must not delete the new cookie (#61, fixed by
+// #64). Both kinds of cookie if none is named.
+import { execFileSync } from 'child_process'; import fs from 'node:fs';
+import { open, ok, summary, ticketforge, signIn, dotnet } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, base = `http://localhost:${port}`;
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
-const forge = (...a) => execFileSync(homedir() + '/.dotnet/dotnet', [ticketforge(), dir + 'keys', ...a]).toString().trim();
+const forge = (...a) => execFileSync(dotnet, [ticketforge(), dir + 'keys', ...a]).toString().trim();
 const authOf = r => { const s = r.headers.getSetCookie().find(s => s.startsWith('.AspNetCore.Cookies=')); return s === undefined ? undefined : /=([^;]*)/.exec(s)[1]; };
 const said = c => c === undefined ? 'no cookie' : c === '' ? 'deletes the cookie' : 'sets a cookie';
 { const s = await open(port); await s.browser.close(); } // the test admin exists
