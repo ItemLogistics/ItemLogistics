@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "ssh is blocked in the test harness" >&2
+exit 255

@@ -1,0 +1,20 @@
+import { open, out } from './lib.mjs'; const port=+process.argv[2], H=new URL('.',import.meta.url).pathname, O=out(port); let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
+const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message));
+const rows=()=>page.evaluate(()=>[...document.querySelectorAll('.job-card')].flatMap(c=>{const j=c.querySelector('.card-header .fw-semibold').textContent.trim(); return [...c.querySelectorAll('tbody tr')].map(r=>j+' '+r.innerText.replace(/\s+/g,' '));}));
+const csv=async()=>{const href=await page.locator('a:has-text("CSV")').first().getAttribute('href'); const r=await context.request.get(href); return [href,(await r.text()).trim().split('\n').length-1,r.status()];};
+await page.goto('/Reports?tab=jobs'); const all=await rows(); let c=await csv(); console.log('     ',all.length,'rows, csv',c[1]); ok(c[1]===all.length,'no filter: all'); console.log('     ',all.slice(0,4).join(' || ')); await page.screenshot({path:O+'jb-all.png'});
+for(const show of ['Reusable','Out','Returned','Lost','WrittenOff','Used']){ await page.selectOption('#jobs-show',show);
+  await Promise.all([page.waitForURL(u=>u.search.includes('show='+show)),page.locator('form button:has-text("Anwenden")').click()]); const r=await rows(); c=await csv();
+  ok(r.length===c[1],show,r.length+' rows = csv '+c[1]); }
+await page.goto('/Reports?tab=jobs'); await page.fill('#jobs-client','muster'); await page.press('#jobs-client','Enter'); await page.waitForURL(/client=muster/);
+  let r=await rows(); c=await csv(); ok(r.length>0&&r.length<all.length&&c[1]===r.length,'client',r.length+' '+c[0]);
+  await page.screenshot({path:O+'jb-client.png'});
+await page.emulateMedia({media:'print'}); console.log('      print:',(await page.locator('.page-content').innerText()).split('\n').slice(0,4).join(' | ')); await page.emulateMedia({media:null});
+await page.goto('/Reports?tab=jobs&client=%22%3E%3Cimg%20src%3Dx%20onerror%3Dwindow.hacked%3D1%3E&item=%26a%3Db%20%C3%BC&show=99');
+  ok(!await page.evaluate(()=>window.hacked)&&(await page.locator('.page-content').innerText()).includes('Nichts passt'),'odd values'); c=await csv();
+  ok(c[2]===200&&c[1]===0,'their export',c[0]); await page.click('a:has-text("Zurücksetzen")'); await page.waitForURL(/tab=jobs$/);
+  ok((await rows()).length===all.length,'clear');
+await page.setViewportSize({width:390,height:800}); ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'phone');
+  await page.screenshot({path:O+'jb-phone.png'}); for(const t of ['stock','activity','lost']){await page.goto('/Reports?tab='+t);
+  await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));} ok(!errs.length,'no script errors',errs.join('|')); await browser.close();
+  console.log(bad?bad+' FAILED':'all ok');

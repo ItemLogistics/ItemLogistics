@@ -1,0 +1,13 @@
+import { open } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
+const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
+const db=sql=>{const d=new DatabaseSync(live,{timeout:20000}); try{return d.prepare(sql).all();}finally{d.close();}};
+const big=dir+'big.bin'; fs.writeFileSync(big,Buffer.alloc(60e6,1));
+const send=async(ctx,handler)=>{const page=await ctx.newPage(); await page.goto('/Settings?tab=account');
+  const token=await page.inputValue('[name=__RequestVerificationToken]');
+  try{const r=await ctx.request.post('/Settings?handler='+handler,{multipart:{__RequestVerificationToken:token,backupFile:{name:'b.db',mimeType:'application/octet-stream',buffer:fs.readFileSync(big)}},maxRedirects:0});
+  return r.status()+' '+(r.headers().location||'').slice(0,60);}catch(e){return 'ERR '+e.message.split('\n')[0];}};
+const a=await open(port,{locale:'de-DE'}); let r=await send(a.context,'RestoreBackup');
+  ok(r.startsWith('302')&&r.includes('database'),'admin: 60 MB taken, then refused as no backup',r); r=await send(a.context,'SaveGeneral');
+  ok(!r.startsWith('302'),'admin, other handler: refused',r); await a.browser.close();
+db("update Users set Role=2 where Username='testadmin'"); const v=await open(port,{locale:'de-DE'}); r=await send(v.context,'RestoreBackup'); ok(!r.startsWith('302')||r.includes('Login'),'viewer',r); await v.browser.close(); db("update Users set Role=0 where Username='testadmin'");
+console.log(bad?bad+' FAILED':'all ok');

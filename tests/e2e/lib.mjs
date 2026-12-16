@@ -1,0 +1,112 @@
+// import { open, ok, summary } from './lib.mjs'; const { browser, context, page, base } = await open(port, { browser: 'chromium'|'firefox' });
+// open() signs in as a local test admin and creates it first if the database is empty. launch() starts a browser without
+// signing in. Both give the browser a dead proxy, so that it cannot reach the internet (see noNet).
+import { createRequire } from 'module';
+import { homedir } from 'os';
+import { execFileSync } from 'child_process';
+import { existsSync, statSync, mkdirSync } from 'fs';
+const require = createRequire(import.meta.url);
+const pw = require('playwright-core');
+const C = homedir() + '/.cache/ms-playwright/';
+export const exe = { chromium: C + 'chromium-1228/chrome-linux64/chrome', firefox: C + 'firefox-1532/firefox/firefox' };
+export const PASS = 'Local-Test-Only-42!';
+const user = 'testadmin';
+
+// noNet: every browser the tests start sends all its traffic to a proxy that is not there (nothing listens on port 9),
+// so its own background traffic (Chromium's check-ins, time and update requests) goes nowhere. Only loopback and the
+// made-up names the tests map to 127.0.0.1 with --host-resolver-rules (*.test, *.example) go direct. Naming localhost
+// here also keeps Playwright from sending loopback through the proxy. Firefox would go direct when the proxy refuses
+// (its add-on update check, after about 30 s), so that fallback is switched off.
+export const noNet = { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1,[::1],.test,.example' };
+const noDirect = { 'network.proxy.failover_direct': false };
+export const launch = (name = 'chromium', options = {}) => pw[name].launch({
+  headless: true, executablePath: exe[name], proxy: noNet, ...options,
+  ...(name === 'firefox' ? { firefoxUserPrefs: { ...noDirect, ...options.firefoxUserPrefs } } : {}),
+});
+export const launchPersistent = (dir, options = {}) =>
+  pw.chromium.launchPersistentContext(dir, { headless: true, executablePath: exe.chromium, proxy: noNet, ...options });
+
+// out(port): the folder for the screenshots and files of a test run on that port, .data/out-<port>/ (suite.sh writes the
+// test's output there too), so that the same test can run on two ports at once.
+export function out(port) {
+  const d = new URL(`./.data/out-${+port}/`, import.meta.url).pathname; mkdirSync(d, { recursive: true }); return d;
+}
+
+export async function open(port, { browser: name = 'chromium', ...ctx } = {}) {
+  const base = `http://localhost:${port}`;
+  const browser = await launch(name);
+  const context = await browser.newContext({ baseURL: base, ...ctx });
+  const page = await context.newPage();
+  await page.goto('/Auth/Login');
+  if (page.url().includes('/Auth/Setup')) {
+    const fields = { FirstName: 'Test', LastName: 'Admin', Username: user, Email: 'admin@example.test', Password: PASS, ConfirmPassword: PASS };
+    for (const [f, v] of Object.entries(fields)) await page.fill(`[name="Input.${f}"]`, v);
+    await Promise.all([page.waitForNavigation(), page.locator('[name="Input.ConfirmPassword"]').press('Enter')]);
+  }
+  if (page.url().includes('/Auth/')) {
+    await page.goto('/Auth/Login');
+    if (page.url().includes('/Auth/Login')) {
+      await page.locator('input[type=text],input:not([type])').first().fill(user);
+      await page.locator('input[type=password]').first().fill(PASS);
+      await Promise.all([page.waitForNavigation(), page.locator('input[type=password]').first().press('Enter')]);
+    }
+  }
+  return { browser, context, page, base };
+}
+
+// ok(condition, what, detail): prints "  ok" or "FAIL" and the detail on one line. Any FAIL makes the exit code 1.
+export let failures = 0;
+export function ok(c, what, detail = '') {
+  const x = detail === '' ? '' : String(typeof detail === 'string' ? detail : JSON.stringify(detail)).replace(/\s+/g, ' ').slice(0, 300);
+  console.log(c ? '  ok ' : 'FAIL ', what, x);
+  if (!c) { failures++; process.exitCode = 1; }
+  return !!c;
+}
+export const summary = () => console.log(failures ? failures + ' FAILED' : 'all ok');
+
+// addUsers(page, [[username, role], ...]): creates the users through Settings, with the test admin's password, and
+// returns the message of each ("success=..." or "error=..."). Role is the name: Admin, Manager, Viewer or Staff.
+// The page must be signed in as an admin.
+export async function addUsers(page, users) {
+  const out = [];
+  for (const [name, role] of users) {
+    await page.goto('/Settings?tab=users');
+    const r = await page.evaluate(async ([name, role, pass]) => {
+      const body = new URLSearchParams({ 'add.Username': name, 'add.Password': pass, 'add.Role': role, 'add.FirstName': name,
+        __RequestVerificationToken: document.querySelector('input[name=__RequestVerificationToken]').value });
+      const r = await fetch('/Settings?handler=AddUser', { method: 'POST', body });
+      return decodeURIComponent(new URL(r.url).search);
+    }, [name, role, PASS]);
+    out.push(r);
+  }
+  return out;
+}
+
+// signIn(port, stay): signs the test admin in through the sign-in form with fetch, no browser. Returns the sign-in
+// cookie's value and the antiforgery cookie ("name=value") that goes with the form tokens of later pages.
+export async function signIn(port, stay = false) {
+  const base = `http://localhost:${port}`;
+  const r = await fetch(base + '/Auth/Login'), html = await r.text();
+  const token = /name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(html)[1];
+  const af = r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
+  const body = new URLSearchParams({ username: user, password: PASS, __RequestVerificationToken: token });
+  if (stay) body.set('stay', 'true');
+  const s = await fetch(base + '/Auth/Login', { method: 'POST', body, headers: { cookie: af }, redirect: 'manual' });
+  const cookie = /\.AspNetCore\.Cookies=([^;]+)/.exec(s.headers.getSetCookie().join('\n'))?.[1];
+  if (!cookie) throw new Error(`sign-in failed: ${s.status}`);
+  return { cookie, af };
+}
+
+// ticketforge(): path of the small tool in ticketforge/ that reads and ages sign-in cookies; built on first use and after a change.
+// Suites side by side share it: the build runs under a lock and checks again inside it, so only one of them builds.
+export function ticketforge() {
+  const h = new URL('.', import.meta.url).pathname, dll = h + '.data/ticketforge/ticketforge.dll';
+  const src = h + 'ticketforge/Program.cs';
+  if (!existsSync(dll) || statSync(src).mtimeMs > statSync(dll).mtimeMs) {
+    mkdirSync(h + '.data', { recursive: true });
+    execFileSync('flock', [h + '.data/ticketforge.lock', 'sh', '-c', '[ "$1" -nt "$2" ] || "$3" build "$4" -c Release -o "$5" --nologo -v q -nodeReuse:false',
+      '-', dll, src, homedir() + '/.dotnet/dotnet', h + 'ticketforge', h + '.data/ticketforge'], { stdio: 'ignore',
+      env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', HTTP_PROXY: noNet.server, HTTPS_PROXY: noNet.server } });
+  }
+  return dll;
+}
