@@ -320,6 +320,7 @@ internal class Program
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en");
         // .NET names all time zones in the language of the first lookup. Without this, the first visitor decides it for everybody.
         _ = Utilities.TimeZones.Options;
+        if (Tools.RouteDump.TryRun(args, CreateHostBuilder, ConfigureApp, DisabledHttps)) return; // --dump-routes <file>
 
 #if LINUX
         // Linux runs headless as a systemd service, no tray companion.
