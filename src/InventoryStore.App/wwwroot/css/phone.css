@@ -187,9 +187,11 @@ body #term-app {
 }
 
 /* ── "Scan several" in the scan window: large enough for a finger, as on the Terminal ─────────────────
-   The rows, "Where to" and the button that books the list are used one after the other while items are scanned. */
+   The rows, "Where to", the button that books the list and the one that starts the camera are used one after the other
+   while items are scanned. */
 @media (pointer: coarse) {
     #scan-list-btn,
+    #scanBtn,
     #scan-list-box .btn:not(.btn-link) {
         min-height: 56px;
         min-width: 56px;
@@ -200,6 +202,7 @@ body #term-app {
     }
     #scan-list-box .btn.text-start { justify-content: flex-start; flex-wrap: wrap; }
     #scan-list-btn::before,
+    #scanBtn::before,
     #scan-list-box .btn:not(.btn-link)::before { display: none; }
     #scan-list-box .form-control { min-height: 56px; }
 }

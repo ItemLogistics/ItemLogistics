@@ -14,13 +14,11 @@
 // the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
     var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
-    var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId;
-
-    var h = core.h;
+    var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h;
     function icon(name) { return h('i', { class: 'bi ' + name }); }
 
     window.scanList = function (box, look, on, options) {
-        var rows = [], target = null, requestId = newId(), sending = false, checking = false;
+        var rows = [], drawn = [], target = null, requestId = newId(), sending = false, checking = false;    // drawn: the rows as drawn
         var base = null;        // the client picked for everything: where the list goes when no shelf is set
         var pending = null;     // a booking without an answer: { at, n, target, body }. The list stays as it is until it is sent again or discarded.
         var keepKey = options && options.keep || null, kept = null;    // the booking kept on this device
@@ -155,8 +153,8 @@
             changed();
         });
         box.addEventListener('change', function (e) {
-            if (!e.target.matches('[data-qty]') || busy()) return;
-            rows[+e.target.closest('[data-i]').dataset.i].quantity = Math.max(1, parseInt(e.target.value, 10) || 1);
+            if (!e.target.matches('[data-qty]') || busy() || e.target.hasAttribute('data-settled')) return;
+            drawn[+e.target.closest('[data-i]').dataset.i].quantity = core.quantity(e.target.value);
             changed();
         });
 
@@ -288,7 +286,9 @@
             countBadge.textContent = rows.length;
             empty.classList.toggle('d-none', rows.length > 0 || !!emptied);
             undoBox.classList.toggle('d-none', !emptied);
-            // The last scan on top, where it is seen
+            // The last scan on top, where it is seen. A quantity still being typed is kept.
+            core.settle(rowsBox, drawn, !!busy());
+            drawn = rows.slice();
             rowsBox.replaceChildren.apply(rowsBox, rows.map(rowNode).reverse());
             rowsBox.classList.toggle('opacity-75', !!busy());
             label.textContent = pending ? t('Send again') : buttonText(rows, target);
@@ -436,6 +436,7 @@
             add: function (item) {
                 if (busy()) { on.failed(busy()); return false; }
                 if (item.itemType === 2) { on.kit(item); return false; }
+                core.settle(rowsBox, drawn, false);    // before it counts one more
                 emptied = null;
                 var row = rows.find(function (r) { return r.item.id === item.id; });
                 if (row) {
@@ -493,7 +494,5 @@
         return list;
     };
 
-    window.scanList.meaning = meaning;
-    window.scanList.buttonText = buttonText;
-    window.scanList.MAX = MAX;
+    Object.assign(window.scanList, { meaning: meaning, buttonText: buttonText, MAX: MAX });
 }());

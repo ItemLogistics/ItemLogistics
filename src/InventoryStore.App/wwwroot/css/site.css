@@ -265,8 +265,13 @@ html, body {
     background: #000;
 }
 
-/* Scanning several, the camera stays on: the newest rows of the list stay in sight below it */
-.scan-listing .scanner-viewport video { max-height: min(320px, 30vh); }
+/* Scanning several, the camera stays on: the newest rows of the list stay in sight below it, also with a message above
+   them on a low phone screen. There the picture is lower and shows the whole frame, so that what is read is seen; a low
+   desktop window keeps it. A message takes the place of the hint. */
+.scan-listing .scanner-viewport video { max-height: min(320px, 22vh); }
+@media (max-height: 720px) and (pointer: coarse) { .scan-listing .scanner-viewport video { max-height: 15vh; object-fit: contain; } }
+.scan-listing #scanner-active:has(~ #scanner-action-alert:not(.d-none)) #scanner-hint { display: none; }
+.scan-listing #scanStopBtn { margin-left: auto; }
 
 /* ── Stat cards ──────────────────────────────── */
 

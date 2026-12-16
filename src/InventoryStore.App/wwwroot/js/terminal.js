@@ -83,7 +83,7 @@
     function lookUp(find, query) {
         if (scans.on()) { scans.take(find, query); return; }
         picked.touch();
-        var no = ++lookupNo, at = scans.switches();
+        var no = ++lookupNo, at = scans.switches(), since = picked.hand();
         var before = unbooked;
         unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
@@ -91,7 +91,7 @@
         currentItem = null;    // an action that is still being sent must not bring the old card back
         find.then(function (found) {
             // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
-            if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
             if (no !== lookupNo && at !== scans.switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
             if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
@@ -175,7 +175,7 @@
             if ($('term-kit-alert')) $('term-kit-alert').classList.add('d-none');    // its button books on the client of before
             if (client) { $('term-client-input').value = ''; $('term-client-id').value = ''; $('term-client-dd').classList.add('d-none'); }
             showPicked();
-            if (scans && scans.on()) scans.list.setClient(client);
+            if (scans && scans.on()) scans.client(client);
         },
         failed: function (message) { showAlert(message); }
     });
@@ -188,9 +188,10 @@
         if ($('term-kit-text')) $('term-kit-text').textContent = client ? t('Check out to {0}', client.displayName) : t('Check Out Kit');
     }
 
-    // A customer number was scanned. If an item was scanned just before, it is for this client.
-    function takeClient(client, no, before) {
-        if (no > pickNo) { picked.set(client); pickNo = no; }
+    // A customer number was scanned. If an item was scanned just before, it is for this client. Let go of by hand (×) meanwhile: named (#51).
+    function takeClient(client, no, before, since, code) {
+        if (no > pickNo && picked.late(since)) showAlert(t('{0}: ignored, the client was removed.', code || client.displayName), 'warning');
+        else if (no > pickNo) { picked.set(client); pickNo = no; }
         if (no !== lookupNo) return;
         hideAllCards();
         currentItem = null;
@@ -644,8 +645,7 @@
             alert: showAlert, hide: hideAlert, alertBox: $('term-alert'), picked: picked, field: searchInput,
             active: function () { return !document.querySelector('.modal.show'); },
             begin: function () { lookupNo++; },
-            pick: showPicker,
-            clear: hideAllCards,
+            pick: showPicker, clear: hideAllCards,
             openKit: function (kitId) { lookUp(itemStatus(kitId)); },
             switched: function (on) {
                 lookupNo++;
@@ -671,11 +671,12 @@
         // camera session if one is already running.
         if (scanCtl) return;
         $('term-scan-wrap').classList.remove('d-none');
+        $('term-app').classList.add('term-camera');
         scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
             // In the list the camera stays on: one label after the other, each counted once while it is in the picture
             continuous: scans.on,
-            onResult: function (text) {
-                if (scans.on()) { scans.code(text); return; }
+            onResult: function (text, picture) {
+                if (scans.on()) { scans.camera(text, picture); return; }
                 termStopScan();
                 searchInput.value = text;
                 termSearch();
@@ -696,6 +697,7 @@
         // The green scan button lives next to the search box and is always available,
         // so we only need to close the live-camera card here.
         $('term-scan-wrap').classList.add('d-none');
+        $('term-app').classList.remove('term-camera');
     };
 
     // ── Theme toggle ──────────────────────────────────────────────────

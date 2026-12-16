@@ -239,3 +239,26 @@ test('the request sends a move as one piece, and the Terminal says what waits wh
     assert.equal(said.warning, true);
     assert.equal(said.text, 'An open booking older than 30 days was removed from this device: Screws. Check whether it was saved.');
 });
+
+test('a quantity typed into a row and not confirmed counts before the rows are drawn again, without a scan typed into it', () => {
+    const page = {}, { settle } = loadCore(page);
+    const rows = [row(screws), row(drill())], box = { contains: field => field.inBox };
+    const field = (value, i, more = {}) => ({ value, inBox: true, attributes: { ...more }, blurred: false,
+        matches: selector => selector === '[data-qty]', closest: () => ({ dataset: { i: String(i) } }),
+        hasAttribute(name) { return name in this.attributes; }, getAttribute(name) { return this.attributes[name]; },
+        setAttribute(name, value) { this.attributes[name] = value; }, blur() { this.blurred = true; } });
+    const typing = (f, locked = false) => { page.document.activeElement = f; settle(box, rows, locked); };
+    const a = field('3', 1);
+    typing(a);
+    assert.deepEqual([rows[1].quantity, a.blurred, 'data-settled' in a.attributes], [3, true, true]);
+    typing(field('12', 0, { 'data-scan-before': '5' }));
+    assert.equal(rows[0].quantity, 5, 'the half code of a scan is not part of it');
+    typing(field('', 0));
+    assert.equal(rows[0].quantity, 1, 'emptied: at least 1');
+    typing(field('9', 0), true);
+    assert.equal(rows[0].quantity, 1, 'not while the list is locked');
+    const elsewhere = field('7', 1);
+    elsewhere.inBox = false;
+    typing(elsewhere);
+    assert.deepEqual([rows[1].quantity, elsewhere.blurred], [3, false]);
+});

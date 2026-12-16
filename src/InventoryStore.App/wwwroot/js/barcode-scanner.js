@@ -6,7 +6,8 @@
 //       onResult: function (text) { ... },   // fires once, then the camera stops
 //       onError:  function (err)  { ... },
 //       continuous: function () { ... }      // optional: while true, the camera stays on and
-//   });                                      // onResult fires for each label shown (see sightings)
+//   });                                      // onResult(text, picture) fires for each label shown (see
+//                                            // sightings), with all codes of the picture it counted in
 //   ctl.stop();                               // stop the camera + decode loop
 //
 //   BarcodeScanner.scanFromImageFile(file)    // -> Promise<text> (photo capture)
@@ -26,8 +27,9 @@
     var SAME_READS = 3;
     var NEXT_PICTURE_MS = 50;
     // Continuous (Scan several): a label held in front of the camera counts once. It counts again only after it was
-    // not seen for this long, as when it was taken away and shown again.
-    var GONE_MS = 1500;
+    // not seen for this long, as when it was taken away and shown again. A label held still is read in nearly every
+    // picture, so a gap this long does not happen while it is held; the next box from a pile is often shown within a second.
+    var GONE_MS = 750;
     var ZBAR_URL = '/lib/zbar-wasm/index.js';
 
     // ── Native BarcodeDetector ─────────────────────────────────────────────
@@ -139,7 +141,7 @@
         function picture(texts) {
             if (stopped || !texts.length) return;
             if (!isContinuous()) { found(texts[0]); return; }
-            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text); });
+            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, texts); });
         }
 
         function loop() {

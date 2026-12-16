@@ -23,6 +23,7 @@
     var pickNo            = 0;    // the lookup the picked client is from
     var skuInput          = document.getElementById('modal-manual-sku');
     var modalEl           = document.getElementById('scannerModal');
+    var closing           = false; // the scan window is being closed
 
     if (!window.isSecureContext) {
         document.getElementById('scanner-idle-label').textContent = t('Tap to take a photo of the barcode');
@@ -33,13 +34,13 @@
         resetScanner();
         lastItem = null;
         unbooked = nothingUnbooked;
-        _scannerDidAction = false;
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
         opening(!!sku);
         if (sku) {
             skuInput.value = sku.trim();
             lookupBarcode(sku.trim());
+            if (scans) scans.held();
         }
     };
 
@@ -58,14 +59,22 @@
     modalEl.addEventListener('hidden.bs.modal', function () {
         stopLive(true);
         pickNo = ++lookupNo;    // a number that was scanned last must not pick a client for the next time
+        closing = true;         // the list keeps its "Where to" for when the window opens again
         picked.release();
-        // A list that is not booked yet stays in the page, until the scan window is opened again
-        if (_scannerDidAction && !(scans && (scans.list.size() || scans.list.locked()))) {
-            _scannerDidAction = false;
-            showFlashToast(t('Action completed.'));
-            location.reload();
-        }
+        closing = false;
+        afterAction();
     });
+
+    // Something was booked in the scan window: the page shows it after a reload, once the window closes with no list, no scans
+    // being looked up (they may go into it) and none named as not taken. Those stay in the page for when it opens again.
+    function afterAction() {
+        if (!_scannerDidAction || modalEl.classList.contains('show')) return;
+        if (scans && scans.waiting()) { scans.settled().then(afterAction); return; }
+        if (scans && (scans.list.size() || scans.list.locked() || scans.listing())) return;
+        _scannerDidAction = false;
+        showFlashToast(t('Action completed.'));
+        location.reload();
+    }
 
     scanBtn.addEventListener('click', function () {
         if (window.isSecureContext) { startLive(); }
@@ -102,8 +111,8 @@
         scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
             // In the list the camera stays on: one label after the other, each counted once while it is in the picture
             continuous: listOn,
-            onResult: function (text) {
-                if (listOn()) { scans.code(text); return; }
+            onResult: function (text, picture) {
+                if (listOn()) { scans.camera(text, picture); return; }
                 stopLive(false); skuInput.value = text; lookupBarcode(text);
             },
             onError: function (err) {
@@ -134,7 +143,7 @@
         scannerResult.classList.add('d-none');
         scannerError.classList.add('d-none');
         scannerIdle.classList.remove('d-none');
-        document.getElementById('scanner-action-alert').classList.add('d-none');
+        if (!listOn() || !scans.listing()) document.getElementById('scanner-action-alert').classList.add('d-none');    // scans not taken stay named
         skuInput.value = '';
         document.getElementById('checkout-client-input').value = '';
         document.getElementById('checkout-client-id').value = '';
@@ -147,7 +156,7 @@
     }, {
         changed: function (client) {
             if (client) pickNo = lookupNo;
-            if (listOn()) scans.list.setClient(client);
+            if (listOn() && !closing) scans.client(client);
             ['checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
             ['checkout-client-dd', 'checkout-client-err'].forEach(function (id) { document.getElementById(id).classList.add('d-none'); });
             document.getElementById('checkout-client').classList.toggle('d-none', !!client);    // asks for a name only if nobody is picked
@@ -156,9 +165,10 @@
         failed: function (message) { showToast(message, 'danger'); }
     });
 
-    // A customer number was scanned. If an item was scanned just before, it is for this client.
-    function takeClient(client, no, before) {
-        if (no > pickNo) { picked.set(client); pickNo = no; }
+    // A customer number was scanned. If an item was scanned just before, it is for this client. Let go of by hand (×) meanwhile: named (#51).
+    function takeClient(client, no, before, since, code) {
+        if (no > pickNo && picked.late(since)) showActionAlert(t('{0}: ignored, the client was removed.', code || client.displayName), 'warning');
+        else if (no > pickNo) { picked.set(client); pickNo = no; }
         if (no !== lookupNo) return;
         clearCard('');
         scannerResult.classList.add('d-none');
@@ -213,7 +223,7 @@
     function lookUp(title, query, search) {
         if (listOn()) { scans.take(search(), query); return; }
         picked.touch();
-        var no = ++lookupNo, at = switches();
+        var no = ++lookupNo, at = switches(), since = picked.hand();
         var before = unbooked, find = search();
         unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
@@ -223,7 +233,7 @@
         document.getElementById('scanner-action-alert').classList.add('d-none');
         find.then(function (found) {
             // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
-            if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (found && found.displayName) { takeClient(found, no, before, since, query); return; }
             if (no !== lookupNo && at !== switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
             if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
@@ -476,11 +486,13 @@
             scans.take(itemStatus(id), chosen && chosen.name);
             return;
         }
-        if (!modalEl.classList.contains('show')) { resetScanner(); opening(true); }
+        var one = !modalEl.classList.contains('show');
+        if (one) { resetScanner(); opening(true); }
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
         currentScannedSku = null;
         lookUp(t('Loading…'), '', function () { return itemStatus(id); });
+        if (one && scans) scans.held();
     };
 
     window.lookupBarcode = function (query) {
@@ -700,17 +712,18 @@
                 button.className = 'btn btn-sm w-100 mt-2 ' + (on ? 'btn-primary' : 'btn-outline-primary');
                 button.setAttribute('aria-pressed', String(on));
                 document.getElementById('scan-list-text').textContent = on ? t('One at a time') : t('Scan several');
-                document.getElementById('scanner-hint').textContent = on ? t('Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture.') : t('Point the camera at the barcode');
+                document.getElementById('scanner-hint').textContent = on ? t('Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture. For one more piece, take it out of the picture briefly.') : t('Point the camera at the barcode');
             }
         });
     function listOn() { return !!scans && scans.on(); }
     function switches() { return scans ? scans.switches() : 0; }
-    window.toggleScanList = function () { if (scans) scans.toggle(); };
-    // The scan window opens: a booking left open by an earlier page is shown locked. Opened for one item: one at a time.
+    // Switched on: a booking left open by an earlier page is shown locked
+    window.toggleScanList = function () { if (!scans) return; scans.toggle(); if (scans.on()) scans.start(); };
+    // The scan window opens: as when switched on. Opened for one item: one at a time, the booking is only named (held).
     function opening(one) {
         if (!scans) return;
-        if (one && scans.on()) scans.toggle();
-        scans.start();
+        if (!one) scans.start();
+        else if (scans.on()) scans.toggle();
     }
 
     window.showMetadataInfo = function () {

@@ -1,72 +1,7 @@
 // "Scan several" with a barcode scanner and the camera (#8), run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-
-// An element as far as these scripts use it
-function element(tag = 'div', type = '', attributes = {}) {
-    const el = {
-        tag, type, value: '', own: '', children: [], listeners: {}, attributes: { ...attributes }, isContentEditable: false, dataset: {},
-        classes: new Set(),
-        get textContent() { return this.own + this.children.map(c => c.textContent).join(''); },
-        set textContent(text) { this.own = text; this.children = []; },
-        classList: null,
-        appendChild(child) { this.children.push(child); return child; },
-        setAttribute(name, value) { this.attributes[name] = String(value); },
-        removeAttribute(name) { delete this.attributes[name]; },
-        hasAttribute(name) { return name in this.attributes; },
-        addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); },
-        focus() { page.document.activeElement = this; },
-        blur() { if (page.document.activeElement === this) page.document.activeElement = page.document.body; },
-        setSelectionRange() {},
-        matches(selector) {
-            if (selector === 'select') return tag === 'select';
-            if (selector === 'input, textarea') return tag === 'input' || tag === 'textarea';
-            if (selector.startsWith('input:not')) return tag === 'textarea' || tag === 'input' && !['radio', 'checkbox', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(type);
-            throw new Error('not in this test: ' + selector);
-        }
-    };
-    el.classList = { add: c => el.classes.add(c), remove: c => el.classes.delete(c), contains: c => el.classes.has(c), toggle: (c, on) => on ? el.classes.add(c) : el.classes.delete(c) };
-    return el;
-}
-
-let page;
-// The scripts in an empty page. window keydown listeners are kept to be called by press().
-function load(names, more = {}) {
-    const keydown = [];
-    page = {
-        console, setTimeout, clearTimeout, Promise, Map, Date: more.Date || Date,
-        navigator: more.navigator || {},
-        t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]),
-        addEventListener: (type, listener) => { if (type === 'keydown') keydown.push(listener); },
-        ...more
-    };
-    page.window = page;
-    page.document = { body: element('body'), addEventListener() {}, createElement: tag => element(tag) };
-    page.document.activeElement = page.document.body;
-    page.keydown = keydown;
-    vm.createContext(page);
-    for (const name of names)
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
-    return page;
-}
-
-// A key, as the browser gives it to the listeners of the window
-function press(key, at, target = page.document.activeElement) {
-    const e = { key, timeStamp: at, target, prevented: false, stopped: false, ctrlKey: false, altKey: false, metaKey: false,
-        preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
-    page.keydown.forEach(listener => listener(e));
-    // What the browser does with it: a letter goes into the field that has the cursor now
-    const field = page.document.activeElement;
-    if (!e.prevented && key.length === 1 && field.tag === 'input') field.value += key;
-    return e;
-}
-// A barcode scanner: 8 ms between the keys, then Enter
-function scanner(code, at, target) {
-    const keys = [...code].map((key, i) => press(key, at + i * 8, target));
-    return [...keys, press('Enter', at + code.length * 8, target)];
-}
+import { element, page, load, press, scanner, several, later, plain } from './scan-page.mjs';
 
 test('a scanner is fast and ends with Enter; a person is slower', () => {
     const { reader } = load(['scan-keys.js']).scanKeys;
@@ -90,18 +25,89 @@ test('a scanner after a person has typed: the code is only what came fast, the f
     assert.deepEqual({ ...keys.enter(1550) }, { code: 'K-100', place: field, before: '2', at: 1536 });
 });
 
-test('no field has the cursor: ten scans in a row, nothing else happens, and the Enter presses no button', () => {
-    const codes = [];
-    load(['scan-keys.js']).scanKeys(() => true, { code: c => codes.push(c), typed: () => assert.fail('not typed by a person') });
-    const button = element('button');
-    page.document.activeElement = button;
+// The keys of the page with the search field of the page: what is handed to it is typed into it
+function handing(more = {}) {
+    const search = element('input', 'text', { 'data-own-scans': '' }), handed = [], codes = [];
+    load(['scan-keys.js']).scanKeys(() => true, {
+        code: c => codes.push(c), field: search, ...more,
+        typed: append => { handed.push(append); search.attributes.inputmode = 'none'; search.focus(); if (!append) search.value = ''; }
+    });
+    return { search, handed, codes };
+}
+
+test('no field has the cursor: ten scans in a row go through the search field, and the Enter presses no button', () => {
+    const { search, handed, codes } = handing();
+    const searched = [];
     for (let i = 0; i < 10; i++) {
+        page.document.activeElement = element('button');    // the cursor somewhere else each time
         const keys = scanner(`ITEM-${i}`, 1000 + i * 120);
-        assert.ok(keys.slice(1).every(e => e.prevented), 'a space would press the button');
-        assert.ok(keys.at(-1).stopped);
+        assert.equal(keys.at(-1).target, search, 'the Enter goes to the search field, which searches');
+        assert.ok(!keys.at(-1).prevented);
+        searched.push(search.value);
+        search.value = '';
     }
-    assert.deepEqual(codes, Array.from({ length: 10 }, (_, i) => `ITEM-${i}`));
-    assert.equal(page.document.activeElement, button, 'no field got the cursor, so no on-screen keyboard opens');
+    assert.deepEqual(searched, Array.from({ length: 10 }, (_, i) => `ITEM-${i}`));
+    assert.deepEqual([handed.length, codes.length], [10, 0]);
+    assert.equal(search.attributes.inputmode, 'none', 'no on-screen keyboard');
+});
+
+test('a slow scanner, a late Enter or a short code: nothing is lost, no button is pressed', () => {
+    const { search, codes } = handing();
+    const button = element('button');
+    button.focus();
+    [...'PSU-800'].forEach((key, i) => press(key, 1000 + i * 70));    // 70 ms between the keys
+    assert.equal(search.value, 'PSU-800');
+    assert.equal(press('Enter', 1600).target, search);
+    search.value = '';
+    button.focus();
+    scanner('42', 2000);
+    assert.equal(search.value, '42', 'two characters');
+    search.value = '';
+    button.focus();
+    [...'NIC-2X10G'].forEach((key, i) => press(key, 3000 + i * 6));
+    assert.equal(press('Enter', 3120).target, search, 'Enter 70 ms after the last key');
+    assert.deepEqual(codes, []);
+});
+
+test('a space alone presses the button that has the cursor', () => {
+    const { handed } = handing();
+    element('button').focus();
+    assert.ok(!press(' ', 1000).prevented);
+    assert.deepEqual(handed, []);
+});
+
+test('Enter in the empty search field may book the list, but not the second Enter of a scanner, and not after a code', () => {
+    let asked = 0;
+    const { search } = handing({ enter: () => { asked++; return true; } });
+    search.focus();
+    const keys = scanner('MON-27', 1000);
+    assert.ok(!keys.at(-1).prevented, 'a code: searched');
+    search.value = '';
+    assert.ok(!press('Enter', 1060).prevented, 'a second Enter right after it');
+    assert.ok(!press('Enter', 1500).prevented, 'a person presses Enter twice: less than a second after the one that searched');
+    assert.equal(asked, 0);
+    assert.ok(press('Enter', 2100).prevented, 'a deliberate Enter after that');
+    assert.equal(asked, 1);
+});
+
+test('a quantity typed by hand, then Tab: the next Enter is no scan of its last digits', () => {
+    const codes = [];
+    load(['scan-keys.js']).scanKeys(() => true, { code: c => codes.push(c), typed: () => {} });
+    const quantity = element('input', 'number');
+    quantity.value = '1';
+    quantity.focus();
+    press('Backspace', 900);
+    quantity.value = '';
+    press('1', 1000);
+    press('2', 1150);
+    press('Tab', 1300);
+    page.document.activeElement = page.document.body;    // the row is redrawn with the new quantity
+    assert.ok(!press('Enter', 1700).prevented);
+    // Without the Tab, the cursor gone by the redraw: the keys were typed into the field, not held back
+    press('4', 2000);
+    page.document.activeElement = page.document.body;
+    assert.ok(!press('Enter', 2400).prevented);
+    assert.deepEqual(codes, []);
 });
 
 test('a scan into the quantity of a row: the field gets back what it had', () => {
@@ -114,6 +120,25 @@ test('a scan into the quantity of a row: the field gets back what it had', () =>
     scanner('705', 2000);
     assert.equal(quantity.value, '32', 'what the person typed stays');
     assert.deepEqual(codes, ['705']);
+});
+
+test('while a scan is typed into a field, the field says what it had before; afterwards it does not', () => {
+    load(['scan-keys.js']).scanKeys(() => true, { code() {}, typed: () => {} });
+    const quantity = element('input', 'number');
+    quantity.value = '3';
+    quantity.focus();
+    press('C', 2000);
+    press('T', 2008);
+    assert.equal(quantity.hasAttribute('data-scan-before'), false, 'two fast keys may be a person');
+    press('-', 2016);
+    assert.equal(quantity.attributes['data-scan-before'], '3');
+    press('Enter', 2024);
+    assert.deepEqual([quantity.value, quantity.hasAttribute('data-scan-before')], ['3', false]);
+    press('1', 3000);
+    press('2', 3010);
+    press('0', 3020);
+    press('Tab', 3500);
+    assert.equal(quantity.hasAttribute('data-scan-before'), false, 'a quantity typed fast, then Tab');
 });
 
 test('the quantity field is redrawn in the middle of a scan: still one scan, the whole code', () => {
@@ -144,11 +169,11 @@ test('fields that take scans themselves, a switched-off list and keys with Ctrl 
 });
 
 test('a person types while no field has the cursor: the keys go into the search field', () => {
-    const typed = [];
-    load(['scan-keys.js']).scanKeys(() => true, { code: () => assert.fail('not a scan'), typed: text => typed.push(text) });
+    const { search, handed } = handing();
     press('S', 1000);
     press('K', 1200);
-    assert.deepEqual(typed, ['S']);
+    assert.equal(search.value, 'SK');
+    assert.deepEqual(handed, [false]);
 });
 
 test('the camera: a label held for 5 s counts once, shown again it counts once more', () => {
@@ -170,40 +195,28 @@ test('the camera: each code needs three reads since it came into the picture; tw
     assert.deepEqual(plain(shown.seen(['A', 'B', 'A'], 5000).concat(shown.seen(['B', 'A'], 5100), shown.seen(['A', 'B'], 5200))), ['A', 'B']);
 });
 
-// A page with the list of "Scan several": the list is a stand-in that takes what it is given
-function several({ locked = '', answers = {} } = {}) {
-    load(['scan-keys.js', 'scan-several.js'], {
-        scanList: () => list,
-        findItems: code => answers[code] ?? Promise.reject('No item found.'),
-        scanFeedback: { play: kind => played.push(kind), wake() {} }
-    });
-    const played = [], taken = [], alerts = [];
-    const list = {
-        add: item => { if (item.itemType === 2) return false; taken.push(item.name); return true; },
-        setPlace: place => { taken.push('@' + place.name); return true; },
-        setClient() {}, target: () => null, locked: () => locked, lockedScan: () => 'Scan it again afterwards.', reopen: () => null, size: () => taken.length
-    };
-    const alertBox = element();
-    const clients = [];
-    const scans = page.scanSeveral(element(), { chosen: 'btn' }, {
-        alert: (message, type) => { alertBox.textContent = message; alertBox.classList.remove('d-none'); alerts.push([message, type]); },
-        hide: () => alertBox.classList.add('d-none'), alertBox,
-        picked: { get: () => null, set: c => clients.push(c.displayName), touch() {}, expired: () => false },
-        field: element('input', 'text'), active: () => true, begin() {}, pick: found => taken.push(`choose 1 of ${found.length}`), clear() {}, switched() {}, openKit() {}
-    });
-    scans.toggle();
-    const settled = () => new Promise(resolve => setTimeout(resolve, 30));
-    return { scans, played, taken, alerts, alertBox, clients, settled, setLocked: why => { locked = why; } };
-}
-const later = (value, ms) => new Promise(resolve => setTimeout(() => resolve(value), ms));
-// Arrays of the page, comparable with those of the test
-const plain = value => JSON.parse(JSON.stringify(value));
+test('the camera: boxes from a pile shown 0.8 s apart count each; a label held still with some missed pictures counts once', () => {
+    const { sightings } = load(['barcode-scanner.js']).BarcodeScanner;
+    const shown = sightings(), counted = [];
+    const look = (texts, at) => counted.push(...shown.seen(texts, at).map(text => `${text}@${at}`));
+    for (const start of [0, 2300, 4600]) {
+        for (let at = start; at < start + 1500; at += 66) look(['PSU-800'], at);    // 15 pictures a second
+        for (let at = start + 1500; at < start + 2300; at += 66) look([], at);      // 0.8 s away
+    }
+    for (let at = 7000; at < 12000; at += 100) if (at % 1000 > 400) look(['SFP'], at);    // 0.4 s without it, now and then
+    assert.deepEqual(counted, ['PSU-800@132', 'PSU-800@2432', 'PSU-800@4732', 'SFP@7700']);
+});
 
 test('fast scans go into the list in the order they were scanned, also when the answers come in another order', async () => {
     const answers = {};
     for (let i = 0; i < 10; i++) answers[`ITEM-${i}`] = later({ id: i + 1, name: `Item ${i}` }, 20 - 2 * i);
-    const { taken, played, settled } = several({ answers });
-    for (let i = 0; i < 10; i++) scanner(`ITEM-${i}`, 1000 + i * 100);
+    const { scans, field, taken, played, settled } = several({ answers });
+    for (let i = 0; i < 10; i++) {
+        const enter = scanner(`ITEM-${i}`, 1000 + i * 100).at(-1);
+        // The keys went into the search field, whose Enter searches
+        assert.equal(enter.target, field);
+        scans.code(field.value);
+    }
     await settled();
     assert.deepEqual(taken, Array.from({ length: 10 }, (_, i) => `Item ${i}`));
     assert.deepEqual(played, Array(10).fill('ok'));
@@ -222,7 +235,9 @@ test('one sound for a scan the list took, another for one it did not take, which
     assert.deepEqual(taken, ['Drill', '@Workbench', 'choose 1 of 2']);
     assert.deepEqual(clients, ['Muster GmbH']);
     assert.deepEqual(alerts.at(-1), ['NOPE: No item found.', 'danger']);
-    assert.equal(alertBox.textContent, 'NOPE: No item found.NADA: No item found.', 'the unknown codes are listed together');
+    assert.equal(alertBox.textContent, 'NOPE: No item found.Kit is a kit.Open kitNADA: No item found.',
+        'the unknown codes and the kit, with its button beside it, are listed together');
+    assert.equal(alertBox.children[0].children[1].textContent, 'Open kit');
 });
 
 test('while a booking is on its way, a scan is refused by its code with the other sound', async () => {
@@ -236,39 +251,97 @@ test('while a booking is on its way, a scan is refused by its code with the othe
     assert.equal(alertBox.textContent, 'DRILL: Scan it again afterwards.SAW: Scan it again afterwards.');
 });
 
+test('the camera fills an empty "Where to" but never changes it; the barcode scanner does', async () => {
+    const answers = { 'K-100': Promise.resolve({ id: 5, displayName: 'Muster GmbH' }), LOC00007: Promise.resolve({ id: 7, name: 'Shelf A3', contents: [] }),
+        LOC00015: Promise.resolve({ id: 15, name: 'Workbench', contents: [] }) };
+    const { scans, played, taken, clients, alertBox, settled } = several({ answers, target: { place: { id: 15, name: 'Workbench' } } });
+    scans.camera('LOC00007', ['LOC00007', 'PSU-800']);
+    scans.camera('K-100', ['K-100']);
+    scans.camera('LOC00015', ['LOC00015']);
+    await settled();
+    assert.deepEqual([taken, clients, played], [[], [], ['bad', 'bad', 'ok']], 'the same shelf again is fine');
+    assert.equal(alertBox.textContent, 'LOC00007: “Where to” is already set.K-100: “Where to” is already set.');
+    scans.code('LOC00007');
+    await settled();
+    assert.deepEqual(taken, ['@Shelf A3']);
+});
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+const EAN = '4006381333931';
+
+test('the camera: a label not counted yet beside the maker\'s code is asked about again in the next picture', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]) };
+    const { scans, played, taken, alertBox, settled, clock } = several({ answers });
+    // The label was held in the picture all along: it counted long ago (or never in this list), only the EAN counts now
+    scans.camera(EAN, [EAN, 'PSU-800']);
+    await settled();
+    assert.deepEqual([played, alertBox.textContent], [[], ''], 'not named at once');
+    await pause(850);
+    assert.deepEqual([played, alertBox.textContent], [['bad'], EAN + ': No item found.'], 'no label counted within the moment');
+    // The next box: both count. The answer for the label wins over the moment that passed without it.
+    for (let box = 0; box < 2; box++) {
+        clock.now += 3000;
+        scans.camera(EAN, [EAN, 'PSU-800']);
+        scans.camera('PSU-800', [EAN, 'PSU-800']);
+        await settled();
+    }
+    // Once known, the label is known beside the EAN also when only the EAN counts again
+    clock.now += 3000;
+    scans.camera(EAN, [EAN, 'PSU-800']);
+    await pause(850);
+    assert.deepEqual([taken, played], [['PSU', 'PSU'], ['bad', 'ok', 'ok']]);
+});
+
+test('the camera: the maker\'s code beside a known label is not named; an unknown code alone is, after a moment', async () => {
+    const answers = { 'PSU-800': later({ id: 1, name: 'PSU' }, 5), [EAN]: Promise.resolve([]), 'XX-1': Promise.resolve([]) };
+    const { scans, played, taken, alertBox, settled, clock } = several({ answers });
+    scans.camera(EAN, [EAN, 'PSU-800']);    // counted in the same picture, the EAN first
+    scans.camera('PSU-800', [EAN, 'PSU-800']);
+    await settled();
+    await scans.settled();    // the EAN's moment is over
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU'], ['ok'], '']);
+    clock.now += 3000;
+    scans.camera('XX-1', ['XX-1']);
+    await settled();
+    assert.deepEqual([played, scans.waiting()], [['ok'], 1], 'held, and waited for when the window closes');
+    await scans.settled();
+    assert.deepEqual([played, alertBox.textContent, scans.waiting()], [['ok', 'bad'], 'XX-1: No item found.', 0]);
+});
+
+test('the camera: the maker\'s code coming into the picture before the label is dropped when the label counts within the moment', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]), DRILL: Promise.resolve({ id: 2, name: 'Drill' }) };
+    const { scans, played, taken, alertBox, clock } = several({ answers });
+    for (const lead of [150, 400]) {
+        scans.camera(EAN, [EAN]);    // alone first
+        await pause(lead);
+        clock.now += lead;
+        scans.camera('PSU-800', [EAN, 'PSU-800']);
+        await pause(900);
+        clock.now += 3000;
+    }
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU'], ['ok', 'ok'], '']);
+    // Alone for longer than the moment: named. A code from the barcode scanner meanwhile does not drop it.
+    scans.camera(EAN, [EAN]);
+    scans.code('DRILL');
+    await pause(900);
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'Drill'], ['ok', 'ok', 'ok', 'bad'], EAN + ': No item found.']);
+});
+
+test('the search field: emptied when a code typed into it is in the list, and when the switch is used', async () => {
+    const { scans, field, settled } = several({ answers: { DRILL: Promise.resolve({ id: 1, name: 'Drill' }) } });
+    field.value = 'DRILL';
+    scans.code('DRILL');
+    assert.equal(field.value, '');
+    field.value = 'half typed';
+    scans.toggle();
+    assert.equal(field.value, '');
+    await settled();
+});
+
 test('switched to one at a time before the answer came: not into the list, no sound', async () => {
     const { scans, played, taken, settled } = several({ answers: { DRILL: later({ id: 1, name: 'Drill' }, 10) } });
     scans.code('DRILL');
     scans.toggle();
     await settled();
     assert.deepEqual([taken, played], [[], []]);
-});
-
-// Web Audio as far as it is used: what was played
-function audio() {
-    const tones = [];
-    class AudioContext {
-        constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
-        createOscillator() { const osc = { frequency: {}, connect() {}, start: at => tones.push([osc.type, osc.frequency.value, at]), stop() {} }; return osc; }
-        createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }; }
-    }
-    return { tones, AudioContext };
-}
-
-test('the sounds: one short high beep when taken, two low ones when not; vibration where there is one', () => {
-    const { tones, AudioContext } = audio(), vibrated = [], audioSession = { type: 'auto' };
-    const { scanFeedback } = load(['scan-feedback.js'], { AudioContext, navigator: { vibrate: pattern => vibrated.push(pattern), audioSession } });
-    scanFeedback.play('ok');
-    scanFeedback.play('bad');
-    assert.deepEqual(tones.map(([, hz]) => hz), [1760, 330, 330]);
-    assert.deepEqual(plain(vibrated), [[35], [90, 60, 90]]);
-    assert.equal(audioSession.type, 'ambient', 'silent while the phone is set to silent, music keeps playing');
-    assert.ok([...Object.values(scanFeedback.SOUNDS)].every(s => s.tones.reduce((ms, [, length]) => ms + length, 0) <= 400), 'short');
-});
-
-test('without Web Audio and vibration nothing fails', () => {
-    const { scanFeedback } = load(['scan-feedback.js']);
-    scanFeedback.wake();
-    scanFeedback.play('ok');
-    scanFeedback.play('bad');
 });

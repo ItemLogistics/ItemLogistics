@@ -186,6 +186,23 @@
         return node;
     }
 
+    // The quantity typed into a row: at least 1
+    function quantity(value) { return Math.max(1, parseInt(value, 10) || 1); }
+
+    // A quantity typed into a row of rowsBox and not confirmed yet (no Enter, no Tab) when the rows change or are drawn
+    // again, after a scan or the camera: its row (drawn: the rows as drawn) takes it, unless the list is locked, and the
+    // field loses the cursor, as when it is left. A scan being typed into it is not part of it (scan-keys.js). Marked, so
+    // that the change the browser may report then is not taken again.
+    function settle(rowsBox, drawn, locked) {
+        var field = document.activeElement;
+        if (!field || !field.matches || !field.matches('[data-qty]') || !rowsBox.contains(field)) return;
+        var row = drawn[+field.closest('[data-i]').dataset.i];
+        var typed = field.hasAttribute('data-scan-before') ? field.getAttribute('data-scan-before') : field.value;
+        if (row && !locked) row.quantity = quantity(typed);
+        field.setAttribute('data-settled', '');
+        field.blur();
+    }
+
     // The request id: the same list sent again, after a double tap or a lost answer, is booked once
     function newId() {
         var bytes = new Uint8Array(16);
@@ -195,5 +212,5 @@
     }
 
     window.scanListCore = { MAX: MAX, DAYS: DAYS, PREFIX: PREFIX, keeping: keeping, meaning: meaning, count: count, buttonText: buttonText, doneText: doneText,
-        request: request, openText: openText, h: h, newId: newId };
+        request: request, openText: openText, h: h, newId: newId, quantity: quantity, settle: settle };
 }());
