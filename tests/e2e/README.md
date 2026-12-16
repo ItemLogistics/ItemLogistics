@@ -20,11 +20,10 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 Every test prints `ok` or `FAIL` per check (some older ones `PASS`), indented lines are information, and the exit code
-is 1 on any `FAIL` or error. Checks named `#61 (known issue)` fail on master on purpose, until issue #61 is fixed: one in
-`t-restore` (the admin who restores is signed out by a late answer to another tab), three in `t-stale` (a rejected
-cookie is deleted), one per kind of cookie in `t-stale-refresh` (the same, at every age) and all of `t-restore-aged` (the
-restore with the other tab's cookie aged up to past half its lifetime). `t-stale-refresh` also checks that a fix does
-not let the built-in sliding renewal set a rejected cookie again once half of its time is over.
+is 1 on any `FAIL` or error. The checks named `#61` cover restoring a backup while other tabs are busy: in `t-restore`,
+`t-stale` (a rejected cookie is not deleted), `t-stale-refresh` (nor set again, at any age) and `t-restore-aged` (the
+other tab's cookie aged up to past half its lifetime), and `t-renew-late` (a renewal checked before the restore and
+answered after it). Its sign-out part is issue #63 and only printed.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

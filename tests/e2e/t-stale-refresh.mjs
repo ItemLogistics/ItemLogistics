@@ -2,8 +2,7 @@
 // database, as a new password does), sent at ages up to nearly its whole lifetime (ticketforge moves it back). Every
 // answer sends it to the sign-in (the API: 401). No answer sets it again: once half of a cookie's time is over, the
 // built-in sliding renewal would otherwise give the rejected cookie a new lifetime on every request, and it would never
-// run out. Known issue #61, still open on master: the answers delete the cookie, so "#61 (known issue): ... no answer
-// deletes the cookie" fails until #61 is fixed. Both kinds of cookie if none is named.
+// run out. No answer deletes the cookie either (#61). Both kinds of cookie if none is named.
 import { execFileSync } from 'child_process'; import { homedir } from 'os';
 import { open, ok, summary, ticketforge, signIn } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, base = `http://localhost:${port}`;
@@ -38,6 +37,6 @@ for (const kind of kinds) {
   }
   ok(!counts.length, `${kind}: the old cookie counts nowhere, at no age`, counts.join(', '));
   ok(!setAgain.length, `${kind}: no answer sets the old cookie again, also past half its lifetime`, setAgain.join(', '));
-  ok(!deleted.length, `#61 (known issue): ${kind}: no answer deletes the cookie`, deleted.join(', '));
+  ok(!deleted.length, `#61: ${kind}: no answer deletes the cookie`, deleted.join(', '));
 }
 summary();

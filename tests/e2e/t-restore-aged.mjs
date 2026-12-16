@@ -27,7 +27,7 @@ for (const kind of kinds) {
     const other = await fetch(base + '/api/metadata', { headers: { cookie: `.AspNetCore.Cookies=${old}` }, redirect: 'manual' }), o = authOf(other);
     const jar = o !== undefined ? o : mine ?? old;
     const after = await fetch(base + '/Inventory', { headers: { cookie: `.AspNetCore.Cookies=${jar}` }, redirect: 'manual' });
-    ok(after.status === 200, `#61 (known issue): ${kind}: restore, then the late answer to another tab with the cookie from before, ${h} h old: the admin stays signed in`,
+    ok(after.status === 200, `#61: ${kind}: restore, then the late answer to another tab with the cookie from before, ${h} h old: the admin stays signed in`,
       `restore ${r.status}, ${said(mine)}; other tab ${other.status}, ${said(o)}; then ${after.status} ${after.headers.get('location') || ''}`);
     if (mine) C = mine; // the next round goes on with the cookie the restore gave
   }

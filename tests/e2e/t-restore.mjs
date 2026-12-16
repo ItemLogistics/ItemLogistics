@@ -1,5 +1,5 @@
 // t-restore.mjs <port>: restoring backups while the app is in use (#39): 15 restores under load, the .bak, a text file
-// and a damaged file refused, a 200 MB backup. Last, the known issue #61: load through the admin's own cookie.
+// and a damaged file refused, a 200 MB backup. Last, load through the admin's own cookie (#61).
 import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
 const port = +process.argv[2]; const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, live = dir + 'inventory-dev.db';
 const { browser, context, page } = await open(port, { locale: 'de-DE', acceptDownloads: true });
@@ -97,6 +97,6 @@ try {
   }
 } catch (e) { why = 'error after ' + rounds + ' restores: ' + e.message.split('\n')[0]; }
 stop = true; await Promise.all(loops);
-ok(!why, '#61 (known issue): the admin who restores stays signed in while other tabs of the same browser are busy',
+ok(!why, '#61: the admin who restores stays signed in while other tabs of the same browser are busy',
   (why || rounds + ' restores, still signed in') + ', requests ' + JSON.stringify(cookieCodes));
 await browser.close(); summary();
