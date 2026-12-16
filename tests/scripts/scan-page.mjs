@@ -14,6 +14,7 @@ export function element(tag = 'div', type = '', attributes = {}) {
         setAttribute(name, value) { this.attributes[name] = String(value); },
         removeAttribute(name) { delete this.attributes[name]; },
         hasAttribute(name) { return name in this.attributes; },
+        getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; },
         addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); },
         focus() { page.document.activeElement = this; },
         blur() { if (page.document.activeElement === this) page.document.activeElement = page.document.body; },
@@ -96,13 +97,13 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
     box.querySelector = selector => selector === '[data-act=send]' ? send : null;
     // The client picked for everything, as clientPick has it: when it was last used, and how often it changed by hand.
     // As on the pages, a change is passed on to the list while the list is on.
-    let client = null, hand = 0, lastUse = 0;
+    let client = null, hand = 0, lastUse = 0, scanned = clock.now;
     const clients = [], field = element('input', 'text');
     const picked = {
         get: () => client,
-        set: (c, byHand) => { if (byHand && (client || c)) hand++; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
-        touch() { if (client) lastUse = clock.now; },
-        used: () => client ? lastUse : 0, hand: () => hand, late: since => since !== undefined && since !== hand
+        set: (c, byHand) => { if (byHand) hand++; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
+        touch() { scanned = clock.now; if (client) lastUse = clock.now; },
+        used: () => client ? lastUse : 0, scanned: () => scanned, hand: () => hand, late: since => since !== undefined && since !== hand
     };
     const scans = page.scanSeveral(box, { chosen: 'btn' }, {
         alert: (message, type) => { alertBox.textContent = message; alertBox.classList.remove('d-none'); alerts.push([message, type]); },

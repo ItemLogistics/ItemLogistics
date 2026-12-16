@@ -723,7 +723,7 @@
     function opening(one) {
         if (!scans) return;
         if (!one) scans.start();
-        else if (scans.on()) scans.toggle();
+        else scans.one();
     }
 
     window.showMetadataInfo = function () {

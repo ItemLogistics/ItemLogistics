@@ -191,13 +191,16 @@
 
     // A quantity typed into a row of rowsBox and not confirmed yet (no Enter, no Tab) when the rows change or are drawn
     // again, after a scan or the camera: its row (drawn: the rows as drawn) takes it, unless the list is locked, and the
-    // field loses the cursor, as when it is left. A scan being typed into it is not part of it (scan-keys.js). Marked, so
-    // that the change the browser may report then is not taken again.
+    // field loses the cursor, as when it is left. A scan being typed into it is not part of it, nor a key that came
+    // less than 50 ms before, the first of a code (scan-keys.js). Marked, so that the change the browser may report then
+    // is not taken again.
     function settle(rowsBox, drawn, locked) {
         var field = document.activeElement;
         if (!field || !field.matches || !field.matches('[data-qty]') || !rowsBox.contains(field)) return;
         var row = drawn[+field.closest('[data-i]').dataset.i];
-        var typed = field.hasAttribute('data-scan-before') ? field.getAttribute('data-scan-before') : field.value;
+        var before = field.hasAttribute('data-scan-before') ? field.getAttribute('data-scan-before')
+            : window.scanKeys ? scanKeys.before(field, performance.now()) : null;
+        var typed = before !== null ? before : field.value;
         if (row && !locked) row.quantity = quantity(typed);
         field.setAttribute('data-settled', '');
         field.blur();

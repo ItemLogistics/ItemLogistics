@@ -272,6 +272,9 @@ html, body {
 @media (max-height: 720px) and (pointer: coarse) { .scan-listing .scanner-viewport video { max-height: 15vh; object-fit: contain; } }
 .scan-listing #scanner-active:has(~ #scanner-action-alert:not(.d-none)) #scanner-hint { display: none; }
 .scan-listing #scanStopBtn { margin-left: auto; }
+/* The scans the list did not take: a long list scrolls in its box (the newest line shown), the rows stay in sight */
+.scan-listing #scanner-action-alert { max-height: 10rem; overflow-y: auto; }
+@media (max-height: 720px) { .scan-listing #scanner-action-alert { max-height: 6rem; } }
 
 /* ── Stat cards ──────────────────────────────── */
 

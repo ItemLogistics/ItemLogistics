@@ -122,6 +122,18 @@ test('a scan into the quantity of a row: the field gets back what it had', () =>
     assert.deepEqual(codes, ['705']);
 });
 
+test('a scan into the quantity of a row: the cursor goes on to the search field, so that the next code is not typed into the quantity', () => {
+    const { search, handed, codes } = handing();
+    const quantity = element('input', 'number');
+    quantity.value = '1';
+    quantity.focus();
+    scanner('4006381333931', 1000);
+    assert.deepEqual([codes, handed, page.document.activeElement === search, quantity.value], [['4006381333931'], [false], true, '1']);
+    // The next code goes into the search field, which looks it up itself: its first digits are no quantity
+    const keys = scanner('4012345678901', 1150);
+    assert.deepEqual([search.value, quantity.value, keys.at(-1).target === search, keys.at(-1).prevented], ['4012345678901', '1', true, false]);
+});
+
 test('while a scan is typed into a field, the field says what it had before; afterwards it does not', () => {
     load(['scan-keys.js']).scanKeys(() => true, { code() {}, typed: () => {} });
     const quantity = element('input', 'number');
@@ -139,6 +151,20 @@ test('while a scan is typed into a field, the field says what it had before; aft
     press('0', 3020);
     press('Tab', 3500);
     assert.equal(quantity.hasAttribute('data-scan-before'), false, 'a quantity typed fast, then Tab');
+});
+
+test('a row redrawn just after the first key of a code typed into its quantity keeps the quantity it had (scanKeys.before)', () => {
+    const { scanKeys } = load(['scan-keys.js']);
+    scanKeys(() => true, { code() {}, typed: () => {} });
+    const quantity = element('input', 'number');
+    quantity.value = '1';
+    quantity.focus();
+    press('4', 1000);
+    assert.deepEqual([scanKeys.before(quantity, 1030), scanKeys.before(quantity, 1100)], ['1', null], 'the first key of a code, or a typed 4');
+    press('0', 1030);
+    assert.equal(scanKeys.before(quantity, 1060), '1');
+    press('Tab', 1500);
+    assert.equal(scanKeys.before(quantity, 1510), null, 'typed and left');
 });
 
 test('the quantity field is redrawn in the middle of a scan: still one scan, the whole code', () => {
@@ -260,7 +286,7 @@ test('the camera fills an empty "Where to" but never changes it; the barcode sca
     scans.camera('LOC00015', ['LOC00015']);
     await settled();
     assert.deepEqual([taken, clients, played], [[], [], ['bad', 'bad', 'ok']], 'the same shelf again is fine');
-    assert.equal(alertBox.textContent, 'LOC00007: “Where to” is already set.K-100: “Where to” is already set.');
+    assert.equal(alertBox.textContent, 'LOC00007, K-100: “Where to” is already set.', 'the shelves of an aisle share one line');
     scans.code('LOC00007');
     await settled();
     assert.deepEqual(taken, ['@Shelf A3']);
@@ -325,6 +351,53 @@ test('the camera: the maker\'s code coming into the picture before the label is 
     scans.code('DRILL');
     await pause(900);
     assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU', 'Drill'], ['ok', 'ok', 'ok', 'bad'], EAN + ': No item found.']);
+});
+
+test('the camera: the maker\'s code seen alone just after its label counted (a box turned past the camera) is not named', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]) };
+    const { scans, played, taken, alertBox, clock } = several({ answers });
+    scans.camera('PSU-800', ['PSU-800']);
+    clock.now += 600;    // counted within the moment before it
+    scans.camera(EAN, [EAN]);
+    await pause(850);
+    clock.now += 3000;
+    scans.camera('PSU-800', ['PSU-800']);
+    clock.now += 2000;    // the label held long, it was in the picture just before (BarcodeScanner: near)
+    scans.camera(EAN, [EAN, 'PSU-800']);
+    await pause(850);
+    assert.deepEqual([taken, played, alertBox.textContent], [['PSU', 'PSU'], ['ok', 'ok'], '']);
+});
+
+test('the camera: the maker\'s code named just before its label counts (a slow turn) is taken back; one named long before stays', async () => {
+    const answers = { 'PSU-800': Promise.resolve({ id: 1, name: 'PSU' }), [EAN]: Promise.resolve([]), 'XX-1': Promise.resolve([]) };
+    const { scans, played, taken, alertBox, clock } = several({ answers });
+    scans.camera('XX-1', ['XX-1']);
+    await pause(850);
+    clock.now += 2000;
+    scans.camera(EAN, [EAN]);
+    await pause(850);
+    assert.equal(alertBox.textContent, 'XX-1: No item found.' + EAN + ': No item found.');
+    clock.now += 200;    // the label counts 0.2 s after the code was named
+    scans.camera('PSU-800', [EAN, 'PSU-800']);
+    await pause(20);
+    assert.deepEqual([taken, played, alertBox.textContent, scans.listing()], [['PSU'], ['bad', 'bad', 'ok'], 'XX-1: No item found.', true]);
+    clock.now += 3000;
+    scans.camera(EAN, [EAN]);
+    await pause(850);
+    clock.now += 700;
+    scans.camera('PSU-800', [EAN, 'PSU-800']);
+    await pause(20);
+    assert.equal(alertBox.textContent, 'XX-1: No item found.' + EAN + ': No item found.', 'named 0.7 s before: it stays');
+});
+
+test('the camera: the codes still in the picture when a label counts are those of the last moment', () => {
+    const { sightings } = load(['barcode-scanner.js']).BarcodeScanner;
+    const shown = sightings();
+    for (let i = 0; i < 3; i++) shown.seen(['PSU-800'], 1000 + i * 50);
+    assert.deepEqual(plain(shown.seen([EAN], 1200)), []);
+    assert.deepEqual(plain(shown.near()), ['PSU-800', EAN], 'the label left the picture 0.1 s ago');
+    shown.seen([EAN], 2000);
+    assert.deepEqual(plain(shown.near()), [EAN]);
 });
 
 test('the search field: emptied when a code typed into it is in the list, and when the switch is used', async () => {

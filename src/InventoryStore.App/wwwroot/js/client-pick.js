@@ -87,12 +87,13 @@ window.unbookedAfter = function (find, before) {
 // look: the classes of the parts. changed(client): after every change, null if nobody is picked. failed(message).
 window.clientPick = function (box, look, on) {
     var IDLE = window.clientPick.IDLE;
-    var client = null, lastUse = 0, timer = null;
+    var client = null, lastUse = 0, timer = null, scanned = Date.now();
     var hand = 0;    // how often the client was picked or let go of by hand
 
-    // byHand: picked or let go of by a person, not by a scan, the timer or a closed window
+    // byHand: picked or let go of by a person, not by a scan, the timer or a closed window. Also when nobody was picked:
+    // "Where to" of a list may still show a client released meanwhile, and emptying it lets go of that one (#51).
     function set(next, byHand) {
-        if (byHand && (client || next)) hand++;
+        if (byHand) hand++;
         client = next;
         touch();
         draw();
@@ -143,7 +144,9 @@ window.clientPick = function (box, look, on) {
         // True if the client shown until now is released by this call. Then nothing may be booked.
         expired: function () { var was = client; expire(); return !!was && !client; },
         // Something was scanned or booked
-        touch: function () { expire(); touch(); },
+        touch: function () { expire(); scanned = Date.now(); touch(); },
+        // When something was last scanned or booked, also with nobody picked (since the page opened)
+        scanned: function () { return scanned; },
         // When the client picked was last scanned for, picked or booked for (Date.now())
         used: function () { return client ? lastUse : 0; },
         // A customer number scanned when hand() was `since` and answered now is too late if the client was picked or let

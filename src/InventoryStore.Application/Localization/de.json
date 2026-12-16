@@ -1181,6 +1181,7 @@
   "The app generates a unique SSH key pair. The private key is stored securely in the app database. You only do this once.": "Die App erzeugt ein eigenes SSH-Schlüsselpaar. Der private Schlüssel wird sicher in der Datenbank der App gespeichert. Das ist nur einmal nötig.",
   "The app works without internet. Only these functions contact other servers.": "Die Anwendung läuft ohne Internet. Nur diese Funktionen verbinden sich mit anderen Servern.",
   "The booking had been saved after all.": "Die Buchung war doch gespeichert worden.",
+  "The client in “Where to” is no longer picked. Pick the client again. Nothing was booked.": "Der Kunde in „Wohin“ ist nicht mehr ausgewählt. Kunden erneut auswählen. Es wurde nichts gebucht.",
   "The client was released because nothing was scanned for 10 minutes. Nothing was booked.": "Der Kunde ist nach 10 Minuten ohne Scan nicht mehr ausgewählt. Es wurde nichts gebucht.",
   "The connection is back.": "Die Verbindung ist wieder da.",
   "The customer number {0} already belongs to {1}.": "Die Kundennummer {0} gehört bereits zu {1}.",

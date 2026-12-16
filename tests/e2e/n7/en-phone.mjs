@@ -1,5 +1,5 @@
 // n7/en-phone.mjs: English, 390 px, touch: the button and rows, the lock, a lost answer, a refused row on a long list,
-// two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px.
+// two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px, a long message on a low screen (#8).
 import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools } from './common.mjs';
 export async function run(){
 const {browser,page,errs}=await session(0,{locale:'en-US',viewport:{width:390,height:844},hasTouch:true,isMobile:true}); const {w,scan,button,alert,row,count,book,to,note,inView}=tools(page);
@@ -69,5 +69,10 @@ if(tp){ const pick=await tp.locator('#term-for button').boundingBox(); ok(pick&&
   const lang=await tp.evaluate(()=>[...document.querySelectorAll('#term-app a.small, #term-app .small a')].filter(a=>a.offsetParent).map(a=>Math.round(a.getBoundingClientRect().height)));
   await tp.goto('/'); await tp.waitForTimeout(800); const links=await tp.evaluate(()=>[...document.querySelectorAll('.btn-link:not(.client-pick-link)')].filter(b=>b.offsetParent).map(b=>getComputedStyle(b).minHeight+'/'+Math.round(b.getBoundingClientRect().height)));
   ok(links.length>0&&links.every(l=>l.startsWith('0px/'))&&lang.every(h=>h<44),'6: other text links keep their size (no minimum height; a name on two lines is taller)',links.join()+' | lang '+lang.join()); await tp.close(); }
+// #8: many scans not taken on a low phone screen: the message scrolls in its box, the newest line shown, the rows stay below
+await page.setViewportSize({width:360,height:640}); await w(300);
+for(let i=1;i<=6;i++) await scan('XX-NIX-'+i,500); await w(500);
+const box=await page.evaluate(()=>{const a=document.getElementById('term-alert'); return {h:a.getBoundingClientRect().height,end:a.scrollTop+a.clientHeight>=a.scrollHeight-1,text:a.innerText};});
+ok(box.h<=6*16+1&&box.end&&box.text.includes('XX-NIX-1: No item found.')&&box.text.includes('XX-NIX-6: No item found.'),'#8: six unknown codes at 360x640: listed in a box at most 6rem high, scrolled to the newest',JSON.stringify(box).slice(0,160));
 ok(!errs.length,'no script errors (en, phone)',errs.join(' | ')); await browser.close();
 }

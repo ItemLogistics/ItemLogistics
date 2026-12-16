@@ -151,3 +151,50 @@ test('the scans the list did not take are still listed in the message (the scan 
     t.alertBox.textContent = 'Something else';
     assert.equal(t.scans.listing(), false);
 });
+
+test('"Where to" emptied while a customer number is looked up, its client released by closing the window or the timer: ignored (#51)', async () => {
+    const muster = { id: 5, displayName: 'Muster GmbH' }, beispiel = { id: 6, displayName: 'Beispiel AG' };
+    const t = several({ answers: { 'K-100': Promise.resolve(muster), 'B-200': later(beispiel, 20) } });
+    t.scans.code('K-100');
+    await t.settled();
+    t.release();    // "Where to" still shows Muster GmbH, nobody is picked
+    t.scans.code('B-200');
+    t.events().person(null);    // "Where to" emptied by hand
+    await t.scans.settled();
+    assert.deepEqual([t.picked.get(), t.alertBox.textContent], [null, 'B-200: ignored, the client was removed.']);
+});
+
+test('the client of the list is no longer picked while scans went on one at a time: Send asks to pick the client again', async () => {
+    const muster = { id: 5, displayName: 'Muster GmbH' }, beispiel = { id: 6, displayName: 'Beispiel AG' };
+    const t = several({ answers: { 'K-100': Promise.resolve(muster), DRILL: Promise.resolve({ id: 1, name: 'Drill' }) } });
+    t.scans.code('K-100');
+    t.scans.code('DRILL');
+    await t.settled();
+    t.scans.toggle();
+    t.picked.set(beispiel);    // another client one at a time, then 12 minutes of scans
+    for (let i = 0; i < 3; i++) { t.clock.now += 4 * 60 * 1000; t.picked.touch(); }
+    t.scans.toggle();
+    t.send.click();
+    assert.deepEqual([t.sent, t.alerts.at(-1)], [[], ['The client in “Where to” is no longer picked. Pick the client again. Nothing was booked.', 'warning']]);
+});
+
+test('opened for one item: the scans the list did not take are named once more, with the open booking', async () => {
+    const t = several({ answers: {} });
+    t.scans.code('NOPE');
+    await t.settled();
+    t.setLocked('A booking is being sent.');
+    t.scans.one();
+    t.alertBox.textContent = '';    // the window shows one item
+    t.scans.held();
+    assert.deepEqual([t.scans.on(), t.alertBox.textContent, t.scans.listing()],
+        [false, 'NOPE: No item found.A booking of several items is still open. Show open booking', false]);
+    // Switched by hand: nothing to name the next time
+    t.scans.toggle();
+    t.scans.code('NOPE');
+    await t.settled();
+    t.scans.toggle();
+    t.alertBox.textContent = '';
+    t.scans.one();
+    t.scans.held();
+    assert.equal(t.alertBox.textContent, 'A booking of several items is still open. Show open booking');
+});

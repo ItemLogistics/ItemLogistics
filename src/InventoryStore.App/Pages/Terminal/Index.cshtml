@@ -64,6 +64,10 @@
         .term-camera.term-listing #term-list-box > :first-child > :first-child { font-size: 1.1rem !important; }
         .term-camera.term-listing #term-list-box [data-act=clear] { min-height: 44px; font-size: 1rem; padding: .25rem .75rem; white-space: nowrap; }
         @@media (max-height: 720px) and (pointer: coarse) { .term-listing #term-scan-video { max-height: 15vh; object-fit: contain; } }
+        /* A very low window on a computer: a lower band of the picture. The scans the list did not take scroll in their box. */
+        @@media (max-height: 600px) and (pointer: fine) { .term-listing #term-scan-video { max-height: 15vh; } }
+        .term-listing #term-alert { max-height: 12rem; overflow-y: auto; }
+        @@media (max-height: 720px) { .term-listing #term-alert { max-height: 6rem; } }
         /* The kit named in a message, with its button beside it: one line where it fits */
         .term-listing #term-alert .scan-kit-line .term-btn { min-height: 48px; font-size: 1rem; padding: .25rem .75rem; }
         .term-co-item { font-size: 1.05rem; }

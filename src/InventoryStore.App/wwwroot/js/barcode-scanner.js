@@ -7,7 +7,7 @@
 //       onError:  function (err)  { ... },
 //       continuous: function () { ... }      // optional: while true, the camera stays on and
 //   });                                      // onResult(text, picture) fires for each label shown (see
-//                                            // sightings), with all codes of the picture it counted in
+//                                            // sightings), with all codes still in the picture when it counted
 //   ctl.stop();                               // stop the camera + decode loop
 //
 //   BarcodeScanner.scanFromImageFile(file)    // -> Promise<text> (photo capture)
@@ -89,7 +89,8 @@
 
     // The labels seen by a camera that stays on. seen(texts, now): the codes read in one picture; returns those that
     // count now: read SAME_READS times since they came into the picture, and not counted since. A code not seen for
-    // GONE_MS has left the picture, also a misread one: it starts again from nothing.
+    // GONE_MS has left the picture, also a misread one: it starts again from nothing. near(): the codes read in the
+    // pictures of the last GONE_MS, the label of a box turned in the hand that shows its maker's code now.
     function sightings() {
         var codes = new Map();    // text -> { reads, last, counted }
         return {
@@ -104,7 +105,8 @@
                     if (!code.counted && code.reads >= SAME_READS) { code.counted = true; count.push(text); }
                 });
                 return count;
-            }
+            },
+            near: function () { return Array.from(codes.keys()); }
         };
     }
 
@@ -141,7 +143,7 @@
         function picture(texts) {
             if (stopped || !texts.length) return;
             if (!isContinuous()) { found(texts[0]); return; }
-            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, texts); });
+            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, shown.near()); });
         }
 
         function loop() {

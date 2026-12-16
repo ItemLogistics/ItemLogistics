@@ -8,7 +8,8 @@
 // scanKeys(isActive, on): on.typed(append) keys while no field has the cursor: the page puts the cursor into its search
 // field on.field, keeping what was typed just before (append) or replacing it. on.code(code) a scan typed into another
 // field, which gets back what it had (the quantity of a row; the same test as in sendScansTo: keys less than 50 ms apart,
-// at least three, then Enter). on.enter() Enter in the empty search field: the page may book the list (true: done); not
+// at least three, then Enter). The cursor then goes to the search field as by on.typed, so that the next scan is not
+// typed into the quantity: the first keys of a code are no scan yet and would be taken as digits. on.enter() Enter in the empty search field: the page may book the list (true: done); not
 // within a second of an Enter that searched or scanned, which a person may press twice.
 // A field that takes scans itself (data-own-scans: "Where to", the job number) is left alone.
 (function () {
@@ -22,13 +23,18 @@
     // before it make, { code, place, before, held }, or null; held: some of its keys were held back from the page. A scan stays one when the element with the cursor changes in
     // the middle of it: the list redraws its rows when the answer to the scan before comes.
     // While a scan is typed into a field (three fast keys), the field says what it had before (data-scan-before), so
-    // that a row drawn again meanwhile keeps that and not the half code (scanListCore.settle).
+    // that a row drawn again meanwhile keeps that and not the half code (scanListCore.settle, scanKeys.before). Each key
+    // typed into a field also leaves when it came and what the field had before its keys (data-key-at, data-key-before):
+    // a row drawn again less than GAP after a key may be in the middle of the first keys of a code.
     function reader() {
         var burst = null;
-        function mark(on) {
+        function mark(on, at) {
             var place = burst && burst.place;
             if (!place || !place.setAttribute || burst.before === null) return;
             if (on) place.setAttribute('data-scan-before', burst.before); else place.removeAttribute('data-scan-before');
+            if (at === undefined) { place.removeAttribute('data-key-at'); place.removeAttribute('data-key-before'); return; }
+            place.setAttribute('data-key-at', String(at));
+            place.setAttribute('data-key-before', burst.before);
         }
         return {
             key: function (key, at, place, before) {
@@ -37,7 +43,8 @@
                 if (!fast) { mark(false); burst = { code: '', place: place, before: before }; }
                 burst.code += key;
                 burst.at = at;
-                mark(fast && burst.code.length >= LEAST);    // not two digits of a quantity typed fast by a person
+                // not two digits of a quantity typed fast by a person
+                mark(fast && burst.code.length >= LEAST, place === burst.place ? at : undefined);
                 return { fast: fast, ended: ended };
             },
             enter: function (at) {
@@ -88,6 +95,8 @@
                 e.stopImmediatePropagation();
                 searched = e.timeStamp;
                 if (scan.place.value !== scan.before) scan.place.value = scan.before;
+                // The field is left as by Tab, it keeps what it had. Not if a redraw took the cursor already.
+                if (kind(scan.place) === 'field' && document.activeElement === scan.place) on.typed(false);
                 on.code(scan.code);
                 return;
             }
@@ -103,6 +112,13 @@
             // A space alone presses the button that has the cursor
             if (e.key !== ' ') on.typed(e.timeStamp - previous < SAME);
         }, true);
+    };
+    // What a field had before the keys being typed into it may be a scan: three fast keys, or a key less than GAP ago
+    // (the first keys of a code). null: what it has is typed.
+    window.scanKeys.before = function (field, now) {
+        if (field.hasAttribute('data-scan-before')) return field.getAttribute('data-scan-before');
+        var at = field.hasAttribute('data-key-at') ? +field.getAttribute('data-key-at') : -Infinity;
+        return now - at < GAP ? field.getAttribute('data-key-before') : null;
     };
     window.scanKeys.reader = reader;
     window.scanKeys.kind = kind;
