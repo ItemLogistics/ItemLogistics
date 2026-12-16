@@ -72,9 +72,10 @@
             placeBar, personBox, job, sendButton, note, discardButton);
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
-        // gets back what it had (the same test as in sendScansTo).
+        // gets back what it had (the same test as in sendScansTo). data-own-scans: scan-keys.js leaves them to it.
         function catchScans(field, putBack) {
             if (!on.scan) return;
+            field.setAttribute('data-own-scans', '');
             var burst = null;
             field.addEventListener('keydown', function (e) {
                 var fast = !!burst && e.timeStamp - burst.at < 50;

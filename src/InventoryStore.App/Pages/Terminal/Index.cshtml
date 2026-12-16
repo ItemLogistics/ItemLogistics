@@ -43,6 +43,8 @@
         .term-step-btn { min-width: 84px; min-height: 84px; font-size: 2rem; }
         .term-card { border-radius: 18px; }
         #term-scan-video { width: 100%; max-height: 320px; background: #000; border-radius: 14px; object-fit: cover; }
+        /* Scanning several, the camera stays on: the newest rows of the list stay in sight below it */
+        .term-listing #term-scan-video { max-height: min(320px, 30vh); }
         .term-co-item { font-size: 1.05rem; }
         .client-list { max-height: 240px; }
         .client-row { padding: .65rem .9rem; font-size: 1.1rem; }
@@ -253,6 +255,9 @@
     <script src="~/js/client-pick.js" asp-append-version="true"></script>
     <script src="~/js/scan-list-core.js" asp-append-version="true"></script>
     <script src="~/js/scan-list.js" asp-append-version="true"></script>
+    <script src="~/js/scan-keys.js" asp-append-version="true"></script>
+    <script src="~/js/scan-feedback.js" asp-append-version="true"></script>
+    <script src="~/js/scan-several.js" asp-append-version="true"></script>
     <script src="~/js/terminal.js" asp-append-version="true"></script>
     <partial name="_PwaScript" />
 </body>

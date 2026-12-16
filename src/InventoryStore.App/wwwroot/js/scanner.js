@@ -36,6 +36,7 @@
         _scannerDidAction = false;
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
+        opening(!!sku);
         if (sku) {
             skuInput.value = sku.trim();
             lookupBarcode(sku.trim());
@@ -48,9 +49,9 @@
         if (!scannerResult.classList.contains('d-none')) skuInput.select();
     });
 
-    sendScansTo(skuInput, function () {
-        return modalEl.classList.contains('show') && document.querySelectorAll('.modal.show').length === 1;
-    });
+    // In "Scan several" the list takes the keys of a scanner itself (scan-several.js)
+    function isOnTop() { return modalEl.classList.contains('show') && document.querySelectorAll('.modal.show').length === 1; }
+    sendScansTo(skuInput, function () { return isOnTop() && !listOn(); });
 
     window.closeModal = function () { stopLive(true); };
 
@@ -58,7 +59,8 @@
         stopLive(true);
         pickNo = ++lookupNo;    // a number that was scanned last must not pick a client for the next time
         picked.release();
-        if (_scannerDidAction) {
+        // A list that is not booked yet stays in the page, until the scan window is opened again
+        if (_scannerDidAction && !(scans && (scans.list.size() || scans.list.locked()))) {
             _scannerDidAction = false;
             showFlashToast(t('Action completed.'));
             location.reload();
@@ -98,7 +100,12 @@
         scannerError.classList.add('d-none');
         scannerActive.classList.remove('d-none');
         scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
-            onResult: function (text) { stopLive(false); skuInput.value = text; lookupBarcode(text); },
+            // In the list the camera stays on: one label after the other, each counted once while it is in the picture
+            continuous: listOn,
+            onResult: function (text) {
+                if (listOn()) { scans.code(text); return; }
+                stopLive(false); skuInput.value = text; lookupBarcode(text);
+            },
             onError: function (err) {
                 stopLive(true);
                 document.getElementById('scanner-error-msg').textContent = t('Camera unavailable: {0}', err.message || err);
@@ -140,6 +147,7 @@
     }, {
         changed: function (client) {
             if (client) pickNo = lookupNo;
+            if (listOn()) scans.list.setClient(client);
             ['checkout-client-input', 'checkout-client-id'].forEach(function (id) { document.getElementById(id).value = ''; });
             ['checkout-client-dd', 'checkout-client-err'].forEach(function (id) { document.getElementById(id).classList.add('d-none'); });
             document.getElementById('checkout-client').classList.toggle('d-none', !!client);    // asks for a name only if nobody is picked
@@ -190,7 +198,7 @@
 
     document.querySelectorAll('input[name="modal-search-type"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
-            if (skuInput.value.trim()) doManualSearch();
+            if (skuInput.value.trim() && !listOn()) doManualSearch();    // in the list it would be added once more
         });
     });
 
@@ -203,8 +211,9 @@
 
     // Shows what `find` returns: one item, a list to choose from, or "not found".
     function lookUp(title, query, search) {
+        if (listOn()) { scans.take(search(), query); return; }
         picked.touch();
-        var no = ++lookupNo;
+        var no = ++lookupNo, at = switches();
         var before = unbooked, find = search();
         unbooked = unbookedAfter(find, before);
         if (!isLocationLabel(query)) lastItem = null;    // now, because a label can be scanned before the answer is here
@@ -215,6 +224,7 @@
         find.then(function (found) {
             // Also if the next item was scanned meanwhile, otherwise it is booked on the client of before
             if (found && found.displayName) { takeClient(found, no, before); return; }
+            if (no !== lookupNo && at !== switches()) { scans.switchedAway(query || found && (found.sku || found.name)); return; }
             if (no !== lookupNo) { if (!found || !found.id) missed(found && found.length ? t('Several matches. Scan it again.') : t('No item found.')); return; }
             if (found && found.contents) { showLocation(found); return; }
             if (found && found.id) { loadItemStatus(found); return; }
@@ -373,15 +383,15 @@
                 failed: function (message) { showActionAlert(message || t('Action failed.')); }
             });
     }
-    window.pickListedLocation = function () { if (listed.location) showLocation(listed.location); };
-    window.pickListedClient = function () { if (listed.client) takeClient(listed.client, ++lookupNo, listed.before); };
+    window.pickListedLocation = function () { if (listed.location) listOn() ? scans.take(Promise.resolve(listed.location), listed.location.name) : showLocation(listed.location); };
+    window.pickListedClient = function () { if (listed.client) listOn() ? scans.take(Promise.resolve(listed.client), listed.client.displayName) : takeClient(listed.client, ++lookupNo, listed.before); };
 
     function showPickDialog(results, query, before) {
         pendingAddQuery = query || '';
         clearCard(t('Select an item'));
-        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before };
-        // The label of a location must not become the SKU of a new item
-        document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query));
+        listed = { location: results.find(function (r) { return r.contents; }), client: results.find(function (r) { return r.displayName; }), before: before, items: results };
+        // The label of a location must not become the SKU of a new item. The list takes only items that are there.
+        document.getElementById('picker-add-item').classList.toggle('d-none', !window.canManage || isLocationLabel(query) || listOn());
         var picker = document.getElementById('search-results-picker');
         picker.classList.remove('d-none');
         document.getElementById('search-results-list').innerHTML = results.map(function (r) {
@@ -460,7 +470,13 @@
     };
 
     window.lookupById = function (id) {
-        if (!modalEl.classList.contains('show')) resetScanner();
+        // A choice in the list of matches goes into the list. Opened for one item: one at a time.
+        if (listOn() && modalEl.classList.contains('show')) {
+            var chosen = (listed.items || []).find(function (r) { return r.id === id && !r.contents && !r.displayName; });
+            scans.take(itemStatus(id), chosen && chosen.name);
+            return;
+        }
+        if (!modalEl.classList.contains('show')) { resetScanner(); opening(true); }
         bsModal = bsModal || new bootstrap.Modal(modalEl);
         bsModal.show();
         currentScannedSku = null;
@@ -655,6 +671,47 @@
 
     clientField(document.getElementById('checkout-client-input'), document.getElementById('checkout-client-id'), document.getElementById('checkout-client-dd'),
         { failed: function (message) { showActionAlert(message); } });
+
+    // ── Scan several (scan-several.js), for those who may book ──────────────────
+    var listBox = document.getElementById('scan-list-box'), actionAlert = document.getElementById('scanner-action-alert');
+    var scans = listBox && scanSeveral(listBox,
+        { btn: 'btn btn-outline-primary', chosen: 'btn btn-primary', remove: 'btn btn-outline-danger px-3',
+          input: 'form-control', big: 'btn btn-primary btn-lg w-100 mt-2', close: 'btn btn-outline-secondary px-3' },
+        {
+            alert: showActionAlert, hide: function () { actionAlert.classList.add('d-none'); }, alertBox: actionAlert,
+            picked: picked, field: skuInput, active: isOnTop,
+            begin: function () { lookupNo++; },
+            pick: function (found) { scannerResult.classList.remove('d-none'); showPickDialog(found, '', nothingUnbooked); },
+            clear: function () { clearCard(''); scannerResult.classList.add('d-none'); },
+            openKit: function (kitId) { lookupById(kitId); },
+            done: function () { _scannerDidAction = true; if (typeof loadAvailableItems === 'function') loadAvailableItems(); },
+            switched: function (on) {
+                lookupNo++;
+                clearCard('');
+                scannerResult.classList.add('d-none');
+                actionAlert.classList.add('d-none');
+                lastItem = null;
+                unbooked = nothingUnbooked;
+                if (!scanning) scannerIdle.classList.remove('d-none');
+                document.getElementById('scan-list').classList.toggle('d-none', !on);
+                modalEl.classList.toggle('scan-listing', on);
+                document.getElementById('scan-for').classList.toggle('d-none', on);    // "Where to" of the list says to whom
+                var button = document.getElementById('scan-list-btn');
+                button.className = 'btn btn-sm w-100 mt-2 ' + (on ? 'btn-primary' : 'btn-outline-primary');
+                button.setAttribute('aria-pressed', String(on));
+                document.getElementById('scan-list-text').textContent = on ? t('One at a time') : t('Scan several');
+                document.getElementById('scanner-hint').textContent = on ? t('Hold the labels in front of the camera one after the other. Each counts once while it stays in the picture.') : t('Point the camera at the barcode');
+            }
+        });
+    function listOn() { return !!scans && scans.on(); }
+    function switches() { return scans ? scans.switches() : 0; }
+    window.toggleScanList = function () { if (scans) scans.toggle(); };
+    // The scan window opens: a booking left open by an earlier page is shown locked. Opened for one item: one at a time.
+    function opening(one) {
+        if (!scans) return;
+        if (one && scans.on()) scans.toggle();
+        scans.start();
+    }
 
     window.showMetadataInfo = function () {
         if (!(window.modules && window.modules.lookup)) return;

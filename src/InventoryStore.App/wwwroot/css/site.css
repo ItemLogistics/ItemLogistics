@@ -265,6 +265,9 @@ html, body {
     background: #000;
 }
 
+/* Scanning several, the camera stays on: the newest rows of the list stay in sight below it */
+.scan-listing .scanner-viewport video { max-height: min(320px, 30vh); }
+
 /* ── Stat cards ──────────────────────────────── */
 
 .stat-card {

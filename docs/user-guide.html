@@ -598,6 +598,7 @@ sudo systemctl restart inventorystore</code></pre>
         <li><strong>Name</strong> - type part of an item name. All matching items are shown so you can pick the right one.</li>
       </ul>
       <p>If multiple items match, a list appears. Click any result to load that item. Once an item is loaded you can check it out, check it in, consume, or restock it without navigating away.</p>
+      <p>Admins, Managers and Staff also find <strong>Scan several</strong> under the search field: scan items one after the other, with a barcode scanner or the camera, and book them together. See <a href="#scan-several">Scan several items</a>.</p>
 
       <h3>Adding an item from the scanner</h3>
       <p>If no item is found, an <strong>Add Item</strong> button appears (Admin and Manager only). Click it to fill in a quick form right inside the scanner: name, type (Reusable or Consumable), quantity, and optional location. Click <strong>Add &amp; Continue</strong> to create the item and load it immediately. If you scanned a barcode, the SKU is attached to the new item automatically. The label of a location never offers <strong>Add Item</strong>.</p>
@@ -655,6 +656,12 @@ sudo systemctl restart inventorystore</code></pre>
 
       <h3 id="scan-several">Scan several items</h3>
       <p>To hand out, take back or put away several items at once, tap <strong>Scan several</strong> under the search box. Everything you scan now goes into a list instead of opening its card, the newest on top. Scanning an item that is already in the list adds one piece and brings its row to the top for a moment. Tap <strong>One at a time</strong> to go back; the list stays until you book it. A scan whose answer arrives only after you switched is not shown in the other mode; the Terminal says so, scan it again.</p>
+      <p>The scan window has the same button under its search field, with the same list. Opening the scan window for one item, for example with <strong>Checkout</strong> on the Dashboard or with a code typed on the Dashboard, switches back to one at a time; the list stays. A list that is not booked yet also stays when the scan window is closed, and is there again when it is opened.</p>
+      <ul>
+        <li><strong>With a barcode scanner</strong> (USB or Bluetooth, set to end each code with Enter): scan item after item, nothing needs to be tapped or clicked in between. Each code goes into the list wherever the cursor is. A field you were typing in keeps what you typed; only the scanned code goes into the list, and the Enter of the scanner presses no button. Codes scanned faster than the app can look them up go into the list in the order they were scanned. No field needs the cursor, so on a phone or tablet the on-screen keyboard stays closed.</li>
+        <li><strong>With the camera:</strong> tap the camera button. In the list it stays on and adds one label after the other. A label counts once while it stays in the picture, however long you hold it. To add one more piece, take the label out of the picture for about two seconds and show it again, or tap <strong>+</strong> on its row. Camera and barcode scanner can be used for the same list.</li>
+      </ul>
+      <p>Each scan the list takes gives a short beep and, on a phone that can, a short vibration. A scan it does not take (an unknown code, a kit, a scan while a booking is being sent) gives two low beeps and a longer vibration, and the message names the code; several such codes are listed together until the next message. The sound follows the device: an iPhone set to silent stays silent, elsewhere the media volume applies. iPhones do not vibrate for a web page. Scanning one item at a time makes no sound, as before.</p>
       <p>Under the list, <strong>Where to</strong> says where all of it goes:</p>
       <ul>
         <li>a <strong>name</strong>, or a <strong>customer number</strong> (typed or scanned): the items are checked out to that person or client, and consumables are used up for them. With the Job Numbers module on, a job number can be added for the whole list.</li>
@@ -666,7 +673,7 @@ sudo systemctl restart inventorystore</code></pre>
         <li><strong>Whose is it?</strong> If several people have the same item, its row asks whose pieces came back. Tap the right person.</li>
         <li><strong>Part of it back:</strong> set the quantity to the number of pieces that came back. The rest stays checked out to the same person, with the same date and job number.</li>
         <li><strong>Back onto another shelf:</strong> if pieces of the item are still on their usual shelf, the usual place stays and only the returned pieces are booked. Tap <strong>Move all pieces to … instead</strong> to make the new shelf the usual place of all of them.</li>
-        <li><strong>Kits</strong> cannot be in the list. Scanning one shows a hint with an <strong>Open kit</strong> button. The parts of a kit can be returned in the list one by one; when the last one is back, the Terminal says so and offers to open the kit to check it in.</li>
+        <li><strong>Kits</strong> cannot be in the list. Scanning one shows a hint with an <strong>Open kit</strong> button, which switches to one at a time and opens the kit. The parts of a kit can be returned in the list one by one; when the last one is back, the Terminal says so and offers to open the kit to check it in.</li>
       </ul>
       <p>All rows are booked together or not at all. If one row cannot be booked, nothing is saved, that row turns red and is brought into view, and the reason is shown under the button. Fix or remove the row and tap the button again.</p>
       <div class="callout">

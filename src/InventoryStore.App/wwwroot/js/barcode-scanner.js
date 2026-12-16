@@ -4,8 +4,9 @@
 //
 //   var ctl = BarcodeScanner.scanFromVideo(videoEl, {
 //       onResult: function (text) { ... },   // fires once, then the camera stops
-//       onError:  function (err)  { ... }
-//   });
+//       onError:  function (err)  { ... },
+//       continuous: function () { ... }      // optional: while true, the camera stays on and
+//   });                                      // onResult fires for each label shown (see sightings)
 //   ctl.stop();                               // stop the camera + decode loop
 //
 //   BarcodeScanner.scanFromImageFile(file)    // -> Promise<text> (photo capture)
@@ -24,6 +25,9 @@
     // browser may report them in turns.
     var SAME_READS = 3;
     var NEXT_PICTURE_MS = 50;
+    // Continuous (Scan several): a label held in front of the camera counts once. It counts again only after it was
+    // not seen for this long, as when it was taken away and shown again.
+    var GONE_MS = 1500;
     var ZBAR_URL = '/lib/zbar-wasm/index.js';
 
     // ── Native BarcodeDetector ─────────────────────────────────────────────
@@ -81,6 +85,27 @@
         return _ctx.getImageData(0, 0, w, h);
     }
 
+    // The labels seen by a camera that stays on. seen(texts, now): the codes read in one picture; returns those that
+    // count now: read SAME_READS times since they came into the picture, and not counted since. A code not seen for
+    // GONE_MS has left the picture, also a misread one: it starts again from nothing.
+    function sightings() {
+        var codes = new Map();    // text -> { reads, last, counted }
+        return {
+            seen: function (texts, now) {
+                codes.forEach(function (code, text) { if (now - code.last > GONE_MS) codes.delete(text); });
+                var count = [];
+                texts.filter(function (text, i) { return text && texts.indexOf(text) === i; }).forEach(function (text) {
+                    var code = codes.get(text) || { reads: 0, counted: false };
+                    code.reads++;
+                    code.last = now;
+                    codes.set(text, code);
+                    if (!code.counted && code.reads >= SAME_READS) { code.counted = true; count.push(text); }
+                });
+                return count;
+            }
+        };
+    }
+
     // ── Live video scanning ────────────────────────────────────────────────
     function scanFromVideo(videoEl, opts) {
         opts = opts || {};
@@ -92,6 +117,8 @@
         var detector = null;   // native detector, when available
         var zbar     = null;   // zbar module, when falling back
         var reads    = new Map();   // text -> how often it was read
+        var shown    = sightings();   // the same while the camera stays on
+        function isContinuous() { return typeof opts.continuous === 'function' ? !!opts.continuous() : !!opts.continuous; }
 
         function cleanup() {
             stopped = true;
@@ -108,6 +135,13 @@
             onResult(text);
         }
 
+        // The codes of one picture. Staying on, every label in it counts; otherwise the first one, and the camera stops.
+        function picture(texts) {
+            if (stopped || !texts.length) return;
+            if (!isContinuous()) { found(texts[0]); return; }
+            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text); });
+        }
+
         function loop() {
             if (stopped) return;
             // Wait until the stream has real frames to read.
@@ -115,12 +149,12 @@
             var work;
             if (detector) {
                 work = detector.detect(videoEl).then(function (codes) {
-                    if (codes && codes.length) found(codes[0].rawValue);
+                    picture((codes || []).map(function (c) { return c.rawValue; }));
                 });
             } else {
                 var img = toImageData(videoEl, videoEl.videoWidth, videoEl.videoHeight, 640);
                 work = zbar.scanImageData(img).then(function (syms) {
-                    if (syms && syms.length) found(syms[0].decode());
+                    picture((syms || []).map(function (s) { return s.decode(); }));
                 });
             }
             // Errors mid-stream (a blurry frame, a busy decoder) are non-fatal; keep going.
@@ -183,6 +217,7 @@
 
     window.BarcodeScanner = {
         scanFromVideo: scanFromVideo,
-        scanFromImageFile: scanFromImageFile
+        scanFromImageFile: scanFromImageFile,
+        sightings: sightings
     };
 })();
