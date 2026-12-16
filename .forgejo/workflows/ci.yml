@@ -39,8 +39,8 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
-      - name: Test the browser scripts
-        run: node --test tests/scripts/*.test.mjs
+      - name: Test the browser scripts and the route lists
+        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
 
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
       # the release for the test instance and starts it once.
@@ -48,6 +48,13 @@ jobs:
         env:
           GIT_SHA: ${{ github.sha }}
         run: sh .forgejo/scripts/package-linux.sh release
+
+      # The packed app lists its own routes, and the list must match tests/contract/routes.json: a route that is added,
+      # removed or changed is seen in review (#65). No port is bound, the data folder is temporary.
+      - name: Routes match tests/contract/routes.json
+        env:
+          SHA: ${{ github.sha }}
+        run: sh .forgejo/scripts/dump-routes.sh --check "release/app-${SHA}.tar.gz"
 
       # Last on purpose: a green commit means its release is there. The test instance (.forgejo/deploy) polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.

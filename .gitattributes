@@ -3,3 +3,4 @@ deploy/*.service text eol=lf
 deploy/*.timer text eol=lf
 deploy/app.conf text eol=lf
 wwwroot/lib/** -text
+tests/contract/*.json text eol=lf
