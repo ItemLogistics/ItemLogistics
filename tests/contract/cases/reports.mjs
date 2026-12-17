@@ -13,6 +13,6 @@ export default [
     { name: 'export-csv', path: '/Reports?handler=ExportCsv' },
     { name: 'export-checkouts-csv', path: '/Reports?handler=ExportCheckoutsCsv' },
     // The lines of open checkouts count the minutes up to now (MinutesOut), so only returned ones are recorded.
-    { name: 'export-jobs-csv', path: '/Reports?handler=ExportJobsCsv&show=Returned' },
+    { name: 'export-jobs-csv', module: 'jobs', path: '/Reports?handler=ExportJobsCsv&show=Returned' },
     { name: 'export-lost-csv', path: '/Reports?handler=ExportLostCsv' },
 ];

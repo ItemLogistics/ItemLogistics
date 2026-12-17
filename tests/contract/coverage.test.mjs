@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { MODULES } from './lib/modules.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -66,7 +67,9 @@ test('cases: well formed and each on a route of the app', () => {
             assert.ok(c.partial === undefined || (typeof c.partial === 'string' && c.partial.trim().length > 0),
                 `${at}: partial is a reason`);
             assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
-            assert.ok(expand(c).length > 0, `${at}: no identity or language left`);
+            assert.ok(c.module === undefined || MODULES.includes(c.module), `${at}: unknown module ${c.module}`);
+            assert.ok(c.offOnly === undefined || (c.offOnly === true && c.module), `${at}: offOnly is true, with a module`);
+            assert.ok(expand(c, true).length > 0, `${at}: no identity or language left`);
             const { error } = matchCase(index, c);
             assert.ok(!error, `${at}: ${error}`);
         }
@@ -87,8 +90,10 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
     assert.deepEqual(problems, []);
 });
 
+// The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs.
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
-    const files = readdirSync(new URL('expected/', import.meta.url)).filter(f => f.endsWith('.json')).sort();
+    const files = readdirSync(new URL('expected/', import.meta.url))
+        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-')).sort();
     assert.deepEqual(files, areas.map(a => `${a.area}.json`), 'expected/ and cases/ hold the same areas');
     for (const { area, cases } of areas) {
         const recorded = readExpected(area);

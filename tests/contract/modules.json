@@ -1,0 +1,234 @@
+[
+  {
+    "module": "sds",
+    "checks": [
+      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
+      "InventoryStore.App/Program.cs: GET /api/sds",
+      "InventoryStore.App/Program.cs: GET /api/sds/item/{itemId:int}",
+      "InventoryStore.App/Program.cs: GET /api/sds/lookup",
+      "InventoryStore.App/Program.cs: POST /api/sds/{id:int}/delete"
+    ],
+    "routes": [],
+    "pages": [
+      "pages/inventory",
+      "settings/settings-modules",
+      "settings/settings-modules-sds"
+    ]
+  },
+  {
+    "module": "cost",
+    "checks": [
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/cost/item/{itemId:int}",
+      "InventoryStore.App/Program.cs: GET /api/cost/valuation",
+      "InventoryStore.App/Program.cs: POST /api/cost/item/{itemId:int}"
+    ],
+    "routes": [],
+    "pages": [
+      "reports/reports",
+      "reports/reports-valuation",
+      "settings/settings-modules",
+      "settings/settings-modules-cost"
+    ]
+  },
+  {
+    "module": "forecast",
+    "checks": [
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/forecast"
+    ],
+    "routes": [],
+    "pages": [
+      "reports/reports",
+      "reports/reports-forecast",
+      "settings/settings-modules",
+      "settings/settings-modules-forecast"
+    ]
+  },
+  {
+    "module": "webhooks",
+    "checks": [
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
+      "InventoryStore.App/Program.cs: GET /api/webhooks",
+      "InventoryStore.App/Program.cs: POST /api/webhooks",
+      "InventoryStore.App/Program.cs: POST /api/webhooks/{id:int}/delete",
+      "InventoryStore.App/Program.cs: POST /api/webhooks/{id:int}/test",
+      "InventoryStore.App/Services/WebhookService.cs: DispatchAsync"
+    ],
+    "routes": [],
+    "pages": [
+      "settings/settings-modules",
+      "settings/settings-modules-webhooks"
+    ]
+  },
+  {
+    "module": "api",
+    "checks": [
+      "InventoryStore.App/Api/ApiKeyEndpoints.cs: GET /api/apikeys",
+      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys",
+      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/delete",
+      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/enabled",
+      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/rotate",
+      "InventoryStore.App/Api/PublicApiFilter.cs: InvokeAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Program.cs: ConfigureApp"
+    ],
+    "routes": [
+      "GET /api/docs",
+      "GET /api/docs/v1/openapi.json",
+      "GET /api/docs/{**file}",
+      "GET /api/v1/consumables",
+      "GET /api/v1/consumables/by-sku/{sku}",
+      "GET /api/v1/consumables/{id:int}",
+      "POST /api/v1/consumables/{id:int}/consume",
+      "POST /api/v1/consumables/{id:int}/restock"
+    ],
+    "pages": [
+      "settings/settings-modules",
+      "settings/settings-modules-api"
+    ]
+  },
+  {
+    "module": "kits",
+    "checks": [
+      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostCreateItemAsync",
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}",
+      "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/pending",
+      "InventoryStore.App/Program.cs: POST /api/inventory/kit/checkin",
+      "InventoryStore.App/Program.cs: POST /api/inventory/kit/reconcile"
+    ],
+    "routes": [],
+    "pages": [
+      "pages/inventory",
+      "reports/reports",
+      "reports/reports-kits",
+      "reports/reports-reconcile",
+      "settings/settings-modules",
+      "settings/settings-modules-kits"
+    ]
+  },
+  {
+    "module": "jobs",
+    "checks": [
+      "InventoryStore.App/Api/JobEndpoints.cs: GET /api/jobs/item/{id:int}",
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetExportJobsCsvAsync",
+      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
+      "InventoryStore.App/Pages/Terminal/Index.cshtml: view"
+    ],
+    "routes": [],
+    "pages": [
+      "reports/reports",
+      "reports/reports-jobs"
+    ]
+  },
+  {
+    "module": "numbers",
+    "checks": [
+      "InventoryStore.App/Api/NumberTemplateEndpoints.cs: GET /api/number-templates",
+      "InventoryStore.App/Pages/Clients/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
+      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
+      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
+      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
+      "InventoryStore.Application/Services/ClientService.cs: QuickCreateAsync",
+      "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
+    ],
+    "routes": [
+      "GET /Settings",
+      "POST /Settings?handler=AddNumberTemplate",
+      "POST /Settings?handler=DeleteNumberTemplate",
+      "POST /Settings?handler=EditNumberTemplate"
+    ],
+    "pages": [
+      "pages/clients",
+      "pages/inventory",
+      "smoke/settings",
+      "settings/settings-numbers",
+      "settings/settings-modules"
+    ]
+  },
+  {
+    "module": "maintenance",
+    "checks": [
+      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/inventory/maintenance/status/{id:int}",
+      "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/out",
+      "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/return",
+      "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/schedule"
+    ],
+    "routes": [],
+    "pages": [
+      "reports/reports",
+      "reports/reports-maintenance",
+      "smoke/settings",
+      "settings/settings-vendors",
+      "settings/settings-modules",
+      "settings/settings-modules-maintenance"
+    ]
+  },
+  {
+    "module": "ai",
+    "checks": [
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
+      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/ai/chat/history/{conversationId:int}",
+      "InventoryStore.App/Program.cs: GET /api/ai/chat/status",
+      "InventoryStore.App/Program.cs: POST /api/ai/chat/ask"
+    ],
+    "routes": [],
+    "pages": [
+      "pages/dashboard",
+      "settings/settings-modules",
+      "settings/settings-modules-ai"
+    ]
+  },
+  {
+    "module": "email",
+    "checks": [
+      "InventoryStore.App/Pages/Auth/ForgotPassword.cshtml.cs: IsAvailableAsync",
+      "InventoryStore.App/Pages/Auth/Login.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
+    ],
+    "routes": [
+      "GET /Auth/ForgotPassword",
+      "POST /Auth/ForgotPassword"
+    ],
+    "pages": [
+      "smoke/login-page",
+      "settings/settings-modules",
+      "settings/settings-modules-email"
+    ]
+  },
+  {
+    "module": "lookup",
+    "checks": [
+      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
+      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
+      "InventoryStore.App/Program.cs: GET /api/barcode-lookup",
+      "InventoryStore.App/Program.cs: GET /api/metadata",
+      "InventoryStore.App/Program.cs: POST /api/metadata/{id:int}/delete",
+      "InventoryStore.App/Program.cs: POST /api/metadata/{id:int}/refresh"
+    ],
+    "routes": [],
+    "pages": [
+      "pages/dashboard",
+      "pages/inventory"
+    ]
+  }
+]

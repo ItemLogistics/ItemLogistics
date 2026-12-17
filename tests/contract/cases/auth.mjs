@@ -1,7 +1,7 @@
 // The sign-in pages besides /Auth/Login (in smoke) and the language switch. /Auth/Setup only redirects once the first
 // admin exists; /Auth/ForgotPassword only while email delivery is set up (it is not in a contract run).
 export default [
-    { name: 'forgot-password', path: '/Auth/ForgotPassword' },
+    { name: 'forgot-password', module: 'email', path: '/Auth/ForgotPassword' },
     { name: 'reset-password', path: '/Auth/ResetPassword' },
     { name: 'reset-password-token', path: '/Auth/ResetPassword?token=not-a-real-token' },
     { name: 'setup', path: '/Auth/Setup' },

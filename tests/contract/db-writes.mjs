@@ -32,6 +32,11 @@ function snapshot() {
             for (const column of IGNORED[table] ?? []) delete row[column];
             rows.push(`${table}\t${JSON.stringify(row)}`);
         }
+    // The id counters of AUTOINCREMENT tables too: a row added and deleted again leaves no row, but moves the counter.
+    // ActivityLogs counts the sign-ins of every run.
+    const seq = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get();
+    if (seq) for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all())
+        if (row.name !== 'ActivityLogs') rows.push(`sqlite_sequence\t${JSON.stringify(row)}`);
     db.close();
     return rows.sort();
 }

@@ -38,35 +38,35 @@ export default withoutCsrf([
 
     // The Public API checks the key first, then the body, then the item; a refused one changes no stock.
     {
-        name: 'v1-consume-zero', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
+        name: 'v1-consume-zero', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
         route: '/api/v1/consumables/{id:int}/consume', json: { quantity: 0 }, langs: en,
     },
     {
-        name: 'v1-consume-missing', method: 'POST', path: `/api/v1/consumables/${F.missing}/consume`,
+        name: 'v1-consume-missing', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.missing}/consume`,
         route: '/api/v1/consumables/{id:int}/consume', json: { quantity: 1 }, langs: en, identities: ['apikey'],
     },
     {
-        name: 'v1-consume-reusable', method: 'POST', path: `/api/v1/consumables/${F.item.tester}/consume`,
+        name: 'v1-consume-reusable', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.tester}/consume`,
         route: '/api/v1/consumables/{id:int}/consume', json: { quantity: 1 }, langs: en, identities: ['apikey'],
     },
     {
-        name: 'v1-consume-form', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
+        name: 'v1-consume-form', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
         route: '/api/v1/consumables/{id:int}/consume', form: { quantity: '1' }, langs: en, identities: ['apikey'],
     },
     {
-        name: 'v1-consume-long-notes', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
+        name: 'v1-consume-long-notes', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/consume`,
         route: '/api/v1/consumables/{id:int}/consume', json: { quantity: 1, notes: 'n'.repeat(501) }, langs: en, identities: ['apikey'],
     },
     {
-        name: 'v1-restock-negative', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/restock`,
+        name: 'v1-restock-negative', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.ties}/restock`,
         route: '/api/v1/consumables/{id:int}/restock', json: { quantity: -3 }, langs: en,
     },
     {
-        name: 'v1-restock-missing', method: 'POST', path: `/api/v1/consumables/${F.missing}/restock`,
+        name: 'v1-restock-missing', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.missing}/restock`,
         route: '/api/v1/consumables/{id:int}/restock', json: { quantity: 1 }, langs: en, identities: ['apikey'],
     },
     {
-        name: 'v1-restock-reusable', method: 'POST', path: `/api/v1/consumables/${F.item.tester}/restock`,
+        name: 'v1-restock-reusable', module: 'api', method: 'POST', path: `/api/v1/consumables/${F.item.tester}/restock`,
         route: '/api/v1/consumables/{id:int}/restock', json: { quantity: 1 }, langs: en, identities: ['apikey'],
     },
 ]);

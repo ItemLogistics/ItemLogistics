@@ -55,7 +55,7 @@ export default withoutCsrf([
         partial: 'makes the first admin only on a database without users (first-admin.mjs)',
     },
     {
-        name: 'forgot-password-off', method: 'POST', path: '/Auth/ForgotPassword', owner: OWNER, noCsrfAs: NO_CSRF,
+        name: 'forgot-password-off', module: 'email', method: 'POST', path: '/Auth/ForgotPassword', owner: OWNER, noCsrfAs: NO_CSRF,
         form: { 'Input.UsernameOrEmail': 'c-view' },
         partial: 'with email delivery set up, a known user gets a reset mail (C7)',
     },
