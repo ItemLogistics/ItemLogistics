@@ -61,6 +61,9 @@ export default [
         { user: username.reactivateEn, verify: 'reactivated' }),
     settings('toggle-reactivate-de', 'ToggleSuspend', { userId: String(user.reactivateDe), suspend: 'false' },
         { ...de, user: username.reactivateDe, verify: 'reactivated' }),
+    // A user who is active already: whether the sign-in stays. English only, the message is the one above.
+    settings('toggle-reactivate-active', 'ToggleSuspend', { userId: String(user.reactivateActive), suspend: 'false' },
+        about('reactivateActive', { verify: 'session-kept' })),
     settings('delete-user-en', 'DeleteUser', { userId: String(user.deleteEn) }, about('deleteEn', { verify: 'locked-out' })),
     settings('delete-user-de', 'DeleteUser', { userId: String(user.deleteDe) }, { ...de, ...about('deleteDe', { verify: 'locked-out' }) }),
     // The reset link of a seeded code, sent with a new jar

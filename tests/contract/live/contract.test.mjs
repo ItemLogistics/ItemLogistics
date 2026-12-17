@@ -2,15 +2,19 @@
 // answer with expected/<area>.json. Then the module-off part (lib/modules.mjs): each module switched off in turn, its
 // tagged cases and listed pages compared with expected/modules-off-<module>.json, and the module switched back on.
 // Needs a running server: BASE_URL, and DATA_DIR for the tray secret and the module switches. run.sh sets both up.
-// Kept out of tests/contract/*.test.mjs, which the static CI step runs without a server.
+// Kept out of tests/contract/*.test.mjs, which the static CI step runs without a server. With CONTRACT_TARGET=next the
+// answers covered by an intended change (changes.mjs) are judged by it, see lib/changes.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';
 import { expand, loadCases, readExpected, runCase } from '../lib/cases.mjs';
 import { offPlan, switchOff } from '../lib/modules.mjs';
+import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
 assert.ok(baseUrl && dataDir, 'BASE_URL and DATA_DIR must be set, see tests/contract/README.md');
+const target = contractTarget();
+const changes = target.target === 'next' ? await intendedChanges(target) : null;
 
 const who = await identities({ baseUrl, dataDir });
 const options = { dataDir };
@@ -25,7 +29,8 @@ async function compareArea(t, area, runs) {
         await t.test(key, async () => {
             const got = await runCase(who, c, identity, lang, options);
             assert.ok(key in expected, `${key} is not recorded yet: tests/contract/run.sh record`);
-            assert.deepEqual(got, expected[key], `${key} differs from expected/${area}.json`);
+            if (changes) changes.answer(area, key, expected[key], got);
+            else assert.deepEqual(got, expected[key], `${key} differs from expected/${area}.json`);
         });
     }
     await t.test('no recorded answer without a case', () => {
@@ -45,3 +50,5 @@ for (const { module, area, runs } of offPlan(areas))
             restore();
         }
     });
+
+if (changes) test('intended changes (CONTRACT_TARGET=next)', t => changes.report(t));

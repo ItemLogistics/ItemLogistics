@@ -13,12 +13,15 @@ const lastOf = (...lists) => Math.max(...lists.flatMap(l => Object.values(l)));
 
 const ROLE = { Admin: 0, Manager: 1, Viewer: 2, Staff: 3 };
 
-// The users from 5 on (the base seed has 1 to 4), username "p-<name>" with the name in kebab case.
+// The users from 5 on (the base seed has 1 to 4), username "p-<name>" with the name in kebab case. A new user goes at
+// the end, so the ids of the others stay.
 const USER_ROLES = {
     login: 'Viewer', logout: 'Viewer', nameEn: 'Viewer', nameDe: 'Viewer', roleEn: 'Viewer', roleDe: 'Viewer',
     setPass: 'Viewer', selfEn: 'Manager', selfDe: 'Manager', suspendEn: 'Viewer', suspendDe: 'Viewer',
     reactivateEn: 'Viewer', reactivateDe: 'Viewer', deleteEn: 'Viewer', deleteDe: 'Viewer', resetEn: 'Viewer',
     resetDe: 'Viewer', resetUsed: 'Viewer', restorer: 'Admin', bystander: 'Viewer', forgot: 'Viewer',
+    // Active in the seed, and reactivated all the same
+    reactivateActive: 'Viewer',
 };
 const kebab = name => name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 
