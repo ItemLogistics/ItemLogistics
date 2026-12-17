@@ -4,7 +4,7 @@ const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:2
 const {browser,page,context}=await open(port,{locale:'de-DE'}); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
 const w=(ms=500)=>page.waitForTimeout(ms); const shot=n=>page.screenshot({path:dir+n+'.png'});
 // Clients page
-await page.goto('/Clients'); const add=async(first,nr)=>{await page.evaluate(()=>openClientEdit(null)); await w(); await page.fill('#edit-firstname',first); await page.fill('#edit-number',nr); if(nr==='K-100')await shot('c-edit'); await page.click('#btn-save-client'); await w(900);};
+await page.goto('/Clients'); const add=async(first,nr)=>{await page.evaluate(()=>openClientEdit(null)); await w(); await page.fill('#edit-firstname',first); await page.fill('#edit-number',nr); if(nr==='K-100')await shot('c-edit'); const reload=page.waitForNavigation({waitUntil:'load'}).catch(()=>{}); await page.click('#btn-save-client'); await Promise.race([reload, page.waitForSelector('#edit-alert:not(.d-none)').catch(()=>{})]);}; // a save reloads the page and a refusal shows the alert: wait for either, not a fixed time
 await add('Müller GmbH','K-100'); ok(db("select Number n from Clients where FirstName='Müller GmbH'")[0]?.n==='K-100','saved with number');
 await add('Zweiter',' k-100 '); ok((await page.innerText('#edit-alert')).includes('gehört bereits zu Müller GmbH'),'number twice',await page.innerText('#edit-alert')); await page.goto('/Clients'); await add('Zweiter','K-200');
 await page.goto('/Clients?q=k-10'); ok(await page.locator('tbody tr').count()===1,'search by number'); await shot('c-list');
