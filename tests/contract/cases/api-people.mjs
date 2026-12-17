@@ -1,0 +1,19 @@
+// The clients and vendors APIs (cookie sign-in only).
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+
+export default [
+    { name: 'clients-search', path: '/api/clients/search?q=ada' },
+    { name: 'clients-search-empty', path: '/api/clients/search' },
+    { name: 'client', path: `/api/clients/${F.client}`, route: '/api/clients/{id:int}' },
+    { name: 'client-missing', path: `/api/clients/${F.missing}`, route: '/api/clients/{id:int}' },
+    { name: 'client-history', path: `/api/clients/${F.client}/history`, route: '/api/clients/{id:int}/history' },
+    { name: 'client-history-csv', path: `/api/clients/${F.client}/history.csv`, route: '/api/clients/{id:int}/history.csv' },
+    {
+        name: 'client-history-csv-returned', path: `/api/clients/${F.client}/history.csv?show=Returned`,
+        route: '/api/clients/{id:int}/history.csv',
+    },
+    { name: 'vendors', path: '/api/vendors' },
+    { name: 'vendors-search', path: '/api/vendors/search?q=acme' },
+    { name: 'vendor', path: `/api/vendors/${F.vendor}`, route: '/api/vendors/{id:int}' },
+    { name: 'vendor-missing', path: `/api/vendors/${F.missing}`, route: '/api/vendors/{id:int}' },
+];

@@ -61,6 +61,7 @@ test('cases: well formed and each on a route of the app', () => {
             assert.match(c.path ?? '', /^\//, `${at}: path`);
             for (const i of c.identities ?? []) assert.ok(IDENTITIES.includes(i), `${at}: unknown identity ${i}`);
             for (const l of c.langs ?? []) assert.ok(LANGS.includes(l), `${at}: unknown language ${l}`);
+            assert.ok(c.statusOnly === undefined || typeof c.statusOnly === 'boolean', `${at}: statusOnly is true or false`);
             assert.ok(expand(c).length > 0, `${at}: no identity or language left`);
             const { error } = matchCase(index, c);
             assert.ok(!error, `${at}: ${error}`);

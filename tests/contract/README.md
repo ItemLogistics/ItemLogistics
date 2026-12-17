@@ -14,7 +14,8 @@ node --test tests/contract/*.test.mjs   # the static part: route lists, masking,
 
 `run.sh` builds and starts the app on a fresh database with `tests/e2e/app.sh`, creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
-`c-staff` with the admin's password, an API key, a few items, a fixed `local-api.key`), starts it again and runs
+`c-staff` with the admin's password, an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items
+and the fixtures of the cases, a fixed `local-api.key`), starts it again and runs
 `live/contract.test.mjs`. The app is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153.
 
@@ -31,7 +32,8 @@ as the form field and as the `RequestVerificationToken` header (`csrf: false` le
 
 1. Add an entry to `cases/<area>.mjs` (a new file is a new area): `name`, `path` (with seeded ids), and where needed
    `method`, `route` (the template in `routes.json`, if it differs from `path`), `identities`, `langs`, `form` or
-   `json`, `owner`. The fields are described in `lib/cases.mjs`. Fixtures go into `seed-contract.mjs`.
+   `json`, `owner`, `statusOnly`. The fields are described in `lib/cases.mjs`. Fixtures go into `seed-contract.mjs`,
+   their ids into `FIXTURES` in `lib/fixtures.mjs`, from where the cases take them.
 2. Remove the route from `skip.json`.
 3. `tests/contract/run.sh record` and check the new lines in `expected/<area>.json`.
 
@@ -52,10 +54,21 @@ Per key `case|identity|lang`: status, content type without charset, `Location`, 
   `aria-label` or `title`) and id; scripts, styles and comments are left out
 - JSON: the whole body, masked; text: the masked text; empty: `""`
 - 500: the status only, never the body (in Development it is the exception page)
+- a case with `statusOnly: true`: status, content type and `Location`, no body. For answers that must not or cannot be
+  kept: the database backup, the translation catalog (too large for one line, changes with every new text)
 
 Masking (`lib/mask.mjs`, tested in `mask.test.mjs`) replaces what changes between runs: ISO, German and English dates
 and times (`<ts>`, `<date>`, `<time>`), ages such as "vor 3 Tagen" or "3 days ago" (`<ago>`, `<in>`), antiforgery
 tokens (`<af>`), API keys (`<apikey>`), long hex strings and GUIDs (`<hex>`, `<guid>`), the server's address
-(`http://<host>`), `?v=` file hashes, versions (`<ver>`), the data folder (`<data>`), and JSON fields named `...At`,
-`...Date` or `version`. IDs are not masked: the seed and the case order are fixed. Records are one per line, so
-`expected/*.json` may grow past 500 lines.
+(`http://<host>`), `?v=` file hashes, versions (`<ver>`), the data folder (`<data>`), JSON fields named `...At`,
+`...Date` or `version`, and those counting days from or to today (`daysOut`, `daysRemaining`: `<days>`). IDs are not
+masked: the seed and the case order are fixed. Records are one per line, so `expected/*.json` may grow past 500 lines.
+
+## Which routes have cases
+
+Every GET route has at least one case (`cases/*.mjs`, one file per area: pages, auth, inventory, reports, settings,
+api-people, api-modules, api-v1, static, smoke), sent as all seven identities and, except `/api/v1`, in both languages.
+The cases run one after another, in file and case order, so that ids and the answers that depend on earlier requests
+(the `lastUsedAt` of the API key) are the same on every run; the about 1,850 requests take about 8 seconds, so the
+runner needs no parallelism. GET routes that change data are in `skip.json` with the reason `mutates on GET (C7)`. The
+other methods follow in later steps (C4-C7).

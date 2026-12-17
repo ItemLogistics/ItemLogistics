@@ -75,6 +75,11 @@ test('mask: JSON fields ending in At or Date, version, nested values', () => {
     });
 });
 
+test('mask: JSON fields counting days from or to today', () => {
+    assert.deepEqual(maskJson({ daysOut: 348, daysRemaining: 2.5, daysOverdue: null, days: 3, holidays: 4, isOverdue: true }),
+        { daysOut: '<days>', daysRemaining: '<days>', daysOverdue: null, days: 3, holidays: 4, isOverdue: true });
+});
+
 const PAGE = `<!DOCTYPE html><html lang="de"><head><title>Einstellungen &#x2013; Inventory Store</title>
 <script>var x = '<div class="alert alert-danger">from a script</div>';</script><style>.alert{}</style></head><body>
 <!-- <div class="alert">a comment</div> -->
@@ -149,6 +154,14 @@ test('digest: redirects, empty, JSON and text answers', () => {
         { status: 400, type: 'application/json', body: 'not json <time>' });
     assert.deepEqual(answerDigest({ status: 200, headers: headers({ 'content-type': 'text/plain; charset=utf-8' }), text: 'Healthy' }),
         { status: 200, type: 'text/plain', body: 'Healthy' });
+});
+
+test('digest: statusOnly keeps status, type and Location, never the body', () => {
+    const db = { status: 200, headers: headers({ 'content-type': 'application/octet-stream' }), text: 'SQLite format 3 secret' };
+    assert.deepEqual(answerDigest(db, { statusOnly: true }), { status: 200, type: 'application/octet-stream' });
+    const moved = { status: 302, headers: headers({ location: 'http://localhost:7190/Settings?tab=database' }), text: '' };
+    assert.deepEqual(answerDigest(moved, { statusOnly: true }), { status: 302, type: '', location: 'http://<host>/Settings?tab=database' });
+    assert.deepEqual(answerDigest({ status: 500, headers: headers({}), text: 'x' }, { statusOnly: true }), { status: 500 });
 });
 
 test('http: the jar keeps cookies, drops removed ones and never keeps the culture cookie', () => {

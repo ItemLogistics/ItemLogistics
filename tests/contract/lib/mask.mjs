@@ -54,12 +54,14 @@ export function maskText(text, { dataDir } = {}) {
     return s;
 }
 
-// A JSON field whose name ends in "At" or "Date" holds a time; "version" holds the app version.
+// A JSON field whose name ends in "At" or "Date" holds a time; "version" holds the app version; a field starting with
+// "days" ("daysOut", "daysRemaining") counts the days from or to today, so it grows by one every day.
 const TIME_FIELD = /(?:At|Date)$/;
 const VERSION_FIELD = /^(?:app)?version$/i;
+const DAYS_FIELD = /^days[A-Z]/;
 
-// maskJson(value, options): a copy of a parsed JSON value with every string masked and the time and version fields
-// replaced as a whole. Numbers, booleans and null stay as they are, also in time fields that are null.
+// maskJson(value, options): a copy of a parsed JSON value with every string masked and the time, version and day count
+// fields replaced as a whole. Numbers, booleans and null stay as they are, also in such fields when they are null.
 export function maskJson(value, options = {}) {
     if (typeof value === 'string') return maskText(value, options);
     if (Array.isArray(value)) return value.map(v => maskJson(v, options));
@@ -68,6 +70,7 @@ export function maskJson(value, options = {}) {
     for (const [key, v] of Object.entries(value)) {
         if (v !== null && TIME_FIELD.test(key)) out[key] = '<ts>';
         else if (v !== null && VERSION_FIELD.test(key)) out[key] = '<ver>';
+        else if (v !== null && DAYS_FIELD.test(key)) out[key] = '<days>';
         else out[key] = maskJson(v, options);
     }
     return out;

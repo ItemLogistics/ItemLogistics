@@ -1,0 +1,34 @@
+// The data the inventory and Terminal pages load: the page handlers of /Inventory and the /api/inventory, /api/scan
+// and /api/jobs routes (cookie sign-in only).
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+
+const { item, sku } = F;
+
+export default [
+    { name: 'item-status', path: `/Inventory?handler=ItemStatus&id=${item.tester}` },
+    { name: 'add-item-data', path: '/Inventory?handler=AddItemData' },
+    { name: 'edit-item-data', path: `/Inventory?handler=EditItemData&id=${item.tester}` },
+    { name: 'edit-item-data-missing', path: `/Inventory?handler=EditItemData&id=${F.missing}` },
+    { name: 'kit-components', path: `/Inventory?handler=KitComponents&id=${item.kit}` },
+    { name: 'available', path: '/api/inventory/available' },
+    { name: 'search', path: '/api/inventory/search?q=cable' },
+    { name: 'search-empty', path: '/api/inventory/search' },
+    { name: 'status-by-sku', path: `/api/inventory/status?sku=${sku.tester}` },
+    { name: 'status-by-sku-unknown', path: '/api/inventory/status?sku=NOPE' },
+    { name: 'status', path: `/api/inventory/status/${item.tester}`, route: '/api/inventory/status/{id:int}' },
+    { name: 'status-missing', path: `/api/inventory/status/${F.missing}`, route: '/api/inventory/status/{id:int}' },
+    { name: 'kit-status', path: `/api/inventory/kit/status/${item.kit}`, route: '/api/inventory/kit/status/{id:int}' },
+    {
+        name: 'kit-reconcile-meta', path: `/api/inventory/kit/reconcile/meta/${F.kitCheckout}`,
+        route: '/api/inventory/kit/reconcile/meta/{kitCheckoutId:int}',
+    },
+    { name: 'kit-reconcile-pending', path: '/api/inventory/kit/reconcile/pending' },
+    {
+        name: 'maintenance-status', path: `/api/inventory/maintenance/status/${item.tester}`,
+        route: '/api/inventory/maintenance/status/{id:int}',
+    },
+    { name: 'scan-sku', path: `/api/scan?code=${sku.ties}` },
+    { name: 'scan-location', path: '/api/scan?code=LOC00001' },
+    { name: 'scan-client', path: '/api/scan?code=C-0001' },
+    { name: 'job-history', path: `/api/jobs/item/${item.tester}`, route: '/api/jobs/item/{id:int}' },
+];
