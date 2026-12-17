@@ -1,6 +1,7 @@
 // The static gates of phase B (lib/writes.mjs), without a server: the write cases are well formed and each on a route,
-// a case names every earlier case it needs in after, expected/writes-*.json holds exactly their keys, and every unsafe
-// /api route has a write case or a reason in NO_WRITE_CASE, as do the GET routes that write.
+// a case names every earlier case it needs in after, expected/writes-*.json holds exactly their keys, every unsafe
+// /api route and every page post has a write case or a reason in NO_WRITE_CASE, as do the GET routes that write, and
+// the writes that end a sign-in run in the last areas.
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,8 +9,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
-import { CHECKS, NO_WRITE_CASE, WRITE_AREAS, WRITING_GETS, loadWrites, writeKey, writesArea } from './lib/writes.mjs';
+import { CHECKS, LAST_AREAS, NO_WRITE_CASE, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, loadWrites, writeKey, writesArea }
+    from './lib/writes.mjs';
 import { labelCases } from './lib/write-ids.mjs';
+import { PAGE_USERS } from './lib/page-fixtures.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
@@ -18,6 +21,9 @@ const areas = await loadWrites();
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
 // A path that names a row of an earlier case (<case:Table:n>), with an id in its place
 const sample = c => ({ ...c, path: c.path.replace(/<[^>]+>/g, '1') });
+// The texts of a case that may name rows of earlier cases: the path and the form values
+const named = c => [c.path, ...Object.values(c.form ?? {})].flatMap(labelCases);
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 const covered = new Map(); // route -> write cases
 for (const { area, cases } of areas)
@@ -41,7 +47,7 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             keys.add(writeKey(c));
             assert.match(c.path ?? '', /^\//, `${at}: path`);
             assert.ok(METHODS.includes(c.method), `${at}: method ${c.method}`);
-            assert.ok(IDENTITIES.includes(c.identity), `${at}: unknown identity ${c.identity}`);
+            assert.ok(IDENTITIES.includes(c.identity) || PAGE_USERS.includes(c.identity), `${at}: unknown identity ${c.identity}`);
             assert.ok(LANGS.includes(c.lang), `${at}: unknown language ${c.lang}`);
             assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
             assert.ok(c.moduleOff === undefined || MODULES.includes(c.moduleOff), `${at}: unknown module ${c.moduleOff}`);
@@ -50,6 +56,18 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(c.verify === undefined || c.verify in CHECKS, `${at}: unknown check ${c.verify}`);
             assert.ok(c.cleanup === undefined || (c.cleanup === true && c.after.length > 0), `${at}: cleanup is true, with after`);
             assert.ok(c.idTable === undefined || /^[A-Z]\w+$/.test(c.idTable), `${at}: idTable`);
+            assert.ok(c.form === undefined || (isObject(c.form) && Object.values(c.form).every(v => typeof v === 'string')),
+                `${at}: form holds texts`);
+            assert.ok(c.files === undefined || typeof c.files === 'function' || (isObject(c.files)
+                && Object.values(c.files).every(f => f.name && f.type && f.content !== undefined)), `${at}: files`);
+            assert.ok(c.files === undefined || c.json === undefined, `${at}: files go with a form, not json`);
+            assert.ok(c.show === undefined || /^\//.test(c.show), `${at}: show is a path`);
+            assert.ok(c.user === undefined || /^p-[a-z0-9-]+$/.test(c.user), `${at}: user`);
+            assert.ok(c.watch === undefined || (c.watch === true && PAGE_USERS.includes(c.user)), `${at}: watch needs a seeded user`);
+            assert.ok(c.password === undefined || (typeof c.password === 'string' && c.user), `${at}: password needs user`);
+            assert.ok(c.ignore === undefined || (isObject(c.ignore) && Object.values(c.ignore).every(Array.isArray)), `${at}: ignore`);
+            assert.ok(c.secrets === undefined || (isObject(c.secrets) && Object.values(c.secrets).every(v => typeof v === 'string')),
+                `${at}: secrets`);
             const { error } = matchCase(index, sample(c));
             assert.ok(!error, `${at}: ${error}`);
         }
@@ -65,8 +83,8 @@ test('write cases: names unique over all areas (they name the rows a case added)
             const at = `writes/${area}.mjs: ${c.name}`;
             for (const name of c.after) assert.ok(needs.has(name), `${at}: after ${name}, which is no earlier case of the area`);
             const all = new Set(c.after.flatMap(name => [name, ...(needs.get(name) ?? [])]));
-            for (const name of labelCases(c.path))
-                assert.ok(all.has(name), `${at}: the path names a row of ${name}, so after must name it (or a case after it)`);
+            for (const name of named(c))
+                assert.ok(all.has(name), `${at}: the path or form names a row of ${name}, so after must name it (or a case after it)`);
             needs.set(c.name, all);
         }
     }
@@ -86,15 +104,25 @@ test('expected/writes-*.json: one per area, one record per line, under 500 lines
     }
 });
 
-test('every unsafe /api route has a write case or a reason in NO_WRITE_CASE, and so do the GET routes that write', () => {
+test('every unsafe /api route and every page post has a write case or a reason in NO_WRITE_CASE, and so do the GET routes that write', () => {
     const problems = [];
-    const unsafe = routes.filter(r => r.method !== 'GET' && r.path.startsWith('/api/')).map(r => `${r.method} ${r.path}`);
+    const unsafe = routes.filter(r => r.method !== 'GET').map(r => `${r.method} ${r.path}`);
     for (const r of [...unsafe, ...WRITING_GETS])
         if (!covered.has(r) && !NO_WRITE_CASE[r]) problems.push(`${r}: neither a write case nor a reason in NO_WRITE_CASE`);
     for (const r of Object.keys(NO_WRITE_CASE)) {
-        if (!unsafe.includes(r)) problems.push(`NO_WRITE_CASE: ${r} is no unsafe /api route (anymore)`);
+        if (!unsafe.includes(r)) problems.push(`NO_WRITE_CASE: ${r} is no unsafe route (anymore)`);
         if (covered.has(r)) problems.push(`NO_WRITE_CASE: ${r} has a write case (${covered.get(r).join(', ')}), remove it there`);
     }
     for (const r of WRITING_GETS) if (!routes.some(x => `${x.method} ${x.path}` === r)) problems.push(`WRITING_GETS: ${r} is no route`);
     assert.deepEqual(problems, []);
+});
+
+test('the writes that end a sign-in run in the last areas, and only on users of their own', () => {
+    for (const { area, cases } of areas)
+        for (const c of cases.filter(c => SESSION_ENDING.has(c.verify))) {
+            const at = `writes/${area}.mjs: ${c.name}`;
+            assert.ok(LAST_AREAS.includes(area), `${at}: ends a sign-in, so it belongs in ${LAST_AREAS.join(', ')}`);
+            assert.ok(c.verify === 'password-reset' || c.user, `${at}: names the user whose sign-in ends`);
+        }
+    assert.deepEqual(WRITE_AREAS.slice(-LAST_AREAS.length), LAST_AREAS);
 });

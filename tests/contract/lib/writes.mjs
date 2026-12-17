@@ -1,9 +1,11 @@
-// Phase B of the contract test: the allowed writes of the unsafe /api routes, after phase A in the same run. A file
-// writes/<area>.mjs exports a list of write cases; each is sent once, in the fixed order of WRITE_AREAS and of its file,
-// on rows of its own (lib/write-fixtures.mjs, added by `seed-contract.mjs <data dir> writes` before phase B). For each
-// the record keeps the answer (masked like phase A) and the database effect: the rows added, changed and removed, per
-// table, masked (lib/db-rows.mjs), with the ids of new rows relative to the case (lib/write-ids.mjs). The records are in
-// expected/writes-<area>.json, keyed "case|identity|lang".
+// Phase B of the contract test: the allowed writes of the unsafe /api routes and of the page posts (writes/page-*.mjs),
+// after phase A in the same run. A file writes/<area>.mjs exports a list of write cases; each is sent once, in the
+// fixed order of WRITE_AREAS and of its file, on rows of its own (lib/write-fixtures.mjs and lib/page-fixtures.mjs,
+// added by `seed-contract.mjs <data dir> writes` before phase B). For each the record keeps the answer (masked like
+// phase A) and the database effect: the rows added, changed and removed, per table, masked (lib/db-rows.mjs), with the
+// ids of new rows relative to the case (lib/write-ids.mjs). Unlike phase A this includes the sign-ins a write makes
+// (Users.LastLoginAt, the Login rows of ActivityLogs). The records are in expected/writes-<area>.json, keyed
+// "case|identity|lang".
 //
 // What a case finds comes from the seed, so its record does not depend on the cases before it: a case that is left out,
 // fails or writes something else changes no other record, except those of the cases that name it in `after`. Those
@@ -28,20 +30,45 @@
 //   cleanup     sent even when skipped for its after (not compared then), as it removes what the cases before created
 //   idTable     the table an "id" in the answer stands for, when the case adds rows to more than one (lib/write-ids.mjs)
 //   verify      a check of CHECKS below, recorded as `checks`: whether what masking hides works (a new API key and its
-//               stored hash, a reset password)
+//               stored hash, a reset password), or whether a sign-in ended or stayed (lib/page-writes.mjs)
+// and for the page writes:
+//   identity    also a user of lib/page-fixtures.mjs (PAGE_USERS), signed in with a new jar right before the case;
+//               anonymous gets a new jar too, which the checks can look at afterwards
+//   form        values may name a row of an earlier case (<case:Table:n>) like path
+//   files       { field: { name, type, content } } sent as a multipart upload with the form, or a function of
+//               { dataDir } that makes them (the backup of the restore)
+//   user        the user of lib/page-fixtures.mjs the case is about (the checks sign in as it)
+//   watch       true: a second jar of user is signed in before the request, so the checks can tell whether the write
+//               ended its sign-in
+//   password    the new password the case sets, for the checks
+//   show        a page sent right after with the same jar, whose alerts are kept as `shown`: the message the page
+//               keeps in TempData for the next view
+//   ignore      { Table: [columns] } left out of the db record, as a check records them instead
+//   secrets     { setting key: value }: whether each was stored as sent, checked before masking (<secret>), recorded
+//               in checks.secretsSaved
 import { readdirSync } from 'node:fs';
-import { answerDigest } from './digest.mjs';
+import { answerDigest, htmlDigest } from './digest.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
 import { recordDelivery } from './receiver.mjs';
 import { switchOff } from './modules.mjs';
-import { signIn } from './identities.mjs';
+import { sendWithToken, signIn } from './identities.mjs';
+import { Jar } from './http.mjs';
 import { PASSWORD, USERS } from './fixtures.mjs';
 import { RunIds, answerTable, newIds, relabelAnswer, relabelDiff } from './write-ids.mjs';
 import { W } from './write-fixtures.mjs';
+import { PAGE_USERS } from './page-fixtures.mjs';
+import { PAGE_CHECKS, copyJar } from './page-writes.mjs';
 
-// The run order. Cases that end a sign-in (the reset of the admin password) are in the last area.
+// The run order. The page writes follow the /api writes; the writes that end a sign-in come last, in a fixed order:
+// those of page-users (each on a user of its own), the reset of the admin password through the tray (admin), and the
+// restore, which ends every sign-in but its own.
 export const WRITE_AREAS = ['stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan',
-    'lookups', 'admin'];
+    'lookups', 'page-items', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth', 'page-users',
+    'admin', 'restore'];
+
+// The checks that mean a write ends a sign-in: such cases must be in one of the last areas (writes.test.mjs).
+export const SESSION_ENDING = new Set(['role-changed', 'password-set', 'own-password', 'locked-out', 'restored', 'password-reset']);
+export const LAST_AREAS = ['page-users', 'admin', 'restore'];
 
 export const writesArea = area => `writes-${area}`;
 
@@ -60,6 +87,17 @@ export const NO_WRITE_CASE = {
     'POST /api/tunnel/generate-serveo-key': 'makes an SSH key in the data folder',
     'POST /api/tunnel/regenerate-serveo-key': 'replaces the SSH key in the data folder',
 };
+
+// The page posts phase B leaves out, as they act outside the database or stop before they write in a contract run.
+// Phase A records what they answer (cases/unsafe-pages-*.mjs).
+const PROXY_LOCK = 'stops at the lock of the reverse proxy of a contract run and saves nothing (phase A records the lock)';
+Object.assign(NO_WRITE_CASE, {
+    'POST /Settings?handler=SaveHttps': `${PROXY_LOCK}; without a proxy it saves the HTTPS settings and the certificate file`,
+    'POST /Settings?handler=SaveLetsEncrypt': `${PROXY_LOCK}; without a proxy it saves the settings that make the app order a certificate online at the next start`,
+    'POST /Settings?handler=ClearHttpsCert': `${PROXY_LOCK}; without a proxy it deletes the certificate file`,
+    'POST /Settings?handler=SaveTunnelConfig': `${PROXY_LOCK}; without a proxy it saves the tunnel token and names that tunnels use online`,
+    'POST /Settings?handler=SendTestEmail': 'writes no row: it only sends a mail through Mailjet (phase A sends it without an address)',
+});
 
 // The GET routes that write, which phase B must cover too.
 export const WRITING_GETS = ['GET /api/barcode-lookup', 'GET /api/sds/lookup', 'GET /api/scan/move/{requestId}'];
@@ -116,25 +154,61 @@ export const CHECKS = {
         newPasswordSignsIn: await signsIn(baseUrl, USERS.admin.username, W.newAdminPassword),
         oldPasswordRefused: !(await signsIn(baseUrl, USERS.admin.username, PASSWORD)),
     }),
+    ...PAGE_CHECKS,
 };
 
 // One run of phase B: the ids the cases added so far (lib/write-ids.mjs).
 export const newRun = () => new RunIds();
 
+// The way a case is sent: as a shared identity (identities.mjs), or with a jar of its own, signed in as a user of
+// lib/page-fixtures.mjs or new (anonymous), which runWrite keeps for the checks.
+async function senderOf(who, c, baseUrl) {
+    if (PAGE_USERS.includes(c.identity) || c.identity === 'anonymous') {
+        const jar = PAGE_USERS.includes(c.identity) ? await signIn(baseUrl, c.identity) : new Jar();
+        return { jar, send: request => sendWithToken(baseUrl, jar, {}, request) };
+    }
+    return { jar: null, send: request => who.request(c.identity, request) };
+}
+
+// The raw diff without the columns of ignore; a changed row with nothing else left is dropped.
+function dropColumns(diff, ignore = {}) {
+    for (const [table, columns] of Object.entries(ignore)) {
+        const t = diff[table];
+        if (!t) continue;
+        const strip = row => Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column)));
+        for (const part of ['added', 'removed']) if (t[part]) t[part] = t[part].map(strip);
+        if (t.changed) t.changed = t.changed.map(strip).filter(row => Object.values(row).some(Array.isArray));
+        if (!t.changed?.length) delete t.changed;
+        if (!Object.keys(t).length) delete diff[table];
+    }
+    return diff;
+}
+
+const settingOf = (rows, key) => rows.tables.AppSettings?.find(r => r.Key === key)?.Value;
+
 // runWrite(who, c, { dataDir, receiver, run, baseUrl }): sends the write case and returns its record
-// { answer, db[, deliveries][, checks] }. The rows are read before the request and after it (and after the webhooks
-// it sends, and after a module switched off for it is back on), so the diff holds what the request wrote and nothing
-// else. run (newRun()) collects the rows each case added, for the relative ids and the cases after it.
+// { answer, db[, shown][, deliveries][, checks] }. The rows are read before the request and after it (and after the
+// webhooks it sends, and after a module switched off for it is back on), so the diff holds what the request wrote and
+// nothing else: the harness signs in (the case's own jar, watch, the checks) only before the first read or after the
+// second, so no sign-in of its own is in a record. run (newRun()) collects the rows each case added, for the relative
+// ids and the cases after it.
 export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
-    const { method, identity, lang, form, owner, statusOnly } = c;
+    const { method, lang, owner, statusOnly } = c;
     const path = run.resolve(c.path);
     const json = typeof c.json === 'function' ? c.json({ hook: receiver?.url }) : c.json;
+    const form = c.form && Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, typeof v === 'string' ? run.resolve(v) : v]));
+    const { jar, send } = await senderOf(who, c, baseUrl);
+    const watch = c.watch ? await signIn(baseUrl, c.user) : null;
+    // After the sign-ins, so that a backup made here has the database as the request finds it
+    const files = typeof c.files === 'function' ? c.files({ dataDir }) : c.files;
+    const jarBefore = jar && copyJar(jar);
     receiver?.take();
-    const before = readRows(dbFile(dataDir));
+    const before = readRows(dbFile(dataDir), { signIns: true });
     const restore = c.moduleOff ? switchOff(dataDir, c.moduleOff) : null;
-    let res;
+    let res, shown;
     try {
-        res = await who.request(identity, { method, path, lang, form, json, owner });
+        res = await send({ method, path, lang, form, json, files, owner });
+        if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
         if (c.webhook !== undefined) {
             // Counted from the answer; with no delivery expected a full second, so that a late one is still caught
             receiver.mark();
@@ -145,8 +219,8 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     } finally {
         restore?.();
     }
-    const after = readRows(dbFile(dataDir));
-    const raw = diffRows(before, after);
+    const after = readRows(dbFile(dataDir), { signIns: true });
+    const raw = dropColumns(diffRows(before, after), c.ignore);
     const fresh = newIds(before, raw);
     const label = run.labeler(fresh);
     const tables = new Set(Object.keys(after.tables));
@@ -156,7 +230,12 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
         db: relabelDiff(maskDiff(raw, { dataDir, today: todays() }), label, tables),
     };
     run.remember(c.name, fresh);
+    if (shown) record.shown = shown;
     if (c.webhook !== undefined) record.deliveries = receiver.take().map(d => recordDelivery(d, W.webhookSecret)).sort(byJson);
-    if (c.verify) record.checks = await CHECKS[c.verify]({ res, before, after, baseUrl });
+    if (c.verify || c.secrets) {
+        record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, watch, c }) : {};
+        if (c.secrets)
+            record.checks.secretsSaved = Object.fromEntries(Object.entries(c.secrets).map(([key, v]) => [key, settingOf(after, key) === v]));
+    }
     return record;
 }

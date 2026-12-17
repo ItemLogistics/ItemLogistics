@@ -1,0 +1,3 @@
+{
+"restore-backup|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&success=Database%20restored%20successfully.%20A%20backup%20of%20the%20previous%20database%20was%20saved%20alongside%20it.","body":""},"db":{"InventoryItems":{"changed":[{"Id":86,"Quantity":[5,99]}]}},"checks":{"ownSessionKept":true,"otherSessionEnded":true,"everyStampChanged":true}}
+}

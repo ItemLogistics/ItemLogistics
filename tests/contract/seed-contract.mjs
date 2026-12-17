@@ -14,14 +14,16 @@
 //   - for the unsafe cases: a cached online lookup of a barcode, and a booked and a discarded "Scan several" list of
 //     c-admin, c-mgr and c-staff, so that reading them changes nothing
 //   - local-api.key, the tray companion's secret, which the server keeps when it exists
-// With "writes" it adds the rows of phase B instead (see seedWrites below), to a database that has the base seed and
-// nothing else: after phase A, with the server stopped too, so that phase A answers as if they did not exist.
+// With "writes" it adds the rows of phase B instead (see seedWrites below, then the rows of the page writes,
+// lib/seed-page-writes.mjs), to a database that has the base seed and nothing else: after phase A, with the server
+// stopped too, so that phase A answers as if they did not exist.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
 import { W } from './lib/write-fixtures.mjs';
+import { seedPageWrites } from './lib/seed-page-writes.mjs';
 
 const [dir, mode] = process.argv.slice(2);
 if (!dir || (mode && mode !== 'writes')) {
@@ -36,6 +38,7 @@ const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row)
 
 if (mode === 'writes') {
     seedWrites();
+    console.log(`seeded the page writes of phase B: ${seedPageWrites(db)} items`);
     db.close();
     process.exit(0);
 }

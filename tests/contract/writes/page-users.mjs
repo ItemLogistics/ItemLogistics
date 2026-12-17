@@ -1,0 +1,69 @@
+// Phase B, the users and passwords (Settings: AddUser, EditUser, ChangePassword, ToggleSuspend, DeleteUser; the reset
+// link of /Auth/ResetPassword). Every case is about a user of its own (lib/page-fixtures.mjs), never a shared
+// identity: a write that ends a sign-in ends only that user's. Where it may, a second jar of the user is signed in
+// before (watch), and the checks record whether that sign-in ended or stayed, and whether the old and the new password
+// sign in. The messages are in the query of Location and the rows do not depend on the language, so each write is sent
+// in English and in German, on a user each. A name change ends no sign-in; the cases after it do, in this fixed order,
+// after every other area but the tray's reset of the admin password and the restore (WRITE_AREAS). The refusals are in
+// cases/unsafe-pages-users.mjs and cases/unsafe-pages-auth.mjs.
+import { PASSWORD } from '../lib/fixtures.mjs';
+import { P } from '../lib/page-fixtures.mjs';
+
+const { user, username, password } = P;
+const settings = (name, handler, form, more = {}) =>
+    ({ name, path: `/Settings?handler=${handler}`, form, owner: '/Settings', identity: 'admin', ...more });
+const de = { lang: 'de' };
+const edit = (who, fields) => ({
+    'edit.UserId': String(user[who]), 'edit.FirstName': 'Page', 'edit.LastName': who, 'edit.Email': '', 'edit.Role': 'Viewer',
+    'edit.IsActive': 'true', ...fields,
+});
+const about = (who, more = {}) => ({ user: username[who], watch: true, ...more });
+const reset = (name, who, lang) => ({
+    name, path: '/Auth/ResetPassword', identity: 'anonymous', owner: '/Auth/ResetPassword?token=contract', lang,
+    form: { 'Input.Token': P.tokenOf(who), 'Input.NewPassword': password[who], 'Input.ConfirmPassword': password[who] },
+    ...about(who, { password: password[who], verify: 'password-set' }),
+});
+
+export default [
+    settings('add-user-en', 'AddUser', {
+        'add.Username': ' p-added-en ', 'add.FirstName': 'Added', 'add.LastName': 'English', 'add.Email': 'added@example.test',
+        'add.Password': password.added, 'add.Role': 'Manager',
+    }, { user: 'p-added-en', password: password.added, verify: 'user-added' }),
+    settings('add-user-de', 'AddUser', { 'add.Username': 'p-added-de', 'add.Password': password.added, 'add.Role': 'Staff' },
+        { ...de, user: 'p-added-de', password: password.added, verify: 'user-added' }),
+    // Name and email only: the sign-in stays
+    settings('edit-user-name-en', 'EditUser', edit('nameEn', { 'edit.FirstName': 'Nina', 'edit.Email': 'nina@example.test' }),
+        about('nameEn', { verify: 'session-kept' })),
+    settings('edit-user-name-de', 'EditUser', edit('nameDe', { 'edit.FirstName': 'Nora' }), { ...de, ...about('nameDe', { verify: 'session-kept' }) }),
+
+    // From here on each case ends a sign-in of its user
+    settings('edit-user-role-en', 'EditUser', edit('roleEn', { 'edit.Role': 'Manager' }), about('roleEn', { verify: 'role-changed' })),
+    settings('edit-user-role-de', 'EditUser', edit('roleDe', { 'edit.Role': 'Admin' }), { ...de, ...about('roleDe', { verify: 'role-changed' }) }),
+    // A new password set by the admin; the message is the one of the cases above, recorded there in both languages
+    settings('edit-user-password', 'EditUser', edit('setPass', { 'edit.NewPassword': password.setPass }),
+        about('setPass', { password: password.setPass, verify: 'password-set' })),
+    // The user's own new password, on the user's own jar: this device stays signed in, the other one (watch) does not
+    {
+        name: 'change-password-en', path: '/Settings?handler=ChangePassword', owner: '/Settings', identity: username.selfEn,
+        form: { currentPassword: PASSWORD, newPassword: password.selfEn, confirmPassword: password.selfEn },
+        ...about('selfEn', { password: password.selfEn, verify: 'own-password' }),
+    },
+    {
+        name: 'change-password-de', path: '/Settings?handler=ChangePassword', owner: '/Settings', identity: username.selfDe, lang: 'de',
+        form: { currentPassword: PASSWORD, newPassword: password.selfDe, confirmPassword: password.selfDe },
+        ...about('selfDe', { password: password.selfDe, verify: 'own-password' }),
+    },
+    settings('toggle-suspend-en', 'ToggleSuspend', { userId: String(user.suspendEn), suspend: 'true' }, about('suspendEn', { verify: 'locked-out' })),
+    settings('toggle-suspend-de', 'ToggleSuspend', { userId: String(user.suspendDe), suspend: 'true' },
+        { ...de, ...about('suspendDe', { verify: 'locked-out' }) }),
+    // Suspended in the seed, so there is no sign-in to watch
+    settings('toggle-reactivate-en', 'ToggleSuspend', { userId: String(user.reactivateEn), suspend: 'false' },
+        { user: username.reactivateEn, verify: 'reactivated' }),
+    settings('toggle-reactivate-de', 'ToggleSuspend', { userId: String(user.reactivateDe), suspend: 'false' },
+        { ...de, user: username.reactivateDe, verify: 'reactivated' }),
+    settings('delete-user-en', 'DeleteUser', { userId: String(user.deleteEn) }, about('deleteEn', { verify: 'locked-out' })),
+    settings('delete-user-de', 'DeleteUser', { userId: String(user.deleteDe) }, { ...de, ...about('deleteDe', { verify: 'locked-out' }) }),
+    // The reset link of a seeded code, sent with a new jar
+    reset('reset-password-en', 'resetEn', 'en'),
+    reset('reset-password-de', 'resetDe', 'de'),
+];

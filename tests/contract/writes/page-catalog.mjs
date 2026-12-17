@@ -1,0 +1,67 @@
+// Phase B, the Settings handlers of categories, tags, locations and number templates, and of the item's category,
+// location, tags and public flag (Admin and Manager), each on rows of its own (lib/page-fixtures.mjs). The ones that
+// redirect with a message (in the query of Location) are sent in English and in German, each on rows of its own, as
+// the rows they write do not depend on the language; the item handlers answer JSON without a message, in English. The
+// refusals are in cases/unsafe-pages-settings.mjs and cases/unsafe-pages-users.mjs.
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+import { P } from '../lib/page-fixtures.mjs';
+
+const { item, category, tag, location, template } = P;
+const post = (name, handler, form, more = {}) =>
+    ({ name, path: `/Settings?handler=${handler}`, form, owner: '/Settings', identity: 'manager', ...more });
+const de = { lang: 'de' };
+const ITEMS = '1', CLIENTS = '0';
+
+export default [
+    // With a number template: SetCategoryTemplateAsync links it while the numbers module is on
+    post('add-category-en', 'AddCategory',
+        { name: 'P Category En', color: '#0d6efd', locationRequired: 'true', numberTemplateId: String(template.category) }),
+    post('add-category-de', 'AddCategory', { name: 'P Kategorie De', color: '#198754' }, de),
+    post('add-category-numbers-off', 'AddCategory', { name: 'P Category Off', numberTemplateId: String(template.category) },
+        { moduleOff: 'numbers' }),
+    // Location required now, and one of its items has none: the message counts it
+    post('edit-category-en', 'EditCategory', {
+        categoryId: String(category.edit), name: 'P Edited Category', color: '#fd7e14', locationRequired: 'true',
+        numberTemplateId: String(template.category),
+    }),
+    // The form always sends the color; the seed's color, unchanged
+    post('edit-category-de', 'EditCategory', { categoryId: String(category.editDe), name: 'P Kategorie Neu', color: '#6c757d' }, de),
+    // Its item stays, without a category
+    post('delete-category-en', 'DeleteCategory', { categoryId: String(category.remove) }),
+    post('delete-category-de', 'DeleteCategory', { categoryId: String(category.removeDe) }, de),
+
+    post('add-tag-en', 'AddTag', { name: ' p-tag-en ' }),
+    post('add-tag-de', 'AddTag', { name: 'p-tag-de' }, de),
+    post('edit-tag-en', 'EditTag', { tagId: String(tag.edit), name: 'p-edited-en' }),
+    post('edit-tag-de', 'EditTag', { tagId: String(tag.editDe), name: 'p-edited-de' }, de),
+    // Its item loses it
+    post('delete-tag-en', 'DeleteTag', { tagId: String(tag.remove) }),
+    post('delete-tag-de', 'DeleteTag', { tagId: String(tag.removeDe) }, de),
+
+    post('create-location-en', 'CreateLocation', { name: ' P Location En ' }),
+    post('create-location-de', 'CreateLocation', { name: 'P Ort De' }, de),
+    // Its item moves along
+    post('rename-location-en', 'RenameLocation', { id: String(location.rename), name: 'P New Room' }),
+    // The name of another location, with its id: the two are merged
+    post('rename-location-de', 'RenameLocation',
+        { id: String(location.mergeFrom), name: P.locationName.mergeInto, mergeInto: String(location.mergeInto) }, de),
+    // Its one item, as the form expected, is left without a location
+    post('delete-location-en', 'DeleteLocation', { id: String(location.remove), items: '1' }),
+    post('delete-location-de', 'DeleteLocation', { id: String(location.removeDe), items: '0' }, de),
+
+    post('add-number-template-en', 'AddNumberTemplate', { kind: ITEMS, next: 'PE-0100' }, { identity: 'admin' }),
+    post('add-number-template-de', 'AddNumberTemplate', { kind: CLIENTS, next: 'PF-1' }, de),
+    post('edit-number-template-en', 'EditNumberTemplate', { id: String(template.editEn), next: 'PG-0500' }),
+    post('edit-number-template-de', 'EditNumberTemplate', { id: String(template.editDe), next: 'PH-20' }, de),
+    // A category uses it: the category keeps no template
+    post('delete-number-template-en', 'DeleteNumberTemplate', { id: String(template.remove) }),
+    post('delete-number-template-de', 'DeleteNumberTemplate', { id: String(template.removeDe) }, de),
+
+    post('set-item-category', 'SetItemCategory', { itemId: String(item.setCategory), newCategoryId: String(F.category.cables) }),
+    // 0 stands for no category
+    post('set-item-category-none', 'SetItemCategory', { itemId: String(item.clearCategory), newCategoryId: '0' }),
+    post('set-item-location', 'SetItemLocation', { itemId: String(item.setLocation), newLocation: 'P Shed' }),
+    post('set-item-tag-add', 'SetItemTag', { itemId: String(item.tagAdd), tagId: String(tag.assign), assigned: 'true' }),
+    post('set-item-tag-remove', 'SetItemTag', { itemId: String(item.tagRemove), tagId: String(tag.assign), assigned: 'false' }),
+    post('toggle-public-item', 'TogglePublicItem', { itemId: String(item.public), isPublic: 'true' }),
+];
