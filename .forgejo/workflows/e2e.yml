@@ -51,7 +51,7 @@ jobs:
       - name: Contract test
         run: |
           export HOME=/root
-          PORT=7153 tests/contract/run.sh
+          PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
 
       # Also after a failed contract test, so one run shows both results
       - name: Chromium

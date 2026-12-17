@@ -62,6 +62,10 @@ test('cases: well formed and each on a route of the app', () => {
             for (const i of c.identities ?? []) assert.ok(IDENTITIES.includes(i), `${at}: unknown identity ${i}`);
             for (const l of c.langs ?? []) assert.ok(LANGS.includes(l), `${at}: unknown language ${l}`);
             assert.ok(c.statusOnly === undefined || typeof c.statusOnly === 'boolean', `${at}: statusOnly is true or false`);
+            assert.ok(c.csrf === undefined || typeof c.csrf === 'boolean', `${at}: csrf is true or false`);
+            assert.ok(c.partial === undefined || (typeof c.partial === 'string' && c.partial.trim().length > 0),
+                `${at}: partial is a reason`);
+            assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
             assert.ok(expand(c).length > 0, `${at}: no identity or language left`);
             const { error } = matchCase(index, c);
             assert.ok(!error, `${at}: ${error}`);
@@ -92,4 +96,16 @@ test('expected/: one file per case file, one record per line, exactly the keys t
         assert.deepEqual(Object.keys(recorded), cases.flatMap(c => expand(c).map(k => k.key)),
             `expected/${area}.json has the keys of cases/${area}.mjs in run order (tests/contract/run.sh record)`);
     }
+});
+
+// The routes covered in part only (see "partial" in lib/cases.mjs), listed in the test output for the later steps.
+test('partial routes are listed with their reasons', t => {
+    const partial = new Map();
+    for (const { area, cases } of areas)
+        for (const c of cases.filter(c => c.partial)) {
+            const { route } = matchCase(index, c);
+            partial.set(route, [...new Set([...(partial.get(route) ?? []), c.partial])]);
+        }
+    for (const [route, reasons] of [...partial].sort()) t.diagnostic(`${route}: ${reasons.join('; ')}`);
+    for (const route of partial.keys()) assert.ok(covered.has(route), route);
 });

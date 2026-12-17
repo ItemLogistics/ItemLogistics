@@ -1,0 +1,28 @@
+// The helpers the case files use to build their lists (lib/cases.mjs). Needs no server:
+// node --test tests/contract/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { expand, refusedBy, withoutCsrf } from './lib/cases.mjs';
+
+test('refusedBy keeps the order of the identities', () => {
+    assert.deepEqual(refusedBy(['admin']), ['anonymous', 'manager', 'viewer', 'staff', 'apikey', 'tray']);
+    assert.deepEqual(refusedBy(['tray', 'admin', 'manager', 'viewer', 'staff']), ['anonymous', 'apikey']);
+});
+
+test('withoutCsrf adds the request without token right after it, for the signed-in identities only', () => {
+    const post = { name: 'p', method: 'POST', path: '/api/x', json: {} };
+    const get = { name: 'g', path: '/api/x' };
+    const apikeyOnly = { name: 'k', method: 'POST', path: '/api/v1/x', identities: ['apikey'] };
+    const some = { name: 's', method: 'DELETE', path: '/api/x/1', identities: ['tray', 'staff', 'admin'] };
+    assert.deepEqual(withoutCsrf([get, post, apikeyOnly, some]), [
+        get,
+        post,
+        { ...post, name: 'p-no-csrf', identities: ['admin', 'manager', 'viewer', 'staff'], csrf: false },
+        apikeyOnly,
+        some,
+        { ...some, name: 's-no-csrf', identities: ['staff', 'admin'], csrf: false },
+    ]);
+    // The keys follow the order of the identities, not the order in the case.
+    assert.deepEqual(expand({ ...some, name: 's-no-csrf', identities: ['staff', 'admin'], csrf: false }).map(k => k.key),
+        ['s-no-csrf|admin|de', 's-no-csrf|admin|en', 's-no-csrf|staff|de', 's-no-csrf|staff|en']);
+});

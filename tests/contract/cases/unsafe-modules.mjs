@@ -1,0 +1,75 @@
+// The unsafe routes of the modules (all on in a contract run) and of the API key management, sent so that nothing is
+// changed and no other server is asked: a body the handler refuses, or an id that does not exist (deleting one, or
+// switching an API key that does not exist, is a no-op that still answers 200). Also the two GET routes that would
+// write or go online for a new value (barcode-lookup, sds/lookup), asked only in ways that do neither. The first case
+// of a route goes to all seven identities, the further ones only to the roles that are let through. withoutCsrf adds
+// each unsafe request once more without the antiforgery token.
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+import { withoutCsrf } from '../lib/cases.mjs';
+
+const { item, missing } = F;
+const ADMIN = ['admin'];
+const MANAGERS = ['admin', 'manager'];
+
+export default withoutCsrf([
+    // A negative cost is refused; an empty body would save a cost of 0 and is never sent.
+    {
+        name: 'cost-negative', method: 'POST', path: `/api/cost/item/${item.tape}`, route: '/api/cost/item/{itemId:int}',
+        json: { unitCost: -1 },
+    },
+    // A body that does not fit the parameter is refused by the framework with 400. In Development its body is the
+    // exception with its stack trace, which changes with every build, so only the status is kept.
+    {
+        name: 'cost-wrong-type', method: 'POST', path: `/api/cost/item/${item.tape}`, route: '/api/cost/item/{itemId:int}',
+        json: { unitCost: 'cheap' }, identities: MANAGERS, statusOnly: true,
+    },
+
+    // Only ids that do not exist: refreshing a stored one would go online.
+    {
+        name: 'metadata-refresh-missing', method: 'POST', path: `/api/metadata/${missing}/refresh`,
+        route: '/api/metadata/{id:int}/refresh', partial: 'refreshing a stored row asks the online source (C7)',
+    },
+    { name: 'metadata-delete-missing', method: 'POST', path: `/api/metadata/${missing}/delete`, route: '/api/metadata/{id:int}/delete' },
+    // A cached barcode is answered from the database; an unknown one would be looked up online and saved.
+    {
+        name: 'barcode-lookup-cached', path: `/api/barcode-lookup?barcode=${F.barcode}`,
+        partial: 'a barcode that is not cached is looked up online and saved (C7)',
+    },
+    { name: 'barcode-lookup-blank', path: '/api/barcode-lookup?barcode=%20', identities: ['admin', 'manager', 'viewer', 'staff'] },
+
+    { name: 'sds-delete-missing', method: 'POST', path: `/api/sds/${missing}/delete`, route: '/api/sds/{id:int}/delete' },
+    // Without a name nothing is looked up; with one, PubChem would be asked and the item's sheets replaced.
+    {
+        name: 'sds-lookup-no-name', path: `/api/sds/lookup?itemId=${missing}&name=`,
+        partial: 'a name is looked up at PubChem and replaces the sheets of the item (C7)',
+    },
+    { name: 'sds-lookup-blank', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
+
+    // Without a message nothing is asked; with one, the AI provider would be.
+    { name: 'chat-ask-empty', method: 'POST', path: '/api/ai/chat/ask', json: {}, partial: 'a message asks the AI provider (C7)' },
+    { name: 'chat-ask-blank', method: 'POST', path: '/api/ai/chat/ask', json: { message: '   ' }, identities: ['admin', 'manager', 'viewer', 'staff'] },
+
+    { name: 'webhook-create-empty', method: 'POST', path: '/api/webhooks', json: {} },
+    // Not "/hooks/inventory": on Linux Uri.TryCreate takes a path starting with "/" as an absolute file URL, and the
+    // webhook would be saved.
+    { name: 'webhook-create-no-scheme', method: 'POST', path: '/api/webhooks', json: { url: 'hooks.example.test/inventory' }, identities: ADMIN },
+    { name: 'webhook-delete-missing', method: 'POST', path: `/api/webhooks/${missing}/delete`, route: '/api/webhooks/{id:int}/delete' },
+    // Only an endpoint that does not exist: the seeded one would be sent a test delivery.
+    {
+        name: 'webhook-test-missing', method: 'POST', path: `/api/webhooks/${missing}/test`, route: '/api/webhooks/{id:int}/test',
+        partial: 'testing a stored endpoint sends a request to it (C7)',
+    },
+
+    { name: 'apikey-create-empty', method: 'POST', path: '/api/apikeys', json: {} },
+    { name: 'apikey-create-long', method: 'POST', path: '/api/apikeys', json: { name: 'k'.repeat(61) }, identities: ADMIN },
+    // Only keys that do not exist: the seeded key is the one the apikey identity uses.
+    {
+        name: 'apikey-rotate-missing', method: 'POST', path: `/api/apikeys/${missing}/rotate`, route: '/api/apikeys/{id:int}/rotate',
+        json: {},
+    },
+    {
+        name: 'apikey-enabled-missing', method: 'POST', path: `/api/apikeys/${missing}/enabled`,
+        route: '/api/apikeys/{id:int}/enabled', json: { enabled: false },
+    },
+    { name: 'apikey-delete-missing', method: 'POST', path: `/api/apikeys/${missing}/delete`, route: '/api/apikeys/{id:int}/delete' },
+]);

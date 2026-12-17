@@ -1,0 +1,32 @@
+// The unsafe routes of the clients and vendors APIs, sent so that nothing is changed: a body without the name the
+// handler requires, or an id that does not exist (deleting one is a no-op that still answers 200, see ClientRepository
+// and VendorRepository). The first case of a route goes to all seven identities, the further ones only to the roles
+// that are let through. withoutCsrf adds each request once more without the antiforgery token.
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+import { withoutCsrf } from '../lib/cases.mjs';
+
+const { missing } = F;
+const MANAGERS = ['admin', 'manager'];
+const BOOKERS = ['admin', 'manager', 'staff'];
+
+export default withoutCsrf([
+    { name: 'client-create-empty', method: 'POST', path: '/api/clients', json: {} },
+    { name: 'client-create-blank', method: 'POST', path: '/api/clients', json: { firstName: '  ', lastName: 'Example' }, identities: MANAGERS },
+    { name: 'client-update-empty', method: 'PUT', path: `/api/clients/${F.client}`, route: '/api/clients/{id:int}', json: {} },
+    {
+        name: 'client-update-missing', method: 'PUT', path: `/api/clients/${missing}`, route: '/api/clients/{id:int}',
+        json: { firstName: 'Nobody' }, identities: MANAGERS,
+    },
+    { name: 'client-delete-missing', method: 'DELETE', path: `/api/clients/${missing}`, route: '/api/clients/{id:int}' },
+    { name: 'client-quick-create-empty', method: 'POST', path: '/api/clients/quick-create', json: {} },
+    { name: 'client-quick-create-blank', method: 'POST', path: '/api/clients/quick-create', json: { name: ' ' }, identities: BOOKERS },
+
+    { name: 'vendor-create-empty', method: 'POST', path: '/api/vendors', json: {} },
+    { name: 'vendor-update-empty', method: 'PUT', path: `/api/vendors/${F.vendor}`, route: '/api/vendors/{id:int}', json: {} },
+    {
+        name: 'vendor-update-missing', method: 'PUT', path: `/api/vendors/${missing}`, route: '/api/vendors/{id:int}',
+        json: { name: 'Nobody' }, identities: MANAGERS,
+    },
+    { name: 'vendor-delete-missing', method: 'DELETE', path: `/api/vendors/${missing}`, route: '/api/vendors/{id:int}' },
+    { name: 'vendor-quick-create-empty', method: 'POST', path: '/api/vendors/quick-create', json: {} },
+]);
