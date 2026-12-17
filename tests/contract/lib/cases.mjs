@@ -12,12 +12,32 @@
 //   form, json  the body; owner, csrf: see identities.mjs
 //   statusOnly  true: record status, content type and Location, but not the body (a database backup, a file that
 //               changes with every build or is too large for one line); see answerDigest in digest.mjs
+//   partial     why a route is covered in part only, beyond what every unsafe case leaves out (the allowed writes,
+//               C7): the case is sent only to the identities the route refuses, or the request stops before an effect
+//               outside the database (a restart, a mail, a request to another server). A text, shown by the coverage
+//               gate's list of partial routes; see README.md
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { IDENTITIES } from './identities.mjs';
+import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest } from './digest.mjs';
 
 export const LANGS = ['de', 'en'];
 const dir = new URL('../', import.meta.url);
+const SAFE = new Set(['GET', 'HEAD']);
+
+// refusedBy(allowed): the identities that are not in allowed, in the order of IDENTITIES. For cases that may only be
+// sent to the identities a route refuses.
+export const refusedBy = allowed => IDENTITIES.filter(i => !allowed.includes(i));
+
+// withoutCsrf(cases): each case and, right after it, the same request without the antiforgery token
+// ("<name>-no-csrf", csrf: false), for the signed-in identities of the case only, as only they have a cookie that a
+// forged request could carry. GET and HEAD cases stay as they are.
+export function withoutCsrf(cases) {
+    return cases.flatMap(c => {
+        if (SAFE.has(c.method ?? 'GET')) return [c];
+        const identities = (c.identities ?? IDENTITIES).filter(i => SIGNED_IN.includes(i));
+        return identities.length ? [c, { ...c, name: `${c.name}-no-csrf`, identities, csrf: false }] : [c];
+    });
+}
 
 // A path with its query split into the path and the page handler: "/Settings?handler=AddUser&tab=users" is
 // { path: '/Settings', handler: 'AddUser' }. Only the handler picks another route; other query parameters such as

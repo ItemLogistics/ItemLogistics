@@ -32,4 +32,12 @@ export const FIXTURES = {
     kitCheckout: 1,
     chat: 1,
     missing: 999,
+    // A cached online lookup (ProductMetadata), so that /api/barcode-lookup answers from the cache and never goes out.
+    barcode: '4006381333931',
+    // Lists of the Terminal's "Scan several", saved for c-admin, c-mgr and c-staff: one booked, one discarded. Asking
+    // about any other id would save it as discarded (MoveService.FindAsync).
+    scanRequest: { booked: 'contract-booked', discarded: 'contract-discarded' },
+    // A checkout record, a kit checkout and an item that exist but are in a state the unsafe cases are refused for:
+    // the record and the kit checkout are returned, the tester is not out for maintenance.
+    returnedRecord: 1,
 };

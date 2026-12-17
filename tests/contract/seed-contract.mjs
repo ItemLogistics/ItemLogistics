@@ -10,12 +10,14 @@
 //   - for the GET cases (FIXTURES in lib/fixtures.mjs): a kit, a client with one returned and one open checkout, a kit
 //     checkout waiting for reconciliation, a stock movement with a job number, a vendor, a tag, costs, a safety data
 //     sheet, a webhook (off), a chat conversation, number templates and the public view with one public item
+//   - for the unsafe cases: a cached online lookup of a barcode, and a booked and a discarded "Scan several" list of
+//     c-admin, c-mgr and c-staff, so that reading them changes nothing
 //   - local-api.key, the tray companion's secret, which the server keeps when it exists
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { API_KEY, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
+import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
 
 const dir = process.argv[2];
 if (!dir) {
@@ -120,6 +122,17 @@ add('ChatMessages', { ConversationId: chat, Role: 1, Content: 'There are 900 cab
 const CLIENT_NUMBER = 0, ITEM_NUMBER = 1;
 add('NumberTemplates', { Kind: ITEM_NUMBER, Prefix: 'IT-', NextNumber: 1, Digits: 4 });
 add('NumberTemplates', { Kind: CLIENT_NUMBER, Prefix: 'C-', NextNumber: 2, Digits: 4 });
+
+// The fixtures of the unsafe cases.
+add('ProductMetadata', {
+    Barcode: FIXTURES.barcode, Source: 'OpenFoodFacts', Name: 'Highlighter Yellow', Description: 'Text marker, chisel tip',
+    Brand: 'Example Pens', Category: 'Office', Size: '1 pc', FetchedAt: T,
+});
+for (const id of ['admin', 'manager', 'staff']) {
+    const UserId = one('SELECT Id FROM Users WHERE Username = ?', USERS[id].username).Id;
+    add('ScanRequests', { UserId, RequestId: FIXTURES.scanRequest.booked, CreatedAt: T, Result: '{"rows":2,"kitsBack":[]}', Discarded: 0 });
+    add('ScanRequests', { UserId, RequestId: FIXTURES.scanRequest.discarded, CreatedAt: T, Result: '', Discarded: 1 });
+}
 run('COMMIT');
 db.close();
 
