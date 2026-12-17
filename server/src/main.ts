@@ -1,18 +1,21 @@
 // Entry point: node src/main.ts serve (development) or node server.mjs serve (the bundle).
 //
-// 1. Reads the internal key from the first line of stdin.
+// 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
 // 2. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
 // 3. Prints one JSON line with "event":"ready" and the port.
 // 4. Stops when stdin closes (the parent is gone), on SIGTERM and on SIGINT.
 //
-// Exit codes: 0 stopped, 1 could not listen or stop in time, 2 wrong use (command, key, port).
+// Exit codes: 0 stopped, 1 could not listen or stop in time, 2 wrong use (command, key, port, translations).
 
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
+import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
@@ -25,7 +28,8 @@ if (process.argv[2] !== 'serve' || process.argv.length !== 3) {
 
 const stdin = watchStdin(process.stdin, KEY_TIMEOUT_MS);
 
-// A wrong port or key is a usage error: log it and exit 2. Anything else is a bug and crashes with its stack.
+// A wrong port, key or translation file is a usage error: log it and exit 2. Anything else is a bug and crashes with
+// its stack.
 function usageError(error: unknown): never {
     if (!(error instanceof ConfigError || error instanceof KeyError)) throw error;
     log('error', error.message);
@@ -39,10 +43,21 @@ const config = (() => {
         return usageError(error);
     }
 })();
+// The folder of this file: src/ in development, the folder of server.mjs in the bundle.
+const texts = ((): Texts => {
+    try {
+        return loadTexts(textsFolder(process.env, dirname(fileURLToPath(import.meta.url))));
+    } catch (error) {
+        return usageError(error);
+    }
+})();
+// The versions are the ?v= of the pages' script links, which the .NET app writes from its own copy of the files.
+const versions = Object.fromEntries(LANGUAGES.map((code) => [`version_${code}`, texts.version(code) ?? null]));
+log('info', 'texts loaded', { folder: texts.folder, ...versions });
 const key = await stdin.key.catch(usageError);
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
-const server = serve({ fetch: createApp(key).fetch, hostname: config.hostname, port: config.port }, (info) => {
+const server = serve({ fetch: createApp(key, texts).fetch, hostname: config.hostname, port: config.port }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 

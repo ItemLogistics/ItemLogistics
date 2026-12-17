@@ -46,12 +46,14 @@ public partial class TextCatalogTests
         return texts;
     });
 
+    // Also the TypeScript server (#65), whose texts use t('...') and tn(...) with whole literals too.
     private static IEnumerable<string> SourceFiles([CallerFilePath] string here = "")
     {
-        var src = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src"));
-        return Directory.EnumerateFiles(src, "*", SearchOption.AllDirectories).Where(f =>
+        var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
+        return Directory.EnumerateFiles(Path.Combine(root, "src"), "*", SearchOption.AllDirectories).Where(f =>
             Path.GetExtension(f) is ".cs" or ".cshtml" or ".js"
-            && !Regex.IsMatch(f.Replace('\\', '/'), "/(bin|obj|lib)/|/HtmlTexts\\.cs$|/i18n\\.js$"));
+            && !Regex.IsMatch(f.Replace('\\', '/'), "/(bin|obj|lib)/|/HtmlTexts\\.cs$|/i18n\\.js$"))
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "server", "src"), "*.ts", SearchOption.AllDirectories));
     }
 
     private static string Unescape(string literal) => Regex.Replace(literal, @"\\(u([0-9a-fA-F]{4})|.)", m =>

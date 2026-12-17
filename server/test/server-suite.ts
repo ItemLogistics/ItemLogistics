@@ -1,4 +1,5 @@
 // The tests of the running server. test/server.test.ts runs them on src/main.ts, test/bundle.smoke.ts on the bundle.
+// texts: the folder the server must find its translations in without being told.
 
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
 
-export function serverTests(entry: string): void {
+export function serverTests(entry: string, texts: string): void {
     const run = (t: TestContext, options?: StartOptions): Running => {
         const running = start(entry, options);
         t.after(() => running.kill());
@@ -166,6 +167,27 @@ export function serverTests(entry: string): void {
         const { port } = await first.ready;
         const second = run(t, { env: { ITEMLOGISTICS_NODE_PORT: String(port) } });
         assert.equal((await exitWithin(second, 5000)).code, 1);
+    });
+
+    test('finds its translations, names the folder and the versions, and serves them', async (t) => {
+        const key = newKey();
+        const server = run(t, { key });
+        const { port } = await server.ready;
+        const loaded = server.lines().find((l) => l['msg'] === 'texts loaded');
+        assert.equal(loaded?.['folder'], texts);
+        assert.match(String(loaded?.['version_de']), /^[0-9a-f]{12}$/);
+        const res = await health(port, { 'X-Internal-Key': key }, '/i18n/de.js');
+        assert.equal(res.status, 200);
+        assert.match(await res.text(), /^window\.I18N = \{"/);
+        assert.equal((await health(port, {}, '/i18n/de.js')).status, 401);
+    });
+
+    test('exits 2 when the translations are missing', async (t) => {
+        const server = run(t, { env: { ITEMLOGISTICS_NODE_TEXTS: '/nonexistent/texts' } });
+        assert.equal((await exitWithin(server, 5000)).code, 2);
+        const missing = /no translations at \/nonexistent\/texts\/de\.json/;
+        assert.ok(server.lines().some((l) => l['level'] === 'error' && missing.test(String(l['msg']))));
+        assert.ok(!server.stdout().includes('"event":"ready"'));
     });
 
     test('exits 2 without the serve command', async (t) => {

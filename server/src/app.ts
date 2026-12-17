@@ -1,18 +1,22 @@
-// The HTTP app. It answers /internal/health for the .NET app, and the test route the process tests reach through the
-// .NET app (tests/node-host). The .NET app forwards no route of the app itself yet (#65 step 3).
+// The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (NodeHostRules.Routes:
+// the translation files, the language switch and the two app manifests, #65 step 3c), and the test route the process
+// tests reach through the .NET app (tests/node-host).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
+import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import type { Texts } from './modules/texts/catalog.ts';
+import { registerTextRoutes } from './modules/texts/routes.ts';
+import { CULTURE_HEADER } from './visitor.ts';
 
+export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
-// The visitor's language as the .NET app resolved it (en, de); the .NET app sets it on every forwarded request.
-export const CULTURE_HEADER = 'X-Internal-Culture';
 // The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
 export const TEST_PATH = '/test/node-echo';
 
 // log is replaceable for the in-process tests.
-export function createApp(key: string, log: typeof writeLog = writeLog): Hono {
+export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog): Hono {
     const hasKey = keyCheck(key);
     const app = new Hono();
 
@@ -26,6 +30,8 @@ export function createApp(key: string, log: typeof writeLog = writeLog): Hono {
     });
 
     app.get('/internal/health', (c) => c.text('ok'));
+    registerTextRoutes(app, texts);
+    registerManifestRoutes(app, texts);
 
     // What reached Node: the language, and the names (never the values) of the internal and proxy headers. Its
     // X-Internal-Echo header must not reach the client.

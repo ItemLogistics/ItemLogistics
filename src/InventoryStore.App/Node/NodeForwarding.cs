@@ -27,10 +27,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (node.Target is { } target && NodeHostRules.IsForwarded(_routes, context.Request.Method,
-                (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText))
+        if (node.Target is { } target && (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText is { } pattern
+            && NodeHostRules.IsForwarded(_routes, context.Request.Method, pattern))
         {
-            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key));
+            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key, pattern));
             // Every listed route is a GET, so its .NET handler can still answer when Node could not.
             if (error == ForwarderError.None || context.Response.HasStarted || !HttpMethods.IsGet(context.Request.Method)) return;
             context.Response.Clear();
@@ -38,10 +38,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
         await next(context);
     }
 
-    // Copies the request and the answer as they are (HttpTransformer.Empty), with two exceptions: the client's internal
-    // and proxy headers never reach Node, which gets the key and the visitor's language from the app instead, and Node's
-    // internal headers never reach the client.
-    private sealed class Transformer(string key) : HttpTransformer
+    // Copies the request and the answer as they are (HttpTransformer.Empty), except: the path is rebuilt from the route
+    // (NodeHostRules.CanonicalPath); the client's internal and proxy headers never reach Node, which gets the key, the
+    // visitor's language and roles from the app instead; Node's internal headers never reach the client.
+    private sealed class Transformer(string key, string pattern) : HttpTransformer
     {
         public override async ValueTask TransformRequestAsync(HttpContext context, HttpRequestMessage request,
             string destinationPrefix, CancellationToken cancel)
@@ -49,8 +49,13 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             await base.TransformRequestAsync(context, request, destinationPrefix, cancel);
             foreach (var name in request.Headers.Select(h => h.Key).Where(NodeHostRules.IsKeptFromNode).ToList())
                 request.Headers.Remove(name);
+            request.RequestUri = new Uri(destinationPrefix.TrimEnd('/')
+                + NodeHostRules.CanonicalPath(pattern, context.Request.RouteValues) + context.Request.QueryString);
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
+            if (context.User.Identity?.IsAuthenticated == true) // only the app reads the sign-in until #65 step 5; as IsInRole
+                request.Headers.TryAddWithoutValidation(NodeHostRules.RolesHeader,
+                    string.Join(',', context.User.Identities.SelectMany(i => i.FindAll(i.RoleClaimType)).Select(c => c.Value)));
         }
 
         public override async ValueTask<bool> TransformResponseAsync(HttpContext context, HttpResponseMessage? response,

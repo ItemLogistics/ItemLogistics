@@ -1,9 +1,13 @@
 # TypeScript server
 
 The server that runs beside the .NET app and takes over one area after another (issue #65, step 3 on). It answers
-`/internal/health` for the .NET app and the test route `/test/node-echo` (which the .NET app forwards only in
-Development, for `tests/node-host`). The .NET app starts it when `ITEMLOGISTICS_NODE_MODE=on` (see the main README,
-"TypeScript server"); it forwards no route users reach yet, and nothing of it ships.
+`/internal/health` for the .NET app, the routes the .NET app forwards to it (`NodeHostRules.Routes`: the translation
+files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
+`/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
+The .NET app starts it when `ITEMLOGISTICS_NODE_MODE=on` (see the main README, "TypeScript server"); nothing of it
+ships yet.
+
+One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
 
 It needs Node 26.15.0, the version CI uses and the one that will ship (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -34,8 +38,15 @@ opening the inspector.
 - **Key:** the first line on stdin is the internal key, 32 to 256 visible ASCII characters, new at every start. It is
   never in a file, the environment or the command line, and never in a log line. Every request must send it in the
   `X-Internal-Key` header, or gets 401 with no body.
-- **Language:** the .NET app sends the visitor's language (`en`, `de`), as it resolved it, in `X-Internal-Culture`. It
-  removes every `X-Internal-*` and proxy header the client sent, and every `X-Internal-*` header of Node's answers.
+- **Visitor:** the .NET app sends the visitor's language (`en`, `de`), as it resolved it, in `X-Internal-Culture`, and
+  for a signed-in visitor the roles of the sign-in, separated by commas, in `X-Internal-Roles` (no such header: not
+  signed in). It removes every `X-Internal-*` and proxy header the client sent, and every `X-Internal-*` header of
+  Node's answers.
+- **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
+  route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
+  ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and
+  `/i18n/%64e.js` all arrive as `/i18n/de.js`, `/language/a%2Fb` arrives as `/language/a%252Fb` (the value .NET sees
+  is `a%2Fb`), and Node's routes match exactly what they get. Query strings pass unchanged.
 - **Parent gone:** when stdin closes, the process stops. It also stops on SIGTERM and SIGINT.
 - **Address:** `127.0.0.1` only, on a free port, or on `ITEMLOGISTICS_NODE_PORT`. Ports 5050 and 5051 belong to the
   .NET app and are refused.
@@ -44,7 +55,7 @@ opening the inspector.
   ```json
   {"time":"2026-12-17T12:00:00.000Z","level":"info","msg":"ready","event":"ready","hostname":"127.0.0.1","port":40123,"pid":4711}
   ```
-- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key or port.
+- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port or translation files.
 
 To try it by hand, keep stdin open after the key with `cat`, and stop it with Ctrl+C:
 
@@ -55,3 +66,26 @@ curl -H "X-Internal-Key: $KEY" http://127.0.0.1:<port>/internal/health     # ok
 ```
 
 `echo "$KEY" | node src/main.ts serve` stops at once: the end of stdin means the parent is gone.
+
+## Translations
+
+Node reads the same `<code>.json` files the .NET app embeds (`src/InventoryStore.Application/Localization`), once at
+start; English is the key language and has no file. It takes the first of:
+
+1. `ITEMLOGISTICS_NODE_TEXTS`, from the environment only: a folder, absolute or relative to the folder of the server
+   file.
+2. `texts/` next to the server file. This is the layout that will ship (steps 3d and 3e): `server.mjs` and
+   `texts/de.json` side by side, both from the same commit as the app. `npm run smoke` runs the bundle that way.
+3. `../../src/InventoryStore.Application/Localization` from the server file: the repository, for `src/main.ts` and for
+   `dist/server.mjs` alike.
+
+A missing `de.json`, a file that is not one JSON object of texts, or an integer-like key (JavaScript would move it to
+the front and change the order) stops the start with exit code 2. The log line `texts loaded` names the folder and the
+version of each language.
+
+`/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`, written byte for byte as .NET's `JsonSerializer` writes it
+(`src/lib/dotnet-json.ts`). The pages link it as `/i18n/de.js?v=<version>` and let browsers keep it a year; the version
+is the first 12 hex characters of the SHA-256 of that JSON, computed by .NET from its embedded copy. Equal bytes mean
+an equal version, so the address still changes whenever the texts do. The manifests use .NET's relaxed encoder, also
+byte for byte. `test/fixtures/stj-escapes.json` holds what .NET 11 escapes, recorded once with a small console program
+that serializes every BMP code point with both encoders; `test/dotnet-json.test.ts` checks the writer against it.

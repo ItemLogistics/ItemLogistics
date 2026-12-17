@@ -56,10 +56,23 @@ public class NodeHostRulesTests
     }
 
     [Fact]
-    public void NothingIsForwardedOutsideDevelopmentYet()
+    public void TheTranslationsTheLanguageSwitchAndTheManifestsAreForwarded()
     {
-        Assert.Empty(NodeHostRules.Routes(development: false));
-        Assert.False(NodeHostRules.IsForwarded(NodeHostRules.Routes(false), "GET", NodeHostRules.TestPath));
+        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest"];
+        Assert.Equal(moved, NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern}"));
+        Assert.Equal([.. moved, "GET " + NodeHostRules.TestPath], NodeHostRules.Routes(true).Select(r => $"{r.Method} {r.Pattern}"));
+    }
+
+    [Fact]
+    public void NodeGetsThePatternsLiteralsAndEachValueEncodedOnce()
+    {
+        string Path(string pattern, object? value) => NodeHostRules.CanonicalPath(pattern, new Dictionary<string, object?> { ["code"] = value });
+        Assert.Equal("/i18n/de.js", Path("/i18n/{code}.js", "de"));
+        Assert.Equal("/i18n/DE.js", Path("/i18n/{code}.js", "DE"));
+        Assert.Equal("/language/a%252Fb", Path("/language/{code}", "a%2Fb")); // ASP.NET leaves %2F encoded in a value
+        Assert.Equal("/language/a%2Fb", Path("/language/{code}", "a/b"));
+        Assert.Equal("/language/%C3%A4%20%2B%3F%23", Path("/language/{code}", "\u00e4 +?#"));
+        Assert.Equal("/language/", Path("/language/{code}", null));
     }
 
     [Fact]
@@ -91,6 +104,8 @@ public class NodeHostRulesTests
     public void NodesInternalRoutesCanNeverBeForwarded()
     {
         foreach (var pattern in new[] { "/internal/health", "/Internal/x", "/internal", "relative" })
+            Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
+        foreach (var pattern in new[] { "/a/{code?}", "/a/{*rest}", "/a/{id:int}", "/a/{x=1}", "/a/{{x}}" })
             Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
     }
 }

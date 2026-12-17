@@ -96,8 +96,10 @@ status of the same request sent again with `If-None-Match`. Today none of them s
 
 With `ITEMLOGISTICS_NODE_MODE=on` the app starts the Node server beside it (see the README, "TypeScript server") and
 `tests/e2e/app.sh` waits for `/health?node=1`, which needs Node to answer too. CI runs the contract a second time like
-this, on the bundle `server/dist/server.mjs` (port 7156). As long as no route users reach is forwarded to Node, every
-record must be the same as without it.
+this, on the bundle `server/dist/server.mjs` (port 7156). Node then answers the routes in `NodeHostRules.Routes` (the
+translation files, the language switch and the two app manifests, #65 step 3c), and every record, `expected/headers.json`
+too, must be the same as without it. That the moved routes give the same bytes from Node as from .NET (the contract
+compares parsed bodies and only the status of `/i18n/{code}.js`) is checked by `tests/node-host`.
 
 ## Modules switched off
 

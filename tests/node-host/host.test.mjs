@@ -4,9 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { signIn } from '../contract/lib/identities.mjs';
+import { USERS } from '../contract/lib/fixtures.mjs';
 
 const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const appSh = join(root, 'tests/e2e/app.sh');
@@ -231,5 +234,78 @@ test('a missing Node: the app answers, the deep check says why', async () => {
     assert.equal(`${(await get('/test/node-echo')).text}`, 'dotnet');
     await waitFor('the reason in the log', () => /could not be started .*\/nonexistent\/node does not exist/.test(appLog()));
     assert.deepEqual(nodeChildren(appPid()), []);
+    app('stop');
+});
+
+// The routes Node answers (NodeHostRules.Routes, #65 step 3c), with the paths ASP.NET matches loosely (case, a trailing
+// slash, encoded characters) and query values it reads in its own way.
+const MOVED = [
+    '/i18n/de.js?v=x', '/i18n/en.js', '/I18N/de.js', '/i18n/de.js/', '/i18n/%64e.js', '/i18n/DE.js', '/i18n/xx.js',
+    '/i18n/a%2Fb.js', '/language/de?returnUrl=%2FInventory%3Ftab%3Dx', '/language/en', '/LANGUAGE/de/',
+    '/language/xx?returnUrl=%2FReports', '/language/de?returnUrl=%2F%2Fevil.test', '/language/a%2Fb?returnUrl=/x',
+    '/language/%C3?returnUrl=/x', '/language/de?returnUrl=/X%20Y', '/language/de?ReturnUrl=/a&RETURNURL=/b',
+    '/language/de?returnUrl=%C3%28', '/language/de?returnUrl=/a%E2%82%AC', '/language/de?returnUrl=&returnUrl=/x',
+    '/language/de?returnUrl=/%5Cevil', '/language/de?return%55rl=/a+b%2Bc', '/language/de?returnUrl=/x%ZZ',
+    '/manifest.webmanifest', '/terminal.webmanifest', '/Manifest.WebManifest/',
+];
+const MARK = 'x-node-host-served'; // set by mark-node.sh on everything Node answers
+
+// Every moved request as anonymous (en, de, the culture cookie) and as a signed-in admin and viewer (de): status, the
+// header names and values a browser acts on, and the body as bytes.
+async function movedAnswers() {
+    const jars = { admin: await signIn(base, USERS.admin.username), viewer: await signIn(base, USERS.viewer.username) };
+    const who = [['anonymous', { 'Accept-Language': 'en' }], ['anonymous', { 'Accept-Language': 'de' }],
+        ['anonymous', { 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }],
+        ['admin', { 'Accept-Language': 'de' }], ['viewer', { 'Accept-Language': 'de' }]];
+    const answers = {};
+    for (const path of MOVED)
+        for (const [identity, headers] of who) {
+            const cookie = jars[identity] ? { Cookie: jars[identity].header } : {};
+            const res = await fetch(base + path, { headers: { ...headers, ...cookie }, redirect: 'manual' });
+            const pick = n => res.headers.get(n);
+            answers[`${path} ${identity} ${JSON.stringify(headers)}`] = {
+                status: res.status, served: pick(MARK), contentType: pick('content-type'), length: pick('content-length'),
+                cacheControl: pick('cache-control'), vary: pick('vary'), location: pick('location'),
+                setCookie: res.headers.getSetCookie(), body: Buffer.from(await res.arrayBuffer()).toString('base64'),
+                names: [...res.headers.keys()].filter(n => n !== 'date' && !n.startsWith('x-node-host-')).sort(),
+            };
+        }
+    return answers;
+}
+
+test('the moved routes: from .NET while Node is missing, from Node when it is ready, the same bytes', async () => {
+    const seed = spawnSync(process.execPath, [join(root, 'tests/contract/seed-contract.mjs'), join(data, port)], { encoding: 'utf8' });
+    assert.equal(seed.status, 0, seed.stdout + seed.stderr); // the users of every role
+
+    app('start', { ...ON, ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' });
+    const dotnet = await movedAnswers();
+    assert.deepEqual(Object.values(dotnet).filter(a => a.served !== null), [], 'Node is not there');
+    assert.deepEqual([...new Set(Object.values(dotnet).map(a => a.status))].sort(), [200, 302, 404]);
+    const terminal = who => JSON.parse(Buffer.from(dotnet[`/manifest.webmanifest ${who} {"Accept-Language":"de"}`].body,
+        'base64').toString()).shortcuts.some(s => s.url === '/Terminal');
+    assert.deepEqual([terminal('anonymous'), terminal('admin'), terminal('viewer')], [true, true, false]);
+    app('stop');
+
+    app('start', { ...ON, REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mark-node.sh') });
+    const node = await movedAnswers();
+    assert.deepEqual(Object.entries(node).filter(([, a]) => a.served !== 'node').map(([k]) => k), [], 'answered by Node');
+    for (const key of Object.keys(dotnet)) assert.deepEqual({ ...node[key], served: null }, dotnet[key], key);
+
+    // The pages link /i18n/de.js?v=<version>, computed by .NET from its own copy of the texts; what Node serves under
+    // that address must have that version (the first 12 hex characters of the SHA-256 of the JSON), or a browser would
+    // keep an old file for a year.
+    const page = await get('/Auth/Login', { 'Accept-Language': 'de' });
+    const version = page.text.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];
+    assert.ok(version, 'the login page links the German texts');
+    const script = await get(`/i18n/de.js?v=${version}`);
+    assert.equal(script.headers.get(MARK), 'node');
+    const json = script.text.slice('window.I18N = '.length, -1);
+    assert.equal(createHash('sha256').update(json).digest('hex').slice(0, 12), version);
+    assert.match(appLog(), new RegExp(`"msg":"texts loaded".*"version_de":"${version}"`));
+
+    // A client cannot pass roles on: a Viewer would lose the Terminal shortcut.
+    const spoofed = await get('/manifest.webmanifest', { 'X-Internal-Roles': 'Viewer' });
+    assert.equal(spoofed.headers.get(MARK), 'node');
+    assert.ok(JSON.parse(spoofed.text).shortcuts.some(s => s.url === '/Terminal'), 'not signed in: the Terminal is there');
     app('stop');
 });

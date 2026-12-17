@@ -42,7 +42,8 @@ export const newKey = (): string => randomBytes(32).toString('base64url');
 
 export function start(entry: string, options: StartOptions = {}): Running {
     const env: Record<string, string | undefined> = { ...process.env, ...options.env };
-    if (!options.env || !('ITEMLOGISTICS_NODE_PORT' in options.env)) delete env['ITEMLOGISTICS_NODE_PORT'];
+    for (const name of ['ITEMLOGISTICS_NODE_PORT', 'ITEMLOGISTICS_NODE_TEXTS'])
+        if (!options.env || !(name in options.env)) delete env[name];
     const child = spawn(process.execPath, [entry, ...(options.args ?? ['serve'])], { env, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
