@@ -47,6 +47,9 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
+      # Also puts the Node server into the installer (#65 step 3): the pinned Node from fetch-node.sh (SHA256-checked,
+      # cached in the runner's tool cache when it has one) and the bundle built with it, not with this image's Node.
+      # Besides the tools above it needs only tar, gzip and sha256sum, which the image has, and the npm registry.
       - name: Build installer
         run: sh .forgejo/scripts/build-installer.sh "$VERSION"
 

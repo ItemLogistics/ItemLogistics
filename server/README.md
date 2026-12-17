@@ -5,7 +5,7 @@ The server that runs beside the .NET app and takes over one area after another (
 files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
 `/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
 The .NET app starts it when `ITEMLOGISTICS_NODE_MODE=on` (see the main README, "TypeScript server"). The test
-instance's Linux package carries the bundle in `node/` (step 3d), with the mode off; the Windows installer follows (3e).
+instance's Linux package (step 3d) and the Windows installer (step 3e) carry the bundle in `node/`, with the mode off.
 
 One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
 

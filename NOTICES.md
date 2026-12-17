@@ -100,8 +100,8 @@ Forwards requests from the app to the Node server that runs beside it. It brings
 license file  
 https://github.com/nodejs/node/blob/main/LICENSE
 
-Runs the server that works beside the app. The Linux package carries version 26.15.0 with its license file
-(`node/LICENSE`).
+Runs the server that works beside the app. The Linux package and the Windows installer carry version 26.15.0 with its
+license file (`node/LICENSE`); on Windows its unchanged `node.exe` is named `node\ItemLogistics.Node.exe`.
 
 ---
 

@@ -66,8 +66,19 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; The name of this shortcut depends on the language since it was translated
 Type: files; Name: "{group}\Uninstall Inventory Store.lnk"
+; The node folder is not deleted as a whole: Setup cannot bring back what [InstallDelete] removed, so a cancelled or
+; failed update would leave the app without Node. [Files] replaces each of its files instead. When a later version no
+; longer ships a file there, remove just that file here, e.g. Type: files; Name: "{app}\node\<file>"
 
 [Files]
+; The Node server beside the app (#65 step 3, built by .forgejo/scripts/node-folder.sh). Each file is named, so the
+; build fails when one is missing. appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER here.
+; They come first, before the wildcard line of the app's files.
+Source: "..\publish\node\ItemLogistics.Node.exe"; DestDir: "{app}\node"; Flags: ignoreversion
+Source: "..\publish\node\LICENSE"; DestDir: "{app}\node"; Flags: ignoreversion
+Source: "..\publish\node\server.mjs"; DestDir: "{app}\node"; Flags: ignoreversion
+Source: "..\publish\node\texts\de.json"; DestDir: "{app}\node\texts"; Flags: ignoreversion
+
 ; Service / web server (single-file exe + web assets)
 Source: "..\publish\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
@@ -123,14 +134,24 @@ Filename: "{app}\InventoryStore.Tray.exe"; \
   Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\net.exe"; Parameters: "stop InventoryStore"; Flags: runhidden waituntilterminated
-Filename: "{sys}\sc.exe"; Parameters: "delete InventoryStore"; Flags: runhidden waituntilterminated
+; Each entry has a RunOnceId, so it runs once even when an upgrade added it to the uninstall log a second time
+Filename: "{sys}\net.exe"; Parameters: "stop InventoryStore"; Flags: runhidden waituntilterminated; \
+  RunOnceId: "StopService"
+; The service stops its Node server itself; this ends one that is left over, so that its files can be removed
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ItemLogistics.Node.exe"; Flags: runhidden waituntilterminated; \
+  RunOnceId: "EndNode"
+Filename: "{sys}\sc.exe"; Parameters: "delete InventoryStore"; Flags: runhidden waituntilterminated; \
+  RunOnceId: "DeleteService"
 
 [UninstallDelete]
-; Remove the data directory only if the user confirms (via Code section)
+; Uninstalling always keeps the data (database, settings, backups): the folder is only removed when it is empty
 Type: dirifempty; Name: "{commonappdata}\InventoryStore"
 
 [Code]
+var
+  ServiceStopped: Boolean;
+  FilesInstalled: Boolean;
+
 function IsProcessorFeaturePresent(Feature: Cardinal): Boolean;
   external 'IsProcessorFeaturePresent@kernel32.dll stdcall';
 
@@ -157,18 +178,37 @@ begin
     SuppressibleMsgBox(CustomMessage(Problem), mbCriticalError, MB_OK, IDOK);
 end;
 
-// Stop the service and tray before installing new files
-procedure CurStepChanged(CurStep: TSetupStep);
+// Stop the service, the tray and the Node server before any file is replaced. This runs before Setup looks for
+// programs that hold the files open (CloseApplications), so it does not ask the user about them. The service stops its
+// Node server itself; the taskkill ends one that is left over or belongs to an app started by hand.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
 begin
-  if CurStep = ssInstall then
-  begin
-    Exec(ExpandConstant('{sys}\net.exe'), 'stop InventoryStore', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    Exec('taskkill.exe', '/F /IM InventoryStore.Tray.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-    // Brief pause to ensure handles are released before file copy
-    Sleep(1500);
-  end;
+  // net stop ends with 0 only when it stopped a running service
+  if Exec(ExpandConstant('{sys}\net.exe'), 'stop InventoryStore', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ServiceStopped := ResultCode = 0;
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM InventoryStore.Tray.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM ItemLogistics.Node.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // Brief pause to ensure handles are released before file copy
+  Sleep(1500);
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    FilesInstalled := True;
+end;
+
+// Setup stopped a running service but ended before the new files were in place (cancelled or failed): the version that
+// is still installed starts again. After a finished install, [Run] has started the service.
+procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
+begin
+  if ServiceStopped and not FilesInstalled then
+    Exec(ExpandConstant('{sys}\net.exe'), 'start InventoryStore', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 // Kill any running tray companion before uninstall
@@ -178,18 +218,6 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    Exec('taskkill.exe', '/F /IM InventoryStore.Tray.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  end;
-end;
-
-// Offer to remove user data on uninstall
-procedure CurUninstallStepChanged2(CurUninstallStep: TUninstallStep);
-begin
-  if CurUninstallStep = usPostUninstall then
-  begin
-    if MsgBox('Do you want to remove all Inventory Store data (database and settings)?', mbConfirmation, MB_YESNO) = IDYES then
-    begin
-      DelTree(ExpandConstant('{commonappdata}\InventoryStore'), True, True, True);
-    end;
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM InventoryStore.Tray.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
 end;

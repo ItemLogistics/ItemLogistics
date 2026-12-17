@@ -6,8 +6,8 @@ namespace InventoryStore.App.Logging;
 
 // log4net's own EventLogAppender isn't available on the netstandard build it ships for
 // .NET Core and later, so this writes directly instead. The
-// "InventoryStore" event source must already exist -- install-service.ps1 and the Inno Setup
-// installer both register it; if it's missing (e.g. running unelevated in dev), writes are
+// "InventoryStore" event source must already exist -- the Inno Setup installer
+// registers it; if it's missing (e.g. running unelevated in dev), writes are
 // silently skipped rather than throwing. It is built on Linux too, where it does nothing, so the shared
 // log4net.config loads there without an error.
 public sealed class WindowsEventLogAppender : AppenderSkeleton
