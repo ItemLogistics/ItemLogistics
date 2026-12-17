@@ -23,17 +23,37 @@ setting('ntfy.server','http://127.0.0.1:'+ntfy.address().port); setting('ntfy.to
 db("update Clients set Number='K-100' where Id=1");
 
 export async function session(role,ctx){ db(`update Users set Role=${role} where Username='testadmin'`); const s=await open(port,ctx); const errs=[]; s.page.on('pageerror',e=>errs.push(e.message)); s.page.on('console',m=>{if(m.type()==='error'&&!/ERR_(PROXY|TUNNEL|INTERNET|CONNECTION)|Failed to load resource/.test(m.text()))errs.push(m.text())}); s.errs=errs; return s; }
+// A scanner's keys carry the time the scanner sent them, 4 ms apart, as the page reads them (event.timeStamp). Typed
+// one by one through the browser's remote protocol, a busy test machine could put more than 50 ms between them, and
+// the page would rightly take the first keys as typed by a person (#68). So the keys go out with fixed time stamps.
+const cdps=new WeakMap();
+const keyOf=c=>/[a-z]/i.test(c)?{code:'Key'+c.toUpperCase(),vk:c.toUpperCase().charCodeAt(0)}:/[0-9]/.test(c)?{code:'Digit'+c,vk:c.charCodeAt(0)}:c==='-'?{code:'Minus',vk:189}:c==='.'?{code:'Period',vk:190}:c===' '?{code:'Space',vk:32}:c==='/'?{code:'Slash',vk:191}:null;
+export async function scanKeys(page,code,gap=4){
+  if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page));
+  const cdp=cdps.get(page); const t0=Date.now()/1000; let i=0; const sent=[];
+  const at=()=>t0+(i++)*gap/1000;
+  for(const c of code){
+    const k=keyOf(c); if(!k) throw new Error('scanKeys: no key for '+JSON.stringify(c));
+    const base={key:c,code:k.code,windowsVirtualKeyCode:k.vk,nativeVirtualKeyCode:k.vk};
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text:c,unmodifiedText:c,...base,timestamp:at()}));
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...base,timestamp:at()}));
+  }
+  const enter={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13};
+  sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text:'\r',unmodifiedText:'\r',...enter,timestamp:at()}));
+  sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...enter,timestamp:at()}));
+  await Promise.all(sent);
+}
 export const tools=page=>{
   const w=ms=>page.waitForTimeout(ms??600);
   // A USB scanner types the code and Enter, while no field has the cursor
-  const scan=async(code,ms=700)=>{await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await page.keyboard.type(code,{delay:4}); await page.keyboard.press('Enter'); await w(ms);};
+  const scan=async(code,ms=700)=>{await page.evaluate(()=>document.activeElement&&document.activeElement.blur()); await scanKeys(page,code); await w(ms);};
   const list=()=>page.innerText('#term-list-box'); const button=()=>page.innerText('#term-list-box [data-act=send]'); const alert=async()=>(await page.locator('#term-alert').isVisible())?(await page.innerText('#term-alert')).trim():'';
   const row=name=>page.locator('#term-list-box [data-i]',{hasText:name}); const count=()=>page.locator('#term-list-box [data-i]').count();
   const book=async(ms=1200)=>{await page.click('#term-list-box [data-act=send]'); await w(ms);};
   const WHO='#term-list-box .position-relative > input[type=text]', JOB='#term-list-box input[maxlength="50"]';
   const to=async v=>{await page.fill(WHO,v); await w(500); await page.evaluate(()=>document.activeElement.blur()); await w(200);};
   // the scanner types while a field has the cursor
-  const scanInto=async(sel,code,ms=900)=>{await page.focus(sel); await page.keyboard.type(code,{delay:4}); await page.keyboard.press('Enter'); await w(ms);};
+  const scanInto=async(sel,code,ms=900)=>{await page.focus(sel); await scanKeys(page,code); await w(ms);};
   const note=async()=>{const n=page.locator('#term-list-box [data-note]'); return (await n.isVisible())?(await n.innerText()).trim():'';};
   const inView=loc=>loc.evaluate(e=>{const r=e.getBoundingClientRect(); return r.top>=0&&r.bottom<=innerHeight;});
   return {w,scan,list,button,alert,row,count,book,to,WHO,JOB,scanInto,note,inView};
