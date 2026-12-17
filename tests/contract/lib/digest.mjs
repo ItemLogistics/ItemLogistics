@@ -109,13 +109,16 @@ export function htmlDigest(html, options = {}) {
 // The content type without its parameters ("text/html; charset=utf-8" is "text/html"), "" if there is none.
 export const contentType = headers => (headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
 
-// answerDigest({ status, headers, text }, options): the record that is compared with expected/*.json.
+// answerDigest({ status, headers, text }, options): the record that is compared with expected/*.json. With
+// options.statusOnly the body is left out (a backup, a file that changes with every build): status, type and Location
+// are kept.
 export function answerDigest({ status, headers, text }, options = {}) {
     if (status >= 500) return { status };
     const type = contentType(headers);
     const location = headers.get('location');
     const record = { status, type };
     if (location !== null) record.location = maskText(location, options);
+    if (options.statusOnly) return record;
     if (text === '') record.body = '';
     else if (type === 'text/html') record.body = htmlDigest(text, options);
     else if (type === 'application/json' || type.endsWith('+json')) {

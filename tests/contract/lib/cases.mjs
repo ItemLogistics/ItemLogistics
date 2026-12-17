@@ -10,6 +10,8 @@
 //   identities  default all seven (see identities.mjs)
 //   langs       default ['de', 'en']; /api/v1 is English only
 //   form, json  the body; owner, csrf: see identities.mjs
+//   statusOnly  true: record status, content type and Location, but not the body (a database backup, a file that
+//               changes with every build or is too large for one line); see answerDigest in digest.mjs
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { IDENTITIES } from './identities.mjs';
 import { answerDigest } from './digest.mjs';
@@ -91,9 +93,9 @@ export function expand(c) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, form, json, owner, csrf } = c;
+    const { method, path, form, json, owner, csrf, statusOnly } = c;
     const res = await who.request(identity, { method, path, lang, form, json, owner, csrf });
-    return answerDigest(res, options);
+    return answerDigest(res, statusOnly ? { ...options, statusOnly } : options);
 }
 
 const expectedUrl = area => new URL(`expected/${area}.json`, dir);
