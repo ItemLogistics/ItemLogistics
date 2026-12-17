@@ -5,7 +5,7 @@ namespace InventoryStore.Application.Services;
 /// how fast it is restarted, which requests go to it and which headers never pass. The app's NodeServer and
 /// NodeForwarding apply them; they live here so they can be tested without starting anything.
 /// </summary>
-public static class NodeHostRules
+public static partial class NodeHostRules
 {
     // Read from the environment or appsettings.json. Off unless the mode is exactly "on".
     public const string ModeSetting = "ITEMLOGISTICS_NODE_MODE";
@@ -14,6 +14,8 @@ public static class NodeHostRules
 
     public const string KeyHeader = "X-Internal-Key";
     public const string CultureHeader = "X-Internal-Culture";
+    /// <summary>Only for a signed-in visitor: the roles of the sign-in, separated by commas (empty when it has none).</summary>
+    public const string RolesHeader = "X-Internal-Roles";
 
     /// <summary>Answered by Node and by a .NET stand-in, only in Development; the process tests use it.</summary>
     public const string TestPath = "/test/node-echo";
@@ -50,9 +52,18 @@ public static class NodeHostRules
     /// <summary>An internal header: never taken from a client, never passed on from Node's answers.</summary>
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The routes Node answers, by method and route pattern. Every one of them also has a .NET handler, which
-    /// answers while Node is not ready. None yet; in Development the test route.</summary>
-    public static IReadOnlyList<NodeRoute> Routes(bool development) => development ? [new("GET", TestPath)] : [];
+    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c), and in Development the test route.
+    /// Every one of them also has a .NET handler, which answers while Node is not ready.</summary>
+    public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
+        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+
+    /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
+    /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>
+    public static string CanonicalPath(string pattern, IReadOnlyDictionary<string, object?> values) =>
+        Parameter().Replace(pattern, m => Uri.EscapeDataString(values.GetValueOrDefault(m.Groups[1].Value)?.ToString() ?? ""));
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{([A-Za-z_][A-Za-z0-9_]*)\}")]
+    internal static partial System.Text.RegularExpressions.Regex Parameter();
 
     public static bool IsForwarded(IReadOnlyList<NodeRoute> routes, string method, string? pattern) =>
         pattern is not null && routes.Any(r => r.Method.Equals(method, StringComparison.OrdinalIgnoreCase) && r.Pattern == pattern);
@@ -77,6 +88,8 @@ public sealed record NodeRoute
     {
         if (!pattern.StartsWith('/') || pattern.StartsWith("/internal", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"Node cannot answer {pattern} for clients", nameof(pattern));
+        if (pattern.Count(c => c is '{' or '}') != 2 * NodeHostRules.Parameter().Count(pattern)) // CanonicalPath rebuilds no other
+            throw new ArgumentException($"Node cannot answer {pattern}: only plain {{name}} parameters", nameof(pattern));
         (Method, Pattern) = (method, pattern);
     }
 }

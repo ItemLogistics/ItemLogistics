@@ -1,0 +1,126 @@
+// The translations: where they are read from, the /i18n/<code>.js files and the language switch.
+
+import test, { type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { ConfigError } from '../src/config.ts';
+import { decodeQueryPart, queryValue } from '../src/lib/aspnet-query.ts';
+import { loadTexts, textsFolder } from '../src/modules/texts/catalog.ts';
+import { isLocal } from '../src/modules/texts/routes.ts';
+import { forwarded, REPOSITORY_TEXTS, repositoryTexts } from './texts-helpers.ts';
+
+function tempFolder(t: TestContext): string {
+    const folder = mkdtempSync(join(tmpdir(), 'itemlogistics-texts-'));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    return folder;
+}
+
+test('the folder: the setting, then texts/ next to the server file, then the repository', (t) => {
+    const server = tempFolder(t);
+    assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: '/opt/x/texts' }, server), '/opt/x/texts');
+    assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: 'lang' }, server), join(server, 'lang'));
+    assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: '' }, server), resolve(server, '../../src/InventoryStore.Application/Localization'));
+    mkdirSync(join(server, 'texts'));
+    assert.equal(textsFolder({}, server), join(server, 'texts'));
+    const src = new URL('../src', import.meta.url).pathname;
+    assert.equal(textsFolder({}, src), REPOSITORY_TEXTS);
+});
+
+test('the catalogs: German in the order of its file, English empty, versions of the exact JSON', () => {
+    const texts = repositoryTexts();
+    const file = JSON.parse(readFileSync(join(REPOSITORY_TEXTS, 'de.json'), 'utf8')) as Record<string, string>;
+    assert.deepEqual([...texts.catalog('de')!.keys()], Object.keys(file));
+    assert.equal(texts.catalog('en')!.size, 0);
+    assert.equal(texts.catalog('fr'), undefined);
+    assert.deepEqual(JSON.parse(texts.json('de')!), file);
+    assert.equal(texts.json('en'), '{}');
+    for (const code of ['de', 'en'])
+        assert.equal(texts.version(code), createHash('sha256').update(texts.json(code)!).digest('hex').slice(0, 12));
+    assert.match(texts.json('de')!, /^[\x20-\x7e]+$/, 'only printable ASCII: everything else is \\u-escaped');
+    assert.equal(texts.translator('de')('Save'), file['Save']);
+    assert.equal(texts.translator('en')('Save'), 'Save');
+    assert.equal(texts.translator('de')('No such text'), 'No such text');
+});
+
+test('a missing, broken or reordering translation file stops the start', (t) => {
+    const folder = tempFolder(t);
+    assert.throws(() => loadTexts(folder), (e) => e instanceof ConfigError && /no translations at .*de\.json/.test(e.message));
+    for (const [content, message] of [
+        ['{"a":', /not valid JSON/], ['["a"]', /one object/], ['{"a":1}', /not a text/], ['{"a":"b","12":"c"}', /order/],
+    ] as const) {
+        writeFileSync(join(folder, 'de.json'), content);
+        assert.throws(() => loadTexts(folder), (e) => e instanceof ConfigError && message.test(e.message), content);
+    }
+    writeFileSync(join(folder, 'de.json'), String.fromCharCode(0xfeff) + '{"Save":"Speichern"}');
+    assert.equal(loadTexts(folder).json('de'), '{"Save":"Speichern"}');
+});
+
+test('/i18n/<code>.js: the catalog as a script, kept a year; unknown codes 404 with no body and no type', async () => {
+    const get = forwarded();
+    const texts = repositoryTexts();
+    for (const code of ['de', 'en']) {
+        const res = await get(`/i18n/${code}.js?v=x`);
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get('content-type'), 'text/javascript; charset=utf-8');
+        assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+        assert.equal(await res.text(), `window.I18N = ${texts.json(code)};`);
+    }
+    // The .NET app forwards /I18N/de.js and /i18n/de.js/ as /i18n/de.js, but DE stays DE (codes are exact).
+    for (const path of ['/i18n/DE.js', '/i18n/xx.js', '/i18n/de', '/i18n/de.json', '/i18n/de.js.js', '/i18n/a%252Fb.js']) {
+        const res = await get(path);
+        assert.equal(res.status, 404, path);
+        assert.equal(res.headers.get('content-type'), null, path);
+        assert.equal(res.headers.get('content-length'), '0', path);
+        assert.equal(await res.text(), '', path);
+    }
+});
+
+test('/language/<code>: the culture cookie for a known code, back to a local address or /', async () => {
+    const get = forwarded();
+    const cookie = (code: string): string =>
+        `.AspNetCore.Culture=c%3D${code}%7Cuic%3D${code}; max-age=31536000; path=/; samesite=lax; httponly`;
+    const cases: [string, string | null, string][] = [
+        ['/language/de?returnUrl=%2FInventory%3Ftab%3Dx', cookie('de'), '/Inventory?tab=x'],
+        ['/language/en', cookie('en'), '/'],
+        ['/language/xx?returnUrl=%2FReports', null, '/Reports'],
+        ['/language/DE?returnUrl=%2FReports', null, '/Reports'],
+        ['/language/de?returnUrl=%2F%2Fevil.test', cookie('de'), '/'],
+        ['/language/de?returnUrl=/X%20Y', cookie('de'), '/X Y'],
+        ['/language/de?ReturnUrl=/a&RETURNURL=/b', cookie('de'), '/a,/b'],
+        ['/language/a%252Fb?returnUrl=/x', null, '/x'],
+    ];
+    for (const [path, setCookie, location] of cases) {
+        const res = await get(path);
+        assert.equal(res.status, 302, path);
+        assert.equal(res.headers.get('set-cookie'), setCookie, path);
+        assert.equal(res.headers.get('location'), location, path);
+        assert.equal(res.headers.get('content-length'), '0', path);
+        assert.equal(res.headers.get('content-type'), null, path);
+    }
+});
+
+test('a local address: one slash, not two, no backslash after it, printable ASCII only', () => {
+    for (const url of ['/', '/Inventory?tab=x', '/a b', '/a/b', "/x'y"]) assert.equal(isLocal(url), true, url);
+    for (const url of [undefined, '', 'x', '//evil', '/\\evil', 'https://evil', '/caf\xe9', '/a\tb', '/a\x7f'])
+        assert.equal(isLocal(url), false, String(url));
+});
+
+test('query values are read as ASP.NET Core binds them', () => {
+    const value = (query: string): string | undefined => queryValue(`http://h/p${query}`, 'returnUrl');
+    assert.equal(value(''), undefined);
+    assert.equal(value('?other=1'), undefined);
+    assert.equal(value('?returnUrl'), '');
+    assert.equal(value('?returnUrl=&returnUrl=/x&returnUrl='), '/x');
+    assert.equal(value('?return%55rl=/a+b%2Bc'), '/a b+c');
+    assert.equal(value('?returnUrl=a&RETURNURL=b&x&returnUrl&return%55rl=c+d&returnUrl=%C3%28'), 'a,b,c d,%C3(');
+    // As Uri.UnescapeDataString: invalid UTF-8 stays as written, valid sequences are decoded.
+    const decoded: [string, string][] = [
+        ['%C3', '%C3'], ['%ZZ', '%ZZ'], ['%E2%82', '%E2%82'], ['%E2%82%AC', '\u20ac'], ['%F0%9F%98%80', '\u{1f600}'],
+        ['%ED%A0%80', '%ED%A0%80'], ['%C0%AF', '%C0%AF'], ['a%2', 'a%2'], ['%%41', '%A'], ['%c3%a4', '\xe4'],
+        ['%F4%90%80%80', '%F4%90%80%80'], ['%EF%BF%BF', '\uffff'], ['%E0%80%80', '%E0%80%80'], ['%E2%82%E2%82%AC', '%E2%82\u20ac'],
+    ];
+    for (const [raw, want] of decoded) assert.equal(decodeQueryPart(raw), want, raw);
+});

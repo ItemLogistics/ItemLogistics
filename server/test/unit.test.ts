@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { createApp, CULTURE_HEADER, KEY_HEADER, TEST_PATH } from '../src/app.ts';
 import { ConfigError, HOSTNAME, loadConfig } from '../src/config.ts';
 import { KeyError, keyCheck, watchStdin } from '../src/key.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'k'.repeat(43);
 
@@ -58,7 +59,7 @@ test('stdin end is reported after the key', async () => {
 
 test('the app answers /internal/health with the key, 401 without it and 404 elsewhere', async () => {
     const lines: string[] = [];
-    const app = createApp(KEY, (_level, msg) => lines.push(msg));
+    const app = createApp(KEY, repositoryTexts(), (_level, msg) => lines.push(msg));
     const withKey = { headers: { [KEY_HEADER]: KEY } };
     const ok = await app.request('/internal/health', withKey);
     assert.equal(ok.status, 200);
@@ -75,7 +76,7 @@ test('the app answers /internal/health with the key, 401 without it and 404 else
 });
 
 test('the test route names what reached it, never a header value, and needs the key', async () => {
-    const app = createApp(KEY, () => {});
+    const app = createApp(KEY, repositoryTexts(), () => {});
     assert.equal((await app.request(TEST_PATH)).status, 401);
     const res = await app.request(TEST_PATH, {
         headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'de', 'X-Forwarded-For': '10.0.0.1', Accept: 'text/plain' },

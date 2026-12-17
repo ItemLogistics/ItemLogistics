@@ -61,8 +61,9 @@ jobs:
           export HOME=/root
           PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
 
-      # The same with the Node server started beside the app, from the bundle (#65 step 3). Nothing users see is
-      # forwarded to Node yet, so every record must stay the same. Port 7156; also after a failed run above.
+      # The same with the Node server started beside the app, from the bundle (#65 step 3). Node answers the routes
+      # of NodeHostRules.Routes (translation files, language switch, app manifests), and every record, the header records
+      # too, must stay the same. Port 7156; also after a failed run above.
       - name: Contract test, Node mode on
         if: ${{ !cancelled() }}
         run: |
@@ -70,7 +71,8 @@ jobs:
           ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER=server/dist/server.mjs \
             PORT=7156 CHECK_WRITES=1 tests/contract/run.sh
 
-      # The app starts, restarts and stops the Node server, and forwards to it (tests/node-host). Port 7155.
+      # The app starts, restarts and stops the Node server, and forwards to it; the moved routes give the same bytes
+      # from Node and from .NET (tests/node-host). Port 7155.
       - name: Node host
         if: ${{ !cancelled() }}
         run: |
