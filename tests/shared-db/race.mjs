@@ -139,13 +139,12 @@ async function round(file, baseUrl, id, n, bookings, workers) {
     if (after.consumes - before.consumes !== okNet) problems.push(`${after.consumes - before.consumes} Consume movements for ${okNet} bookings`);
     if (after.restocks - before.restocks !== okNode) problems.push(`${after.restocks - before.restocks} Restock movements for ${okNode} bookings`);
     if (errors.some(e => /locked|busy/i.test(e))) problems.push('"database is locked" seen');
-    if (turns < 2) problems.push('the two sides did not overlap');
     for (const e of [...new Set(errors)].slice(0, 5)) problems.push(`error: ${e}`);
     const retries = node.reduce((s, r) => s + r.tries, 0);
     console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; .NET ${ms(dotnet.map(r => r.ms))}; ` +
         `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}` +
         (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
-    return problems.length === 0;
+    return { ok: problems.length === 0, turns };
 }
 
 async function race(dir, baseUrl) {
@@ -164,7 +163,15 @@ async function race(dir, baseUrl) {
     }).then(r => r.text());
     let failed = mode !== 'wal';
     if (failed) console.log('FAIL the database is not in WAL mode');
-    for (let n = 1; n <= rounds; n++) if (!await round(file, baseUrl, item.Id, n, bookings, workers)) failed = true;
+    // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
+    // busy runner that can happen. The run fails when the sides never really took turns.
+    let mostTurns = 0;
+    for (let n = 1; n <= rounds; n++) {
+        const r = await round(file, baseUrl, item.Id, n, bookings, workers);
+        if (!r.ok) failed = true;
+        mostTurns = Math.max(mostTurns, r.turns);
+    }
+    if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     return failed ? 1 : 0;
 }
 
