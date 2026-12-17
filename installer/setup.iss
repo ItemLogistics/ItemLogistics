@@ -96,6 +96,17 @@ Filename: "{sys}\sc.exe"; \
   Parameters: "description InventoryStore ""Inventory Store web server - accessible at http://localhost:5050"""; \
   Flags: runhidden waituntilterminated
 
+; Bring the service back when it stops with an error: after a crash, and after "Restart Service" in the settings, which
+; stops it with an error code for this. A stop by hand (net stop, services.msc) has none and stays a stop. Also run on
+; an upgrade, for a service created by an older installer.
+Filename: "{sys}\sc.exe"; \
+  Parameters: "failure InventoryStore reset= 86400 actions= restart/5000/restart/5000/restart/30000"; \
+  Flags: runhidden waituntilterminated
+
+Filename: "{sys}\sc.exe"; \
+  Parameters: "failureflag InventoryStore 1"; \
+  Flags: runhidden waituntilterminated
+
 ; Register the Windows Event Log source so error-level log entries (e.g. a failed Mailjet
 ; send) have somewhere to go; safe to re-run on upgrade since it no-ops if already registered.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \

@@ -310,6 +310,14 @@ internal class Program
         s.SdsUrl, s.FetchedAt
     };
 
+    // "Restart Service" stops the app and leaves the start to a service manager: systemd (Restart=always) or Windows
+    // (the installer's recovery actions). Without one (started by hand, the tray mode) it would only stop.
+#if LINUX
+    internal static bool Supervised => Microsoft.Extensions.Hosting.Systemd.SystemdHelpers.IsSystemdService();
+#else
+    internal static bool Supervised => WindowsServiceHelpers.IsWindowsService();
+#endif
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -1744,8 +1752,13 @@ internal class Program
                 return Results.Ok(new { ok, code });
             });
 
-            endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime) =>
+            endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime, IServiceProvider services) =>
             {
+                if (!Supervised) return Results.Conflict();    // nothing would start it again
+#if !LINUX
+                // Windows starts a service again only when it stops with an error; a wanted stop (net stop) is left alone
+                if (services.GetService<IHostLifetime>() is System.ServiceProcess.ServiceBase service) service.ExitCode = 1067;
+#endif
                 _ = Task.Run(async () => { await Task.Delay(800); lifetime.StopApplication(); });
                 return Results.Ok();
             });

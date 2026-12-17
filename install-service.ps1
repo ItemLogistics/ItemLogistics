@@ -37,6 +37,11 @@ if ($Action -eq "install") {
                 -Description $Description `
                 -StartupType Automatic
 
+    # Bring the service back when it stops with an error: after a crash, and after "Restart Service" in the
+    # settings, which stops it with an error code for this. A stop by hand has none and stays a stop.
+    sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/30000 | Out-Null
+    sc.exe failureflag $ServiceName 1 | Out-Null
+
     # Error-level log entries (e.g. a failed Mailjet send) are also written to the Windows
     # Event Log; the source must exist before anything can log to it. Safe to skip if it's
     # already registered or if creation fails for some reason -- the rolling file log still works.
