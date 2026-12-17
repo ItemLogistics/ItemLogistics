@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
-import { createApp, KEY_HEADER } from '../src/app.ts';
+import { createApp, CULTURE_HEADER, KEY_HEADER, TEST_PATH } from '../src/app.ts';
 import { ConfigError, HOSTNAME, loadConfig } from '../src/config.ts';
 import { KeyError, keyCheck, watchStdin } from '../src/key.ts';
 
@@ -72,4 +72,20 @@ test('the app answers /internal/health with the key, 401 without it and 404 else
     assert.equal((await app.request('/', { method: 'HEAD' })).status, 401);
     assert.equal(lines.length, 3);
     assert.ok(lines.every((l) => !l.includes(KEY)));
+});
+
+test('the test route names what reached it, never a header value, and needs the key', async () => {
+    const app = createApp(KEY, () => {});
+    assert.equal((await app.request(TEST_PATH)).status, 401);
+    const res = await app.request(TEST_PATH, {
+        headers: { [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'de', 'X-Forwarded-For': '10.0.0.1', Accept: 'text/plain' },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('X-Internal-Echo'), 'node');
+    const body = await res.text();
+    assert.deepEqual(JSON.parse(body), {
+        server: 'node', culture: 'de', internal: ['x-internal-culture', 'x-internal-key'], proxy: ['x-forwarded-for'],
+    });
+    assert.ok(!body.includes(KEY));
+    assert.equal((await app.request(TEST_PATH, { method: 'POST', headers: { [KEY_HEADER]: KEY } })).status, 404);
 });

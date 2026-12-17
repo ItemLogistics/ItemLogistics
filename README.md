@@ -274,6 +274,37 @@ in the commit message.
 The new server lives in `server/` and needs Node 26.15.0. How to install, check, test, build and run it:
 [server/README.md](server/README.md).
 
+The app starts it beside itself only when the Node mode is on. Three settings, from the environment or
+`appsettings.json` (relative paths count from the app's folder):
+
+| Setting | Meaning |
+|---|---|
+| `ITEMLOGISTICS_NODE_MODE` | `on` starts Node; anything else, or nothing, leaves the app as it was |
+| `ITEMLOGISTICS_NODE_EXE` | the Node program: a full path, or a path relative to the app's folder (not looked up in `PATH`) |
+| `ITEMLOGISTICS_NODE_SERVER` | `server.mjs` (the bundle) or, in development, `server/src/main.ts` |
+
+For example, from the repository:
+
+```bash
+cd server && npm ci && cd ..
+ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" \
+  ITEMLOGISTICS_NODE_SERVER="$PWD/server/src/main.ts" dotnet run --project src/InventoryStore.App
+```
+
+- The app writes a new random key as the first line on Node's stdin at every start of Node, waits for its ready line
+  and restarts it after a crash (after 1, 2, 4 … 60 s). It closes stdin on shutdown and kills Node 5 s later if it is
+  still there. Node gets no `NODE_*` variable and runs with `--disable-sigusr1`.
+- The routes Node answers are listed in `NodeHostRules.Routes`; none yet. Each keeps its .NET handler, which answers
+  while Node is not ready. The client's `X-Internal-*` and proxy headers never reach Node, which gets the key and the
+  language (`X-Internal-Culture`) from the app.
+- A forwarded request that Node takes but sends nothing back for is given up on after 15 s; then the .NET handler
+  answers. An answer that Node has started and then stops for 15 s is cut off.
+- `/health` stays 200 while Node is down, as the app still answers everything. `/health?node=1` also needs Node to
+  answer when the mode is on. The tests use it now; the update timer and the package check are meant to switch to it
+  (steps 3d and 3e), until then they check `/health`.
+- `tests/node-host/run.sh` tests all of this with the real app and the bundle; `tests/e2e/app.sh` passes the settings
+  through (see `tests/e2e/README.md`).
+
 ### One database file for both servers
 
 Both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every connection of .NET waits

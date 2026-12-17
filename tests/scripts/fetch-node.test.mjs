@@ -26,11 +26,13 @@ test('the Node pin is a version and four SHA256 values', () => {
     assert.ok(source.includes(`https://nodejs.org/dist/v${version}/SHASUMS256.txt`), 'the comment names another release');
 });
 
-test('the server job of CI runs on the pinned Node', () => {
-    const ci = readFileSync(new URL('../../.forgejo/workflows/ci.yml', import.meta.url), 'utf8');
-    const images = [...ci.matchAll(/image:\s*node:(\S+)/g)].map((m) => m[1]);
-    assert.ok(images.length > 0, 'no node image in ci.yml');
-    for (const image of images) assert.match(image, new RegExp(`^${version.replaceAll('.', '\\.')}-`), image);
+test('the server job of CI and the browser test job run on the pinned Node', () => {
+    for (const name of ['ci.yml', 'e2e.yml']) {
+        const workflow = readFileSync(new URL(`../../.forgejo/workflows/${name}`, import.meta.url), 'utf8');
+        const images = [...workflow.matchAll(/image:\s*node:(\S+)/g)].map((m) => m[1]);
+        assert.ok(images.length > 0, `no node image in ${name}`);
+        for (const image of images) assert.match(image, new RegExp(`^${version.replaceAll('.', '\\.')}-`), `${name}: ${image}`);
+    }
 });
 
 test('an unknown file name is refused', () => {

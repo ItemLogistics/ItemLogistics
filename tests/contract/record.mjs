@@ -1,5 +1,6 @@
 // record.mjs [writes]: sends every case like the contract test does and rewrites expected/<area>.json with the answers,
-// then does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs). With "writes"
+// then does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs) and records the
+// headers of lib/headers.mjs (expected/headers.json). With "writes"
 // it records phase B instead: every write case once, its answer and what it changed in the database
 // (expected/writes-<area>.json, see lib/writes.mjs). The diff of expected/ is what a reviewer reads. Needs BASE_URL and
 // DATA_DIR; run it through run.sh record.
@@ -8,6 +9,7 @@ import { expand, loadCases, runCase, writeExpected } from './lib/cases.mjs';
 import { offPlan, switchOff } from './lib/modules.mjs';
 import { loadWrites, newRun, runWrite, writeKey, writesArea } from './lib/writes.mjs';
 import { startReceiver } from './lib/receiver.mjs';
+import { headerCase, headerRuns } from './lib/headers.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
 const phase = process.argv[2];
@@ -50,4 +52,8 @@ if (phase === 'writes') {
             restore();
         }
     }
+    // The header records (lib/headers.mjs), also phase A.
+    const headers = {};
+    for (const { key, c, identity, lang } of headerRuns()) headers[key] = await headerCase(who, c, identity, lang);
+    save('headers', headers);
 }

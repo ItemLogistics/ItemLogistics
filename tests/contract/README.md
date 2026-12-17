@@ -2,7 +2,8 @@
 
 Records what the app answers on its routes, per identity and language, so that a rebuilt server (#65) can be checked
 against the same answers. Black-box: the harness talks to the server only through `BASE_URL` and reads the tray secret
-from `DATA_DIR`. No dependencies beyond Node 24 (built-in `fetch`, `node:test`, `node:sqlite`, `node:crypto`).
+from `DATA_DIR`. No dependencies beyond Node 26 (built-in `fetch`, `node:test`, `node:sqlite`, `node:crypto`); CI runs it
+on the pinned 26.15.0 (`.forgejo/scripts/fetch-node.sh`).
 
 ## Run
 
@@ -11,6 +12,7 @@ tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
+ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_SERVER=server/dist/server.mjs tests/contract/run.sh   # with the Node server beside the app
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
@@ -77,6 +79,25 @@ tokens (`<af>`), API keys (`<apikey>`), long hex strings and GUIDs (`<hex>`, `<g
 (`http://<host>`), `?v=` file hashes, versions (`<ver>`), the data folder (`<data>`), JSON fields named `...At`,
 `...Date` or `version`, and those counting days from or to today (`daysOut`, `daysRemaining`: `<days>`). IDs are not
 masked: the seed and the case order are fixed. Records are one per line, so `expected/*.json` may grow past 500 lines.
+
+## Header records
+
+The answers above leave most headers out. For the routes that move to the Node server first (`/i18n/{code}.js`,
+`/language/{code}` and the two app manifests), `live/headers.test.mjs` also compares the headers a browser acts on with
+`expected/headers.json`, in phase A after the contract test; `run.sh record` records them too. They were recorded from
+the .NET server before Node answers any of these routes (#65 step 3). Per case, identity and language
+(`lib/headers.mjs`): status, Content-Type with charset, Cache-Control, Vary, Location, whether there is an ETag or a
+Last-Modified, every Set-Cookie with its attributes (sorted; only the culture cookie keeps its value, Expires is
+masked), the names of all headers except Date, Content-Length, Transfer-Encoding, Connection and Keep-Alive, and the
+status of the same request sent again with `If-None-Match`. Today none of them sends an ETag, so that status is never
+304. `coverage.test.mjs` checks that the file holds exactly the keys of `lib/headers.mjs`, one per line.
+
+## Node mode
+
+With `ITEMLOGISTICS_NODE_MODE=on` the app starts the Node server beside it (see the README, "TypeScript server") and
+`tests/e2e/app.sh` waits for `/health?node=1`, which needs Node to answer too. CI runs the contract a second time like
+this, on the bundle `server/dist/server.mjs` (port 7156). As long as no route users reach is forwarded to Node, every
+record must be the same as without it.
 
 ## Modules switched off
 

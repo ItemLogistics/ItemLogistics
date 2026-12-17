@@ -1,7 +1,7 @@
 # Browser tests
 
 End-to-end tests in real browsers (Playwright, Chromium and Firefox) against a running Inventory Store with demo data.
-Linux only. Needs the .NET SDK in `~/.dotnet`, Node 24, Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
+Linux only. Needs the .NET SDK in `~/.dotnet`, Node 26 (CI uses the pinned 26.15.0), Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
 (chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them). Elsewhere, `DOTNET`
 names the dotnet that builds and runs `ticketforge`, and the browsers are looked for where `PLAYWRIGHT_BROWSERS_PATH`
 points, as Playwright does.
@@ -41,7 +41,10 @@ answered after it). Its sign-out part is issue #63 and only printed.
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and
   `cloudflared` are the stubs in `bin/`, HTTP goes to a dead proxy (`127.0.0.1:9`, where nothing listens). The build
   gets the dead proxy too, without NuGet's audit and without MSBuild nodes that stay behind; it needs the packages in
-  `~/.nuget/packages` and downloads nothing.
+  `~/.nuget/packages` and downloads nothing. `stop` waits until the app and every process it started are gone. With
+  `ITEMLOGISTICS_NODE_MODE=on` the app also runs the Node server: `ITEMLOGISTICS_NODE_EXE` (default `node` from
+  `PATH`) with `ITEMLOGISTICS_NODE_SERVER` (default `server/src/main.ts`, after `cd server && npm ci`; relative paths
+  count from the worktree), and `start` waits for `/health?node=1`, which needs Node to answer too.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox

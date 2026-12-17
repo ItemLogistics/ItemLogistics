@@ -3,15 +3,41 @@
 # No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent. The browsers the
 # tests start get a dead proxy of their own (lib.mjs noNet).
 # Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
+# Node server (#65 step 3): with ITEMLOGISTICS_NODE_MODE=on the app starts ITEMLOGISTICS_NODE_EXE (default: node from
+# PATH) with ITEMLOGISTICS_NODE_SERVER (default: server/src/main.ts of the worktree, needs cd server && npm ci); relative
+# paths count from the worktree. The start then waits for /health?node=1, so Node must answer too; APP_HEALTH replaces
+# that path. stop waits until the app and every process it started are gone.
 set -euo pipefail
 export PATH="$HOME/.dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1
 H=$(cd "$(dirname "$0")" && pwd)
 D="$H/.data"
-stop() { [ -f "$D/pid-$1" ] && kill "$(cat "$D/pid-$1")" 2>/dev/null && sleep 1; rm -f "$D/pid-$1"; return 0; }
+# The pid and every process below it
+tree() { ps -e -o pid= -o ppid= | awk -v root="$1" '{ parent[$1] = $2 } END { keep[root] = 1
+  do { more = 0; for (p in parent) if (!(p in keep) && (parent[p] in keep)) { keep[p] = 1; more = 1 } } while (more)
+  for (p in keep) print p }'; }
+stop() {
+  [ -f "$D/pid-$1" ] || return 0
+  local pid all left
+  pid=$(cat "$D/pid-$1"); all=$(tree "$pid")
+  kill "$pid" 2>/dev/null || true
+  for _ in $(seq 100); do left=$(for p in $all; do if kill -0 "$p" 2>/dev/null; then echo "$p"; fi; done); [ -z "$left" ] && break; sleep 0.2; done
+  if [ -n "$left" ]; then echo "app.sh: still running after 20 s, killed: $left" >&2; kill -9 $left 2>/dev/null || true; fi
+  rm -f "$D/pid-$1"; return 0
+}
+# A path of the worktree as an absolute path; a bare command name is looked up in PATH.
+absolute() { case $1 in /*) echo "$1" ;; */*) echo "$wt/$1" ;; *) command -v "$1" || { echo "app.sh: no $1 in PATH" >&2; return 1; } ;; esac; }
 case $1 in
 stop) stop "$2" ;;
 start)
-  wt=$2 port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
+  wt=$(cd "$2" && pwd) port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
+  health=/health
+  if [ "${ITEMLOGISTICS_NODE_MODE:-}" = on ]; then
+    health='/health?node=1'
+    ITEMLOGISTICS_NODE_EXE=$(absolute "${ITEMLOGISTICS_NODE_EXE:-node}")
+    ITEMLOGISTICS_NODE_SERVER=$(absolute "${ITEMLOGISTICS_NODE_SERVER:-server/src/main.ts}")
+    export ITEMLOGISTICS_NODE_EXE ITEMLOGISTICS_NODE_SERVER
+  fi
+  health=${APP_HEALTH:-$health}
   [ "${4:-}" = fresh ] && rm -rf "$D/$port"
   mkdir -p "$D/$port"
   # One build per worktree at a time (suites side by side may share one); the build gets the dead proxy too, no NuGet
@@ -26,6 +52,6 @@ start)
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
-  for _ in $(seq 60); do [ "$(curl -s -m 3 "http://127.0.0.1:$port/health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }; sleep 1; done
+  for _ in $(seq 60); do [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }; sleep 1; done
   tail -30 "$D/log-$port"; exit 1 ;;
 esac

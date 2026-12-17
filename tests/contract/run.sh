@@ -3,8 +3,9 @@
 #   1. builds the app and starts it on a fresh database (tests/e2e/app.sh)
 #   2. creates the first admin through /Auth/Setup (first-admin.mjs)
 #   3. stops the app, seeds the database and the tray secret (seed-contract.mjs)
-#   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs), or with "record"
-#      rewrites expected/ (record.mjs)
+#   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
+#      the routes that move to Node first with expected/headers.json (live/headers.test.mjs), or with "record" rewrites
+#      expected/ (record.mjs)
 #   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), starts it again and
 #      compares each write's answer and database effect with expected/writes-*.json (live/writes.test.mjs), or records
 #      them (record.mjs writes)
@@ -42,7 +43,7 @@ snapshot="$DATA_DIR/db-before.txt"
 if [ "$mode" = record ]; then
   node "$H/record.mjs"
 else
-  node --test --test-reporter=spec "$H/live/contract.test.mjs" || { failed=$?; [ "$target" = next ] || exit $failed; }
+  node --test --test-reporter=spec "$H/live/contract.test.mjs" "$H/live/headers.test.mjs" || { failed=$?; [ "$target" = next ] || exit $failed; }
 fi
 if [ -n "${CHECK_WRITES:-}" ]; then
   if [ $failed -eq 0 ]; then node "$H/db-writes.mjs" "$DATA_DIR" "$snapshot" compare
