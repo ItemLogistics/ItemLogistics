@@ -81,6 +81,18 @@ https://github.com/ericsink/SQLitePCL.raw/blob/master/LICENSE.TXT
 
 ---
 
+## YARP (Yarp.ReverseProxy)
+
+**Copyright** (c) .NET Foundation and Contributors  
+**License:** MIT  
+https://github.com/dotnet/yarp/blob/main/LICENSE.txt
+
+Forwards requests from the app to the Node server that runs beside it. It brings this library along:
+
+- System.IO.Hashing, (c) .NET Foundation and Contributors, MIT, https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+---
+
 ## Certes
 
 **Copyright** (c) 2018 Certes Project  

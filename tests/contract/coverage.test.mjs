@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
+import { HEADER_CASES, headerRuns } from './lib/headers.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -91,10 +92,10 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
 });
 
 // The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs, those of phase B
-// (expected/writes-*.json) in writes.test.mjs.
+// (expected/writes-*.json) in writes.test.mjs, the header records (expected/headers.json) below.
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
     const files = readdirSync(new URL('expected/', import.meta.url))
-        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-')).sort();
+        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-') && f !== 'headers.json').sort();
     assert.deepEqual(files, areas.map(a => `${a.area}.json`), 'expected/ and cases/ hold the same areas');
     for (const { area, cases } of areas) {
         const recorded = readExpected(area);
@@ -114,4 +115,11 @@ test('partial routes are listed with their reasons', t => {
         }
     for (const [route, reasons] of [...partial].sort()) t.diagnostic(`${route}: ${reasons.join('; ')}`);
     for (const route of partial.keys()) assert.ok(covered.has(route), route);
+});
+
+test('expected/headers.json: one record per line, exactly the keys of lib/headers.mjs, each on a route', () => {
+    const recorded = readExpected('headers');
+    assert.equal(lines('expected/headers.json', '{', '}'), Object.keys(recorded).length);
+    assert.deepEqual(Object.keys(recorded), headerRuns().map(r => r.key), 'tests/contract/run.sh record');
+    for (const c of HEADER_CASES) assert.ok(matchCase(index, { method: 'GET', ...c }).route, `${c.name}: ${c.path} matches no route`);
 });

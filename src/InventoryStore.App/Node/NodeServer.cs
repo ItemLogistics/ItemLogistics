@@ -1,0 +1,201 @@
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using InventoryStore.Application.Services;
+
+namespace InventoryStore.App.Node;
+
+/// <summary>
+/// Starts the Node server beside the app when ITEMLOGISTICS_NODE_MODE is "on" (#65 step 3), and keeps it running:
+/// node --disable-sigusr1 &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
+/// from the app's folder. Each start gets a new random key as the first line on stdin; Node listens on 127.0.0.1 on a
+/// free port and names it in its ready line. A crash is followed by a restart after 1, 2, 4 … 60 s. On shutdown stdin
+/// is closed, which stops Node; after 5 s it is killed. While Node is not ready, the app's own handlers answer.
+/// </summary>
+internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, ILogger<NodeServer> log)
+    : BackgroundService
+{
+    // No proxy, no redirects, no cookies and no decompression: Node's answers reach the client as Node sent them.
+    internal static readonly HttpMessageInvoker Client = new(new SocketsHttpHandler
+    {
+        UseProxy = false, AllowAutoRedirect = false, UseCookies = false,
+        AutomaticDecompression = DecompressionMethods.None, ConnectTimeout = TimeSpan.FromSeconds(2),
+    });
+
+    private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(5);
+    private static readonly JsonSerializerOptions LineFormat = new(JsonSerializerDefaults.Web);
+
+    private volatile NodeTarget? _target;
+
+    public bool Enabled { get; } = NodeHostRules.IsOn(config[NodeHostRules.ModeSetting]);
+
+    /// <summary>Null while Node is not ready.</summary>
+    public NodeTarget? Target => _target;
+
+    /// <summary>Whether Node answers its health check now, within 2 s.</summary>
+    public async Task<bool> AnswersAsync(CancellationToken cancel)
+    {
+        if (_target is not { } target) return false;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+        using var request = new HttpRequestMessage(HttpMethod.Get, target.Prefix + "internal/health");
+        request.Headers.Add(NodeHostRules.KeyHeader, target.Key);
+        try
+        {
+            using var response = await Client.SendAsync(request, timeout.Token);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        if (!Enabled) return;
+        // Not before the app has started: the database is set up then.
+        using (var started = CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStarted, stop))
+            try { await Task.Delay(Timeout.Infinite, started.Token); }
+            catch (OperationCanceledException) { }
+        if (stop.IsCancellationRequested) return;
+
+        if (string.IsNullOrWhiteSpace(config[NodeHostRules.ExeSetting])
+            || string.IsNullOrWhiteSpace(config[NodeHostRules.ServerSetting]))
+        {
+            log.LogError("{Mode} is on, but {Exe} or {Server} is not set: the app answers without the Node server",
+                NodeHostRules.ModeSetting, NodeHostRules.ExeSetting, NodeHostRules.ServerSetting);
+            return;
+        }
+        var exe = Path.GetFullPath(config[NodeHostRules.ExeSetting]!, AppContext.BaseDirectory);
+        var server = Path.GetFullPath(config[NodeHostRules.ServerSetting]!, AppContext.BaseDirectory);
+        var crashes = 0;
+        while (!stop.IsCancellationRequested)
+        {
+            var uptime = Stopwatch.StartNew();
+            try { await RunAsync(exe, server, stop); }
+            catch (Exception e) when (!stop.IsCancellationRequested)
+            {
+                log.LogError("The Node server could not be started ({Exe} {Server}): {Error}", exe, server, e.Message);
+            }
+            if (stop.IsCancellationRequested) break;
+            crashes = uptime.Elapsed >= NodeHostRules.StableUptime ? 1 : crashes + 1;
+            var delay = NodeHostRules.RestartDelay(crashes);
+            log.LogWarning("The Node server is started again in {Seconds} s", delay.TotalSeconds);
+            try { await Task.Delay(delay, stop); }
+            catch (OperationCanceledException) { }
+        }
+    }
+
+    // One run of Node, from its start to its end or to the app's shutdown.
+    private async Task RunAsync(string exe, string server, CancellationToken stop)
+    {
+        if (!File.Exists(exe)) throw new FileNotFoundException($"{exe} does not exist");
+        if (!File.Exists(server)) throw new FileNotFoundException($"{server} does not exist");
+        var key = RandomNumberGenerator.GetHexString(64);
+        var start = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true, // the app runs without a console in tray mode
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardInputEncoding = new UTF8Encoding(false),
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+            WorkingDirectory = Path.GetDirectoryName(server)!,
+        };
+        // --disable-sigusr1: no other program on this computer can open the inspector of the running server.
+        foreach (var argument in new[] { "--disable-sigusr1", server, "serve" }) start.ArgumentList.Add(argument);
+        NodeHostRules.CleanEnvironment(start.Environment);
+
+        var ready = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var process = new Process { StartInfo = start };
+        // Both streams are read from the first moment: a full pipe would stop Node.
+        // Node never writes the key; should it ever, the log still gets "<key>" in its place.
+        process.OutputDataReceived += (_, e) => { if (e.Data is { } line) OnOutput(line.Replace(key, "<key>"), ready); };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is { } line) log.LogWarning("Node: {Line}", line.Replace(key, "<key>"));
+        };
+        process.Start();
+        try
+        {
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            log.LogInformation("The Node server starts, pid {Pid}", process.Id);
+            await process.StandardInput.WriteLineAsync(key.AsMemory(), stop);
+            await process.StandardInput.FlushAsync(stop);
+
+            var exited = process.WaitForExitAsync(stop);
+            var first = await Task.WhenAny(ready.Task, exited, Task.Delay(ReadyTimeout, stop));
+            if (stop.IsCancellationRequested) return;
+            if (first == exited)
+            {
+                log.LogError("The Node server stopped before it was ready, exit code {Code}", process.ExitCode);
+                return;
+            }
+            if (first != ready.Task)
+            {
+                log.LogError("The Node server gave no ready line within {Seconds} s and is stopped",
+                    ReadyTimeout.TotalSeconds);
+                return;
+            }
+            if (ready.Task.Result <= 0) return; // OnOutput has logged why; EndAsync stops Node
+            _target = new NodeTarget($"http://127.0.0.1:{ready.Task.Result}/", key, process.Id);
+            log.LogInformation("The Node server is ready on 127.0.0.1:{Port}, pid {Pid}", ready.Task.Result, process.Id);
+            try { await exited; }
+            catch (OperationCanceledException) { return; }
+            log.LogWarning("The Node server stopped, exit code {Code}", process.ExitCode);
+        }
+        finally
+        {
+            _target = null;
+            await EndAsync(process);
+        }
+    }
+
+    // Closing stdin tells Node the app is gone; a Node that is still there after 5 s is killed with its children.
+    private async Task EndAsync(Process process)
+    {
+        if (process.HasExited) return;
+        try { process.StandardInput.Close(); }
+        catch (IOException) { }
+        using var wait = new CancellationTokenSource(StopTimeout);
+        try
+        {
+            await process.WaitForExitAsync(wait.Token);
+            log.LogInformation("The Node server stopped");
+            return;
+        }
+        catch (OperationCanceledException) { }
+        log.LogWarning("The Node server did not stop within {Seconds} s and is killed", StopTimeout.TotalSeconds);
+        try { process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { return; } // gone in the meantime
+        await process.WaitForExitAsync(CancellationToken.None);
+    }
+
+    // Node writes one JSON object per line; anything else (a message of Node itself) is logged as it is.
+    private void OnOutput(string line, TaskCompletionSource<int> ready)
+    {
+        NodeLine? parsed = null;
+        try { parsed = JsonSerializer.Deserialize<NodeLine>(line, LineFormat); }
+        catch (JsonException) { }
+        if (parsed?.Event == "ready")
+        {
+            // Only the loopback address: anything else would open Node to the network, so it is not used. Only the first
+            // ready line counts; RunAsync stops a Node whose first one names anything else.
+            var loopback = parsed.Hostname == "127.0.0.1" && parsed.Port is > 0 and < 65536;
+            if (ready.TrySetResult(loopback ? parsed.Port!.Value : -1) && !loopback)
+                log.LogError("The Node server's ready line names {Host}:{Port}, not a port on 127.0.0.1: it is not used "
+                    + "and is stopped", parsed.Hostname, parsed.Port);
+        }
+        var level = parsed?.Level switch
+        {
+            "debug" => LogLevel.Debug, "warn" => LogLevel.Warning, "error" => LogLevel.Error, _ => LogLevel.Information,
+        };
+        log.Log(level, "Node: {Line}", line);
+    }
+
+    private sealed record NodeLine(string? Level, string? Event, string? Hostname, int? Port);
+}

@@ -1,3 +1,4 @@
+using InventoryStore.App.Node;
 using InventoryStore.Application.Services;
 using InventoryStore.Infrastructure.Data;
 
@@ -14,12 +15,17 @@ internal static class HealthEndpoints
 
     internal static IEndpointRouteBuilder MapHealthEndpoint(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet(Path, async (AppDbContext database, HttpResponse response, CancellationToken cancel) =>
+        endpoints.MapGet(Path, async (AppDbContext database, NodeServer node, HttpRequest request, HttpResponse response,
+            CancellationToken cancel) =>
         {
             response.Headers.CacheControl = "no-store";
-            return await DatabaseProbe.CanReachAsync(database.Database.CanConnectAsync, cancel)
-                ? Results.Text("Healthy")
-                : Results.Text("Database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
+            if (!await DatabaseProbe.CanReachAsync(database.Database.CanConnectAsync, cancel))
+                return Results.Text("Database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
+            // /health?node=1, for the update timer, the package check and the tests: with the Node mode on, Node must
+            // answer too. Plain /health, which the pages ask, stays 200 meanwhile, as the app's own handlers answer.
+            return request.Query["node"] == "1" && node.Enabled && !await node.AnswersAsync(cancel)
+                ? Results.Text("Node server unavailable", statusCode: StatusCodes.Status503ServiceUnavailable)
+                : Results.Text("Healthy");
         });
         return endpoints;
     }

@@ -22,7 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     container:
-      image: node:24-trixie
+      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
+      image: node:26.15.0-trixie
       # Chromium needs more shared memory than the default 64 MB
       options: --shm-size=1g
 
@@ -36,7 +37,7 @@ jobs:
       - name: Tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux curl >/dev/null
+          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl >/dev/null
           nproc; free -m | head -2
 
       # app.sh builds offline, so the packages are restored here first; the build here makes the shards' builds quick
@@ -46,12 +47,35 @@ jobs:
           dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
           dotnet restore tests/e2e/ticketforge
 
+      # The Node server's bundle, the file that will ship (#65 step 3); server/.npmrc turns install scripts off
+      - name: Node server bundle
+        working-directory: server
+        run: |
+          npm ci --no-audit
+          npm run build
+
       # The contract test (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
       # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh.
       - name: Contract test
         run: |
           export HOME=/root
           PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
+
+      # The same with the Node server started beside the app, from the bundle (#65 step 3). Nothing users see is
+      # forwarded to Node yet, so every record must stay the same. Port 7156; also after a failed run above.
+      - name: Contract test, Node mode on
+        if: ${{ !cancelled() }}
+        run: |
+          export HOME=/root
+          ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER=server/dist/server.mjs \
+            PORT=7156 CHECK_WRITES=1 tests/contract/run.sh
+
+      # The app starts, restarts and stops the Node server, and forwards to it (tests/node-host). Port 7155.
+      - name: Node host
+        if: ${{ !cancelled() }}
+        run: |
+          export HOME=/root
+          PORT=7155 tests/node-host/run.sh
 
       # .NET and Node book one item at the same time on one database file (#65, step 2): no change may be lost and no
       # side may see "database is locked". Port 7154; also after a failed contract test.

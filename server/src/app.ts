@@ -1,10 +1,15 @@
-// The HTTP app. In this first step it only answers /internal/health; the .NET app forwards nothing yet (#65 step 3).
+// The HTTP app. It answers /internal/health for the .NET app, and the test route the process tests reach through the
+// .NET app (tests/node-host). The .NET app forwards no route of the app itself yet (#65 step 3).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 
 export const KEY_HEADER = 'X-Internal-Key';
+// The visitor's language as the .NET app resolved it (en, de); the .NET app sets it on every forwarded request.
+export const CULTURE_HEADER = 'X-Internal-Culture';
+// The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
+export const TEST_PATH = '/test/node-echo';
 
 // log is replaceable for the in-process tests.
 export function createApp(key: string, log: typeof writeLog = writeLog): Hono {
@@ -21,6 +26,19 @@ export function createApp(key: string, log: typeof writeLog = writeLog): Hono {
     });
 
     app.get('/internal/health', (c) => c.text('ok'));
+
+    // What reached Node: the language, and the names (never the values) of the internal and proxy headers. Its
+    // X-Internal-Echo header must not reach the client.
+    app.get(TEST_PATH, (c) => {
+        const names = Object.keys(c.req.header()).sort();
+        c.header('X-Internal-Echo', 'node');
+        return c.json({
+            server: 'node',
+            culture: c.req.header(CULTURE_HEADER) ?? null,
+            internal: names.filter((n) => n.startsWith('x-internal-')),
+            proxy: names.filter((n) => /^(x-forwarded-|x-original-|forwarded$)/.test(n)),
+        });
+    });
 
     app.notFound((c) => c.body(null, 404));
     app.onError((error, c) => {
