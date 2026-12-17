@@ -48,9 +48,13 @@ public class DatabaseInitializer
 
     private async Task ApplySchemaUpgradesAsync()
     {
+        // Opened through EF, so that SharedDatabase sets the busy timeout; it stays open until the context is disposed.
+        await _context.Database.OpenConnectionAsync();
         var conn = (SqliteConnection)_context.Database.GetDbConnection();
-        if (conn.State != System.Data.ConnectionState.Open)
-            await conn.OpenAsync();
+
+        // New databases are in WAL already; older ones and copies put in by hand are switched here.
+        if (SharedDatabase.UseWriteAheadLog(conn) != "wal")
+            _logger.LogWarning("The database could not be switched to WAL mode, so readers and writers wait for each other.");
 
         // Add new columns first so they exist before the table-rebuild step
         await AddColumnIfMissingAsync(conn, "Users", "FirstName", "TEXT NULL");

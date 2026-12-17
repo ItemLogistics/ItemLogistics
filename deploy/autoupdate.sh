@@ -246,6 +246,13 @@ restore_backup() {
     record_failed_release
     log "Restoring the pre-update backup..."
     systemctl stop "$SERVICE_NAME" 2>/dev/null || true
+    if [ "$HAS_EXTERNAL_DATA" = true ]; then
+        # SQLite would play a -wal or -journal file that the new release left into the restored database. The archives
+        # bring back the ones that belong to it, so remove the old ones before anything is unpacked.
+        while IFS= read -r path; do
+            find "$path" -type f \( -name '*.db-wal' -o -name '*.db-shm' -o -name '*.db-journal' \) -delete 2>/dev/null || true
+        done < <(absolute_data_paths)
+    fi
     find "$INSTALL_DIR" -mindepth 1 -delete
     tar xzf "$BACKUP_FILE" -C "$(dirname "$INSTALL_DIR")"
     if [ "$HAS_EXTERNAL_DATA" = true ]; then

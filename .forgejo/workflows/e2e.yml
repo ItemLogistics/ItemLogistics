@@ -53,6 +53,14 @@ jobs:
           export HOME=/root
           PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
 
+      # .NET and Node book one item at the same time on one database file (#65, step 2): no change may be lost and no
+      # side may see "database is locked". Port 7154; also after a failed contract test.
+      - name: Shared database
+        if: ${{ !cancelled() }}
+        run: |
+          export HOME=/root
+          PORT=7154 tests/shared-db/run.sh
+
       # Also after a failed contract test, so one run shows both results
       - name: Chromium
         if: ${{ !cancelled() }}

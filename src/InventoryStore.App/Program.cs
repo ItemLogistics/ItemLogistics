@@ -458,6 +458,7 @@ internal class Program
         {
             using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath}");
             conn.Open();
+            InventoryStore.Infrastructure.Data.SharedDatabase.Prepare(conn);
             string? Get(string key)
             {
                 using var cmd = conn.CreateCommand();

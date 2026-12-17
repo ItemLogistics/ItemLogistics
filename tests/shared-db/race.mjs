@@ -1,0 +1,176 @@
+// race.mjs: .NET and Node book the same item at the same time, on one database file (#65, step 2). See README.md.
+//   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
+//   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10)
+// In each round the app consumes 1 piece BOOKINGS times through /api/v1 (CheckoutService.ConsumeAsync, inside
+// StockTransaction.RunAsync), while WORKERS worker threads of Node restock 2 pieces BOOKINGS times together, each with
+// its own connection, the way a Node server will write: BEGIN IMMEDIATE, read the quantity, write it and a
+// StockMovements row, COMMIT, with a short busy timeout and retries. The different amounts show which side lost a
+// change. With UNSAFE=1 Node reads before BEGIN, so the check must find lost changes (to see that it can).
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
+
+export const API_KEY = 'inv_sharedDbRaceKey' + '0'.repeat(24);
+const ITEM = 'Shared stock race';
+const START = 100_000;
+// Short, so that a long write of .NET (a restore) does not hold a Node request; the retries cover a busy moment.
+const BUSY_MS = 2000, RETRIES = 10;
+
+// The way EF writes a date: UTC, without "Z", up to seven digits after the second.
+const efDate = (d = new Date()) => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
+const dbFile = dir => join(dir, 'inventory-dev.db');
+const run = (db, sql) => db.prepare(sql).run();
+
+if (!isMainThread) {
+    // A worker: its bookings one after the other, on its own connection.
+    const { file, id, count, unsafe, start, gap } = workerData;
+    const db = new DatabaseSync(file, { timeout: BUSY_MS });
+    const read = db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?');
+    const write = db.prepare('UPDATE InventoryItems SET Quantity = ?, UpdatedAt = ? WHERE Id = ?');
+    const move = db.prepare(`INSERT INTO StockMovements (InventoryItemId, ChangeType, Quantity, Timestamp, Username, Notes)
+        VALUES (?, 'Restock', 2, ?, 'node', 'race')`);
+    const results = [];
+    parentPort.postMessage({ ready: true });
+    Atomics.wait(start, 0, 0);
+    const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    for (let n = 0; n < count; n++) {
+        // Spread over the time .NET needs, as requests arrive at a server
+        pause(Math.random() * gap);
+        const t0 = performance.now();
+        let tries = 0, error = null;
+        for (;;) {
+            try {
+                const before = unsafe ? read.get(id).Quantity : null;
+                run(db, 'BEGIN IMMEDIATE');
+                try {
+                    const quantity = unsafe ? before : read.get(id).Quantity;
+                    write.run(quantity + 2, efDate(), id);
+                    move.run(id, efDate());
+                    run(db, 'COMMIT');
+                } catch (e) { run(db, 'ROLLBACK'); throw e; }
+                break;
+            } catch (e) {
+                if (/SQLITE_BUSY|database is locked/i.test(`${e.code} ${e.errstr} ${e.message}`) && ++tries <= RETRIES) {
+                    pause(20 * tries);
+                    continue;
+                }
+                error = e.message;
+                break;
+            }
+        }
+        results.push({ ok: !error, error, tries, ms: performance.now() - t0 });
+    }
+    db.close();
+    parentPort.postMessage({ results });
+}
+
+function seed(dir) {
+    const db = new DatabaseSync(dbFile(dir), { timeout: 5000 });
+    const now = efDate();
+    const admin = db.prepare('SELECT Id FROM Users ORDER BY Id LIMIT 1').get();
+    run(db, 'BEGIN');
+    db.prepare(`INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt) VALUES ('race', ?, ?, 1, ?)`)
+        .run(createHash('sha256').update(API_KEY).digest('hex'), API_KEY.slice(0, 8), now);
+    for (const key of ['module.api.enabled', 'usage.prompt.resolved'])
+        db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?)
+            ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(key, now);
+    db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
+        CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
+    run(db, 'COMMIT');
+    console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces, journal mode ${db.prepare('PRAGMA journal_mode').get().journal_mode}`);
+    db.close();
+}
+
+const quantile = (list, q) => list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))] : 0;
+const ms = list => `median ${quantile(list, 0.5).toFixed(0)} ms, max ${Math.max(0, ...list).toFixed(0)} ms`;
+
+async function round(file, baseUrl, id, n, bookings, workers) {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const state = () => ({
+        quantity: db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?').get(id).Quantity,
+        consumes: db.prepare(`SELECT count(*) AS n FROM StockMovements WHERE InventoryItemId = ? AND ChangeType = 'Consume'`).get(id).n,
+        restocks: db.prepare(`SELECT count(*) AS n FROM StockMovements WHERE InventoryItemId = ? AND ChangeType = 'Restock'`).get(id).n,
+    });
+    const before = state();
+
+    // The workers open their connections first and wait; then both sides start at the same moment.
+    const start = new Int32Array(new SharedArrayBuffer(4));
+    const per = Math.ceil(bookings / workers);
+    const threads = Array.from({ length: workers }, (_, w) => new Worker(new URL(import.meta.url), {
+        workerData: { file, id, count: Math.max(0, Math.min(per, bookings - w * per)), unsafe: !!process.env.UNSAFE, start, gap: 50 },
+    }));
+    await Promise.all(threads.map(t => new Promise((resolve, reject) => {
+        t.once('message', resolve); t.once('error', reject);
+    })));
+    const done = threads.map(t => new Promise((resolve, reject) => {
+        t.on('message', m => m.results && resolve(m.results)); t.once('error', reject);
+    }));
+    const t0 = performance.now();
+    Atomics.store(start, 0, 1);
+    Atomics.notify(start, 0);
+    const dotnet = await Promise.all(Array.from({ length: bookings }, async () => {
+        const s = performance.now();
+        try {
+            const res = await fetch(`${baseUrl}/api/v1/consumables/${id}/consume`, {
+                method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ quantity: 1, notes: 'race' }),
+            });
+            const text = await res.text();
+            return { ok: res.status === 200, error: res.status === 200 ? null : `${res.status} ${text.slice(0, 200)}`, ms: performance.now() - s };
+        } catch (e) { return { ok: false, error: e.message, ms: performance.now() - s }; }
+    }));
+    const node = (await Promise.all(done)).flat();
+    const took = performance.now() - t0;
+    const after = state();
+    // How often the order of the bookings changes from one side to the other: 1 would mean they did not overlap.
+    const sides = db.prepare('SELECT ChangeType AS t FROM StockMovements WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT ?')
+        .all(id, 2 * bookings).map(r => r.t);
+    const turns = sides.filter((t, i) => i > 0 && t !== sides[i - 1]).length;
+    db.close();
+
+    const okNet = dotnet.filter(r => r.ok).length, okNode = node.filter(r => r.ok).length;
+    const errors = [...dotnet, ...node].filter(r => r.error).map(r => r.error);
+    const expected = before.quantity - okNet + 2 * okNode;
+    const problems = [];
+    if (okNet !== bookings) problems.push(`.NET booked ${okNet} of ${bookings}`);
+    if (okNode !== bookings) problems.push(`Node booked ${okNode} of ${bookings}`);
+    if (after.quantity !== expected) problems.push(`quantity ${after.quantity}, expected ${expected} (${before.quantity} - ${okNet} + 2 x ${okNode}): lost changes`);
+    if (after.consumes - before.consumes !== okNet) problems.push(`${after.consumes - before.consumes} Consume movements for ${okNet} bookings`);
+    if (after.restocks - before.restocks !== okNode) problems.push(`${after.restocks - before.restocks} Restock movements for ${okNode} bookings`);
+    if (errors.some(e => /locked|busy/i.test(e))) problems.push('"database is locked" seen');
+    if (turns < 2) problems.push('the two sides did not overlap');
+    for (const e of [...new Set(errors)].slice(0, 5)) problems.push(`error: ${e}`);
+    const retries = node.reduce((s, r) => s + r.tries, 0);
+    console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; .NET ${ms(dotnet.map(r => r.ms))}; ` +
+        `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}` +
+        (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    return problems.length === 0;
+}
+
+async function race(dir, baseUrl) {
+    const rounds = +(process.env.ROUNDS ?? 5), bookings = +(process.env.BOOKINGS ?? 60), workers = +(process.env.WORKERS ?? 10);
+    const file = dbFile(dir);
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const item = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(ITEM);
+    const mode = db.prepare('PRAGMA journal_mode').get().journal_mode;
+    db.close();
+    if (!item) { console.error(`no item "${ITEM}" in ${file}: run "race.mjs seed" first`); return 1; }
+    console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`);
+    // The first bookings of a fresh app are slow; without these, Node would be done before .NET starts. They are
+    // counted in the quantity a round starts with.
+    for (let i = 0; i < 5; i++) await fetch(`${baseUrl}/api/v1/consumables/${item.Id}/consume`, {
+        method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' }, body: '{"quantity":1}',
+    }).then(r => r.text());
+    let failed = mode !== 'wal';
+    if (failed) console.log('FAIL the database is not in WAL mode');
+    for (let n = 1; n <= rounds; n++) if (!await round(file, baseUrl, item.Id, n, bookings, workers)) failed = true;
+    return failed ? 1 : 0;
+}
+
+if (isMainThread) {
+    const [mode, dir, baseUrl] = process.argv.slice(2);
+    if (mode === 'seed' && dir) seed(dir);
+    else if (mode === 'run' && dir && baseUrl) process.exitCode = await race(dir, baseUrl);
+    else { console.error('usage: node race.mjs seed <data dir> | run <data dir> <base url>'); process.exitCode = 2; }
+}

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# run.sh: the race of race.mjs against the app of this worktree, on PORT (default 7191), on a fresh database in
+# tests/e2e/.data/<port>, which is removed at the end. The app log stays in tests/e2e/.data/log-<port>, as with
+# tests/contract/run.sh, so that CI can upload it. ROUNDS, BOOKINGS and WORKERS are passed on to race.mjs.
+#   1. builds the app and starts it on a fresh database (tests/e2e/app.sh), creates the first admin, stops it
+#   2. adds an API key and the item (race.mjs seed), starts the app again
+#   3. the race (race.mjs run); the app log must not show "database is locked"
+set -euo pipefail
+H=$(cd "$(dirname "$0")" && pwd)
+E=$(cd "$H/../e2e" && pwd)
+root=$(cd "$H/../.." && pwd)
+port=${PORT:-7191}
+export BASE_URL="http://127.0.0.1:$port"
+data="$E/.data/$port"
+
+trap '"$E/app.sh" stop "$port"; rm -rf "$data"' EXIT
+trap 'exit 130' INT TERM
+
+"$E/app.sh" start "$root" "$port" fresh
+node "$root/tests/contract/first-admin.mjs"
+"$E/app.sh" stop "$port"
+node "$H/race.mjs" seed "$data"
+"$E/app.sh" start "$root" "$port"
+failed=0
+node "$H/race.mjs" run "$data" "$BASE_URL" || failed=$?
+if grep -n -i 'database is locked\|SQLITE_BUSY' "$E/.data/log-$port"; then
+  echo "FAIL the app log shows a locked database" >&2
+  failed=1
+fi
+exit $failed
