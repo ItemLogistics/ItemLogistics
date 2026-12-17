@@ -46,7 +46,16 @@ jobs:
           dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
           dotnet restore tests/e2e/ticketforge
 
+      # The contract test (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
+      # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh.
+      - name: Contract test
+        run: |
+          export HOME=/root
+          PORT=7153 tests/contract/run.sh
+
+      # Also after a failed contract test, so one run shows both results
       - name: Chromium
+        if: ${{ !cancelled() }}
         working-directory: tests/e2e
         run: |
           export HOME=/root
@@ -54,6 +63,7 @@ jobs:
           npx playwright-core install --with-deps --no-shell chromium
 
       - name: Browser tests
+        if: ${{ !cancelled() }}
         working-directory: tests/e2e
         run: |
           export HOME=/root

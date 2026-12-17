@@ -1,0 +1,61 @@
+// The seven identities a case can be sent as:
+//   anonymous                  no cookie (a new empty jar for every request)
+//   admin, manager, viewer,    signed in once per run through /Auth/Login, one jar each
+//   staff
+//   apikey                     no cookie, the Public API key in X-Api-Key
+//   tray                       no cookie, the tray companion's secret (from DATA_DIR/local-api.key) in X-Local-Secret
+// The harness reaches the server only through BASE_URL and the data folder, so it runs unchanged against any server.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Jar, afToken, send } from './http.mjs';
+import { API_KEY, PASSWORD, USERS } from './fixtures.mjs';
+
+export const IDENTITIES = ['anonymous', 'admin', 'manager', 'viewer', 'staff', 'apikey', 'tray'];
+export const SIGNED_IN = Object.keys(USERS);
+
+const SAFE = new Set(['GET', 'HEAD']);
+
+// signIn(baseUrl, username): a jar holding the sign-in cookie. Throws with the server's answer if sign-in fails.
+export async function signIn(baseUrl, username, password = PASSWORD) {
+    const jar = new Jar();
+    const page = await send(baseUrl, { path: '/Auth/Login', jar });
+    const token = afToken(page.text);
+    if (page.status !== 200 || !token) throw new Error(`GET /Auth/Login: ${page.status}, token ${token ? 'found' : 'missing'}`);
+    const res = await send(baseUrl, {
+        method: 'POST', path: '/Auth/Login', jar,
+        form: { username, password, __RequestVerificationToken: token },
+    });
+    if (res.status !== 200) throw new Error(`sign-in of ${username}: ${res.status} ${res.text.slice(0, 200)}`);
+    return jar;
+}
+
+// identities({ baseUrl, dataDir }): signs the four users in and returns request(identity, request), which sends one
+// request as that identity and returns { status, headers, text }.
+//
+// For an unsafe method (anything but GET and HEAD) a fresh antiforgery token is taken from the page `owner` (default
+// "/"), as the identity sees it, and sent both as the form field and as the RequestVerificationToken header, the way
+// the app's own scripts do. csrf: false leaves both out.
+export async function identities({ baseUrl, dataDir }) {
+    const jars = {};
+    for (const id of SIGNED_IN) jars[id] = await signIn(baseUrl, USERS[id].username);
+    const traySecret = readFileSync(join(dataDir, 'local-api.key'), 'utf8').trim();
+    const extra = { apikey: { 'X-Api-Key': API_KEY }, tray: { 'X-Local-Secret': traySecret } };
+
+    async function request(identity, { method = 'GET', path, lang = 'en', form, json, headers = {}, owner = '/', csrf = true }) {
+        if (!IDENTITIES.includes(identity)) throw new Error(`unknown identity ${identity}`);
+        const jar = jars[identity] ?? new Jar();
+        const h = { ...extra[identity], ...headers };
+        let body = form;
+        if (!SAFE.has(method) && csrf) {
+            const page = await send(baseUrl, { path: owner, lang, jar, headers: extra[identity] });
+            const token = afToken(page.text);
+            if (token) {
+                h.RequestVerificationToken = token;
+                if (form) body = { ...form, __RequestVerificationToken: token };
+            }
+        }
+        return send(baseUrl, { method, path, lang, jar, headers: h, form: body, json });
+    }
+
+    return { request };
+}

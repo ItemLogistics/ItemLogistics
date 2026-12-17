@@ -39,7 +39,8 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
-      - name: Test the browser scripts and the route lists
+      # The contract test's own unit tests and its coverage gate need no server; the test itself runs in e2e.yml
+      - name: Test the browser scripts, the route lists and the contract harness
         run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
 
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
