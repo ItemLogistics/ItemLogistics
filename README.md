@@ -97,15 +97,17 @@ sh .forgejo/scripts/package-linux.sh release
 ```
 
 The script downloads Node 26.15.0 (and checks its SHA256), builds the TypeScript server, publishes the app as one
-self-contained program, and starts the result twice as a test. It leaves `release/app-<commit>.tar.gz` and a
-`.sha256` file (`<commit>` is the full commit hash). The archive has one top folder, `app/`. The script deletes and
-recreates the `release/` folder on every run.
+self-contained program, and starts the result twice as a test. It leaves the package
+`release/itemlogistics-<version>-linux-x64.tar.gz` with a `.sha256` and a `.manifest.json` file, and
+`app-<commit>.tar.gz`, the same app with the files of the project's test server. `<version>` is the commit's time in
+UTC with a suffix, for example `26.1218.0930-plus`; Settings > App Info shows the same version. Each archive has one
+top folder, `app/`. The script deletes and recreates the `release/` folder on every run.
 
 **3. Copy to the server** (over the network or on a USB stick): the archive, its `.sha256` file and the `linux/` folder
 of the repository. Then check the archive there, in the folder that holds both files:
 
 ```bash
-sha256sum -c app-<commit>.tar.gz.sha256
+sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256
 ```
 
 **4. Install** on the server, in the same folder:
@@ -113,7 +115,7 @@ sha256sum -c app-<commit>.tar.gz.sha256
 ```bash
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin inventorystore
 sudo mkdir -p /opt/inventorystore
-sudo tar -xzf app-<commit>.tar.gz -C /opt/inventorystore --strip-components=1
+sudo tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C /opt/inventorystore --strip-components=1
 sudo cp linux/inventorystore.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now inventorystore
@@ -121,8 +123,7 @@ sudo systemctl enable --now inventorystore
 
 The unit `linux/inventorystore.service` runs `/opt/inventorystore/InventoryStore.App` as the user `inventorystore`.
 It keeps the data and the log file in `/var/lib/inventorystore` (`INVENTORYSTORE_DATA`), closed to other local
-accounts, restarts the app when it stops, and lets it bind ports 80 and 443 for HTTPS. The `deploy/` folder inside the
-package is for the project's own test server; you do not need it.
+accounts, restarts the app when it stops, and lets it bind ports 80 and 443 for HTTPS.
 
 **5. Check it:**
 
@@ -164,7 +165,8 @@ sudo bash linux/reset-admin-password.sh          # or: ... reset-admin-password.
 It asks for the new password twice (at least 8 characters; from a pipe it takes the first line), sets it for the
 oldest admin account and signs that admin out everywhere. It finds the data folder and port in the service's
 settings, talks only to the service's own process on 127.0.0.1 and proves it runs on the server with the key file
-`local-api.key` from the data folder. The service must be running. The package also carries the script in `deploy/`.
+`local-api.key` from the data folder. The service must be running. Keep the `linux/` folder on the server: the package does not carry the script yet (a later
+step of [offline updates](docs/offline-updates.md) adds it).
 
 ## Everyday use
 
@@ -306,7 +308,7 @@ sudo systemctl stop inventorystore
 sudo rm -rf /opt/inventorystore.old                     # the fallback of the last update
 sudo mv /opt/inventorystore /opt/inventorystore.old
 sudo mkdir /opt/inventorystore
-sudo tar -xzf app-<commit>.tar.gz -C /opt/inventorystore --strip-components=1
+sudo tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C /opt/inventorystore --strip-components=1
 sudo systemctl start inventorystore
 curl -s 'http://127.0.0.1:5050/health?node=1'           # prints Healthy after a few seconds
 ```
@@ -319,8 +321,9 @@ the backup as in [Restore an archive](#data-backup-and-restore), because the new
 sudo rm -rf /opt/inventorystore && sudo mv /opt/inventorystore.old /opt/inventorystore
 ```
 
-The app does not check for updates by itself; the package turns that off. An update path for offline servers is
-planned.
+The app does not check for updates by itself; the package turns that off. Signed updates from a USB stick for servers
+without internet, and HTTPS with a local certificate authority, are planned in
+[docs/offline-updates.md](docs/offline-updates.md).
 
 ## API
 

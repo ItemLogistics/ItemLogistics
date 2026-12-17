@@ -1,15 +1,21 @@
 #!/bin/sh
-# Builds the release the test instance installs: the self-contained Linux app, the pinned Node with the TypeScript
-# server beside it (#65 step 3), the files in .forgejo/deploy and linux/reset-admin-password.sh.
+# Builds the Linux release once and packs it twice: the self-contained Linux app, the pinned Node with the TypeScript
+# server beside it (#65 step 3), app/VERSION and app/COMMIT.
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
-# Leaves <outDir>/app-<sha>.tar.gz and .sha256 (one top-level folder, "app/"), after starting the packed app twice
-# against an empty data folder: once as it runs by default, with the Node mode on, and once with it off. Needs dotnet,
-# curl, git, tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part of the release,
-# app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256 check), its LICENSE,
-# the server bundle built with that same Node, and texts/*.json, so nothing shipped depends on the Node of the machine
-# that runs this.
+# Leaves in <outDir>, each archive with one top-level folder, "app/":
+#   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it
+#   app-<sha>.tar.gz, .sha256                                           the test instance's package; ci.yml publishes it
+# Only the test instance's package has app/deploy/: the files of .forgejo/deploy (its deployer replaces itself with the
+# deploy/deployer.sh of the package it installed) and linux/reset-admin-password.sh. <version> is the one version rule,
+# .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md, section 3). Both archives are
+# packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without a name or time.
+# Before packing, the app is started twice against an empty data folder: once as it runs by default, with the Node
+# mode on, and once with it off. Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
+# server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
+# with its cache and SHA256 check), its LICENSE, the server bundle built with that same Node, and texts/*.json, so
+# nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
 # node/server.mjs; the Node mode is on by default (#65 step 3f), ITEMLOGISTICS_NODE_MODE=off turns it off.
 set -eu
@@ -20,7 +26,9 @@ fail() { echo "[package] $*" >&2; exit 1; }
 case $sha in *[!0-9a-f]* | "") fail "GIT_SHA is not a commit: '$sha'" ;; esac
 [ ${#sha} -eq 40 ] || fail "GIT_SHA is not a full 40-character SHA: $sha"
 
-version="$(TZ=UTC git show -s --format=%cd --date=format-local:%y.%m%d.%H%M "$sha")-plus"
+version=$(sh .forgejo/scripts/release-version.sh "$sha")
+commit_time=$(git show -s --format=%ct "$sha")
+min_from=$(cat .forgejo/min-from-version)
 node_version=$(sed -n 's/^NODE_VERSION=//p' .forgejo/scripts/fetch-node.sh)
 rel="$out/app"
 rm -rf "$out"
@@ -40,16 +48,18 @@ dotnet publish src/InventoryStore.App/InventoryStore.App.csproj \
 sh .forgejo/scripts/disable-update-check.sh "$rel/appsettings.json"
 cp -R "$tmp/node" "$rel/node"
 sh .forgejo/scripts/set-node-paths.sh "$rel/appsettings.json" node/node node/server.mjs
-mkdir -p "$rel/deploy"
-cp .forgejo/deploy/* "$rel/deploy/"
-# Sets a lost admin password on the server: sudo bash deploy/reset-admin-password.sh inventar
-cp linux/reset-admin-password.sh "$rel/deploy/"
 printf '%s\n' "$sha" >"$rel/COMMIT"
+printf '%s\n' "$version" >"$rel/VERSION"
 chmod -R u+rwX,go+rX,go-w "$rel"
 
 leaks=$(find "$rel" \( -name '.env*' -o -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name node_modules \) -print)
 [ -z "$leaks" ] || fail "release contains files it must not ship: $leaks"
+# The updater's tar reader will take regular files and folders only (docs/offline-updates.md, section 4.4).
+others=$(find "$rel" ! -type f ! -type d -print)
+[ -z "$others" ] || fail "release contains links or special files: $others"
 [ "$("$rel/node/node" --version)" = "v$node_version" ] || fail "node/node is not Node v$node_version"
+# App Info shows the version stamped into the program; it must be the one of app/VERSION.
+grep -qaF "$version" "$rel/InventoryStore.App" || fail "InventoryStore.App does not carry the version $version"
 
 # Starts the packed app on a new data folder: $1 is the Node mode (default, which sets nothing, or off), $2 the port.
 # The Node settings of the environment are left out, so the packed appsettings.json is what finds node/.
@@ -88,7 +98,8 @@ node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 # By default the Node mode is on (#65 step 3f), so /health?node=1 is only Healthy once Node answers. The pages link
 # /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
 # the same version, or Node would serve stale texts under that address.
-port=$((20000 + $$ % 20000))
+# SMOKE_PORT picks the first of the two ports by hand, e.g. beside other test servers on the same machine.
+port=${SMOKE_PORT:-$((20000 + $$ % 20000))}
 start default "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-default.log"
 app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:$port/Auth/Login" \
@@ -122,8 +133,23 @@ sleep 1
 stop
 echo "[package] smoke start, Node mode off: /health?node=1 is Healthy without Node" >&2
 
-tarball="app-$sha.tar.gz"
-tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$tarball" app
-(cd "$out" && sha256sum "$tarball" >"$tarball.sha256")
+# Packs app/ into $1 in $out: the same bytes for the same files on every machine and run.
+pack() {
+  tar -C "$out" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+    --mtime="@$commit_time" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/$1"
+  (cd "$out" && sha256sum "$1" >"$1.sha256")
+  echo "[package] $out/$1 ($(du -h "$out/$1" | cut -f1)), version $version, Node v$node_version"
+}
+
+product="itemlogistics-$version-linux-x64.tar.gz"
+pack "$product"
+unpacked=$(find "$rel" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
+"$rel/node/node" .forgejo/scripts/release-manifest.mjs "$out/$product" "$version" "$sha" "$unpacked" "$min_from" >/dev/null
+
+mkdir "$rel/deploy"
+cp .forgejo/deploy/* "$rel/deploy/"
+# Sets a lost admin password on the server: sudo bash deploy/reset-admin-password.sh inventar
+cp linux/reset-admin-password.sh "$rel/deploy/"
+chmod -R u+rwX,go+rX,go-w "$rel/deploy"
+pack "app-$sha.tar.gz"
 rm -rf "$rel"
-echo "[package] $out/$tarball ($(du -h "$out/$tarball" | cut -f1)), version $version, Node v$node_version"

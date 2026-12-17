@@ -1,0 +1,132 @@
+# Builds the Linux server package for a release tag and attaches it to a draft Forgejo release (phase P0 of
+# docs/offline-updates.md). Linux only: Debian or Ubuntu with systemd, x86-64.
+#
+#   sh tools/tag-release.sh            makes the signed tag v<version> for the newest master commit, locally
+#   git push origin v<version>         starts this workflow; nothing is published before a tag is pushed
+#
+# It runs for tags of the shape vYY.MMDD.HHMM-plus only, never for a branch, a pull request or by hand. The tag must
+# name a commit on master and be exactly that commit's version (.forgejo/scripts/release-version.sh), or the run fails
+# before it builds anything. The draft release gets:
+#   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION and COMMIT, no deploy/)
+#   itemlogistics-<version>-linux-x64.tar.gz.sha256          its checksum
+#   itemlogistics-<version>-linux-x64.tar.gz.manifest.json   its unsigned manifest
+# The maintainer signs the manifest offline, attaches the .sig.json and publishes the draft (section 3.4). The test
+# instance is not involved: it keeps installing app-<sha>.tar.gz from ci.yml.
+
+name: Release
+
+on:
+  push:
+    tags:
+      # Keep the suffix in step with SUFFIX in .forgejo/scripts/release-version.sh.
+      - "v[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-plus"
+
+env:
+  # Same exact version as ci.yml.
+  DOTNET_SDK: "11.0.101"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  release:
+    name: Linux package
+    # A second guard: only a tag push gets here.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      # The pinned Node (.forgejo/scripts/fetch-node.sh) runs the server tests and the release script.
+      image: node:26.15.0-trixie
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, to check that the tagged commit is on master.
+          fetch-depth: 0
+
+      - name: The tag is the version of a master commit
+        id: version
+        run: |
+          git config --global --add safe.directory "$PWD"
+          tag="${GITHUB_REF_NAME}"
+          commit=$(git rev-parse "refs/tags/${tag}^{commit}")
+          [ "$commit" = "$(git rev-parse HEAD)" ] || { echo "::error::the checkout is not the commit of ${tag}"; exit 1; }
+          git fetch -q origin master
+          # A commit of master itself, not one inside a merged branch: such a commit can be newer than a merge yet
+          # lack its changes.
+          git rev-list --first-parent origin/master | grep -qx "$commit" \
+            || { echo "::error::${tag} names ${commit}, which is not a commit of master itself"; exit 1; }
+          version=$(sh .forgejo/scripts/release-version.sh "$commit")
+          [ "v${version}" = "$tag" ] \
+            || { echo "::error::the tag is ${tag}, but the version of ${commit} is ${version} (tools/tag-release.sh makes the right tag)"; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+      # The same system packages as the browser tests: the app needs ICU, the smoke starts curl.
+      - name: System packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends libicu76 curl >/dev/null
+
+      - name: Node is the pinned version
+        run: |
+          pinned=$(sed -n 's/^NODE_VERSION=//p' .forgejo/scripts/fetch-node.sh)
+          [ "$(node --version)" = "v$pinned" ]
+
+      - name: C# must not grow
+        run: sh .forgejo/scripts/csharp-lines.sh
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK }}
+
+      - name: Test
+        run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
+
+      - name: Test the browser scripts, the route lists, the contract harness, the stock writes and the release scripts
+        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
+
+      # server/.npmrc sets ignore-scripts: no package runs code while it is installed.
+      - name: Test the TypeScript server
+        working-directory: server
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      # Builds the release once, starts it twice (Node mode on and off) and packs it; see the script.
+      - name: Package the Linux app
+        env:
+          GIT_SHA: ${{ steps.version.outputs.commit }}
+        run: sh .forgejo/scripts/package-linux.sh release
+
+      - name: Routes match tests/contract/routes.json
+        run: sh .forgejo/scripts/dump-routes.sh --check "release/itemlogistics-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
+
+      - name: Package, VERSION, manifest and tag agree
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          name="itemlogistics-${VERSION}-linux-x64.tar.gz"
+          cd release
+          sha256sum -c "${name}.sha256"
+          [ "$(tar -xzOf "$name" app/VERSION)" = "$VERSION" ]
+          [ "$(tar -xzOf "$name" app/COMMIT)" = "$COMMIT" ]
+          # List first: a pipe into grep -q would hide the match from a shell with pipefail.
+          tar -tzf "$name" > ../entries.txt
+          ! grep -q '^app/deploy/' ../entries.txt || { echo "::error::the product package carries app/deploy/"; exit 1; }
+          node -e '
+            const [file, version, commit, size] = process.argv.slice(1);
+            const m = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+            if (m.version !== version || m.commit !== commit || m.file.size !== Number(size)) process.exit(1);
+          ' "${name}.manifest.json" "$VERSION" "$COMMIT" "$(stat -c %s "$name")"
+
+      - name: Attach to the draft release
+        env:
+          FORGEJO_API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          FORGEJO_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          name="release/itemlogistics-${VERSION}-linux-x64.tar.gz"
+          node .forgejo/scripts/publish-release.mjs "$GITHUB_REF_NAME" "$name" "$name.sha256" "$name.manifest.json"
