@@ -3,10 +3,12 @@
 //   - phase B (lib/writes.mjs): what each allowed write added, changed and removed, as a masked diff per table
 // The database is always opened read-only, so the server can keep running.
 //
-// Left out everywhere, as they change on every run without any case writing data:
+// Left out everywhere, as it changes on every run without any case writing data:
 //   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
-//   - Users.LastLoginAt and the ActivityLogs rows with the action "Login": the sign-in of the four users at the start
-//     of a run sets and writes them
+// Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
+//   - Users.LastLoginAt and the ActivityLogs rows with the action "Login"
+// Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
+// in only before it reads the rows of a case or after it read them again (lib/writes.mjs).
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -14,15 +16,16 @@ import { maskText } from './mask.mjs';
 import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
 
-export const IGNORED = { ApiKeys: ['LastUsedAt'], Users: ['LastLoginAt'] };
-export const ignoredRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
+export const IGNORED = { ApiKeys: ['LastUsedAt'] };
+const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
+export const signInRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
 
 export const dbFile = dir => join(dir, 'inventory-dev.db');
 
-// readRows(file): { tables: { name: [row] }, keys: { name: [primary key columns] }, sequence: { name: seq },
-// top: { name: highest Id } } with the ignored rows and columns left out (top counts them too). Rows are plain objects
-// in the order of their primary key.
-export function readRows(file) {
+// readRows(file[, { signIns }]): { tables: { name: [row] }, keys: { name: [primary key columns] },
+// sequence: { name: seq }, top: { name: highest Id } } with the ignored columns left out, and without signIns: true
+// also the sign-in rows and columns (top counts them too). Rows are plain objects in the order of their primary key.
+export function readRows(file, { signIns = false } = {}) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     try {
         const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -34,10 +37,11 @@ export function readRows(file) {
             if (keys[name].join() === 'Id') top[name] = db.prepare(`SELECT max("Id") AS id FROM "${name}"`).get().id ?? 0;
             const order = keys[name].length ? ` ORDER BY ${keys[name].map(k => `"${k}"`).join(', ')}` : '';
             tables[name] = db.prepare(`SELECT * FROM "${name}"${order}`).all()
-                .filter(row => !ignoredRow(name, row))
+                .filter(row => signIns || !signInRow(name, row))
                 .map(row => {
                     const plain = { ...row };
-                    for (const column of IGNORED[name] ?? []) delete plain[column];
+                    const left = [...(IGNORED[name] ?? []), ...(signIns ? [] : SIGN_IN_COLUMNS[name] ?? [])];
+                    for (const column of left) delete plain[column];
                     return plain;
                 });
         }
@@ -57,9 +61,14 @@ const compareKeys = (a, b) => {
     return 0;
 };
 
+// Columns a changed row keeps although they did not change, so that the record says which row it is: a setting is
+// known by its key, not by its id.
+const CONTEXT = { AppSettings: ['Key'] };
+
 // diffRows(before, after): the raw difference of two readRows results, per table that changed:
 // { table: { added: [row], changed: [{ ...key columns, column: [before, after] }], removed: [row] } }, each list in
-// the order of the primary key. A table without a primary key compares whole rows (added or removed only).
+// the order of the primary key; a changed row also keeps its CONTEXT columns. A table without a primary key compares
+// whole rows (added or removed only).
 export function diffRows(before, after) {
     const out = {};
     const names = [...new Set([...Object.keys(before.tables), ...Object.keys(after.tables)])].sort();
@@ -75,7 +84,7 @@ export function diffRows(before, after) {
             if (!b) { removed.push(a); continue; }
             const columns = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(c => a[c] !== b[c]);
             if (!columns.length) continue;
-            const row = Object.fromEntries(cols.map(c => [c, b[c]]));
+            const row = Object.fromEntries([...cols, ...(CONTEXT[name] ?? [])].map(c => [c, b[c]]));
             for (const c of columns) row[c] = [a[c] ?? null, b[c] ?? null];
             changed.push(row);
         }
@@ -102,10 +111,12 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KEPT_TIMES = new Set([SEED_TIME, SEED_TIME_LATER]);
 
 // Columns whose value is new on every run and is not caught by the rules for text: the password hash (base64 with a
-// random salt) and the visible prefix of a generated API key ("inv_" and four random characters). The prefixes and the
-// hashes of the seeded keys are fixed, so they stay (the hash as the app stores it: SHA-256 of the key, lower-case hex).
-// Whether a new key and its stored hash belong together is checked before masking (checks in lib/writes.mjs).
-const MASKED_COLUMNS = { Users: { PasswordHash: '<hash>' }, ApiKeys: { Prefix: '<prefix>' } };
+// random salt) and the visible prefix of a generated API key ("inv_" and four random characters); also the time of the
+// last sign-in, which is always the server's, even where it looks like a fixed time of the seed (null stays). The
+// prefixes and the hashes of the seeded keys are fixed, so they stay (the hash as the app stores it: SHA-256 of the
+// key, lower-case hex). Whether a new key and its stored hash belong together is checked before masking (checks in
+// lib/writes.mjs).
+const MASKED_COLUMNS = { Users: { PasswordHash: '<hash>', LastLoginAt: '<ts>' }, ApiKeys: { Prefix: '<prefix>' } };
 const SEEDED_KEYS = [API_KEY, ...Object.keys(W.apiKey).map(W.apiKeyOf)];
 export const keyHash = key => createHash('sha256').update(key, 'utf8').digest('hex');
 const SEEDED_HASHES = new Set(SEEDED_KEYS.map(keyHash));
@@ -126,18 +137,25 @@ export function maskDbValue(table, column, value, { today = todays(), dataDir } 
     return maskText(value, { dataDir });
 }
 
+// The settings that hold a secret (a token, a key, a password): their value is recorded as "<secret>" (null stays).
+// Whether the value the form sent was stored is checked before masking (secrets in lib/writes.mjs).
+export const SECRET_SETTINGS = new Set(['ntfy.token', 'module.ai.apiKey', 'module.email.mailjetApiKey',
+    'module.email.mailjetSecretKey', 'https.cert.password', 'tunnel.token']);
+const secret = (table, r, column) => table === 'AppSettings' && column === 'Value' && SECRET_SETTINGS.has(r.Key);
+
 // maskDiff(diff, options): a diffRows result with every value masked (maskDbValue). Numbers, and so the ids, stay;
 // phase B replaces the ids of new rows afterwards (lib/write-ids.mjs).
 export function maskDiff(diff, options = {}) {
     const today = options.today ?? todays();
-    const value = (table, column, v) => maskDbValue(table, column, v, { ...options, today });
-    const row = (table, r) => Object.fromEntries(Object.entries(r).map(([c, v]) => [c, value(table, c, v)]));
+    const value = (table, r, column, v) => secret(table, r, column) && v !== null ? '<secret>'
+        : maskDbValue(table, column, v, { ...options, today });
+    const row = (table, r) => Object.fromEntries(Object.entries(r).map(([c, v]) => [c, value(table, r, c, v)]));
     const out = {};
     for (const [table, { added, changed, removed }] of Object.entries(diff)) {
         const t = {};
         if (added) t.added = added.map(r => row(table, r));
         if (changed) t.changed = changed.map(r => Object.fromEntries(Object.entries(r)
-            .map(([c, v]) => [c, Array.isArray(v) ? v.map(x => value(table, c, x)) : value(table, c, v)])));
+            .map(([c, v]) => [c, Array.isArray(v) ? v.map(x => value(table, r, c, x)) : value(table, r, c, v)])));
         if (removed) t.removed = removed.map(r => row(table, r));
         out[table] = t;
     }

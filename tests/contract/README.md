@@ -109,8 +109,9 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
   numbers module on and off) and WebhookService.DispatchAsync (a consume with the webhooks module on and off). The page
-  handlers are left for C7b: SetCategoryTemplateAsync (AddCategory, EditCategory) and NumberTemplateService.TakeManyAsync
-  (client import, client and item create).
+  writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with
+  it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import with it on and off, EditItem and the
+  item import with it on).
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
@@ -161,7 +162,8 @@ wrong current password, a time zone or address that is none, no file), and every
 the token (400). The messages of the redirects are in the `Location` query (`?error=`, `?importResult=`), so every
 allowed case is recorded in German and English; the client import keeps its message in TempData, so its case shows
 `/Clients` once after the post, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS and
-tunnel forms stop at its lock. Partial here:
+tunnel forms stop at its lock. Partial here (the allowed writes of these routes are in phase B, except those with a
+reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
   get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the five module settings (`SaveCostSettings`,
@@ -183,7 +185,7 @@ The compare runs only after a green run: a failed case stops run.sh first. The C
 ## Phase B: the allowed writes
 
 During the rewrite the old and the new server share one SQLite database, so what a write does to the database is part
-of the contract. Phase B sends the allowed writes of the unsafe `/api` routes (the page handlers follow in C7b), each
+of the contract. Phase B sends the allowed writes of the unsafe `/api` routes and of the page posts, each
 once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/writes.mjs`, then the order of
 `writes/<area>.mjs`). It runs after phase A, after the write check of phase A, in the same `run.sh`.
 
@@ -191,7 +193,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   after the rows of the base seed, and the server starts again: the ids of the base seed and every answer of phase A
   stay as they were. Every write case has rows of its own (`lib/write-fixtures.mjs`, the seed checks every id): its
   items, and for a kit case the kit and its component items, so the values a case finds come from the seed and not
-  from the cases before it. All timestamps are fixed.
+  from the cases before it. The page writes have theirs in `lib/page-fixtures.mjs`, added after those
+  (`lib/seed-page-writes.mjs`): items, checkout records, categories, tags, locations, item number templates, users and
+  reset codes. All timestamps are fixed.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
   name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`) and the ids in the answer (`id`, or the
@@ -206,20 +210,49 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   several" list removes all lists older than 30 days, so `scan-ask-unknown` runs first and removes the six of the base
   seed, and the cases that save a list after it name it (booking the discarded id needs the ask anyway, and sending a
   list again needs the list). The quick client takes the next number of the one client template after
-  `client-create-numbered` took one (a second client template would mean no number). `writes.test.mjs` checks that
-  `after` names only earlier cases of the area and that a path names only rows of cases it needs.
+  `client-create-numbered` took one (a second client template would mean no number); for the same reason the client
+  import with numbers takes them from a client template that `add-client-template` makes first. The settings forms of
+  `writes/page-config.mjs` save one row for the whole app: each saves fixed values in English, then the same form in
+  German puts back the seed's values (`after` the English one, `cleanup`), so the cases after it find the
+  configuration they expect. `writes.test.mjs` checks that `after` names only earlier cases of the area and that a path
+  or a form value names only rows of cases it needs.
 - **Record.** Per key `case|identity|lang` in `expected/writes-<area>.json`: the answer, masked as in phase A, and `db`,
   the rows the request added, changed (the key and each changed column as `[before, after]`) and removed, per table,
   read before and after the request (`lib/db-rows.mjs`, tested in `db-rows.test.mjs`, shared with `db-writes.mjs`).
   Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
   hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new
   API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
-  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt`, `Users.LastLoginAt` and the `Login` rows of
-  `ActivityLogs`; the id counters are not compared.
+  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt`; the id counters are not compared. Unlike phase A,
+  `Users.LastLoginAt` (masked as `<ts>`) and the `Login` rows of `ActivityLogs` are kept, as a write may sign in (the
+  sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it
+  reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
+  own is in a record.
 - **Checks.** What masking hides is checked before it (`verify`, recorded as `checks`): for a new and a rotated API key,
   that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`ApiKeyCrypto.Hash`), and for
   the rotation that the old hash is kept as `PreviousKeyHash`; after the tray's reset of the admin password, that the
-  admin signs in with the new password and no longer with the old one.
+  admin signs in with the new password and no longer with the old one. The secrets a settings form saves (the ntfy
+  token, the AI and Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
+  `checks.secretsSaved` says whether each was stored as sent. A changed setting keeps its `Key` in the record.
+- **Sign-ins.** The page writes that end a sign-in (a new role, password or suspension, a deleted user, a reset link,
+  the restore) and those of the sign-in pages each work on a user of their own (`lib/page-fixtures.mjs`, all with the
+  seed's password), so the shared identities are never signed out. Such a case is sent as that user, signed in with a
+  new jar right before (`identity: 'p-self-en'`), or as the admin about that user (`user`), and with `watch` a second
+  jar of the user is signed in before the request. The checks (`lib/page-writes.mjs`) then record whether that sign-in
+  ended or stayed (a sign-in counts while its jar opens `/Inventory`), whether the old and the new password sign in,
+  whether the device that set its own password stays signed in, and after a sign-out whether the jar is signed out and
+  whether the cookie it held before still counts when sent again. A name change keeps the sign-in, and so does every
+  write of the other areas.
+- **Pages.** A page post is sent with the antiforgery token of its `owner` page like in phase A, an upload (the CSV
+  imports, the backup) as multipart with `files`. A redirect carries its message in the `Location` query, so where the
+  rows a write changes do not depend on the language it is sent in English and in German, each on rows of its own;
+  the JSON answers of the item handlers carry no message and are sent in English. The client import keeps its message
+  in TempData: its case shows `/Clients` right after with the same jar and records the alerts (`shown`). The restore is
+  sent once, in English (a second one would need a second backup and end the sign-ins again).
+- **Restore.** `writes/restore.mjs` makes a backup of the live database right before the request (`VACUUM INTO` a
+  throwaway file, the server keeps running), changes one value in it and uploads it, as an admin of its own. The
+  record shows that value brought back and nothing else; the new stamp every account gets is left out (`ignore`) and
+  checked instead: every stamp changed, the restoring device stays signed in, a second user is signed out. The server
+  keeps the previous database next to it (`inventory-dev.db.bak` in the data folder of the run).
 - **Webhooks.** The seeded endpoints are off, so every write runs with none on: the records show that nothing was sent
   (a send writes `LastStatus`). `writes/webhooks.mjs` creates an endpoint that points at the harness's own receiver on
   127.0.0.1 (`lib/receiver.mjs`; `app.sh` leaves 127.0.0.1 out of its dead proxy), records the test delivery and the
@@ -229,17 +262,28 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   must not come), and deletes the endpoint again.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, ntfy test,
   update check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
-  gives the reason for each. The routes that go online for a value they do not have are sent with the network blocked
-  by `app.sh` (`writes/lookups.mjs`), and the AI assistant without a key: their `partial` in `cases/unsafe-modules.mjs`
-  says that the path with an answering source stays uncovered.
-- **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, or one of the GET routes that write
-  (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
-  route, and when `expected/writes-*.json` does not hold exactly the keys of the cases.
-- **Order.** The reset of the admin password through the tray (`writes/admin.mjs`) ends the admin's sign-in and runs
-  last.
+  gives the reason for each. So do the page posts that do: the test mail (Mailjet, it writes no row), and the
+  HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
+  forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
+  no tunnel runs, and ntfy and the AI provider are asked only by other routes. The forgotten password is sent while
+  `writes/page-config.mjs` has email delivery set up (`forgot-password`, between the English and the German email
+  settings): it saves a new reset code and marks the user's older ones used, and its mail dies at the dead proxy of
+  `app.sh`; a mail that goes out stays uncovered (`partial` in `cases/unsafe-pages-auth.mjs`). The routes that go
+  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`), and the
+  AI assistant without a key: their `partial` in `cases/unsafe-modules.mjs` says that the path with an answering
+  source stays uncovered.
+- **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
+  that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
+  or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
+  does not hold exactly the keys of the cases.
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-stock`, `page-catalog`, `page-config`,
+  `page-clients`, `page-auth`), then the writes that end a sign-in, in this order: `page-users` (each on a user of its
+  own), the reset of the admin password through the tray (`writes/admin.mjs`, which ends the admin's sign-in) and the
+  restore (`writes/restore.mjs`, which ends every sign-in but its own) last.
 
 Adding a write case: an entry in `writes/<area>.mjs` (fields in `lib/writes.mjs`), its own rows in `seedWrites` in
-`seed-contract.mjs` and their ids in `lib/write-fixtures.mjs` (new items go at the end of their list; the ids of the
-seeded rows after them move, which is a plain change of the records), then `tests/contract/run.sh record` and read the
-diff of `expected/writes-*.json`. Use `after` only where a case cannot have rows of its own. Phase B, with the restart
-of the server before it, takes about 10 of the run's seconds.
+`seed-contract.mjs` and their ids in `lib/write-fixtures.mjs` (for a page write: `lib/seed-page-writes.mjs` and
+`lib/page-fixtures.mjs`; new items go at the end of their list; the ids of the seeded rows after them move, which is a
+plain change of the records), then `tests/contract/run.sh record` and read the diff of `expected/writes-*.json`. Use
+`after` only where a case cannot have rows of its own. Phase B, with the restart of the server before it, takes about
+20 of the run's seconds.

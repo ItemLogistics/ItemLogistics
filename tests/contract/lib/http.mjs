@@ -32,13 +32,18 @@ export class Jar {
     }
 }
 
-// send(baseUrl, { method, path, lang, jar, headers, form, json }): one request. form (an object) is sent
-// form-encoded, json as JSON. Returns { status, headers, text }.
-export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, headers = {}, form, json }) {
+// send(baseUrl, { method, path, lang, jar, headers, form, json, files }): one request. form (an object) is sent
+// form-encoded, json as JSON; with files ({ field: { name, type, content } }) the form and the files go as
+// multipart/form-data, the way a browser uploads a file. Returns { status, headers, text }.
+export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, headers = {}, form, json, files }) {
     const h = { 'Accept-Language': lang, ...headers };
     if (jar?.cookies.size) h.Cookie = jar.header;
     let body;
-    if (form) {
+    if (files) {
+        body = new FormData();
+        for (const [name, value] of Object.entries(form ?? {})) body.append(name, value);
+        for (const [name, f] of Object.entries(files)) body.append(name, new Blob([f.content], { type: f.type }), f.name);
+    } else if (form) {
         body = new URLSearchParams(form);
         h['Content-Type'] = 'application/x-www-form-urlencoded';
     } else if (json !== undefined) {

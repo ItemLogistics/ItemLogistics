@@ -57,6 +57,6 @@ export default withoutCsrf([
     {
         name: 'forgot-password-off', module: 'email', method: 'POST', path: '/Auth/ForgotPassword', owner: OWNER, noCsrfAs: NO_CSRF,
         form: { 'Input.UsernameOrEmail': 'c-view' },
-        partial: 'with email delivery set up, a known user gets a reset mail (C7)',
+        partial: 'with email delivery set up, a known user with an address gets a new reset code and a mail; phase B covers it only with the network blocked (writes-page-config: the code is saved, the mail fails)',
     },
 ]);

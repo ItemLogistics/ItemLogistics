@@ -40,6 +40,21 @@ test('diffRows: no change gives an empty diff; a value that becomes null is a ch
         { T: { changed: [{ Id: 1, A: ['x', null] }] } });
 });
 
+test('diffRows and maskDiff: a changed setting keeps its key; the values of secret settings are masked, null stays', () => {
+    const keys = { AppSettings: ['Id'] };
+    const before = state({ AppSettings: [{ Id: 1, Key: 'ntfy.token', Value: 'abc' }, { Id: 2, Key: 'ntfy.topic', Value: 't' }] }, keys);
+    const after = state({
+        AppSettings: [{ Id: 1, Key: 'ntfy.token', Value: null }, { Id: 2, Key: 'ntfy.topic', Value: 'u' },
+            { Id: 3, Key: 'module.ai.apiKey', Value: 'key' }],
+    }, keys);
+    const diff = diffRows(before, after);
+    assert.deepEqual(diff.AppSettings.changed, [{ Id: 1, Key: 'ntfy.token', Value: ['abc', null] }, { Id: 2, Key: 'ntfy.topic', Value: ['t', 'u'] }]);
+    assert.deepEqual(maskDiff(diff).AppSettings, {
+        added: [{ Id: 3, Key: 'module.ai.apiKey', Value: '<secret>' }],
+        changed: [{ Id: 1, Key: 'ntfy.token', Value: ['<secret>', null] }, { Id: 2, Key: 'ntfy.topic', Value: ['t', 'u'] }],
+    });
+});
+
 test('maskDbValue: server timestamps masked, the seed\'s and plain midnight ones kept, today\'s date marked', () => {
     const today = new Set(['2026-12-17']);
     const m = v => maskDbValue('T', 'C', v, { today });
@@ -56,8 +71,10 @@ test('maskDbValue: server timestamps masked, the seed\'s and plain midnight ones
     assert.equal(m(null), null);
 });
 
-test('maskDbValue: password hashes always, API key prefixes unless seeded', () => {
+test('maskDbValue: password hashes and sign-in times always, API key prefixes unless seeded', () => {
     assert.equal(maskDbValue('Users', 'PasswordHash', 'AQAAAAIAAYagAAAAE'), '<hash>');
+    assert.equal(maskDbValue('Users', 'LastLoginAt', SEED_TIME), '<ts>');
+    assert.equal(maskDbValue('Users', 'LastLoginAt', null), null);
     assert.equal(maskDbValue('ApiKeys', 'Prefix', 'inv_Xy9_'), '<prefix>');
     assert.equal(maskDbValue('ApiKeys', 'Prefix', API_KEY.slice(0, 8)), API_KEY.slice(0, 8));
     assert.equal(maskDbValue('ApiKeys', 'Prefix', 'inv_wrot'), 'inv_wrot');
@@ -92,7 +109,7 @@ test('todays: the day in UTC, in the zone of the machine and in Europe/Berlin', 
     assert.ok(days.has('2027-01-01'));
 });
 
-test('readRows: rows in key order, the primary keys, the counters, and the sign-ins of a run left out', () => {
+test('readRows: rows in key order, the primary keys, the counters, and the sign-ins left out unless asked for', () => {
     const dir = mkdtempSync(join(tmpdir(), 'db-rows-'));
     try {
         const file = join(dir, 'inventory-dev.db');
@@ -114,6 +131,10 @@ test('readRows: rows in key order, the primary keys, the counters, and the sign-
         assert.deepEqual(sequence, { ActivityLogs: 2, Users: 2 });
         // The highest id counts the rows left out too (the first ActivityLogs row is a sign-in)
         assert.deepEqual(readRows(file).top, { ActivityLogs: 2, Users: 2 });
+        // Phase B keeps the sign-ins
+        const all = readRows(file, { signIns: true }).tables;
+        assert.deepEqual(all.Users, [{ Id: 1, Username: 'a', LastLoginAt: null }, { Id: 2, Username: 'b', LastLoginAt: 'x' }]);
+        assert.deepEqual(all.ActivityLogs, [{ Id: 1, Action: 'Login' }, { Id: 2, Action: 'Consume' }]);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }

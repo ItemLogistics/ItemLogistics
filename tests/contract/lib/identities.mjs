@@ -41,21 +41,28 @@ export async function identities({ baseUrl, dataDir }) {
     const traySecret = readFileSync(join(dataDir, 'local-api.key'), 'utf8').trim();
     const extra = { apikey: { 'X-Api-Key': API_KEY }, tray: { 'X-Local-Secret': traySecret } };
 
-    async function request(identity, { method = 'GET', path, lang = 'en', form, json, headers = {}, owner = '/', csrf = true }) {
+    async function request(identity, options) {
         if (!IDENTITIES.includes(identity)) throw new Error(`unknown identity ${identity}`);
-        const jar = jars[identity] ?? new Jar();
-        const h = { ...extra[identity], ...headers };
-        let body = form;
-        if (!SAFE.has(method) && csrf) {
-            const page = await send(baseUrl, { path: owner, lang, jar, headers: extra[identity] });
-            const token = afToken(page.text);
-            if (token) {
-                h.RequestVerificationToken = token;
-                if (form) body = { ...form, __RequestVerificationToken: token };
-            }
-        }
-        return send(baseUrl, { method, path, lang, jar, headers: h, form: body, json });
+        return sendWithToken(baseUrl, jars[identity] ?? new Jar(), extra[identity] ?? {}, options);
     }
 
     return { request };
+}
+
+// sendWithToken(baseUrl, jar, extra, request): one request with the cookies of jar and the headers extra, with a fresh
+// antiforgery token from the page owner for an unsafe method (see identities above). Phase B also sends with jars of
+// its own: a user of its own signed in for one case, or a new jar whose sign-in it checks afterwards.
+export async function sendWithToken(baseUrl, jar, extra,
+    { method = 'GET', path, lang = 'en', form, json, files, headers = {}, owner = '/', csrf = true }) {
+    const h = { ...extra, ...headers };
+    let body = form;
+    if (!SAFE.has(method) && csrf) {
+        const page = await send(baseUrl, { path: owner, lang, jar, headers: extra });
+        const token = afToken(page.text);
+        if (token) {
+            h.RequestVerificationToken = token;
+            if (form || files) body = { ...form, __RequestVerificationToken: token };
+        }
+    }
+    return send(baseUrl, { method, path, lang, jar, headers: h, form: body, json, files });
 }

@@ -1,0 +1,98 @@
+// What the page writes of phase B need beyond the /api writes (lib/writes.mjs): the checks of the sign-ins a write ends
+// or keeps, recorded as booleans (checks), and the backup file of the restore.
+//
+// A sign-in counts when its jar opens /Inventory (200; a sign-in that no longer counts is sent to /Auth/Login). The
+// checks sign users in again with the old and the new password; a sign-in writes Users.LastLoginAt and a Login row of
+// ActivityLogs, so the checks run only after the rows were read again, and their sign-ins are in no record.
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { Jar, send } from './http.mjs';
+import { signIn } from './identities.mjs';
+import { dbFile } from './db-rows.mjs';
+import { PASSWORD } from './fixtures.mjs';
+
+export const signedIn = async (baseUrl, jar) => (await send(baseUrl, { path: '/Inventory', jar })).status === 200;
+const signsIn = (baseUrl, username, password) => signIn(baseUrl, username, password).then(() => true, () => false);
+
+// A copy of a jar, so that a check can send the cookie the browser had before the answer replaced or removed it.
+export function copyJar(jar) {
+    const copy = new Jar();
+    for (const [name, value] of jar.cookies) copy.cookies.set(name, value);
+    return copy;
+}
+
+// The checks of the page writes, merged into CHECKS of lib/writes.mjs. Each gets
+// { res, before, after, baseUrl, jar, jarBefore, watch, c }: jar is the case's own jar (a user of its own or a new
+// one), jarBefore a copy of it from before the request, watch the second jar of c.user signed in before the request
+// (watch: true), c the case with c.user and c.password (the new password it sets).
+export const PAGE_CHECKS = {
+    // A changed name keeps the sign-ins of the account
+    'session-kept': async ({ baseUrl, watch }) => ({ watchedSessionKept: await signedIn(baseUrl, watch) }),
+    // A new role ends them; the account signs in again
+    'role-changed': async ({ baseUrl, watch, c }) => ({
+        watchedSessionEnded: !(await signedIn(baseUrl, watch)),
+        signsInAgain: await signsIn(baseUrl, c.user, PASSWORD),
+    }),
+    // A password set by an admin or through a reset link ends them; only the new password signs in
+    'password-set': async ({ baseUrl, watch, c }) => ({
+        watchedSessionEnded: !(await signedIn(baseUrl, watch)),
+        newPasswordSignsIn: await signsIn(baseUrl, c.user, c.password),
+        oldPasswordRefused: !(await signsIn(baseUrl, c.user, PASSWORD)),
+    }),
+    // The own new password keeps the device that set it and ends the others
+    'own-password': async ({ baseUrl, jar, watch, c }) => ({
+        ownSessionKept: await signedIn(baseUrl, jar),
+        otherSessionEnded: !(await signedIn(baseUrl, watch)),
+        newPasswordSignsIn: await signsIn(baseUrl, c.user, c.password),
+        oldPasswordRefused: !(await signsIn(baseUrl, c.user, PASSWORD)),
+    }),
+    // Suspended or deleted: the sign-ins end and the account cannot sign in
+    'locked-out': async ({ baseUrl, watch, c }) => ({
+        watchedSessionEnded: !(await signedIn(baseUrl, watch)),
+        signInRefused: !(await signsIn(baseUrl, c.user, PASSWORD)),
+    }),
+    'reactivated': async ({ baseUrl, c }) => ({ signsIn: await signsIn(baseUrl, c.user, PASSWORD) }),
+    'user-added': async ({ baseUrl, c }) => ({ signsIn: await signsIn(baseUrl, c.user, c.password) }),
+    // The sign-in page: the new jar is signed in afterwards
+    'signed-in': async ({ baseUrl, jar }) => ({ signedIn: await signedIn(baseUrl, jar) }),
+    // The sign-out: the jar is signed out; the cookie it held before, sent again, still counts or not
+    'signed-out': async ({ baseUrl, jar, jarBefore }) => ({
+        signedOut: !(await signedIn(baseUrl, jar)),
+        oldCookieStillSignsIn: await signedIn(baseUrl, jarBefore),
+    }),
+    // The restore: the restoring device stays signed in (its account is in the backup), every other sign-in ends, as
+    // every account gets a new stamp (left out of the record, see ignore)
+    'restored': async ({ baseUrl, jar, watch, before, after }) => {
+        const stamp = rows => new Map(rows.tables.Users.map(u => [u.Id, u.SecurityStamp]));
+        const was = stamp(before), now = stamp(after);
+        return {
+            ownSessionKept: await signedIn(baseUrl, jar),
+            otherSessionEnded: !(await signedIn(baseUrl, watch)),
+            everyStampChanged: now.size === was.size && [...now].every(([id, s]) => s && s !== was.get(id)),
+        };
+    },
+};
+
+// backupOf(dataDir, change): a backup of the live database as the restore form uploads it ({ backupFile }), made in
+// a throwaway file with VACUUM INTO (the database opened read-only, the server keeps running), then changed by
+// change(db) so that the restore has something to bring back. The file is removed again.
+export function backupOf(dataDir, change) {
+    const file = join(dataDir, 'contract-restore.db');
+    rmSync(file, { force: true });
+    const live = new DatabaseSync(dbFile(dataDir), { readOnly: true, timeout: 5000 });
+    try {
+        live.prepare('VACUUM INTO ?').run(file);
+    } finally {
+        live.close();
+    }
+    const copy = new DatabaseSync(file);
+    try {
+        change(copy);
+    } finally {
+        copy.close();
+    }
+    const content = readFileSync(file);
+    rmSync(file, { force: true });
+    return { backupFile: { name: 'inventory_backup.db', type: 'application/octet-stream', content } };
+}
