@@ -1,4 +1,4 @@
-// race.mjs: .NET and Node book the same item at the same time, on one database file (#65, step 2). See README.md.
+// race.mjs: .NET and Node book the same item at the same time, on one database file (#65, step 2). See server/README.md, "One database file".
 //   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
 //   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10)
 // In each round the app consumes 1 piece BOOKINGS times through /api/v1 (CheckoutService.ConsumeAsync, inside
