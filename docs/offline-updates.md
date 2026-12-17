@@ -1,0 +1,440 @@
+# Offline updates and local HTTPS for an air-gapped Linux server
+
+The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
+relative to the repository. Phase P0 (one version and a Linux release, section 8.3) is built; everything else is
+still a plan. Where this text names code, it names the file and the function or setting, not line numbers.
+
+## 1. Scope and scenario
+
+Owner decisions (2026-12-17, #65):
+- The product is a **Linux server only**: Debian/Ubuntu with systemd, built like the test instance
+  (`.forgejo/scripts/package-linux.sh`, `.forgejo/deploy/`). Windows (installer, service, tray) is removed.
+- The site this is for: **one server in an air-gapped LAN**; clients are browsers only (the PWA is a browser), no
+  client packages. Browsers take a new version from the server by themselves: the service worker's address carries
+  the app version and the build (`ServiceWorkerUrl` in `src/InventoryStore.App/Api/AppManifestEndpoints.cs`).
+- The server has **internet only for its first setup**. Every later update arrives on a USB stick, fully offline.
+- The app moves to TypeScript/Node step by step (#65). Node is on by default since PR #102 and ships in `app/node/`.
+- Starts after the Windows removal, the new README and the repository rename (all done); the release files are named
+  after the new repository name (P0). CLI at the server (P3) first; **web upload by an Admin planned for sure** after
+  #65 step 5 (P5/P6, no new C#). **HTTPS** with a built-in local CA (section 7), company CA import possible.
+
+| Who | Does |
+|---|---|
+| Maintainer | tags a release; CI builds the tar.gz; signs its manifest offline; sends both files to the site |
+| The site's admin | copies them to a USB stick; runs `sudo itemlogistics-update apply /media/usb/<file>`; later uploads them in the browser (P6); installs the site CA once per client device |
+| Updater (root oneshot) | verifies, backs up, unpacks, switches, restarts, checks health, rolls back, writes the result |
+| Cert tool (root oneshot + timer) | creates the local CA once, issues and renews the server certificate, warns before expiry |
+| App (service user) | never changes its own code or holds the CA key; at most drops a file or request into the inbox (P5) |
+
+Today only the test instance updates, online (`.forgejo/deploy/deployer.sh`): it downloads `app-<sha>.tar.gz` for
+the newest green master commit (`fetch`), unpacks it to `releases/<sha>` and swaps the `current` symlink atomically
+(`switch_to`), waits for `/health?node=1` (`healthy`) and switches back on failure. It has no database rollback (the
+database stays as the new version left it), no signature, no version order and no power-loss handling.
+`linux/update.sh` and `deploy/autoupdate.sh` fetch from the original project on GitHub and are not used here.
+
+## 2. First installation (precondition; the full guide goes into the README / user guide)
+
+Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64 with SSE4.2 (the CPU check in
+`linux/install.sh`). The online window is used for exactly three things:
+1. **OS:** `apt update && apt full-upgrade`, reboot. The installer checks native libraries while `apt` can still
+   fetch them: `ldd` on `InventoryStore.App`, the `.so` files beside it and `node/node` (glibc/libstdc++ floor), plus
+   `ldconfig -p` for `libicuuc.so.*` and `libssl.so.3` (.NET loads ICU and OpenSSL with `dlopen`, `ldd` does not
+   list them). Node has both built in. Afterwards the OS patch level is frozen (the site's matter). Point chrony
+   at a LAN time source if there is one: the updater needs no clock, the CA does (section 7).
+2. **The package:** copy `itemlogistics-<version>-linux-x64.tar.gz` + `.sig.json`, unpack,
+   `sudo ./app/system/install.sh`. It creates the user `itemlogistics`, `/opt/itemlogistics/releases/<version>/`
+   (root 0755), the symlinks `current` and `updater`, the units of 4.1, the wrappers `itemlogistics-update` and
+   `itemlogistics-cert` in `/usr/local/sbin`, data in `/var/lib/itemlogistics` (`INVENTORYSTORE_DATA`,
+   `src/InventoryStore.Application/Services/DataFolder.cs`), and offers the air-gap drop-in (phase R). Create the
+   first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
+   trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
+3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. `install.sh` offers `itemlogistics-cert init`
+   (section 7): asks names and IPs, creates CA and server certificate, turns HTTPS on. A company certificate is the
+   alternative (`cert import`, or today's `.pfx` upload). Then the air-gap checklist (section 6) and the CA on each
+   client (7.3). Moving existing data: Settings > Database > Download Backup, then Restore from Backup on the new
+   server (`OnPostRestoreBackupAsync` in `src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`); everybody signs
+   in again.
+
+## 3. The update bundle
+
+### 3.1 Shape
+- `itemlogistics-<version>-linux-x64.tar.gz`: the product package of `package-linux.sh` (folder `app/`: .NET single
+  file, `node/` with pinned Node + `server.mjs` + `texts/`, `COMMIT`, `VERSION`), later plus `app/system/` (units,
+  `install.sh`, wrappers; P1) and `app/node/update.mjs` (updater and cert tool, 8.1). It has no `app/deploy/`: those
+  files belong to the test instance only (P0, below). Packed reproducibly: `--format=pax --sort=name
+  --mtime=@<commit time>`, owner 0, pax header names without the process id, `gzip -n`.
+- `<same name>.manifest.json`: the unsigned manifest, as CI publishes it (P0). One line, no final newline.
+- `<same name>.sig.json` = `{ "manifest": "<exact manifest JSON as a string>", "keyId": "il-2026-1", "sig":
+  "<base64>" }`. The Ed25519 signature covers the UTF-8 bytes of `manifest` only. Under 4 KB (P2).
+
+```json
+{ "format": 1, "product": "itemlogistics", "platform": "linux-x64",
+  "version": "27.0115.0930-plus", "commit": "<40 hex>", "minFromVersion": "26.1217.2208-plus",
+  "file": { "name": "itemlogistics-27.0115.0930-plus-linux-x64.tar.gz", "size": 104857600,
+            "sha256": "<hex>", "unpackedSize": 262144000 },
+  "notes": { "en": "...", "de": "..." } }
+```
+No dates (an air-gapped clock may drift; no expiry, no revocation). `notes` are shown escaped. CI's manifest is a
+template with empty notes: the signing step builds the final text with the same code, fills in the notes and signs
+those bytes. `app/VERSION` holds the version followed by a newline; every check trims it. `unpackedSize` is the sum of the regular files' sizes in `app/`.
+`minFromVersion` comes from `.forgejo/min-from-version` (section 5).
+
+### 3.2 Checks, in this order (same code in CLI, web handler and root updater)
+1. Shape: strict hand-written validator, unknown fields refused (no zod in root-run code, 8.1).
+2. `keyId` is one of the public keys compiled into the **installed** updater, never a key from the file.
+   `crypto.verify(null, manifestBytes, publicKey, sig)` from `node:crypto`; no dependency.
+3. `product`, `platform`. No rc channel (3.3 cannot express one; test builds go to the test instance and VMs).
+4. Versions against `/opt/itemlogistics/current/VERSION`: newer only; installed >= `minFromVersion`.
+5. Size and sha256 computed on the root-only staging copy that will be unpacked (4.4), never on the stick.
+6. After unpacking: `app/VERSION` == `manifest.version`, `app/COMMIT` == `manifest.commit`, `InventoryStore.App`
+   and `node/node` executable, `node/server.mjs` present (as `fetch` in `deployer.sh` checks today).
+
+### 3.3 Versions and downgrade rule
+- One version source, `.forgejo/scripts/release-version.sh`: the UTC committer time of the commit,
+  `YY.MMDD.HHMM-plus`. `package-linux.sh` stamps it into the app (`-p:InformationalVersion`, which Settings > App
+  Info shows as `v<version>` and the service worker address carries), writes it to `app/VERSION` and names the
+  product package after it. `tools/tag-release.sh` tags `v<version>`; `release.yml` fails if the tag differs. A
+  build outside the package (`dotnet run`) shows `dev`. The suffix may change with the rename (D8); it is one
+  constant in that script and the tag pattern in `release.yml`, kept in step by `tests/scripts/release-version.test.mjs`.
+- Order: the fixed-width numeric part (string order works until 2099). Same version: refused, `apply --reinstall`
+  repairs. Older: refused; a deliberate downgrade only at the CLI (`rollback` to a release on disk, or
+  `apply --allow-downgrade`), never through the web. Two commits in the same minute share a version;
+  `tag-release.sh` refuses the second tag.
+
+### 3.4 Releasing and signing
+- `sh tools/tag-release.sh [--dry-run] [<commit>]` (default: newest `origin/master`) makes the signed tag
+  `v<version>` locally after checking that the commit is on master, the tag is new and newer than the newest release
+  tag. It never pushes; `git push origin v<version>` starts the release, with the owner's OK. Push the tag only after
+  the test instance runs that commit: the release run posts statuses on it, and a failed run would make the test
+  instance's deployer skip the commit.
+- `.forgejo/workflows/release.yml` (tags `vYY.MMDD.HHMM-plus` only, never a branch): checks tag, commit and version,
+  runs the C# limit, `dotnet test`, the script tests, the server tests, `package-linux.sh` (with its smoke starts)
+  and the route check, then attaches the tar.gz, `.sha256` and the **unsigned** manifest to a **draft** release
+  (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
+- `tools/sign-update.mjs` (P2) on the maintainer's machine, key offline and passphrase-encrypted, with an offline
+  backup: `git verify-tag`; `manifest.commit` == tag commit; `version` per 3.3; downloads the asset and checks sha256
+  and size; a ledger refuses a version not newer than the last one signed; fills in the notes. Writes `.sig.json`,
+  which is attached to the draft before it is published.
+- Two trusted keys per build (current + next) for rotation. A test key for tests only; CI fails when a release
+  build contains any other key id than the real ones.
+
+## 4. Applying an update: two entry points, one root updater
+
+### 4.1 Layout and privilege separation
+| Path | Owner, mode | Purpose |
+|---|---|---|
+| `/opt/itemlogistics/releases/<version>/` | root 0755 | one complete release each (node/ included) |
+| `/opt/itemlogistics/current` | root symlink | what the app unit runs |
+| `/opt/itemlogistics/updater` | root symlink | release whose `node/update.mjs` runs updater and cert tool: the last known good one |
+| `/var/lib/itemlogistics/` | itemlogistics 0750 | data (DB, sign-in keys, `https.pfx`, public `ca.crt`) |
+| `/var/lib/itemlogistics-update/` | root 0755 | parent of the next rows; root-owned so the service user cannot swap a folder below it |
+| `.../itemlogistics-update/inbox/` | itemlogistics 0700 | web uploads and certificate requests only (P5) |
+| `.../itemlogistics-update/{staging,backups,state,ca}/` | root 0700 | verified copies, backup sets, `state.json`, CA key (7.2) |
+| `.../itemlogistics-update/status.json` | root 0644 | last update and certificate result, readable by app and CLI |
+
+- `itemlogistics.service` (app): `User=itemlogistics`, `ExecStart=/opt/itemlogistics/current/InventoryStore.App`,
+  `NoNewPrivileges=true`, `ProtectSystem=strict` (as `linux/inventorystore.service`),
+  `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable besides `ReadWritePaths=<inbox>` only),
+  `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` (HTTPS binds 80 and 443, the Kestrel setup
+  in `src/InventoryStore.App/Program.cs`; the test instance's empty set fits only its proxy mode),
+  `TimeoutStartSec=15min` (READY comes after `DatabaseInitializer`), `Requires=` +
+  `After=itemlogistics-update-resume.service`.
+- `itemlogistics-update.service`: root oneshot, fixed `ExecStart=/opt/itemlogistics/updater/node/node
+  /opt/itemlogistics/updater/node/update.mjs run`, no arguments from anyone, empty environment, `IPAddressDeny=any`
+  + `IPAddressAllow=localhost`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `ReadWritePaths=` the
+  paths above and `/etc/systemd/system`; tools by absolute path. `TimeoutStartSec=45min` (oneshot default: none).
+  `ExecStopPost=` `update.mjs resume`, so a crashed or timed-out run is finished at once. One instance at a time:
+  that is the global lock.
+- `itemlogistics-update.path`: `PathExistsGlob=/var/lib/itemlogistics-update/inbox/*.ready` -> the oneshot.
+- `itemlogistics-update-resume.service`: root oneshot `update.mjs resume`, `RemainAfterExit=yes`,
+  `Before=itemlogistics.service`, `WantedBy=multi-user.target`; exits 0 at once when `state.json` has nothing open
+  or the update unit is activating (else the app's `Requires=` would re-run it at step 6 and roll back the live run).
+- Wrappers `itemlogistics-update` and `itemlogistics-cert`: three lines of sh, `exec env -i <updater>/node/node
+  <updater>/node/update.mjs [cert] "$@"`; root only.
+- The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot
+  pass arguments to root: it can only offer a file or request, which root verifies itself.
+
+### 4.2 Entry (a): CLI at the server
+`sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
+`rollback --restore-data <set>`. The guide mounts the stick `-o ro,nosuid,nodev,noexec`. `apply` (and `rollback`):
+1. Opens `<file>` and `<file>.sig.json` with `O_NOFOLLOW`, `fstat`: regular file, size cap; checks 3.2 1-4.
+2. `mkdir staging/pending` (atomic; exists -> "another update is waiting"), copies the tar.gz in while hashing
+   (3.2 5), writes `request.json`; `systemctl start --no-block` the update unit, prints progress from `status.json`
+   (after an SSH drop the unit goes on; `status` shows the result).
+
+### 4.3 Entry (b): web upload by an Admin (P5/P6, decided: after #65 step 5)
+Settings > App Info > "Install update from file": tar.gz + `.sig.json` -> summary (versions, escaped notes, "away
+for about a minute, a backup is taken first") -> Install.
+- Node handler, two POSTs: `.sig.json` first (4 KB, checks 3.2 1-4; a refused file never sends the 100 MB); then
+  the tar.gz as a raw streamed body, hashed while written to `inbox/<id>.tar.gz`, aborted at the manifest's `size`;
+  one upload at a time; free-space check first. Ids are random hex, validated on every request; client file names
+  ignored. Install = a third POST that writes `<id>.ready` last. Unconfirmed uploads are deleted after 1 hour.
+- Admin role, CSRF token checked before any body is read, HTTPS or loopback only (port 5050 stays plain HTTP). No
+  re-entered password: signature and newer-only rule limit an admin session to genuine newer releases, and
+  "Restore from Backup" already replaces all data without one.
+- Root trusts nothing the web process says. The oneshot ingests the inbox (root-owned parent, so only names inside
+  can be raced; Node has no `openat`): id matches `^[0-9a-f]{32}$`, `open(O_NOFOLLOW|O_NONBLOCK)`, `fstat` regular,
+  owner = service uid, link count 1, size <= cap; copies into `staging/pending/` while hashing; deletes the inbox
+  files whether they pass or not (no retrigger loop); then the CLI steps. Kinds: `update`, `cert` (PH2).
+- The result notice: Node shows `status.json` once to admins after the restart.
+
+### 4.4 The updater run (`update.mjs run`), steps recorded in `state.json`
+`state.json` is written atomically (temp, fsync, rename, fsync dir) and holds step and from/to versions only; every
+path is derived from validated versions.
+1. **Verify** the staging copy again with the installed updater's keys (3.2 1-5). Free space on `/opt` and
+   `/var/lib`: `unpackedSize` + DB size + 10 %, before anything stops.
+2. **Unpack** with the own tar reader into `releases/.incoming-<version>/` (root-only) while the old version runs:
+   only regular files and directories under `app/`; no `..`, absolute paths, NUL, duplicates, links or devices; pax
+   `x` only for `path`/`size`/`mtime`, `g` and GNU `L`/`K` refused; total <= `unpackedSize`; `O_EXCL|O_NOFOLLOW`,
+   modes 0755/0644, owner root. Check 3.2 6 and the library check of section 2, then rename to `releases/<version>`.
+   (`package-linux.sh` already refuses links and special files in `app/`.)
+3. **Stop** `itemlogistics.service`.
+4. **Back up** into `backups/before-<to>-<UTC ts>/`: copy `inventory.db`, `-wal`, `-shm` while stopped (as
+   `.forgejo/deploy/backup-db.sh`), checkpoint the copy, `PRAGMA integrity_check` (`node:sqlite`); tar the
+   rest of the data folder (sign-in keys, `https.pfx`, `local-api.key`; not `backups/`, `logs/`, cloudflared);
+   copy `ca/` and the unit files; fsync, then the `complete` marker. SQLite never opens the live DB as root. Root
+   touches the data folder only while the app is stopped, never follows a link (`lstat`, `O_NOFOLLOW`; a planted
+   `inventory.db -> /etc/shadow` is skipped and reported), creates files `O_EXCL|O_NOFOLLOW` + `fchown`.
+5. **Switch**: refresh units from `releases/<to>/system/` if they differ (site drop-ins untouched), `daemon-reload`;
+   `ln -sfn` + `mv -T` for `current` (as `switch_to` in `deployer.sh`), fsync.
+6. **Start** and **check health**: `systemctl start` returns after READY; `/health?node=1` on the effective port
+   (`systemctl show -p Environment`: `Proxy__Port` / `INVENTORYSTORE_PROXY_PORT`, else 5050); `/proc/<MainPID>/exe`
+   must lie in `releases/<to>/`. Fail fast when the unit is `failed`.
+7. **Success**: record `healthy` first. Move `updater` to `<to>` only if `releases/<to>/node/update.mjs selftest`
+   passes (test vectors: verify, tar reader, certificate encoder). Prune (keep 3 releases, 5 backup sets; never one
+   named by `current`, `updater` or `state.json`), write `status.json` (with the 7.2 warnings), clear staging.
+8. **Rollback** on any failure after step 3: stop; `current` back to `<from>`; restore units; if the new version was
+   started, restore this run's set (only with `complete`): delete `-wal`, `-shm`, `-journal`, copy DB files and
+   rest-of-data back by the rules of step 4, `integrity_check`; start; health. Result: "update failed, <from>
+   restored; changes between <start> and <end> are lost". Rollback unhealthy too: "app down" + manual steps. A
+   failed `<to>` is refused until `--reinstall`.
+
+Power loss: the resume unit runs before the app. Open step before 3: delete `.incoming-*` and staging. Step 3-5:
+`current` back to `<from>`, restore units. Step 6 or a rollback in progress: rollback as step 8 (idempotent; DB
+restore via temp name + rename). `healthy` recorded: finish step 7, never roll back. Never retries by itself. If the
+resume fails, the app does not start (`Requires=`), so nobody writes into a half-restored database.
+
+## 5. Data safety
+
+- Migrations run forward only: `DatabaseInitializer`
+  (`src/InventoryStore.Infrastructure/Data/DatabaseInitializer.cs`) adds columns and tables, rebuilds `Users`, runs
+  backfills; no schema version, no down step; from #65 step 4 `server.mjs migrate` runs before .NET. So the
+  automatic rollback restores the pre-update set.
+- A manual `rollback` keeps the current data by default; `--restore-data <set>` first takes a fresh backup.
+- Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
+  Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
+- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It starts at `26.1217.2208-plus`, the
+  first master commit without Windows; raise it to the first release with the P1 layout when P1 ships, because an
+  older install has no updater to take a bundle.
+- Release checklist (release PR template):
+  - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
+  - Does N remove a bridge (#65 "one release later the C# code is deleted"; step 5's 30-day cookie bridge)? Then
+    `minFromVersion` = the release that brought it, or the notes say what a skipping site loses.
+  - Does N change units (#65 step 13) or the data folder beyond the DB (step 5 deletes the Data Protection keys)?
+    Then the update test covers the unit refresh and the rollback restores both.
+  - Does N raise the OS floor (glibc)? The updater refuses before stopping anything (step 2).
+  - Update test from the oldest supported version straight to N, with no network. Once a year: re-check 7.3.
+
+## 6. Phase R: fixes for running without internet (Linux)
+
+What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
+- **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
+  `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). Every internet call then fails
+  at once: it fixes the product lookup's waits (up to 3 x 10 s, the HTTP clients in `Program.cs`), stops the PostHog
+  ping (`Program.cs`, the "someone is using the app" event) even in the online window, silences the tunnel
+  autostart and bounds certificate status lookups. Zero C#. It also drops incoming packets, so `install.sh` checks
+  the ranges against the server's own addresses.
+- Online Product Lookup off (the `lookup` module in `src/InventoryStore.App/Modules/ModuleRegistry.cs`). The PostHog
+  question: "No thanks"; goes with #65 step 8.
+- **Certificate status lookups (OCSP/AIA):** manual mode serves the `.pfx` via Kestrel's `listen.UseHttps(path,
+  password)` (`Program.cs`); `offline: false` in `src/InventoryStore.Infrastructure/Https/AcmeCertificateSelector.cs`
+  is Let's Encrypt only. Local-CA certificates carry no AIA/CRL/OCSP addresses; an imported company chain may.
+  Verify in the smoke; if it hangs, put the chain in the `.pfx`.
+- Map links and tunnels off (`src/InventoryStore.App/Pages/Settings/InternetConnections.cs`); dead links in
+  `docs/user-guide.html` (map and tunnel sections).
+- Air-gap smoke (VM without NIC): fresh install and update, `/health?node=1`, first HTTPS handshake, every page via
+  `tests/e2e/t-privacy.mjs` from a second VM, log after one hour without repeating connection errors.
+
+## 7. Phase H (P-HTTPS): HTTPS with a built-in local CA
+
+### 7.1 What exists, what is reused
+- **Reused unchanged (zero C#):** manual mode. Kestrel loads `<data>/https.pfx` with AppSettings
+  `https.cert.password` at start and binds 80 + `https.port` (`Program.cs`); the Settings form sets
+  `https.enabled/mode/port` with an optional upload, "Remove certificate" clears file and password
+  (`src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`). For Kestrel a local-CA certificate is just a manual `.pfx`.
+- **Not reused, C# that must not grow:** `AcmeCertificateSelector` (hot swap, one-day self-signed fallback),
+  `AcmeFiles` (loads every `*.pfx` in `certs/`, so the CA never writes there), `AcmeSchedule`, `LetsEncryptService`
+  (377 lines). A mode `localca` or a hot-swap selector would be new C#. `CreateSelfSigned` in
+  `AcmeCertificateSelector.cs` (P-256, SAN, EKU serverAuth) is the shape to port, not code to call.
+- So until #65 step 12 a renewed certificate needs an app restart; from step 12 Node serves TLS and swaps it with
+  `setSecureContext`. `node:crypto` makes keys and signatures and parses certificates (`X509Certificate`:
+  `checkIssued`, `verify`, `validTo`), but cannot create a certificate or PKCS#12 (confirm on the pinned Node).
+  `server/src/tls/` gets a small dependency-free DER writer for two fixed templates and a PKCS#12 writer (PBES2:
+  PBKDF2-HMAC-SHA256 + AES-256-CBC, SHA-256 MAC; loads in .NET on Linux and OpenSSL 3 without the legacy provider).
+  It runs as root, so 8.1 applies (no node-forge, no pkijs); `openssl` is only a CI test oracle.
+
+### 7.2 Design
+- **Where:** `itemlogistics-cert` (root, same bundle and `updater` symlink). CA key and state in
+  `/var/lib/itemlogistics-update/ca/` (root 0700): beside the data folder, not in it, because the service user owns
+  the data folder and could swap a `ca/` folder for a symlink and redirect root's reads and writes (the same reason
+  the inbox has a root-owned parent; D6). The data folder gets only `https.pfx` (service user, 0600) and `ca.crt`.
+- **CA, once** (`cert init`): ECDSA P-256, self-signed, 10 years, basicConstraints CA:TRUE pathlen 0 and keyUsage
+  keyCertSign + cRLSign (critical), SKI, subject "ItemLogistics local CA <site> <date>". **Name constraints**: DNS =
+  the site's domain suffixes + the server's short names, IP = 10/8, 172.16/12, 192.168/16, fc00::/7; a stolen key
+  then cannot pose as an internet site on the clients. Critical or not after the device test (D11).
+- **Server certificate** (`cert issue`): P-256, 397 days by default (settable 30-825), notBefore = now minus 1 day,
+  SAN = configured DNS names and IPs (default: hostname, FQDN, every non-loopback address; DNS labels
+  `[a-z0-9-]`, no wildcards, all inside the constraints), CN = first name, EKU serverAuth, keyUsage digitalSignature
+  (critical), CA:FALSE, SKI/AKI, random 16-byte serial, **no AIA/CRL/OCSP**. The `.pfx` holds leaf + CA, no password.
+- **Switching it in** (after the app's first start, so the DB exists): stop the app; write `https.pfx` (temp
+  `O_EXCL|O_NOFOLLOW` in the data folder, `fchown`, fsync, rename; old one kept as `.prev`); `runuser -u itemlogistics
+  -- node server.mjs https use-local` (sets `https.enabled=true`, `https.mode=manual`, `https.cert.password=NULL`;
+  Node writes the shared DB since #65 step 2); start; a localhost TLS probe must see the new fingerprint, else undo.
+- **Renewal offline:** `itemlogistics-cert-renew.timer` (daily, `Persistent=true`, night window, random delay) ->
+  root oneshot `cert renew-if-due`: under 60 days left or a SAN request waiting -> issue + switch. It renews only a
+  `https.pfx` the local CA issued (`checkIssued`); imported or Let's Encrypt certificates are only watched. It skips
+  while an update is open and is ordered against the update unit. Until step 12: one night-time restart a year.
+- **Warnings** (`cert status`, every `itemlogistics-update status/apply`, `status.json`, later the UI): served
+  certificate under 30 days or renewal failed; CA under 2 years ("plan the CA change") and under 90 days; server
+  clock before the CA's notBefore or behind the last seen time.
+- **CA change** (`cert rollover`): makes CA 2, both `ca.crt` offered; the server certificate moves to CA 2 only
+  with `cert rollover --activate`, after the admins put CA 2 on all devices.
+- **Import** stays: today's `.pfx` upload (unchanged C#) and `cert import <pfx | cert.pem key.pem [chain.pem]>`
+  (key/cert match, SAN, EKU, validity; PEM converted with the own PKCS#12 writer; `--ca` offers the company root).
+- **Backup and moving:** `ca/` is in every update backup set. `cert export --with-key <dir>` writes a
+  passphrase-protected `.p12` for an offline copy or a server move. No revocation offline: a stolen key means a CA change.
+
+### 7.3 Client devices and platform limits (from knowledge, mid 2026; the PH1 device test confirms each line)
+- **Why:** camera, service worker and PWA install need a secure context
+  (`src/InventoryStore.App/Pages/Shared/_InstallApp.cshtml`); Chrome refuses a service worker on a certificate error
+  even after a click-through, so the CA must be trusted.
+- **Apple (iOS/iPadOS 13+, macOS 10.15+):** SAN required (CN ignored), EKU serverAuth, P-256 or RSA >= 2048, SHA-2,
+  **at most 825 days**, also under user-installed roots. The 398-day rule (since Sept 2020) covers Apple's built-in
+  public roots only (fairly sure). Install: Safari downloads `ca.crt` -> Settings > Profile Downloaded > Install ->
+  General > About > Certificate Trust Settings > full trust (easy to miss). Other iOS browsers may not hand it over.
+- **Shorter public lifetimes:** CA/Browser Forum ballot SC-081: 200 days from March 2026, 100 in 2027, 47 in 2029,
+  for publicly trusted CAs; not announced for private roots (uncertain; watch). 397 days stays under 398 and 825.
+- **Android:** apps ignore user CAs since Android 7 unless they opt in; Chrome opts in and an installed PWA (WebAPK)
+  uses Chrome (fairly sure). Install via Settings > Security > Encryption & credentials > Install a certificate >
+  CA certificate (since Android 11 not from the download prompt); may require a screen lock; shows "network may be
+  monitored". Firefox for Android needs its third-party-CA option (uncertain where). Chrome: no cap for user roots.
+- **Desktop:** Windows "Trusted Root Certification Authorities" (by hand or GPO), used by Chrome/Edge, by Firefox
+  through enterprise roots (default on Windows in recent versions, uncertain since when). macOS Keychain "Always
+  Trust". Linux: Chrome uses the NSS database, Firefox its own store.
+- **Name constraints:** honoured by current Chrome, Firefox, Windows and Apple (fairly sure); older Android uncertain.
+- **Downloads:** `ca.crt` (DER), `ca.pem` and the SHA-256 fingerprint to compare on the device, since the first fetch
+  is plain HTTP. Before PH2 from a USB stick (`cert export-ca`); after PH2 `http://<server>:5050/ca.crt` or a QR code.
+
+## 8. Phases, tests and fit with #65
+
+### 8.1 Root code language: TypeScript run by the pinned Node as root
+Ed25519 in `node:crypto` (sh would need OpenSSL 3 `pkeyutl -rawin`), JSON without `jq`, a tar reader that enforces
+its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI share the verifier. Follows #65 (new
+server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: separate esbuild entry
+`server/src/update/main.ts` -> `node/update.mjs` with **no third-party code**; `env -i` (no `NODE_OPTIONS`); always
+run from the `updater` symlink. Only wrappers and units are sh/systemd.
+
+### 8.2 Test environment
+- **Podman with systemd as PID 1** (Debian 13, 12, Ubuntu 24.04; `--systemd=always --network=none`), driven by
+  `tests/linux-update/*.sh`: install, apply, rollback, inbox, certificates, privileges. In CI only if the runner allows.
+- **QEMU/libvirt VM, Debian 13 cloud image:** power loss (`virsh destroy` mid-step via a step delay only test-key
+  builds accept), air-gap smoke without NIC, a client VM, and the **device test** of 7.3 (one iPhone, one Android
+  phone, Windows with Edge and Firefox). Never on the test instance; it keeps `deployer.sh`.
+
+### 8.3 Phases (each one or two small PRs with CI tests)
+- **P0 (S) One version and a Linux release. Built.** `release-version.sh` is the one version rule (3.3);
+  `package-linux.sh` writes `app/VERSION`, checks that the program carries the same version, refuses links and
+  special files, and packs reproducibly (3.1). From one build it leaves two archives: the product package
+  `itemlogistics-<version>-linux-x64.tar.gz` with `.sha256` and `.manifest.json`, packed **before** `app/deploy/` is
+  added, and the test instance's `app-<sha>.tar.gz` with `app/deploy/` as before. So the othala-only files never
+  reach a site, while the test instance's deployer, which fetches `app-<sha>.tar.gz` from the package registry and
+  replaces itself with the `deploy/deployer.sh` of the package it installed, works unchanged; `ci.yml` is unchanged.
+  `tools/tag-release.sh`; `release.yml` (3.4) replaces the removed installer workflow and publishes a draft only.
+  Tests: `tests/scripts/release-version.test.mjs`, `tests/scripts/release-workflow.test.mjs`. Accept: tar.gz +
+  `.sha256` + unsigned manifest on a draft release, versions equal (tag, `app/VERSION`, manifest, App Info); the
+  first tag waits for the owner's OK.
+- **P1 (M) Product layout and first install.** `app/system/` with `install.sh`, units of 4.1, wrappers, `ldd`/SSE4.2
+  checks, drop-in prompt, `reset-admin-password.sh` (today only in the test instance's `app/deploy/` and in
+  `linux/`); README and guide "Install on an air-gapped server"; `linux/update.sh` and `deploy/autoupdate.sh`
+  removed or marked upstream-only; `.forgejo/min-from-version` raised (section 5). Accept (container): fresh install
+  on the three OS without network; 443 bound as the service user with a test `.pfx`; the service user cannot write
+  `/opt/itemlogistics`.
+- **P2 (M) Signature.** `server/src/update/` (validator, Ed25519, version order), `tools/sign-update.mjs`, key guide,
+  `itemlogistics-update verify`. Tests: genuine passes; a flipped byte in tar, manifest or signature fails; unknown
+  key; wrong product/platform; older/equal; below `minFromVersion`; unknown field; size lie; the signer refuses an
+  unsigned tag, a commit mismatch, a non-newer version; CI: no test key in release builds.
+- **P3 (L, two PRs) Updater via CLI.** 3a: staging, tar reader, backup, switch, health, rollback, status, prune. 3b:
+  `state.json`, resume unit, unit refresh, failed-version memory. Tests (container): good update keeps data and
+  sign-ins; `..`, absolute path, link, device or oversize refused before anything stops; failing `/health` rolls back
+  with identical rows; failing mid-migration restores the set; full disk refused; client kill during apply; second
+  `apply` refused; symlink on the stick refused. VM: power off after backup, after switch, during DB restore -> old
+  version on its data, app never started before the resume. Value: the site can update offline from here on.
+- **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
+- **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2 (units, root bundle); lands before
+  the site's first install. `server/src/tls/` (DER, two templates, PKCS#12), `itemlogistics-cert
+  init|issue|renew-if-due|status|export-ca|export|import|rollover`, renew timer, `server.mjs https use-local`,
+  `install.sh` prompt, guide per platform (EN/DE). Tests: `openssl x509`/`verify`/`pkcs12` and `node:crypto` parse
+  every output; a SAN outside the constraints refused; 825-day cap; renewal at 59 days with a shifted clock (test-key
+  builds only); imported certificate never overwritten; failed switch restores the old `.pfx`; symlinked `https.pfx`
+  not followed; the app serves the new certificate (`curl --cacert`); warnings at 29 days and for a CA under 2 years.
+  VM: device test (7.3).
+- **P5 (M) Root side of the web path.** Path unit and inbox ingest (4.3, kinds `update` and `cert`), with a fake
+  writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id, `.ready` without files ->
+  refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
+- **P6 (M) Phase W: web upload.** Node handlers, form, result notice. Precondition: #65 step 5 (Node checks sessions
+  and CSRF) and Node routes without .NET stubs (`src/InventoryStore.App/Node/NodeForwarding.cs`). Tests: contract per
+  role (403 Manager/Viewer/Staff/API key; 400 without CSRF, body unread; 403 plain HTTP from another host; 413 above
+  the manifest size); e2e with a test-key build: upload, escaped notes, tampered and older files refused; VM:
+  upload-update-rollback from the client VM.
+- **PH2 (M) Certificates in the web UI (P-HTTPS UI).** Same precondition as P6, beside it. Public `/ca.crt` and
+  `/ca.pem` (no sign-in, also on 5050); admin page "Certificates": fingerprints, valid-until, SANs, QR code, install
+  steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox, root revalidates and
+  reissues. The admin expiry banner comes with the Node layout (#65 step 8). Tests: contract per role; wildcard or
+  outside IP refused; e2e on the client VM.
+- Order: P0, P1, P2; then P3 and PH1 side by side, P4 beside them; P5 early; P6 and PH2 after #65 step 5.
+
+### 8.4 Fit with #65
+- Step 4: `server.mjs migrate --check` on a staging copy before stopping. Step 5: unlocks P6 and PH2 (cookie bridge
+  in the checklist). Step 8: update notice and certificate banner in the Node layout. Step 11: shared DB restore rule.
+- Step 12: Node hosting loads the same `https.pfx`, swaps renewals with `setSecureContext`. Step 13: `Type=exec`
+  units via the unit refresh (tested in P3b). Step 14: the updater reads the start command from the release's unit.
+
+## 9. Open decisions (each with a recommendation)
+
+- **D0 (answered, 2026-12-17, #65):** Linux server only; Windows removed; one air-gapped server; browser clients;
+  internet only for the first setup; updates offline from USB; Node on by default since #102.
+- **D1 Delivery:** the maintainer sends tar.gz + `.sig.json` per release (recommended) / Forgejo read access for the site.
+- **D2 Signing key:** offline on the maintainer's machine (recommended) / Forgejo secret / hardware key later.
+- **D3 Names:** `/opt/itemlogistics`, `itemlogistics.service`, user and `/var/lib/itemlogistics` now; binary and
+  `INVENTORYSTORE_*` until #65 step 14. **D4 Updater language:** TypeScript, dependency-free (8.1). Recommend both.
+- **D5 (decided, 2026-12-17):** the web upload by an Admin is planned for sure, after #65 step 5 (P5/P6), so no new
+  C#; the CLI at the server (P3) comes first.
+- **D6 (decided, 2026-12-17):** HTTPS at the site uses a local, self-made certificate built into the app (section 7,
+  PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
+  data folder, not in it (7.2). Recommend accepting that.
+- **D7 Air-gap drop-in** default on, LAN ranges asked (yes). **D8 Version suffix** after the rename: `-plus` today,
+  `-il` possible; decide before P2 (one constant and the tag pattern, 3.3). **D9 OS:** Debian 13 first, Debian 12
+  and Ubuntu 24.04 too; Ubuntu 26.04 when a site asks.
+- **D10 (decided, 2026-12-17):** a Forgejo issue with the phases as checkboxes: #103.
+- **D11 CA parameters:** CA 10 years, server certificate 397 days, renewal at 60 days, name constraints critical
+  unless a client fails the device test (then non-critical). Recommend yes; confirm after PH1's device test.
+- **D12 (P0):** the product name in file names and the manifest is `itemlogistics`, after the renamed repository;
+  the test instance's generic package keeps the name `inventory-store-plus` until old versions are pruned (#100).
+
+## 10. Remaining concerns
+
+- **Clock:** the updater needs none, the CA does: a clock far ahead issues certificates clients call "not yet
+  valid", far behind renews late. Mitigated (notBefore minus 1 day, clock checks, PH2 compares with browser time,
+  LAN time source in the guide), not solvable offline.
+- **Platform rules unverified:** 7.3 is from knowledge and vendors change user-CA rules; the PH1 device test gates
+  the site's rollout, the release checklist re-checks yearly.
+- **CA key:** loss means a new CA on every device; theft allows impersonation inside the name constraints until
+  every device drops the CA (no offline revocation). Root-only, passphrase export, never in the Settings backup.
+- **Hand-written encoders as root** (tar, DER, PKCS#12): small, fixed templates, cross-checked by `openssl` and .NET.
+- **Renewal restart** until #65 step 12 (one short night outage a year); imported certificates renew by hand.
+- **First CA download over plain HTTP** can be swapped on the LAN; the fingerprint check relies on the admin.
+- **Certificate status lookups** unverified for imported company chains; **CI** may not run systemd containers (then
+  run locally per release); **skipped releases** rely on the checklist and `minFromVersion`, tested only from the
+  oldest version.
+- **Release uploads:** the first real run of `release.yml` is the first test of the Forgejo release API with the
+  automatic token and a 100 MB attachment; a failure there leaves at most a draft, which the next run reuses.
