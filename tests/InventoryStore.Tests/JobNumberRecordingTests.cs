@@ -65,6 +65,7 @@ public class JobNumberRecordingTests
     public async Task UnusedKitStock_IsReturnedAgainstTheSameJob()
     {
         await Kits().CheckOutKitAsync(new KitActionDto(KitId, 1, "Sam", JobNumber: "J-9"), 1, "alex");
+        await Kits().CheckInKitAsync(_kits.Checkout!.Id, null, true, 1, "alex");
 
         await Kits().ReconcileKitAsync(_kits.Checkout!.Id, [new KitConsumableUsageDto(ScrewsId, 6)], 1, "alex");
 

@@ -272,6 +272,7 @@
         window.termCanRestock = @(Model.CanRestock ? "true" : "false");
         window.modules = {
             jobs: @((await Modules.IsEnabledAsync("jobs")) ? "true" : "false"),
+            kits: @((await Modules.IsEnabledAsync("kits")) ? "true" : "false"),
             maintenance: @((await Modules.IsEnabledAsync("maintenance")) ? "true" : "false")
         };
     </script>

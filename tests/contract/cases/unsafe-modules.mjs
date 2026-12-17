@@ -58,9 +58,10 @@ export default withoutCsrf([
     { name: 'chat-ask-blank', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: { message: '   ' }, identities: ['admin', 'manager', 'viewer', 'staff'] },
 
     { name: 'webhook-create-empty', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: {} },
-    // Not "/hooks/inventory": on Linux Uri.TryCreate takes a path starting with "/" as an absolute file URL, and the
-    // webhook would be saved.
     { name: 'webhook-create-no-scheme', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'hooks.example.test/inventory' }, identities: ADMIN },
+    // Only http and https are saved (#80); on Linux Uri.TryCreate takes a path starting with "/" as an absolute file URL.
+    { name: 'webhook-create-path', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: '/hooks/inventory' }, identities: ADMIN },
+    { name: 'webhook-create-ftp', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'ftp://hooks.example.test/inventory' }, identities: ADMIN },
     { name: 'webhook-delete-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}/delete`, route: '/api/webhooks/{id:int}/delete' },
     // Only an endpoint that does not exist: a stored one is sent a test delivery (phase B: writes-webhooks, to the
     // harness's own receiver).

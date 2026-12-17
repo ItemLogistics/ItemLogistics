@@ -281,7 +281,8 @@
                 statCell((item.components || []).length, t('Items'), 'text-muted');
             $('term-reusable').classList.add('d-none');
             $('term-consumable').classList.add('d-none');
-            $('term-kit').classList.remove('d-none');
+            // With the kits module off the panel is only there to bring back kits that are still out
+            $('term-kit').classList.toggle('d-none', !kitsOn() && !(item.activeKitCheckouts || []).length);
             renderKitTerminal(item);
         } else if (isReusable) {
             var html =
@@ -430,6 +431,9 @@
     // ── Kits ──────────────────────────────────────────────────────────
     // Builds the kit panel: contents summary, big checkout/consume/restock buttons, and any
     // kits currently out (with check-in). Members are never acted on individually here.
+    // While the kits module is off only the kits that are out are listed, to check them in.
+    function kitsOn() { return !!(window.modules && window.modules.kits); }
+
     function renderKitTerminal(item) {
         var comps = item.components || [];
         var checkouts = item.activeKitCheckouts || [];
@@ -454,7 +458,7 @@
 
         $('term-kit').innerHTML =
             '<div id="term-kit-alert" class="alert d-none py-2 px-3 fs-6"></div>' +
-            '<div class="mb-2">' + (members || '<span class="text-muted">' + t('This kit has no items.') + '</span>') + '</div>' +
+            (kitsOn() ? '<div class="mb-2">' + (members || '<span class="text-muted">' + t('This kit has no items.') + '</span>') + '</div>' +
             '<div id="term-kit-client"><label class="form-label fs-6 fw-semibold mb-1">' + t('Borrower') + '</label>' +
             '<div class="position-relative mb-2"><input type="text" id="term-kit-by" class="form-control term-input" placeholder="' + esc(t('Search name…')) + '" autocomplete="off">' +
             '<input type="hidden" id="term-kit-client-id"><div id="term-kit-dd" class="client-list d-none"></div></div></div>' +
@@ -469,9 +473,9 @@
             '<button class="btn btn-outline-secondary term-step-btn" type="button" onclick="termStep(\'term-kit-co-qty\',1)">+</button>' +
             '</div></div>' +
             '<button class="btn btn-primary term-btn term-btn-lg w-100" onclick="termKitCheckout()" ' + (avail <= 0 ? 'disabled' : '') + '>' +
-            '<i class="bi bi-box-arrow-up-right me-1"></i> <span id="term-kit-text" class="text-break"></span></button>' +
+            '<i class="bi bi-box-arrow-up-right me-1"></i> <span id="term-kit-text" class="text-break"></span></button>' : '') +
             checkoutsHtml;
-        clientField($('term-kit-by'), $('term-kit-client-id'), $('term-kit-dd'), { failed: function (message) { kitAlert(item, message); } });
+        if (kitsOn()) clientField($('term-kit-by'), $('term-kit-client-id'), $('term-kit-dd'), { failed: function (message) { kitAlert(item, message); } });
         showPicked();
     }
 

@@ -51,6 +51,15 @@ public class AuthenticationService : IUserAuthService
             throw new InvalidOperationException(message);
     }
 
+    // The rules of the Setup page for a new account: a username of at least 3 characters (trimmed) and a
+    // password of at least 8. Returns the translated reason, or null when both are fine.
+    public static string? NewUserRefusal(string? username, string? password)
+    {
+        if ((username ?? "").Trim().Length < 3) return T("Username must be at least 3 characters.");
+        if ((password ?? "").Length < 8) return T("Password must be at least 8 characters.");
+        return null;
+    }
+
     public async Task<bool> IsSetupRequiredAsync() => !await _userRepository.AnyAsync();
 
     public async Task<User> SetupAdminAsync(string username, string? email, string password,
@@ -145,7 +154,8 @@ public class AuthenticationService : IUserAuthService
 
     public async Task<UserDto> CreateUserAsync(CreateUserDto dto)
     {
-        dto = dto with { Username = dto.Username.Trim() };
+        dto = dto with { Username = (dto.Username ?? "").Trim(), Password = dto.Password ?? "" };
+        if (NewUserRefusal(dto.Username, dto.Password) is { } refusal) throw new InvalidOperationException(refusal);
         var existing = await _userRepository.GetByUsernameAsync(dto.Username);
         if (existing is not null)
             throw new InvalidOperationException(T("Username '{0}' is already taken.", dto.Username));

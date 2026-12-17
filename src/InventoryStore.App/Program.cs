@@ -1254,8 +1254,8 @@ internal class Program
                 WebhookInput body, IModuleRegistry modules, IWebhookEndpointRepository repo) =>
             {
                 if (!await modules.IsEnabledAsync("webhooks")) return Results.NotFound();
-                if (string.IsNullOrWhiteSpace(body.Url) || !Uri.TryCreate(body.Url, UriKind.Absolute, out _))
-                    return Results.BadRequest(new { error = T("A valid absolute URL is required.") });
+                if (Application.Services.WebhookUrl.Refusal(body.Url) is { } refusal)
+                    return Results.BadRequest(new { error = refusal });
                 var created = await repo.CreateAsync(new WebhookEndpoint
                 {
                     Url = body.Url.Trim(),
@@ -1452,14 +1452,18 @@ internal class Program
             // ── Kits API ──────────────────────────────────────────────────
             // Whole-kit checkout/consume return { completed, needsConfirmation, allowPartial, shortages[] }
             // so the caller can offer cancel / proceed-with-available when a member is short.
-            endpoints.MapGet("/api/inventory/kit/status/{id:int}", [Authorize] async (int id, ICheckoutService svc) =>
+            // The kit routes answer 404 while the kits module is off, like the maintenance routes. Check-in is
+            // the exception: a kit that is still out can always come back.
+            endpoints.MapGet("/api/inventory/kit/status/{id:int}", [Authorize] async (int id, ICheckoutService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("kits")) return Results.NotFound();
                 try { var status = await svc.GetItemStatusAsync(id); return Results.Ok(status); }
                 catch { return Results.Ok((object?)null); }
             });
 
-            endpoints.MapPost("/api/inventory/kit/checkout", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IKitService svc) =>
+            endpoints.MapPost("/api/inventory/kit/checkout", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IKitService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("kits")) return Results.NotFound();
                 var dto = await ctx.Request.ReadFromJsonAsync<KitActionRequest>();
                 if (dto is null) return Results.BadRequest();
                 if (string.IsNullOrWhiteSpace(dto.CheckedOutBy))
@@ -1548,8 +1552,9 @@ internal class Program
                 }
             });
 
-            endpoints.MapPost("/api/inventory/kit/lost", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IKitService svc) =>
+            endpoints.MapPost("/api/inventory/kit/lost", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IKitService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("kits")) return Results.NotFound();
                 var dto = await ctx.Request.ReadFromJsonAsync<KitCheckoutRefRequest>();
                 if (dto is null) return Results.BadRequest();
                 var (uid, uname) = HttpContextExtensions.GetUser(ctx);
@@ -1627,25 +1632,31 @@ internal class Program
             });
 
             // ── Vendors API (Maintenance module) ──────────────────────────
-            // Mirrors the Clients API: searchable, case-insensitive, quick-create.
-            endpoints.MapGet("/api/vendors/search", [Authorize] async (string? q, IVendorService svc) =>
+            // Mirrors the Clients API: searchable, case-insensitive, quick-create. 404 while maintenance is off.
+            endpoints.MapGet("/api/vendors/search", [Authorize] async (string? q, IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
                 var vendors = await svc.SearchAsync(q);
                 return Results.Ok(vendors.Select(v => new { v.Id, v.Name, v.Phone, v.Email }));
             });
 
-            endpoints.MapGet("/api/vendors", [Authorize] async (IVendorService svc) =>
-                Results.Ok(await svc.GetAllAsync()));
-
-            endpoints.MapGet("/api/vendors/{id:int}", [Authorize] async (int id, IVendorService svc) =>
+            endpoints.MapGet("/api/vendors", [Authorize] async (IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
+                return Results.Ok(await svc.GetAllAsync());
+            });
+
+            endpoints.MapGet("/api/vendors/{id:int}", [Authorize] async (int id, IVendorService svc, IModuleRegistry modules) =>
+            {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 var vendor = await svc.GetByIdAsync(id);
                 return vendor is not null ? Results.Ok(vendor) : Results.NotFound();
             });
 
-            endpoints.MapPost("/api/vendors", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IVendorService svc) =>
+            endpoints.MapPost("/api/vendors", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.CreateVendorDto>();
                 if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
                     return Results.BadRequest(new { error = T("Name is required.") });
@@ -1653,8 +1664,9 @@ internal class Program
                 return Results.Ok(vendor);
             });
 
-            endpoints.MapPut("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, HttpContext ctx, IVendorService svc) =>
+            endpoints.MapPut("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.UpdateVendorDto>();
                 if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
                     return Results.BadRequest(new { error = T("Name is required.") });
@@ -1662,14 +1674,16 @@ internal class Program
                 catch (KeyNotFoundException) { return Results.NotFound(); }
             });
 
-            endpoints.MapDelete("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, IVendorService svc) =>
+            endpoints.MapDelete("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 await svc.DeleteAsync(id);
                 return Results.Ok();
             });
 
-            endpoints.MapPost("/api/vendors/quick-create", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IVendorService svc) =>
+            endpoints.MapPost("/api/vendors/quick-create", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
             {
+                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
                 var body = await ctx.Request.ReadFromJsonAsync<QuickCreateVendorRequest>();
                 if (body is null || string.IsNullOrWhiteSpace(body.Name))
                     return Results.BadRequest(new { error = T("Name is required.") });

@@ -3,7 +3,7 @@
 // route goes to all seven identities, the further ones only to the roles that are let through, and every body is
 // refused before the handler writes (see Program.cs and Api/ScanEndpoints.cs). withoutCsrf adds each unsafe request
 // once more without the antiforgery token. The cases tagged with a module are sent with it off too (modules.json): every
-// case of the routes that check it, the first case of the kit routes that do not.
+// case of the maintenance routes and of kit check-in and reconciliation, the first case of the other kit routes.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { withoutCsrf } from '../lib/cases.mjs';
 
