@@ -5,6 +5,8 @@
 //
 // Left out everywhere, as it changes on every run without any case writing data:
 //   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
+//   - the table Sessions (the server-side sign-ins of step 5 of #65, not there today): every sign-in of the harness
+//     adds a row and every sign-out ends one, so the checks of the cases (signs in, sign-in ended) stand for them
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
 //   - Users.LastLoginAt and the ActivityLogs rows with the action "Login"
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
@@ -17,6 +19,7 @@ import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
 
 export const IGNORED = { ApiKeys: ['LastUsedAt'] };
+export const IGNORED_TABLES = ['Sessions'];
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
 
@@ -29,7 +32,7 @@ export function readRows(file, { signIns = false } = {}) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     try {
         const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-            .all().map(t => t.name);
+            .all().map(t => t.name).filter(name => !IGNORED_TABLES.includes(name));
         const tables = {}, keys = {}, sequence = {}, top = {};
         for (const name of names) {
             const info = db.prepare(`PRAGMA table_info("${name}")`).all();
@@ -46,7 +49,8 @@ export function readRows(file, { signIns = false } = {}) {
                 });
         }
         if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get())
-            for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all()) sequence[row.name] = row.seq;
+            for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all())
+                if (!IGNORED_TABLES.includes(row.name)) sequence[row.name] = row.seq;
         return { tables, keys, sequence, top };
     } finally {
         db.close();

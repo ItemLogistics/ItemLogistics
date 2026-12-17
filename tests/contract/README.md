@@ -10,6 +10,7 @@ from `DATA_DIR`. No dependencies beyond Node 24 (built-in `fetch`, `node:test`, 
 tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191 tests/contract/run.sh for another)
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
+CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
@@ -32,7 +33,9 @@ followed. For every method except GET and HEAD a fresh antiforgery token is take
 as the form field and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 
 The minimal APIs under `/api` do not check the antiforgery token today: the records of `-no-csrf` cases are the same as
-those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change. The
+those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change (the
+intended changes `csrf-api` and `csrf-api-module-off`, see "Intended changes": 400 with an empty body, before the
+module check). The
 Razor pages do check it, after the sign-in and the page's own role check but before the handler: a post without the
 token is answered 400 with an empty body.
 
@@ -180,8 +183,11 @@ reason in `NO_WRITE_CASE`):
 `CHECK_WRITES=1` proves that phase A writes nothing: `db-writes.mjs` saves every row before the cases and compares after
 them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
 `Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users). A failed sign-in
-writes nothing, so the page posts need no more exceptions.
-The compare runs only after a green run: a failed case stops run.sh first. The CI job runs with `CHECK_WRITES=1`.
+writes nothing, so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is
+left out of every read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and the checks
+of the write cases (signs in, sign-in ended) already stand for it.
+The compare runs only after a green phase A: a failed case stops run.sh first, and with `CONTRACT_TARGET=next`, where
+phase B still runs, the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=1`.
 
 ## Phase B: the allowed writes
 
@@ -223,7 +229,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
   hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new
   API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
-  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt`; the id counters are not compared. Unlike phase A,
+  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; the id counters are not
+  compared. Unlike phase A,
   `Users.LastLoginAt` (masked as `<ts>`) and the `Login` rows of `ActivityLogs` are kept, as a write may sign in (the
   sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it
   reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
@@ -284,7 +291,78 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
 
 Adding a write case: an entry in `writes/<area>.mjs` (fields in `lib/writes.mjs`), its own rows in `seedWrites` in
 `seed-contract.mjs` and their ids in `lib/write-fixtures.mjs` (for a page write: `lib/seed-page-writes.mjs` and
-`lib/page-fixtures.mjs`; new items go at the end of their list; the ids of the seeded rows after them move, which is a
-plain change of the records), then `tests/contract/run.sh record` and read the diff of `expected/writes-*.json`. Use
-`after` only where a case cannot have rows of its own. Phase B, with the restart of the server before it, takes about
+`lib/page-fixtures.mjs`; new items and users go at the end of their list; the ids of the seeded rows after them
+move, which is a plain change of the records), then `tests/contract/run.sh record` and read the diff of
+`expected/writes-*.json`. Use `after` only where a case cannot have rows of its own. Phase B, with the restart of the server before it, takes about
 20 of the run's seconds.
+
+## Intended changes
+
+Some recorded answers are known bugs (#78, #80, #83, #85, #87, #89, the missing token check of the minimal APIs). The
+new server (#65) fixes them, so it must not copy those answers, and it must not fail the contract for them either.
+`changes.mjs` lists each such change with the answer the new server gives instead; `lib/changes.mjs` reads it.
+
+- **Format.** An entry has an `id`, the `issue` that decided it, a one-line `summary`, a `level`, for `must` the `step`
+  of #65 that brings the change, the records it covers and their new answer, and a `note`. The records are named by
+  address, `<file of expected/>|<record key>`, for example `unsafe-people|client-create-empty-no-csrf|admin|de` or
+  `writes-page-auth|logout|p-logout|en`. In `keys`, `*` stands for any text within one part (never a `|`) and
+  `{a,b}` for one of the listed texts; a pattern always matches the whole address. `recordedStatus` keeps only the
+  records with one of these statuses, `except` leaves out records whose answer already is the new one. `expect` is the
+  new answer as a patch of the recorded one: the fields it lists are compared with it, the fields it leaves out must
+  stay as recorded; objects are patched field by field, everything else is compared whole. Where only a part of the
+  answer is decided, `ANY` stands for any value (or none), `partial({...})` for an object with at least these fields
+  and `prefix('...')` for a text that starts with this one (a redirect whose message is open). `whole(v)` is exactly
+  `v`, with nothing taken from the record: `{ db: whole({}) }` says that nothing is written where the record has rows
+  (`{ db: {} }` would patch nothing). Where the new answer differs by record (the language, the id of a row), `answers`
+  maps each pattern to its own `expect`; a record takes the first pattern that matches it, so a narrow pattern before
+  a wide one gives a few records their own answer. A write record is patched the same way:
+  `{ db: { ActivityLogs: { added: [...] } } }` names the rows, `{ checks: { ... } }` the checks.
+- **No body to patch.** A record of a `statusOnly` case has status, type and `Location` but no body, and the answer
+  of the new server is recorded the same way, so its `expect` leaves the body out (`{ status: 400, type: '' }` for the
+  refusal without the token). An answer of 500 is recorded as its status only; its new answer has the full shape.
+- **Levels.** `must`: the new server gives the new answer, the recorded one fails. `may`: either passes; for a change
+  that is allowed but whose details are still open. A `must` entry names the step of #65 that brings it: with
+  `CONTRACT_STEP=<n>` below that step it counts as `may`, so a server between two steps, where the route is still
+  served by .NET, passes with the old answer as well as the new one. Without `CONTRACT_STEP` every entry has its level.
+- **Runs.** By default (`CONTRACT_TARGET=today`, what CI runs against the C# server) nothing here is loaded:
+  `expected/` is the truth and the run is the same as without the list. With `CONTRACT_TARGET=next` a record covered by
+  an entry is judged by it, every other one is compared as before, and each phase ends with the test
+  `intended changes (CONTRACT_TARGET=next)`, whose lines say per entry how many records gave the new answer
+  (applied), the recorded one where that is allowed (pending) or neither (failed). `run.sh` then runs phase B also
+  when phase A failed, and refuses `record` and a `CONTRACT_STEP` without `CONTRACT_TARGET=next`: `expected/` keeps
+  today's answers until the C# route is gone.
+- **Review rule.** An entry is added or changed only in a reviewed pull request that names its issue and, for a change
+  a user can see, the decision (in the issue or in the pull request). Only decided answers go in: a status or a text
+  that is still open stays out, or is at most a `may` entry that pins only what is decided. A pull request that fixes a
+  bug in the C# server records the new answers in `expected/` and removes the entry instead.
+- **Gate.** `changes.test.mjs` (no server, part of `node --test tests/contract/*.test.mjs`) fails while an entry is
+  malformed or its `expect` is `ANY` alone, two entries share an id, a pattern, one of its `{a,b}` alternatives or an
+  `except` covers no record, a record is covered by two entries, a covered record already gives the new answer (the
+  entry would change nothing; allowed only in a `may` entry whose `expect` leaves that part open), an `expect` pins a
+  body for a record without one (`statusOnly`), or no answer can meet an `expect`: for every covered record the gate
+  builds the record of a server that gives the new answer (the recorded one patched by `expect`, `ANY` taken as the
+  recorded value or a placeholder, shaped as the harness records it) and requires it to be judged applied and to have
+  the shape of a recorded answer: below 500 a `type`, a `body` unless the case is `statusOnly`, a `location` exactly
+  with a 3xx, and nothing else (a redirect that becomes a JSON error is written with `whole(...)`, so its Location
+  goes).
+- **Check.** Against today's server, `CONTRACT_TARGET=next tests/contract/run.sh` fails exactly the records of the
+  `must` entries, which shows that each of them is live, and passes every `may` record, as pending, or as applied
+  where the entry leaves the recorded answer open. With `CONTRACT_STEP=<n>` only the `must` entries of step `n` and
+  before fail. From step 3 on, the new server runs the contract with `CONTRACT_TARGET=next` and `CONTRACT_STEP` set to
+  the step it has reached.
+- **Open.** Decided, but without a record to carry it (needs a case):
+  - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`,
+    `SaveAiSettings`, `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs
+    in phase B, with the module off.
+  - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not
+    part of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its
+    own.
+  - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`,
+    `kit/*`, `/api/clients`, `/api/vendors`, `/api/tunnel/start-*`): only move, checkout and the cost route have a
+    case with a broken body.
+  - #87 item 5 in German ("Suche fehlgeschlagen: keine Verbindung."): the lookup case is English only.
+
+  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), whether the
+  cost route checks the body or the module first (`cost-wrong-type-module-off`), the "not configured" text of the AI
+  chat, #78 item 2 (the assistant's tools by role), #83 item 3's silent redirect of `ImportCsv` for viewer and staff
+  and its generic texts, and the unified module-off answers of #85's design note.
