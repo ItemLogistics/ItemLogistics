@@ -227,7 +227,7 @@
       <li><a href="#updates">Updates</a></li>
 
       <li class="section-label">Reference</li>
-      <li><a href="#tray">Tray Icon</a></li>
+      <li><a href="#admin-reset">Reset the Admin Password</a></li>
       <li><a href="#roles">Role Reference</a></li>
       <li><a href="#status-badges">Status Badges</a></li>
     </ul>
@@ -243,21 +243,10 @@
 
     <section id="installation">
       <h2><i class="fa-solid fa-download"></i> Installation</h2>
-      <p>Inventory Store runs on Windows and on Linux. Both use the same web app, so the screens you see in your browser are identical. Pick your platform below.</p>
-
-      <h3>Windows</h3>
-      <ol>
-        <li>Download <code>InventoryStore-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/JTCozart/inventory-store/releases/latest" target="_blank">latest release</a>.</li>
-        <li>Run the installer as <strong>Administrator</strong>.</li>
-        <li>The installer will set everything up automatically and launch the app.</li>
-      </ol>
-      <div class="callout">
-        <i class="fa-solid fa-circle-info"></i>
-        <strong>Windows requirements:</strong> Windows 11, or Windows 10 version 1809 or later (x64) with the updates of October 2024 or later. OpenSSH Client is required only for Serveo remote access (built into Windows).
-      </div>
+      <p>Inventory Store runs on a Linux server. Everybody uses it in a browser, on a computer, a phone or a tablet; there is nothing to install on those.</p>
 
       <h3>Linux (Ubuntu / Debian)</h3>
-      <p>On Linux there is no tray icon. Inventory Store runs quietly in the background as a service, and you reach it from your browser just like on Windows.</p>
+      <p>Inventory Store runs quietly in the background as a service, and you reach it from your browser.</p>
       <ol>
         <li>Download <code>InventoryStore-linux-x64-&lt;version&gt;.tar.gz</code> from the <a href="https://github.com/JTCozart/inventory-store/releases/latest" target="_blank">latest release</a>.</li>
         <li>Open a terminal, unpack it, and run the installer:</li>
@@ -276,15 +265,12 @@ sudo systemctl restart inventorystore</code></pre>
       </div>
 
       <h3>Upgrading</h3>
-      <p><strong>Windows:</strong> run the new installer over the existing installation. It upgrades and restarts automatically. Your data and settings are preserved.</p>
-      <p><strong>Linux:</strong> download the new archive and run <code>sudo ./install.sh</code> again. Your database and settings are kept.</p>
-      <h3>Uninstalling</h3>
-      <p><strong>Windows:</strong> use <strong>Add or Remove Programs</strong>. You will be asked whether to delete the database and settings - choose No to keep your data for a future reinstall.</p>
+      <p>Download the new archive and run <code>sudo ./install.sh</code> again. Your database and settings are kept.</p>
     </section>
 
     <section id="first-login">
       <h2><i class="fa-solid fa-key"></i> First Login</h2>
-      <p>Open <strong>http://localhost:5050</strong> in a browser, or double-click the tray icon. You will see a one-time setup page - create your admin username and password (minimum 8 characters). This page disappears permanently once an account is created.</p>
+      <p>Open <strong>http://localhost:5050</strong> in a browser. You will see a one-time setup page - create your admin username and password (minimum 8 characters). This page disappears permanently once an account is created.</p>
       <p>To share access with your team, create additional user accounts in <strong>Settings → User Management</strong>.</p>
       <p>On the sign-in page, <strong>Stay signed in on this device</strong> keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password.</p>
     </section>
@@ -1067,7 +1053,7 @@ sudo systemctl restart inventorystore</code></pre>
 
     <section id="remote-access">
       <h2><i class="fa-solid fa-globe"></i> Network &amp; Remote Access</h2>
-      <p>Go to <strong>Settings → Network</strong> (Admin only) to configure tunnels and HTTPS. Once a tunnel is active, the public URL is shown in the tray icon menu and in the settings panel.</p>
+      <p>Go to <strong>Settings → Network</strong> (Admin only) to configure tunnels and HTTPS. Once a tunnel is active, the public URL is shown in the settings panel.</p>
 
       <h3>Serveo (recommended)</h3>
       <p>Serveo gives you a <strong>free persistent subdomain</strong> - the same URL every time you start the tunnel. Requires a free Serveo account.</p>
@@ -1149,7 +1135,7 @@ sudo systemctl restart inventorystore</code></pre>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        The certificate password is stored in the app database. The .pfx file is stored next to your database in the app's data folder (<code>%ProgramData%\InventoryStore</code> on Windows, <code>/var/lib/inventorystore</code> on Linux). Back up your certificate separately.
+        The certificate password is stored in the app database. The .pfx file is stored next to your database in the app's data folder (<code>/var/lib/inventorystore</code>). Back up your certificate separately.
       </div>
 
       <h3>Removing HTTPS</h3>
@@ -1160,12 +1146,7 @@ sudo systemctl restart inventorystore</code></pre>
 
       <h3>Running behind a reverse proxy</h3>
       <p>If something already sits in front of your server handling web addresses and secure connections - a reverse proxy, a load balancer, or a hosting provider - Inventory Store can run behind it instead of managing its own certificate. Give it a single port to listen on and it will stay out of the way of everything else on the machine.</p>
-      <p>On <strong>Windows</strong>, add a <code>Proxy</code> section to <code>appsettings.json</code> next to the program:</p>
-      <pre><code>"Proxy": {
-  "Port": 8080,
-  "RedirectToTls": false
-}</code></pre>
-      <p>On <strong>Linux</strong>, add the settings to the service instead. Create <code>/etc/systemd/system/inventorystore.service.d/hosted.conf</code> (a ready-made <code>hosted.conf.sample</code> ships with the app):</p>
+      <p>Add the settings to the service. Create <code>/etc/systemd/system/inventorystore.service.d/hosted.conf</code> (a ready-made <code>hosted.conf.sample</code> ships with the app):</p>
       <pre><code>[Service]
 Environment=Proxy__Port=8080
 Environment=Proxy__RedirectToTls=false</code></pre>
@@ -1338,22 +1319,15 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <p>Inventory Store checks for new releases on GitHub automatically in the background. When an update is available you will see a notice without needing to do anything.</p>
       <p>When a newer version is available, a small notice appears <strong>above the logout button</strong> in the sidebar with the new version number and a link to the GitHub release. The notice persists until the app is updated - it does not need to be dismissed.</p>
       <p>To trigger an immediate check, go to <strong>Settings → App Info</strong> and click <strong>Check for Updates</strong>. The result appears inline - either a version badge linking to the release page or a confirmation that the current version is up to date.</p>
-      <p>To update, download and run the new installer. It upgrades and restarts automatically, typically in under 30 seconds.</p>
+      <p>To update, download the new archive and run <code>sudo ./install.sh</code> again, or run <code>sudo ./update.sh</code>, which takes a backup first. The service restarts automatically, typically in under 30 seconds.</p>
       <p>The current version is shown in <strong>Settings → App Info</strong>.</p>
     </section>
 
-    <section id="tray">
-      <h2><i class="fa-solid fa-desktop"></i> Tray Icon</h2>
-      <p>The tray icon sits in the Windows system tray and provides quick access to common actions.</p>
-      <table>
-        <tr><th>Action</th><th>What it does</th></tr>
-        <tr><td>Double-click icon</td><td>Open Inventory Store in your default browser</td></tr>
-        <tr><td>Open Inventory Store</td><td>Open Inventory Store in your browser</td></tr>
-        <tr><td>Local: http://...</td><td>Shows your local network address. Click to copy.</td></tr>
-        <tr><td>Tunnel: ...</td><td>Shows the active tunnel URL. Click to copy.</td></tr>
-        <tr><td>Reset Admin Password</td><td>Reset the admin password without logging in. Useful if you are locked out.</td></tr>
-        <tr><td>Exit</td><td>Close the tray icon. Inventory Store keeps running and stays accessible.</td></tr>
-      </table>
+    <section id="admin-reset">
+      <h2><i class="fa-solid fa-key"></i> Reset the Admin Password</h2>
+      <p>An admin can set a new password for any other user in <strong>Settings → User Management</strong>. If the admin password itself is lost and email is not set up for <strong>Forgot your password?</strong>, set a new one on the server while the service runs:</p>
+      <pre><code>sudo bash reset-admin-password.sh</code></pre>
+      <p>The script asks for the new password twice. It also signs the admin account out on every device. The script is in the <code>linux</code> folder of the Inventory Store source code. If the service has another name than <code>inventorystore</code>, give the name as the first argument.</p>
     </section>
 
     <section id="roles">

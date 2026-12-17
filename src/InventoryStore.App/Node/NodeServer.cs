@@ -101,7 +101,6 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         var start = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
-            CreateNoWindow = true, // the app runs without a console in tray mode
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false),
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,

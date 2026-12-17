@@ -1,7 +1,7 @@
 // The contract test: sends every case as every identity it names, in every language it names, and compares the masked
 // answer with expected/<area>.json. Then the module-off part (lib/modules.mjs): each module switched off in turn, its
 // tagged cases and listed pages compared with expected/modules-off-<module>.json, and the module switched back on.
-// Needs a running server: BASE_URL, and DATA_DIR for the tray secret and the module switches. run.sh sets both up.
+// Needs a running server: BASE_URL, and DATA_DIR for the local API key and the module switches. run.sh sets both up.
 // Kept out of tests/contract/*.test.mjs, which the static CI step runs without a server. With CONTRACT_TARGET=next the
 // answers covered by an intended change (changes.mjs) are judged by it, see lib/changes.mjs.
 import test from 'node:test';

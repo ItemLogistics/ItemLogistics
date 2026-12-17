@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# t-local.sh <port>: the local API of the tray (reset-admin, status) answers only on this computer and only with the secret
-# from the data folder; no header trick and no other address gets in, and the secret is not in the app log. It resets the
-# admin password on the way, and puts the test password back at the end (checked with a sign-in).
+# t-local.sh <port>: the local API (reset-admin, status) answers only on this computer and only with the key file
+# local-api.key from the data folder; no header trick and no other address gets in, and the key is not in the app log. It
+# resets the admin password on the way, and puts the test password back at the end with linux/reset-admin-password.sh
+# (checked with a sign-in).
 P=$1; H=$(cd "$(dirname "$0")" && pwd); D=$H/.data/$P; LOG=$H/.data/log-$P; K=$(cat "$D/local-api.key"); bad=0
 TEST='Local-Test-Only-42!'; N='{"newPassword":"Local-Test-Only-43!"}'
 check(){ if [ "$1" = 0 ]; then echo "  ok  $2"; else echo "FAIL  $2"; bad=$((bad+1)); fi; }
@@ -24,12 +25,13 @@ for a in "http://localhost:$P" "http://127.0.0.1:$P" "http://[::1]:$P"; do
 done
 [ "$(h)" != "$before" ]; check $? "the password was reset"
 n=$(grep -c -- "$K" "$LOG"); [ "$n" = 0 ]; check $? "the secret is not in the app log ($n times)"
-# put the test password back, and sign in with it
-r=$(code -X POST -H "X-Local-Secret: $K" -H 'Content-Type: application/json' -d "{\"newPassword\":\"$TEST\"}" "http://127.0.0.1:$P/api/local/reset-admin")
+# put the test password back with the script the server ships, and sign in with it
+o=$(printf '%s\n' "$TEST" | DATA_DIR=$D PORT=$P bash "$H/../../linux/reset-admin-password.sh" 2>&1); r=$?
+echo "$o" | grep -q "admin account 'testadmin' is set"; g=$?; [ "$r" = 0 ] && [ "$g" = 0 ]; check $? "reset-admin-password.sh: $o"
 J=$(mktemp); T=$(curl -s -c "$J" "http://localhost:$P/Auth/Login" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
 l=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" -b "$J" -c "$J" --data-urlencode "__RequestVerificationToken=$T" --data-urlencode "username=testadmin" \
   --data-urlencode "password=$TEST" "http://localhost:$P/Auth/Login")
 grep -q AspNetCore.Cookies "$J"; c=$?; rm -f "$J"
 # the sign-in page posts with fetch: 200 and the sign-in cookie on success, 401 without it
-[ "$r" = 200 ] && [ "$c" = 0 ] && [ "${l%% *}" = 200 ]; check $? "test password put back ($r), the test admin signs in with it ($l)"
+[ "$r" = 0 ] && [ "$c" = 0 ] && [ "${l%% *}" = 200 ]; check $? "test password put back, the test admin signs in with it ($l)"
 [ $bad = 0 ] && echo 'all ok' || { echo "$bad FAILED"; exit 1; }

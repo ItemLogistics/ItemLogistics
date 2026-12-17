@@ -4,7 +4,7 @@
 // before (watch), and the checks record whether that sign-in ended or stayed, and whether the old and the new password
 // sign in. The messages are in the query of Location and the rows do not depend on the language, so each write is sent
 // in English and in German, on a user each. A name change ends no sign-in; the cases after it do, in this fixed order,
-// after every other area but the tray's reset of the admin password and the restore (WRITE_AREAS). The refusals are in
+// after every other area but the local API's reset of the admin password and the restore (WRITE_AREAS). The refusals are in
 // cases/unsafe-pages-users.mjs and cases/unsafe-pages-auth.mjs.
 import { PASSWORD } from '../lib/fixtures.mjs';
 import { P } from '../lib/page-fixtures.mjs';

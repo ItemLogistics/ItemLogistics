@@ -13,7 +13,7 @@
 //     sheet, a webhook (off), a chat conversation, number templates and the public view with one public item
 //   - for the unsafe cases: a cached online lookup of a barcode, and a booked and a discarded "Scan several" list of
 //     c-admin, c-mgr and c-staff, so that reading them changes nothing
-//   - local-api.key, the tray companion's secret, which the server keeps when it exists
+//   - local-api.key, the key of the local API, which the server keeps when it exists
 // With "writes" it adds the rows of phase B instead (see seedWrites below, then the rows of the page writes,
 // lib/seed-page-writes.mjs), to a database that has the base seed and nothing else: after phase A, with the server
 // stopped too, so that phase A answers as if they did not exist.

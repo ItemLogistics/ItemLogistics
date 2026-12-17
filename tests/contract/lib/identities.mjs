@@ -3,7 +3,7 @@
 //   admin, manager, viewer,    signed in once per run through /Auth/Login, one jar each
 //   staff
 //   apikey                     no cookie, the Public API key in X-Api-Key
-//   tray                       no cookie, the tray companion's secret (from DATA_DIR/local-api.key) in X-Local-Secret
+//   tray                       no cookie, the local API key (from DATA_DIR/local-api.key) in X-Local-Secret
 // The harness reaches the server only through BASE_URL and the data folder, so it runs unchanged against any server.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

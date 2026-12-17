@@ -34,8 +34,8 @@ public class UpdateCheckService : BackgroundService
 
         // Version comes from one of two places, in order:
         //  1. appsettings ("AppVersion"), if somebody sets it there.
-        //  2. The assembly's InformationalVersion - stamped into both the Windows and Linux
-        //     builds by every build script (-p:InformationalVersion=...). We read it from the
+        //  2. The assembly's InformationalVersion - stamped into the Linux build by every
+        //     build script (-p:InformationalVersion=...). We read it from the
         //     assembly attribute rather than FileVersionInfo because Assembly.Location is empty
         //     in a single-file published app, which would otherwise fall to "dev".
         var configured = config["AppVersion"];
@@ -51,8 +51,8 @@ public class UpdateCheckService : BackgroundService
 
     private static string? ReadAssemblyVersion()
     {
-        // The release workflow stamps this (-p:InformationalVersion=YY.MMDD.HHMM) on both the
-        // Windows and Linux builds. Unset in local dev, where it defaults to the assembly version
+        // The release workflow stamps this (-p:InformationalVersion=YY.MMDD.HHMM) on the
+        // Linux build. Unset in local dev, where it defaults to the assembly version
         // ("1.0.0"); treat that as no version so dev shows "dev". May carry a "+<commit>" suffix.
         var info = typeof(UpdateCheckService).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?

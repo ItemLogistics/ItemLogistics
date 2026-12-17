@@ -1,6 +1,6 @@
 # Inventory Store
 
-A self-hosted inventory management system for small teams. Runs as a Windows service with a web UI accessible from any device on your network.
+A self-hosted inventory management system for small teams. Runs on a Linux server as a systemd service, with a web UI accessible from any browser on your network.
 
 [![Release](https://img.shields.io/github/v/release/JTCozart/inventory-store?label=latest)](https://github.com/JTCozart/inventory-store/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -34,34 +34,15 @@ A self-hosted inventory management system for small teams. Runs as a Windows ser
 - **Remote access** - built-in Cloudflare Quick Tunnel or Serveo (free persistent subdomain)
 - **Multi-user** - Admin, Manager, Staff, and Viewer roles; Staff are scoped to the Terminal for check out and consume
 - **Auto-update notifications** - checks GitHub releases and shows a notice in the sidebar
-- **Windows service** - runs in the background, starts at boot
+- **Linux service** - runs in the background under systemd, starts at boot
 
 ---
 
 ## Installation
 
-### Using the installer (recommended)
-
-1. Download `InventoryStore-Setup-<version>.exe` from the [latest release](https://github.com/JTCozart/inventory-store/releases/latest)
-2. Run the installer as Administrator
-3. The installer:
-   - Stops any running instance before copying files
-   - Installs the web server as a Windows service (auto-starts at boot)
-   - Adds a tray icon to your system startup
-   - Opens the tray icon immediately after install
-4. Double-click the tray icon (or navigate to **http://localhost:5050**) to open the web UI
-5. On first visit, create your admin account
-
-### System requirements
-
-- Windows 11, or Windows 10 version 1809 or later (x64) with the updates of October 2024 or later
-- A processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD)
-- OpenSSH Client (built into Windows) - required only for Serveo remote access
-- No other software required - the installer is self-contained
-
 ### Linux (Ubuntu / Debian)
 
-Linux runs the same web app headless as a systemd service (no tray icon - manage it with `systemctl` and reach the UI in your browser).
+The app runs headless as a systemd service: manage it with `systemctl` and reach the UI in your browser.
 
 1. Download `InventoryStore-linux-x64-<version>.tar.gz` from the [latest release](https://github.com/JTCozart/inventory-store/releases/latest)
 2. Extract it and run the installer as root:
@@ -80,6 +61,10 @@ systemctl status inventorystore     # check state
 journalctl -u inventorystore -f     # follow logs
 sudo systemctl restart inventorystore
 ```
+
+Lost the admin password and no email set up for "Forgot your password?"? While the service runs, set a new one on the
+server with `sudo bash reset-admin-password.sh` (from `linux/` in this repository; it asks for the password twice). It
+also ends every sign-in of the admin account. Another service name goes as the first argument.
 
 **Linux system requirements:**
 
@@ -113,15 +98,6 @@ If a reverse proxy (HostRouter, nginx, Traefik, a cloud load balancer) already t
 [Service]
 Environment=Proxy__Port=8080
 Environment=Proxy__RedirectToTls=false
-```
-
-**Windows** - add the `Proxy` section to `appsettings.json` next to the executable:
-
-```json
-"Proxy": {
-  "Port": 8080,
-  "RedirectToTls": false
-}
 ```
 
 | Setting | Env alias | Meaning |
@@ -174,14 +150,12 @@ In this mode the **first admin account** (the earliest-created admin) becomes a 
 
 Create your provider admin first so it becomes the protected account, then create a separate admin for the customer.
 
-Set the variable wherever the service environment is defined. On Linux, add it to the systemd unit:
+Set the variable in the service environment, in the systemd unit:
 
 ```ini
 [Service]
 Environment=PROFESSIONAL_SERVICES_HOSTED=true
 ```
-
-On Windows, add it to the service's environment (for example via the registry `Environment` value for the service, or a machine environment variable) and restart the service.
 
 Leave the variable unset, or set to any value other than `true`, for normal self-hosted use; the first admin then behaves like any other admin.
 
@@ -192,23 +166,20 @@ Leave the variable unset, or set to any value other than `true`, for normal self
 ### Prerequisites
 
 - .NET 11 SDK
-- Windows for the tray/installer build (WinForms); Linux builds and runs headless
 - Node 26.15.0 for the TypeScript server and the tests that start the app (`tests/e2e`, `tests/contract`): once
   `cd server && npm ci && npm run build` ([TypeScript server](#typescript-server))
 
 ### Run locally
 
-```powershell
+```bash
 cd src/InventoryStore.App
 dotnet run
 ```
 
-On Windows the app starts in tray mode; on Linux it runs headless. Either way it hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
+It hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
 
 Run this way, the app answers everything itself and logs once that the Node server is not started; how to run it with
 Node, or without that line: [TypeScript server](#typescript-server).
-
-The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net11.0` build (no WinForms, no tray), and anything else compiles the Windows `net11.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
 
 ### Build for Linux
 
@@ -222,35 +193,15 @@ Stage the release archive alongside the systemd files in `linux/`:
 
 ```bash
 mkdir -p stage/app && cp -r publish/linux-app/. stage/app/
-cp linux/install.sh linux/inventorystore.service stage/
+cp linux/install.sh linux/inventorystore.service linux/reset-admin-password.sh stage/
 tar czf InventoryStore-linux-x64.tar.gz -C stage .
-```
-
-### Generate the icon (optional)
-
-```powershell
-# Requires ImageMagick: choco install imagemagick.app
-pwsh tools/New-Icon.ps1
-```
-
-### Build the installer
-
-The installer also carries the Node server ([below](#node-in-the-windows-installer)), so build it with one of the two
-scripts, not with `iscc` alone:
-
-```powershell
-# On Windows. Requires Inno Setup: choco install innosetup
-.\build-local-installer.ps1
-```
-
-```bash
-# On Linux, as the release workflow does. Requires dotnet, wine with 32-bit support and xvfb-run
-sh .forgejo/scripts/build-installer.sh 26.1214.1500-plus
 ```
 
 ### Release
 
-Push a tag in the format `vYY.MMDD.HHMM` to trigger the GitHub Actions release workflow. Add `-rc` for a prerelease:
+This fork has no tag release yet: the test instance gets its packages from `ci.yml`, and the offline update work
+(issue #103) brings tagged Linux releases. Upstream pushes a tag in the format `vYY.MMDD.HHMM` to trigger its GitHub
+Actions release workflow. Add `-rc` for a prerelease:
 
 ```bash
 git tag -a v26.0606.1430-rc -m "v26.0606.1430-rc"
@@ -258,7 +209,7 @@ git push origin v26.0606.1430-rc
 pwsh deploy/promote-release.ps1 v26.0606.1430-rc    # later: make the prerelease the stable release
 ```
 
-The workflow runs the tests, builds the Windows installer and the Linux archive, and creates the release. A prerelease
+The workflow runs the tests, builds the Linux archive and creates the release. A prerelease
 is not offered as an update to anyone: the in-app update check and `update.sh` only look at the latest stable release.
 Tags in the old `vYYYYMMDD.HHMM` format no longer trigger a release.
 
@@ -293,7 +244,7 @@ or `appsettings.json` (relative paths count from the app's folder):
 | `ITEMLOGISTICS_NODE_EXE` | the Node program: a full path, or a path relative to the app's folder (not looked up in `PATH`) |
 | `ITEMLOGISTICS_NODE_SERVER` | `server.mjs` (the bundle) or, in development, `server/src/main.ts` |
 
-The Linux package and the Windows installer set the last two in their `appsettings.json`
+The Linux package sets the last two in its `appsettings.json`
 ([below](#node-in-the-test-instances-package)); in the repository they are not set. Without them the app does not
 start Node: it logs `The Node server is not started, as ITEMLOGISTICS_NODE_EXE or ITEMLOGISTICS_NODE_SERVER is not
 set` once, tries nothing more and answers everything itself; `/health` stays 200, only `/health?node=1` answers 503.
@@ -305,8 +256,7 @@ ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER="$PWD/serv
   dotnet run --project src/InventoryStore.App
 ```
 
-And without Node, and without that log line: `ITEMLOGISTICS_NODE_MODE=off dotnet run --project src/InventoryStore.App`
-(PowerShell: `$env:ITEMLOGISTICS_NODE_MODE = 'off'` first).
+And without Node, and without that log line: `ITEMLOGISTICS_NODE_MODE=off dotnet run --project src/InventoryStore.App`.
 
 - The app writes a new random key as the first line on Node's stdin at every start of Node, waits for its ready line
   and restarts it after a crash or a failed start, such as a Node file that is missing (after 1, 2, 4 … 60 s, each
@@ -374,43 +324,6 @@ with the default is deployed there, the drop-in changes nothing and can be remov
 (`systemctl cat inventar.service` names it), `sudo systemctl daemon-reload` and restart. Without it, a roll-back to a
 release from before step 3f runs without Node, which is safe, as its .NET handlers answer everything.
 
-#### Node in the Windows installer
-
-`.forgejo/scripts/build-installer.sh` (the release workflow) and `build-local-installer.ps1` put the same Node folder
-into the installer; on Linux it comes from `.forgejo/scripts/node-folder.sh`, which `package-linux.sh` uses too. Both
-ship the standalone `win-x64/node.exe` of the pinned release, checked against `SHA256_WIN_X64_NODE_EXE` in
-`fetch-node.sh`; `build-local-installer.ps1` takes only npm and the license from the release's zip. The install folder
-(`C:\Program Files\InventoryStore`):
-
-```text
-InventoryStore.App.exe          the app, run as the service "InventoryStore"
-appsettings.json                with ITEMLOGISTICS_NODE_EXE=node/ItemLogistics.Node.exe, ITEMLOGISTICS_NODE_SERVER=node/server.mjs
-node\ItemLogistics.Node.exe     node.exe of Node 26.15.0 (win-x64, signed by the OpenJS Foundation), renamed
-node\LICENSE                    Node's license
-node\server.mjs                 the bundle of server/
-node\texts\de.json              the translations of the same commit
-```
-
-The Node mode is **on** by default; Setup sets no mode. Setup replaces each file of the `node` folder, it never
-deletes the folder as a whole: it cannot bring back what it deleted, so a cancelled update would leave the app without
-Node. A file that a later version no longer ships gets its own `Type: files` line in `[InstallDelete]`. Before Setup
-replaces any file it stops the service, the tray and any `ItemLogistics.Node.exe`; if it is cancelled or fails after
-that, it starts the service again. Uninstalling stops the service, ends a remaining `ItemLogistics.Node.exe` and always
-keeps the data in `C:\ProgramData\InventoryStore`.
-
-`Get-Process ItemLogistics.Node` shows Node, and the app's log has `The Node server is ready`. To turn the mode off,
-give the service the variable and restart it (as administrator):
-
-```powershell
-Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\InventoryStore -Name Environment -Type MultiString `
-  -Value 'ITEMLOGISTICS_NODE_MODE=off'
-Restart-Service InventoryStore
-```
-
-To turn it on again, remove the value (`Remove-ItemProperty ... -Name Environment`) and restart. An app started by
-hand, or by the tray, reads the same variable from its own environment (for all users:
-`[Environment]::SetEnvironmentVariable('ITEMLOGISTICS_NODE_MODE', 'off', 'Machine')`, then sign in again).
-
 ### One database file for both servers
 
 Both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every connection of .NET waits
@@ -443,11 +356,10 @@ sqlite3, or the sqlite3 command; with neither, they stop the service for the cop
 InventoryStore.Domain          - Entities, repository interfaces
 InventoryStore.Application     - Services, DTOs, service interfaces
 InventoryStore.Infrastructure  - EF Core (SQLite), repository implementations
-InventoryStore.App             - ASP.NET Core web server + Windows service host
-InventoryStore.Tray            - Lightweight tray companion (manages the service)
+InventoryStore.App             - ASP.NET Core web server + systemd service host
 ```
 
-Data is stored in `%APPDATA%\InventoryStore\inventory.db` (SQLite). The schema is automatically migrated on startup - no manual migration steps required.
+Data is stored in `inventory.db` (SQLite) in the data folder, `/var/lib/inventorystore` (`INVENTORYSTORE_DATA` in the systemd unit). The schema is automatically migrated on startup - no manual migration steps required.
 
 ---
 

@@ -1,7 +1,7 @@
 // t-stay.mjs <port> <phase>: "Stay signed in" (#52 part A). Phases share state in stay-<port>.json:
 //   setup   users, sign-ins with and without "stay", checks a), b)
 //   after   (after a restart of the app) both sign-ins still count, c)
-//   revoke  new password / suspension / role change / tray reset end sign-ins, d)
+//   revoke  new password / suspension / role change / admin reset on the server end sign-ins, d)
 //   roles   all four roles reach their pages without script errors, e)
 import { open, ticketforge, launch } from './lib.mjs';
 import { execFileSync } from 'child_process';
@@ -181,11 +181,11 @@ if (phase === 'revoke') {
   check(before.status() !== 200 && after.status() === 200, 'd) role takes effect after signing in again', `Reports ${before.status()} -> ${after.status()}`);
   await settingsPost(admin.page, 'EditUser', { 'Edit.UserId': id('sam'), 'Edit.FirstName': 'SAM', 'Edit.Role': '3', 'Edit.IsActive': 'true' });
 
-  // the tray's reset through the local API
+  // the reset of reset-admin-password.sh, through the local API
   const secret = readFileSync(`${data}/local-api.key`, 'utf8').trim();
   const reset = await fetch(`${base}/api/local/reset-admin`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Secret': secret }, body: JSON.stringify({ newPassword: PASS }) });
-  check(reset.status === 200, 'd) tray reset of the admin password', String(reset.status));
-  check(!(await signedIn(admin.ctx)), 'd) tray reset: the admin is signed out everywhere');
+  check(reset.status === 200, 'd) server reset of the admin password', String(reset.status));
+  check(!(await signedIn(admin.ctx)), 'd) server reset: the admin is signed out everywhere');
   check(await signedIn((await login('testadmin', false)).ctx), 'd) ... and signs in with the new password');
   // put the passwords back for later phases
   const a2 = await login('testadmin', false);

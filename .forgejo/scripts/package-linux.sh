@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the release the test instance installs: the self-contained Linux app, the pinned Node with the TypeScript
-# server beside it (#65 step 3) and the files in .forgejo/deploy.
+# server beside it (#65 step 3), the files in .forgejo/deploy and linux/reset-admin-password.sh.
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
@@ -42,6 +42,8 @@ cp -R "$tmp/node" "$rel/node"
 sh .forgejo/scripts/set-node-paths.sh "$rel/appsettings.json" node/node node/server.mjs
 mkdir -p "$rel/deploy"
 cp .forgejo/deploy/* "$rel/deploy/"
+# Sets a lost admin password on the server: sudo bash deploy/reset-admin-password.sh inventar
+cp linux/reset-admin-password.sh "$rel/deploy/"
 printf '%s\n' "$sha" >"$rel/COMMIT"
 chmod -R u+rwX,go+rX,go-w "$rel"
 

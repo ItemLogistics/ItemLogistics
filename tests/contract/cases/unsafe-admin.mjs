@@ -1,4 +1,4 @@
-// The unsafe routes of the administration, the tray companion and the Public API. Many of them act outside the database
+// The unsafe routes of the administration, the local API and the Public API. Many of them act outside the database
 // on any request that gets through (restart the app, send a push, start or stop a tunnel, make an SSH key, ask for
 // updates, send the usage report), so they are sent only to the identities they refuse (refusedBy). The others get a
 // body the handler refuses before it acts. withoutCsrf adds each request once more without the antiforgery token.
@@ -31,7 +31,7 @@ export default withoutCsrf([
     },
     { name: 'tunnel-start-serveo-empty', method: 'POST', path: '/api/tunnel/start-serveo', json: { subdomain: ' ' }, partial: 'a subdomain starts a tunnel' },
 
-    // The tray companion's reset of the admin password: only with the secret, and only a password of 8 characters or
+    // The reset of the admin password through the local API (reset-admin-password.sh): only with the secret, and only a password of 8 characters or
     // more is taken.
     { name: 'reset-admin-empty', method: 'POST', path: '/api/local/reset-admin', json: {} },
     { name: 'reset-admin-short', method: 'POST', path: '/api/local/reset-admin', json: { newPassword: 'short' }, identities: ['tray'] },

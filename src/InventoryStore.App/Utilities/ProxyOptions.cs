@@ -20,13 +20,8 @@ namespace InventoryStore.App.Utilities;
 //   * RedirectToTls (opt-in) sends plain-HTTP requests to https://, using the
 //     forwarded scheme -- never the local port, which is always HTTP behind a proxy.
 //
-// Configuration comes from IConfiguration, so it can be set either way:
-//
-//   Windows  -- appsettings.json next to the executable:
-//       "Proxy": { "Port": 8080, "RedirectToTls": true }
-//
-//   Linux    -- Environment= lines in the systemd unit or a drop-in
-//               (/etc/systemd/system/inventorystore.service.d/hosted.conf):
+// Configuration comes from IConfiguration, usually Environment= lines in the systemd unit
+// or a drop-in (/etc/systemd/system/inventorystore.service.d/hosted.conf):
 //       Environment=Proxy__Port=8080
 //       Environment=Proxy__RedirectToTls=true
 //
@@ -42,7 +37,7 @@ internal sealed record ProxyOptions(
     private static readonly Lazy<ProxyOptions> _current = new(() => Load(BuildConfiguration()));
 
     // Resolved once per process, from the same sources the host itself reads. Startup,
-    // the tray companion and TunnelService all go through this so they agree on the port.
+    // the local API status and TunnelService all go through this so they agree on the port.
     internal static ProxyOptions Current => _current.Value;
 
     // The port the web UI actually listens on: the override when proxy mode is on,

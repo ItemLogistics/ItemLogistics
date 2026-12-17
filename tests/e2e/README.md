@@ -59,10 +59,10 @@ answered after it). Its sign-out part is issue #63 and only printed.
   sign-in; `ok()`, `summary()`, `addUsers()`, `signIn()` (the sign-in form without a browser), `out(port)`, and
   `ticketforge()`, a small tool that reads the sign-in cookie and moves its time back.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
-- Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the tray's local API; it resets the
-  admin password on the way and puts the test password back), `t-mail.sh` (password reset links only for this
-  computer's own address; it turns mail on with a dummy account; `t-mail-page.mjs` checks the page for it). Each takes
-  the port and runs under `suite.sh`.
+- Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
+  `linux/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
+  script), `t-mail.sh` (password reset links only for this computer's own address; it turns mail on with a dummy
+  account; `t-mail-page.mjs` checks the page for it). Each takes the port and runs under `suite.sh`.
 - `probes/`: probes, not tests. They print what the app does where the right behaviour is still open, and check
   nothing. Run them by hand: `node probes/<name>.mjs <port>` on a running demo (`demo.sh`). `late-release.mjs` holds
   the open question of #51 from `t-late2` (a quantity typed fast); a client let go of while a scan is on its way is

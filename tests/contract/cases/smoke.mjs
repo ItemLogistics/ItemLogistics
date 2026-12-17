@@ -1,4 +1,4 @@
-// Smoke cases: one of each kind of answer (plain text, a page for anonymous visitors, the tray API, the Public API, a
+// Smoke cases: one of each kind of answer (plain text, a page for anonymous visitors, the local API, the Public API, a
 // page behind sign-in), so that the harness, the seed and every identity are checked end to end.
 export default [
     { name: 'health', path: '/health' },

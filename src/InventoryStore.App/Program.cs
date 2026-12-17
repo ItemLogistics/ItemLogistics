@@ -20,11 +20,9 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Net.Http.Json;
-#if !LINUX
-using InventoryStore.App.Tray;
-using Microsoft.Extensions.Hosting.WindowsServices;
-using WinForms = System.Windows.Forms;
-#endif
+
+// The app runs on Linux only (systemd). This also tells the platform analyzer that Unix-only calls are fine here.
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
 
 namespace InventoryStore.App;
 
@@ -310,75 +308,27 @@ internal class Program
         s.SdsUrl, s.FetchedAt
     };
 
-    // "Restart Service" stops the app and leaves the start to a service manager: systemd (Restart=always) or Windows
-    // (the installer's recovery actions). Without one (started by hand, the tray mode) it would only stop.
-#if LINUX
+    // "Restart Service" stops the app and leaves the start to systemd (Restart=always). Without it (started by hand)
+    // the app would only stop.
     internal static bool Supervised => Microsoft.Extensions.Hosting.Systemd.SystemdHelpers.IsSystemdService();
-#else
-    internal static bool Supervised => WindowsServiceHelpers.IsWindowsService();
-#endif
 
-    [STAThread]
     static void Main(string[] args)
     {
-#if !LINUX
-        var windowsLanguage = System.Globalization.CultureInfo.CurrentUICulture;
-#endif
         // Work outside a request (logs, background jobs) stays English, whatever the language of the computer.
         System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en");
         // .NET names all time zones in the language of the first lookup. Without this, the first visitor decides it for everybody.
         _ = Utilities.TimeZones.Options;
         if (Tools.RouteDump.TryRun(args, CreateHostBuilder, ConfigureApp, DisabledHttps)) return; // --dump-routes <file>
 
-#if LINUX
-        // Linux runs headless as a systemd service, no tray companion.
-        // UseSystemd (unlike UseWindowsService) does not set the content root, so
-        // pin it to the executable's directory; otherwise static files (wwwroot)
-        // and appsettings.json are resolved against the service's working dir ("/").
+        // Runs headless as a systemd service. UseSystemd does not set the content root, so pin it to the
+        // executable's directory; otherwise static files (wwwroot) and appsettings.json are resolved against the
+        // service's working dir ("/").
         CreateHostBuilder(args)
             .UseContentRoot(AppContext.BaseDirectory)
             .UseSystemd()
             .Build()
             .Run();
-#else
-        if (WindowsServiceHelpers.IsWindowsService())
-        {
-            RunAsService(args);
-        }
-        else
-        {
-            RunAsTrayApplication(args, windowsLanguage);
-        }
-#endif
     }
-
-#if !LINUX
-    static void RunAsService(string[] args)
-    {
-        CreateHostBuilder(args)
-            .UseWindowsService()
-            .Build()
-            .Run();
-    }
-
-    static void RunAsTrayApplication(string[] args, System.Globalization.CultureInfo language)
-    {
-        WinForms.Application.EnableVisualStyles();
-        WinForms.Application.SetCompatibleTextRenderingDefault(false);
-
-        var host = CreateHostBuilder(args).Build();
-        var cts = new CancellationTokenSource();
-
-        _ = Task.Run(() => host.RunAsync(cts.Token));
-        Thread.Sleep(800);
-
-        System.Globalization.CultureInfo.CurrentUICulture = language;
-        WinForms.Application.Run(new TrayApplicationContext(host.Services, cts));
-
-        cts.Cancel();
-        try { host.WaitForShutdown(); } catch { }
-    }
-#endif
 
     static IHostBuilder CreateHostBuilder(string[] args) =>
         Host.CreateDefaultBuilder(args)
@@ -654,7 +604,7 @@ internal class Program
 
         if (app.ApplicationServices.GetRequiredService<LocalApiSecret>().Problem is { } problem)
             app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger<LocalApiSecret>()
-                .LogWarning("The tray program cannot connect, its key file could not be used: {Problem}", problem);
+                .LogWarning("The local API (reset-admin-password.sh) is closed, its key file could not be used: {Problem}", problem);
 
         if (env.IsDevelopment())
             app.UseDeveloperExceptionPage();
@@ -788,7 +738,7 @@ internal class Program
             endpoints.MapPublicApi();
             endpoints.MapApiKeyManagement();
 
-            // ── Local tray-companion API (no login, but the secret from the data folder) ────────
+            // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder) ────────
             endpoints.MapGet("/api/local/status", (HttpContext ctx, LocalApiSecret secret, TunnelService tunnel) =>
             {
                 if (!LocalApiGuard.Allows(ctx, secret)) return Results.Forbid();
@@ -1776,13 +1726,9 @@ internal class Program
                 return Results.Ok(new { ok, code });
             });
 
-            endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime, IServiceProvider services) =>
+            endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime) =>
             {
                 if (!Supervised) return Results.Conflict();    // nothing would start it again
-#if !LINUX
-                // Windows starts a service again only when it stops with an error; a wanted stop (net stop) is left alone
-                if (services.GetService<IHostLifetime>() is System.ServiceProcess.ServiceBase service) service.ExitCode = 1067;
-#endif
                 _ = Task.Run(async () => { await Task.Delay(800); lifetime.StopApplication(); });
                 return Results.Ok();
             });

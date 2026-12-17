@@ -1,41 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <!-- Linux builds (RID linux-*) run headless under systemd; Windows builds host
-         the WinForms tray companion. Plain `dotnet build`/`dotnet run` with no RID
-         defaults to the Windows configuration. -->
-    <IsLinuxBuild Condition="$(RuntimeIdentifier.StartsWith('linux'))">true</IsLinuxBuild>
-
-    <TargetFramework Condition="'$(IsLinuxBuild)' == 'true'">net11.0</TargetFramework>
-    <TargetFramework Condition="'$(IsLinuxBuild)' != 'true'">net11.0-windows</TargetFramework>
+    <!-- Runs headless on Linux under systemd. -->
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
 
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
 
-    <UseWindowsForms Condition="'$(IsLinuxBuild)' != 'true'">true</UseWindowsForms>
-    <OutputType Condition="'$(IsLinuxBuild)' == 'true'">Exe</OutputType>
-    <OutputType Condition="'$(IsLinuxBuild)' != 'true'">WinExe</OutputType>
-    <DefineConstants Condition="'$(IsLinuxBuild)' == 'true'">$(DefineConstants);LINUX</DefineConstants>
-
     <RootNamespace>InventoryStore.App</RootNamespace>
     <AssemblyName>InventoryStore.App</AssemblyName>
-    <ApplicationIcon Condition="Exists('..\..\assets\icon.ico')">..\..\assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <!-- The tray companion is WinForms-based; exclude it from the Linux build. -->
-  <ItemGroup Condition="'$(IsLinuxBuild)' == 'true'">
-    <Compile Remove="Tray\**\*.cs" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(IsLinuxBuild)' == 'true'">
-    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(IsLinuxBuild)' != 'true'">
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.1" />
-  </ItemGroup>
-
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.1" />
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Microsoft.Extensions.Logging.Log4Net.AspNetCore" Version="10.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />

@@ -1,8 +1,8 @@
 # Contract test
 
 Records what the app answers on its routes, per identity and language, so that a rebuilt server (#65) can be checked
-against the same answers. Black-box: the harness talks to the server only through `BASE_URL` and reads the tray secret
-from `DATA_DIR`. No dependencies beyond Node 26 (built-in `fetch`, `node:test`, `node:sqlite`, `node:crypto`); CI runs it
+against the same answers. Black-box: the harness talks to the server only through `BASE_URL` and reads the local API key
+(`local-api.key`) from `DATA_DIR`. No dependencies beyond Node 26 (built-in `fetch`, `node:test`, `node:sqlite`, `node:crypto`); CI runs it
 on the pinned 26.15.0 (`.forgejo/scripts/fetch-node.sh`).
 
 ## Run
@@ -30,9 +30,11 @@ The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs
 ## Identities and languages
 
 `anonymous`, `admin`, `manager`, `viewer`, `staff` (signed in once per run), `apikey` (`X-Api-Key`) and `tray`
-(`X-Local-Secret`). Each request sends `Accept-Language: de` or `en`; the culture cookie is never kept. Redirects are not
-followed. For every method except GET and HEAD a fresh antiforgery token is taken from the case's `owner` page and sent
-as the form field and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
+(`X-Local-Secret`, the key of `local-api.key` that `linux/reset-admin-password.sh` sends). `tray` keeps its name from
+the Windows tray program that used the key first, so that the keys of the recorded answers stay as they are. Each
+request sends `Accept-Language: de` or `en`; the culture cookie is never kept. Redirects are not followed. For every
+method except GET and HEAD a fresh antiforgery token is taken from the case's `owner` page and sent as the form field
+and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 
 The minimal APIs under `/api` do not check the antiforgery token today: the records of `-no-csrf` cases are the same as
 those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change (the
@@ -261,7 +263,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   own is in a record.
 - **Checks.** What masking hides is checked before it (`verify`, recorded as `checks`): for a new and a rotated API key,
   that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`ApiKeyCrypto.Hash`), and for
-  the rotation that the old hash is kept as `PreviousKeyHash`; after the tray's reset of the admin password, that the
+  the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
   admin signs in with the new password and no longer with the old one. The secrets a settings form saves (the ntfy
   token, the AI and Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
   `checks.secretsSaved` says whether each was stored as sent. A changed setting keeps its `Key` in the record.
@@ -310,7 +312,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   does not hold exactly the keys of the cases.
 - **Order.** The `/api` writes, then the page writes (`page-items`, `page-stock`, `page-catalog`, `page-config`,
   `page-clients`, `page-auth`), then the writes that end a sign-in, in this order: `page-users` (each on a user of its
-  own), the reset of the admin password through the tray (`writes/admin.mjs`, which ends the admin's sign-in) and the
+  own), the reset of the admin password through the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the
   restore (`writes/restore.mjs`, which ends every sign-in but its own) last.
 
 Adding a write case: an entry in `writes/<area>.mjs` (fields in `lib/writes.mjs`), its own rows in `seedWrites` in

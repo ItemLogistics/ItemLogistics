@@ -9,18 +9,16 @@ public static class SignInKeyFolder
     public const string Name = "keys";
 
     /// <summary>
-    /// Where ASP.NET keeps the keys when nothing is configured (simplified from its own search order).
-    /// On Windows the local application data of the account; elsewhere LOCALAPPDATA if set, else HOME/.aspnet.
+    /// Where ASP.NET keeps the keys when nothing is configured (simplified from its own search order):
+    /// LOCALAPPDATA if set, else HOME/.aspnet.
     /// </summary>
-    public static string? DefaultFolder(bool windows, string? windowsLocalAppData, string? localAppDataVariable, string? home)
+    public static string? DefaultFolder(string? localAppDataVariable, string? home)
     {
         static string? Combine(string? root, params string[] parts) =>
             string.IsNullOrEmpty(root) ? null : Path.Combine([root, .. parts]);
 
-        return windows
-            ? Combine(windowsLocalAppData, "ASP.NET", "DataProtection-Keys")
-            : Combine(localAppDataVariable, "ASP.NET", "DataProtection-Keys")
-              ?? Combine(home, ".aspnet", "DataProtection-Keys");
+        return Combine(localAppDataVariable, "ASP.NET", "DataProtection-Keys")
+            ?? Combine(home, ".aspnet", "DataProtection-Keys");
     }
 
     /// <summary>

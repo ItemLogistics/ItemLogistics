@@ -130,7 +130,7 @@ public class AuthenticationService : IUserAuthService
             UserId = admin.Id,
             Username = admin.Username,
             Action = "PasswordReset",
-            Details = "Admin password reset via system tray"
+            Details = "Admin password reset on the server"
         });
 
         return admin.Username;

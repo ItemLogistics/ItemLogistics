@@ -6,8 +6,7 @@ public static class DataFolder
     //
     // Set INVENTORYSTORE_DATA to override — the Linux systemd unit points it at
     // /var/lib/inventorystore, which the service user can write to. When unset it
-    // falls back to the per-OS common application-data folder (C:\ProgramData
-    // on Windows), preserving the original Windows behaviour.
+    // falls back to the common application-data folder of .NET (/usr/share on Linux).
     public static string Path
     {
         get

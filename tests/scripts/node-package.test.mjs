@@ -1,5 +1,6 @@
-// Tests for the Node part of the Linux package (#65 step 3d), without building it: set-node-paths.sh writes the two
-// settings into a published appsettings.json, and the layout package-linux.sh builds is the one the deployers check.
+// Tests for the Node part of the Linux package (#65 step 3d), without building it: node-folder.sh lays out the node/
+// folder, set-node-paths.sh writes the two settings into a published appsettings.json, and the layout package-linux.sh
+// builds is the one the deployers check.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -8,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const setPaths = repo('.forgejo/scripts/set-node-paths.sh');
 const appsettings = readFileSync(repo('src/InventoryStore.App/appsettings.json'), 'utf8');
@@ -57,10 +59,38 @@ test('the package layout is the one the deployers check', () => {
     assert.match(pack, /set-node-paths\.sh "\$rel\/appsettings\.json" node\/node node\/server\.mjs/);
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
     assert.match(pack, /\/health\?node=1/, 'the default smoke start checks Node');
+    assert.match(pack, /^cp linux\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the package carries the admin reset');
     const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
     assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
     assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);
     const kit = readFileSync(repo('deploy/autoupdate.sh'), 'utf8');
     assert.match(kit, /\[ -x "\$NEW_APP_DIR\/node\/node" \] && \[ -f "\$NEW_APP_DIR\/node\/server\.mjs" \]/);
     assert.match(readFileSync(repo('deploy/app.conf'), 'utf8'), /^HEALTH_PATH="\/health\?node=1"$/m);
+});
+
+test('node-folder.sh refuses an unknown target and an existing folder before it downloads anything', () => {
+    const work = mkdtempSync(join(tmpdir(), 'node-folder-'));
+    try {
+        const folder = (...args) => spawnSync('sh', ['.forgejo/scripts/node-folder.sh', ...args], { cwd: root, encoding: 'utf8' });
+        const unknown = folder(join(work, 'new'), 'win-x64');
+        assert.notEqual(unknown.status, 0);
+        assert.match(unknown.stderr, /usage/);
+        const existing = folder(work, 'linux-x64');
+        assert.notEqual(existing.status, 0);
+        assert.match(existing.stderr, /already exists/);
+        assert.doesNotMatch(existing.stderr + unknown.stderr, /downloading/);
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
+});
+
+test('node-folder.sh takes the Node program of the pin and the package uses it', () => {
+    const folderScript = readFileSync(repo('.forgejo/scripts/node-folder.sh'), 'utf8');
+    assert.match(folderScript, /^ {2}linux-x64\) program=node ;;$/m);
+    assert.match(folderScript, /fetch-node\.sh linux-x64\.tar\.gz\)/, 'the bundle is built with the pinned Linux Node');
+    assert.match(folderScript, /cp "\$node_dir\/LICENSE" "\$tmp\/server\/dist\/server\.mjs" "\$dir\/"/);
+    assert.match(folderScript, /cp src\/InventoryStore\.Application\/Localization\/\*\.json "\$dir\/texts\/"/);
+    assert.match(folderScript, /cmp -s "\$dir\/\$program" "\$source"/, 'the shipped program is checked against the pin');
+    const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
+    assert.match(pack, /^sh \.forgejo\/scripts\/node-folder\.sh "\$tmp\/node" linux-x64$/m);
 });

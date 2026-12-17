@@ -15,13 +15,10 @@ public sealed partial class TunnelService : IAsyncDisposable
     // actually bound. See ProxyOptions.
     private static readonly int AppPort = ProxyOptions.EffectiveHttpPort;
 
-    private static readonly string CloudflaredPath = Path.Combine(
-        AppPaths.DataDir, "tools",
-        OperatingSystem.IsWindows() ? "cloudflared.exe" : "cloudflared");
+    private static readonly string CloudflaredPath = Path.Combine(AppPaths.DataDir, "tools", "cloudflared");
 
-    private static string CloudflaredDownloadUrl => OperatingSystem.IsWindows()
-        ? "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
-        : "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64";
+    private const string CloudflaredDownloadUrl =
+        "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64";
 
     // ── Serveo / SSH paths ────────────────────────────────────────────────
     private static readonly string ServeoKeyPath = Path.Combine(
@@ -133,7 +130,7 @@ public sealed partial class TunnelService : IAsyncDisposable
         var existing = await settings.GetAsync("serveo.ssh.public");
         if (!string.IsNullOrWhiteSpace(existing)) return existing;
 
-        // Generate key pair using Windows built-in ssh-keygen
+        // Generate key pair with the ssh-keygen of the OpenSSH client
         var keygenExe = FindOpenSshExe("ssh-keygen");
         var tmpKey    = Path.Combine(Path.GetTempPath(), $"serveo_tmp_{Guid.NewGuid():N}");
         try
@@ -449,12 +446,10 @@ public sealed partial class TunnelService : IAsyncDisposable
             try   { sshExe = FindOpenSshExe("ssh"); }
             catch (InvalidOperationException)
             {
-                throw new Exception(OperatingSystem.IsWindows()
-                    ? N("ssh not found: ssh.exe not found. Enable OpenSSH Client via Settings > Apps > Optional Features.")
-                    : N("ssh not found: ssh not found. Install the OpenSSH client (e.g. sudo apt install openssh-client)."));
+                throw new Exception(N("ssh not found: ssh not found. Install the OpenSSH client (e.g. sudo apt install openssh-client)."));
             }
 
-            _logger.LogWarning("Serveo: ssh.exe = {Exe}", sshExe);
+            _logger.LogWarning("Serveo: ssh = {Exe}", sshExe);
             _logger.LogWarning("Serveo: key file = {File}", keyFile);
 
             var args = string.Join(" ",
@@ -588,25 +583,12 @@ public sealed partial class TunnelService : IAsyncDisposable
         return (url, failure, outputLog.ToString());
     }
 
-    private static string FindOpenSshExe(string baseName)
+    private static string FindOpenSshExe(string fileName)
     {
-        var fileName = OperatingSystem.IsWindows() ? baseName + ".exe" : baseName;
-
-        if (OperatingSystem.IsWindows())
+        foreach (var dir in new[] { "/usr/bin", "/bin", "/usr/local/bin" })
         {
-            // Windows built-in OpenSSH (Windows 10 1809+)
-            var win = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.System),
-                "OpenSSH", fileName);
-            if (File.Exists(win)) return win;
-        }
-        else
-        {
-            foreach (var dir in new[] { "/usr/bin", "/bin", "/usr/local/bin" })
-            {
-                var p = Path.Combine(dir, fileName);
-                if (File.Exists(p)) return p;
-            }
+            var p = Path.Combine(dir, fileName);
+            if (File.Exists(p)) return p;
         }
 
         // Fall back to PATH
@@ -616,9 +598,8 @@ public sealed partial class TunnelService : IAsyncDisposable
             if (File.Exists(p)) return p;
         }
 
-        throw new InvalidOperationException(OperatingSystem.IsWindows()
-            ? $"{fileName} not found. Enable OpenSSH Client via Settings > Apps > Optional Features."
-            : $"{fileName} not found. Install the OpenSSH client (e.g. sudo apt install openssh-client).");
+        throw new InvalidOperationException(
+            $"{fileName} not found. Install the OpenSSH client (e.g. sudo apt install openssh-client).");
     }
 
     // ── Shared helpers ────────────────────────────────────────────────────
@@ -636,12 +617,11 @@ public sealed partial class TunnelService : IAsyncDisposable
         {
             await File.WriteAllBytesAsync(partFile, bytes);
 
-            // Downloaded binaries (cloudflared) need the execute bit on Linux/macOS.
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(partFile,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
-                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
-                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            // Downloaded binaries (cloudflared) need the execute bit.
+            File.SetUnixFileMode(partFile,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
             File.Move(partFile, destPath, overwrite: true);
         }
         finally
