@@ -9,7 +9,6 @@
 
 # Local build/publish output
 publish/
-installer/Output/
 
 # Build results
 [Dd]ebug/

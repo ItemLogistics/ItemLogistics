@@ -116,8 +116,8 @@ public class SignInStampTests : IAsyncLifetime
         await AssertEndsSignIns(_staff, a => a.ResetUserPasswordAsync(_staff, "new password"));
 
     [Fact]
-    public async Task TheTraysAdminReset_EndsTheAdminsSignIns() =>
-        // The tray calls this directly, and through /api/local/reset-admin when it runs apart from the service
+    public async Task TheServerAdminReset_EndsTheAdminsSignIns() =>
+        // reset-admin-password.sh reaches this through /api/local/reset-admin
         await AssertEndsSignIns(_admin, a => a.ResetAdminPasswordAsync("new admin password"));
 
     [Fact]

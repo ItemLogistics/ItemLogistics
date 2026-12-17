@@ -2,7 +2,7 @@
 # run.sh [record]: the contract test against the app of this worktree, on PORT (default 7190).
 #   1. builds the app and starts it on a fresh database (tests/e2e/app.sh)
 #   2. creates the first admin through /Auth/Setup (first-admin.mjs)
-#   3. stops the app, seeds the database and the tray secret (seed-contract.mjs)
+#   3. stops the app, seeds the database and the local API key (seed-contract.mjs)
 #   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
 #      the routes that move to Node first with expected/headers.json (live/headers.test.mjs), or with "record" rewrites
 #      expected/ (record.mjs)

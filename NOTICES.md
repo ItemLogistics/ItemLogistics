@@ -28,14 +28,6 @@ https://github.com/dotnet/efcore/blob/main/LICENSE.txt
 
 ---
 
-## Microsoft.Extensions.Hosting.WindowsServices
-
-**Copyright** (c) .NET Foundation and Contributors  
-**License:** MIT  
-https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
-
----
-
 ## Swashbuckle.AspNetCore
 
 **Copyright** (c) 2016 Richard Morris  
@@ -100,8 +92,8 @@ Forwards requests from the app to the Node server that runs beside it. It brings
 license file  
 https://github.com/nodejs/node/blob/main/LICENSE
 
-Runs the server that works beside the app. The Linux package and the Windows installer carry version 26.15.0 with its
-license file (`node/LICENSE`); on Windows its unchanged `node.exe` is named `node\ItemLogistics.Node.exe`.
+Runs the server that works beside the app. The Linux package carries version 26.15.0 with its license file
+(`node/LICENSE`).
 
 ---
 
@@ -192,7 +184,7 @@ Built into the program and shown under User Guide.
 **License:** Apache License 2.0  
 https://github.com/cloudflare/cloudflared/blob/master/LICENSE
 
-Cloudflared binaries are downloaded at runtime if the user enables a Cloudflare tunnel. They are not bundled with this installer.
+Cloudflared binaries are downloaded at runtime if the user enables a Cloudflare tunnel. They are not bundled with the app.
 
 ---
 
@@ -202,7 +194,7 @@ Cloudflared binaries are downloaded at runtime if the user enables a Cloudflare 
 **License:** MIT  
 https://github.com/localtunnel/localtunnel/blob/master/LICENSE
 
-LocalTunnel is invoked as a subprocess via `npx localtunnel` if the user enables a LocalTunnel. It is not bundled with this installer.
+LocalTunnel is invoked as a subprocess via `npx localtunnel` if the user enables a LocalTunnel. It is not bundled with the app.
 
 ---
 
@@ -223,7 +215,7 @@ https://unece.org/transport/dangerous-goods/ghs-pictograms
 
 ## External Data Services
 
-Inventory Store can query the following free public data services at runtime when you use the related features. These services are not bundled with the installer, and a request is only made when you perform a lookup. Product pictures are loaded by the browser from the servers these services link to. An admin can switch off the three barcode services and their pictures under Settings > Modules > Online Product Lookup.
+Inventory Store can query the following free public data services at runtime when you use the related features. These services are not bundled with the app, and a request is only made when you perform a lookup. Product pictures are loaded by the browser from the servers these services link to. An admin can switch off the three barcode services and their pictures under Settings > Modules > Online Product Lookup.
 
 - **PubChem** (U.S. National Institutes of Health / National Library of Medicine) - chemical safety data for the optional Safety Data Sheets module.  
   https://pubchem.ncbi.nlm.nih.gov/

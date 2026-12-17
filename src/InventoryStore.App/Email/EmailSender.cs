@@ -79,7 +79,7 @@ public sealed class EmailSender(IHttpClientFactory httpFactory, ISettingsService
 
             var body = await response.Content.ReadAsStringAsync(ct);
             // Error, not Warning: a rejected send means the recipient never got the email
-            // (e.g. a password-reset link), which is worth surfacing to the Windows Event Log.
+            // (e.g. a password-reset link), which is worth surfacing in the log.
             logger.LogError("Mailjet send failed ({Status}): {Body}", (int)response.StatusCode, body);
             var status = (int)response.StatusCode;
             var hint = status == 401 ? T("Check the API key and secret key.") : ExtractError(body);

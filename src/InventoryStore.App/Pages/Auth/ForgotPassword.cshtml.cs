@@ -31,7 +31,7 @@ public class ForgotPasswordModel : PageModel
     public async Task<IActionResult> OnGetAsync()
     {
         // The link only makes sense once email is actually configured; otherwise send
-        // people back to the login page's system-tray fallback hint.
+        // people back to the login page's hint (an admin or reset-admin-password.sh).
         if (!await IsAvailableAsync())
             return RedirectToPage("/Auth/Login");
         return Page();

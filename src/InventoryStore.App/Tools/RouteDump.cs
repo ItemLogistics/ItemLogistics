@@ -40,7 +40,7 @@ internal static class RouteDump
         }
         var target = Path.GetFullPath(args[i + 1]);
         // The host's command-line configuration must not see the two arguments. The content root is the app's folder,
-        // as for the Linux and Windows services, so appsettings.json is found from any working directory.
+        // as for the systemd service, so appsettings.json is found from any working directory.
         using var host = createHost(args.Where((_, k) => k != i && k != i + 1).ToArray())
             .UseContentRoot(AppContext.BaseDirectory).Build();
         var app = new ApplicationBuilder(host.Services);
@@ -104,7 +104,7 @@ internal static class RouteDump
     static string PathOf(RouteEndpoint e) => "/" + (e.RoutePattern.RawText ?? "").TrimStart('/');
 
     // "anonymous" ([AllowAnonymous]), "cookie" (signed in; roles empty means any role) or "none" (no auth metadata;
-    // API key and tray secret checks are endpoint filters or handler code, not metadata). Every attribute and policy
+    // API key and local key checks are endpoint filters or handler code, not metadata). Every attribute and policy
     // must pass, so the allowed roles are the intersection of each non-empty role list.
     static (string, string[]) Auth(IEnumerable<object> metadata)
     {

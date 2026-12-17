@@ -6,7 +6,7 @@ This guide covers the most common tasks. For full documentation see the [User Gu
 
 ## 1. First login
 
-After installation, open **http://localhost:5050** or double-click the tray icon.
+After installation, open **http://localhost:5050** (or `http://<server-ip>:5050`) in a browser.
 
 You will be prompted to create an admin account - enter a username and password (minimum 8 characters). This is a one-time setup; the page disappears once an account exists.
 
@@ -178,7 +178,16 @@ To let staff access Inventory Store from outside the office:
 
 ## 14. Reset the admin password
 
-If locked out, right-click the tray icon and choose **Reset Admin Password**.
+If locked out, and no email is set up for **Forgot your password?**, set a new password on the server while the
+service runs:
+
+```bash
+sudo bash reset-admin-password.sh
+```
+
+It asks for the new password twice and ends every sign-in of the admin account. The script is in `linux/` of the
+repository (in the test instance's package: `deploy/`). A service with another name than `inventorystore` goes as the
+first argument.
 
 ---
 
@@ -212,15 +221,3 @@ The Terminal is a simple, full-screen page with big buttons for a tablet or fron
 If an item has none left, a red **Out of stock** message shows and the button is turned off.
 
 Tip: create a **Staff** user (see step 12) for front-desk people. Staff log straight into the Terminal and have just the buttons they need. Admins and Managers can open the Terminal any time from the tablet icon in the top bar and use the **home** button to return to the main app.
-
----
-
-## Tray icon menu
-
-| Item | Action |
-|---|---|
-| Open Inventory Store | Opens the web UI in your default browser |
-| Local: http://... | Shows the local network address - click to copy |
-| Tunnel: ... | Shows the active tunnel URL - click to copy |
-| Reset Admin Password | Resets the admin password without logging in |
-| Exit | Closes the tray companion (service keeps running) |

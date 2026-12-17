@@ -8,7 +8,7 @@ import { terminalAllowed } from '../src/modules/app-manifest/manifest.ts';
 import { contractRecords, forwarded } from './texts-helpers.ts';
 
 // What the .NET app sends for each identity of the contract test: only a cookie sign-in has roles; the API key and the
-// tray secret are not a sign-in for the manifest.
+// local API key (identity tray) are not a sign-in for the manifest.
 const ROLES: Readonly<Record<string, string | undefined>> = {
     anonymous: undefined, admin: 'Admin', manager: 'Manager', staff: 'Staff', viewer: 'Viewer', apikey: undefined, tray: undefined,
 };

@@ -459,14 +459,7 @@
                         <dd class="col-7">@(Model.ProxyRedirectToTls ? T("Enabled") : T("Disabled"))</dd>
                         <dt class="col-5">@T("Configured in")</dt>
                         <dd class="col-7 text-break">
-                            @if (OperatingSystem.IsWindows())
-                            {
-                                @THtml("the <code>Proxy</code> section of <code>appsettings.json</code>")
-                            }
-                            else
-                            {
-                                @THtml("<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in the systemd unit")
-                            }
+                            @THtml("<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in the systemd unit")
                         </dd>
                     </dl>
                 </div>

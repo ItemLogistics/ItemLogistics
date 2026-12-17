@@ -12,13 +12,13 @@ const script = fileURLToPath(new URL('../../.forgejo/scripts/fetch-node.sh', imp
 const source = readFileSync(script, 'utf8');
 const pin = (name) => source.match(new RegExp(`^${name}=(\\S+)$`, 'm'))?.[1];
 const version = pin('NODE_VERSION');
-const hashes = ['SHA256_LINUX_X64_TAR_GZ', 'SHA256_LINUX_X64_TAR_XZ', 'SHA256_WIN_X64_ZIP', 'SHA256_WIN_X64_NODE_EXE'];
+const hashes = ['SHA256_LINUX_X64_TAR_GZ', 'SHA256_LINUX_X64_TAR_XZ'];
 
 function run(args, env) {
     return spawnSync('sh', [script, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 }
 
-test('the Node pin is a version and four SHA256 values', () => {
+test('the Node pin is a version and two SHA256 values', () => {
     assert.match(version ?? '', /^\d+\.\d+\.\d+$/);
     const values = hashes.map(pin);
     for (const [i, value] of values.entries()) assert.match(value ?? '', /^[0-9a-f]{64}$/, hashes[i]);

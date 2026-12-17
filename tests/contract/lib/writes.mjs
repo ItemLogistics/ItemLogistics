@@ -60,7 +60,7 @@ import { PAGE_USERS } from './page-fixtures.mjs';
 import { PAGE_CHECKS, copyJar } from './page-writes.mjs';
 
 // The run order. The page writes follow the /api writes; the writes that end a sign-in come last, in a fixed order:
-// those of page-users (each on a user of its own), the reset of the admin password through the tray (admin), and the
+// those of page-users (each on a user of its own), the reset of the admin password through the local API (admin), and the
 // restore, which ends every sign-in but its own.
 export const WRITE_AREAS = ['stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan',
     'lookups', 'page-items', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth', 'page-users',

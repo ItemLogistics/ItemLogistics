@@ -183,17 +183,13 @@ public class SignInCheckTests : IDisposable
     [Fact]
     public void TheOldKeys_AreWhereAspNetKeptThemByDefault()
     {
-        Assert.Equal(Path.Combine("C:/profile/AppData/Local", "ASP.NET", "DataProtection-Keys"),
-            SignInKeyFolder.DefaultFolder(true, "C:/profile/AppData/Local", "ignored", "ignored"));
-        Assert.Null(SignInKeyFolder.DefaultFolder(true, "", "ignored", "ignored"));
-
         Assert.Equal(Path.Combine("/srv/local", "ASP.NET", "DataProtection-Keys"),
-            SignInKeyFolder.DefaultFolder(false, "ignored", "/srv/local", "/home/app"));
+            SignInKeyFolder.DefaultFolder("/srv/local", "/home/app"));
         Assert.Equal(Path.Combine("/home/app", ".aspnet", "DataProtection-Keys"),
-            SignInKeyFolder.DefaultFolder(false, "ignored", null, "/home/app"));
+            SignInKeyFolder.DefaultFolder(null, "/home/app"));
         Assert.Equal(Path.Combine("/home/app", ".aspnet", "DataProtection-Keys"),
-            SignInKeyFolder.DefaultFolder(false, "ignored", "", "/home/app"));
-        Assert.Null(SignInKeyFolder.DefaultFolder(false, "ignored", null, null));
+            SignInKeyFolder.DefaultFolder("", "/home/app"));
+        Assert.Null(SignInKeyFolder.DefaultFolder(null, null));
     }
 
     private (string old, string keys) Folders()
