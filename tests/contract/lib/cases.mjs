@@ -1,0 +1,116 @@
+// The cases and their recorded answers. A file cases/<area>.mjs exports a list of cases as its default export; the
+// answers are in expected/<area>.json, one record per line, keyed "case|identity|lang".
+//
+// A case:
+//   name        unique within the area, part of the key
+//   method      default GET
+//   path        the URL sent, with seeded ids filled in (a query is allowed)
+//   route       the path template in routes.json it covers, when it differs from path (e.g. /api/items/{id:int}); a
+//               page handler stays part of it (/Inventory?handler=ItemStatus), see matchCase
+//   identities  default all seven (see identities.mjs)
+//   langs       default ['de', 'en']; /api/v1 is English only
+//   form, json  the body; owner, csrf: see identities.mjs
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { IDENTITIES } from './identities.mjs';
+import { answerDigest } from './digest.mjs';
+
+export const LANGS = ['de', 'en'];
+const dir = new URL('../', import.meta.url);
+
+// A path with its query split into the path and the page handler: "/Settings?handler=AddUser&tab=users" is
+// { path: '/Settings', handler: 'AddUser' }. Only the handler picks another route; other query parameters such as
+// ?tab=network do not.
+export function splitTarget(target) {
+    const at = target.indexOf('?');
+    const path = at < 0 ? target : target.slice(0, at);
+    const handler = at < 0 ? null : new URLSearchParams(target.slice(at + 1)).get('handler');
+    return { path, handler: handler || null };
+}
+
+const routeKey = (method, path, handler) => `${method} ${path}${handler ? `?handler=${handler}` : ''}`;
+
+// A path template as a regular expression: {id:int} is a number, {**file} anything, {name} one segment.
+export function templateRegex(template) {
+    const parts = template.split(/(\{[^}]+\})/).map(part => {
+        if (!part.startsWith('{')) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (part.startsWith('{*')) return '.*';
+        if (/:int\b/.test(part)) return '-?\\d+';
+        return part.endsWith('?}') ? '[^/]*' : '[^/]+';
+    });
+    return new RegExp(`^${parts.join('')}$`, 'i');
+}
+
+// routeIndex(routes): method, path and handler of every route in routes.json and routes-extra.json, each leading to
+// { id: "METHOD path" as in the list, template, handler }. An alias such as /Settings/Index leads only to the route
+// without a handler of the same method, and its template is the alias itself.
+export function routeIndex(routes) {
+    const index = new Map();
+    for (const r of routes) {
+        const { path, handler } = splitTarget(r.path);
+        const id = `${r.method} ${r.path}`;
+        index.set(routeKey(r.method, path, handler), { id, template: path, handler });
+        if (handler) continue;
+        for (const alias of r.aliases ?? []) index.set(routeKey(r.method, alias, null), { id, template: alias, handler: null });
+    }
+    return index;
+}
+
+// matchCase(index, c): { route } with the id of the route the case covers, or { error }. The route is looked up by the
+// method and by c.route, or else c.path, with its handler; then the path sent must fit the route's template and must
+// name the same handler (spelled the same), or none for a route without one.
+export function matchCase(index, c) {
+    const wanted = splitTarget(c.route ?? c.path);
+    const sent = splitTarget(c.path);
+    const key = routeKey(c.method, wanted.path, wanted.handler);
+    const hit = index.get(key);
+    if (!hit) return { error: `${key} is not in routes.json or routes-extra.json` };
+    if (!templateRegex(hit.template).test(sent.path)) return { error: `${c.path} does not fit ${hit.template}` };
+    if (sent.handler !== hit.handler)
+        return { error: `${c.path} sends the handler ${sent.handler ?? '(none)'}, ${hit.id} needs ${hit.handler ?? 'none'}` };
+    return { route: hit.id };
+}
+
+// loadCases(): [{ area, cases }] in file name order, so the run order and with it the seeded ids stay the same.
+export async function loadCases() {
+    const files = readdirSync(new URL('cases/', dir)).filter(f => f.endsWith('.mjs')).sort();
+    const areas = [];
+    for (const f of files) {
+        const cases = (await import(new URL(`cases/${f}`, dir))).default;
+        areas.push({ area: f.replace(/\.mjs$/, ''), cases: cases.map(c => ({ method: 'GET', ...c })) });
+    }
+    return areas;
+}
+
+// The keys of a case in run order: identities as listed in IDENTITIES, then languages.
+export function expand(c) {
+    const ids = c.identities ?? IDENTITIES;
+    const langs = c.langs ?? LANGS;
+    return IDENTITIES.filter(i => ids.includes(i))
+        .flatMap(identity => LANGS.filter(l => langs.includes(l)).map(lang => ({ key: `${c.name}|${identity}|${lang}`, identity, lang })));
+}
+
+// runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
+export async function runCase(who, c, identity, lang, options) {
+    const { method, path, form, json, owner, csrf } = c;
+    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf });
+    return answerDigest(res, options);
+}
+
+const expectedUrl = area => new URL(`expected/${area}.json`, dir);
+
+export function readExpected(area) {
+    try {
+        return JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
+    } catch (e) {
+        if (e.code === 'ENOENT') return {};
+        throw e;
+    }
+}
+
+// One record per line, in run order, so a change shows as one changed line in review.
+export function formatExpected(records) {
+    const lines = Object.entries(records).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`);
+    return `{\n${lines.join(',\n')}\n}\n`;
+}
+
+export const writeExpected = (area, records) => writeFileSync(expectedUrl(area), formatExpected(records));

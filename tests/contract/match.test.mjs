@@ -1,0 +1,54 @@
+// How a case is matched to its route (matchCase in lib/cases.mjs), on the real route lists. Needs no server:
+// node --test tests/contract/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { matchCase, routeIndex, splitTarget } from './lib/cases.mjs';
+
+const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+const index = routeIndex([...read('routes.json'), ...read('routes-extra.json')]);
+const match = c => matchCase(index, { method: 'GET', ...c });
+
+test('splitTarget keeps only the handler of the query', () => {
+    assert.deepEqual(splitTarget('/Settings'), { path: '/Settings', handler: null });
+    assert.deepEqual(splitTarget('/Settings?tab=network'), { path: '/Settings', handler: null });
+    assert.deepEqual(splitTarget('/Settings?tab=users&handler=AddUser'), { path: '/Settings', handler: 'AddUser' });
+    assert.deepEqual(splitTarget('/Settings?handler='), { path: '/Settings', handler: null });
+});
+
+test('a handler case maps to its handler route', () => {
+    assert.deepEqual(match({ path: '/Inventory?handler=ItemStatus&id=3' }), { route: 'GET /Inventory?handler=ItemStatus' });
+    assert.deepEqual(match({ method: 'POST', path: '/Settings?tab=users&handler=AddUser' }),
+        { route: 'POST /Settings?handler=AddUser' });
+});
+
+test('a page case with another query parameter maps to the page route', () => {
+    assert.deepEqual(match({ path: '/Settings?tab=network' }), { route: 'GET /Settings' });
+    assert.deepEqual(match({ path: '/Inventory' }), { route: 'GET /Inventory' });
+});
+
+test('a handler case does not cover the page without a handler', () => {
+    assert.notDeepEqual(match({ path: '/Inventory?handler=ItemStatus' }), { route: 'GET /Inventory' });
+    assert.match(match({ path: '/Inventory?handler=ItemStatus', route: '/Inventory' }).error, /handler ItemStatus/);
+    assert.match(match({ path: '/Inventory', route: '/Inventory?handler=ItemStatus' }).error, /handler \(none\)/);
+});
+
+test('an unknown handler, a wrong method or a wrong spelling fails', () => {
+    assert.match(match({ path: '/Inventory?handler=NoSuchHandler' }).error, /not in routes\.json/);
+    assert.match(match({ method: 'POST', path: '/Inventory?handler=ItemStatus' }).error, /not in routes\.json/);
+    assert.match(match({ path: '/Inventory?handler=itemstatus' }).error, /not in routes\.json/);
+});
+
+test('an alias leads only to the route without a handler, and the path is checked against the alias', () => {
+    assert.deepEqual(match({ path: '/Settings/Index' }), { route: 'GET /Settings' });
+    assert.deepEqual(match({ path: '/Settings/Index?tab=users' }), { route: 'GET /Settings' });
+    assert.match(match({ path: '/Inventory/Index?handler=ItemStatus' }).error, /not in routes\.json/);
+    assert.match(match({ method: 'POST', path: '/Settings/Index' }).error, /not in routes\.json/);
+    assert.match(match({ path: '/Settings', route: '/Settings/Index' }).error, /does not fit \/Settings\/Index/);
+    assert.match(match({ path: '/Settings/Index', route: '/Settings' }).error, /does not fit \/Settings$/);
+});
+
+test('a template route checks the path sent against the template', () => {
+    assert.deepEqual(match({ path: '/health' }), { route: 'GET /health' });
+    assert.match(match({ path: '/health/extra', route: '/health' }).error, /does not fit/);
+});

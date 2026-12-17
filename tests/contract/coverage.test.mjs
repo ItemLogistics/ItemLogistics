@@ -1,0 +1,94 @@
+// The coverage gate of the contract test: every route in routes.json and routes-extra.json has a case in cases/*.mjs
+// or an entry in skip.json with a reason. A skip entry for a route that has a case or for no route at all fails, and
+// so does a case that matches no route, so the lists cannot go stale. Needs no server:
+// node --test tests/contract/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { IDENTITIES } from './lib/identities.mjs';
+import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const id = (method, path) => `${method} ${path}`;
+
+// One record per line between the opening and the closing bracket, so a diff shows whole records.
+function lines(name, open, close) {
+    const all = read(name).split('\n');
+    assert.equal(all[0], open, `${name}: first line`);
+    assert.deepEqual(all.slice(-2), [close, ''], `${name}: ends with "${close}" and a line break`);
+    const body = all.slice(1, -2);
+    body.forEach((line, i) => assert.ok(i === body.length - 1 ? !line.endsWith(',') : line.endsWith(','),
+        `${name}:${i + 2}: one record per line, separated by commas`));
+    return body.length;
+}
+
+const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
+// Every path a route answers on (handler and aliases included) leads to the route; see routeIndex in lib/cases.mjs.
+const index = routeIndex(routes);
+
+const areas = await loadCases();
+const covered = new Map(); // route -> the cases that cover it
+for (const { area, cases } of areas)
+    for (const c of cases) {
+        const { route } = matchCase(index, c);
+        if (route) covered.set(route, [...(covered.get(route) ?? []), `${area}/${c.name}`]);
+    }
+
+test('skip.json: one record per line, sorted like routes.json, each with a reason', () => {
+    const skip = JSON.parse(read('skip.json'));
+    assert.equal(lines('skip.json', '[', ']'), skip.length);
+    for (let i = 0; i < skip.length; i++) {
+        const s = skip[i];
+        assert.deepEqual(Object.keys(s), ['method', 'path', 'reason'], `skip.json:${i + 2}`);
+        assert.ok(typeof s.reason === 'string' && s.reason.trim().length > 0, `${id(s.method, s.path)}: a reason`);
+        if (i > 0) {
+            const p = skip[i - 1];
+            assert.ok((compare(p.path, s.path) || compare(p.method, s.method)) < 0,
+                `skip.json: ${id(s.method, s.path)} must come after ${id(p.method, p.path)}, once`);
+        }
+    }
+});
+
+test('cases: well formed and each on a route of the app', () => {
+    for (const { area, cases } of areas) {
+        const names = new Set();
+        for (const c of cases) {
+            const at = `cases/${area}.mjs: ${c.name}`;
+            assert.match(c.name ?? '', /^[a-z0-9][a-z0-9-]*$/, `${at}: name (lower case, digits, "-")`);
+            assert.ok(!names.has(c.name), `${at}: the name is used twice`);
+            names.add(c.name);
+            assert.match(c.path ?? '', /^\//, `${at}: path`);
+            for (const i of c.identities ?? []) assert.ok(IDENTITIES.includes(i), `${at}: unknown identity ${i}`);
+            for (const l of c.langs ?? []) assert.ok(LANGS.includes(l), `${at}: unknown language ${l}`);
+            assert.ok(expand(c).length > 0, `${at}: no identity or language left`);
+            const { error } = matchCase(index, c);
+            assert.ok(!error, `${at}: ${error}`);
+        }
+    }
+});
+
+test('every route has a case or a reason in skip.json, and skip.json lists only such routes', () => {
+    const skip = JSON.parse(read('skip.json')).map(s => id(s.method, s.path));
+    const canonical = new Set(routes.map(r => id(r.method, r.path)));
+    const skipped = new Set(skip);
+    const problems = [];
+    for (const s of skip) {
+        if (!canonical.has(s)) problems.push(`skip.json: ${s} is no route of the app (anymore)`);
+        else if (covered.has(s)) problems.push(`skip.json: ${s} has a case now (${covered.get(s).join(', ')}), remove it here`);
+    }
+    for (const r of canonical)
+        if (!covered.has(r) && !skipped.has(r)) problems.push(`${r}: neither a case nor an entry in skip.json`);
+    assert.deepEqual(problems, []);
+});
+
+test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
+    const files = readdirSync(new URL('expected/', import.meta.url)).filter(f => f.endsWith('.json')).sort();
+    assert.deepEqual(files, areas.map(a => `${a.area}.json`), 'expected/ and cases/ hold the same areas');
+    for (const { area, cases } of areas) {
+        const recorded = readExpected(area);
+        assert.equal(lines(`expected/${area}.json`, '{', '}'), Object.keys(recorded).length, `expected/${area}.json`);
+        assert.deepEqual(Object.keys(recorded), cases.flatMap(c => expand(c).map(k => k.key)),
+            `expected/${area}.json has the keys of cases/${area}.mjs in run order (tests/contract/run.sh record)`);
+    }
+});
