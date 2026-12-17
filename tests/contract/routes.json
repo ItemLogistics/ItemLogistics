@@ -87,7 +87,7 @@
 {"method":"POST","path":"/Settings?handler=TogglePublicItem","kind":"page","handler":"Pages.Settings.IndexModel.OnPostTogglePublicItemAsync","auth":"cookie","roles":["Admin","Manager","Viewer"],"antiforgery":true,"group":null,"aliases":["/Settings/Index"]},
 {"method":"POST","path":"/Settings?handler=ToggleSuspend","kind":"page","handler":"Pages.Settings.IndexModel.OnPostToggleSuspendAsync","auth":"cookie","roles":["Admin","Manager","Viewer"],"antiforgery":true,"group":null,"aliases":["/Settings/Index"]},
 {"method":"GET","path":"/Terminal","kind":"page","handler":"Pages.Terminal.IndexModel.OnGet","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":false,"group":null,"aliases":["/Terminal/Index"]},
-{"method":"GET","path":"/UserGuide","kind":"page","handler":"Pages.UserGuide.Pages_UserGuide_Index.(no handler)","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":["/UserGuide/Index"]},
+{"method":"GET","path":"/UserGuide","kind":"page","handler":"Pages.UserGuide.IndexModel.OnGet","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":["/UserGuide/Index"]},
 {"method":"POST","path":"/api/admin/restart","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":["Admin"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/ai/chat/ask","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/ai/chat/history/{conversationId:int}","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
