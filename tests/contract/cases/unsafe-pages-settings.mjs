@@ -1,0 +1,44 @@
+// The page handlers of the Settings page that change categories, tags, number templates and the items' category,
+// location, tags and public flag (Admin and Manager). Sent so that nothing is changed: the first case of a route goes
+// to all seven identities, the further ones only to Admin and Manager, and every form is refused before the handler
+// writes (an id that does not exist, an empty, taken or malformed name). Staff may not open Settings at all; Viewer
+// gets a redirect to the sign-in page or a JSON 403. Deleting a category or tag that does not exist changes nothing
+// but is answered as done. Users and locations are in unsafe-pages-users.mjs. withoutCsrf adds each request once more
+// without the antiforgery token.
+import { FIXTURES as F } from '../lib/fixtures.mjs';
+import { withoutCsrf } from '../lib/cases.mjs';
+
+const MANAGERS = ['admin', 'manager'];
+const post = (name, handler, form, identities) =>
+    ({ name, method: 'POST', path: `/Settings?handler=${handler}`, form, owner: '/Settings', ...(identities ? { identities } : {}) });
+const id = String(F.missing);
+
+export default withoutCsrf([
+    post('set-item-category-missing', 'SetItemCategory', { itemId: id, newCategoryId: String(F.category.tools) }),
+    post('set-item-location-missing', 'SetItemLocation', { itemId: id, newLocation: F.location }),
+    post('set-item-tag-missing', 'SetItemTag', { itemId: id, tagId: String(F.tag), assigned: 'true' }),
+    // The handler does not catch the error of an item that does not exist and answers 500, recorded as it is.
+    post('toggle-public-item-missing', 'TogglePublicItem', { itemId: id, isPublic: 'true' }),
+
+    post('add-category-empty', 'AddCategory', { name: '' }),
+    post('add-category-taken', 'AddCategory', { name: 'Tools', color: '#000000' }, MANAGERS),
+    post('edit-category-missing', 'EditCategory', { categoryId: id, name: 'Nothing' }),
+    post('edit-category-empty', 'EditCategory', { categoryId: String(F.category.cables), name: '' }, MANAGERS),
+    post('edit-category-taken', 'EditCategory', { categoryId: String(F.category.cables), name: 'Tools' }, MANAGERS),
+    post('delete-category-missing', 'DeleteCategory', { categoryId: id }),
+
+    post('add-tag-empty', 'AddTag', { name: ' ' }),
+    post('add-tag-taken', 'AddTag', { name: 'fragile' }, MANAGERS),
+    post('edit-tag-missing', 'EditTag', { tagId: id, name: 'nothing' }),
+    post('edit-tag-empty', 'EditTag', { tagId: String(F.tag), name: '' }, MANAGERS),
+    post('delete-tag-missing', 'DeleteTag', { tagId: id }),
+
+    // Kind 1 is items; the seed has the templates IT-0001 (items) and C-0002 (clients). The case adds IT- for
+    // clients (kind 0) on purpose: a prefix is taken across kinds.
+    post('add-number-template-empty', 'AddNumberTemplate', { kind: '1', next: '' }),
+    post('add-number-template-no-digits', 'AddNumberTemplate', { kind: '1', next: 'NEW-' }, MANAGERS),
+    post('add-number-template-long', 'AddNumberTemplate', { kind: '1', next: `${'N'.repeat(40)}1` }, MANAGERS),
+    post('add-number-template-taken', 'AddNumberTemplate', { kind: '0', next: 'IT-0100' }, MANAGERS),
+    post('edit-number-template-missing', 'EditNumberTemplate', { id, next: 'X-0001' }),
+    post('delete-number-template-missing', 'DeleteNumberTemplate', { id }),
+]);

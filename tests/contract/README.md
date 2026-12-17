@@ -30,17 +30,19 @@ followed. For every method except GET and HEAD a fresh antiforgery token is take
 as the form field and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 
 The minimal APIs under `/api` do not check the antiforgery token today: the records of `-no-csrf` cases are the same as
-those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change.
+those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change. The
+Razor pages do check it, after the sign-in and the page's own role check but before the handler: a post without the
+token is answered 400 with an empty body.
 
 ## Adding a case
 
 1. Add an entry to `cases/<area>.mjs` (a new file is a new area): `name`, `path` (with seeded ids), and where needed
    `method`, `route` (the template in `routes.json`, if it differs from `path`), `identities`, `langs`, `form` or
-   `json`, `owner`, `statusOnly`, `csrf`, `partial`. The fields are described in `lib/cases.mjs`. Fixtures go into
+   `json`, `owner`, `statusOnly`, `csrf`, `partial`, `noCsrfAs`. The fields are described in `lib/cases.mjs`. Fixtures go into
    `seed-contract.mjs`, their ids into `FIXTURES` in `lib/fixtures.mjs`, from where the cases take them. A list of
    unsafe cases is wrapped in `withoutCsrf(...)`, which adds each request again without the token for the signed-in
-   identities; `refusedBy(allowed)` gives the identities a route refuses (both in `lib/cases.mjs`, tested in
-   `cases.test.mjs`).
+   identities (or for those in `noCsrfAs`); `refusedBy(allowed)` gives the identities a route refuses (both in
+   `lib/cases.mjs`, tested in `cases.test.mjs`).
 2. Remove the route from `skip.json`.
 3. `tests/contract/run.sh record` and check the new lines in `expected/<area>.json`.
 
@@ -76,8 +78,10 @@ masked: the seed and the case order are fixed. Records are one per line, so `exp
 Every GET route has at least one case (`cases/*.mjs`, one file per area: pages, auth, inventory, reports, settings,
 api-people, api-modules, api-v1, static, smoke), sent as all seven identities and, except `/api/v1`, in both languages.
 The cases run one after another, in file and case order, so that ids and the answers that depend on earlier requests
-(the `lastUsedAt` of the API key) are the same on every run; the about 4,000 requests (3,240 answers and the page the
-token of each unsafe one comes from) take about 15 seconds, so the runner needs no parallelism. GET routes that change data are in `skip.json` with the reason `mutates on GET (C7)`.
+(the `lastUsedAt` of the API key) are the same on every run; the about 6,700 requests (4,890 answers and the page the
+token of each unsafe one comes from) take about 22 seconds, so the runner needs no parallelism. A GET route that changes
+data would go into `skip.json` with the reason `mutates on GET (C7)`; today every route has a case and `skip.json` is
+empty.
 
 Every unsafe route under `/api` (POST, PUT, DELETE) has cases too (`cases/unsafe-*.mjs`: admin, inventory, kits,
 modules, people), and they change nothing: the identities a route refuses get their 401 or 403, the allowed ones only a
@@ -94,9 +98,32 @@ even that is not safe, a case is sent only to the refused identities, or stops b
   `/api/barcode-lookup` (a cached barcode) and `/api/sds/lookup` (no name), which go online and save for a new value
 
 `/api/scan/move/{requestId}` is read only for the lists the seed saved, as asking about any other id saves it as
-discarded. The page handlers (`?handler=`) and the other page posts follow in C5.
+discarded.
+
+Every page post has cases too (`cases/unsafe-pages-*.mjs`: admin, auth, inventory, settings, stock, users), the page
+handlers (`POST /Settings?handler=AddUser`) as well as the posts of the sign-in pages, and they change nothing either:
+anonymous, `apikey` and `tray` are sent to the sign-in page (302 with `ReturnUrl`), a role below the one a handler needs
+gets a redirect to `/Auth/Login` without it or a JSON 403, the allowed roles a form the handler refuses before it writes
+(an id that does not exist, an empty or taken name, a quantity below 1, a record already returned, the own account, a
+wrong current password, a time zone or address that is none, no file), and every signed-in role the same post without
+the token (400). The messages of the redirects are in the `Location` query (`?error=`, `?importResult=`), so every
+allowed case is recorded in German and English; the client import keeps its message in TempData, so its case shows
+`/Clients` once after the post, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS and
+tunnel forms stop at its lock. Partial here:
+
+- only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
+  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the five module settings (`SaveCostSettings`,
+  `SaveForecastSettings`, `SaveKitsSettings`, `SaveAiSettings`, `SaveEmailSettings`) and `SavePublicViewSetting`
+- stopped before the effect: `SendTestEmail` (no address), `RestoreBackup` (no file), the HTTPS and tunnel forms (the
+  proxy lock)
+- the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie,
+  so that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing
+  written), a token that does not exist and no sign-in to end; the signed-in roles and anonymous send them without the
+  token. `/Auth/Setup` (the first admin exists) and `/Auth/ForgotPassword` (email delivery is not set up) only redirect,
+  for all seven identities
 
 `CHECK_WRITES=1` proves that a run writes nothing: `db-writes.mjs` saves every row before the cases and compares after
 them. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
-`Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users).
+`Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users). A failed sign-in
+writes nothing, so the page posts need no more exceptions.
 The compare runs only after a green run: a failed case stops run.sh first. The CI job runs with `CHECK_WRITES=1`.

@@ -12,6 +12,9 @@
 //   form, json  the body; owner, csrf: see identities.mjs
 //   statusOnly  true: record status, content type and Location, but not the body (a database backup, a file that
 //               changes with every build or is too large for one line); see answerDigest in digest.mjs
+//   noCsrfAs    the identities withoutCsrf sends the request as without the token, when they are not the signed-in
+//               identities of the case: a page route sent only to the identities it refuses still checks the token of
+//               the allowed ones before the handler runs, and the sign-in pages check it for anonymous too
 //   partial     why a route is covered in part only, beyond what every unsafe case leaves out (the allowed writes,
 //               C7): the case is sent only to the identities the route refuses, or the request stops before an effect
 //               outside the database (a restart, a mail, a request to another server). A text, shown by the coverage
@@ -30,12 +33,16 @@ export const refusedBy = allowed => IDENTITIES.filter(i => !allowed.includes(i))
 
 // withoutCsrf(cases): each case and, right after it, the same request without the antiforgery token
 // ("<name>-no-csrf", csrf: false), for the signed-in identities of the case only, as only they have a cookie that a
-// forged request could carry. GET and HEAD cases stay as they are.
+// forged request could carry, or for the identities in noCsrfAs. GET and HEAD cases and cases already sent without
+// the token stay as they are.
 export function withoutCsrf(cases) {
     return cases.flatMap(c => {
-        if (SAFE.has(c.method ?? 'GET')) return [c];
-        const identities = (c.identities ?? IDENTITIES).filter(i => SIGNED_IN.includes(i));
-        return identities.length ? [c, { ...c, name: `${c.name}-no-csrf`, identities, csrf: false }] : [c];
+        const { noCsrfAs, ...rest } = c;
+        if (SAFE.has(c.method ?? 'GET') || c.csrf === false) return [rest];
+        const identities = noCsrfAs
+            ? IDENTITIES.filter(i => noCsrfAs.includes(i))
+            : (c.identities ?? IDENTITIES).filter(i => SIGNED_IN.includes(i));
+        return identities.length ? [rest, { ...rest, name: `${c.name}-no-csrf`, identities, csrf: false }] : [rest];
     });
 }
 
