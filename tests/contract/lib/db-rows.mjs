@@ -1,0 +1,145 @@
+// The rows of the database, for the two checks of a contract run that look at what was written:
+//   - db-writes.mjs: phase A must write nothing (every row before and after, compared as lines)
+//   - phase B (lib/writes.mjs): what each allowed write added, changed and removed, as a masked diff per table
+// The database is always opened read-only, so the server can keep running.
+//
+// Left out everywhere, as they change on every run without any case writing data:
+//   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
+//   - Users.LastLoginAt and the ActivityLogs rows with the action "Login": the sign-in of the four users at the start
+//     of a run sets and writes them
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { maskText } from './mask.mjs';
+import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
+import { W } from './write-fixtures.mjs';
+
+export const IGNORED = { ApiKeys: ['LastUsedAt'], Users: ['LastLoginAt'] };
+export const ignoredRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
+
+export const dbFile = dir => join(dir, 'inventory-dev.db');
+
+// readRows(file): { tables: { name: [row] }, keys: { name: [primary key columns] }, sequence: { name: seq },
+// top: { name: highest Id } } with the ignored rows and columns left out (top counts them too). Rows are plain objects
+// in the order of their primary key.
+export function readRows(file) {
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    try {
+        const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            .all().map(t => t.name);
+        const tables = {}, keys = {}, sequence = {}, top = {};
+        for (const name of names) {
+            const info = db.prepare(`PRAGMA table_info("${name}")`).all();
+            keys[name] = info.filter(c => c.pk > 0).sort((a, b) => a.pk - b.pk).map(c => c.name);
+            if (keys[name].join() === 'Id') top[name] = db.prepare(`SELECT max("Id") AS id FROM "${name}"`).get().id ?? 0;
+            const order = keys[name].length ? ` ORDER BY ${keys[name].map(k => `"${k}"`).join(', ')}` : '';
+            tables[name] = db.prepare(`SELECT * FROM "${name}"${order}`).all()
+                .filter(row => !ignoredRow(name, row))
+                .map(row => {
+                    const plain = { ...row };
+                    for (const column of IGNORED[name] ?? []) delete plain[column];
+                    return plain;
+                });
+        }
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get())
+            for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all()) sequence[row.name] = row.seq;
+        return { tables, keys, sequence, top };
+    } finally {
+        db.close();
+    }
+}
+
+const keyOf = (row, cols) => JSON.stringify(cols.length ? cols.map(c => row[c]) : row);
+const compareKeys = (a, b) => {
+    const x = JSON.parse(a), y = JSON.parse(b);
+    for (let i = 0; i < Math.min(x.length, y.length); i++)
+        if (x[i] !== y[i]) return typeof x[i] === 'number' && typeof y[i] === 'number' ? x[i] - y[i] : String(x[i]) < String(y[i]) ? -1 : 1;
+    return 0;
+};
+
+// diffRows(before, after): the raw difference of two readRows results, per table that changed:
+// { table: { added: [row], changed: [{ ...key columns, column: [before, after] }], removed: [row] } }, each list in
+// the order of the primary key. A table without a primary key compares whole rows (added or removed only).
+export function diffRows(before, after) {
+    const out = {};
+    const names = [...new Set([...Object.keys(before.tables), ...Object.keys(after.tables)])].sort();
+    for (const name of names) {
+        const cols = after.keys[name] ?? before.keys[name] ?? [];
+        const was = new Map((before.tables[name] ?? []).map(r => [keyOf(r, cols), r]));
+        const now = new Map((after.tables[name] ?? []).map(r => [keyOf(r, cols), r]));
+        const keys = [...new Set([...was.keys(), ...now.keys()])].sort(cols.length ? compareKeys : undefined);
+        const added = [], changed = [], removed = [];
+        for (const k of keys) {
+            const a = was.get(k), b = now.get(k);
+            if (!a) { added.push(b); continue; }
+            if (!b) { removed.push(a); continue; }
+            const columns = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(c => a[c] !== b[c]);
+            if (!columns.length) continue;
+            const row = Object.fromEntries(cols.map(c => [c, b[c]]));
+            for (const c of columns) row[c] = [a[c] ?? null, b[c] ?? null];
+            changed.push(row);
+        }
+        const table = {};
+        if (added.length) table.added = added;
+        if (changed.length) table.changed = changed;
+        if (removed.length) table.removed = removed;
+        if (Object.keys(table).length) out[name] = table;
+    }
+    return out;
+}
+
+// The days a run may call "today": in UTC, in the zone of the machine and in the app's zone (the seed fixes
+// Europe/Berlin), as a date of the server may be any of them.
+export function todays(now = new Date()) {
+    const day = zone => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' })
+        .format(now);
+    return new Set([day('UTC'), day(undefined), day('Europe/Berlin')]);
+}
+
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/;
+const MIDNIGHT = /^\d{4}-\d{2}-\d{2}[ T]00:00(?::00)?$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const KEPT_TIMES = new Set([SEED_TIME, SEED_TIME_LATER]);
+
+// Columns whose value is new on every run and is not caught by the rules for text: the password hash (base64 with a
+// random salt) and the visible prefix of a generated API key ("inv_" and four random characters). The prefixes and the
+// hashes of the seeded keys are fixed, so they stay (the hash as the app stores it: SHA-256 of the key, lower-case hex).
+// Whether a new key and its stored hash belong together is checked before masking (checks in lib/writes.mjs).
+const MASKED_COLUMNS = { Users: { PasswordHash: '<hash>' }, ApiKeys: { Prefix: '<prefix>' } };
+const SEEDED_KEYS = [API_KEY, ...Object.keys(W.apiKey).map(W.apiKeyOf)];
+export const keyHash = key => createHash('sha256').update(key, 'utf8').digest('hex');
+const SEEDED_HASHES = new Set(SEEDED_KEYS.map(keyHash));
+const KEPT = {
+    ApiKeys: { Prefix: new Set(SEEDED_KEYS.map(k => k.slice(0, 8))), KeyHash: SEEDED_HASHES, PreviousKeyHash: SEEDED_HASHES },
+};
+
+// maskDbValue(table, column, value, { today, dataDir }): a value of a row as it is recorded. Timestamps the server
+// writes become "<ts>" (the seed's fixed ones and plain midnight dates stay), a date of today "<today>", other text is
+// masked like an answer (GUIDs, long hex such as hashes and security stamps, API keys, the server's address).
+// Numbers and null stay, and so do the prefixes and hashes of the seeded API keys.
+export function maskDbValue(table, column, value, { today = todays(), dataDir } = {}) {
+    if (typeof value !== 'string' || KEPT[table]?.[column]?.has(value)) return value;
+    const fixed = MASKED_COLUMNS[table]?.[column];
+    if (fixed) return fixed;
+    if (TIMESTAMP.test(value)) return KEPT_TIMES.has(value) || MIDNIGHT.test(value) ? value : '<ts>';
+    if (DATE.test(value)) return today.has(value) ? '<today>' : value;
+    return maskText(value, { dataDir });
+}
+
+// maskDiff(diff, options): a diffRows result with every value masked (maskDbValue). Numbers, and so the ids, stay;
+// phase B replaces the ids of new rows afterwards (lib/write-ids.mjs).
+export function maskDiff(diff, options = {}) {
+    const today = options.today ?? todays();
+    const value = (table, column, v) => maskDbValue(table, column, v, { ...options, today });
+    const row = (table, r) => Object.fromEntries(Object.entries(r).map(([c, v]) => [c, value(table, c, v)]));
+    const out = {};
+    for (const [table, { added, changed, removed }] of Object.entries(diff)) {
+        const t = {};
+        if (added) t.added = added.map(r => row(table, r));
+        if (changed) t.changed = changed.map(r => Object.fromEntries(Object.entries(r)
+            .map(([c, v]) => [c, Array.isArray(v) ? v.map(x => value(table, c, x)) : value(table, c, v)])));
+        if (removed) t.removed = removed.map(r => row(table, r));
+        out[table] = t;
+    }
+    return out;
+}

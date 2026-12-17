@@ -3,16 +3,9 @@
 // database again and lists every row that is new, gone or changed since, and fails if there is one. The database is
 // opened read-only, so the server can keep running. run.sh does this around the cases with CHECK_WRITES=1.
 //
-// Left out, as they change on every run without any case writing data:
-//   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
-//   - Users.LastLoginAt and the ActivityLogs rows with the action "Login": the sign-in of the four users at the start
-//     of a run sets and writes them
-import { DatabaseSync } from 'node:sqlite';
+// What is left out (the sign-ins of the run) is listed in lib/db-rows.mjs, which phase B shares.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-const IGNORED = { ApiKeys: ['LastUsedAt'], Users: ['LastLoginAt'] };
-const ignoredRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
+import { dbFile, readRows } from './lib/db-rows.mjs';
 
 const [dir, file, mode] = process.argv.slice(2);
 if (!dir || !file || (mode && mode !== 'compare')) {
@@ -20,24 +13,15 @@ if (!dir || !file || (mode && mode !== 'compare')) {
     process.exit(2);
 }
 
-// Every row as "table<TAB>json", the ignored columns removed, sorted so that the order of the rows does not matter.
+// Every row as "table<TAB>json", the ignored rows and columns removed, sorted so that the order of the rows does not
+// matter. The id counters of AUTOINCREMENT tables too: a row added and deleted again leaves no row, but moves the
+// counter. ActivityLogs counts the sign-ins of every run.
 function snapshot() {
-    const db = new DatabaseSync(join(dir, 'inventory-dev.db'), { readOnly: true });
-    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-        .all().map(t => t.name);
+    const { tables, sequence } = readRows(dbFile(dir));
     const rows = [];
-    for (const table of tables)
-        for (const row of db.prepare(`SELECT * FROM "${table}"`).all()) {
-            if (ignoredRow(table, row)) continue;
-            for (const column of IGNORED[table] ?? []) delete row[column];
-            rows.push(`${table}\t${JSON.stringify(row)}`);
-        }
-    // The id counters of AUTOINCREMENT tables too: a row added and deleted again leaves no row, but moves the counter.
-    // ActivityLogs counts the sign-ins of every run.
-    const seq = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence'").get();
-    if (seq) for (const row of db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all())
-        if (row.name !== 'ActivityLogs') rows.push(`sqlite_sequence\t${JSON.stringify(row)}`);
-    db.close();
+    for (const [table, list] of Object.entries(tables)) for (const row of list) rows.push(`${table}\t${JSON.stringify(row)}`);
+    for (const [name, seq] of Object.entries(sequence))
+        if (name !== 'ActivityLogs') rows.push(`sqlite_sequence\t${JSON.stringify({ name, seq })}`);
     return rows.sort();
 }
 

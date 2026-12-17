@@ -1,0 +1,5 @@
+{
+"barcode-lookup-miss|staff|en": {"answer":{"status":200,"type":"application/json","body":[]},"db":{}},
+"sds-lookup|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No exact chemical match for \"Acetone\".","suggestions":[]}},"db":{}},
+"metadata-refresh|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No data returned from the source."}},"db":{}}
+}

@@ -1,31 +1,53 @@
-// record.mjs: sends every case like the contract test does and rewrites expected/<area>.json with the answers, then
-// does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs). The diff of
-// expected/ is what a reviewer reads. Needs BASE_URL and DATA_DIR; run it through run.sh record.
+// record.mjs [writes]: sends every case like the contract test does and rewrites expected/<area>.json with the answers,
+// then does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs). With "writes"
+// it records phase B instead: every write case once, its answer and what it changed in the database
+// (expected/writes-<area>.json, see lib/writes.mjs). The diff of expected/ is what a reviewer reads. Needs BASE_URL and
+// DATA_DIR; run it through run.sh record.
 import { identities } from './lib/identities.mjs';
 import { expand, loadCases, runCase, writeExpected } from './lib/cases.mjs';
 import { offPlan, switchOff } from './lib/modules.mjs';
+import { loadWrites, newRun, runWrite, writeKey, writesArea } from './lib/writes.mjs';
+import { startReceiver } from './lib/receiver.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
-if (!baseUrl || !dataDir) {
-    console.error('BASE_URL and DATA_DIR must be set, see tests/contract/README.md');
+const phase = process.argv[2];
+if (!baseUrl || !dataDir || (phase && phase !== 'writes')) {
+    console.error('usage: BASE_URL=... DATA_DIR=... node record.mjs [writes], see tests/contract/README.md');
     process.exit(2);
 }
 
 const who = await identities({ baseUrl, dataDir });
-async function record(area, runs) {
-    const records = {};
-    for (const { key, c, identity, lang } of runs) records[key] = await runCase(who, c, identity, lang, { dataDir });
+const save = (area, records) => {
     writeExpected(area, records);
     console.log(`expected/${area}.json: ${Object.keys(records).length} answers`);
-}
+};
 
-const areas = await loadCases();
-for (const { area, cases } of areas) await record(area, cases.flatMap(c => expand(c).map(k => ({ ...k, c }))));
-for (const { module, area, runs } of offPlan(areas)) {
-    const restore = switchOff(dataDir, module);
+if (phase === 'writes') {
+    const receiver = await startReceiver();
+    const run = newRun();
     try {
-        await record(area, runs);
+        for (const { area, cases } of await loadWrites()) {
+            const records = {};
+            for (const c of cases) records[writeKey(c)] = await runWrite(who, c, { dataDir, receiver, run, baseUrl });
+            save(writesArea(area), records);
+        }
     } finally {
-        restore();
+        await receiver.close();
+    }
+} else {
+    const record = async (area, runs) => {
+        const records = {};
+        for (const { key, c, identity, lang } of runs) records[key] = await runCase(who, c, identity, lang, { dataDir });
+        save(area, records);
+    };
+    const areas = await loadCases();
+    for (const { area, cases } of areas) await record(area, cases.flatMap(c => expand(c).map(k => ({ ...k, c }))));
+    for (const { module, area, runs } of offPlan(areas)) {
+        const restore = switchOff(dataDir, module);
+        try {
+            await record(area, runs);
+        } finally {
+            restore();
+        }
     }
 }
