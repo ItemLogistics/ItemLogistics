@@ -10,14 +10,14 @@ from `DATA_DIR`. No dependencies beyond Node 24 (built-in `fetch`, `node:test`, 
 tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191 tests/contract/run.sh for another)
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if the cases changed a row of the database (db-writes.mjs)
-node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gate (no server)
+node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
 `run.sh` builds and starts the app on a fresh database with `tests/e2e/app.sh`, creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
 `c-staff` with the admin's password, an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items
 and the fixtures of the cases, a fixed `local-api.key`), starts it again and runs
-`live/contract.test.mjs`. The app is stopped at the end, also on failure. A failing case prints the difference between
+`live/contract.test.mjs`: every case, then each module switched off in turn (see "Modules switched off"). The app is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153.
 
 The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs` stays runnable without one.
@@ -38,7 +38,7 @@ token is answered 400 with an empty body.
 
 1. Add an entry to `cases/<area>.mjs` (a new file is a new area): `name`, `path` (with seeded ids), and where needed
    `method`, `route` (the template in `routes.json`, if it differs from `path`), `identities`, `langs`, `form` or
-   `json`, `owner`, `statusOnly`, `csrf`, `partial`, `noCsrfAs`. The fields are described in `lib/cases.mjs`. Fixtures go into
+   `json`, `owner`, `statusOnly`, `csrf`, `partial`, `noCsrfAs`, `module`, `offOnly`. The fields are described in `lib/cases.mjs`. Fixtures go into
    `seed-contract.mjs`, their ids into `FIXTURES` in `lib/fixtures.mjs`, from where the cases take them. A list of
    unsafe cases is wrapped in `withoutCsrf(...)`, which adds each request again without the token for the signed-in
    identities (or for those in `noCsrfAs`); `refusedBy(allowed)` gives the identities a route refuses (both in
@@ -72,6 +72,54 @@ tokens (`<af>`), API keys (`<apikey>`), long hex strings and GUIDs (`<hex>`, `<g
 (`http://<host>`), `?v=` file hashes, versions (`<ver>`), the data folder (`<data>`), JSON fields named `...At`,
 `...Date` or `version`, and those counting days from or to today (`daysOut`, `daysRemaining`: `<days>`). IDs are not
 masked: the seed and the case order are fixed. Records are one per line, so `expected/*.json` may grow past 500 lines.
+
+## Modules switched off
+
+Each of the twelve modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
+ai, email, lookup) is switched off once, after the cases ran with every module on. While it is off, the run sends the
+cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
+for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
+on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
+and recorded like the others (`lib/modules.mjs`). A case with `offOnly: true` is sent only with its module off, as it
+would write with the module on: a kit made through `/Inventory?handler=CreateItem` is refused only while kits is off.
+The module part takes about 5 of the run's seconds.
+
+The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
+cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
+while the server runs: `"false"` turns any module off, whatever its default. Afterwards the row gets back its value,
+or is removed if the seed wrote none (lookup), so `CHECK_WRITES=1` needs no exception. The Settings page's
+`ToggleModule` is not used: it writes a new `UpdatedAt`, and for a module that is off by default it stores no value
+instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
+way in for its test run.
+
+Which cases are tagged is decided by reading the C#, as the checks sit inside the handlers, pages and views. The gate
+`modules.test.mjs` keeps this honest without a server:
+
+- `lib/module-checks.mjs` finds every module check in `src/` (`IsEnabledAsync("x")`, `IsModuleEnabled("x")`, a value
+  of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
+  nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
+  `modules.json` must list exactly these, so a new check fails the gate until it is listed.
+- The route of an owner (a minimal API route, or a page handler such as `OnGetExportJobsCsvAsync`, which is
+  `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
+  page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
+  methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`) and the
+  middleware of `/api/docs`. Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
+  sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
+  allowed write, so they are left for C7: SetCategoryTemplateAsync (AddCategory, EditCategory), ClientService.QuickCreateAsync
+  (`/api/clients/quick-create`), NumberTemplateService.TakeManyAsync (client import, client and item create) and
+  WebhookService.DispatchAsync (every write that sends a webhook).
+- `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
+
+Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
+`node --test --test-reporter=spec tests/contract/modules.test.mjs` lists them (the kit routes other than
+check-in and reconciliation, and the vendors API, which belongs to maintenance). There are no dependencies between modules: no
+module needs another one on, and `ToggleModule` checks none. The only nested switch is `module.kits.reconcile`, which
+counts only while kits is on.
+
+Some module checks change only what scripts get (`window.modules`, the Terminal's `jobs` and `maintenance` flags) or
+parts the digest leaves out, so the inventory page with sds or kits off and the sign-in page with email off record the
+same as with the module on. They stay listed because their route has a check. Email is never set up in a contract run,
+so `/Auth/ForgotPassword` redirects to the sign-in page with the module on or off.
 
 ## Which routes have cases
 

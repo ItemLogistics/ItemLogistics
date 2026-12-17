@@ -5,6 +5,6 @@ export default [
     { name: 'login-page', path: '/Auth/Login' },
     { name: 'local-status', path: '/api/local/status' },
     // The Public API skips localization, so it is recorded in English only.
-    { name: 'v1-consumables', path: '/api/v1/consumables', langs: ['en'] },
+    { name: 'v1-consumables', module: 'api', path: '/api/v1/consumables', langs: ['en'] },
     { name: 'settings', path: '/Settings' },
 ];

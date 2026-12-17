@@ -12,9 +12,14 @@ const WRITERS = ['admin', 'manager'];
 const post = (name, handler, form, more = {}) =>
     ({ name, method: 'POST', path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', ...more });
 const writers = (name, handler, form) => post(name, handler, form, { identities: WRITERS });
+// The kit handlers do not check the kits module; the first case of each is sent with the module off too (modules.json).
+const KITS = { module: 'kits' };
 
 export default withoutCsrf([
     post('create-item-empty', 'CreateItem', { name: ' ', quantity: '1', minimumQuantity: '0', itemType: 'Consumable' }),
+    // A kit is refused only while the kits module is off; with it on, this form would make one.
+    post('create-kit-module-off', 'CreateItem', { name: 'Contract Kit', quantity: '1', minimumQuantity: '0', itemType: 'Kit' },
+        { ...KITS, offOnly: true }),
 
     post('edit-item-missing', 'EditItem', { id: String(missing), name: 'Nothing', quantity: '1', minimumQuantity: '0' }),
 
@@ -30,12 +35,13 @@ export default withoutCsrf([
     writers('convert-kit', 'ConvertItemType', { id: String(item.kit) }),
     writers('convert-checked-out', 'ConvertItemType', { id: String(item.tester) }),
 
-    post('kit-link-missing', 'KitLink', { kitId: String(missing), componentItemId: String(item.tape), quantity: '1' }),
+    post('kit-link-missing', 'KitLink', { kitId: String(missing), componentItemId: String(item.tape), quantity: '1' }, KITS),
     writers('kit-link-not-kit', 'KitLink', { kitId: String(item.ties), componentItemId: String(item.tape), quantity: '1' }),
     writers('kit-link-self', 'KitLink', { kitId: String(item.kit), componentItemId: String(item.kit), quantity: '1' }),
     // Unlinking from an existing kit writes an activity row even when the item is no member, so never sent.
-    post('kit-unlink-missing', 'KitUnlink', { kitId: String(missing), componentItemId: String(item.ties) }),
+    post('kit-unlink-missing', 'KitUnlink', { kitId: String(missing), componentItemId: String(item.ties) }, KITS),
     writers('kit-unlink-not-kit', 'KitUnlink', { kitId: String(item.ties), componentItemId: String(item.tape) }),
-    post('kit-set-qty-missing', 'KitSetQty', { kitId: String(missing), componentItemId: String(item.ties), quantity: '2' }),
+    post('kit-set-qty-missing', 'KitSetQty', { kitId: String(missing), componentItemId: String(item.ties), quantity: '2' },
+        KITS),
     writers('kit-set-qty-not-member', 'KitSetQty', { kitId: String(item.kit), componentItemId: String(item.tape), quantity: '2' }),
 ]);

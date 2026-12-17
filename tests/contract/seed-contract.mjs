@@ -5,8 +5,9 @@
 //   - a Public API key (only its SHA-256 is stored, as the app does), the api module on
 //   - the usage prompt answered, so that it does not show up on pages
 //   - base fixtures for the cases: 2 categories, 2 locations, 2 consumables (one low on stock) and 1 reusable item
-//   - every module on (lookup is on by default), so that the module routes answer; the module-off answers are a later
-//     part of the contract. The app's time zone is fixed, so that no answer depends on the zone of the machine.
+//   - every module on (lookup is on by default), so that the module routes answer; the module-off part of the run
+//     switches each one off for a while (lib/modules.mjs). The app's time zone is fixed, so that no answer depends on
+//     the zone of the machine.
 //   - for the GET cases (FIXTURES in lib/fixtures.mjs): a kit, a client with one returned and one open checkout, a kit
 //     checkout waiting for reconciliation, a stock movement with a job number, a vendor, a tag, costs, a safety data
 //     sheet, a webhook (off), a chat conversation, number templates and the public view with one public item
@@ -48,7 +49,8 @@ add('ApiKeys', {
     Name: 'contract', KeyHash: createHash('sha256').update(API_KEY).digest('hex'), Prefix: API_KEY.slice(0, 8),
     Enabled: 1, CreatedAt: T,
 });
-const MODULES = ['ai', 'api', 'cost', 'email', 'forecast', 'jobs', 'kits', 'maintenance', 'numbers', 'sds', 'webhooks'];
+// lookup is written too, so that switching it off and back is an update and leaves no gap in the row ids
+const MODULES = ['ai', 'api', 'cost', 'email', 'forecast', 'jobs', 'kits', 'lookup', 'maintenance', 'numbers', 'sds', 'webhooks'];
 for (const [Key, Value] of [
     ...MODULES.map(m => [`module.${m}.enabled`, 'true']), ['module.kits.reconcile', 'true'],
     ['usage.prompt.resolved', 'true'], ['general.timezone', 'Europe/Berlin'], ['public.view.enabled', 'true'],

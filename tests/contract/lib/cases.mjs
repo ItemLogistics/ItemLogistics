@@ -19,6 +19,10 @@
 //               C7): the case is sent only to the identities the route refuses, or the request stops before an effect
 //               outside the database (a restart, a mail, a request to another server). A text, shown by the coverage
 //               gate's list of partial routes; see README.md
+//   module      the module (lib/modules.mjs) whose switch the route follows, or should follow: the case is sent once
+//               more with that module off (expected/modules-off-<module>.json); see modules.json and README.md
+//   offOnly     true: the case is sent only with its module off, as with the module on it would write (a kit made
+//               while the kits module is on)
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest } from './digest.mjs';
@@ -110,8 +114,10 @@ export async function loadCases() {
     return areas;
 }
 
-// The keys of a case in run order: identities as listed in IDENTITIES, then languages.
-export function expand(c) {
+// The keys of a case in run order: identities as listed in IDENTITIES, then languages. An offOnly case has none in the
+// main run, only in the module-off run (off: true).
+export function expand(c, off = false) {
+    if (c.offOnly && !off) return [];
     const ids = c.identities ?? IDENTITIES;
     const langs = c.langs ?? LANGS;
     return IDENTITIES.filter(i => ids.includes(i))

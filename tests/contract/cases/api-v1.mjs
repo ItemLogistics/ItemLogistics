@@ -1,5 +1,6 @@
 // The Public API (/api/v1, English only, as it skips localization) beyond the list in smoke, and its documentation
-// under /api/docs (open to everyone while the module is on).
+// under /api/docs (open to everyone while the module is on). All of them follow the api module, so all are sent with it
+// off too.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const en = ['en'];
@@ -14,4 +15,4 @@ export default [
     { name: 'docs', path: '/api/docs' },
     { name: 'docs-index', path: '/api/docs/index.html', route: '/api/docs/{**file}' },
     { name: 'openapi', path: '/api/docs/v1/openapi.json' },
-];
+].map(c => ({ ...c, module: 'api' }));

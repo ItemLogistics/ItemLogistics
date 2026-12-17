@@ -11,6 +11,8 @@ import { withoutCsrf } from '../lib/cases.mjs';
 const MANAGERS = ['admin', 'manager'];
 const post = (name, handler, form, identities) =>
     ({ name, method: 'POST', path: `/Settings?handler=${handler}`, form, owner: '/Settings', ...(identities ? { identities } : {}) });
+// The number template handlers answer 404 while the numbers module is off.
+const numbers = (...args) => ({ ...post(...args), module: 'numbers' });
 const id = String(F.missing);
 
 export default withoutCsrf([
@@ -35,10 +37,10 @@ export default withoutCsrf([
 
     // Kind 1 is items; the seed has the templates IT-0001 (items) and C-0002 (clients). The case adds IT- for
     // clients (kind 0) on purpose: a prefix is taken across kinds.
-    post('add-number-template-empty', 'AddNumberTemplate', { kind: '1', next: '' }),
-    post('add-number-template-no-digits', 'AddNumberTemplate', { kind: '1', next: 'NEW-' }, MANAGERS),
-    post('add-number-template-long', 'AddNumberTemplate', { kind: '1', next: `${'N'.repeat(40)}1` }, MANAGERS),
-    post('add-number-template-taken', 'AddNumberTemplate', { kind: '0', next: 'IT-0100' }, MANAGERS),
-    post('edit-number-template-missing', 'EditNumberTemplate', { id, next: 'X-0001' }),
-    post('delete-number-template-missing', 'DeleteNumberTemplate', { id }),
+    numbers('add-number-template-empty', 'AddNumberTemplate', { kind: '1', next: '' }),
+    numbers('add-number-template-no-digits', 'AddNumberTemplate', { kind: '1', next: 'NEW-' }, MANAGERS),
+    numbers('add-number-template-long', 'AddNumberTemplate', { kind: '1', next: `${'N'.repeat(40)}1` }, MANAGERS),
+    numbers('add-number-template-taken', 'AddNumberTemplate', { kind: '0', next: 'IT-0100' }, MANAGERS),
+    numbers('edit-number-template-missing', 'EditNumberTemplate', { id, next: 'X-0001' }),
+    numbers('delete-number-template-missing', 'DeleteNumberTemplate', { id }),
 ]);
