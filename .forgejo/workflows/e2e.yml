@@ -1,0 +1,74 @@
+# Browser tests on every push (#65 step 1): the tests in tests/e2e/ci.sh, which need no phone, VM or old build, run
+# against the app built from this commit, in Chromium. For the first runs this job only reports; the merge rule follows
+# once it is known to be stable.
+
+name: Browser tests
+
+on:
+  push:
+  workflow_dispatch:
+
+env:
+  DOTNET_SDK: "11.0.101"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  # app.sh and the tests look for dotnet in ~/.dotnet
+  DOTNET_INSTALL_DIR: /root/.dotnet
+  DOTNET: /root/.dotnet/dotnet
+
+jobs:
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container:
+      image: node:24-trixie
+      # Chromium needs more shared memory than the default 64 MB
+      options: --shm-size=1g
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK }}
+
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux curl >/dev/null
+          nproc; free -m | head -2
+
+      # app.sh builds offline, so the packages are restored here first; the build here makes the shards' builds quick
+      - name: Restore and build
+        run: |
+          export HOME=/root
+          dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
+          dotnet restore tests/e2e/ticketforge
+
+      - name: Chromium
+        working-directory: tests/e2e
+        run: |
+          export HOME=/root
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps --no-shell chromium
+
+      - name: Browser tests
+        working-directory: tests/e2e
+        run: |
+          export HOME=/root
+          ./ci.sh
+
+      # Only the test output and the app logs: never .data/<port>/, which holds a database and keys
+      - name: Keep the output
+        if: failure()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: e2e-output
+          path: |
+            tests/e2e/.data/out-*/
+            tests/e2e/.data/log-*
+            tests/e2e/.data/ci-*.txt
+          # .data is a hidden folder, which is left out unless asked for
+          include-hidden-files: true
+          retention-days: 7
