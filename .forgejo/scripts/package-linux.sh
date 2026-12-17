@@ -5,12 +5,13 @@
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
 # Leaves <outDir>/app-<sha>.tar.gz and .sha256 (one top-level folder, "app/"), after starting the packed app twice
-# against an empty data folder: once as it runs today, and once with the Node mode on. Needs dotnet, curl, git, tar,
-# gzip and sha256sum, and the npm registry for the server's packages. The Node part of the release, app/node/, comes
-# from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256 check), its LICENSE, the server bundle
-# built with that same Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this.
+# against an empty data folder: once as it runs by default, with the Node mode on, and once with it off. Needs dotnet,
+# curl, git, tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part of the release,
+# app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256 check), its LICENSE,
+# the server bundle built with that same Node, and texts/*.json, so nothing shipped depends on the Node of the machine
+# that runs this.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
-# node/server.mjs; the Node mode itself stays off until ITEMLOGISTICS_NODE_MODE=on is set.
+# node/server.mjs; the Node mode is on by default (#65 step 3f), ITEMLOGISTICS_NODE_MODE=off turns it off.
 set -eu
 
 out=${1:?usage: package-linux.sh <outDir>}
@@ -48,12 +49,15 @@ leaks=$(find "$rel" \( -name '.env*' -o -name '*.db' -o -name '*.db-wal' -o -nam
 [ -z "$leaks" ] || fail "release contains files it must not ship: $leaks"
 [ "$("$rel/node/node" --version)" = "v$node_version" ] || fail "node/node is not Node v$node_version"
 
-# Starts the packed app on a new data folder: $1 is the Node mode (off or on), $2 the port. The Node settings of the
-# environment are left out, so the packed appsettings.json is what finds node/.
+# Starts the packed app on a new data folder: $1 is the Node mode (default, which sets nothing, or off), $2 the port.
+# The Node settings of the environment are left out, so the packed appsettings.json is what finds node/.
 start() {
   mkdir "$tmp/data-$1"
-  (cd "$rel" && exec env -u ITEMLOGISTICS_NODE_EXE -u ITEMLOGISTICS_NODE_SERVER -u ITEMLOGISTICS_NODE_TEXTS \
-    INVENTORYSTORE_DATA="$tmp/data-$1" INVENTORYSTORE_PROXY_PORT="$2" ITEMLOGISTICS_NODE_MODE="$1" ./InventoryStore.App) \
+  mode=
+  [ "$1" = default ] || mode="ITEMLOGISTICS_NODE_MODE=$1"
+  # shellcheck disable=SC2086 # $mode is one word or nothing
+  (cd "$rel" && exec env -u ITEMLOGISTICS_NODE_MODE -u ITEMLOGISTICS_NODE_EXE -u ITEMLOGISTICS_NODE_SERVER \
+    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$tmp/data-$1" INVENTORYSTORE_PROXY_PORT="$2" $mode ./InventoryStore.App) \
     >"$tmp/out-$1.log" 2>&1 &
   pid=$!
 }
@@ -75,38 +79,46 @@ stop() {
   pid=""
 }
 
-port=$((20000 + $$ % 20000))
-start off "$port"
-wait_healthy "http://127.0.0.1:$port/health" "$tmp/out-off.log"
-stop
-echo "[package] smoke start, Node mode off: /health is Healthy" >&2
+# The app starts Node with the full path of server.mjs, which is what /proc/<pid>/cmdline shows.
+printf '%s\n' "$rel_path/node/server.mjs" >"$tmp/pattern"
+node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 
-# With the mode on, /health?node=1 is only Healthy once Node answers. The pages link /i18n/de.js?v=<version>, which
-# the app computes from its own copy of the texts; Node's copy in node/texts must give the same version, or Node would
-# serve stale texts under that address.
-port=$((port + 1))
-start on "$port"
-wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-on.log"
+# By default the Node mode is on (#65 step 3f), so /health?node=1 is only Healthy once Node answers. The pages link
+# /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
+# the same version, or Node would serve stale texts under that address.
+port=$((20000 + $$ % 20000))
+start default "$port"
+wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-default.log"
 app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:$port/Auth/Login" \
   | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
-texts_line=$(grep '"msg":"texts loaded"' "$tmp/out-on.log" | tail -n 1)
+texts_line=$(grep '"msg":"texts loaded"' "$tmp/out-default.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 stop
-[ -n "$app_version" ] || { cat "$tmp/out-on.log" >&2; fail "the login page links no German texts"; }
-[ "$node_folder" = "$rel_path/node/texts" ] || { cat "$tmp/out-on.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
+[ -n "$app_version" ] || { cat "$tmp/out-default.log" >&2; fail "the login page links no German texts"; }
+[ "$node_folder" = "$rel_path/node/texts" ] \
+  || { cat "$tmp/out-default.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
 [ "$node_version_de" = "$app_version" ] \
   || fail "Node's German texts have version '$node_version_de', the app's $app_version: node/texts is not from this commit"
-# Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak. The app starts
-# it with the full path of server.mjs, which is what /proc/<pid>/cmdline shows.
-printf '%s\n' "$rel_path/node/server.mjs" >"$tmp/pattern"
+# Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak.
 tries=10
-while grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; do
+while node_runs; do
   tries=$((tries - 1))
   [ "$tries" -gt 0 ] || fail "Node still runs after the app stopped"
   sleep 1
 done
-echo "[package] smoke start, Node mode on: /health?node=1 is Healthy, Node's German texts are version $app_version" >&2
+echo "[package] smoke start, Node mode default (on): /health?node=1 is Healthy, Node's German texts are $app_version" >&2
+
+# With ITEMLOGISTICS_NODE_MODE=off the app runs alone, as before step 3: no Node, /health?node=1 is plain /health.
+port=$((port + 1))
+start off "$port"
+wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-off.log"
+sleep 1
+! node_runs || fail "Node runs although the mode is off"
+! grep -q 'Node server' "$tmp/out-off.log" \
+  || { cat "$tmp/out-off.log" >&2; fail "the app logs a Node server although the mode is off"; }
+stop
+echo "[package] smoke start, Node mode off: /health?node=1 is Healthy without Node" >&2
 
 tarball="app-$sha.tar.gz"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$tarball" app

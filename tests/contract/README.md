@@ -12,7 +12,7 @@ tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
-ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_SERVER=server/dist/server.mjs tests/contract/run.sh   # with the Node server beside the app
+ITEMLOGISTICS_NODE_MODE=off tests/contract/run.sh   # without the Node server beside the app (it runs by default)
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
@@ -94,11 +94,12 @@ status of the same request sent again with `If-None-Match`. Today none of them s
 
 ## Node mode
 
-With `ITEMLOGISTICS_NODE_MODE=on` the app starts the Node server beside it (see the README, "TypeScript server") and
-`tests/e2e/app.sh` waits for `/health?node=1`, which needs Node to answer too. CI runs the contract a second time like
-this, on the bundle `server/dist/server.mjs` (port 7156). Node then answers the routes in `NodeHostRules.Routes` (the
-translation files, the language switch and the two app manifests, #65 step 3c), and every record, `expected/headers.json`
-too, must be the same as without it. That the moved routes give the same bytes from Node as from .NET (the contract
+The Node mode is on by default (#65 step 3f): the app starts the Node server beside it (see the README, "TypeScript
+server"), `tests/e2e/app.sh` points it at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`)
+and waits for `/health?node=1`, which needs Node to answer too. Node then answers the routes in `NodeHostRules.Routes`
+(the translation files, the language switch and the two app manifests, #65 step 3c). CI runs the contract a second time
+with `ITEMLOGISTICS_NODE_MODE=off` (port 7156), and every record, `expected/headers.json` too, must be the same both
+times: the .NET handlers answer whenever Node cannot. That the moved routes give the same bytes from Node as from .NET (the contract
 compares parsed bodies and only the status of `/i18n/{code}.js`) is checked by `tests/node-host`.
 
 ## Modules switched off

@@ -41,10 +41,12 @@ answered after it). Its sign-out part is issue #63 and only printed.
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and
   `cloudflared` are the stubs in `bin/`, HTTP goes to a dead proxy (`127.0.0.1:9`, where nothing listens). The build
   gets the dead proxy too, without NuGet's audit and without MSBuild nodes that stay behind; it needs the packages in
-  `~/.nuget/packages` and downloads nothing. `stop` waits until the app and every process it started are gone. With
-  `ITEMLOGISTICS_NODE_MODE=on` the app also runs the Node server: `ITEMLOGISTICS_NODE_EXE` (default `node` from
-  `PATH`) with `ITEMLOGISTICS_NODE_SERVER` (default `server/src/main.ts`, after `cd server && npm ci`; relative paths
-  count from the worktree), and `start` waits for `/health?node=1`, which needs Node to answer too.
+  `~/.nuget/packages` and downloads nothing. `stop` waits until the app and every process it started are gone. The
+  app also runs the Node server, as the Node mode is on by default (`ITEMLOGISTICS_NODE_MODE=off` turns it off):
+  `ITEMLOGISTICS_NODE_EXE` (default `node` from `PATH`) with `ITEMLOGISTICS_NODE_SERVER` (default the bundle
+  `server/dist/server.mjs`, else `server/src/main.ts`; relative paths count from the worktree), and `start` waits for
+  `/health?node=1`, which needs Node to answer too. So before the first run: `cd server && npm ci && npm run build`,
+  and `npm run build` again after a change in `server/`, as the bundle is preferred.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox
@@ -74,3 +76,5 @@ Some tests need more than `suite.sh` gives them; the first lines of each file sa
 - `run-pwab-ios.sh` runs `t-pwab-ios.mjs` in the local Playwright Docker image (it never pulls one).
 - `run-pwab-update.sh` runs `t-pwab-update.mjs` across two versions, `t-restore9.mjs` restores a backup of the .NET 9
   version, `rv-regression-upd.mjs` checks a sign-in across the update of #56.
+  `app.sh` starts a version from before #65 step 3 (no `server/`) without Node. An old checkout from steps 3a to 3e needs
+  a server build (`cd server && npm ci && npm run build`) or `ITEMLOGISTICS_NODE_MODE=off`.

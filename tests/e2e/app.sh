@@ -3,10 +3,11 @@
 # No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent. The browsers the
 # tests start get a dead proxy of their own (lib.mjs noNet).
 # Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
-# Node server (#65 step 3): with ITEMLOGISTICS_NODE_MODE=on the app starts ITEMLOGISTICS_NODE_EXE (default: node from
-# PATH) with ITEMLOGISTICS_NODE_SERVER (default: server/src/main.ts of the worktree, needs cd server && npm ci); relative
-# paths count from the worktree. The start then waits for /health?node=1, so Node must answer too; APP_HEALTH replaces
-# that path. stop waits until the app and every process it started are gone.
+# Node server (#65 step 3): unless ITEMLOGISTICS_NODE_MODE=off, the app starts ITEMLOGISTICS_NODE_EXE (default: node
+# from PATH) with ITEMLOGISTICS_NODE_SERVER (default: the bundle server/dist/server.mjs of the worktree, built with
+# cd server && npm ci && npm run build, else server/src/main.ts, which needs cd server && npm ci); relative paths count
+# from the worktree. The start then waits for /health?node=1, so Node must answer too; APP_HEALTH replaces that path.
+# stop waits until the app and every process it started are gone.
 set -euo pipefail
 export PATH="$HOME/.dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1
 H=$(cd "$(dirname "$0")" && pwd)
@@ -31,10 +32,17 @@ stop) stop "$2" ;;
 start)
   wt=$(cd "$2" && pwd) port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
   health=/health
-  if [ "${ITEMLOGISTICS_NODE_MODE:-}" = on ]; then
+  # The same rule as the app's: only "off" turns Node off (NodeHostRules.IsOn). A version from before #65 step 3 has no
+  # server/ and knows no Node mode, so it is started as it is, with plain /health.
+  if [ -d "$wt/server" ] && [ "$(printf %s "${ITEMLOGISTICS_NODE_MODE:-}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')" != off ]; then
     health='/health?node=1'
+    server=${ITEMLOGISTICS_NODE_SERVER:-server/dist/server.mjs}
+    [ -n "${ITEMLOGISTICS_NODE_SERVER:-}" ] || [ -f "$wt/$server" ] || server=server/src/main.ts
+    if [ "$server" = server/src/main.ts ] && [ ! -d "$wt/server/node_modules" ]; then
+      echo "app.sh: no Node server: cd server && npm ci && npm run build, or ITEMLOGISTICS_NODE_MODE=off" >&2; exit 1
+    fi
     ITEMLOGISTICS_NODE_EXE=$(absolute "${ITEMLOGISTICS_NODE_EXE:-node}")
-    ITEMLOGISTICS_NODE_SERVER=$(absolute "${ITEMLOGISTICS_NODE_SERVER:-server/src/main.ts}")
+    ITEMLOGISTICS_NODE_SERVER=$(absolute "$server")
     export ITEMLOGISTICS_NODE_EXE ITEMLOGISTICS_NODE_SERVER
   fi
   health=${APP_HEALTH:-$health}
