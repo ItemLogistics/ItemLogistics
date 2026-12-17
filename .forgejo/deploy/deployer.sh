@@ -20,7 +20,7 @@ set -eu
 : "${FORGEJO_HOST:?FORGEJO_HOST is not set}"
 : "${FORGEJO_OWNER:?FORGEJO_OWNER is not set}"
 : "${FORGEJO_TOKEN:?FORGEJO_TOKEN is not set}"
-REPO_NAME="${REPO_NAME:-inventory-store-plus}"
+REPO_NAME="${REPO_NAME:-ItemLogistics}"
 BRANCH="${BRANCH:-master}"
 BASE="${BASE:-/srv/inventar}"
 SERVICE="${SERVICE:-inventar.service}"
@@ -33,6 +33,7 @@ SYSTEMCTL="${SYSTEMCTL:-sudo -n /usr/bin/systemctl}"
 SELF="${SELF:-$BASE/deployer/deployer.sh}"
 
 API="https://${FORGEJO_HOST}/api/v1/repos/${FORGEJO_OWNER}/${REPO_NAME}"
+# The package keeps the repository's old name until old releases are pruned (#100); rollbacks fetch from it.
 PACKAGES="https://${FORGEJO_HOST}/api/packages/${FORGEJO_OWNER}/generic/inventory-store-plus"
 RELEASES="$BASE/releases"
 CURRENT="$BASE/current"
