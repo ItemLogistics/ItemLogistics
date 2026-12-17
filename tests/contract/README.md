@@ -96,8 +96,8 @@ status of the same request sent again with `If-None-Match`. Today none of them s
 
 ## Node mode
 
-The Node mode is on by default (#65 step 3f): the app starts the Node server beside it (see the README, "TypeScript
-server"), `tests/e2e/app.sh` points it at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`)
+The Node mode is on by default (#65 step 3f): the app starts the Node server beside it (see the README, "Moving to
+TypeScript"), `tests/e2e/app.sh` points it at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`)
 and waits for `/health?node=1`, which needs Node to answer too. Node then answers the routes in `NodeHostRules.Routes`
 (the translation files, the language switch and the two app manifests, #65 step 3c). CI runs the contract a second time
 with `ITEMLOGISTICS_NODE_MODE=off` (port 7156), and every record, `expected/headers.json` too, must be the same both

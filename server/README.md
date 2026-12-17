@@ -5,8 +5,8 @@ The server that runs beside the .NET app and takes over one area after another (
 files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
 `/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
 The .NET app starts it unless `ITEMLOGISTICS_NODE_MODE=off` (on by default since step 3f; see the main README,
-"TypeScript server"). The test instance's Linux package (step 3d) carries the bundle in
-`node/`. A run of the app from the repository starts it only with `ITEMLOGISTICS_NODE_EXE` and
+"Configuration" and "Moving to TypeScript"). The Linux package carries the bundle in `node/`. A run of the app from the
+repository starts it only with `ITEMLOGISTICS_NODE_EXE` and
 `ITEMLOGISTICS_NODE_SERVER` set; `tests/e2e/app.sh` sets both, to `dist/server.mjs` when it is built.
 
 One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
@@ -92,3 +92,21 @@ is the first 12 hex characters of the SHA-256 of that JSON, computed by .NET fro
 an equal version, so the address still changes whenever the texts do. The manifests use .NET's relaxed encoder, also
 byte for byte. `test/fixtures/stj-escapes.json` holds what .NET 11 escapes, recorded once with a small console program
 that serializes every BMP code point with both encoders; `test/dotnet-json.test.ts` checks the writer against it.
+
+## One database file
+
+Once Node writes data, both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every
+connection of .NET waits up to 30 s for a lock (`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs
+in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock before it reads anything.
+Node must write the stock tables the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and
+retries. Two checks keep it so:
+
+```bash
+node --test tests/shared-db/*.test.mjs        # every .NET write to a stock table runs in RunAsync, or is listed with its reason
+node tests/shared-db/stock-writes.mjs --all   # the list of all of them
+PORT=7191 tests/shared-db/run.sh              # .NET and Node book one item 60 times each, at once, in 5 rounds
+```
+
+`run.sh` starts the app on a fresh database, consumes 1 piece 60 times through `/api/v1` while 10 Node connections
+restock 2 pieces 60 times (`race.mjs`), and checks that the quantity and the `StockMovements` rows add up and that no
+side saw "database is locked". With `UNSAFE=1` Node reads before `BEGIN IMMEDIATE`, and the check must fail.

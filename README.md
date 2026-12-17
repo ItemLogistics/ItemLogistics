@@ -1,314 +1,193 @@
-# Inventory Store
+# ItemLogistics
 
-A self-hosted inventory management system for small teams. Runs on a Linux server as a systemd service, with a web UI accessible from any browser on your network.
+ItemLogistics is inventory software for small teams. It runs as a service on one Linux server (Debian or Ubuntu
+with systemd). Everyone else uses it in a web browser, on a PC, a tablet or a phone in the same network. Nothing is
+installed on the clients. After the server is set up, it works without internet.
 
-[![Release](https://img.shields.io/github/v/release/JTCozart/inventory-store?label=latest)](https://github.com/JTCozart/inventory-store/releases/latest)
+ItemLogistics is a fork of [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) (MIT). Inside, the
+app is still named Inventory Store (page titles, file names, the program `InventoryStore.App`, the `INVENTORYSTORE_*`
+settings) until the code is renamed.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-<a href="https://www.aihonestybadge.com" target="_blank" rel="noopener"><img src="https://www.aihonestybadge.com/badges/ai-assisted.svg" alt="AI Assisted Badge" height="20" /></a>
-
----
 
 ## Features
 
-- **Reusable items** - check out and check in equipment with person tracking
-- **Consumable items** - track stock levels, consume and restock
-- **Convert item types** - switch an item between Reusable and Consumable after creation (check in all units first for reusables)
-- **Terminal mode** - a touch-first `/terminal` screen for a shared tablet or front desk: scan or search, then check out, check in, consume, and (for Admins/Managers) restock
-- **Categories** - organize items into color-coded groups with filtering
-- **Tags** - add any number of free-form labels to an item with a type-ahead field; auto-colored pills show on the item, Terminal, and inventory search; manage and rename them under Settings → Tags
-- **Expiry dates** - track expiry on any item; Expired and Expiring Soon badges; dedicated expiry report
-- **Barcode scanning** - camera-based scanner (UPC, EAN, CODE_128, QR codes) or manual SKU entry; print barcode sheets
-- **Smart product lookup** - scan a barcode and pull product details from free public databases (Open Library, UPC Item DB, Open Food Facts); auto-fills name, image, brand, category, size, and weight when adding or editing items; on by default, can be switched off under Settings → Modules
-- **Product metadata library** - browse, refresh, and delete the product data cached from lookups; deleting unlinks it from any items automatically
-- **Modules** - optional add-ons you switch on or off under Settings → Modules; each stays out of the way until enabled
-- **Safety Data Sheets (module)** - look up chemical hazard data (signal word, GHS pictograms, CAS number, hazard statements) for an item by chemical name from PubChem, free and keyless; pictograms show on the inventory list, scan, and item cards
-- **Cost & Valuation (module)** - record a unit cost per item; total inventory value, category breakdown, and straight-line depreciation, with a Valuation report
-- **Consumption Forecasting (module)** - projects run-out dates for consumables from a real usage history, with a Forecast report
-- **Webhooks & Integrations (module)** - send signed JSON to any URL on inventory events (checkout, low stock, item changes); connect Slack, Zapier, Make, or your own scripts
-- **Public API (module)** - other systems can list consumables, record usage, and add stock over a keyed REST API; named keys are managed in Settings (last-used shown, rotation with an optional grace period), errors come back with clear codes such as `INSUFFICIENT_QUANTITY`, and interactive Swagger docs are served at `/api/docs`
-- **Job Numbers (module)** - record a job number when checking out or consuming stock, see every job an item has been used on, and report on each job (consumables used, checkout durations, lost items)
-- **CSV import / export** - bulk-load your inventory from a spreadsheet or export for backup, including a Tags column
-- **Client import** - add many clients at once from a CSV file; names already on file are skipped
-- **Low stock alerts** - configurable minimum quantity thresholds
-- **Reports** - stock levels, active checkouts, lost items, expiry, take-inventory sheet, barcode sheet, activity log
-- **Remote access** - built-in Cloudflare Quick Tunnel or Serveo (free persistent subdomain)
-- **Multi-user** - Admin, Manager, Staff, and Viewer roles; Staff are scoped to the Terminal for check out and consume
-- **Auto-update notifications** - checks GitHub releases and shows a notice in the sidebar
-- **Linux service** - runs in the background under systemd, starts at boot
+**Stock**
+- Reusable items: check out and check in, tracked per person or client.
+- Consumables: consume and restock. A minimum quantity marks an item as low on stock.
+- Items can be switched between reusable and consumable.
+- Categories, tags, locations and expiry dates.
+- Barcode scanning with the camera (UPC, EAN, CODE_128, QR) or a typed SKU. Barcode sheets to print.
+- CSV import of items and clients, CSV export. A sample file: `samples/fallout-inventory.csv`.
 
----
+**Working with it**
+- A touch screen page, `/terminal`, for a shared tablet at the front desk.
+- Roles: Admin, Manager, Viewer and Staff. Staff only use the Terminal.
+- Reports: stock levels, checked out, lost items, take inventory, reconciliation, expiry, barcode sheet, activity log.
+- Push notifications through an [ntfy](https://ntfy.sh) server, your own or ntfy.sh.
+- Public View: a read-only item list at `/Public`, off until an admin turns it on.
+- English and German. A user guide is built in at `/UserGuide`.
+- Can be installed as an app on phones and PCs from the browser (a PWA).
 
-## Installation
+**Modules** (off until an admin turns them on under Settings > Modules, except Online Product Lookup)
 
-### Linux (Ubuntu / Debian)
+| Module | What it adds | Needs internet |
+|---|---|---|
+| Safety Data Sheets | hazard data from PubChem | yes |
+| Cost & Valuation | unit cost, inventory value, depreciation, Valuation report | |
+| Consumption Forecasting | run-out dates from the usage history | |
+| Webhooks & Integrations | signed JSON to other systems on inventory events | if the target is outside |
+| Public API | a REST API with keys, see [API](#api) | |
+| Kits & Bundles | items grouped into kits that are checked out, used or restocked at once | |
+| Job Numbers | a job number on checkouts and usage, job reports | |
+| Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
+| Maintenance | service schedules, due and overdue items, vendors and sending items to them | |
+| AI Assistant | a chat about the inventory, with your own key for NVIDIA's hosted model | yes |
+| Email Delivery | password reset mails through your own Mailjet account | yes |
+| Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 
-The app runs headless as a systemd service: manage it with `systemctl` and reach the UI in your browser.
+**Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
+leave the network and has switches for map links, the update check and tunnels. On an offline site, also turn off
+Online Product Lookup under Settings > Modules. When the first admin is created, the app asks once whether it may send
+an anonymous usage notice; it sends nothing unless the admin agrees.
 
-1. Download `InventoryStore-linux-x64-<version>.tar.gz` from the [latest release](https://github.com/JTCozart/inventory-store/releases/latest)
-2. Extract it and run the installer as root:
-   ```bash
-   tar xzf InventoryStore-linux-x64-<version>.tar.gz
-   cd InventoryStore-linux-x64-<version>
-   sudo ./install.sh
-   ```
-3. The installer creates an `inventorystore` service account, installs to `/opt/inventorystore`, stores data in `/var/lib/inventorystore`, and enables the service at boot
-4. Open **http://localhost:5050** (or `http://<host-ip>:5050`) to create your admin account
+## Requirements
 
-Service management:
+**Server**
+- Debian or Ubuntu, 64-bit x86 (x86-64), with systemd. There is no ARM build.
+- A CPU with SSE4.2 and POPCNT. In a virtual machine, set the CPU type to `host` or `x86-64-v2`.
+- Disk: the package archive is about 100 MB; add room for the data and the backups.
+- .NET and Node are **not** needed on the server. Both are inside the package.
+- A few packages from the distribution. Install them during the first setup, while the server still has internet:
 
-```bash
-systemctl status inventorystore     # check state
-journalctl -u inventorystore -f     # follow logs
-sudo systemctl restart inventorystore
-```
+| Distribution | Packages | Tested |
+|---|---|---|
+| Debian 13 | `libicu76 libatomic1 curl iproute2 python3` | yes, on a minimal Debian 13 without network after the packages |
+| Ubuntu 24.04 | `libicu74 libatomic1 curl iproute2 python3` | not yet |
 
-Lost the admin password and no email set up for "Forgot your password?"? While the service runs, set a new one on the
-server with `sudo bash reset-admin-password.sh` (from `linux/` in this repository; it asks for the password twice). It
-also ends every sign-in of the admin account. Another service name goes as the first argument.
+The app needs `libicu76` (or the ICU version of your release), the bundled Node `libatomic1`; without it
+`/health?node=1` answers "Node server unavailable". `curl` and `iproute2` (`ss`) are for the checks and the admin
+password reset, `python3` (or `sqlite3`) for [backups](#data-backup-and-restore) while the app runs.
 
-**Linux system requirements:**
+**Clients:** a current web browser. The camera scanner and installing the app on a phone need
+[HTTPS](#https-and-reverse-proxy).
 
-- A 64-bit Ubuntu/Debian-based distribution with systemd (the release archive is self-contained, no .NET install required)
-- A processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD). In a virtual machine, set the CPU type to `host` or `x86-64-v2`
-- `openssh-client` (`sudo apt install openssh-client`) - required only for Serveo remote access
+**Build machine** (see below): Linux x86-64 with internet, the .NET 11 SDK (CI uses 11.0.101), `git`, `curl`, `tar`,
+`gzip` and `sha256sum`. The build starts the app and the bundled Node as a test, so the build machine also needs the
+ICU library, `libatomic1` and a CPU with SSE4.2. It can be the server itself during its first setup.
 
-### HTTPS / TLS
+## Install on Debian or Ubuntu
 
-Inventory Store can manage its own certificate. Go to **Settings → Network → HTTPS / TLS** and choose:
+There is no ready-made download yet. Until there is, you build the package from this repository. A packaged release
+for offline servers is planned. The commands use `sudo`; a Debian server installed with a root password has none, so
+run them as root without it.
 
-- **Automatic (Let's Encrypt)** - enter your domain and email, accept the Terms of Service, save, then restart the service. The app obtains a free certificate from Let's Encrypt (it proves the domain on port 443, or on port 80 if that does not work) and renews it automatically in the background, 30 days before it runs out. Requirements:
-  - The domain's DNS A/AAAA record points at this server
-  - Inbound TCP **80** and **443** are reachable (open them in `ufw` and any cloud provider security group)
-  - When HTTPS is enabled, port 80 redirects to 443 (the ACME challenge path is always served on 80 so renewals keep working); plain HTTP stays available on 5050 for LAN use
-- **Upload your own certificate** - supply a `.pfx` (certificate + key) if you already have one
-
-The systemd unit grants `CAP_NET_BIND_SERVICE` so the unprivileged service can bind ports 80 and 443.
-
-### Running behind a reverse proxy
-
-If a reverse proxy (HostRouter, nginx, Traefik, a cloud load balancer) already terminates TLS in front of Inventory Store, the app should not own the machine's web ports. Set a **port override** and it switches into proxy mode:
-
-- Kestrel binds **only** the override port, as plain HTTP. Ports 80 and 443 are never bound, and Let's Encrypt / manual certificates are skipped entirely - even if HTTPS is still switched on under Settings. The proxy owns TLS.
-- `X-Forwarded-For`, `-Proto` and `-Host` are honoured, so the client IP, `Request.IsHttps` and generated links reflect the public request rather than the proxy hop.
-- **Settings → Network is disabled** in this mode, with a message explaining that network settings are managed by the hosting environment. Remote access, HTTPS and certificates all belong to the proxy. The HTTPS and tunnel save handlers reject posts server-side too, not just in the UI.
-
-**Linux** - add a drop-in at `/etc/systemd/system/inventorystore.service.d/hosted.conf` (a ready-made `linux/hosted.conf.sample` ships in this repo):
-
-```ini
-[Service]
-Environment=Proxy__Port=8080
-Environment=Proxy__RedirectToTls=false
-```
-
-| Setting | Env alias | Meaning |
-| --- | --- | --- |
-| `Proxy:Port` | `INVENTORYSTORE_PROXY_PORT` | Port to bind instead of 5050. Setting it turns proxy mode on. |
-| `Proxy:RedirectToTls` | `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | Redirect plain-HTTP requests to `https://`. Uses the forwarded scheme, so it only fires when the proxy itself received plain HTTP - it cannot loop. Leave off if the proxy already redirects. |
-| `Proxy:Enabled` | `INVENTORYSTORE_PROXY_ENABLED` | Turn on forwarded-header handling without changing the port. Implied by `Proxy:Port`. |
-| `Proxy:TrustedProxies` | `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated upstream IPs allowed to set `X-Forwarded-*`. Unset accepts them from any upstream, which is fine when the app port is reachable only by the proxy. |
-
-Restart the service after changing these; they are read once at startup.
-
----
-
-## Quick start
-
-See [QUICKSTART.md](QUICKSTART.md) for step-by-step instructions on the most common tasks.
-
-See the **[User Guide](https://inventorystore.app/user-guide.html)** for full documentation.
-
----
-
-## Remote access
-
-Inventory Store can expose the web UI over the internet so staff can access it from outside the office without VPN or port forwarding.
-
-Go to **Settings → Remote Access** and choose:
-
-| Option | Description |
-|---|---|
-| Quick Tunnel | Zero-config Cloudflare tunnel - URL changes each session |
-| Serveo | Free persistent subdomain (`yourname.serveousercontent.com`) - requires a free Serveo account |
-| localtunnel | Free subdomain via loca.lt - shows an interstitial page to visitors |
-
-**Serveo setup** (one-time):
-1. Settings → Remote Access → Serveo → **Generate SSH Key**
-2. Copy the public key and add it to your account at [console.serveo.net](https://console.serveo.net)
-3. Choose a subdomain and save
-4. Click the Serveo button to start the tunnel
-
----
-
-## Professional services (hosted mode)
-
-When you run Inventory Store as a managed, hosted instance for a customer, set the environment variable `PROFESSIONAL_SERVICES_HOSTED=true` before starting the app. It is read once at startup.
-
-In this mode the **first admin account** (the earliest-created admin) becomes a protected system account that the customer cannot tamper with:
-
-- It cannot be edited, suspended, or deleted from **Settings → Users**. The same actions are rejected on the server, not just hidden in the UI.
-- It is presented as **SYSTEM USER** with a login name of **SYSTEM** (including in the activity log), without changing the account's stored name or username.
-
-Create your provider admin first so it becomes the protected account, then create a separate admin for the customer.
-
-Set the variable in the service environment, in the systemd unit:
-
-```ini
-[Service]
-Environment=PROFESSIONAL_SERVICES_HOSTED=true
-```
-
-Leave the variable unset, or set to any value other than `true`, for normal self-hosted use; the first admin then behaves like any other admin.
-
----
-
-## Development
-
-### Prerequisites
-
-- .NET 11 SDK
-- Node 26.15.0 for the TypeScript server and the tests that start the app (`tests/e2e`, `tests/contract`): once
-  `cd server && npm ci && npm run build` ([TypeScript server](#typescript-server))
-
-### Run locally
+**1. Packages** on the server, while it still has internet (Debian 13; see [Requirements](#requirements) for Ubuntu):
 
 ```bash
-cd src/InventoryStore.App
-dotnet run
+sudo apt install libicu76 libatomic1 curl iproute2 python3
 ```
 
-It hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
-
-Run this way, the app answers everything itself and logs once that the Node server is not started; how to run it with
-Node, or without that line: [TypeScript server](#typescript-server).
-
-### Build for Linux
+**2. Build the package** on the build machine:
 
 ```bash
-dotnet publish src/InventoryStore.App/InventoryStore.App.csproj \
-  -c Release -r linux-x64 --self-contained true \
-  -p:PublishSingleFile=true -o publish/linux-app
+git clone https://forgejo.skyfar.de/SkyfaR/ItemLogistics.git
+cd ItemLogistics
+sh .forgejo/scripts/package-linux.sh release
 ```
 
-Stage the release archive alongside the systemd files in `linux/`:
+The script downloads Node 26.15.0 (and checks its SHA256), builds the TypeScript server, publishes the app as one
+self-contained program, and starts the result twice as a test. It leaves `release/app-<commit>.tar.gz` and a
+`.sha256` file (`<commit>` is the full commit hash). The archive has one top folder, `app/`. The script deletes and
+recreates the `release/` folder on every run.
+
+**3. Copy to the server** (over the network or on a USB stick): the archive, its `.sha256` file and the `linux/` folder
+of the repository. Then check the archive there, in the folder that holds both files:
 
 ```bash
-mkdir -p stage/app && cp -r publish/linux-app/. stage/app/
-cp linux/install.sh linux/inventorystore.service linux/reset-admin-password.sh stage/
-tar czf InventoryStore-linux-x64.tar.gz -C stage .
+sha256sum -c app-<commit>.tar.gz.sha256
 ```
 
-### Release
-
-This fork has no tag release yet: the test instance gets its packages from `ci.yml`, and the offline update work
-(issue #103) brings tagged Linux releases. Upstream pushes a tag in the format `vYY.MMDD.HHMM` to trigger its GitHub
-Actions release workflow. Add `-rc` for a prerelease:
+**4. Install** on the server, in the same folder:
 
 ```bash
-git tag -a v26.0606.1430-rc -m "v26.0606.1430-rc"
-git push origin v26.0606.1430-rc
-pwsh deploy/promote-release.ps1 v26.0606.1430-rc    # later: make the prerelease the stable release
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin inventorystore
+sudo mkdir -p /opt/inventorystore
+sudo tar -xzf app-<commit>.tar.gz -C /opt/inventorystore --strip-components=1
+sudo cp linux/inventorystore.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now inventorystore
 ```
 
-The workflow runs the tests, builds the Linux archive and creates the release. A prerelease
-is not offered as an update to anyone: the in-app update check and `update.sh` only look at the latest stable release.
-Tags in the old `vYYYYMMDD.HHMM` format no longer trigger a release.
+The unit `linux/inventorystore.service` runs `/opt/inventorystore/InventoryStore.App` as the user `inventorystore`.
+It keeps the data and the log file in `/var/lib/inventorystore` (`INVENTORYSTORE_DATA`), closed to other local
+accounts, restarts the app when it stops, and lets it bind ports 80 and 443 for HTTPS. The `deploy/` folder inside the
+package is for the project's own test server; you do not need it.
 
-The extra `inventorystore-hosted.tar.gz` asset is for hosted deployments that install releases automatically; it is not
-needed for the steps above.
-
-### Server code: TypeScript from now on
-
-The C# server is being replaced step by step by a TypeScript server that runs beside it (plan in issue #65). New server
-features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of C# in `src/`
-and `tests/`:
+**5. Check it:**
 
 ```bash
-sh .forgejo/scripts/csharp-lines.sh            # counts the tracked .cs and .cshtml lines against .forgejo/csharp-limit
-sh .forgejo/scripts/csharp-lines.sh --update   # after removing C#: lower the limit to today's count
+systemctl status inventorystore
+curl -s 'http://127.0.0.1:5050/health?node=1'   # prints Healthy (the Node server needs a few seconds after a start)
 ```
 
-A fix that has to add lines raises the number in `.forgejo/csharp-limit` by hand in the same pull request and says why
-in the commit message.
+**6. Firewall.** The app listens on port 5050 on all addresses. With ufw: `sudo ufw allow 5050/tcp`. Open 80 and
+443 too if you turn on HTTPS in the app.
 
-### TypeScript server
+Do not use `linux/install.sh`, `linux/update.sh` or the scripts in the repository's top-level `deploy/` folder. They
+come from the original project: `linux/update.sh` downloads the original project's releases and would replace this
+version with them.
 
-The new server lives in `server/` and needs Node 26.15.0. How to install, check, test, build and run it:
-[server/README.md](server/README.md).
+## First run
 
-The app starts it beside itself, as the Node mode is on by default (#65 step 3f). Three settings, from the environment
-or `appsettings.json` (relative paths count from the app's folder):
+Open `http://<server>:5050` in a browser. Until an admin exists, every page leads to the setup page. Enter a user
+name, a password (at least 8 characters) and the time zone; name and e-mail are optional. This creates the admin.
 
-| Setting | Meaning |
-|---|---|
-| `ITEMLOGISTICS_NODE_MODE` | `off` runs the app without Node, as before step 3. Nothing or `on` starts Node; any other value counts as `on` too, and the app logs a warning that names the setting |
-| `ITEMLOGISTICS_NODE_EXE` | the Node program: a full path, or a path relative to the app's folder (not looked up in `PATH`) |
-| `ITEMLOGISTICS_NODE_SERVER` | `server.mjs` (the bundle) or, in development, `server/src/main.ts` |
+The setup page has no password of its own: whoever opens it first creates the admin. Do the setup right after the
+install, before other people can reach the server.
 
-The Linux package sets the last two in its `appsettings.json`
-([below](#node-in-the-test-instances-package)); in the repository they are not set. Without them the app does not
-start Node: it logs `The Node server is not started, as ITEMLOGISTICS_NODE_EXE or ITEMLOGISTICS_NODE_SERVER is not
-set` once, tries nothing more and answers everything itself; `/health` stays 200, only `/health?node=1` answers 503.
-To run it with Node from the repository:
+Then, under Settings:
+- **Users**: add the other users and give them roles.
+- **General**: check the card "Connections to the internet".
+- **Modules**: turn on what you need, and turn off Online Product Lookup on an offline site.
+- **Network**: HTTPS (see below).
+
+**Forgotten passwords.** An admin sets a new password for a user under Settings > Users. Reset links by e-mail need
+the Email Delivery module, and with it internet.
+
+**Lost admin password.** On the server, with the `linux/` folder copied in step 3 of the install:
 
 ```bash
-cd server && npm ci && cd ..
-ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER="$PWD/server/src/main.ts" \
-  dotnet run --project src/InventoryStore.App
+sudo bash linux/reset-admin-password.sh          # or: ... reset-admin-password.sh <unit> for another service name
 ```
 
-And without Node, and without that log line: `ITEMLOGISTICS_NODE_MODE=off dotnet run --project src/InventoryStore.App`.
+It asks for the new password twice (at least 8 characters; from a pipe it takes the first line), sets it for the
+oldest admin account and signs that admin out everywhere. It finds the data folder and port in the service's
+settings, talks only to the service's own process on 127.0.0.1 and proves it runs on the server with the key file
+`local-api.key` from the data folder. The service must be running. The package also carries the script in `deploy/`.
 
-- The app writes a new random key as the first line on Node's stdin at every start of Node, waits for its ready line
-  and restarts it after a crash or a failed start, such as a Node file that is missing (after 1, 2, 4 … 60 s, each
-  with a log line). It closes stdin on shutdown and kills Node 5 s later if it is
-  still there. Node gets no `NODE_*` variable and runs with `--disable-sigusr1`.
-- The routes Node answers are listed in `NodeHostRules.Routes`: the translation files `/i18n/{code}.js`, the language
-  switch `/language/{code}` and the app manifests `/manifest.webmanifest` and `/terminal.webmanifest`. Each keeps its
-  .NET handler, which answers while Node is not ready. The app forwards a request only after its own route matched, and
-  rebuilds the path from the route pattern and values (`NodeHostRules.CanonicalPath`), so `/I18N/de.js` and
-  `/i18n/de.js/` reach Node as `/i18n/de.js` while `/i18n/DE.js` stays a 404. The client's `X-Internal-*` and proxy
-  headers never reach Node, which gets the key, the language (`X-Internal-Culture`) and, for a signed-in visitor, the
-  roles (`X-Internal-Roles`) from the app.
-- Node reads the same translation files as the app (`src/InventoryStore.Application/Localization/*.json`); where it
-  finds them: [server/README.md](server/README.md#translations).
-- A forwarded request that Node takes but sends nothing back for is given up on after 15 s; then the .NET handler
-  answers. An answer that Node has started and then stops for 15 s is cut off.
-- `/health` stays 200 while Node is down, as the app still answers everything. `/health?node=1` also needs Node to
-  answer unless the mode is off; with the mode off it is the same as `/health`. The tests, the package check of
-  `package-linux.sh`, the test instance's deployer (`.forgejo/deploy/deployer.sh`) and the update timer of
-  `deploy/autoupdate.sh` use it.
-- `tests/node-host/run.sh` tests all of this with the real app and the bundle, and that the moved routes give the same
-  bytes from Node and from .NET; `tests/e2e/app.sh` passes the settings through and by default points them at the
-  bundle (see `tests/e2e/README.md`). CI runs the browser tests, the contract test and the shared database test with
-  Node, as by default, and the contract test once more with the mode off.
+## Everyday use
 
-#### Node in the test instance's package
+Everyone opens `http://<server>:5050` (or the HTTPS address) and signs in. The user menu switches the language.
 
-`.forgejo/scripts/package-linux.sh` (run by CI for every commit) puts the pinned Node beside the app. The Node
-release comes from `.forgejo/scripts/fetch-node.sh`, SHA256-checked, and the same Node builds the bundle, so the
-Node of the machine that packs plays no part. The release folder:
+- **Front desk tablet:** open `/terminal` and sign in with a Staff, Manager or Admin account.
+- **Phones:** the user menu has "Install as app". The app then starts from the home screen like any other app. On an
+  iPhone, use Share > Add to Home Screen. Phones only install from an `https://` address.
+- **Camera scanning** needs HTTPS too. Over plain HTTP, type the SKU instead.
+- **Help:** the built-in guide at `/UserGuide` works without internet.
 
-```text
-app/
-  InventoryStore.App     the app
-  appsettings.json       with ITEMLOGISTICS_NODE_EXE=node/node and ITEMLOGISTICS_NODE_SERVER=node/server.mjs
-  node/node              Node 26.15.0 (linux-x64), with node/LICENSE
-  node/server.mjs        the bundle of server/
-  node/texts/de.json     the translations of the same commit
-  deploy/                the test instance's deployer and units
-```
+Settings that are read at start, such as HTTPS, need a restart: the "Restart Service" button under Settings >
+Network, or `sudo systemctl restart inventorystore`. systemd starts the app again.
 
-The Node mode is **on** by default. The package check starts the packed app twice, as it runs by default
-(`/health?node=1`, and Node's German texts must have the version the app's pages link) and with the mode off
-(`/health?node=1` without any Node), and refuses a release with `node_modules` in it. The deployer installs only a release with a runnable `node/node` and
-`node/server.mjs`, and goes back to the previous release folder, its `node/` included, when `/health?node=1` does not
-answer.
+## Configuration
 
-`systemctl status` shows `node/node` as a child of the app, and the app's log has `The Node server is ready`. To turn
-the mode off for a Linux install, set the variable for the service, for example with a drop-in:
+Most settings are made in the browser under Settings and are stored in the database. A few are read once at start
+from the environment; some of them can also come from `appsettings.json` in the app folder (the environment wins).
+Do not edit `appsettings.json` in `/opt/inventorystore`: an update replaces it. Set them in a systemd drop-in, for
+example:
 
 ```bash
-sudo systemctl edit inventar.service      # the test instance; elsewhere the name of the app's unit
+sudo systemctl edit inventorystore
 ```
 
 ```ini
@@ -316,55 +195,227 @@ sudo systemctl edit inventar.service      # the test instance; elsewhere the nam
 Environment=ITEMLOGISTICS_NODE_MODE=off
 ```
 
-and `systemctl restart` it. To turn it on again, remove that line or the drop-in and restart.
-`ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` in the environment override the packed paths.
+Then `sudo systemctl restart inventorystore`.
 
-The test instance got a drop-in with `ITEMLOGISTICS_NODE_MODE=on` before the mode became the default. Once a release
-with the default is deployed there, the drop-in changes nothing and can be removed: delete the file with that line
-(`systemctl cat inventar.service` names it), `sudo systemctl daemon-reload` and restart. Without it, a roll-back to a
-release from before step 3f runs without Node, which is safe, as its .NET handlers answer everything.
+| Setting | Meaning |
+|---|---|
+| `INVENTORYSTORE_DATA` | The data folder (environment only). **Required on Linux**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/inventorystore`. |
+| `ASPNETCORE_ENVIRONMENT` | `Production` on a server (the unit sets it). `Development` uses port 5051 and `inventory-dev.db`. |
+| `INVENTORYSTORE_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port` (or `Proxy:Port` in appsettings.json). |
+| `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
+| `INVENTORYSTORE_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
+| `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
+| `ITEMLOGISTICS_NODE_MODE` | `off` runs the app without the Node server. Unset or `on` starts it (the default). Other values count as `on` and log a warning. |
+| `ITEMLOGISTICS_NODE_EXE` | The Node program. The package's `appsettings.json` sets `node/node` (relative to the app folder). |
+| `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, the app runs without Node and logs a warning at start. |
+| `ITEMLOGISTICS_NODE_TEXTS` | Folder of the translation files for Node (environment only). Default: `texts/` beside `server.mjs`. |
+| `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
+| `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/inventorystore/logs`. |
+| `GitHub__Repository` | The update check (`GitHub:Repository` in appsettings.json). The package leaves it empty, which turns the check off. |
 
-### One database file for both servers
+## HTTPS and reverse proxy
 
-Both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every connection of .NET waits
-up to 30 s for a lock (`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs in
-`StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. Node
-must write the stock tables the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and
-retries. Two checks keep it so:
+HTTPS matters even in a closed network: browsers only allow the camera scanner and installing the app on a phone over
+HTTPS (or on `localhost`). There are two ways.
+
+**Certificate in the app.** Under Settings > Network > HTTPS / TLS, upload a `.pfx` certificate with its password,
+choose the port (443 by default) and restart. The file is stored as `<data>/https.pfx`. The app then also listens on
+port 80 and redirects it to HTTPS; ports 80 and the HTTPS port must be free on the server. Port 5050 stays plain HTTP,
+so block it in the firewall if only HTTPS should be reachable. On an offline site, the certificate comes from your own
+certificate authority; the devices must trust that authority. A certificate and key in PEM files become a `.pfx` with
+`openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem`. Let's Encrypt is also available there,
+but it needs internet and a public DNS name.
+
+**Reverse proxy.** Put nginx, Caddy or another proxy in front and let it handle TLS. Set a port, and the app runs in
+proxy mode: it listens only on that port, plain HTTP, ignores its own HTTPS settings and honours `X-Forwarded-*`
+headers. Settings > Network is then locked. A sample drop-in with comments is in `linux/hosted.conf.sample`; it sets
+port 8080, so change the port in it first if needed:
 
 ```bash
-node --test tests/shared-db/*.test.mjs     # every .NET write to a stock table runs in RunAsync, or is listed with its reason
-node tests/shared-db/stock-writes.mjs --all   # the list of all of them
-PORT=7191 tests/shared-db/run.sh           # .NET and Node book one item 60 times each, at once, in 5 rounds
+sudo mkdir -p /etc/systemd/system/inventorystore.service.d
+sudo cp linux/hosted.conf.sample /etc/systemd/system/inventorystore.service.d/hosted.conf
+sudo systemctl daemon-reload && sudo systemctl restart inventorystore
 ```
 
-`run.sh` starts the app on a fresh database, consumes 1 piece 60 times through `/api/v1` while 10 Node connections
-restock 2 pieces 60 times (`race.mjs`), and checks that the quantity and the `StockMovements` rows add up and that no
-side saw "database is locked". With `UNSAFE=1` Node reads before `BEGIN IMMEDIATE`, and the check must fail. CI runs it
-in the browser test job, after the contract test; the app log stays in `tests/e2e/.data/log-<port>`.
+The proxy port listens on all addresses. Block it in the firewall or set `Proxy__TrustedProxies` to the proxy's
+address.
 
-A copy of the database file alone may miss what is still in the `-wal` file: copy it with SQLite (the backup of the
-app, `VACUUM INTO` or `.backup`), or with the app stopped. The backups of `linux/autobackup.sh`, `linux/update.sh` and
-`deploy/autobackup.sh` put the database into the archive as a snapshot made with SQLite's online backup (python3 with
-sqlite3, or the sqlite3 command; with neither, they stop the service for the copy), with an empty `-wal` file beside it.
+**Tunnels.** Settings > Network can also open a Cloudflare tunnel, a Serveo tunnel (needs `openssh-client`) or
+localtunnel for remote access. They need internet and make the app reachable from outside; turn them off under
+Settings > General on an offline site.
 
----
+## Data, backup and restore
 
-## Architecture
+Everything the app keeps is in the data folder, `/var/lib/inventorystore`:
+
+| Path | Content |
+|---|---|
+| `inventory.db` (+ `-wal`, `-shm`) | the SQLite database |
+| `keys/` | the keys of the sign-in cookies |
+| `local-api.key` | the key for local admin requests (password reset) |
+| `https.pfx` | the uploaded certificate, if any |
+| `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
+| `inventory.db.bak` | the database as it was before the last Restore from Backup |
+| `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
+| `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
+
+The folder and its files are readable only by the service account (and root). The app also logs to the journal:
+`journalctl -u inventorystore -f`. The database schema is created and upgraded at every start; there are no manual
+migration steps.
+
+**Backup in the browser.** Settings > Database > Download Backup gives a `.db` file. The app keeps running. Restore from
+Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. The
+file does not contain the sign-in keys, so after a restore on another server everyone signs in again.
+
+**Nightly backup on the server.** With the `linux/` folder copied in step 3 of the install:
+
+```bash
+sudo bash linux/setup-autobackup.sh
+```
+
+This installs `inventorystore-backup.timer`. Every night at 02:00 it writes an archive of the whole data folder to
+`~/backups/autobackups` of the user who ran the command, and keeps only the newest one. The database goes in as a
+consistent SQLite copy (with `python3` or `sqlite3`; with neither, the service is stopped for the copy). The archive
+is readable by its owner only. Copy it to another machine yourself.
+
+```bash
+sudo systemctl start inventorystore-backup.service      # back up now
+systemctl list-timers inventorystore-backup.timer       # next run
+```
+
+**Restore an archive:**
+
+```bash
+sudo systemctl stop inventorystore
+sudo tar -xzf ~/backups/autobackups/inventorystore-autobackup-<date>.tar.gz -C /var/lib
+sudo systemctl start inventorystore
+```
+
+Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal` file would be missing.
+
+## Updating
+
+On the build machine, `git pull` in the repository and build the package as in [Install](#install-on-debian-or-ubuntu),
+step 2. Copy it, its `.sha256` file and the repository's `linux/` folder to the server, check it with `sha256sum -c`,
+then:
+
+```bash
+sudo systemctl start inventorystore-backup.service      # a backup first (or Download Backup in the browser)
+sudo cp -a ~/backups/autobackups ~/backups/before-update  # the nightly run keeps only the newest archive
+sudo systemctl stop inventorystore
+sudo rm -rf /opt/inventorystore.old                     # the fallback of the last update
+sudo mv /opt/inventorystore /opt/inventorystore.old
+sudo mkdir /opt/inventorystore
+sudo tar -xzf app-<commit>.tar.gz -C /opt/inventorystore --strip-components=1
+sudo systemctl start inventorystore
+curl -s 'http://127.0.0.1:5050/health?node=1'           # prints Healthy after a few seconds
+```
+
+If `linux/inventorystore.service` changed, copy it to `/etc/systemd/system/` again and run
+`sudo systemctl daemon-reload` before the start. To go back, stop the service, put the old version back and restore
+the backup as in [Restore an archive](#data-backup-and-restore), because the new version may have changed the database:
+
+```bash
+sudo rm -rf /opt/inventorystore && sudo mv /opt/inventorystore.old /opt/inventorystore
+```
+
+The app does not check for updates by itself; the package turns that off. An update path for offline servers is
+planned.
+
+## API
+
+Turn on the Public API module and create a key under Settings > Modules > Public API. Keys have names and can be
+rotated with a grace period, turned off and deleted. A new key is shown only once; the app keeps only a hash of it.
+Send the key as `X-Api-Key: <key>` or `Authorization: Bearer <key>`. A key can record usage and add stock, so treat it
+like a password. The API covers consumables only.
+
+| Request | Does |
+|---|---|
+| `GET /api/v1/consumables` | list consumables; `q` filters by name, SKU or location, `lowStock=true` |
+| `GET /api/v1/consumables/{id}` | one consumable |
+| `GET /api/v1/consumables/by-sku/{sku}` | one consumable by SKU |
+| `POST /api/v1/consumables/{id}/consume` | record usage, body `{"quantity": 2, "notes": "..."}` |
+| `POST /api/v1/consumables/{id}/restock` | add stock |
+
+Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409). The interactive documentation is at
+`/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is on.
+
+`GET /health` answers `Healthy` (200) when the database answers, else 503. `/health?node=1` also needs the Node
+server, unless the Node mode is off. Every other `/api/*` route belongs to the app's own pages and is not a stable
+interface.
+
+## Development
+
+**Layout**
 
 ```
-InventoryStore.Domain          - Entities, repository interfaces
-InventoryStore.Application     - Services, DTOs, service interfaces
-InventoryStore.Infrastructure  - EF Core (SQLite), repository implementations
-InventoryStore.App             - ASP.NET Core web server + systemd service host
+src/InventoryStore.Domain          entities, enums, repository interfaces
+src/InventoryStore.Application     services, DTOs, translations (Localization/de.json)
+src/InventoryStore.Infrastructure  EF Core with SQLite, repositories
+src/InventoryStore.App             ASP.NET Core app: pages, APIs, starts and forwards to the Node server
+server/                            TypeScript server (Node), see server/README.md
+tests/                             .NET tests, contract, browser, Node host and shared database tests
+.forgejo/                          CI workflows and scripts, the test server's deploy files
+linux/                             systemd unit, proxy sample, backup scripts (from the original project)
+docs/                              the user guide built into the app, with its styles, fonts and icons
 ```
 
-Data is stored in `inventory.db` (SQLite) in the data folder, `/var/lib/inventorystore` (`INVENTORYSTORE_DATA` in the systemd unit). The schema is automatically migrated on startup - no manual migration steps required.
+**Needs:** Linux x86-64, the .NET 11 SDK (CI uses 11.0.101), the ICU library, `libatomic1`, Node 26.15.0 or a later
+26.x (npm refuses other versions). For the browser tests also Python 3, the .NET SDK in `~/.dotnet` and the
+Playwright browsers (see `tests/e2e/README.md`).
 
----
+**Run from the repository:**
 
-## License
+```bash
+cd server && npm ci && npm run build && cd ..
+INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONMENT=Development \
+  ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER="$PWD/server/dist/server.mjs" \
+  dotnet run -r linux-x64 --project src/InventoryStore.App
+```
 
-MIT - see [LICENSE](LICENSE).
+The app is then at `http://localhost:5051`. Always pass `-r linux-x64`; the project picks its Linux target from it.
+Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. To run without Node, set
+`ITEMLOGISTICS_NODE_MODE=off` instead of the two Node paths. A run from the repository checks the original project's
+releases for updates; set `GitHub__Repository=` to turn that off.
 
-Third-party software notices: see [NOTICES.md](NOTICES.md).
+**Tests** (the same as in CI):
+
+```bash
+dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
+node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
+(cd server && npm ci && npm run typecheck && npm test && npm run build && npm run smoke)
+CHECK_WRITES=1 tests/contract/run.sh               # contract test; ITEMLOGISTICS_NODE_MODE=off for the run without Node
+PORT=7155 tests/node-host/run.sh                   # the app starting and forwarding to Node
+PORT=7154 tests/shared-db/run.sh                   # the app and Node threads writing stock in one database at once
+(cd tests/e2e && npm ci && npx playwright-core install chromium && ./ci.sh)   # browser tests, Chromium
+sh .forgejo/scripts/package-linux.sh release       # build and smoke-test the package
+sh .forgejo/scripts/dump-routes.sh --check release/app-<commit>.tar.gz   # routes match tests/contract/routes.json
+sh .forgejo/scripts/csharp-lines.sh                # C# line limit, see below
+```
+
+Details: `tests/e2e/README.md`, `tests/contract/README.md`, `server/README.md`.
+
+**CI and the merge rule.** Forgejo runs `.forgejo/workflows/`. `ci.yml` checks the TypeScript server, the C# line
+limit, the .NET and Node tests, builds the package and checks its routes. `e2e.yml` runs two jobs on every push:
+"Browser tests" and "Contract and Node host". A pull request is merged only when CI and both e2e jobs are green.
+Each green commit on `master` is installed on the project's test server. The files in `.github/workflows/` come from
+the original project and do not run here.
+
+## Moving to TypeScript
+
+The server is moving from C# to TypeScript, one area at a time
+([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Today the .NET app is in front. It
+starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only, and forwards the routes
+that have moved (so far the translation files, the language switch and the app manifests). The .NET handlers stay as
+a fallback while Node is not ready. `ITEMLOGISTICS_NODE_MODE=off` turns Node off. The Node server does not open the
+database yet; when it does, both servers will share the same database file (`tests/shared-db` checks that this is
+safe).
+
+New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
+C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE). ItemLogistics is a fork of
+[JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) by Jake Cozart and keeps its license.
+Third-party software, including the bundled .NET runtime and Node.js, is listed in [NOTICES.md](NOTICES.md).
