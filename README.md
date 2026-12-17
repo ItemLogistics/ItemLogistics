@@ -230,12 +230,17 @@ pwsh tools/New-Icon.ps1
 
 ### Build the installer
 
+The installer also carries the Node server ([below](#node-in-the-windows-installer)), so build it with one of the two
+scripts, not with `iscc` alone:
+
 ```powershell
-# Requires Inno Setup: choco install innosetup
-$v = (Get-Date -Format "yyyyMMdd.HHmm")
-dotnet publish src/InventoryStore.App  -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/app
-dotnet publish src/InventoryStore.Tray -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/tray
-iscc /DAppVersion="$v" /DAppSemVer="1.$v" installer/setup.iss
+# On Windows. Requires Inno Setup: choco install innosetup
+.\build-local-installer.ps1
+```
+
+```bash
+# On Linux, as the release workflow does. Requires dotnet, wine with 32-bit support and xvfb-run
+sh .forgejo/scripts/build-installer.sh 26.1214.1500-plus
 ```
 
 ### Release
@@ -309,7 +314,7 @@ ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" \
 - `/health` stays 200 while Node is down, as the app still answers everything. `/health?node=1` also needs Node to
   answer when the mode is on; with the mode off it is the same as `/health`. The tests, the package check of
   `package-linux.sh`, the test instance's deployer (`.forgejo/deploy/deployer.sh`) and the update timer of
-  `deploy/autoupdate.sh` use it. The Windows installer follows in step 3e.
+  `deploy/autoupdate.sh` use it.
 - `tests/node-host/run.sh` tests all of this with the real app and the bundle, and that the moved routes give the same
   bytes from Node and from .NET; `tests/e2e/app.sh` passes the settings through (see `tests/e2e/README.md`).
 
@@ -349,6 +354,42 @@ Environment=ITEMLOGISTICS_NODE_MODE=on
 `systemctl restart` it; `systemctl status` then shows `node/node` as a child of the app, and the app's log has
 `The Node server is ready`. To turn it off, remove the drop-in (`sudo systemctl revert inventar.service`) and restart.
 `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` in the environment override the packed paths.
+
+#### Node in the Windows installer
+
+`.forgejo/scripts/build-installer.sh` (the release workflow) and `build-local-installer.ps1` put the same Node folder
+into the installer; on Linux it comes from `.forgejo/scripts/node-folder.sh`, which `package-linux.sh` uses too. Both
+ship the standalone `win-x64/node.exe` of the pinned release, checked against `SHA256_WIN_X64_NODE_EXE` in
+`fetch-node.sh`; `build-local-installer.ps1` takes only npm and the license from the release's zip. The install folder
+(`C:\Program Files\InventoryStore`):
+
+```text
+InventoryStore.App.exe          the app, run as the service "InventoryStore"
+appsettings.json                with ITEMLOGISTICS_NODE_EXE=node/ItemLogistics.Node.exe, ITEMLOGISTICS_NODE_SERVER=node/server.mjs
+node\ItemLogistics.Node.exe     node.exe of Node 26.15.0 (win-x64, signed by the OpenJS Foundation), renamed
+node\LICENSE                    Node's license
+node\server.mjs                 the bundle of server/
+node\texts\de.json              the translations of the same commit
+```
+
+The Node mode stays **off**: the installer only carries Node. Setup replaces each file of the `node` folder, it never
+deletes the folder as a whole: it cannot bring back what it deleted, so a cancelled update would leave the app without
+Node. A file that a later version no longer ships gets its own `Type: files` line in `[InstallDelete]`. Before Setup
+replaces any file it stops the service, the tray and any `ItemLogistics.Node.exe`; if it is cancelled or fails after
+that, it starts the service again. Uninstalling stops the service, ends a remaining `ItemLogistics.Node.exe` and always
+keeps the data in `C:\ProgramData\InventoryStore`.
+
+To turn the mode on, give the service the variable and restart it (as administrator):
+
+```powershell
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\InventoryStore -Name Environment -Type MultiString `
+  -Value 'ITEMLOGISTICS_NODE_MODE=on'
+Restart-Service InventoryStore
+```
+
+`Get-Process ItemLogistics.Node` then shows Node, and the app's log has `The Node server is ready`. To turn it off,
+remove the value (`Remove-ItemProperty ... -Name Environment`) and restart. An app started by hand reads the same
+variable from its own environment.
 
 ### One database file for both servers
 

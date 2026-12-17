@@ -4,8 +4,13 @@
 #
 #   sh .forgejo/scripts/build-installer.sh <version>      e.g. 26.1214.1500-plus
 #
-# Leaves installer/Output/InventoryStore-Setup-<version>.exe and .sha256. Needs dotnet, curl, wine with 32-bit support
-# and xvfb-run.
+# Leaves installer/Output/InventoryStore-Setup-<version>.exe and .sha256. Needs dotnet, curl, tar, gzip, sha256sum,
+# wine with 32-bit support, xvfb-run and the npm registry for the server's packages.
+#
+# The Node server goes into publish/node (#65 step 3, see node-folder.sh): the pinned win-x64 node.exe renamed to
+# ItemLogistics.Node.exe, its LICENSE, server.mjs and texts/*.json. setup.iss installs it to {app}\node, and the
+# published appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER there. The Node mode itself
+# stays off until ITEMLOGISTICS_NODE_MODE=on is set.
 set -eu
 
 version=${1:?usage: build-installer.sh <version>}
@@ -16,6 +21,8 @@ INNO_URL=https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetu
 INNO_SHA256=a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
 
 rm -rf publish installer/Output
+# The node/ folder first: a failing npm build stops the script before the longer publish.
+sh .forgejo/scripts/node-folder.sh publish/node win-x64
 for project in App:app Tray:tray; do
   name=${project%%:*}
   dotnet publish "src/InventoryStore.$name/InventoryStore.$name.csproj" \
@@ -24,6 +31,7 @@ for project in App:app Tray:tray; do
     -p:InformationalVersion="$version" -o "publish/${project##*:}"
 done
 sh .forgejo/scripts/disable-update-check.sh publish/app/appsettings.json
+sh .forgejo/scripts/set-node-paths.sh publish/app/appsettings.json node/ItemLogistics.Node.exe node/server.mjs
 
 work=$(mktemp -d)
 script=installer/setup.linux.iss

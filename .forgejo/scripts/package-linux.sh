@@ -6,13 +6,9 @@
 #
 # Leaves <outDir>/app-<sha>.tar.gz and .sha256 (one top-level folder, "app/"), after starting the packed app twice
 # against an empty data folder: once as it runs today, and once with the Node mode on. Needs dotnet, curl, git, tar,
-# gzip and sha256sum, and the npm registry for the server's packages. The Node release comes from fetch-node.sh (with
-# its cache and SHA256 check); the same Node builds the server bundle, so nothing shipped depends on the Node of the
-# machine that runs this.
-#
-# The Node part of the release, app/node/:
-#   node          the Node program of fetch-node.sh's pin       LICENSE      Node's license (also covers what it bundles)
-#   server.mjs    the bundle of server/ (npm run build)          texts/*.json the translations of this same commit
+# gzip and sha256sum, and the npm registry for the server's packages. The Node part of the release, app/node/, comes
+# from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256 check), its LICENSE, the server bundle
+# built with that same Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
 # node/server.mjs; the Node mode itself stays off until ITEMLOGISTICS_NODE_MODE=on is set.
 set -eu
@@ -34,23 +30,14 @@ tmp=$(mktemp -d)
 pid=""
 trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"' EXIT
 
-# The pinned Node, and the server bundle built with it from a copy of server/ (the working copy's node_modules and
-# dist/ stay as they are). server/.npmrc turns install scripts off and makes npm refuse another Node version.
-node_tarball=$(sh .forgejo/scripts/fetch-node.sh linux-x64.tar.gz)
-tar -xzf "$node_tarball" -C "$tmp"
-node_dir="$tmp/node-v$node_version-linux-x64"
-[ "$("$node_dir/bin/node" --version)" = "v$node_version" ] || fail "the Node in $node_tarball is not v$node_version"
-mkdir "$tmp/server"
-cp -R server/package.json server/package-lock.json server/.npmrc server/tsconfig.json server/src "$tmp/server/"
-(cd "$tmp/server" && PATH="$node_dir/bin:$PATH" && export PATH && npm ci --no-audit && npm run build) >&2
+# The node/ folder first: a failing npm build stops the script before the longer publish.
+sh .forgejo/scripts/node-folder.sh "$tmp/node" linux-x64
 
 dotnet publish src/InventoryStore.App/InventoryStore.App.csproj \
   --configuration Release --runtime linux-x64 --self-contained true \
   -p:PublishSingleFile=true -p:InformationalVersion="$version" -o "$rel"
 sh .forgejo/scripts/disable-update-check.sh "$rel/appsettings.json"
-mkdir -p "$rel/node/texts"
-cp "$node_dir/bin/node" "$node_dir/LICENSE" "$tmp/server/dist/server.mjs" "$rel/node/"
-cp src/InventoryStore.Application/Localization/*.json "$rel/node/texts/"
+cp -R "$tmp/node" "$rel/node"
 sh .forgejo/scripts/set-node-paths.sh "$rel/appsettings.json" node/node node/server.mjs
 mkdir -p "$rel/deploy"
 cp .forgejo/deploy/* "$rel/deploy/"
@@ -59,10 +46,7 @@ chmod -R u+rwX,go+rX,go-w "$rel"
 
 leaks=$(find "$rel" \( -name '.env*' -o -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name node_modules \) -print)
 [ -z "$leaks" ] || fail "release contains files it must not ship: $leaks"
-# The bundle is one file of some hundred KB; a few bytes or many MB mean the build went wrong.
-bundle_size=$(wc -c <"$rel/node/server.mjs")
-[ "$bundle_size" -ge 10000 ] && [ "$bundle_size" -le 5000000 ] || fail "node/server.mjs has $bundle_size bytes"
-cmp -s "$rel/node/node" "$node_dir/bin/node" && [ -x "$rel/node/node" ] || fail "node/node is not the pinned Node"
+[ "$("$rel/node/node" --version)" = "v$node_version" ] || fail "node/node is not Node v$node_version"
 
 # Starts the packed app on a new data folder: $1 is the Node mode (off or on), $2 the port. The Node settings of the
 # environment are left out, so the packed appsettings.json is what finds node/.
