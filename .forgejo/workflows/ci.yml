@@ -39,9 +39,10 @@ jobs:
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 
-      # The contract test's own unit tests and its coverage gate need no server; the test itself runs in e2e.yml
-      - name: Test the browser scripts, the route lists and the contract harness
-        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
+      # The contract test's own unit tests and its coverage gate need no server; the test itself runs in e2e.yml.
+      # tests/shared-db: every .NET write to a stock table runs in StockTransaction.RunAsync, or is listed with its reason.
+      - name: Test the browser scripts, the route lists, the contract harness and the stock writes
+        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
 
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
       # the release for the test instance and starts it once.

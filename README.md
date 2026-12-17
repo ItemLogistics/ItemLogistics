@@ -269,6 +269,30 @@ sh .forgejo/scripts/csharp-lines.sh --update   # after removing C#: lower the li
 A fix that has to add lines raises the number in `.forgejo/csharp-limit` by hand in the same pull request and says why
 in the commit message.
 
+### One database file for both servers
+
+Both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every connection of .NET waits
+up to 30 s for a lock (`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs in
+`StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock before it reads anything. Node
+must write the stock tables the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and
+retries. Two checks keep it so:
+
+```bash
+node --test tests/shared-db/*.test.mjs     # every .NET write to a stock table runs in RunAsync, or is listed with its reason
+node tests/shared-db/stock-writes.mjs --all   # the list of all of them
+PORT=7191 tests/shared-db/run.sh           # .NET and Node book one item 60 times each, at once, in 5 rounds
+```
+
+`run.sh` starts the app on a fresh database, consumes 1 piece 60 times through `/api/v1` while 10 Node connections
+restock 2 pieces 60 times (`race.mjs`), and checks that the quantity and the `StockMovements` rows add up and that no
+side saw "database is locked". With `UNSAFE=1` Node reads before `BEGIN IMMEDIATE`, and the check must fail. CI runs it
+in the browser test job, after the contract test; the app log stays in `tests/e2e/.data/log-<port>`.
+
+A copy of the database file alone may miss what is still in the `-wal` file: copy it with SQLite (the backup of the
+app, `VACUUM INTO` or `.backup`), or with the app stopped. The backups of `linux/autobackup.sh`, `linux/update.sh` and
+`deploy/autobackup.sh` put the database into the archive as a snapshot made with SQLite's online backup (python3 with
+sqlite3, or the sqlite3 command; with neither, they stop the service for the copy), with an empty `-wal` file beside it.
+
 ---
 
 ## Architecture

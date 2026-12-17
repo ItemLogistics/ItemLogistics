@@ -161,7 +161,6 @@ public class DatabaseBackup
 
         // The file must not be replaced: connections that are still open would write their old pages into the new one.
         // This copies the content in one transaction, waits for a running one and leaves everything as it was on an error.
-        await QueryAsync(live, "PRAGMA busy_timeout = 30000");
         backup.BackupDatabase(live);
     }
 
@@ -170,18 +169,27 @@ public class DatabaseBackup
         var copy = PreviousFile + ".new";
         try
         {
+            // A journal left by an earlier copy would be played into this one when it is opened.
+            DeleteWithJournals(copy);
             // Copies the pages without reading what is in them. The live database may be the damaged one.
             await using (var connection = await OpenAsync(copy))
                 live.BackupDatabase(connection);
+            // A journal left beside the old copy would be played into the new one, as if it belonged to it.
+            DeleteWithJournals(PreviousFile, keepFile: true);
             File.Move(copy, PreviousFile, overwrite: true);
         }
         catch
         {
             // On a full disk, half a copy would leave no space for the app.
-            foreach (var rest in new[] { copy, copy + "-journal", copy + "-wal", copy + "-shm" })
-                File.Delete(rest);
+            DeleteWithJournals(copy);
             throw;
         }
+    }
+
+    private static void DeleteWithJournals(string file, bool keepFile = false)
+    {
+        foreach (var path in new[] { file + "-journal", file + "-wal", file + "-shm" }.Concat(keepFile ? [] : [file]))
+            File.Delete(path);
     }
 
     private static async Task<bool> IsIntactAsync(string file)
@@ -208,6 +216,7 @@ public class DatabaseBackup
     {
         var connection = new SqliteConnection(ConnectionString(file));
         await connection.OpenAsync();
+        SharedDatabase.Prepare(connection);
         return connection;
     }
 
