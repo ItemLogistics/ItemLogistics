@@ -806,10 +806,13 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                             <i class="bi bi-trash me-1"></i>@T("Remove Certificate")
                                         </button>
                                     }
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="restartService()">
-                                        <i class="bi bi-arrow-clockwise me-1"></i>@T("Restart Service")
-                                    </button>
-                                    <span id="restart-status" class="small text-muted"></span>
+                                    @if (InventoryStore.App.Program.Supervised)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="restartService()">
+                                            <i class="bi bi-arrow-clockwise me-1"></i>@T("Restart Service")
+                                        </button>
+                                        <span id="restart-status" class="small text-muted"></span>
+                                    }
                                 </div>
                             </form>
                             @if (!Model.HttpsCertUploaded)
@@ -2779,12 +2782,22 @@ function restartService() {
         method: 'POST',
         headers: { 'RequestVerificationToken': document.getElementById('af-token').value }
     })
-    .then(function() {
+    .then(function(r) {
+        if (!r.ok) throw r;
         label.textContent = t('Service stopping - page will reload shortly...');
-        setTimeout(function() { location.reload(); }, 4000);
+        // The page comes back once the service answers again; after a minute without, it says so
+        var until = Date.now() + 60000;
+        setTimeout(function wait() {
+            fetch('/health', { cache: 'no-store' }).then(function(h) { if (h.ok) location.reload(); else throw h; })
+                .catch(function() {
+                    if (Date.now() < until) { setTimeout(wait, 1000); return; }
+                    label.textContent = t('The service did not start again. Start it by hand.');
+                    label.className = 'small text-danger';
+                });
+        }, 3000);
     })
-    .catch(function() {
-        label.textContent = t('Restart failed.');
+    .catch(function(r) {
+        label.textContent = r && r.status === 409 ? t('Nothing would start the program again. Restart it by hand.') : t('Restart failed.');
         label.className = 'small text-danger';
         btn.disabled = false;
     });
