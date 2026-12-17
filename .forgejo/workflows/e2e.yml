@@ -1,6 +1,10 @@
 # Browser tests on every push (#65 step 1): the tests in tests/e2e/ci.sh, which need no phone, VM or old build, run
 # against the app built from this commit, in Chromium. Since 10 green runs in a row (#65 step 1), a pull request is
 # merged only when this job is green, the same as the CI job.
+#
+# The contract test, the Node host tests and the shared database test run in a second job beside it, "Contract and Node
+# host", so the two halves take about 19 minutes side by side instead of 34 one after the other. It has to be green for
+# a merge as well. Each job builds the app itself; their ports do not overlap (7150-7152 here, 7153-7156 there).
 
 name: Browser tests
 
@@ -20,7 +24,7 @@ jobs:
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
       image: node:26.15.0-trixie
@@ -46,6 +50,60 @@ jobs:
           export HOME=/root
           dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
           dotnet restore tests/e2e/ticketforge
+
+      - name: Chromium
+        working-directory: tests/e2e
+        run: |
+          export HOME=/root
+          npm ci --no-audit --no-fund
+          npx playwright-core install --with-deps --no-shell chromium
+
+      - name: Browser tests
+        working-directory: tests/e2e
+        run: |
+          export HOME=/root
+          ./ci.sh
+
+      # Only the test output and the app logs: never .data/<port>/, which holds a database and keys
+      - name: Keep the output
+        if: failure()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: e2e-output
+          path: |
+            tests/e2e/.data/out-*/
+            tests/e2e/.data/log-*
+            tests/e2e/.data/ci-*.txt
+          # .data is a hidden folder, which is left out unless asked for
+          include-hidden-files: true
+          retention-days: 7
+
+  contract:
+    name: Contract and Node host
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
+      image: node:26.15.0-trixie
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_SDK }}
+
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl >/dev/null
+          nproc; free -m | head -2
+
+      # app.sh builds offline, so the packages are restored here first
+      - name: Restore and build
+        run: |
+          export HOME=/root
+          dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
 
       # The Node server's bundle, the file that will ship (#65 step 3); server/.npmrc turns install scripts off
       - name: Node server bundle
@@ -87,32 +145,13 @@ jobs:
           export HOME=/root
           PORT=7154 tests/shared-db/run.sh
 
-      # Also after a failed contract test, so one run shows both results
-      - name: Chromium
-        if: ${{ !cancelled() }}
-        working-directory: tests/e2e
-        run: |
-          export HOME=/root
-          npm ci --no-audit --no-fund
-          npx playwright-core install --with-deps --no-shell chromium
-
-      - name: Browser tests
-        if: ${{ !cancelled() }}
-        working-directory: tests/e2e
-        run: |
-          export HOME=/root
-          ./ci.sh
-
-      # Only the test output and the app logs: never .data/<port>/, which holds a database and keys
-      - name: Keep the output
+      # Only the app logs: never .data/<port>/, which holds a database and keys
+      - name: Keep the logs
         if: failure()
         uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
-          name: e2e-output
+          name: contract-logs
           path: |
-            tests/e2e/.data/out-*/
             tests/e2e/.data/log-*
-            tests/e2e/.data/ci-*.txt
-          # .data is a hidden folder, which is left out unless asked for
           include-hidden-files: true
           retention-days: 7
