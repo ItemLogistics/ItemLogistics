@@ -93,6 +93,28 @@ Forwards requests from the app to the Node server that runs beside it. It brings
 
 ---
 
+## Node.js
+
+**Copyright** Node.js contributors. All rights reserved.  
+**License:** MIT, and the licenses of the parts it bundles (OpenSSL, ICU, V8, libuv and others), all listed in its
+license file  
+https://github.com/nodejs/node/blob/main/LICENSE
+
+Runs the server that works beside the app. The Linux package carries version 26.15.0 with its license file
+(`node/LICENSE`).
+
+---
+
+## Hono and @hono/node-server
+
+**Copyright** (c) 2021 - present (Hono) and (c) 2022 - present (@hono/node-server), Yusuke Wada and Hono contributors  
+**License:** MIT  
+https://github.com/honojs/hono/blob/main/LICENSE and https://github.com/honojs/node-server/blob/main/LICENSE
+
+The web framework of that server, built into `node/server.mjs`.
+
+---
+
 ## Certes
 
 **Copyright** (c) 2018 Certes Project  

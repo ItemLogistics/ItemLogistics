@@ -6,7 +6,7 @@
 # Cache folder: NODE_CACHE_DIR, else $RUNNER_TOOL_CACHE/node-dist on a CI runner, else ~/.cache/node-dist. A cached
 # file is checked on every use; one with a wrong hash is deleted and downloaded again. A download with a wrong hash is
 # deleted and the script fails. NODE_DIST_MIRROR replaces https://nodejs.org/dist (the hashes stay the same).
-# Not used by the packaging yet. Needs curl and sha256sum.
+# package-linux.sh takes linux-x64.tar.gz from it. Needs curl and sha256sum.
 set -eu
 
 # The release and its hashes, from https://nodejs.org/dist/v26.15.0/SHASUMS256.txt

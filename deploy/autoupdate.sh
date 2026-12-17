@@ -187,6 +187,11 @@ tar xzf "$TARBALL" -C "$EXTRACT_DIR" || err "Could not extract the release tarba
 # The bundle has one top-level folder named after the app.
 NEW_APP_DIR="$(find "$EXTRACT_DIR" -mindepth 1 -maxdepth 1 -type d | head -1)"
 [ -n "$NEW_APP_DIR" ] && [ -f "$NEW_APP_DIR/$BINARY" ] || err "The release does not look like a $APP_SLUG bundle (missing $BINARY)."
+# A bundle that carries the Node server (Inventory Store, #65 step 3) must carry it whole, checked before anything stops.
+if [ -e "$NEW_APP_DIR/node" ] || [ -L "$NEW_APP_DIR/node" ]; then
+    [ -x "$NEW_APP_DIR/node/node" ] && [ -f "$NEW_APP_DIR/node/server.mjs" ] \
+        || err "The release has a node/ folder but no runnable node/node and node/server.mjs."
+fi
 
 # --- Data paths: relative ones live in the install dir, absolute ones elsewhere ------------
 

@@ -20,8 +20,9 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  # The TypeScript server in server/ (#65 step 3), on exactly the Node that will ship: the image tag and the pin in
-  # .forgejo/scripts/fetch-node.sh must match (tests/scripts/fetch-node.test.mjs checks it). Nothing of it ships yet.
+  # The TypeScript server in server/ (#65 step 3), on exactly the Node that ships: the image tag and the pin in
+  # .forgejo/scripts/fetch-node.sh must match (tests/scripts/fetch-node.test.mjs checks it). The Linux package below
+  # carries the bundle, which package-linux.sh builds again from the same lock file with the pinned Node.
   server:
     name: TypeScript server (Node 26.15.0)
     runs-on: ubuntu-latest
@@ -85,7 +86,9 @@ jobs:
         run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
 
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
-      # the release for the test instance and starts it once.
+      # the release for the test instance and starts it twice, with the Node mode off and on. The Node in the release,
+      # and the Node that builds its server bundle, is the pinned one from fetch-node.sh (SHA256-checked, cached in the
+      # runner's tool cache when it has one), not the runner's own Node, which only runs the tests above.
       - name: Package the Linux app
         env:
           GIT_SHA: ${{ github.sha }}
@@ -100,6 +103,9 @@ jobs:
 
       # Last on purpose: a green commit means its release is there. The test instance (.forgejo/deploy) polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
+      # Nothing removes old releases from the registry: each is about 100 MB with Node (55 MB before), one per master
+      # commit. Delete old versions of the generic package inventory-store-plus by hand when it grows too big; the test
+      # instance only ever downloads the newest one and keeps its own copies for going back.
       - name: Publish for the test instance
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:

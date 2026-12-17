@@ -6,7 +6,12 @@
 #   2. downloads the release CI published for it and checks it against its .sha256 and its COMMIT file,
 #   3. unpacks it into $BASE/releases/<sha>, points $BASE/current at it and restarts inventar.service
 #      (which backs up the database first),
-#   4. waits for /health; if that never answers, current goes back to the previous release.
+#   4. waits for /health?node=1; if that never answers, current goes back to the previous release.
+#
+# /health?node=1 is /health while the Node mode is off; with ITEMLOGISTICS_NODE_MODE=on it also needs the Node server
+# (node/ in the release, #65 step 3) to answer. A release is one folder, node/ included, so going back to the previous
+# release also brings back its Node. A release from before step 3d has no node/, so it is checked with plain /health:
+# going back to one with the mode on still counts as up, as its .NET part answers.
 #
 # The release carries the next version of this file in deploy/; after a successful run it replaces $SELF.
 # POSIX sh only.
@@ -19,7 +24,7 @@ REPO_NAME="${REPO_NAME:-inventory-store-plus}"
 BRANCH="${BRANCH:-master}"
 BASE="${BASE:-/srv/inventar}"
 SERVICE="${SERVICE:-inventar.service}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:5050/health}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:5050/health?node=1}"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-90}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 FETCH_ATTEMPTS="${FETCH_ATTEMPTS:-3}"
@@ -55,10 +60,16 @@ switch_to() {
   ln -sfn "releases/$1" "$BASE/.current.new" && mv -T "$BASE/.current.new" "$CURRENT"
 }
 
+# The health address for release $1: without node/ it cannot answer the Node part, so the query is left out.
+health_url() {
+  if [ -e "$RELEASES/$1/node" ]; then printf '%s' "$HEALTH_URL"; else printf '%s' "${HEALTH_URL%%\?*}"; fi
+}
+
 healthy() {
+  url=$(health_url "$1")
   tries=$((HEALTH_TIMEOUT / 2))
   while [ "$tries" -gt 0 ]; do
-    curl -fsS --max-time 5 -o /dev/null "$HEALTH_URL" 2>/dev/null && return 0
+    curl -fsS --max-time 5 -o /dev/null "$url" 2>/dev/null && return 0
     tries=$((tries - 1))
     sleep 2
   done
@@ -70,7 +81,7 @@ start_release() {
   switch_to "$1" || { log "could not point current at $1"; return 1; }
   # shellcheck disable=SC2086 # SYSTEMCTL is a command with arguments
   $SYSTEMCTL restart "$SERVICE" || { log "restart of ${SERVICE} failed, see journalctl -u ${SERVICE}"; return 1; }
-  healthy || { log "no answer from ${HEALTH_URL} after ${HEALTH_TIMEOUT} s"; return 1; }
+  healthy "$1" || { log "no answer from $(health_url "$1") after ${HEALTH_TIMEOUT} s"; return 1; }
 }
 
 fetch() {
@@ -89,6 +100,8 @@ fetch() {
   tar -xzf "$tmp/$tarball" -C "$tmp" || { log "${tarball} could not be unpacked"; return 1; }
   [ -x "$tmp/app/InventoryStore.App" ] && [ "$(cat "$tmp/app/COMMIT" 2>/dev/null)" = "$sha" ] \
     || { log "${tarball} does not hold release ${sha}"; return 1; }
+  [ -x "$tmp/app/node/node" ] && [ -f "$tmp/app/node/server.mjs" ] \
+    || { log "${tarball} has no runnable Node server (node/node, node/server.mjs)"; return 1; }
   rm -rf "$dir"
   mv "$tmp/app" "$dir" && rm -rf "$tmp"
 }

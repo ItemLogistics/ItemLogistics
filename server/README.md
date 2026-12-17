@@ -4,12 +4,12 @@ The server that runs beside the .NET app and takes over one area after another (
 `/internal/health` for the .NET app, the routes the .NET app forwards to it (`NodeHostRules.Routes`: the translation
 files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
 `/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
-The .NET app starts it when `ITEMLOGISTICS_NODE_MODE=on` (see the main README, "TypeScript server"); nothing of it
-ships yet.
+The .NET app starts it when `ITEMLOGISTICS_NODE_MODE=on` (see the main README, "TypeScript server"). The test
+instance's Linux package carries the bundle in `node/` (step 3d), with the mode off; the Windows installer follows (3e).
 
 One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
 
-It needs Node 26.15.0, the version CI uses and the one that will ship (pinned in `.forgejo/scripts/fetch-node.sh`).
+It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
 ## Install, check, test, build
 
@@ -18,7 +18,7 @@ cd server
 npm ci                # exact versions from package-lock.json; .npmrc turns install scripts off
 npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files
 npm test              # node --test on the .ts files
-npm run build         # esbuild: one file, dist/server.mjs, the only thing that will ship
+npm run build         # esbuild: one file, dist/server.mjs, the only thing that ships
 npm run smoke         # the same process tests on dist/server.mjs, copied into an empty folder
 ```
 
@@ -74,8 +74,9 @@ start; English is the key language and has no file. It takes the first of:
 
 1. `ITEMLOGISTICS_NODE_TEXTS`, from the environment only: a folder, absolute or relative to the folder of the server
    file.
-2. `texts/` next to the server file. This is the layout that will ship (steps 3d and 3e): `server.mjs` and
-   `texts/de.json` side by side, both from the same commit as the app. `npm run smoke` runs the bundle that way.
+2. `texts/` next to the server file. This is the shipped layout (`node/` in the Linux package, step 3d): `server.mjs`
+   and `texts/de.json` side by side, both from the same commit as the app; the package check fails when Node's version
+   of the German texts differs from the app's. `npm run smoke` runs the bundle that way.
 3. `../../src/InventoryStore.Application/Localization` from the server file: the repository, for `src/main.ts` and for
    `dist/server.mjs` alike.
 
