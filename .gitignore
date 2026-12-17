@@ -71,3 +71,9 @@ tests/e2e/.data/
 tests/e2e/node_modules/
 tests/e2e/**/*.png
 !tests/e2e/bin/
+
+## TypeScript server (server/): the .NET patterns above (bin/, log/, release/, debug/, x64/ ...) must not hide folders
+## there. Only directories are re-included, so file patterns such as .env still apply.
+!server/**/
+server/node_modules/
+server/dist/

@@ -20,6 +20,46 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
+  # The TypeScript server in server/ (#65 step 3), on exactly the Node that will ship: the image tag and the pin in
+  # .forgejo/scripts/fetch-node.sh must match (tests/scripts/fetch-node.test.mjs checks it). Nothing of it ships yet.
+  server:
+    name: TypeScript server (Node 26.15.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      # Not the slim image: actions/checkout needs git.
+      image: node:26.15.0-trixie
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Node is the pinned version
+        run: |
+          pinned=$(sed -n 's/^NODE_VERSION=//p' .forgejo/scripts/fetch-node.sh)
+          echo "node $(node --version), npm $(npm --version), pin v$pinned"
+          [ "$(node --version)" = "v$pinned" ]
+
+      # server/.npmrc sets ignore-scripts: no package runs code while it is installed.
+      - name: Install
+        working-directory: server
+        run: npm ci
+
+      - name: Type check
+        working-directory: server
+        run: npm run typecheck
+
+      - name: Test the sources
+        working-directory: server
+        run: npm test
+
+      - name: Build the bundle
+        working-directory: server
+        run: npm run build
+
+      - name: Test the bundle
+        working-directory: server
+        run: npm run smoke
+
   test:
     name: Test and package
     runs-on: ubuntu-latest

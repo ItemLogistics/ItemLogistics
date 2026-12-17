@@ -269,6 +269,11 @@ sh .forgejo/scripts/csharp-lines.sh --update   # after removing C#: lower the li
 A fix that has to add lines raises the number in `.forgejo/csharp-limit` by hand in the same pull request and says why
 in the commit message.
 
+### TypeScript server
+
+The new server lives in `server/` and needs Node 26.15.0. How to install, check, test, build and run it:
+[server/README.md](server/README.md).
+
 ### One database file for both servers
 
 Both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every connection of .NET waits

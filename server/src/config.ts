@@ -1,0 +1,30 @@
+// Settings from the environment. Node listens on the loopback address only: everything it serves goes through the
+// .NET app, which is the only program that knows the key.
+
+export const HOSTNAME = '127.0.0.1';
+
+// The ports of the .NET app (5050 installed, 5051 development). Node must never take them, or the app could not start.
+const RESERVED_PORTS: ReadonlySet<number> = new Set([5050, 5051]);
+
+export interface Config {
+    readonly hostname: string;
+    // 0: the system picks a free port, and the ready line reports it.
+    readonly port: number;
+}
+
+export class ConfigError extends Error {}
+
+export function loadConfig(env: Readonly<Record<string, string | undefined>>): Config {
+    const raw = env['ITEMLOGISTICS_NODE_PORT'];
+    let port = 0;
+    if (raw !== undefined && raw !== '') {
+        if (!/^\d{1,5}$/.test(raw))
+            throw new ConfigError(`ITEMLOGISTICS_NODE_PORT must be a port number from 0 to 65535, not '${raw.slice(0, 20)}'`);
+        port = Number(raw);
+        if (port > 65535)
+            throw new ConfigError(`ITEMLOGISTICS_NODE_PORT must be a port number from 0 to 65535, not ${port}`);
+        if (RESERVED_PORTS.has(port))
+            throw new ConfigError(`ITEMLOGISTICS_NODE_PORT ${port} belongs to the .NET app, choose another port or 0`);
+    }
+    return { hostname: HOSTNAME, port };
+}
