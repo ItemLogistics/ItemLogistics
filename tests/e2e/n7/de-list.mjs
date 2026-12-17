@@ -6,7 +6,7 @@ export async function run(){
 const {browser,page,errs}=await session(0,{locale:'de-DE',viewport:{width:1100,height:1300}}); const {w,scan,list,button,alert,row,count,book,to,WHO,JOB,scanInto,note,inView}=tools(page);
 await page.goto('/Terminal'); await w();
 ok((await page.innerText('#term-list-btn')).trim()==='Mehrere scannen'&&!await page.locator('#term-list').isVisible(),'one new button, the list is hidden');
-await scan('SFP-1G-LX'); ok(await page.locator('#term-result').isVisible(),'without it: the item card as before');
+await scan('SFP-1G-LX'); ok(await page.locator('#term-result').waitFor({timeout:10000}).then(()=>true,()=>false),'without it: the item card as before'); // the first lookup after the page load can take longer than the fixed wait
 await page.click('#term-list-btn'); await w(300); ok(await page.locator('#term-list').isVisible()&&!await page.locator('#term-result').isVisible()&&(await page.innerText('#term-list-btn')).trim()==='Einzeln scannen','list mode on');
 
 // five out in one step, to a client scanned by number, with a job number, the same SKU twice counts 2

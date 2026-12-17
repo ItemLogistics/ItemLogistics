@@ -14,7 +14,7 @@ const items=db("select Id,Name,SKU from InventoryItems where ItemType=1 and SKU<
 const last=()=>db('select InventoryItemId i,ClientId c,Quantity q,CheckedOutBy b from CheckoutRecords order by Id desc limit 1')[0];
 // Terminal
 await page.goto('/Terminal'); await w(); await shot('t0'); const scan=async(c,ms=700)=>{await page.fill('#term-search-input',c); await page.press('#term-search-input','Enter'); await w(ms);}; const bar=async()=>(await page.innerText('#term-for')).trim();
-await scan(items[0].SKU); ok(await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).trim()==='Ausleihen','without client: as before'); await shot('t1');
+await scan(items[0].SKU); await page.locator('#term-client').waitFor({timeout:10000}).catch(()=>{}); /* the first lookup after the page load can take longer than the fixed wait */ ok(await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).trim()==='Ausleihen','without client: as before'); await shot('t1');
 await scan('k-100'); ok((await bar()).includes('Müller GmbH')&&await page.locator('#term-result').isVisible(),'item first, then client',await bar());
   ok(!await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).includes('an Müller GmbH'),'button names client'); await shot('t2');
 await page.fill('#term-co-qty','2'); await scan('K-100'); ok(await page.inputValue('#term-co-qty')==='2','typed quantity stays');

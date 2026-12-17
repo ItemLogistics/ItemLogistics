@@ -283,7 +283,8 @@ The app starts it beside itself only when the Node mode is on. Three settings, f
 | `ITEMLOGISTICS_NODE_EXE` | the Node program: a full path, or a path relative to the app's folder (not looked up in `PATH`) |
 | `ITEMLOGISTICS_NODE_SERVER` | `server.mjs` (the bundle) or, in development, `server/src/main.ts` |
 
-For example, from the repository:
+The Linux package sets the last two in its `appsettings.json` ([below](#node-in-the-test-instances-package)); in the
+repository they are not set. For example, from the repository:
 
 ```bash
 cd server && npm ci && cd ..
@@ -306,10 +307,48 @@ ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" \
 - A forwarded request that Node takes but sends nothing back for is given up on after 15 s; then the .NET handler
   answers. An answer that Node has started and then stops for 15 s is cut off.
 - `/health` stays 200 while Node is down, as the app still answers everything. `/health?node=1` also needs Node to
-  answer when the mode is on. The tests use it now; the update timer and the package check are meant to switch to it
-  (steps 3d and 3e), until then they check `/health`.
+  answer when the mode is on; with the mode off it is the same as `/health`. The tests, the package check of
+  `package-linux.sh`, the test instance's deployer (`.forgejo/deploy/deployer.sh`) and the update timer of
+  `deploy/autoupdate.sh` use it. The Windows installer follows in step 3e.
 - `tests/node-host/run.sh` tests all of this with the real app and the bundle, and that the moved routes give the same
   bytes from Node and from .NET; `tests/e2e/app.sh` passes the settings through (see `tests/e2e/README.md`).
+
+#### Node in the test instance's package
+
+`.forgejo/scripts/package-linux.sh` (run by CI for every commit) puts the pinned Node beside the app. The Node
+release comes from `.forgejo/scripts/fetch-node.sh`, SHA256-checked, and the same Node builds the bundle, so the
+Node of the machine that packs plays no part. The release folder:
+
+```text
+app/
+  InventoryStore.App     the app
+  appsettings.json       with ITEMLOGISTICS_NODE_EXE=node/node and ITEMLOGISTICS_NODE_SERVER=node/server.mjs
+  node/node              Node 26.15.0 (linux-x64), with node/LICENSE
+  node/server.mjs        the bundle of server/
+  node/texts/de.json     the translations of the same commit
+  deploy/                the test instance's deployer and units
+```
+
+The Node mode stays **off**: the package only carries Node. The package check starts the packed app twice, with the
+mode off (`/health`) and on (`/health?node=1`, and Node's German texts must have the version the app's pages link),
+and refuses a release with `node_modules` in it. The deployer installs only a release with a runnable `node/node` and
+`node/server.mjs`, and goes back to the previous release folder, its `node/` included, when `/health?node=1` does not
+answer.
+
+To turn the mode on for a Linux install, set the variable for the service, for example with a drop-in:
+
+```bash
+sudo systemctl edit inventar.service      # the test instance; elsewhere the name of the app's unit
+```
+
+```ini
+[Service]
+Environment=ITEMLOGISTICS_NODE_MODE=on
+```
+
+`systemctl restart` it; `systemctl status` then shows `node/node` as a child of the app, and the app's log has
+`The Node server is ready`. To turn it off, remove the drop-in (`sudo systemctl revert inventar.service`) and restart.
+`ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` in the environment override the packed paths.
 
 ### One database file for both servers
 

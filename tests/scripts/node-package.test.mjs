@@ -1,0 +1,66 @@
+// Tests for the Node part of the Linux package (#65 step 3d), without building it: set-node-paths.sh writes the two
+// settings into a published appsettings.json, and the layout package-linux.sh builds is the one the deployers check.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+const setPaths = repo('.forgejo/scripts/set-node-paths.sh');
+const appsettings = readFileSync(repo('src/InventoryStore.App/appsettings.json'), 'utf8');
+
+function withSettings(text, fn) {
+    const dir = mkdtempSync(join(tmpdir(), 'node-paths-'));
+    try {
+        const file = join(dir, 'appsettings.json');
+        writeFileSync(file, text);
+        return fn(file);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+const run = (...args) => spawnSync('sh', [setPaths, ...args], { encoding: 'utf8' });
+// appsettings.json has comments, which .NET reads and JSON.parse does not.
+const parse = (text) => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
+
+test('set-node-paths.sh puts the two paths into the real appsettings.json and keeps the rest', () => {
+    withSettings(appsettings, (file) => {
+        const result = run(file, 'node/node', 'node/server.mjs');
+        assert.equal(result.status, 0, result.stderr);
+        const settings = parse(readFileSync(file, 'utf8'));
+        assert.equal(settings.ITEMLOGISTICS_NODE_EXE, 'node/node');
+        assert.equal(settings.ITEMLOGISTICS_NODE_SERVER, 'node/server.mjs');
+        assert.equal(settings.ITEMLOGISTICS_NODE_MODE, undefined, 'the package must not switch the mode on');
+        assert.deepEqual({ ...settings, ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined },
+            { ...parse(appsettings), ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined });
+
+        const again = run(file, 'node/node', 'node/server.mjs');
+        assert.notEqual(again.status, 0, 'a second run must not add the settings twice');
+    });
+});
+
+test('set-node-paths.sh refuses paths it could not write safely and files it does not know', () => {
+    withSettings(appsettings, (file) => {
+        for (const bad of ['node/"x', 'node/x\\y', 'node/$(id)', 'node x']) {
+            assert.notEqual(run(file, bad, 'node/server.mjs').status, 0, bad);
+        }
+        assert.equal(readFileSync(file, 'utf8'), appsettings, 'a refused run changes nothing');
+    });
+    withSettings(`// comment first\n${appsettings}`, (file) => assert.notEqual(run(file, 'node/node', 'node/server.mjs').status, 0));
+});
+
+test('the package layout is the one the deployers check', () => {
+    const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
+    assert.match(pack, /set-node-paths\.sh "\$rel\/appsettings\.json" node\/node node\/server\.mjs/);
+    assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
+    assert.match(pack, /\/health\?node=1/, 'the mode-on smoke start checks Node');
+    const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
+    assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
+    assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);
+    const kit = readFileSync(repo('deploy/autoupdate.sh'), 'utf8');
+    assert.match(kit, /\[ -x "\$NEW_APP_DIR\/node\/node" \] && \[ -f "\$NEW_APP_DIR\/node\/server\.mjs" \]/);
+    assert.match(readFileSync(repo('deploy/app.conf'), 'utf8'), /^HEALTH_PATH="\/health\?node=1"$/m);
+});
