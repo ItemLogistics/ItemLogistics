@@ -47,7 +47,9 @@ trap 'rm -f "$hdr"' EXIT
 chmod 600 "$hdr"
 printf 'Authorization: token %s\n' "$FORGEJO_TOKEN" >"$hdr"
 
-api_get() { curl -fsS --max-time 20 -H "@$hdr" "$API/$1"; }
+# -L: after a rename Forgejo answers the old repository name with a redirect to the new one (same host, so curl sends
+# the token header again); without it the deployer would read the empty redirect as an answer.
+api_get() { curl -fsSL --max-redirs 3 --max-time 20 -H "@$hdr" "$API/$1"; }
 remote_sha() { api_get "commits?limit=1&sha=${BRANCH}" | jq -r '.[0].sha // empty'; }
 ci_state() { api_get "commits/$1/status" | jq -r '.state // ""'; }
 
