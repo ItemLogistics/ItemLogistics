@@ -26,3 +26,14 @@ test('withoutCsrf adds the request without token right after it, for the signed-
     assert.deepEqual(expand({ ...some, name: 's-no-csrf', identities: ['staff', 'admin'], csrf: false }).map(k => k.key),
         ['s-no-csrf|admin|de', 's-no-csrf|admin|en', 's-no-csrf|staff|de', 's-no-csrf|staff|en']);
 });
+
+test('withoutCsrf sends to the identities in noCsrfAs instead, and leaves cases without token as they are', () => {
+    const refused = { name: 'r', method: 'POST', path: '/Settings?handler=X', identities: ['anonymous', 'viewer'], noCsrfAs: ['staff', 'admin'] };
+    const { noCsrfAs: _, ...sent } = refused;
+    const bare = { name: 'b', method: 'POST', path: '/Auth/Login', identities: ['anonymous'], csrf: false };
+    assert.deepEqual(withoutCsrf([refused, bare]), [
+        sent,
+        { ...sent, name: 'r-no-csrf', identities: ['admin', 'staff'], csrf: false },
+        bare,
+    ]);
+});

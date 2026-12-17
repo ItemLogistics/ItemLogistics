@@ -26,6 +26,9 @@ export const FIXTURES = {
     item: { ties: 1, tape: 2, tester: 3, kit: 4 },
     sku: { ties: 'CT-200', tester: 'TL-CABLE' },
     location: 'Shelf A',
+    // The id of "Shelf A" (one item is there) and of c-admin, the first user, made by the first-run page.
+    locationId: 1,      // Shelf A, the first location the seed adds
+    adminId: 1,         // c-admin, made by the first-run page before the seed
     client: 1,
     vendor: 1,
     tag: 1,
