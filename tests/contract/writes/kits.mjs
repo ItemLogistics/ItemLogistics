@@ -22,6 +22,6 @@ export default [
     post('kit-reconcile', '/api/inventory/kit/reconcile', { kitCheckoutId: K.reconcile, usage: usedTape('reconcile', 0) },
         { identity: 'manager' }),
     post('kit-lost', '/api/inventory/kit/lost', { kitCheckoutId: K.lost }, { identity: 'manager' }),
-    // A checkout that is still out: the route does not ask whether the kit is back
+    // A checkout that is still out: refused, nothing goes back to stock (#87)
     post('kit-reconcile-out', '/api/inventory/kit/reconcile', { kitCheckoutId: K.reconcileOut, usage: usedTape('reconcileOut', 0) }),
 ];

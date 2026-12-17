@@ -12,7 +12,8 @@ const WRITERS = ['admin', 'manager'];
 const post = (name, handler, form, more = {}) =>
     ({ name, method: 'POST', path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', ...more });
 const writers = (name, handler, form) => post(name, handler, form, { identities: WRITERS });
-// The kit handlers do not check the kits module; the first case of each is sent with the module off too (modules.json).
+// The kit handlers answer an error while the kits module is off; the first case of each is sent with it off too
+// (modules.json).
 const KITS = { module: 'kits' };
 
 export default withoutCsrf([

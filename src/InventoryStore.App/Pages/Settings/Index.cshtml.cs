@@ -466,13 +466,17 @@ public partial class IndexModel : PageModel
     public async Task<IActionResult> OnPostAddUserAsync(AddUserInput add)
     {
         if (!User.IsInRole("Admin")) return Forbid();
+        // The form asks for the same in the browser; the server must not rely on it
+        if (InventoryStore.Application.Services.AuthenticationService.NewUserRefusal(add.Username, add.Password) is { } refusal)
+            return RedirectWithMessage("users", error: refusal);
         try
         {
-            await _authService.CreateUserAsync(new CreateUserDto(
+            var created = await _authService.CreateUserAsync(new CreateUserDto(
                 add.Username, add.FirstName, add.LastName, add.Email, add.Password, add.Role));
-            return RedirectWithMessage("users", success: T("User '{0}' created.", add.Username));
+            return RedirectWithMessage("users", success: T("User '{0}' created.", created.Username));
         }
-        catch (Exception ex) { return RedirectWithMessage("users", error: ex.Message); }
+        catch (InvalidOperationException ex) { return RedirectWithMessage("users", error: ex.Message); }
+        catch (Exception) { return RedirectWithMessage("users", error: T("Could not create the user.")); }
     }
 
     public async Task<IActionResult> OnPostEditUserAsync(EditUserInput edit)

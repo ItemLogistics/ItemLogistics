@@ -39,6 +39,16 @@ await page.click('#term-for button'); await page.locator('#term-for input').pres
 if(kit?.SKU){await scan(kit.SKU); await shot('t7'); ok(!await page.locator('#term-kit-client').isVisible(),'kit asks no name');
   if(await page.locator('#term-kit .term-btn-lg').isEnabled()){await page.locator('#term-kit .term-btn-lg').click(); await w(900);
   const k=db('select ClientId c,CheckedOutBy b from KitCheckouts order by Id desc limit 1')[0]; ok(k.c===Z,'kit booked',JSON.stringify(k));}}
+// kit with the kits module off: the panel only offers to check in the kits that are out, and goes when none is out
+if(kit?.SKU){const out=()=>db('select Id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0',kit.Id).length, was=db("select Value v from AppSettings where Key='module.kits.enabled'")[0]?.v;
+  db("insert or replace into AppSettings(Key,Value,UpdatedAt) values('module.kits.enabled','false','2026-01-01 00:00:00')");
+  const p3=await context.newPage(); watch(p3); await p3.goto('/Terminal'); const s4=async c=>{await p3.fill('#term-search-input',c); await p3.press('#term-search-input','Enter'); await p3.waitForTimeout(800);};
+  await s4(kit.SKU); const n=out(); await p3.screenshot({path:dir+'t7-off.png'});
+  ok(n>0&&await p3.locator('#term-kit').isVisible()&&!await p3.locator('#term-kit .term-btn-lg, #term-kit-by').count()&&await p3.locator('#term-kit .btn-success').count()===n,'kits off: only check-in',n);
+  while(out()&&await p3.locator('#term-kit .btn-success').count()){const before=out(); await p3.locator('#term-kit .btn-success').first().click(); await p3.waitForTimeout(900); if(out()===before)break;}
+  ok(out()===0,'kits off: kits checked in',await p3.innerText('#term-alert').catch(()=>''));
+  await s4(kit.SKU); ok(await p3.locator('#term-result').isVisible()&&!await p3.locator('#term-kit').isVisible(),'kits off, none out: no kit panel');
+  await p3.close(); was===undefined?db("delete from AppSettings where Key='module.kits.enabled'"):db("update AppSettings set Value=? where Key='module.kits.enabled'",was);}
 // quick: client B and then at once an item
 let hold; await page.route('**/api/scan?code=K-100',async r=>{await new Promise(d=>hold=d); await r.continue();}); await page.fill('#term-search-input','K-100');
   await page.press('#term-search-input','Enter'); await w(100); await scan(items[1].SKU); hold(); await w(600);

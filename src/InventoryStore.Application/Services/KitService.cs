@@ -234,6 +234,13 @@ public class KitService : IKitService
     {
         var kitCheckout = await _kitRepo.GetCheckoutAsync(kitCheckoutId)
             ?? throw new KeyNotFoundException(T("Kit checkout not found."));
+        // Only a kit that came back can be counted, and only once: a lost kit keeps its consumables
+        if (kitCheckout.IsLost)
+            throw new InvalidOperationException(T("This kit was marked lost and cannot be reconciled."));
+        if (!kitCheckout.IsCheckedIn)
+            throw new InvalidOperationException(T("This kit is not checked in yet. Check it in before reconciling."));
+        if (kitCheckout.ReconciledAt.HasValue)
+            throw new InvalidOperationException(T("This kit is already reconciled."));
         await ApplyReconciliationAsync(kitCheckout, usage, userId, username);
         await _kitRepo.UpdateCheckoutAsync(kitCheckout);
     });

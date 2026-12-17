@@ -223,8 +223,10 @@ public class IndexModel : PageModel
     }
 
     // ── Kit component editing (edit-mode wiring) ─────────────────────────
+    // While the kits module is off these answer like CreateItem does for a new kit.
     public async Task<IActionResult> OnGetKitComponentsAsync(int id)
     {
+        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
         var item = await _inventoryService.GetItemAsync(id);
         if (item is null) return new JsonResult(new { success = false, error = T("Kit not found.") });
         return new JsonResult(new { success = true, components = item.Components ?? [], buildable = item.BuildableQuantity }, AppJsonOptions.Web);
@@ -233,6 +235,7 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnPostKitLinkAsync(int kitId, int componentItemId, int quantity)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
+        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
         var (uid, uname) = GetUser();
         try
         {
@@ -248,6 +251,7 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnPostKitUnlinkAsync(int kitId, int componentItemId)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
+        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
         var (uid, uname) = GetUser();
         try
         {
@@ -263,6 +267,7 @@ public class IndexModel : PageModel
     public async Task<IActionResult> OnPostKitSetQtyAsync(int kitId, int componentItemId, int quantity)
     {
         if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
+        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
         var (uid, uname) = GetUser();
         try
         {

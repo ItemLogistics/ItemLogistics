@@ -1,7 +1,8 @@
 // The page handlers of the Settings page for users (Admin; the own password: every role that may open Settings) and
 // locations (Admin and Manager), sent so that nothing is changed, the same way as unsafe-pages-settings.mjs: an id
-// that does not exist, an empty or taken name, the own account, a wrong current password, a location whose number of
-// items is not the one the form expects. withoutCsrf adds each request once more without the antiforgery token.
+// that does not exist, an empty, short or taken name, a short password, the own account, a wrong current password, a
+// location whose number of items is not the one the form expects. withoutCsrf adds each request once more without the
+// antiforgery token.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { withoutCsrf } from '../lib/cases.mjs';
 
@@ -17,6 +18,10 @@ export default withoutCsrf([
     post('change-password-wrong', 'ChangePassword', { currentPassword: password, newPassword: password, confirmPassword: password }),
 
     post('add-user-taken', 'AddUser', { 'add.Username': 'c-mgr', 'add.Password': password, 'add.Role': 'Viewer' }),
+    // The server asks for a username of at least 3 characters and a password of at least 8, like Setup (#83).
+    post('add-user-empty', 'AddUser', { 'add.Username': '', 'add.Password': '', 'add.Role': 'Viewer' }, ADMIN),
+    post('add-user-short-name', 'AddUser', { 'add.Username': ' ab ', 'add.Password': password, 'add.Role': 'Viewer' }, ADMIN),
+    post('add-user-short-password', 'AddUser', { 'add.Username': 'c-short', 'add.Password': 'a', 'add.Role': 'Viewer' }, ADMIN),
     post('edit-user-missing', 'EditUser', { 'edit.UserId': id, 'edit.FirstName': 'Nobody', 'edit.Role': 'Viewer', 'edit.IsActive': 'true' }),
     post('toggle-suspend-missing', 'ToggleSuspend', { userId: id, suspend: 'true' }),
     post('toggle-suspend-self', 'ToggleSuspend', { userId: String(F.adminId), suspend: 'true' }, ADMIN),

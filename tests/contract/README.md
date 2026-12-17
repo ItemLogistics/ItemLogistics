@@ -115,12 +115,13 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
-`node --test --test-reporter=spec tests/contract/modules.test.mjs` lists them (the kit routes other than
-check-in and reconciliation, and the vendors API, which belongs to maintenance). There are no dependencies between modules: no
-module needs another one on, and `ToggleModule` checks none. The only nested switch is `module.kits.reconcile`, which
+`node --test --test-reporter=spec tests/contract/modules.test.mjs` lists them (none today: every kit route and the
+vendors API, which belongs to maintenance, check their module, #85). Kit check-in asks only to decide the
+reconciliation flag and answers as with the module on, so that a kit that is still out can come back. There are no
+dependencies between modules: no module needs another one on, and `ToggleModule` checks none. The only nested switch is `module.kits.reconcile`, which
 counts only while kits is on.
 
-Some module checks change only what scripts get (`window.modules`, the Terminal's `jobs` and `maintenance` flags) or
+Some module checks change only what scripts get (`window.modules`, the Terminal's `jobs`, `kits` and `maintenance` flags) or
 parts the digest leaves out, so the inventory page with sds or kits off and the sign-in page with email off record the
 same as with the module on. They stay listed because their route has a check. Email is never set up in a contract run,
 so `/Auth/ForgotPassword` redirects to the sign-in page with the module on or off.
