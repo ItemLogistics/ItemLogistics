@@ -193,6 +193,8 @@ Leave the variable unset, or set to any value other than `true`, for normal self
 
 - .NET 11 SDK
 - Windows for the tray/installer build (WinForms); Linux builds and runs headless
+- Node 26.15.0 for the TypeScript server and the tests that start the app (`tests/e2e`, `tests/contract`): once
+  `cd server && npm ci && npm run build` ([TypeScript server](#typescript-server))
 
 ### Run locally
 
@@ -202,6 +204,9 @@ dotnet run
 ```
 
 On Windows the app starts in tray mode; on Linux it runs headless. Either way it hosts the web UI at **http://localhost:5051** (dev mode uses 5051 to avoid conflicting with a running production service on 5050).
+
+Run this way, the app answers everything itself and logs once that the Node server is not started; how to run it with
+Node, or without that line: [TypeScript server](#typescript-server).
 
 The build target is selected by the runtime identifier: a `linux-*` RID compiles a headless `net11.0` build (no WinForms, no tray), and anything else compiles the Windows `net11.0-windows` build with the tray companion. Plain `dotnet run` with no RID uses the Windows configuration.
 
@@ -279,26 +284,33 @@ in the commit message.
 The new server lives in `server/` and needs Node 26.15.0. How to install, check, test, build and run it:
 [server/README.md](server/README.md).
 
-The app starts it beside itself only when the Node mode is on. Three settings, from the environment or
-`appsettings.json` (relative paths count from the app's folder):
+The app starts it beside itself, as the Node mode is on by default (#65 step 3f). Three settings, from the environment
+or `appsettings.json` (relative paths count from the app's folder):
 
 | Setting | Meaning |
 |---|---|
-| `ITEMLOGISTICS_NODE_MODE` | `on` starts Node; anything else, or nothing, leaves the app as it was |
+| `ITEMLOGISTICS_NODE_MODE` | `off` runs the app without Node, as before step 3. Nothing or `on` starts Node; any other value counts as `on` too, and the app logs a warning that names the setting |
 | `ITEMLOGISTICS_NODE_EXE` | the Node program: a full path, or a path relative to the app's folder (not looked up in `PATH`) |
 | `ITEMLOGISTICS_NODE_SERVER` | `server.mjs` (the bundle) or, in development, `server/src/main.ts` |
 
-The Linux package sets the last two in its `appsettings.json` ([below](#node-in-the-test-instances-package)); in the
-repository they are not set. For example, from the repository:
+The Linux package and the Windows installer set the last two in their `appsettings.json`
+([below](#node-in-the-test-instances-package)); in the repository they are not set. Without them the app does not
+start Node: it logs `The Node server is not started, as ITEMLOGISTICS_NODE_EXE or ITEMLOGISTICS_NODE_SERVER is not
+set` once, tries nothing more and answers everything itself; `/health` stays 200, only `/health?node=1` answers 503.
+To run it with Node from the repository:
 
 ```bash
 cd server && npm ci && cd ..
-ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" \
-  ITEMLOGISTICS_NODE_SERVER="$PWD/server/src/main.ts" dotnet run --project src/InventoryStore.App
+ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER="$PWD/server/src/main.ts" \
+  dotnet run --project src/InventoryStore.App
 ```
 
+And without Node, and without that log line: `ITEMLOGISTICS_NODE_MODE=off dotnet run --project src/InventoryStore.App`
+(PowerShell: `$env:ITEMLOGISTICS_NODE_MODE = 'off'` first).
+
 - The app writes a new random key as the first line on Node's stdin at every start of Node, waits for its ready line
-  and restarts it after a crash (after 1, 2, 4 … 60 s). It closes stdin on shutdown and kills Node 5 s later if it is
+  and restarts it after a crash or a failed start, such as a Node file that is missing (after 1, 2, 4 … 60 s, each
+  with a log line). It closes stdin on shutdown and kills Node 5 s later if it is
   still there. Node gets no `NODE_*` variable and runs with `--disable-sigusr1`.
 - The routes Node answers are listed in `NodeHostRules.Routes`: the translation files `/i18n/{code}.js`, the language
   switch `/language/{code}` and the app manifests `/manifest.webmanifest` and `/terminal.webmanifest`. Each keeps its
@@ -312,11 +324,13 @@ ITEMLOGISTICS_NODE_MODE=on ITEMLOGISTICS_NODE_EXE="$(command -v node)" \
 - A forwarded request that Node takes but sends nothing back for is given up on after 15 s; then the .NET handler
   answers. An answer that Node has started and then stops for 15 s is cut off.
 - `/health` stays 200 while Node is down, as the app still answers everything. `/health?node=1` also needs Node to
-  answer when the mode is on; with the mode off it is the same as `/health`. The tests, the package check of
+  answer unless the mode is off; with the mode off it is the same as `/health`. The tests, the package check of
   `package-linux.sh`, the test instance's deployer (`.forgejo/deploy/deployer.sh`) and the update timer of
   `deploy/autoupdate.sh` use it.
 - `tests/node-host/run.sh` tests all of this with the real app and the bundle, and that the moved routes give the same
-  bytes from Node and from .NET; `tests/e2e/app.sh` passes the settings through (see `tests/e2e/README.md`).
+  bytes from Node and from .NET; `tests/e2e/app.sh` passes the settings through and by default points them at the
+  bundle (see `tests/e2e/README.md`). CI runs the browser tests, the contract test and the shared database test with
+  Node, as by default, and the contract test once more with the mode off.
 
 #### Node in the test instance's package
 
@@ -334,13 +348,14 @@ app/
   deploy/                the test instance's deployer and units
 ```
 
-The Node mode stays **off**: the package only carries Node. The package check starts the packed app twice, with the
-mode off (`/health`) and on (`/health?node=1`, and Node's German texts must have the version the app's pages link),
-and refuses a release with `node_modules` in it. The deployer installs only a release with a runnable `node/node` and
+The Node mode is **on** by default. The package check starts the packed app twice, as it runs by default
+(`/health?node=1`, and Node's German texts must have the version the app's pages link) and with the mode off
+(`/health?node=1` without any Node), and refuses a release with `node_modules` in it. The deployer installs only a release with a runnable `node/node` and
 `node/server.mjs`, and goes back to the previous release folder, its `node/` included, when `/health?node=1` does not
 answer.
 
-To turn the mode on for a Linux install, set the variable for the service, for example with a drop-in:
+`systemctl status` shows `node/node` as a child of the app, and the app's log has `The Node server is ready`. To turn
+the mode off for a Linux install, set the variable for the service, for example with a drop-in:
 
 ```bash
 sudo systemctl edit inventar.service      # the test instance; elsewhere the name of the app's unit
@@ -348,12 +363,16 @@ sudo systemctl edit inventar.service      # the test instance; elsewhere the nam
 
 ```ini
 [Service]
-Environment=ITEMLOGISTICS_NODE_MODE=on
+Environment=ITEMLOGISTICS_NODE_MODE=off
 ```
 
-`systemctl restart` it; `systemctl status` then shows `node/node` as a child of the app, and the app's log has
-`The Node server is ready`. To turn it off, remove the drop-in (`sudo systemctl revert inventar.service`) and restart.
+and `systemctl restart` it. To turn it on again, remove that line or the drop-in and restart.
 `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` in the environment override the packed paths.
+
+The test instance got a drop-in with `ITEMLOGISTICS_NODE_MODE=on` before the mode became the default. Once a release
+with the default is deployed there, the drop-in changes nothing and can be removed: delete the file with that line
+(`systemctl cat inventar.service` names it), `sudo systemctl daemon-reload` and restart. Without it, a roll-back to a
+release from before step 3f runs without Node, which is safe, as its .NET handlers answer everything.
 
 #### Node in the Windows installer
 
@@ -372,24 +391,25 @@ node\server.mjs                 the bundle of server/
 node\texts\de.json              the translations of the same commit
 ```
 
-The Node mode stays **off**: the installer only carries Node. Setup replaces each file of the `node` folder, it never
+The Node mode is **on** by default; Setup sets no mode. Setup replaces each file of the `node` folder, it never
 deletes the folder as a whole: it cannot bring back what it deleted, so a cancelled update would leave the app without
 Node. A file that a later version no longer ships gets its own `Type: files` line in `[InstallDelete]`. Before Setup
 replaces any file it stops the service, the tray and any `ItemLogistics.Node.exe`; if it is cancelled or fails after
 that, it starts the service again. Uninstalling stops the service, ends a remaining `ItemLogistics.Node.exe` and always
 keeps the data in `C:\ProgramData\InventoryStore`.
 
-To turn the mode on, give the service the variable and restart it (as administrator):
+`Get-Process ItemLogistics.Node` shows Node, and the app's log has `The Node server is ready`. To turn the mode off,
+give the service the variable and restart it (as administrator):
 
 ```powershell
 Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\InventoryStore -Name Environment -Type MultiString `
-  -Value 'ITEMLOGISTICS_NODE_MODE=on'
+  -Value 'ITEMLOGISTICS_NODE_MODE=off'
 Restart-Service InventoryStore
 ```
 
-`Get-Process ItemLogistics.Node` then shows Node, and the app's log has `The Node server is ready`. To turn it off,
-remove the value (`Remove-ItemProperty ... -Name Environment`) and restart. An app started by hand reads the same
-variable from its own environment.
+To turn it on again, remove the value (`Remove-ItemProperty ... -Name Environment`) and restart. An app started by
+hand, or by the tray, reads the same variable from its own environment (for all users:
+`[Environment]::SetEnvironmentVariable('ITEMLOGISTICS_NODE_MODE', 'off', 'Machine')`, then sign in again).
 
 ### One database file for both servers
 

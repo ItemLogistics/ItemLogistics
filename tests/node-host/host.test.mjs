@@ -21,6 +21,8 @@ assert.ok(nodeExe && nodeServer, 'ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_
 const logs = mkdtempSync(join(tmpdir(), 'node-host-logs-'));
 const spyDir = mkdtempSync(join(tmpdir(), 'node-host-spy-'));
 const ON = { ITEMLOGISTICS_NODE_MODE: 'on' };
+const OFF = { ITEMLOGISTICS_NODE_MODE: 'off' };
+const DEFAULT = { ITEMLOGISTICS_NODE_MODE: undefined }; // not set at all: on since #65 step 3f
 // Would stop Node at once if it reached Node: the app must remove every NODE_* variable.
 const POISON = { NODE_OPTIONS: '--require /nonexistent/node-host-poison.js', NODE_PATH: '/nonexistent' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,9 +32,12 @@ test.after(() => {
     for (const dir of [logs, spyDir]) rmSync(dir, { recursive: true, force: true });
 });
 
+// Runs app.sh; a variable given as undefined is removed from the environment.
 function app(command, env = {}, ...rest) {
+    const merged = { ...process.env, COZART_LOG_DIR: logs, ...env };
+    for (const [name, value] of Object.entries(merged)) if (value === undefined) delete merged[name];
     const run = spawnSync(appSh, [command, ...(command === 'start' ? [root, port, ...rest] : [port])], {
-        env: { ...process.env, COZART_LOG_DIR: logs, ITEMLOGISTICS_NODE_MODE: 'off', ...env }, encoding: 'utf8',
+        env: merged, encoding: 'utf8',
     });
     assert.equal(run.status, 0, `app.sh ${command}: ${run.stdout}${run.stderr}`);
 }
@@ -111,7 +116,7 @@ function files(dir) {
 }
 
 test('mode off: no Node, /health and /health?node=1 answer as before, the test route does not exist', async () => {
-    app('start', {}, 'fresh');
+    app('start', OFF, 'fresh');
     const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], {
         env: { ...process.env, BASE_URL: base }, encoding: 'utf8',
     });
@@ -122,6 +127,20 @@ test('mode off: no Node, /health and /health?node=1 answer as before, the test r
     assert.equal(await health('/health?node=1'), '200 Healthy');
     assert.equal((await get('/test/node-echo')).status, 404);
     assert.doesNotMatch(appLog(), /Node server/);
+    app('stop');
+});
+
+test('mode not set: Node starts, as on is the default; a value other than on or off counts as on and is logged', async () => {
+    app('start', DEFAULT);
+    await theNode();
+    assert.equal(await health('/health?node=1'), '200 Healthy');
+    assert.equal(JSON.parse((await get('/test/node-echo')).text).server, 'node');
+    assert.doesNotMatch(appLog(), /neither on nor off/);
+    app('stop');
+
+    app('start', { ITEMLOGISTICS_NODE_MODE: 'yes' });
+    await theNode();
+    assert.match(appLog(), /ITEMLOGISTICS_NODE_MODE is neither on nor off: the Node server runs, as by default/);
     app('stop');
 });
 

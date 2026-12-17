@@ -7,7 +7,7 @@ namespace InventoryStore.Application.Services;
 /// </summary>
 public static partial class NodeHostRules
 {
-    // Read from the environment or appsettings.json. Off unless the mode is exactly "on".
+    // Read from the environment or appsettings.json. On unless the mode is "off" (#65 step 3f).
     public const string ModeSetting = "ITEMLOGISTICS_NODE_MODE";
     public const string ExeSetting = "ITEMLOGISTICS_NODE_EXE";
     public const string ServerSetting = "ITEMLOGISTICS_NODE_SERVER";
@@ -23,7 +23,10 @@ public static partial class NodeHostRules
     /// <summary>After this long without a crash, the next restart waits the shortest time again.</summary>
     public static readonly TimeSpan StableUptime = TimeSpan.FromMinutes(5);
 
-    public static bool IsOn(string? mode) => string.Equals(mode?.Trim(), "on", StringComparison.OrdinalIgnoreCase);
+    /// <summary>On unless "off" (any case, spaces ignored): any other value counts as on, so a typo never removes Node
+    /// unnoticed. NodeServer logs a value that IsKnownMode does not know (only nothing, "on" and "off").</summary>
+    public static bool IsOn(string? mode) => !string.Equals(mode?.Trim(), "off", StringComparison.OrdinalIgnoreCase);
+    public static bool IsKnownMode(string? mode) => mode?.Trim().ToLowerInvariant() is null or "" or "on" or "off";
 
     /// <summary>1, 2, 4 … seconds after the 1st, 2nd, 3rd … crash in a row, at most 60.</summary>
     public static TimeSpan RestartDelay(int crashesInARow) =>

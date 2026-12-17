@@ -562,7 +562,7 @@ internal class Program
         services.AddSingleton<UpdateInfo>();
         services.AddSingleton<UpdateCheckService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateCheckService>());
-        // The Node server beside the app (#65 step 3): nothing starts and nothing is forwarded unless its mode is on.
+        // The Node server beside the app (#65 step 3), on unless its mode is off: then nothing starts or is forwarded.
         services.AddHttpForwarder();
         services.AddSingleton<InventoryStore.App.Node.NodeServer>();
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());

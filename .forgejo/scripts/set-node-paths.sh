@@ -1,6 +1,6 @@
 #!/bin/sh
-# Writes where the packaged Node server is into a published appsettings.json (#65 step 3), so that switching the Node
-# mode on (ITEMLOGISTICS_NODE_MODE=on) is all an install needs. The paths count from the app's folder. The environment
+# Writes where the packaged Node server is into a published appsettings.json (#65 step 3), so that the Node mode, on by
+# default (#65 step 3f), finds it. The paths count from the app's folder. The environment
 # still wins over appsettings.json, so ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER can point elsewhere.
 #
 #   sh .forgejo/scripts/set-node-paths.sh <appsettings.json> <exe> <server>     e.g. node/node node/server.mjs

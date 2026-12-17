@@ -6,12 +6,16 @@ namespace InventoryStore.Tests;
 public class NodeHostRulesTests
 {
     [Fact]
-    public void TheModeIsOnOnlyWhenSetToOn()
+    public void TheModeIsOnUnlessSetToOff()
     {
-        Assert.True(NodeHostRules.IsOn("on"));
-        Assert.True(NodeHostRules.IsOn(" ON "));
-        foreach (var other in new[] { null, "", "off", "1", "true", "yes", "onn" })
-            Assert.False(NodeHostRules.IsOn(other));
+        foreach (var off in new[] { "off", " OFF ", "Off" })
+            Assert.False(NodeHostRules.IsOn(off), off);
+        foreach (var on in new[] { null, "", " ", "on", " ON ", "0", "false", "no", "of" })
+            Assert.True(NodeHostRules.IsOn(on), on);
+        foreach (var known in new[] { null, "", " ", "on", "OFF", " off " })
+            Assert.True(NodeHostRules.IsKnownMode(known), known);
+        foreach (var unknown in new[] { "0", "false", "no", "of", "onn" })
+            Assert.False(NodeHostRules.IsKnownMode(unknown), unknown);
     }
 
     [Fact]

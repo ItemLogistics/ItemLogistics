@@ -8,7 +8,7 @@ using InventoryStore.Application.Services;
 namespace InventoryStore.App.Node;
 
 /// <summary>
-/// Starts the Node server beside the app when ITEMLOGISTICS_NODE_MODE is "on" (#65 step 3), and keeps it running:
+/// Starts the Node server beside the app unless ITEMLOGISTICS_NODE_MODE is "off" (#65 step 3f), and keeps it running:
 /// node --disable-sigusr1 &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
 /// from the app's folder. Each start gets a new random key as the first line on stdin; Node listens on 127.0.0.1 on a
 /// free port and names it in its ready line. A crash is followed by a restart after 1, 2, 4 … 60 s. On shutdown stdin
@@ -56,6 +56,8 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
+        if (!NodeHostRules.IsKnownMode(config[NodeHostRules.ModeSetting]))
+            log.LogWarning("{Mode} is neither on nor off: the Node server runs, as by default", NodeHostRules.ModeSetting);
         if (!Enabled) return;
         // Not before the app has started: the database is set up then.
         using (var started = CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStarted, stop))
@@ -66,8 +68,8 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         if (string.IsNullOrWhiteSpace(config[NodeHostRules.ExeSetting])
             || string.IsNullOrWhiteSpace(config[NodeHostRules.ServerSetting]))
         {
-            log.LogError("{Mode} is on, but {Exe} or {Server} is not set: the app answers without the Node server",
-                NodeHostRules.ModeSetting, NodeHostRules.ExeSetting, NodeHostRules.ServerSetting);
+            log.LogWarning("The Node server is not started, as {Exe} or {Server} is not set (only a package sets them); "
+                + "{Mode}=off turns this off", NodeHostRules.ExeSetting, NodeHostRules.ServerSetting, NodeHostRules.ModeSetting);
             return;
         }
         var exe = Path.GetFullPath(config[NodeHostRules.ExeSetting]!, AppContext.BaseDirectory);

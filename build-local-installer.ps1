@@ -16,7 +16,7 @@
     are read from .forgejo/scripts/fetch-node.sh; both files are kept in %LOCALAPPDATA%\node-dist and checked with
     Get-FileHash on every use. The zip only gives npm and the LICENSE: its Node builds the bundle (npm ci needs the
     npm registry). The published appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at
-    node\; the Node mode stays off until ITEMLOGISTICS_NODE_MODE=on is set.
+    node\; the Node mode is on by default, ITEMLOGISTICS_NODE_MODE=off turns it off.
 
     Output: installer\Output\InventoryStore-Setup-<version>.exe
 #>

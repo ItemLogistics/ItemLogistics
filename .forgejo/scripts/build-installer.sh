@@ -9,8 +9,8 @@
 #
 # The Node server goes into publish/node (#65 step 3, see node-folder.sh): the pinned win-x64 node.exe renamed to
 # ItemLogistics.Node.exe, its LICENSE, server.mjs and texts/*.json. setup.iss installs it to {app}\node, and the
-# published appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER there. The Node mode itself
-# stays off until ITEMLOGISTICS_NODE_MODE=on is set.
+# published appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER there. The Node mode is on
+# by default (#65 step 3f); ITEMLOGISTICS_NODE_MODE=off turns it off.
 set -eu
 
 version=${1:?usage: build-installer.sh <version>}
