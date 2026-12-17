@@ -1,6 +1,6 @@
 # Browser tests on every push (#65 step 1): the tests in tests/e2e/ci.sh, which need no phone, VM or old build, run
-# against the app built from this commit, in Chromium. For the first runs this job only reports; the merge rule follows
-# once it is known to be stable.
+# against the app built from this commit, in Chromium. Since 10 green runs in a row (#65 step 1), a pull request is
+# merged only when this job is green, the same as the CI job.
 
 name: Browser tests
 
