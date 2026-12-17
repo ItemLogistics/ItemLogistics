@@ -9,7 +9,7 @@ from `DATA_DIR`. No dependencies beyond Node 24 (built-in `fetch`, `node:test`, 
 ```bash
 tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191 tests/contract/run.sh for another)
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
-CHECK_WRITES=1 tests/contract/run.sh   # also fail if the cases changed a row of the database (db-writes.mjs)
+CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
@@ -17,7 +17,9 @@ node --test tests/contract/*.test.mjs   # the static part: route lists, masking,
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
 `c-staff` with the admin's password, an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items
 and the fixtures of the cases, a fixed `local-api.key`), starts it again and runs
-`live/contract.test.mjs`: every case, then each module switched off in turn (see "Modules switched off"). The app is stopped at the end, also on failure. A failing case prints the difference between
+`live/contract.test.mjs`: every case, then each module switched off in turn (see "Modules switched off"). That is phase
+A, which writes nothing. Then phase B: the app is stopped, `seed-contract.mjs <data dir> writes` adds the rows of the
+allowed writes, the app starts again and `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes"). The app is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153.
 
 The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs` stays runnable without one.
@@ -105,9 +107,10 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`) and the
   middleware of `/api/docs`. Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
   sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
-  allowed write, so they are left for C7: SetCategoryTemplateAsync (AddCategory, EditCategory), ClientService.QuickCreateAsync
-  (`/api/clients/quick-create`), NumberTemplateService.TakeManyAsync (client import, client and item create) and
-  WebhookService.DispatchAsync (every write that sends a webhook).
+  allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
+  numbers module on and off) and WebhookService.DispatchAsync (a consume with the webhooks module on and off). The page
+  handlers are left for C7b: SetCategoryTemplateAsync (AddCategory, EditCategory) and NumberTemplateService.TakeManyAsync
+  (client import, client and item create).
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
@@ -134,19 +137,20 @@ empty.
 Every unsafe route under `/api` (POST, PUT, DELETE) has cases too (`cases/unsafe-*.mjs`: admin, inventory, kits,
 modules, people), and they change nothing: the identities a route refuses get their 401 or 403, the allowed ones only a
 body the handler refuses before it writes (a missing name, a quantity below 1, an id that does not exist, an item of the
-wrong kind, a record already returned), each also without the antiforgery token. The allowed writes follow in C7. Where
-even that is not safe, a case is sent only to the refused identities, or stops before the effect, and says why in
-`partial`; `node --test tests/contract/coverage.test.mjs` lists these routes:
+wrong kind, a record already returned), each also without the antiforgery token. The allowed writes are phase B (see
+below). Where even a refused request is not safe, a case is sent only to the refused identities, or stops before the
+effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs` lists these routes:
 
 - only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
   `/api/updates/check`, `/api/usage/report`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key
   routes, which act outside the database on any request that gets through
-- stopped before the effect: the other tunnel starts (no token or subdomain), `/api/ai/chat/ask` (no message),
-  `/api/metadata/{id}/refresh` and `/api/webhooks/{id}/test` (only ids that do not exist), and the GET routes
-  `/api/barcode-lookup` (a cached barcode) and `/api/sds/lookup` (no name), which go online and save for a new value
+- stopped before the effect: the other tunnel starts (no token or subdomain)
+- covered by phase B only where nothing leaves the machine: `/api/ai/chat/ask` (no AI key is set),
+  `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
+  `/api/sds/lookup` (a name), which go online, and save what they find, through the dead proxy of `app.sh`
 
-`/api/scan/move/{requestId}` is read only for the lists the seed saved, as asking about any other id saves it as
-discarded.
+`/api/scan/move/{requestId}` is read in phase A only for the lists the seed saved, as asking about any other id saves it
+as discarded (phase B records that).
 
 Every page post has cases too (`cases/unsafe-pages-*.mjs`: admin, auth, inventory, settings, stock, users), the page
 handlers (`POST /Settings?handler=AddUser`) as well as the posts of the sign-in pages, and they change nothing either:
@@ -170,8 +174,72 @@ tunnel forms stop at its lock. Partial here:
   token. `/Auth/Setup` (the first admin exists) and `/Auth/ForgotPassword` (email delivery is not set up) only redirect,
   for all seven identities
 
-`CHECK_WRITES=1` proves that a run writes nothing: `db-writes.mjs` saves every row before the cases and compares after
-them. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
+`CHECK_WRITES=1` proves that phase A writes nothing: `db-writes.mjs` saves every row before the cases and compares after
+them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
 `Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users). A failed sign-in
 writes nothing, so the page posts need no more exceptions.
 The compare runs only after a green run: a failed case stops run.sh first. The CI job runs with `CHECK_WRITES=1`.
+
+## Phase B: the allowed writes
+
+During the rewrite the old and the new server share one SQLite database, so what a write does to the database is part
+of the contract. Phase B sends the allowed writes of the unsafe `/api` routes (the page handlers follow in C7b), each
+once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/writes.mjs`, then the order of
+`writes/<area>.mjs`). It runs after phase A, after the write check of phase A, in the same `run.sh`.
+
+- **Fixtures.** `run.sh` stops the server after phase A, `seed-contract.mjs <data dir> writes` adds the rows of phase B
+  after the rows of the base seed, and the server starts again: the ids of the base seed and every answer of phase A
+  stay as they were. Every write case has rows of its own (`lib/write-fixtures.mjs`, the seed checks every id): its
+  items, and for a kit case the kit and its component items, so the values a case finds come from the seed and not
+  from the cases before it. All timestamps are fixed.
+- **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
+  before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
+  name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`) and the ids in the answer (`id`, or the
+  table named by `idTable`, and `xxxId`). Ids the seed gave stay as they are. So neither the sign-ins of the run (the
+  `Login` rows of `ActivityLogs`) nor the rows earlier cases added move the ids of a record.
+- **What a case depends on.** Leaving out a case, or one that fails or writes something else, changes no other record,
+  except those of the cases that name it in `after`: the runner skips them (reported as skipped, not failed) when a
+  case they need did not pass. These chains are inherent: the webhook endpoint points at the receiver, whose address
+  changes with every run, so the test, the two consumes and the delete work on the endpoint `webhook-create` made (a
+  row of an earlier case is recorded as `<webhook-create:WebhookEndpoints:1>`, and a path names it the same way); the
+  delete is marked `cleanup` and is sent also when skipped, so that the endpoint never stays on. Every saved "Scan
+  several" list removes all lists older than 30 days, so `scan-ask-unknown` runs first and removes the six of the base
+  seed, and the cases that save a list after it name it (booking the discarded id needs the ask anyway, and sending a
+  list again needs the list). The quick client takes the next number of the one client template after
+  `client-create-numbered` took one (a second client template would mean no number). `writes.test.mjs` checks that
+  `after` names only earlier cases of the area and that a path names only rows of cases it needs.
+- **Record.** Per key `case|identity|lang` in `expected/writes-<area>.json`: the answer, masked as in phase A, and `db`,
+  the rows the request added, changed (the key and each changed column as `[before, after]`) and removed, per table,
+  read before and after the request (`lib/db-rows.mjs`, tested in `db-rows.test.mjs`, shared with `db-writes.mjs`).
+  Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
+  hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new
+  API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
+  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt`, `Users.LastLoginAt` and the `Login` rows of
+  `ActivityLogs`; the id counters are not compared.
+- **Checks.** What masking hides is checked before it (`verify`, recorded as `checks`): for a new and a rotated API key,
+  that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`ApiKeyCrypto.Hash`), and for
+  the rotation that the old hash is kept as `PreviousKeyHash`; after the tray's reset of the admin password, that the
+  admin signs in with the new password and no longer with the old one.
+- **Webhooks.** The seeded endpoints are off, so every write runs with none on: the records show that nothing was sent
+  (a send writes `LastStatus`). `writes/webhooks.mjs` creates an endpoint that points at the harness's own receiver on
+  127.0.0.1 (`lib/receiver.mjs`; `app.sh` leaves 127.0.0.1 out of its dead proxy), records the test delivery and the
+  two deliveries of a consume below the minimum (`deliveries`: event, whether the signature is the HMAC of the body
+  with the endpoint's secret, the masked body; the run waits for them and the status the server writes after each),
+  the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer for a delivery that
+  must not come), and deletes the endpoint again.
+- **Outside effects.** The routes that act outside the database on any request that gets through (restart, ntfy test,
+  update check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
+  gives the reason for each. The routes that go online for a value they do not have are sent with the network blocked
+  by `app.sh` (`writes/lookups.mjs`), and the AI assistant without a key: their `partial` in `cases/unsafe-modules.mjs`
+  says that the path with an answering source stays uncovered.
+- **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, or one of the GET routes that write
+  (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed or on no
+  route, and when `expected/writes-*.json` does not hold exactly the keys of the cases.
+- **Order.** The reset of the admin password through the tray (`writes/admin.mjs`) ends the admin's sign-in and runs
+  last.
+
+Adding a write case: an entry in `writes/<area>.mjs` (fields in `lib/writes.mjs`), its own rows in `seedWrites` in
+`seed-contract.mjs` and their ids in `lib/write-fixtures.mjs` (new items go at the end of their list; the ids of the
+seeded rows after them move, which is a plain change of the records), then `tests/contract/run.sh record` and read the
+diff of `expected/writes-*.json`. Use `after` only where a case cannot have rows of its own. Phase B, with the restart
+of the server before it, takes about 10 of the run's seconds.

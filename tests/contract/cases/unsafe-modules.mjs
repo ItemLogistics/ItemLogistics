@@ -25,29 +25,36 @@ export default withoutCsrf([
         json: { unitCost: 'cheap' }, identities: MANAGERS, statusOnly: true,
     },
 
-    // Only ids that do not exist: refreshing a stored one would go online.
+    // Only ids that do not exist: refreshing a stored one goes online (phase B: writes-lookups, with the network blocked).
     {
         name: 'metadata-refresh-missing', module: 'lookup', method: 'POST', path: `/api/metadata/${missing}/refresh`,
-        route: '/api/metadata/{id:int}/refresh', partial: 'refreshing a stored row asks the online source (C7)',
+        route: '/api/metadata/{id:int}/refresh',
+        partial: 'a stored row is refreshed from the online source; phase B covers it only with the network blocked (no data, nothing written)',
     },
     { name: 'metadata-delete-missing', module: 'lookup', method: 'POST', path: `/api/metadata/${missing}/delete`, route: '/api/metadata/{id:int}/delete' },
-    // A cached barcode is answered from the database; an unknown one would be looked up online and saved.
+    // A cached barcode is answered from the database; an unknown one is looked up online and saved (phase B:
+    // writes-lookups, with the network blocked).
     {
         name: 'barcode-lookup-cached', module: 'lookup', path: `/api/barcode-lookup?barcode=${F.barcode}`,
-        partial: 'a barcode that is not cached is looked up online and saved (C7)',
+        partial: 'a barcode that is not cached is looked up online and saved; phase B covers it only with the network blocked (nothing found, nothing saved)',
     },
     { name: 'barcode-lookup-blank', module: 'lookup', path: '/api/barcode-lookup?barcode=%20', identities: ['admin', 'manager', 'viewer', 'staff'] },
 
     { name: 'sds-delete-missing', module: 'sds', method: 'POST', path: `/api/sds/${missing}/delete`, route: '/api/sds/{id:int}/delete' },
-    // Without a name nothing is looked up; with one, PubChem would be asked and the item's sheets replaced.
+    // Without a name nothing is looked up; with one, PubChem is asked and the item's sheets replaced (phase B:
+    // writes-lookups, with the network blocked).
     {
         name: 'sds-lookup-no-name', module: 'sds', path: `/api/sds/lookup?itemId=${missing}&name=`,
-        partial: 'a name is looked up at PubChem and replaces the sheets of the item (C7)',
+        partial: 'a name is looked up at PubChem and replaces the sheets of the item; phase B covers it only with the network blocked (no match, nothing written)',
     },
     { name: 'sds-lookup-blank', module: 'sds', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
 
-    // Without a message nothing is asked; with one, the AI provider would be.
-    { name: 'chat-ask-empty', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: {}, partial: 'a message asks the AI provider (C7)' },
+    // Without a message nothing is asked; with one, the AI provider is, once a key is set (phase B: writes-modules, without
+    // a key).
+    {
+        name: 'chat-ask-empty', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: {},
+        partial: 'with an AI key set, a message asks the AI provider; phase B covers it only without a key',
+    },
     { name: 'chat-ask-blank', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: { message: '   ' }, identities: ['admin', 'manager', 'viewer', 'staff'] },
 
     { name: 'webhook-create-empty', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: {} },
@@ -55,11 +62,9 @@ export default withoutCsrf([
     // webhook would be saved.
     { name: 'webhook-create-no-scheme', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'hooks.example.test/inventory' }, identities: ADMIN },
     { name: 'webhook-delete-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}/delete`, route: '/api/webhooks/{id:int}/delete' },
-    // Only an endpoint that does not exist: the seeded one would be sent a test delivery.
-    {
-        name: 'webhook-test-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}/test`, route: '/api/webhooks/{id:int}/test',
-        partial: 'testing a stored endpoint sends a request to it (C7)',
-    },
+    // Only an endpoint that does not exist: a stored one is sent a test delivery (phase B: writes-webhooks, to the
+    // harness's own receiver).
+    { name: 'webhook-test-missing', module: 'webhooks', method: 'POST', path: `/api/webhooks/${missing}/test`, route: '/api/webhooks/{id:int}/test' },
 
     { name: 'apikey-create-empty', module: 'api', method: 'POST', path: '/api/apikeys', json: {} },
     { name: 'apikey-create-long', module: 'api', method: 'POST', path: '/api/apikeys', json: { name: 'k'.repeat(61) }, identities: ADMIN },

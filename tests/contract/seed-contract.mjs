@@ -1,4 +1,4 @@
-// seed-contract.mjs <data dir>: the fixed data of a contract run, written into a database that has only the first
+// seed-contract.mjs <data dir> [writes]: the fixed data of a contract run, written into a database that has only the first
 // admin (made by first-admin.mjs). The server must be stopped. Independent of tests/e2e/seed.py: no randomness and every
 // timestamp fixed, so that two runs give the same ids and the same answers.
 //   - users c-mgr, c-view, c-staff with the admin's password hash (as t-roles.mjs does)
@@ -14,22 +14,31 @@
 //   - for the unsafe cases: a cached online lookup of a barcode, and a booked and a discarded "Scan several" list of
 //     c-admin, c-mgr and c-staff, so that reading them changes nothing
 //   - local-api.key, the tray companion's secret, which the server keeps when it exists
+// With "writes" it adds the rows of phase B instead (see seedWrites below), to a database that has the base seed and
+// nothing else: after phase A, with the server stopped too, so that phase A answers as if they did not exist.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
+import { W } from './lib/write-fixtures.mjs';
 
-const dir = process.argv[2];
-if (!dir) {
-    console.error('usage: node seed-contract.mjs <data dir>');
+const [dir, mode] = process.argv.slice(2);
+if (!dir || (mode && mode !== 'writes')) {
+    console.error('usage: node seed-contract.mjs <data dir> [writes]');
     process.exit(2);
 }
-const db = new DatabaseSync(join(dir, 'inventory-dev.db'));
+const db = new DatabaseSync(join(dir, 'inventory-dev.db'), { timeout: 5000 });
 const one = (sql, ...a) => db.prepare(sql).get(...a);
 const run = sql => db.prepare(sql).run();
 const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.keys(row).map(() => '?').join(',')})`)
     .run(...Object.values(row)).lastInsertRowid;
+
+if (mode === 'writes') {
+    seedWrites();
+    db.close();
+    process.exit(0);
+}
 
 const admin = one('SELECT Id, PasswordHash FROM Users WHERE Username = ?', USERS.admin.username);
 if (!admin || one('SELECT count(*) AS n FROM Users').n !== 1 || one('SELECT count(*) AS n FROM InventoryItems').n !== 0) {
@@ -140,3 +149,141 @@ db.close();
 
 writeFileSync(join(dir, 'local-api.key'), TRAY_SECRET, { mode: 0o600 });
 console.log(`seeded ${dir}: 4 users, 1 API key, 4 items, 1 client, 1 vendor`);
+
+// The rows of phase B (lib/writes.mjs), one set per write case, with the ids listed in lib/write-fixtures.mjs. Added
+// after phase A, with the server stopped, after the rows of the base seed, which phase A has not changed
+// (CHECK_WRITES=1 proves it), so their ids follow from the base seed.
+function seedWrites() {
+    const admin = one('SELECT Id FROM Users WHERE Username = ?', USERS.admin.username);
+    if (!admin || one('SELECT count(*) AS n FROM InventoryItems').n !== 4 || one('SELECT count(*) AS n FROM Vendors').n !== 1) {
+        console.error(`not a database with the base seed and nothing else: ${dir}`);
+        process.exit(1);
+    }
+    // Every row must get the id lib/write-fixtures.mjs gives it.
+    const at = (want, table, row) => {
+        const got = Number(add(table, row));
+        if (got !== want) throw new Error(`${table}: id ${got}, lib/write-fixtures.mjs expects ${want}`);
+        return got;
+    };
+    const { item: I, kit: KIT_ITEMS, record: R, kitCheckout: K, kitRecord: KR, client: C, vendor: V, location: L } = W;
+    const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
+    const tools = FIXTURES.category.tools;
+    const items = new Map(); // id -> row, added in id order below
+    const item = (id, Name, ItemType, Quantity, more = {}) => items.set(id, {
+        Name, Quantity, Description: null, Location: 'Shelf A', LocationRequired: 0, SKU: null, MinimumQuantity: 0,
+        CategoryId: tools, IsPublic: 0, IsMetadataMatched: 0, CreatedAt: T, UpdatedAt: T, CreatedByUserId: admin.Id, ItemType,
+        ...(ItemType === REUSABLE ? { CheckedOutCount: 0, LostCount: 0, OutForMaintenanceCount: 0 } : {}),
+        ...(ItemType === KIT ? { AllowPartial: 0 } : {}),
+        ...more,
+    });
+    const record = (id, InventoryItemId, CheckedOutBy, more = {}) => at(id, 'CheckoutRecords', {
+        InventoryItemId, CheckedOutBy, Quantity: 1, CheckedOutAt: T, IsLost: 0, ...more,
+    });
+
+    item(I.bolts, 'W Bolts M6', CONSUMABLE, 100, { MinimumQuantity: 10, SKU: 'W-BOLT' });
+    item(I.washers, 'W Washers', CONSUMABLE, 50);
+    item(I.drill, 'W Drill', REUSABLE, 3, { SKU: 'W-DRILL' });
+    item(I.ladder, 'W Ladder', REUSABLE, 2, { CheckedOutCount: 1 });
+    item(I.multimeter, 'W Multimeter', REUSABLE, 2, { CheckedOutCount: 1 });
+    item(I.crate, 'W Crate', REUSABLE, 1, { Location: 'Workbench' });
+    item(I.glue, 'W Glue', CONSUMABLE, 5, { MinimumQuantity: 4, SKU: 'W-GLUE' });
+    item(I.rope, 'W Rope', CONSUMABLE, 10, { MinimumQuantity: 2 });
+    item(I.generator, 'W Generator', REUSABLE, 2);
+    item(I.saw, 'W Saw', REUSABLE, 1);
+    item(I.pump, 'W Pump', REUSABLE, 1, { OutForMaintenanceCount: 1 });
+    item(I.paint, 'W Paint', CONSUMABLE, 30, { SKU: 'W-PAINT' });
+    item(I.primer, 'W Primer', CONSUMABLE, 10, { SKU: 'W-PRIMER' });
+    item(I.varnish, 'W Varnish', CONSUMABLE, 3, { SKU: 'W-VARNISH' });
+    item(I.reel, 'W Cable Reel', CONSUMABLE, 12);
+    item(I.laser, 'W Laser', REUSABLE, 2);
+    item(I.box, 'W Box', REUSABLE, 1, { Location: 'Workbench' });
+    item(I.clamp, 'W Clamp', REUSABLE, 2, { CheckedOutCount: 1 });
+    item(I.spool, 'W Spool', CONSUMABLE, 5);
+    item(I.sealant, 'W Sealant', CONSUMABLE, 8);
+    item(I.solvent, 'W Solvent', CONSUMABLE, 4);
+    item(I.marker, 'W Marker', CONSUMABLE, 6);
+    item(I.filter, 'W Filter', CONSUMABLE, 9);
+    item(I.hose, 'W Hose', CONSUMABLE, 4);
+    item(I.spacer, 'W Spacer', CONSUMABLE, 7);
+    const KIT_NAMES = { service: 'Service', short: 'Short', checkinCounted: 'Site A', checkinSkipped: 'Site B', reconcile: 'Site C',
+        lost: 'Site D', reconcileOut: 'Site E' };
+    for (const [name, k] of Object.entries(KIT_ITEMS)) {
+        const label = KIT_NAMES[name];
+        item(k.kit, `W ${label} Kit`, KIT, 1);
+        if (k.gloves) {
+            item(k.gloves, `W ${label} Gloves`, CONSUMABLE, 40);
+            item(k.torch, `W ${label} Torch`, REUSABLE, 2);
+        } else {
+            // The tape rolls are already drawn; the helmet is out with the checkout unless the kit is back
+            item(k.tape, `W ${label} Tape`, CONSUMABLE, 20);
+            item(k.helmet, `W ${label} Helmet`, REUSABLE, 2, { CheckedOutCount: name === 'reconcile' ? 0 : 1 });
+        }
+    }
+
+    run('BEGIN');
+    for (const id of [...items.keys()].sort((a, b) => a - b)) at(id, 'InventoryItems', items.get(id));
+    for (const k of Object.values(KIT_ITEMS)) {
+        const [consumable, reusable, count] = k.gloves ? [k.gloves, k.torch, 4] : [k.tape, k.helmet, 2];
+        add('KitComponents', { KitItemId: k.kit, ComponentItemId: consumable, Quantity: count });
+        add('KitComponents', { KitItemId: k.kit, ComponentItemId: reusable, Quantity: 1 });
+    }
+
+    at(C.edit, 'Clients', { FirstName: 'Wendy', LastName: 'Edit', Phone: '+49 30 1111111', CreatedAt: T, UpdatedAt: T });
+    at(C.remove, 'Clients', { FirstName: 'Walter', LastName: 'Remove', CreatedAt: T, UpdatedAt: T });
+    at(C.used, 'Clients', { Number: 'C-0050', FirstName: 'Wilma', LastName: 'Used', CreatedAt: T, UpdatedAt: T });
+
+    record(R.ladder, I.ladder, 'Bob Builder', { JobNumber: 'J-300' });
+    record(R.multimeter, I.multimeter, 'Bob Builder');
+    record(R.clamp, I.clamp, 'Bob Builder');
+    // Each site kit out to Bob Builder once, with its helmet and two tape rolls (the stock is already drawn). The
+    // checkout "reconcile" is back and waits for the tape rolls to be counted.
+    for (const [name, id] of Object.entries(K)) {
+        const back = name === 'reconcile';
+        at(id, 'KitCheckouts', {
+            KitItemId: KIT_ITEMS[name].kit, CheckedOutBy: 'Bob Builder', Quantity: 1, CheckedOutAt: T, IsLost: 0, JobNumber: 'J-400',
+            NeedsReconciliation: back ? 1 : 0, ...(back ? { CheckedInAt: T2 } : {}),
+        });
+    }
+    for (const [name, id] of Object.entries(K))
+        record(KR[name], KIT_ITEMS[name].helmet, 'Bob Builder',
+            { KitCheckoutId: id, JobNumber: 'J-400', ...(name === 'reconcile' ? { CheckedInAt: T2 } : {}) });
+    for (const [name, id] of Object.entries(K)) {
+        const { kit, tape } = KIT_ITEMS[name];
+        add('KitConsumableAllocations', { KitCheckoutId: id, ConsumableItemId: tape, AllocatedQuantity: 2, UsedQuantity: 2 });
+        add('StockMovements', {
+            InventoryItemId: tape, ChangeType: 'Consume', Quantity: 2, Timestamp: T, UserId: admin.Id, Username: USERS.admin.username,
+            Notes: `Kit '${items.get(kit).Name}' checkout`, JobNumber: 'J-400', UsedBy: 'Bob Builder', KitCheckoutId: id,
+        });
+    }
+    // A returned checkout of the client that is deleted while it is still named in it.
+    record(R.usedClient, I.drill, 'Wilma Used', { ClientId: C.used, CheckedInAt: T2 });
+
+    at(V.service, 'Vendors', { Name: 'W Service Co', CreatedAt: T, UpdatedAt: T });
+    at(V.edit, 'Vendors', { Name: 'W Edit Vendor', Phone: '+49 30 2222222', CreatedAt: T, UpdatedAt: T });
+    at(V.remove, 'Vendors', { Name: 'W Remove Vendor', CreatedAt: T, UpdatedAt: T });
+    at(V.used, 'Vendors', { Name: 'W Used Vendor', CreatedAt: T, UpdatedAt: T });
+    at(W.visit.pump, 'MaintenanceVisits', { InventoryItemId: I.pump, Quantity: 1, VendorId: V.service, OutForMaintenanceAt: T });
+    add('MaintenanceVisits', { InventoryItemId: I.generator, Quantity: 1, VendorId: V.used, OutForMaintenanceAt: T, ReturnedAt: T2 });
+    add('MaintenanceSchedules', { InventoryItemId: I.pump, LastMaintainedDate: '2026-01-01', IntervalValue: 12, IntervalUnit: 1, UpdatedAt: T });
+
+    at(W.cost.hose, 'ItemCosts', { InventoryItemId: I.hose, UnitCost: '2.50', UpdatedAt: T });
+    at(W.sds.sealant, 'SafetyDataSheets', {
+        InventoryItemId: I.sealant, Source: 'PubChem', ChemicalName: 'Acetone', Cid: '180', CasNumber: '67-64-1',
+        SignalWord: 'Danger', Pictograms: 'Flammable', HazardStatements: 'H225', FetchedAt: T,
+    });
+    at(W.metadata.marker, 'ProductMetadata', {
+        Barcode: '4006381333948', Source: 'OpenFoodFacts', Name: 'Marker Black', Brand: 'Example Pens', FetchedAt: T,
+    });
+    db.prepare('UPDATE InventoryItems SET SelectedMetadataId = ?, IsMetadataMatched = 1 WHERE Id = ?').run(W.metadata.marker, I.marker);
+    at(W.webhook.remove, 'WebhookEndpoints', { Url: 'https://hooks.example.test/old', Events: 'all', Enabled: 0, CreatedAt: T });
+    for (const [name, id] of Object.entries(W.apiKey)) {
+        const key = W.apiKeyOf(name);
+        at(id, 'ApiKeys', {
+            Name: `w-${name}`, KeyHash: createHash('sha256').update(key).digest('hex'), Prefix: key.slice(0, 8),
+            Enabled: name === 'enable' ? 0 : 1, CreatedAt: T,
+        });
+    }
+    if (one('SELECT count(*) AS n FROM Locations').n !== L.workbench) throw new Error('Locations: the base seed has changed');
+    run('COMMIT');
+    console.log(`seeded the writes of phase B: ${items.size} items, ${Object.keys(K).length} kit checkouts`);
+}

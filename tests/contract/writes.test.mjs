@@ -1,0 +1,100 @@
+// The static gates of phase B (lib/writes.mjs), without a server: the write cases are well formed and each on a route,
+// a case names every earlier case it needs in after, expected/writes-*.json holds exactly their keys, and every unsafe
+// /api route has a write case or a reason in NO_WRITE_CASE, as do the GET routes that write.
+// node --test tests/contract/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { IDENTITIES } from './lib/identities.mjs';
+import { LANGS, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { MODULES } from './lib/modules.mjs';
+import { CHECKS, NO_WRITE_CASE, WRITE_AREAS, WRITING_GETS, loadWrites, writeKey, writesArea } from './lib/writes.mjs';
+import { labelCases } from './lib/write-ids.mjs';
+
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
+const index = routeIndex(routes);
+const areas = await loadWrites();
+const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
+// A path that names a row of an earlier case (<case:Table:n>), with an id in its place
+const sample = c => ({ ...c, path: c.path.replace(/<[^>]+>/g, '1') });
+
+const covered = new Map(); // route -> write cases
+for (const { area, cases } of areas)
+    for (const c of cases) {
+        const { route } = matchCase(index, sample(c));
+        if (route) covered.set(route, [...(covered.get(route) ?? []), `${area}/${c.name}`]);
+    }
+
+test('writes/: one file per area of WRITE_AREAS', () => {
+    const files = readdirSync(new URL('writes/', import.meta.url)).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4)).sort();
+    assert.deepEqual(files, [...WRITE_AREAS].sort());
+});
+
+test('write cases: well formed, unique and each on a route of the app', () => {
+    for (const { area, cases } of areas) {
+        const keys = new Set();
+        for (const c of cases) {
+            const at = `writes/${area}.mjs: ${c.name}`;
+            assert.match(c.name ?? '', /^[a-z0-9][a-z0-9-]*$/, `${at}: name`);
+            assert.ok(!keys.has(writeKey(c)), `${at}: the key is used twice`);
+            keys.add(writeKey(c));
+            assert.match(c.path ?? '', /^\//, `${at}: path`);
+            assert.ok(METHODS.includes(c.method), `${at}: method ${c.method}`);
+            assert.ok(IDENTITIES.includes(c.identity), `${at}: unknown identity ${c.identity}`);
+            assert.ok(LANGS.includes(c.lang), `${at}: unknown language ${c.lang}`);
+            assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
+            assert.ok(c.moduleOff === undefined || MODULES.includes(c.moduleOff), `${at}: unknown module ${c.moduleOff}`);
+            assert.ok(c.webhook === undefined || (Number.isInteger(c.webhook) && c.webhook >= 0), `${at}: webhook is a count`);
+            if (typeof c.json === 'function') assert.equal(typeof c.json({ hook: 'http://127.0.0.1:1/hook' }), 'object', at);
+            assert.ok(c.verify === undefined || c.verify in CHECKS, `${at}: unknown check ${c.verify}`);
+            assert.ok(c.cleanup === undefined || (c.cleanup === true && c.after.length > 0), `${at}: cleanup is true, with after`);
+            assert.ok(c.idTable === undefined || /^[A-Z]\w+$/.test(c.idTable), `${at}: idTable`);
+            const { error } = matchCase(index, sample(c));
+            assert.ok(!error, `${at}: ${error}`);
+        }
+    }
+});
+
+test('write cases: names unique over all areas (they name the rows a case added), after names only earlier cases of the area', () => {
+    const all = areas.flatMap(a => a.cases.map(c => c.name));
+    assert.deepEqual(all.filter((n, i) => all.indexOf(n) !== i), [], 'names used twice');
+    for (const { area, cases } of areas) {
+        const needs = new Map(); // case -> every case it needs, also through the ones it names
+        for (const c of cases) {
+            const at = `writes/${area}.mjs: ${c.name}`;
+            for (const name of c.after) assert.ok(needs.has(name), `${at}: after ${name}, which is no earlier case of the area`);
+            const all = new Set(c.after.flatMap(name => [name, ...(needs.get(name) ?? [])]));
+            for (const name of labelCases(c.path))
+                assert.ok(all.has(name), `${at}: the path names a row of ${name}, so after must name it (or a case after it)`);
+            needs.set(c.name, all);
+        }
+    }
+});
+
+test('expected/writes-*.json: one per area, one record per line, under 500 lines, exactly the keys of the cases', () => {
+    const files = readdirSync(new URL('expected/', import.meta.url)).filter(f => f.startsWith('writes-')).sort();
+    assert.deepEqual(files, areas.map(a => `${writesArea(a.area)}.json`).sort());
+    for (const { area, cases } of areas) {
+        const name = `expected/${writesArea(area)}.json`;
+        const lines = read(name).split('\n');
+        assert.ok(lines.length <= 500, `${name}: ${lines.length} lines`);
+        assert.equal(lines[0], '{', name);
+        assert.deepEqual(lines.slice(-2), ['}', ''], name);
+        assert.deepEqual(Object.keys(readExpected(writesArea(area))), cases.map(writeKey),
+            `${name} has the keys of writes/${area}.mjs in run order (tests/contract/run.sh record)`);
+    }
+});
+
+test('every unsafe /api route has a write case or a reason in NO_WRITE_CASE, and so do the GET routes that write', () => {
+    const problems = [];
+    const unsafe = routes.filter(r => r.method !== 'GET' && r.path.startsWith('/api/')).map(r => `${r.method} ${r.path}`);
+    for (const r of [...unsafe, ...WRITING_GETS])
+        if (!covered.has(r) && !NO_WRITE_CASE[r]) problems.push(`${r}: neither a write case nor a reason in NO_WRITE_CASE`);
+    for (const r of Object.keys(NO_WRITE_CASE)) {
+        if (!unsafe.includes(r)) problems.push(`NO_WRITE_CASE: ${r} is no unsafe /api route (anymore)`);
+        if (covered.has(r)) problems.push(`NO_WRITE_CASE: ${r} has a write case (${covered.get(r).join(', ')}), remove it there`);
+    }
+    for (const r of WRITING_GETS) if (!routes.some(x => `${x.method} ${x.path}` === r)) problems.push(`WRITING_GETS: ${r} is no route`);
+    assert.deepEqual(problems, []);
+});

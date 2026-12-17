@@ -90,10 +90,11 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
     assert.deepEqual(problems, []);
 });
 
-// The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs.
+// The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs, those of phase B
+// (expected/writes-*.json) in writes.test.mjs.
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
     const files = readdirSync(new URL('expected/', import.meta.url))
-        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-')).sort();
+        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-')).sort();
     assert.deepEqual(files, areas.map(a => `${a.area}.json`), 'expected/ and cases/ hold the same areas');
     for (const { area, cases } of areas) {
         const recorded = readExpected(area);
