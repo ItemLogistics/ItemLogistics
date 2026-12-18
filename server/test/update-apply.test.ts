@@ -1,5 +1,6 @@
 // apply, rollback, status and prune as commands (cli.ts run()), in-process against a root folder with a stand-in for
 // systemctl and a real /health server on a port from 7550 to 7599 (docs/offline-updates.md, sections 4.2, 4.4, 5).
+import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -369,11 +370,11 @@ test('the commands and their wrong use', async () => {
     t.out.length = 0;
     assert.equal(await t.run('resume'), 0, 'nothing open: nothing to do');
     assert.deepEqual(t.out, ['itemlogistics-update: nothing to resume']);
-    // The sources trust no key (trusted-keys.ts is empty until the owner commits the real key): such an updater must
-    // never become the updater. The bundle of a test build passes (tests/scripts/update-apply.test.mjs).
+    // The sources trust the committed key (trusted-keys.ts): the self test passes. An updater that trusts no key must
+    // never become the updater (selftest.ts refuses it; the bundle tests in update-cli.test.ts build one).
     t.out.length = 0;
     t.err.length = 0;
-    assert.equal(await t.run('selftest'), 1);
-    assert.deepEqual(t.out, []);
-    assert.match(t.err.join('\n'), /selftest failed: this updater trusts no signing key/);
+    const trusts = TRUSTED_KEYS.current !== null || TRUSTED_KEYS.next !== null;
+    assert.equal(await t.run('selftest'), trusts ? 0 : 1, t.err.join('\n'));
+    if (!trusts) assert.match(t.err.join('\n'), /selftest failed: this updater trusts no signing key/);
 });
