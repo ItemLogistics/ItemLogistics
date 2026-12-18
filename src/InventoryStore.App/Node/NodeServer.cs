@@ -177,9 +177,7 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
     // Node writes one JSON object per line; anything else (a message of Node itself) is logged as it is.
     private void OnOutput(string line, TaskCompletionSource<int> ready)
     {
-        NodeLine? parsed = null;
-        try { parsed = JsonSerializer.Deserialize<NodeLine>(line, LineFormat); }
-        catch (JsonException) { }
+        var parsed = Parse(line);
         if (parsed?.Event == "ready")
         {
             // Only the loopback address: anything else would open Node to the network, so it is not used. Only the first
@@ -189,12 +187,19 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
                 log.LogError("The Node server's ready line names {Host}:{Port}, not a port on 127.0.0.1: it is not used "
                     + "and is stopped", parsed.Hostname, parsed.Port);
         }
-        var level = parsed?.Level switch
-        {
-            "debug" => LogLevel.Debug, "warn" => LogLevel.Warning, "error" => LogLevel.Error, _ => LogLevel.Information,
-        };
-        log.Log(level, "Node: {Line}", line);
+        log.Log(LevelOf(parsed), "Node: {Line}", line);
     }
 
-    private sealed record NodeLine(string? Level, string? Event, string? Hostname, int? Port);
+    internal static NodeLine? Parse(string line)
+    {
+        try { return JsonSerializer.Deserialize<NodeLine>(line, LineFormat); }
+        catch (JsonException) { return null; }
+    }
+
+    internal static LogLevel LevelOf(NodeLine? line) => line?.Level switch
+    {
+        "debug" => LogLevel.Debug, "warn" => LogLevel.Warning, "error" => LogLevel.Error, _ => LogLevel.Information,
+    };
+
+    internal sealed record NodeLine(string? Level, string? Event, string? Hostname, int? Port, string? Reason);
 }

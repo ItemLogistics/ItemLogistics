@@ -1,0 +1,115 @@
+// The copy migrate makes before it changes a database: <data>/backups/<UTC time>-migrate-to-<head>.db, made with
+// VACUUM INTO (a consistent snapshot that includes what is still in the -wal file, with no journal beside it), mode
+// 0600 (the folder is made 0700 when migrate creates it), and checked with PRAGMA integrity_check before anything is
+// changed. It is written under a .tmp name and renamed once checked, so a copy that a kill or a full disk stops half
+// way never looks like a backup; a later backup removes such leftovers once they are an hour old. The newest three
+// are kept.
+// Not part of the updater's backup sets nor of the nightly backup (both leave backups/ out), nor of the test
+// instance's backup-db.sh (*-before-*).
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, statfsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { integrityProblem } from './schema.ts';
+import { openDb, run, type Db } from './sqlite.ts';
+
+export interface SpaceProbe {
+    (path: string): { bavail: number | bigint; bsize: number | bigint };
+}
+
+export class SpaceError extends Error {}
+
+const MB = 1024 * 1024;
+
+/** The bytes of the database with its -wal file; 0 when the file is missing. */
+export function databaseBytes(file: string): number {
+    let bytes = 0;
+    for (const name of [file, `${file}-wal`]) {
+        try {
+            bytes += statSync(name).size;
+        } catch {
+            // missing
+        }
+    }
+    return bytes;
+}
+
+/**
+ * Refuses unless the folder has room for the backup copy (the database's size), the rebuilt tables (the file grows by up
+ * to their size, as the old pages become free pages) and the journal or -wal of the transaction (as much again): three
+ * times its size and 16 MB.
+ */
+export function checkSpace(folder: string, bytes: number, statfs: SpaceProbe = statfsSync): void {
+    const s = statfs(folder);
+    const free = Number(s.bavail) * Number(s.bsize);
+    const need = 3 * bytes + 16 * MB;
+    if (free < need) {
+        throw new SpaceError(`${folder} has ${Math.floor(free / MB)} MB free, the database needs ${Math.ceil(need / MB)} MB `
+            + 'for its backup and the rebuild: free some space and start again');
+    }
+}
+
+/** 20261218T093000123Z: UTC with milliseconds, so the names sort by time. */
+const stamp = (d: Date): string => d.toISOString().replace(/[-:.]/g, '');
+
+/** Makes and checks the backup; returns its path. */
+export function backupBeforeMigrate(db: Db, file: string, head: string, now: Date, keep = 3): string {
+    const folder = join(dirname(file), 'backups');
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    let target = join(folder, `${stamp(now)}-migrate-to-${head}.db`);
+    for (let n = 2; ; n++) {
+        try {
+            // Made empty first, so the copy has mode 0600 from the start; VACUUM INTO accepts an empty file.
+            if (!existsSync(target)) {
+                closeSync(openSync(`${target}.tmp`, 'wx', 0o600));
+                break;
+            }
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        }
+        if (n > 99) throw new Error(`no free name for the backup in ${folder}`);
+        target = join(folder, `${stamp(now)}-migrate-to-${head}-${n}.db`);
+    }
+    const temporary = `${target}.tmp`;
+    try {
+        run(db, 'VACUUM INTO ?', temporary);
+        const copy = openDb(temporary, { readOnly: true });
+        try {
+            const problem = integrityProblem(copy);
+            if (problem) throw new Error(`the backup ${target} is not intact: ${problem}`);
+        } finally {
+            copy.close();
+        }
+        renameSync(temporary, target);
+    } catch (error) {
+        for (const name of [temporary, `${temporary}-journal`]) rmSync(name, { force: true });
+        throw error;
+    }
+    prune(folder, keep, target);
+    return target;
+}
+
+const OWN = /^(\d{8}T\d{9}Z)-migrate-to-[a-z0-9_]+(?:-(\d+))?\.db$/;
+/** What a backup stopped half way (a kill, a full disk) leaves behind. */
+const LEFTOVER = /^\d{8}T\d{9}Z-migrate-to-[a-z0-9_]+(?:-\d+)?\.db(?:\.tmp(?:-journal)?|-journal)$/;
+
+const HOUR = 3_600_000;
+const mtime = (path: string): number | undefined => {
+    try {
+        return statSync(path).mtimeMs;
+    } catch {
+        return undefined;
+    }
+};
+
+/** Keeps the newest `keep` migrate backups (at least the one just made), by the time and number in their names. */
+function prune(folder: string, keep: number, made: string): void {
+    const order = (name: string): string => {
+        const [, time, n] = OWN.exec(name)!;
+        return `${time}-${(n ?? '1').padStart(3, '0')}`;
+    };
+    const names = readdirSync(folder);
+    const own = names.filter((n) => OWN.test(n)).sort((a, b) => (order(a) < order(b) ? 1 : -1));
+    const old = own.filter((n) => join(folder, n) !== made).slice(Math.max(1, keep) - 1);
+    // A leftover is removed once it is an hour old: a younger one may be the copy another migrate is still writing
+    const stale = names.filter((n) => LEFTOVER.test(n) && Date.now() - (mtime(join(folder, n)) ?? Date.now()) > HOUR);
+    for (const name of [...old, ...stale]) rmSync(join(folder, name), { force: true });
+}

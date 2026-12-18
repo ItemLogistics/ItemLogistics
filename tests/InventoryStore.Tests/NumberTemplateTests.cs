@@ -342,49 +342,4 @@ public class NumberTemplateTests : IAsyncLifetime
             File.Delete(file);
         }
     }
-
-    [Fact]
-    public async Task AnOlderDatabase_GetsTheTableAndTheColumn()
-    {
-        await _db.Use<AppDbContext>(db => db.Database.ExecuteSqlRawAsync(
-            "DROP TABLE NumberTemplates; ALTER TABLE Categories DROP COLUMN NumberTemplateId;"));
-        SqliteConnection.ClearAllPools();
-        await Assert.ThrowsAnyAsync<SqliteException>(Templates);
-
-        await _db.InitializeAsync();
-
-        var h20 = await Template(NumberKind.Item, "H20-1");
-        var tools = await _db.Use<ICategoryService, CategoryDto>(c => c.CreateAsync(new CreateCategoryDto("Tools", null)));
-        await _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(tools.Id, h20.Id));
-        Assert.Equal(h20.Id, (await Category(tools.Id)).NumberTemplateId);
-    }
-
-    [Fact]
-    public async Task AnOlderBackup_GetsTheTableWhenItIsRestored()
-    {
-        await _db.Use<AppDbContext>(async db => { db.Users.Add(new User { Username = "alex", PasswordHash = "x" }); await db.SaveChangesAsync(); });
-        await Template(NumberKind.Client, "X-1");
-        var file = Path.Combine(Path.GetTempPath(), $"older-{Guid.NewGuid():N}.db");
-        try
-        {
-            await _db.Use<DatabaseBackup>(b => b.CreateAsync(file));
-            using (var older = new SqliteConnection($"Data Source={file};Pooling=False"))
-            {
-                older.Open();
-                using var command = older.CreateCommand();
-                command.CommandText = "DROP TABLE NumberTemplates; ALTER TABLE Categories DROP COLUMN NumberTemplateId;";
-                command.ExecuteNonQuery();
-            }
-
-            await _db.Use<DatabaseBackup>(b => b.RestoreAsync(file));
-
-            Assert.Empty(await Templates());
-            var x = await Template(NumberKind.Client, "X-1");
-            Assert.Equal("X-1", await Client(x.Id));
-        }
-        finally
-        {
-            File.Delete(file);
-        }
-    }
 }

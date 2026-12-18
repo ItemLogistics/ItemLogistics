@@ -8,12 +8,14 @@ public class DatabaseBackup
 {
     private readonly AppDbContext _context;
     private readonly ILoggerFactory _loggers;
+    private readonly IDatabaseSetup _setup;
     private readonly string _liveFile;
 
-    public DatabaseBackup(AppDbContext context, ILoggerFactory loggers)
+    public DatabaseBackup(AppDbContext context, ILoggerFactory loggers, IDatabaseSetup setup)
     {
         _context = context;
         _loggers = loggers;
+        _setup = setup;
         _liveFile = new SqliteConnectionStringBuilder(context.Database.GetConnectionString()).DataSource;
     }
 
@@ -41,15 +43,12 @@ public class DatabaseBackup
         var hadLocations = await HasLocationsAsync(file);
 
         // An older backup lacks newer tables and columns. Adding them first means a failure cannot hurt the live data.
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(ConnectionString(file)).Options;
-        await using (var context = new AppDbContext(options))
-        {
-            await new DatabaseInitializer(context, _loggers.CreateLogger<DatabaseInitializer>()).InitializeAsync();
-
-            // The backup brings back old stamps, and with them sign-ins that a new password had ended since. After a
-            // restore everybody signs in again; the device that restores keeps its sign-in (see SignInCookie).
-            await context.Database.ExecuteSqlRawAsync("UPDATE Users SET SecurityStamp = upper(hex(randomblob(16)))");
-        }
+        // Throws DatabaseSetupException then, which the page shows as the reason.
+        await _setup.SetUpAsync(file, forRestore: true);
+        // The backup brings back old stamps, and with them sign-ins that a new password had ended since. After a
+        // restore everybody signs in again; the device that restores keeps its sign-in (see SignInCookie).
+        await using (var copy = await OpenAsync(file))
+            await QueryAsync(copy, "UPDATE Users SET SecurityStamp = upper(hex(randomblob(16)))");
 
         await StockTransaction.PauseAsync(async () =>
         {

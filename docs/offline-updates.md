@@ -150,7 +150,7 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable besides `ReadWritePaths=<inbox>` only),
   `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` (HTTPS binds 80 and 443, the Kestrel setup
   in `src/InventoryStore.App/Program.cs`; the test instance's empty set fits only its proxy mode),
-  `TimeoutStartSec=15min` (READY comes after `DatabaseInitializer`), `Requires=` +
+  `TimeoutStartSec=15min` (READY comes after `server.mjs migrate`), `Requires=` +
   `After=itemlogistics-update-resume.service`.
 - `itemlogistics-update.service`: root oneshot, fixed `ExecStart=/opt/itemlogistics/updater/node/node
   /opt/itemlogistics/updater/node/update.mjs run`, no arguments from anyone, empty environment, `IPAddressDeny=any`
@@ -245,9 +245,10 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 ## 5. Data safety
 
-- Migrations run forward only: `DatabaseInitializer` (`src/InventoryStore.Infrastructure/Data/DatabaseInitializer.cs`)
-  adds columns and tables, rebuilds `Users`, runs backfills; no schema version, no down step; from #65 step 4
-  `server.mjs migrate` runs before .NET. So the automatic rollback restores the pre-update set.
+- Migrations run forward only: `server.mjs migrate` (`server/src/db`, server/README.md), run by .NET at its start
+  before it serves, records each step in `SchemaMigrations`, copies the DB to `<data>/backups` first (needs three
+  times its size free), no down step; an older release's tables come back as they were. So the automatic rollback
+  restores the pre-update set.
 - A manual `rollback --yes` (P3a) checks the free space for a fresh set before it stops the app, takes the set,
   then restores the last update's set; `--keep-data` keeps the current database (the checklist's test below). It
   also puts back the unit and the air-gap drop-in as they were at that update: a change to `airgap.conf` made since
@@ -387,8 +388,7 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **P0 (S) One version and a Linux release. Built (#108).** `release-version.sh` (3.3), `package-linux.sh` packs
   reproducibly the product package `itemlogistics-<version>-linux-x64.tar.gz` (+ `.sha256`, `.manifest.json`) before
   `app/deploy/` is added, and the test instance's `app-<sha>.tar.gz` as before; `tools/tag-release.sh`; `release.yml`
-  publishes a draft on a tag. Tests: `release-version.test.mjs`, `release-workflow.test.mjs`. The first tag waits for
-  the owner's OK.
+  publishes a draft on a tag. Tests: `release-version.test.mjs`, `release-workflow.test.mjs`. First tag: owner's OK.
 - **P1 (M) Product layout and first install. Built (#110).** `linux/system/` becomes `app/system/`: `install.sh`
   (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back; moves the README's
   earlier install with `--move-old`), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:

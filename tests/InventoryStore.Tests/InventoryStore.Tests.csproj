@@ -20,6 +20,11 @@
     <Using Include="InventoryStore.Application.Localization.Texts" Static="true" />
   </ItemGroup>
 
+  <!-- The tables Node's migrations make (#65 step 4), for Fakes/StockDatabase.cs: the tests need no Node. -->
+  <ItemGroup>
+    <None Include="..\..\schema\sqlite\current.sql" Link="current.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- InventoryStore.App is not referenced here. Logic worth testing belongs in Application. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\InventoryStore.Domain\InventoryStore.Domain.csproj" />

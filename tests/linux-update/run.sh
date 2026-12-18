@@ -4,7 +4,8 @@
 #
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
-# Scenarios (default: all): install reinstall apply broken rollback kill power-cut resume-fails ca https move-old.
+# Scenarios (default: all): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
+# move-old.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
 # which is removed at the end with its throwaway key. KEEP=1 keeps the container of a failed scenario.
 # Results: one line per distribution and scenario on stdout and in $RESULTS/summary.txt (default
@@ -21,7 +22,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken rollback kill power-cut resume-fails ca https move-old"
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old"
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
 
@@ -79,6 +80,7 @@ start() {
   "$DOCKER" run -d --name "$1" --hostname il-ctest --network none --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
     --tmpfs /run --tmpfs /run/lock \
     -v "$PKGS/v1:/root/pkgs/v1:ro" -v "$PKGS/v2:/root/pkgs/v2:ro" -v "$PKGS/broken:/root/pkgs/broken:ro" \
+    -v "$PKGS/refuses:/root/pkgs/refuses:ro" \
     -v "$PKGS/versions.env:/root/pkgs/versions.env:ro" \
     "$2" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$1"

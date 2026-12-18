@@ -119,26 +119,6 @@ public class WriteOffTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADatabaseFromBefore_GetsTheNewColumns()
-    {
-        await using (var old = new SqliteConnection($"Data Source={_db.File}"))
-        {
-            await old.OpenAsync(TestContext.Current.CancellationToken);
-            foreach (var column in new[] { "WrittenOffAt", "WrittenOffBy" })
-            {
-                await using var drop = old.CreateCommand();
-                drop.CommandText = $"ALTER TABLE CheckoutRecords DROP COLUMN {column}";
-                await drop.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-            }
-        }
-
-        await _db.Use<DatabaseInitializer>(i => i.InitializeAsync());
-
-        await WriteOff(await LoseAsync());
-        Assert.Equal(4, (await Drill()).Quantity);
-    }
-
-    [Fact]
     public void TheExport_HasOneLineForEachRecord()
     {
         var lost = new DateTime(2026, 3, 2, 9, 5, 0, DateTimeKind.Utc);

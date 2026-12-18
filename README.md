@@ -188,9 +188,8 @@ sudo systemctl daemon-reload
 sudo userdel inventorystore
 ```
 
-Do not use `linux/install.sh`, `linux/update.sh` or the scripts in the repository's top-level `deploy/` folder. They
-come from the original project: `linux/update.sh` downloads the original project's releases and would replace this
-version with them.
+Do not use `linux/install.sh`, `linux/update.sh` or the repository's top-level `deploy/` scripts. They come from the
+original project: `linux/update.sh` downloads the original project's releases and would replace this version with them.
 
 ## First run
 
@@ -310,12 +309,13 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `https.pfx` | the uploaded certificate, if any |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak` | the database as it was before the last Restore from Backup |
+| `backups/` | copies of the database from before a change of its tables (the newest three; not in the nightly backup) |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
 | `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:
-`journalctl -u itemlogistics -f`. The database schema is created and upgraded at every start; there are no manual
-migration steps.
+`journalctl -u itemlogistics -f`. At every start Node (`node/server.mjs migrate`) creates or updates the tables, copying
+the database to `backups/` in the data folder before a change (server/README.md); there are no manual steps.
 
 **Backup in the browser.** Settings > Database > Download Backup gives a `.db` file. The app keeps running. Restore from
 Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. The
@@ -450,9 +450,9 @@ INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONME
 ```
 
 The app is then at `http://localhost:5051`. Always pass `-r linux-x64`; the project picks its Linux target from it.
-Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. Without the two Node paths the app still
-runs, but the translations of the scripts, the language switch and the app manifests answer 503. A run from the
-repository checks the original project's releases for updates; set `GitHub__Repository=` to turn that off.
+Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. Without the two Node paths the app does
+not start, since Node sets up the database. A run from the repository checks the original project's releases for
+updates; set `GitHub__Repository=` to turn that off.
 
 **Tests** (the same as in CI):
 
@@ -485,9 +485,9 @@ starts the Node server from the package's `node/` folder beside itself, on 127.0
 that have moved (so far the translation files, the language switch and the app manifests). One release after Node
 took them over, their C# handlers are deleted, and there is no switching back. While Node is not ready (just after a
 start, or after a crash until it is started again after 1, 2, 4 … 60 s), these routes answer 503 and
-`/health?node=1` says "Node server unavailable"; the pages and everything else keep working. The Node server does
-not open the database yet; when it does, both servers will share the same database file (`tests/shared-db` checks
-that this is safe).
+`/health?node=1` says "Node server unavailable"; the pages and everything else keep working. Node sets up the tables
+before the app starts (#65 step 4) but serves nothing from the database yet; when it does, both servers will share
+the same database file (`tests/shared-db` checks that this is safe).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

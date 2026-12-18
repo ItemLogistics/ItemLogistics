@@ -62,7 +62,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVendorService, VendorService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();
 
-        services.AddScoped<DatabaseInitializer>();
+        // Needs an IDatabaseSetup, which the app registers (NodeMigrate)
         services.AddScoped<DatabaseBackup>();
 
         return services;

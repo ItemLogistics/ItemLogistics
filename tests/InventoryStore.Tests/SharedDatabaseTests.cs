@@ -4,7 +4,6 @@ using InventoryStore.Infrastructure.Data;
 using InventoryStore.Tests.Fakes;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InventoryStore.Tests;
 
@@ -52,18 +51,6 @@ public class SharedDatabaseTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnOlderDatabase_IsSwitchedToWalAtStart()
-    {
-        SqliteConnection.ClearAllPools();
-        Assert.Equal("delete", Execute(_db.File, "PRAGMA journal_mode = DELETE"));
-
-        await using var again = new StockDatabase(_db.File);
-        await again.InitializeAsync();
-
-        Assert.Equal("wal", Execute(_db.File, "PRAGMA journal_mode"));
-    }
-
-    [Fact]
     public async Task EveryConnection_WaitsForALock()
     {
         var timeout = await _db.Read(async db =>
@@ -72,23 +59,6 @@ public class SharedDatabaseTests : IAsyncLifetime
             return Execute((SqliteConnection)db.Database.GetDbConnection(), "PRAGMA busy_timeout");
         });
         Assert.Equal((long)SharedDatabase.BusyTimeoutMs, timeout);
-    }
-
-    // The start-up steps keep their connection open to the end. A restore runs them on the uploaded copy, with a context
-    // of its own and no pool, so no earlier connection could have set the timeout for them.
-    [Fact]
-    public async Task TheStartUpSteps_WaitForALockToo()
-    {
-        var copy = Path.Combine(_folder, "copy.db");
-        await _db.Use<DatabaseBackup>(b => b.CreateAsync(copy));
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={copy};Pooling=False").Options;
-        await using var context = new AppDbContext(options);
-
-        await new DatabaseInitializer(context, NullLogger<DatabaseInitializer>.Instance).InitializeAsync();
-
-        var connection = (SqliteConnection)context.Database.GetDbConnection();
-        Assert.Equal(System.Data.ConnectionState.Open, connection.State);
-        Assert.Equal((long)SharedDatabase.BusyTimeoutMs, Execute(connection, "PRAGMA busy_timeout"));
     }
 
     // BEGIN IMMEDIATE takes the write lock before the first read, so nothing that the work reads can be changed by

@@ -323,12 +323,19 @@ internal class Program
         // Runs headless as a systemd service. UseSystemd does not set the content root, so pin it to the
         // executable's directory; otherwise static files (wwwroot) and appsettings.json are resolved against the
         // service's working dir ("/").
-        CreateHostBuilder(args)
-            .UseContentRoot(AppContext.BaseDirectory)
-            .UseSystemd()
-            .Build()
-            .Run();
+        var host = CreateHostBuilder(args).UseContentRoot(AppContext.BaseDirectory).UseSystemd().Build();
+        if (!Node.NodeMigrate.SetUpAtStart(host.Services, DatabaseFile))
+        {
+            host.Dispose(); // writes out the log
+            Environment.ExitCode = 1;
+            return;
+        }
+        host.Run();
     }
+
+    static bool IsDevelopment => Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
+    internal static string DatabaseFile =>
+        Path.Combine(InventoryStore.App.Utilities.AppPaths.DataDir, IsDevelopment ? "inventory-dev.db" : "inventory.db");
 
     static IHostBuilder CreateHostBuilder(string[] args) =>
         Host.CreateDefaultBuilder(args)
@@ -430,9 +437,7 @@ internal class Program
 
     static void ConfigureServices(IServiceCollection services)
     {
-        var isDev = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development";
-        var dbFileName = isDev ? "inventory-dev.db" : "inventory.db";
-        var dbPath = Path.Combine(InventoryStore.App.Utilities.AppPaths.DataDir, dbFileName);
+        var dbPath = DatabaseFile;
 
         Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
         services.AddSingleton(LocalApiSecret.LoadOrCreate(InventoryStore.App.Utilities.AppPaths.DataDir));
@@ -516,6 +521,7 @@ internal class Program
         services.AddHttpForwarder();
         services.AddSingleton<InventoryStore.App.Node.NodeServer>();
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());
+        services.AddSingleton<IDatabaseSetup, InventoryStore.App.Node.NodeMigrate>();
 
         services.AddAntiforgery(options =>
         {
@@ -1774,10 +1780,6 @@ internal class Program
                 return Results.Ok(new { success = true });
             });
         });
-
-        using var scope = app.ApplicationServices.CreateScope();
-        var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
-        initializer.InitializeAsync().GetAwaiter().GetResult();
 
         // Auto-start tunnel if previously enabled
         var lifetime = app.ApplicationServices.GetRequiredService<IHostApplicationLifetime>();

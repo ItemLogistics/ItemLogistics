@@ -105,9 +105,55 @@ an equal version, so the address still changes whenever the texts do. The manife
 byte for byte. `test/fixtures/stj-escapes.json` holds what .NET 11 escapes, recorded once with a small console program
 that serializes every BMP code point with both encoders; `test/dotnet-json.test.ts` checks the writer against it.
 
+## Database setup (`src/db`)
+
+Node owns the tables (#65 step 4). Before .NET serves anything, and on the uploaded copy before a restore replaces the
+data, the app runs
+
+```bash
+node --disable-sigusr1 server.mjs migrate --db <file> [--for-restore]   # set up or bring up to date
+node --disable-sigusr1 server.mjs migrate --check --db <file>           # only tell; changes nothing
+```
+
+Exit codes: 0 the database is ready (or, with `--check`, up to date), 1 refused (the file is as it was; the last line,
+event `refused`, says why), 2 wrong use (also: run as root on a data folder root does not own), 3 `--check` found work
+to do. Each line on stdout is a JSON log line; the .NET app logs them at their level. Without a Node that can do this,
+the app does not start, and a restore is refused.
+
+- **Migrations** are in `src/db/migrations`, run in the order of `index.ts`, each once, all in one `BEGIN IMMEDIATE`
+  transaction, recorded in `SchemaMigrations` (id, time). `m0001_adopt` is what the C# set-up of the releases before
+  did, step for step (`m0001-tables.ts` holds its SQL text as it was); `m0002_normalize` rebuilds every table and index
+  whose text differs from what EF Core 11 would create (`m0001-ef-schema.ts`), keeping every row, rowid and
+  `sqlite_sequence` value. Four orphaned references become NULL (they point at rows that are gone, and the rebuilt
+  tables have the foreign key EF declares); `InventoryItems.MetadataSource`, which no release reads, is dropped if
+  empty. A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
+  migration at the end of `index.ts`, then `npm run schema` and a new migration test.
+- **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
+  index problem, otherwise a restore), the free space (three times the database, plus 16 MB), then a copy with `VACUUM
+  INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the folder is 0700 when migrate makes it;
+  written as `.tmp` and renamed once checked; the newest three are kept; not for `--for-restore`, whose upload is a copy
+  already). Before `COMMIT`: the integrity check again, no new foreign key problem, every table's row count as before
+  plus what the migrations declare, no `sqlite_sequence` value lower, and the tables exactly as
+  `schema/sqlite/current.sql`. Anything else rolls back, the file is unchanged, and the copy is removed again. A start
+  with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
+  check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
+  their text after it.
+- **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
+  this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
+  backup first. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
+  with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
+  refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
+  would lose a column of unknown origin is refused.
+- **A newer release's database** (it has a migration this release does not know) is left alone at a start, with a
+  warning; a restore refuses it.
+- `schema/sqlite/current.sql` is the result, generated (`npm run schema`); the C# tests create their databases from it,
+  and `SchemaTests.cs` checks that the EF model matches it. `test/db-*.test.ts` run the migrations on the tables of
+  eight older releases (`test/fixtures/db`), with data; `ITEMLOGISTICS_REAL_DBS=<folder> npm test` also on copies of
+  real databases from that folder.
+
 ## One database file
 
-Once Node writes data, both servers use the same `inventory.db`. It runs in WAL mode (set at every start), and every
+Once Node writes data, both servers use the same `inventory.db`. It runs in WAL mode (set by `migrate`), and every
 connection of .NET waits up to 30 s for a lock (`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs
 in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock before it reads anything.
 Node must write the stock tables the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and

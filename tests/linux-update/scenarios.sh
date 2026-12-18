@@ -150,6 +150,30 @@ s_broken() {
   expect "both rows are there" "$(marker before) $(marker second)" "kept kept-too"
 }
 
+# 4b. A release whose migrate refuses the database (#65 step 4): its app does not start and changes nothing, the
+# updater goes back to v1 on the set's data, and the journal names the reason.
+s_migrate_refuses() {
+  check "install v1" install_v1
+  check "healthy" wait_health 10
+  check "a row before the update" mark before kept
+  out=$(update apply "$REFUSES_PKG" 2>&1)
+  code=$?
+  expect "apply of the package whose migrate refuses exits 1" "$code" 1
+  printf '%s\n' "$out" | grep -E 'failed|runs again' | tail -n 2 | sed 's/^/     | /'
+  has "it rolled back to v1 on the set's data" "$out" "$V1 runs again on the data of the backup set"
+  expect "current points at v1" "$(current)" "releases/$V1"
+  check "healthy" wait_health 10
+  expect "the row is there" "$(marker before)" kept
+  journal=$(journalctl -u itemlogistics --no-pager -o cat 2>/dev/null)
+  has "the journal has migrate's reason" "$journal" 'refused.*ctest: refused on purpose'
+  has "  ... and the refused start" "$journal" 'could not be set up, so the app does not start: ctest: refused on purpose'
+  set=$(newest_set "$V1-to-$V2")
+  systemctl stop itemlogistics
+  expect "database after the rollback = backup set (dump)" "$(dump_hash "$DATA")" "$(dump_hash "$set")"
+  systemctl start itemlogistics
+  check "healthy again" wait_health 30
+}
+
 # 5. rollback, without and with --yes.
 s_rollback() {
   check "install v1" install_v1
@@ -387,6 +411,7 @@ case ${1:-} in
   reinstall) s_reinstall ;;
   apply) s_apply ;;
   broken) s_broken ;;
+  migrate-refuses) s_migrate_refuses ;;
   rollback) s_rollback ;;
   kill) s_kill ;;
   power-cut-a) s_power_cut_a "$2" ;;
