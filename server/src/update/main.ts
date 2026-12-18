@@ -5,8 +5,9 @@
 // Its own esbuild entry, bundled from Node's built-in modules and the files of this folder only, no third-party code
 // (server/test/update-cli.test.ts checks the imports). The wrappers run it with an empty environment; it reads none,
 // except in a test build (one that trusts test keys): IL_ROOT puts every server path below that folder,
-// IL_HEALTH_TIMEOUT (seconds) replaces the unit's TimeoutStartSec for the health wait, and IL_TEST_FAIL_AFTER=<step>
-// makes the run fail right after that step, to test the way back.
+// IL_HEALTH_TIMEOUT (seconds) replaces the unit's TimeoutStartSec for the health wait, IL_TEST_FAIL_AFTER=<step>
+// makes the run fail right after that step, to test the way back, and IL_TEST_PAUSE_AT=<step> makes it wait ten minutes
+// right after that step is recorded, to be killed there as a power cut would end it (the resume tests).
 import { builtInKeys, isTestBuild } from './keys.ts';
 import { run } from './cli.ts';
 
@@ -45,6 +46,7 @@ const code = await run(process.argv.slice(2), {
     root: env('IL_ROOT') || '/',
     healthTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout * 1000 : undefined,
     failAfter: env('IL_TEST_FAIL_AFTER') || undefined,
+    pauseAt: env('IL_TEST_PAUSE_AT') || undefined,
     protect,
     io: { out: (line) => process.stdout.write(`${line}\n`), err: (line) => process.stderr.write(`${line}\n`) },
 });

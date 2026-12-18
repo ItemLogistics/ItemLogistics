@@ -60,6 +60,23 @@ export async function runningInstaller(proc: string): Promise<number | null> {
     return null;
 }
 
+/** The process id and command of the updater that holds the lock and runs; null when none does (or the lock is stale). */
+export async function liveHolder(l: Layout): Promise<{ pid: number; command: string } | null> {
+    const held = await readSmall(l.lockFile).catch(() => null);
+    const [pid = 0, command = ''] = (held ?? '').trim().split(' ').map((w, i) => (i === 0 ? Number(w) : w)) as [number, string];
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return null;
+    return isUpdater(await commandLine(l.proc, pid)) ? { pid, command } : null;
+}
+
+/** The lock is held by an updater that runs; holder is its command (apply, rollback, resume, prune). */
+export class LockBusy extends UpdateRefused {
+    readonly holder: string;
+    constructor(message: string, holder: string) {
+        super(0, message);
+        this.holder = holder;
+    }
+}
+
 export interface Lock {
     release(): Promise<void>;
 }
@@ -95,8 +112,9 @@ export async function takeLock(l: Layout, command: string, note: (line: string) 
     if (installer !== null) throw new UpdateRefused(0, `install.sh runs (process ${installer}); wait until it is done`);
     const content = `${process.pid} ${command}\n`;
     const busy = (pid: number, held: string): never => {
-        throw new UpdateRefused(0, `another itemlogistics-update runs (process ${pid}, ${held.trim().split(' ').slice(1).join(' ')}); `
-            + 'wait until it is done, then see: itemlogistics-update status');
+        const holder = held.trim().split(' ').slice(1).join(' ');
+        throw new LockBusy(`another itemlogistics-update runs (process ${pid}, ${holder}); `
+            + 'wait until it is done, then see: itemlogistics-update status', holder);
     };
     // Written whole under a name of its own, then linked to the lock's name (atomic, fails when it exists): another
     // updater never sees a lock without its process id.
@@ -126,7 +144,8 @@ export async function takeLock(l: Layout, command: string, note: (line: string) 
         }
         const held = (await readSmall(l.lockFile)) ?? '';
         const pid = Number(held.split(' ')[0]);
-        if (Number.isSafeInteger(pid) && pid > 0 && isUpdater(await commandLine(l.proc, pid))) busy(pid, held);
+        // A lock with this process's own id is left from before a reboot: the id was given out again.
+        if (Number.isSafeInteger(pid) && pid > 0 && pid !== process.pid && isUpdater(await commandLine(l.proc, pid))) busy(pid, held);
         if (await breakStaleLock(l, held)) {
             note(`removed a stale lock (${JSON.stringify(held.trim())}): its process is gone`);
         } else {

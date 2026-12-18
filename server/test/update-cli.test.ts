@@ -60,11 +60,9 @@ test('wrong use exits 2, the unit\'s commands say they come later', async () => 
         assert.equal(await run(argv, c), 2, argv.join(' '));
         assert.match(c.errors.join('\n'), /^usage: itemlogistics-update verify/);
     }
-    for (const command of ['run', 'resume']) {
-        const c = context(installed(null));
-        assert.equal(await run([command], c), 1);
-        assert.match(c.errors.join('\n'), /comes with a later version; use apply, status and rollback/);
-    }
+    const unit = context(installed(null));
+    assert.equal(await run(['run'], unit), 1);
+    assert.match(unit.errors.join('\n'), /comes with a later version; use apply, status and rollback/);
     const cert = context(installed(null));
     assert.equal(await run(['cert', 'status'], cert), 1);
     assert.match(cert.errors[0]!, /itemlogistics-cert: this release has no certificate tool yet/);

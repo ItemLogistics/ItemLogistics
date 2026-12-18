@@ -132,8 +132,8 @@ starts the app and waits until `/health?node=1` answers `Healthy`:
 | `/opt/itemlogistics/current` | link to the version that runs |
 | `/opt/itemlogistics/updater` | link to the version whose updater `itemlogistics-update` runs: the last one that ran healthy |
 | `/var/lib/itemlogistics/` | the [data](#data-backup-and-restore), owned by `itemlogistics` and closed to other accounts |
-| `/var/lib/itemlogistics-update/` | root's folders for the offline updates: `staging/`, `backups/` (a backup set of the database per update), `state/` (run logs), `status.json` (the last result) |
-| `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/` |
+| `/var/lib/itemlogistics-update/` | root's folders for the offline updates: `staging/`, `backups/` (a backup set of the data per update), `state/` (run logs, `state.json` of an open run), `status.json` (the last result) |
+| `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/`. It requires `itemlogistics-update-resume.service`, which finishes an update a power cut ended before the app starts |
 | `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for [offline updates](#updating) and, later, certificates |
 
 The unit runs `/opt/itemlogistics/current/InventoryStore.App` as `itemlogistics`, restarts it when it stops, and lets
@@ -360,13 +360,12 @@ sudo itemlogistics-update status            # installed and previous version, th
 ```
 
 Before it stops anything, `apply` checks the signature, the version order, the package's sha256, free space and every
-file it unpacks; a failure leaves the app untouched. Then it stops the app, copies the database and the unit into
-`/var/lib/itemlogistics-update/backups/`, switches `current` and waits for `Healthy` (up to 15 minutes). If that
-fails, the old version, its unit and the database bytes from before come back. Ctrl-C or a dropped SSH session
-does not interrupt it once the app is stopped. `sudo itemlogistics-update rollback --yes` (without `--yes` it only tells)
-keeps the current database in a new set and undoes everything since the update (`--keep-data` keeps the database),
-also later changes to `itemlogistics.service.d/airgap.conf`: check it afterwards. An install whose `apply` says
-installing comes later updates once with `install.sh` below. Resuming after a power cut comes with P3b.
+file it unpacks; a failure leaves the app untouched. Then it stops the app, keeps the database, the rest of the data
+folder and the units in a backup set, switches `current` and waits for `Healthy`. If that fails, the old version and
+all of that come back byte for byte; after a power cut, the resume unit does the same before the app starts. A version
+that failed is refused until `apply --reinstall`. `rollback --yes` goes back to the previous version and its data.
+Details, power cuts and the manual way back: [docs/updating.md](docs/updating.md). An install whose `apply` says
+installing comes later updates once with `install.sh` below.
 
 ### With install.sh
 
@@ -384,9 +383,9 @@ sudo sh itemlogistics-<version>/app/system/install.sh
 `install.sh` puts the new version beside the old one in `/opt/itemlogistics/releases/`, points `current` at it,
 refreshes the unit and restarts the app (the data folder and your drop-ins stay). The restart waits until the app
 reports ready, which can take up to 15 minutes while it upgrades a large database; then `install.sh` waits up to two
-minutes for `Healthy`. If the new version fails either, it points `current` back, puts back the unit and the air-gap
-drop-in it replaced, and starts the old version again. It refuses a package older
-than the installed version, and while `itemlogistics-update` runs. It does not restore data. To go back by hand, stop
+minutes for `Healthy`. If the new version fails either, it points `current` and `updater` back, puts back the units
+and the air-gap drop-in it replaced, and starts the old version again. It refuses a package older than the installed
+version, while `itemlogistics-update` runs and while an update is open. It does not restore data. To go back by hand, stop
 the app, point `current` at the old version and restore the backup as in [Restore an archive](#data-backup-and-restore):
 
 ```bash

@@ -101,8 +101,8 @@ export async function stagePackage(l: Layout, source: string, manifest: Manifest
 /** The files install.sh needs in a release; the first two must be executable. */
 export const REQUIRED_FILES = [
     'InventoryStore.App', 'node/node', 'node/server.mjs', 'node/update.mjs', 'VERSION', 'COMMIT',
-    'system/install.sh', 'system/itemlogistics.service', 'system/lan-check.mjs', 'system/itemlogistics-update',
-    'system/itemlogistics-cert',
+    'system/install.sh', 'system/itemlogistics.service', 'system/itemlogistics-update-resume.service',
+    'system/lan-check.mjs', 'system/itemlogistics-update', 'system/itemlogistics-cert',
 ];
 const EXECUTABLE = ['InventoryStore.App', 'node/node'];
 

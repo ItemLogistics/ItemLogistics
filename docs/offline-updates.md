@@ -159,9 +159,10 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   `ExecStopPost=` `update.mjs resume`, so a crashed or timed-out run is finished at once. One instance at a time:
   that is the global lock.
 - `itemlogistics-update.path`: `PathExistsGlob=/var/lib/itemlogistics-update/inbox/*.ready` -> the oneshot.
-- `itemlogistics-update-resume.service`: root oneshot `update.mjs resume`, `RemainAfterExit=yes`,
-  `Before=itemlogistics.service`, `WantedBy=multi-user.target`; exits 0 at once when `state.json` has nothing open
-  or the update unit is activating (else the app's `Requires=` would re-run it at step 6 and roll back the live run).
+- `itemlogistics-update-resume.service`: root oneshot `update.mjs resume`, `Before=itemlogistics.service`, pulled in
+  by the app's `Requires=` (no `[Install]`); no `RemainAfterExit`, so it runs before every start of the app, also one
+  without a reboot after a killed run. Exits 0 at once when `state.json` has nothing open or a live updater holds the
+  lock (the app's start at step 6 runs it too); never starts the app itself (its start job waits behind this one).
 - Wrappers `itemlogistics-update` and `itemlogistics-cert`: three lines of sh, `exec env -i <updater>/node/node
   <updater>/node/update.mjs [cert] "$@"`; root only.
 - The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot
@@ -173,6 +174,8 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   CLI runs 4.4 under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a
   stale lock is renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater
   refuse while the other runs (also `sh install.sh` started in its folder, found through the process's folder).
+  P3b: the resume unit (installed by `install.sh` and the unit refresh; the app unit `Requires=`/`After=` it);
+  `install.sh` moves `updater` with `current` (an older updater has no `resume`) and refuses while a run is open.
 
 ### 4.2 Entry (a): CLI at the server
 `sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
@@ -203,8 +206,8 @@ for about a minute, a backup is taken first") -> Install.
 - The result notice: Node shows `status.json` once to admins after the restart.
 
 ### 4.4 The updater run (`update.mjs run`), steps recorded in `state.json`
-`state.json` is written atomically (temp, fsync, rename, fsync dir) and holds step and from/to versions only; every
-path is derived from validated versions.
+`state.json` is written atomically (temp, fsync, rename, fsync dir) and holds command, step, from/to versions and the
+set's name only; every path is derived from validated values; anything else refuses (manual steps: `docs/updating.md`).
 1. **Verify** the staging copy again with the installed updater's keys (3.2 1-5). Free space on `/opt` and
    `/var/lib`: `unpackedSize` + DB size + 10 %, before anything stops.
 2. **Unpack** with the own tar reader into `releases/.incoming-<version>/` (root-only) while the old version runs:
@@ -236,9 +239,9 @@ path is derived from validated versions.
    failed `<to>` is refused until `--reinstall`.
 
 Power loss: the resume unit runs before the app. Open step before 3: delete `.incoming-*` and staging. Step 3-5:
-`current` back to `<from>`, restore units. Step 6 or a rollback in progress: rollback as step 8 (idempotent; DB
-restore via temp name + rename). `healthy` recorded: finish step 7, never roll back. Never retries by itself. If the
-resume fails, the app does not start (`Requires=`), so nobody writes into a half-restored database.
+`current` back to `<from>`, restore units. Step 6 or a rollback in progress (`restore` recorded before the data
+changes): rollback as step 8 (idempotent; temp name + rename); refused, app down, if the DB changed long after `start`
+(served on after a kill). `healthy`: finish step 7. Never retries; a failing resume keeps `state.json` (`Requires=`).
 
 ## 5. Data safety
 
@@ -258,8 +261,8 @@ resume fails, the app does not start (`Requires=`), so nobody writes into a half
   first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with the P1
   layout count (an older install has no updater to take a bundle). The value must not be newer than the commit that
   is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but not
-  install it. **The first P3 release raises it again**, to the version of that release, so that only installs whose
-  updater has `apply` count; sites on P1 or P2 install that release by hand with its `app/system/install.sh`.
+  install it. **The first P3 release raises it**, to its own version (owner, at release time with the tag; P3a/P3b
+  leave the file), so only updaters with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N remove a bridge (#65 "one release later the C# code is deleted"; step 5's 30-day cookie bridge)? Then
@@ -414,10 +417,15 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `state.json`; backup set `<from>-to-<to>-<time>/` with the database files, unit, drop-in, `backup.json` (sha256,
   mode, owner, sequence) and `complete`; prune keeps `current`, `updater`, the previous release, five sets (always
   the rollback set), 20 run logs, and refuses without `current`. Test builds read `IL_ROOT`, `IL_HEALTH_TIMEOUT`, `IL_TEST_FAIL_AFTER=<step>`. Tests:
-  `server/test/update-{tar,steps,apply}.test.ts`, `tests/scripts/update-apply.test.mjs`. **Open:** P3b, `--reinstall`,
-  `--allow-downgrade`, the rest of step 4 (`integrity_check`, other data, `ca/`), the library check, the container
-  and VM tests above (a real systemd: the sandbox, `auto-restart`, signals at a real terminal; not run yet), raising
-  `.forgejo/min-from-version` with the first release that has `apply`.
+  `server/test/update-{tar,steps,apply}.test.ts`, `tests/scripts/update-apply.test.mjs`.
+  **P3b built** (`state.ts`, `resume.ts`, `failed.ts`, `tree.ts`, `dbcheck.ts`, the resume unit): `state.json` for `apply`
+  and `rollback`, `resume` by the power-loss rules, refresh and restore of both units, failed versions refused until
+  `apply --reinstall`, step 4 in full (rest of the data, `ca/`, `integrity_check`); prune keeps what `state.json` names;
+  test builds read `IL_TEST_PAUSE_AT=<step>`. Tests: `server/test/update-{state,resume,resume-rollback}.test.ts`,
+  `tests/scripts/update-resume.test.mjs` (SIGKILL at each step of apply and rollback). Guide: `docs/updating.md`.
+  **Open:** `--allow-downgrade`, the library check, the container and VM tests above (a real systemd: the sandbox,
+  `auto-restart`, `Requires=` on the resume unit, power off; signals at a real terminal; not run yet), raising
+  `.forgejo/min-from-version` at the first P3 release.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2 (units, root bundle); lands before
   the site's first install. `server/src/tls/` (DER, two templates, PKCS#12), `itemlogistics-cert

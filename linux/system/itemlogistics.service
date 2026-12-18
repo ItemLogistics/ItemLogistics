@@ -4,7 +4,9 @@
 
 [Unit]
 Description=ItemLogistics
-After=network.target
+# The resume unit finishes an update that a power cut ended before the app may start; if it fails, the app stays down.
+Requires=itemlogistics-update-resume.service
+After=network.target itemlogistics-update-resume.service
 
 [Service]
 # Readiness comes from the app's systemd integration, after the database is set up.

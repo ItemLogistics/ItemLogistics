@@ -1,19 +1,27 @@
-// `itemlogistics-update apply <package.tar.gz> [<sig.json>]` (docs/offline-updates.md, sections 4.2 and 4.4), with the
-// lock held and the run log open. Everything that can refuse runs while the old version still serves: an installed
-// release (check 4 needs one), checks 1 to 4 on the .sig.json, free space, the staging copy (check 5), the own tar
-// reader and the unpacked tree (check 6). Then: stop, backup set, release moved into place with its unit, current
-// switched, start, health. Any failure after the stop goes back to the old release, its unit and, once the new
-// version was started, the database bytes of the backup set. Success moves the updater link (after the new
-// updater's self test), puts the new wrappers in place and prunes.
+// `itemlogistics-update apply [--reinstall] <package.tar.gz> [<sig.json>]` (docs/offline-updates.md, sections 4.2 and
+// 4.4), with the lock held, the run log open and every step recorded in state.json. Everything that can refuse runs
+// while the old version still serves: no open run, an installed release (check 4 needs one), checks 1 to 4 on the
+// .sig.json, a version that failed here before (until --reinstall), free space, the staging copy (check 5), the own tar
+// reader and the unpacked tree (check 6). Then: stop, backup set (a database copy that fails its integrity check
+// refuses here, before the switch), release moved into place with its units, current switched, start, health. Any
+// failure after the stop goes back to the old release, its units and, once the new version may have run, the data of
+// the backup set. Success moves the updater link (after the new updater's self test), puts the new wrappers in place
+// and prunes.
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { databaseSize, takeBackup, type BackupSet } from './backup.ts';
-import { prune } from './prune.ts';
-import { installedRelease, moveIntoPlace, pointAt, putUnit, putWrappers } from './release.ts';
+import { backupBytes, takeBackup, type BackupSet } from './backup.ts';
+import { failedEntry } from './failed.ts';
+import { installedRelease, moveIntoPlace, pointAt, putUnits } from './release.ts';
 import { daemonReload, stopService } from './service.ts';
 import { checkSpace, stagePackage, unpackRelease } from './staging.ts';
-import { done, goBack, manualSteps, startAndCheck, type Env, type Outcome } from './steps.ts';
+import { refuseOpen } from './state.ts';
+import { done, finish, goBack, manualSteps, startAndCheck, type Env, type Outcome } from './steps.ts';
 import { checkSigned, checkVersions, readSignedFile, UpdateRefused } from './verify.ts';
+
+export interface ApplyOptions {
+    /** The same version again, or a version that failed here before. */
+    readonly reinstall?: boolean;
+}
 
 /** Check 4 needs an installed release; without one the update is refused before anything is read. */
 export async function requireInstalled(env: Env): Promise<string> {
@@ -27,22 +35,27 @@ export async function requireInstalled(env: Env): Promise<string> {
     return installed;
 }
 
-export async function apply(env: Env, tarball: string, sigPath: string): Promise<Outcome> {
+export async function apply(env: Env, tarball: string, sigPath: string, options: ApplyOptions = {}): Promise<Outcome> {
     const { l, log, sc } = env;
+    await refuseOpen(l);
     const from = await requireInstalled(env);
     const { manifest, key } = checkSigned(await readSignedFile(sigPath), env.keys);
-    checkVersions(manifest, from);
+    checkVersions(manifest, from, { reinstall: options.reinstall });
     const to = manifest.version;
+    const failed = await failedEntry(l, to);
+    if (failed && !options.reinstall) {
+        throw new UpdateRefused(4, `${to} was installed here before and ${failed.result === 'failed' ? 'failed' : 'was rolled back'} `
+            + `(${failed.at}); to try it again: itemlogistics-update apply --reinstall`);
+    }
     log.info(`verified: ${manifest.product} ${to} (commit ${manifest.commit}), signed with ${key.keyId} (${key.slot} key); `
-        + `installed ${from}, the update needs at least ${manifest.minFromVersion}`);
+        + `installed ${from}, the update needs at least ${manifest.minFromVersion}${options.reinstall ? ' (--reinstall)' : ''}`);
     await done(env, 'verify', { from, to });
 
     try {
-        const dbBytes = await databaseSize(l);
         await checkSpace([
             { path: l.staging, bytes: manifest.file.size, what: 'the package copy' },
             { path: l.releases, bytes: manifest.file.unpackedSize, what: 'the release' },
-            { path: l.backups, bytes: dbBytes, what: 'the database backup' },
+            { path: l.backups, bytes: await backupBytes(l), what: 'the backup set' },
         ], env.fs);
         const staged = await stagePackage(l, tarball, manifest);
         log.info(`copied the package to ${staged}: size and sha256 match the manifest`);
@@ -67,15 +80,23 @@ export async function apply(env: Env, tarball: string, sigPath: string): Promise
         await stopService(sc);
         await done(env, 'stop');
         set = await takeBackup(l, from, to);
-        log.info(`backup set ${set.dir}: ${set.info.files.map((f) => `${f.name} (${f.size} bytes)`).join(', ') || 'no database yet'}`);
+        log.info(`backup set ${set.dir}: ${set.info.files.map((f) => `${f.name} (${f.size} bytes)`).join(', ') || 'no database yet'}; `
+            + `${set.info.data.length} more files and folders of the data folder, ${set.info.ca.length} of ca/`);
+        for (const skipped of set.info.skipped) log.error(`not in the backup set: ${skipped}`);
         await done(env, 'backup', { set: set.name });
+        if (set.integrity) {
+            throw new UpdateRefused(0, `the copy of the database fails PRAGMA integrity_check (${set.integrity}); repair the `
+                + 'database before updating');
+        }
         await moveIntoPlace(l, to);
-        if (await putUnit(l, to)) {
-            log.info(`the unit changed with ${to}; reloading systemd`);
+        if (await putUnits(l, to)) {
+            log.info(`the units changed with ${to}; reloading systemd`);
             await daemonReload(sc);
         }
         await pointAt(l, 'current', to);
         await done(env, 'switch', { current: to });
+        // Recorded before the start: from here on a resume puts the data of the set back as well.
+        await done(env, 'start');
         started = true;
         startedAt = new Date().toISOString();
         const why = await startAndCheck(env, to);
@@ -91,32 +112,16 @@ export async function apply(env: Env, tarball: string, sigPath: string): Promise
             log.error(back);
             return { result: 'failed', from, to, backup: set?.name, message: `update to ${to} failed (${reason}); ${back}. ${manualSteps(l, from, set)}` };
         }
+        if (error instanceof UpdateRefused) {
+            return { result: 'refused', from, to, backup: set?.name, message: `refused: ${reason}; nothing was switched, ${from} runs again` };
+        }
         const lost = started ? ` Changes made between ${startedAt} and ${new Date().toISOString()} are lost.` : '';
         return {
             result: 'rolled-back', from, to, backup: set?.name,
-            message: `update to ${to} failed (${reason}); ${from} runs again${started ? ' on the database of the backup set' : ''}.${lost}`,
+            message: `update to ${to} failed (${reason}); ${from} runs again${started ? ' on the data of the backup set' : ''}.${lost}`,
         };
     }
 
     await finish(env, to);
     return { result: 'updated', from, to, backup: set?.name, message: `updated from ${from} to ${to}` };
-}
-
-/** Step 7 after the app is healthy: the updater link (only when the new updater passes its self test), wrappers, prune. */
-async function finish(env: Env, to: string): Promise<void> {
-    const { l, log } = env;
-    try {
-        if (await env.selftest(to)) {
-            await pointAt(l, 'updater', to);
-            await putWrappers(l, to);
-            log.info(`the updater is now the one of ${to}`);
-        } else {
-            log.error(`the self test of ${to}'s updater failed; the updater stays the one that ran this update`);
-        }
-        await prune(env);
-        await done(env, 'finish');
-    } catch (error) {
-        // The update itself is done and healthy; what is left over is tidied by the next run or `prune`.
-        log.error(`after the update: ${(error as Error).message}`);
-    }
 }
