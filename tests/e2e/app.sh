@@ -66,6 +66,11 @@ start)
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
-  for _ in $(seq 60); do [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }; sleep 1; done
+  for _ in $(seq 60); do
+    [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }
+    # An app that ended (e.g. the database could not be set up) does not come up later
+    kill -0 "$(cat "$D/pid-$port")" 2>/dev/null || { echo "app.sh: the app ended" >&2; rm -f "$D/pid-$port"; break; }
+    sleep 1
+  done
   tail -30 "$D/log-$port"; exit 1 ;;
 esac

@@ -1,13 +1,13 @@
 #!/bin/sh
 # Builds the packages for the container tests (docs/linux-tests.md): two test builds of the working tree with
-# package-linux.sh, whose updater trusts a throwaway test key, and one broken copy of the newer one; signs all three
+# package-linux.sh, whose updater trusts a throwaway test key, and two broken copies of the newer one; signs all four
 # with that key. Never a release: release.yml refuses a build that trusts a test key.
 #
 #   sh tests/linux-update/packages.sh <outDir>          from the repository's top folder
 #
 # <outDir> gets key/ (the throwaway key, deleted by run.sh's cleanup or by hand), v1/ and v2/ (the product package,
 # its .manifest.json and .sig.json), broken/ (v2 whose appsettings.json is not JSON, so InventoryStore.App exits at
-# once) and versions.env (V1=, V2=).
+# once), refuses/ (v2 whose migrate refuses every database, so the app does not start) and versions.env (V1=, V2=).
 #
 # Two versions from one tree: package-linux.sh takes the version, app/COMMIT and the archive times from GIT_SHA but
 # builds the working tree. v2 is HEAD (or V2_COMMIT), v1 the newest earlier commit with another version (or V1_COMMIT),
@@ -61,19 +61,34 @@ for v in v1 v2; do
   node tests/linux-update/sign.mjs sign "$out/key" "$out/$v/itemlogistics-$version-linux-x64.tar.gz" >/dev/null
 done
 
-# broken/: v2 again, but its appsettings.json does not parse, so the app ends at once on every start (systemd restarts
-# it again and again). Packed as package-linux.sh packs, its manifest written by release-manifest.mjs, signed.
+# A copy of v2 with one change ($2, run on the unpacked app folder $app), in $out/$1: packed as package-linux.sh packs,
+# its manifest written by release-manifest.mjs, signed.
 name=itemlogistics-$v2-linux-x64.tar.gz
-mkdir -p "$out/broken/unpacked"
-tar -xzf "$out/v2/$name" -C "$out/broken/unpacked"
-app=$out/broken/unpacked/app
-printf '{ this is not JSON\n' >>"$app/appsettings.json"
-tar -C "$out/broken/unpacked" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
-  --mtime="@$(git show -s --format=%ct "$v2_sha")" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/broken/$name"
-unpacked=$(find "$app" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
-node .forgejo/scripts/release-manifest.mjs "$out/broken/$name" "$v2" "$v2_sha" "$unpacked" "$min_from" >/dev/null
-node tests/linux-update/sign.mjs sign "$out/key" "$out/broken/$name" >/dev/null
-rm -rf "$out/broken/unpacked"
+variant() {
+  mkdir -p "$out/$1/unpacked"
+  tar -xzf "$out/v2/$name" -C "$out/$1/unpacked"
+  app=$out/$1/unpacked/app
+  $2
+  tar -C "$out/$1/unpacked" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+    --mtime="@$(git show -s --format=%ct "$v2_sha")" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/$1/$name"
+  unpacked=$(find "$app" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
+  node .forgejo/scripts/release-manifest.mjs "$out/$1/$name" "$v2" "$v2_sha" "$unpacked" "$min_from" >/dev/null
+  node tests/linux-update/sign.mjs sign "$out/key" "$out/$1/$name" >/dev/null
+  rm -rf "$out/$1/unpacked"
+}
+# broken/: appsettings.json does not parse, so the app ends at once on every start (systemd restarts it again and again).
+not_json() { printf '{ this is not JSON\n' >>"$app/appsettings.json"; }
+# refuses/: `server.mjs migrate` (not --check) refuses every database, as when it cannot set up the tables (#65 step 4),
+# so the app does not start. The first statement of the module, before the server's own code.
+refuse_migrate() {
+  { printf '%s\n' "if (process.argv[2] === 'migrate' && !process.argv.includes('--check')) {" \
+      "  console.log(JSON.stringify({ level: 'error', event: 'refused', reason: 'ctest: refused on purpose' }));" \
+      '  process.exit(1);' '}'
+    cat "$app/node/server.mjs"; } >"$app/node/server.mjs.new"
+  mv "$app/node/server.mjs.new" "$app/node/server.mjs"
+}
+variant broken not_json
+variant refuses refuse_migrate
 
 printf 'V1=%s\nV2=%s\n' "$v1" "$v2" >"$out/versions.env"
-echo "[packages] done: $out (v1 $v1, v2 $v2, broken $v2; test key test-ctest)" >&2
+echo "[packages] done: $out (v1 $v1, v2 $v2, broken and refuses $v2; test key test-ctest)" >&2

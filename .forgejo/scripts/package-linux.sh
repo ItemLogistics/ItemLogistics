@@ -14,13 +14,13 @@
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
 # Before packing, the app is started once against an empty data folder, with the Node server beside it, which it always
-# runs (#65 step 3g); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT and the
-# next one). Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
-# server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
-# with its cache and SHA256 check), its LICENSE, the server bundle and the updater (update.mjs) built with that same
-# Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this; that Node also writes
-# the manifest. TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a
-# release.
+# runs (#65 step 3g), and once against the oldest tables (Node's migrate brings them up to date, #65 step 4); then
+# https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT, the next one and the one after).
+# Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
+# of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
+# check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
+# nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
+# TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a release.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
 # node/server.mjs.
 set -eu
@@ -69,14 +69,23 @@ others=$(find "$rel" ! -type f ! -type d -print)
 # App Info shows the version stamped into the program; it must be the one of app/VERSION.
 grep -qaF "$version" "$rel/InventoryStore.App" || fail "InventoryStore.App does not carry the version $version"
 
-# Starts the packed app on a new data folder and port $1. The Node settings of the environment are left out, so the
-# packed appsettings.json is what finds node/.
+# Starts the packed app on port $1 with the data folder $2 (default: a new $tmp/data). The Node settings of the
+# environment are left out, so the packed appsettings.json is what finds node/.
 start() {
-  mkdir "$tmp/data"
+  data=${2:-$tmp/data}
+  mkdir -p "$data"
   (cd "$rel" && exec env -u ITEMLOGISTICS_NODE_MODE -u ITEMLOGISTICS_NODE_EXE -u ITEMLOGISTICS_NODE_SERVER \
-    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$1" ./InventoryStore.App) \
+    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$data" INVENTORYSTORE_PROXY_PORT="$1" ./InventoryStore.App) \
     >"$tmp/out.log" 2>&1 &
   pid=$!
+}
+# Exit code of the packed Node's migrate --check on the database $1: 0 when it is up to date (#65 step 4)
+check_db() {
+  set +e
+  "$rel/node/node" --disable-sigusr1 "$rel/node/server.mjs" migrate --check --db "$1" >"$tmp/check.log" 2>&1
+  code=$?
+  set -e
+  return $code
 }
 # Waits until $1 answers Healthy; $2 is the log to show if it never does.
 wait_healthy() {
@@ -103,7 +112,7 @@ node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 # /health?node=1 is only Healthy once Node answers too. The pages link
 # /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
 # the same version, or Node would serve stale texts under that address.
-# SMOKE_PORT picks the first of the two ports by hand, e.g. beside other test servers on the same machine.
+# SMOKE_PORT picks the first of the three ports by hand, e.g. beside other test servers on the same machine.
 port=${SMOKE_PORT:-$((20000 + $$ % 20000))}
 start "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out.log"
@@ -126,6 +135,20 @@ while node_runs; do
   sleep 1
 done
 echo "[package] smoke start: /health?node=1 is Healthy, Node's German texts are $app_version" >&2
+check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
+
+# Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)
+mkdir "$tmp/old"
+"$rel/node/node" --input-type=module -e "import { openDb, runScript } from './server/src/db/sqlite.ts';
+  import { readFileSync } from 'node:fs'; const db = openDb(process.argv[1]);
+  runScript(db, readFileSync('server/test/fixtures/db/history/9150861.sql', 'utf8')); db.close();" "$tmp/old/inventory.db"
+check_db "$tmp/old/inventory.db" && fail "migrate --check finds nothing to do on the old database"
+start $((port + 2)) "$tmp/old"
+wait_healthy "http://127.0.0.1:$((port + 2))/health?node=1" "$tmp/out.log"
+stop
+check_db "$tmp/old/inventory.db" || { cat "$tmp/check.log" "$tmp/out.log" >&2; fail "the old database is not up to date after the start"; }
+ls "$tmp/old/backups/"*-migrate-to-*.db >/dev/null || fail "no backup of the old database before migrate"
+echo "[package] smoke start on the oldest tables: migrated, backup made, Healthy" >&2
 
 # Manual HTTPS with a .pfx of the local CA's code (server/src/tls): Kestrel must load it without a password and serve it
 # (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.

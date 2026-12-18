@@ -24,6 +24,8 @@ public class LocationTests : IAsyncLifetime
     private Task Create(string name) => Change((ILocationService l) => l.CreateAsync(name, 1, "alex"));
     private Task Rename(int id, string name, int? mergeInto = null) => Change((ILocationService l) => l.RenameAsync(id, name, mergeInto, 1, "alex"));
 
+    // Items added straight to the table have no location row; the setup of an older database adds them (m0001)
+    private Task AddLocationsInUse() => new FakeDatabaseSetup().SetUpAsync(_db.File, forRestore: false);
     private Task<int> Id(string name) => _db.Read(db => db.Locations.Where(l => l.Name == name).Select(l => l.Id).SingleAsync());
     private async Task<string?> PlaceOf(int item) => (await _db.ItemAsync<InventoryItem>(item)).Location;
     private Task<ScanResultDto> Scan(string code) => _db.Use<IScanService, ScanResultDto>(s => s.FindAsync(code));
@@ -33,25 +35,6 @@ public class LocationTests : IAsyncLifetime
 
     private static async Task AssertRefused<T>(string message, Func<Task> action) where T : Exception =>
         Assert.Equal(message, (await Assert.ThrowsAsync<T>(action)).Message);
-
-    [Fact]
-    public async Task AnOlderDatabase_GetsEveryLocationInUse_AndASecondStartAddsNothing()
-    {
-        await _db.Read(db => db.Database.ExecuteSqlRawAsync("DROP TABLE Locations"));
-        await Item("Drill", "Shelf B");
-        await Item("Saw", "Shelf A");
-        await Item("Tape", "Shelf A");
-        await Item("Glue", "shelf a");
-        await Item("Hammer", null);
-        await Item("Nails", "");
-
-        await _db.InitializeAsync();
-        var first = await _db.Read(db => db.Locations.OrderBy(l => l.Id).Select(l => $"{l.Id} {l.Name}").ToListAsync());
-        await _db.InitializeAsync();
-
-        Assert.Equal(["1 Shelf A", "2 Shelf B", "3 shelf a"], first);
-        Assert.Equal(first, await _db.Read(db => db.Locations.OrderBy(l => l.Id).Select(l => $"{l.Id} {l.Name}").ToListAsync()));
-    }
 
     [Fact]
     public async Task AnEmptyLocation_CanBeCreatedRenamedAndDeleted()
@@ -98,7 +81,7 @@ public class LocationTests : IAsyncLifetime
     {
         var upper = await Item("Drill", "Shelf A");
         var lower = await Item("Saw", "shelf a");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
 
         foreach (var (id, location) in new[] { (upper, "Shelf A"), (lower, "shelf a") })
             await Change((IInventoryService s) => s.UpdateItemAsync(id,
@@ -112,7 +95,7 @@ public class LocationTests : IAsyncLifetime
     public async Task AfterARename_TheItemsFollowAndTheOldLabelStillWorks()
     {
         var item = await Item("Drill", "Shelf A");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
         var label = LocationLabel.Of(await Id("Shelf A"));
 
         await Rename(await Id("Shelf A"), "SHELF A");
@@ -128,7 +111,7 @@ public class LocationTests : IAsyncLifetime
     {
         var a = await Item("Drill", "Shelf A");
         var b = await Item("Saw", "Shelf B");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
         var (target, gone) = (await Id("Shelf A"), await Id("Shelf B"));
 
         await AssertRefused<InvalidOperationException>("Location 'Shelf A' already exists.", () => Rename(gone, "shelf a"));
@@ -161,7 +144,7 @@ public class LocationTests : IAsyncLifetime
     public async Task Deleting_IsRefusedIfTheNumberOfItemsIsNotTheOneShown()
     {
         var item = await Item("Drill", "Shelf A");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
         var id = await Id("Shelf A");
 
         await AssertRefused<InvalidOperationException>("Location 'Shelf A' was not removed. The number of its items has changed in the meantime.",
@@ -180,7 +163,7 @@ public class LocationTests : IAsyncLifetime
     public async Task AnEditFormOpenDuringARename_KeepsTheNewNameUnlessTheLocationWasChanged(string? opening, string? entered, string? expected)
     {
         var item = await Item("Drill", "Shelf A");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
         await Rename(await Id("Shelf A"), "Rack 1");
 
         await Change((IInventoryService s) => s.UpdateItemAsync(item,
@@ -190,22 +173,10 @@ public class LocationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SpacesAroundALocation_AreRemovedAtTheStart()
-    {
-        var item = await Item("Drill", "Kiste 9 ");
-        await Item("Saw", "Kiste 9");
-
-        await _db.InitializeAsync();
-
-        Assert.Equal("Kiste 9", await PlaceOf(item));
-        Assert.Equal("Kiste 9 2", await List());
-    }
-
-    [Fact]
     public async Task AFailure_ChangesNeitherTheLocationNorTheItems()
     {
         var item = await Item("Drill", "Shelf A");
-        await _db.InitializeAsync();
+        await AddLocationsInUse();
         var id = await Id("Shelf A");
         _db.Failure.On = true;
 

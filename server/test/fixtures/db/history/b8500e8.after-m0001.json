@@ -1,0 +1,129 @@
+{
+ "schema": "6d37688bccff910042a8dfc3f167737dd0c47e988c4b54968941200fa9f42308",
+ "tables": {
+  "ActivityLogs": {
+   "rows": 3,
+   "sha256": "5016a5c208dd2e7e18e9f2e4acfd491ea1c0c39619e0cb2e28a892d1d65e287c"
+  },
+  "ApiKeys": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "AppSettings": {
+   "rows": 3,
+   "sha256": "65abcdecb49ca41781dcf8e58e7e9372b18716e8b19e4dd39e8fb1498583178f"
+  },
+  "Categories": {
+   "rows": 1,
+   "sha256": "7f1b2ebf08fda7fc35a49daa1c7c284830dcd3f3e18f4cf95cd589ff8a92aeb4"
+  },
+  "ChatConversations": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "ChatMessages": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "CheckoutRecords": {
+   "rows": 2,
+   "sha256": "92276e6152ad7ca9c16d1533a680d86688c9d7e8519f5cd0d03ca82638c853c7"
+  },
+  "Clients": {
+   "rows": 1,
+   "sha256": "6297b67c34feb7463428ecf82e43ae7044733ef6575da9f3d5a5cbdcfbf1bf39"
+  },
+  "InventoryItemTags": {
+   "rows": 2,
+   "sha256": "3d9eabe1d632eb5366b32175b87fdee53f18cc1dc7508d5ed4a6e680d543e180"
+  },
+  "InventoryItems": {
+   "rows": 5,
+   "sha256": "f9a1237369d376042faa09da2a1d3cd007d8d540588feedb4ce22e1db87b0e7d"
+  },
+  "ItemCosts": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "KitCheckouts": {
+   "rows": 1,
+   "sha256": "0596f87c851b72137659b74a14a3b4a9541a16a49ec8a033c21aca3a02757895"
+  },
+  "KitComponents": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "KitConsumableAllocations": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "Locations": {
+   "rows": 3,
+   "sha256": "4b8b6615bb9f0bacb5743bf86e071e419e9ce05cbfa6650d83606b2cea108f8c"
+  },
+  "MaintenanceSchedules": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "MaintenanceVisits": {
+   "rows": 1,
+   "sha256": "07f17cbc44f1e87f23ad7621d93cabc83c38478c545f9f7613d25bfb43c957f2"
+  },
+  "NumberTemplates": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "PasswordResetTokens": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "ProductMetadata": {
+   "rows": 1,
+   "sha256": "8a57657b7d2ee9b220c3f09eeaeb369294516930dd61540db1e97dfbf5abc950"
+  },
+  "SafetyDataSheets": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "ScanRequests": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "StockMovements": {
+   "rows": 1,
+   "sha256": "9c5f6f1dfcff68e5ca934dd35f702a6e2f33f4897cb830ade98621ff210a69ff"
+  },
+  "Tags": {
+   "rows": 2,
+   "sha256": "c14be020320cd89c7efabec14d88f26f0727ef61381b5a9e7c460bda5bc83f4e"
+  },
+  "Users": {
+   "rows": 2,
+   "sha256": "29c9d7ff68eef09f7c9610cb14f6efeca9da2b6c4b5c887803e4b954e58ddb69"
+  },
+  "Vendors": {
+   "rows": 1,
+   "sha256": "c9be75a141fd99424116f03951d43b4a987947d4d5f45cadcc89d5307bd9f909"
+  },
+  "WebhookEndpoints": {
+   "rows": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+ },
+ "sequences": {
+  "ActivityLogs": "3",
+  "AppSettings": "3",
+  "Categories": "1",
+  "CheckoutRecords": "3",
+  "Clients": "1",
+  "InventoryItems": "9",
+  "KitCheckouts": "1",
+  "Locations": "3",
+  "MaintenanceVisits": "1",
+  "ProductMetadata": "1",
+  "StockMovements": "1",
+  "Tags": "2",
+  "Users": "2",
+  "Vendors": "1"
+ }
+}

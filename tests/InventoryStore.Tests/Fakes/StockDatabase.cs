@@ -35,10 +35,19 @@ public sealed class StockDatabase : IAsyncLifetime
         services.AddSingleton(Failure);
         services.AddScoped<IActivityLogRepository, BreakableActivityLog>();
         services.AddSingleton<TimeProvider>(Clock);
+        services.AddSingleton<IDatabaseSetup, FakeDatabaseSetup>();
         _services = services.BuildServiceProvider();
     }
 
-    public async ValueTask InitializeAsync() => await Use<DatabaseInitializer>(i => i.InitializeAsync());
+    // As the app's start leaves it (Node's migrate): WAL and the tables of schema/sqlite/current.sql, unless the file has
+    // tables already (a restart of the app).
+    public async ValueTask InitializeAsync()
+    {
+        await using var connection = new SqliteConnection($"Data Source={File};Pooling=False");
+        await connection.OpenAsync();
+        FakeDatabaseSetup.Run(connection, "PRAGMA journal_mode = WAL");
+        if ((long)FakeDatabaseSetup.Run(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table'")! == 0) FakeDatabaseSetup.Apply(connection, onlyMissing: false);
+    }
 
     public async ValueTask DisposeAsync()
     {

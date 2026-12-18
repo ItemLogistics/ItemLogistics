@@ -37,7 +37,8 @@ only a new or empty folder or one it made before (with `versions.env`).
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
   version: v2 is `HEAD`, v1 the newest earlier commit with another version (or `V1_COMMIT`, `V2_COMMIT`). So v1 is
   older by the release-version rule and the two differ only in `VERSION`, `COMMIT` and the version stamped into the
-  app. A third package, `broken/`, is v2 with an `appsettings.json` that does not parse: the app ends at once. Each is
+  app. A third package, `broken/`, is v2 with an `appsettings.json` that does not parse: the app ends at once; a fourth,
+  `refuses/`, is v2 whose `server.mjs migrate` refuses every database, so the app does not start. Each is
   signed by `sign.mjs sign` with the same `manifestText` as the release tools. Without `PKGS`, `run.sh` builds them in
   a temporary folder and deletes it, key included, at the end. Test builds only: `release.yml` refuses them.
 - **Containers** `il-ctest-<distro>-<scenario>`, always fresh, with `--network none`; the packages are mounted
@@ -57,6 +58,7 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `reinstall` | `install.sh` again, also from the installed release without `--lan`: no file changed, same main process |
 | `apply` | `itemlogistics-update apply` of v2: healthy on v2, `updater` moved, a row written before is kept, `status`, the resume unit ran again after v1's start and ended before v2's process started, the same package again refused |
 | `broken` | the broken package: the crash is found, v1 runs again; the database is the backup set's (the same `.dump`, and byte for byte right after the files are back, paused there with `IL_TEST_PAUSE_AT=back-done`, then killed and finished by `systemctl start`); a failure injected after v2 ran healthy (`IL_TEST_FAIL_AFTER=healthy`) goes back the same way |
+| `migrate-refuses` | the package whose migrate refuses: the app does not start, v1 runs again on the set's data (the same `.dump`), the journal names the reason |
 | `rollback` | `rollback` without `--yes` changes nothing; `rollback --yes` goes back to v1 and its data, a fresh set first |
 | `kill` | the updater killed (`SIGKILL`) after `unpack`, `stop`, `backup`, `switch`, `start`, while v2 starts (the health wait: `status` warns, v2 runs on) and after `healthy`; then `systemctl start itemlogistics` (`restart` where the app still ran) runs the resume unit first: v1 up to the health wait (v2 then counts as failed), v2 after `healthy`; the data kept every time, and a row written after the kill at `start` or while v2 ran in the health wait is gone again (the set's data is back). A `rollback --yes` killed after `restore` ends on v2 with its data |
 | `power-cut` | the updater killed after `backup`, `start` or `healthy`, then the container's PID 1 killed and the container started again, or after `switch` an orderly `docker restart`: at boot the resume unit runs before the app and ends on v1, v1, v2, v1 |

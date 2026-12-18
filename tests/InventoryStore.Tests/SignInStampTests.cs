@@ -189,20 +189,6 @@ public class SignInStampTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnOlderDatabase_GetsTheColumn_AndItsSignInsStay()
-    {
-        await _db.Use<AppDbContext>(db => db.Database.ExecuteSqlRawAsync("ALTER TABLE Users DROP COLUMN SecurityStamp"));
-        SqliteConnection.ClearAllPools();
-
-        await _db.Use<DatabaseInitializer>(i => i.InitializeAsync());
-
-        var staff = await Account(_staff);
-        Assert.Null(staff!.SecurityStamp);
-        Assert.True(SignInRules.Allows(staff, null));
-        await AssertEndsSignIns(_staff, a => a.ResetUserPasswordAsync(_staff, "new password"));
-    }
-
-    [Fact]
     public async Task NewAccounts_GetTheirOwnStamp()
     {
         var admin = (await Stamp(_admin))!;

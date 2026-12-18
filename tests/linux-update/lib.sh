@@ -1,5 +1,6 @@
 # Helpers for the scenarios, sourced inside the test container (docs/linux-tests.md). run.sh mounts the packages
-# read-only at /root/pkgs (v1/, v2/, broken/, versions.env; never the key) and copies this folder to /root/ctest.
+# read-only at /root/pkgs (v1/, v2/, broken/, refuses/, versions.env; never the key) and copies this folder to
+# /root/ctest.
 # Every check prints one line, "  ok   <what>" or "  FAIL <what>: <evidence>"; a scenario fails when one check did.
 # shellcheck shell=sh
 
@@ -43,6 +44,7 @@ pkg() { echo "$PK/$1/itemlogistics-$2-linux-x64.tar.gz"; }
 V1_PKG=$(pkg v1 "$V1")
 V2_PKG=$(pkg v2 "$V2")
 BROKEN_PKG=$(pkg broken "$V2")
+REFUSES_PKG=$(pkg refuses "$V2")
 # The unpacked package of v1 in /root/v1/app, as the admin unpacks it before install.sh.
 unpack_v1() {
   [ -d /root/v1/app ] && return 0

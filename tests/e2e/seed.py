@@ -187,6 +187,9 @@ for v in item.values():
 for _, entry in sorted(logs, key=lambda x: x[0]): add("ActivityLogs", **entry)
 for key, value in {"module.cost.currency": "€", **{f"module.{m}.enabled": "true" for m in ("cost", "forecast", "kits", "jobs", "maintenance")}}.items():
     if not db.execute("SELECT 1 FROM AppSettings WHERE Key=?", (key,)).fetchone(): add("AppSettings", Key=key, Value=value, UpdatedAt=ts(now))
+# A location row for every location in use, as the app makes one when an item is saved (the ids by name, as before)
+db.execute("INSERT INTO Locations (Name) SELECT DISTINCT Location FROM InventoryItems WHERE TRIM(Location) <> '' "
+           "AND Location NOT IN (SELECT Name FROM Locations) ORDER BY Location")
 assert not db.execute("PRAGMA foreign_key_check").fetchall()
 db.commit()
 for t in ("InventoryItems", "CheckoutRecords", "StockMovements", "ActivityLogs", "Clients"): print(t, db.execute(f"SELECT count(*) FROM {t}").fetchone()[0])

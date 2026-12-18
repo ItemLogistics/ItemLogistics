@@ -185,12 +185,14 @@ public class DatabaseBackupTests : IAsyncLifetime
     [InlineData("damaged")]
     [InlineData("other app")]
     [InlineData("no user")]
+    [InlineData("refused by migrate")]
     public async Task AFileThatIsNoIntactBackup_IsRefused(string kind)
     {
         var file = await BackupAsync(kind switch
         {
             "other app" => "DROP TABLE InventoryItems",
             "no user"   => "DELETE FROM Users",
+            "refused by migrate" => "CREATE TABLE RefusedByMigrate (x)",
             _           => null
         });
         if (kind == "text") await File.WriteAllTextAsync(file, "Name;Quantity", TestContext.Current.CancellationToken);
@@ -203,22 +205,11 @@ public class DatabaseBackupTests : IAsyncLifetime
         }
         await Consume();
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => RestoreAsync(file));
+        var refusedBy = kind == "refused by migrate" ? typeof(DatabaseSetupException) : typeof(InvalidDataException);
+        Assert.IsType(refusedBy, await Record.ExceptionAsync(() => RestoreAsync(file)));
 
         Assert.Equal(Plenty - 1, await Stock());
         Assert.False(File.Exists(_db.File + ".bak"));
-    }
-
-    [Fact]
-    public async Task ABackupFromAnOlderVersion_WorksWithoutARestart()
-    {
-        var backup = await BackupAsync("ALTER TABLE StockMovements DROP COLUMN JobNumber; DROP TABLE MaintenanceVisits; DROP TABLE PasswordResetTokens");
-
-        await RestoreAsync(backup);
-        await Consume("J-7");
-
-        Assert.Equal("J-7", (await _db.Read(db => db.StockMovements.SingleAsync())).JobNumber);
-        Assert.Equal(0, await _db.Read(db => db.MaintenanceVisits.CountAsync()));
     }
 
     [Fact]

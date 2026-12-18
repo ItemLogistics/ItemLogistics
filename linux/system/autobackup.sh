@@ -22,7 +22,8 @@ SNAPSHOT_SERVICE=itemlogistics
 # while the app runs and holds what is in the -wal file, and the copy must pass PRAGMA integrity_check. Its live -wal,
 # -shm and -journal files stay out; an empty -wal goes in instead, so that unpacking the archive over a data folder
 # replaces a -wal file of the database before, which SQLite would otherwise play into the restored one. To restore:
-# stop the service, unpack the archive where it was taken from, start the service.
+# stop the service, unpack the archive where it was taken from, start the service. The data folder's backups/ (the
+# copies the app makes before it changes its tables, server/README.md) stays out, as in the updater's backup sets.
 
 # Copies the SQLite database $1 into the new file $2. Returns 2 when neither tool is installed.
 sqlite_snapshot() {
@@ -50,13 +51,14 @@ PY
 archive_data() {
   local archive=$1 base=$2 stage db status=0 was_active=false
   shift 2
-  local dbs=() args=() snapshots=()
-  mapfile -t dbs < <(cd "$base" && find "$@" -type f -name '*.db' | sort)
+  local dbs=() args=() snapshots=() skip
+  skip="$(basename "$DATA_DIR")/backups"
+  mapfile -t dbs < <(cd "$base" && find "$@" -path "$skip" -prune -o -type f -name '*.db' -print | sort)
   if [[ ${#dbs[@]} -gt 0 ]] && ! { command -v sqlite3 || { command -v python3 && python3 -c 'import sqlite3'; }; } >/dev/null 2>&1; then
     echo "Neither python3 with sqlite3 nor the sqlite3 command is installed: $SNAPSHOT_SERVICE is stopped for the copy." >&2
     systemctl is-active --quiet "$SNAPSHOT_SERVICE" && was_active=true
     if [[ $was_active == true ]]; then systemctl stop "$SNAPSHOT_SERVICE" || return 1; fi
-    (umask 077 && tar czf "$archive" -C "$base" "$@") || status=1
+    (umask 077 && tar czf "$archive" --anchored --no-wildcards --exclude="$skip" -C "$base" "$@") || status=1
     if [[ $was_active == true ]] && ! systemctl start "$SNAPSHOT_SERVICE"; then
       echo "$SNAPSHOT_SERVICE did not start again after the copy." >&2
       status=1
@@ -64,7 +66,7 @@ archive_data() {
     return $status
   fi
   stage="$(mktemp -d "$(dirname "$archive")/.snapshot.XXXXXX")" || return 1
-  args=(--anchored --no-wildcards)
+  args=(--anchored --no-wildcards --exclude="$skip")
   for db in "${dbs[@]}"; do
     mkdir -p "$stage/.sqlite-snapshot/$(dirname "$db")"
     if ! sqlite_snapshot "$base/$db" "$stage/.sqlite-snapshot/$db"; then

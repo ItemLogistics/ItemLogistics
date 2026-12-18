@@ -238,13 +238,29 @@ test('a hung Node: a forwarded GET gets the 503 after 15 s, not 100 s', async ()
     app('stop');
 });
 
-test('a missing Node: the moved routes answer 503, the rest of the app answers, the deep check and the log say why', async () => {
-    app('start', { ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' });
+// Node sets up the database before the start (#65 step 4): without it the app cannot know its tables are right.
+test('a missing Node: the app does not start, and the log says why', () => {
+    const run = spawnSync(appSh, ['start', root, port], {
+        env: { ...process.env, COZART_LOG_DIR: logs, ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' },
+        encoding: 'utf8',
+    });
+    assert.notEqual(run.status, 0, run.stdout);
+    assert.match(run.stderr, /app\.sh: the app ended/);
+    assert.match(appLog(), /The database could not be set up, so the app does not start: \/nonexistent\/node could not be started/);
+    assert.ok(!existsSync(join(data, `pid-${port}`)));
+});
+
+// A Node that dies while the app runs: see 'Node killed' above. One that is there at the start and gone later (removed
+// by an update, say) gives what a missing Node gave before #65 step 4: the moved routes answer 503, the rest answers.
+test('Node gone after the start: the moved routes answer 503, the rest of the app answers, the deep check and the log say why', async () => {
+    const gone = join(spyDir, 'gone-node.sh');
+    writeFileSync(gone, `#!/bin/sh\n[ "$3" = migrate ] && exec "${nodeExe}" "$@"\necho 'node-host: gone' >&2\nexit 127\n`, { mode: 0o755 });
+    app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
     assert.deepEqual(await unavailable(), DOWN);
     assert.equal((await get('/Auth/Login')).status, 200);
-    await waitFor('the reason in the log', () => /could not be started .*\/nonexistent\/node does not exist/.test(appLog()));
+    await waitFor('the reason in the log', () => /node-host: gone/.test(appLog()));
     assert.deepEqual(nodeChildren(appPid()), []);
     app('stop');
 });

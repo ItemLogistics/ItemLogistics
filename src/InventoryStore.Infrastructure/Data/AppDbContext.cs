@@ -329,7 +329,7 @@ public class AppDbContext : DbContext
              .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // The same names as in DatabaseInitializer, which adds the table to older databases
+        // The same names as the C# set-up of older releases gave them (server/src/db/migrations/m0001-tables.ts)
         modelBuilder.Entity<ScanRequest>(e =>
         {
             e.HasKey(r => r.Id);
