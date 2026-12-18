@@ -158,7 +158,7 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     // The key of the first tests is not trusted by this build.
     const foreign = runBundle(testBuild, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
     assert.equal(foreign.status, 1);
-    assert.match(foreign.stderr, /il-2027-1, which this updater does not trust \(it trusts test-p2\)/);
+    assert.match(foreign.stderr, /il-2027-1, which this updater does not trust \(it trusts (\S+, )*test-p2\)/);
     writeFileSync(path, 'test-signed packagE');
     const tampered = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
     assert.equal(tampered.status, 1);

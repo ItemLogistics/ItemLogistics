@@ -11,6 +11,6 @@ export const TRUSTED_KEYS: {
     readonly current: { readonly keyId: string; readonly publicKey: string } | null;
     readonly next: { readonly keyId: string; readonly publicKey: string } | null;
 } = {
-    current: null,
+    current: { keyId: 'il-2026-1', publicKey: 'Rk7nfnIdWXiIkpeOsSMnvwfKatGGpru015tV7TtV+as=' },
     next: null,
 };

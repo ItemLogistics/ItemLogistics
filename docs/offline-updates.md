@@ -399,13 +399,13 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
   `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
   name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`
-  (slots `current`/`next`, empty until the owner makes the key), `cli.ts`/`main.ts` -> `node/update.mjs`
+  (slots `current`/`next`; `current` = `il-2026-1` since 2026-12-18), `cli.ts`/`main.ts` -> `node/update.mjs`
   (`verify <tar.gz> [<sig.json>]`, `keys`; the rest says it comes with P3/PH1). `tools/sign-update.mjs`
   (`keygen`, `pubkey`, `sign`), the key guide `docs/update-signing.md`, the release check of the keys. `install.sh`
   requires `node/update.mjs`. Tests: `server/test/update.test.ts`, `update-cli.test.ts` (the bundle under `env -i`,
   normal and test build), `tests/scripts/sign-update.test.mjs` (throwaway keys, SSH-signed tags),
-  `check-trusted-keys.test.mjs`. Still open: the owner creates the real key (guide, section 2); until then
-  `release.yml` refuses to build a release.
+  `check-trusted-keys.test.mjs`. The owner made the real key `il-2026-1` (fingerprint
+  `71856bac8bfef38df8710e495b32da7e`, guide section 2); `next` is still empty.
 - **P3 (L, two PRs) Updater via CLI.** 3a: staging, tar reader, backup, switch, health, rollback, status, prune. 3b:
   `state.json`, resume unit, unit refresh, failed-version memory. Tests (container): good update keeps data and
   sign-ins; `..`, absolute path, link, device or oversize refused before anything stops; failing `/health` rolls back
