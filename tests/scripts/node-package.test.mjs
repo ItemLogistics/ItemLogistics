@@ -69,7 +69,7 @@ test('the package layout is the one the deployers check', () => {
     assert.match(readFileSync(repo('deploy/app.conf'), 'utf8'), /^HEALTH_PATH="\/health\?node=1"$/m);
 });
 
-test('node-folder.sh refuses an unknown target and an existing folder before it downloads anything', () => {
+test('node-folder.sh refuses an unknown target, an existing folder and bad test keys before it downloads anything', () => {
     const work = mkdtempSync(join(tmpdir(), 'node-folder-'));
     try {
         const folder = (...args) => spawnSync('sh', ['.forgejo/scripts/node-folder.sh', ...args], { cwd: root, encoding: 'utf8' });
@@ -80,6 +80,14 @@ test('node-folder.sh refuses an unknown target and an existing folder before it 
         assert.notEqual(existing.status, 0);
         assert.match(existing.stderr, /already exists/);
         assert.doesNotMatch(existing.stderr + unknown.stderr, /downloading/);
+        // Only test keys, in their exact form: a real key id or anything with quotes never reaches the build.
+        for (const keys of [`il-2027-1:${'A'.repeat(43)}=`, `test-a:${'A'.repeat(42)}"=`, 'test-a']) {
+            const bad = spawnSync('sh', ['.forgejo/scripts/node-folder.sh', join(work, 'new'), 'linux-x64'],
+                { cwd: root, encoding: 'utf8', env: { ...process.env, TEST_UPDATE_KEYS: keys } });
+            assert.notEqual(bad.status, 0, keys);
+            assert.match(bad.stderr, /TEST_UPDATE_KEYS holds .*, not test-<name>:<base64/);
+            assert.doesNotMatch(bad.stderr, /downloading/);
+        }
     } finally {
         rmSync(work, { recursive: true, force: true });
     }
@@ -89,7 +97,12 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     const folderScript = readFileSync(repo('.forgejo/scripts/node-folder.sh'), 'utf8');
     assert.match(folderScript, /^ {2}linux-x64\) program=node ;;$/m);
     assert.match(folderScript, /fetch-node\.sh linux-x64\.tar\.gz\)/, 'the bundle is built with the pinned Linux Node');
-    assert.match(folderScript, /cp "\$node_dir\/LICENSE" "\$tmp\/server\/dist\/server\.mjs" "\$dir\/"/);
+    assert.match(folderScript, /cp "\$node_dir\/LICENSE" "\$tmp\/server\/dist\/server\.mjs" "\$tmp\/server\/dist\/update\.mjs" "\$dir\/"/);
+    // The root updater (docs/offline-updates.md, 8.1): no third-party code, runs with an empty environment, and test
+    // keys only from TEST_UPDATE_KEYS, checked against the test key pattern before they reach the build.
+    assert.match(folderScript, /grep -q 'node_modules' "\$dir\/update\.mjs" && fail/);
+    assert.match(folderScript, /env -i "\$dir\/\$program" "\$dir\/update\.mjs" keys/);
+    assert.match(folderScript, /grep -Eqx 'test-\[a-z0-9-\]\{1,24\}:\[A-Za-z0-9\+\/\]\{43\}='/);
     assert.match(folderScript, /cp src\/InventoryStore\.Application\/Localization\/\*\.json "\$dir\/texts\/"/);
     assert.match(folderScript, /cmp -s "\$dir\/\$program" "\$source"/, 'the shipped program is checked against the pin');
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');

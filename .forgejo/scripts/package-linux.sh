@@ -16,8 +16,10 @@
 # Before packing, the app is started twice against an empty data folder: once as it runs by default, with the Node
 # mode on, and once with it off. Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
 # server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
-# with its cache and SHA256 check), its LICENSE, the server bundle built with that same Node, and texts/*.json, so
-# nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
+# with its cache and SHA256 check), its LICENSE, the server bundle and the updater (update.mjs) built with that same
+# Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this; that Node also writes
+# the manifest. TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a
+# release.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
 # node/server.mjs; the Node mode is on by default (#65 step 3f), ITEMLOGISTICS_NODE_MODE=off turns it off.
 set -eu

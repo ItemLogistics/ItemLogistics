@@ -134,7 +134,7 @@ starts the app and waits until `/health?node=1` answers `Healthy`:
 | `/var/lib/itemlogistics/` | the [data](#data-backup-and-restore), owned by `itemlogistics` and closed to other accounts |
 | `/var/lib/itemlogistics-update/` | root's folders for the offline updates (empty for now) |
 | `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/` |
-| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for offline updates and certificates; they do nothing yet |
+| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for offline updates and certificates; so far `itemlogistics-update verify <file>` only checks a signed update |
 
 The unit runs `/opt/itemlogistics/current/InventoryStore.App` as `itemlogistics`, restarts it when it stops, and lets
 it bind ports 80 and 443 for HTTPS.
@@ -381,7 +381,9 @@ Old versions stay in `/opt/itemlogistics/releases/`, about 250 MB each. Delete t
 
 The app does not check for updates by itself; the package turns that off. Signed updates from a USB stick for servers
 without internet (`itemlogistics-update`), and HTTPS with a local certificate authority (`itemlogistics-cert`), are
-planned in [docs/offline-updates.md](docs/offline-updates.md).
+planned in [docs/offline-updates.md](docs/offline-updates.md). The signature is built: `sudo itemlogistics-update
+verify <package.tar.gz>` checks a package and its `.sig.json` without changing anything; installing comes later. How
+releases are signed: [docs/update-signing.md](docs/update-signing.md).
 
 ## API
 

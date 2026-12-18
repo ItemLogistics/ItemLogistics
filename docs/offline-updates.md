@@ -1,9 +1,9 @@
 # Offline updates and local HTTPS for an air-gapped Linux server
 
 The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
-relative to the repository. Phases P0 (one version and a Linux release) and P1 (product layout and first install) are
-built (section 8.3); everything else is still a plan. Where this text names code, it names the file and the function
-or setting, not line numbers.
+relative to the repository. Phases P0 (one version and a Linux release), P1 (product layout and first install) and P2
+(the signature, `docs/update-signing.md`) are built (section 8.3); everything else is still a plan. Where this text
+names code, it names the file and the function or setting, not line numbers.
 
 ## 1. Scope and scenario
 
@@ -46,8 +46,8 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
 2. **The package:** copy `itemlogistics-<version>-linux-x64.tar.gz` + `.sig.json` (P1: `.sha256`), unpack,
    `sudo sh app/system/install.sh`. It creates the user `itemlogistics`, `/opt/itemlogistics/releases/<version>/`
    (root 0755), the symlinks `current` and `updater`, the app unit `itemlogistics.service` of 4.1 (P1 ships only
-   this one; the update, path and resume units come with P2/P3), the wrappers `itemlogistics-update` and
-   `itemlogistics-cert` in `/usr/local/sbin` (in P1 they only say that the release has no updater yet), data in
+   this one; the update, path and resume units come with P3), the wrappers `itemlogistics-update` and
+   `itemlogistics-cert` in `/usr/local/sbin` (from P2 `itemlogistics-update verify`; installing comes with P3), data in
    `/var/lib/itemlogistics` (`INVENTORYSTORE_DATA`, `src/InventoryStore.Application/Services/DataFolder.cs`), and
    asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
@@ -69,8 +69,9 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
   files belong to the test instance only (P0, below). Packed reproducibly: `--format=pax --sort=name
   --mtime=@<commit time>`, owner 0, pax header names without the process id, `gzip -n`.
 - `<same name>.manifest.json`: the unsigned manifest, as CI publishes it (P0). One line, no final newline.
-- `<same name>.sig.json` = `{ "manifest": "<exact manifest JSON as a string>", "keyId": "il-2026-1", "sig":
-  "<base64>" }`. The Ed25519 signature covers the UTF-8 bytes of `manifest` only. Under 4 KB (P2).
+- `<same name>.sig.json` = `{ "manifest": "<exact manifest JSON as a string>", "keyId": "il-2027-1", "sig":
+  "<base64>" }`. The Ed25519 signature covers the UTF-8 bytes of `manifest` only. Under 4 KB, exactly these fields;
+  key ids `il-<year>-<n>`, test keys `test-<name>` (P2, `docs/update-signing.md`).
 
 ```json
 { "format": 1, "product": "itemlogistics", "platform": "linux-x64",
@@ -100,7 +101,9 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   Info shows as `v<version>` and the service worker address carries), writes it to `app/VERSION` and names the
   product package after it. `tools/tag-release.sh` tags `v<version>`; `release.yml` fails if the tag differs. A
   build outside the package (`dotnet run`) shows `dev`. The suffix may change with the rename (D8); it is one
-  constant in that script and the tag pattern in `release.yml`, kept in step by `tests/scripts/release-version.test.mjs`.
+  constant in that script, `VERSION_PATTERN` in `server/src/update/rules.ts` (the one copy of the rules: the updater
+  bundles it, `release-manifest.mjs` and the signing tool import it) and the tag pattern in `release.yml`, kept in
+  step by `tests/scripts/release-version.test.mjs`.
 - Order: the fixed-width numeric part (string order works until 2099). Same version: refused, `apply --reinstall`
   repairs. Older: refused; a deliberate downgrade only at the CLI (`rollback` to a release on disk, or
   `apply --allow-downgrade`), never through the web. Two commits in the same minute share a version;
@@ -116,12 +119,16 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   runs the C# limit, `dotnet test`, the script tests, the server tests, `package-linux.sh` (with its smoke starts)
   and the route check, then attaches the tar.gz, `.sha256` and the **unsigned** manifest to a **draft** release
   (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
-- `tools/sign-update.mjs` (P2) on the maintainer's machine, key offline and passphrase-encrypted, with an offline
-  backup: `git verify-tag`; `manifest.commit` == tag commit; `version` per 3.3; downloads the asset and checks sha256
-  and size; a ledger refuses a version not newer than the last one signed; fills in the notes. Writes `.sig.json`,
-  which is attached to the draft before it is published.
-- Two trusted keys per build (current + next) for rotation. A test key for tests only; CI fails when a release
-  build contains any other key id than the real ones.
+- `tools/sign-update.mjs` (built in P2) on the maintainer's machine, key offline and passphrase-encrypted (scrypt,
+  AES-256-GCM), with an offline backup: `git verify-tag`; `manifest.commit` == tag commit; `version` per 3.3;
+  `minFromVersion` == the commit's file; takes the asset files the maintainer copied from the draft (no download) and
+  checks sha256 and size; a ledger refuses a version not newer than the last one signed; the tagged commit must
+  trust the key too (override `--release-drops-signing-key` for an emergency rotation), and so must the signed
+  releases from `minFromVersion` on; fills in the notes. Writes the ledger line (synced), then `.sig.json`, which is
+  attached to the draft before it is published. Commands, ledger and backup: `docs/update-signing.md`.
+- Two trusted key slots per build (`current` + `next`, `server/src/update/trusted-keys.ts`) for rotation. Test keys
+  only in test builds (`TEST_UPDATE_KEYS`); `release.yml` fails while no real key is committed and when the packed
+  `update.mjs` trusts any other key than the committed ones (`.forgejo/scripts/check-trusted-keys.mjs`).
 
 ## 4. Applying an update: two entry points, one root updater
 
@@ -161,8 +168,8 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   pass arguments to root: it can only offer a file or request, which root verifies itself.
 - Built in P1: the layout above (without `inbox/`), `itemlogistics.service` and the wrappers. The app unit has no
   `Requires=`/`After=` on the resume unit and no `ReadWritePaths=<inbox>` yet, and the update, path and resume units
-  are not shipped: their program `update.mjs` comes with P2/P3, the inbox with P5. Until then the wrappers say that
-  the installed release has no updater, and `install.sh` of a newer package is the way to update (it switches
+  are not shipped: their program `update.mjs` comes with P2 (`verify` and `keys` only) and P3, the inbox with P5.
+  Until P3, `apply` says it comes later, and `install.sh` of a newer package is the way to update (it switches
   `current`, restarts, checks `/health?node=1` and switches back on failure; no data rollback).
 
 ### 4.2 Entry (a): CLI at the server
@@ -237,7 +244,9 @@ resume fails, the app does not start (`Requires=`), so nobody writes into a half
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208-plus`, the
   first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with the P1
   layout count (an older install has no updater to take a bundle). The value must not be newer than the commit that
-  is packed (`release-manifest.mjs` refuses that).
+  is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but not
+  install it. **The first P3 release raises it again**, to the version of that release, so that only installs whose
+  updater has `apply` count; sites on P1 or P2 install that release by hand with its `app/system/install.sh`.
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N remove a bridge (#65 "one release later the C# code is deleted"; step 5's 30-day cookie bridge)? Then
@@ -348,8 +357,9 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 Ed25519 in `node:crypto` (sh would need OpenSSL 3 `pkeyutl -rawin`), JSON without `jq`, a tar reader that enforces
 its rules while extracting, `node:sqlite`, `node --test`; web handler and CLI share the verifier. Follows #65 (new
 server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: separate esbuild entry
-`server/src/update/main.ts` -> `node/update.mjs` with **no third-party code**; `env -i` (no `NODE_OPTIONS`); always
-run from the `updater` symlink. Only wrappers and units are sh/systemd.
+`server/src/update/main.ts` -> `node/update.mjs` with **no third-party code** (built in P2: `npm run build:update`,
+`node-folder.sh` refuses a bundle with `node_modules` code, `server/test/update-cli.test.ts` checks the imports);
+`env -i` (no `NODE_OPTIONS`); always run from the `updater` symlink. Only wrappers and units are sh/systemd.
 
 ### 8.2 Test environment
 - **Podman with systemd as PID 1** (Debian 13, 12, Ubuntu 24.04; `--systemd=always --network=none`), driven by
@@ -390,10 +400,16 @@ run from the `updater` symlink. Only wrappers and units are sh/systemd.
   `tests/scripts/lan-check.test.mjs`. Still open, needs a systemd container (owner approval for apt downloads):
   fresh install on the three OS without network; 443 bound as the service user with a test `.pfx`; the service user
   cannot write `/opt/itemlogistics`; the sandbox and the air-gap drop-in in a real systemd.
-- **P2 (M) Signature.** `server/src/update/` (validator, Ed25519, version order), `tools/sign-update.mjs`, key guide,
-  `itemlogistics-update verify`. Tests: genuine passes; a flipped byte in tar, manifest or signature fails; unknown
-  key; wrong product/platform; older/equal; below `minFromVersion`; unknown field; size lie; the signer refuses an
-  unsigned tag, a commit mismatch, a non-newer version; CI: no test key in release builds.
+- **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
+  `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
+  name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`
+  (slots `current`/`next`, empty until the owner makes the key), `cli.ts`/`main.ts` -> `node/update.mjs`
+  (`verify <tar.gz> [<sig.json>]`, `keys`; the rest says it comes with P3/PH1). `tools/sign-update.mjs`
+  (`keygen`, `pubkey`, `sign`), the key guide `docs/update-signing.md`, the release check of the keys. `install.sh`
+  requires `node/update.mjs`. Tests: `server/test/update.test.ts`, `update-cli.test.ts` (the bundle under `env -i`,
+  normal and test build), `tests/scripts/sign-update.test.mjs` (throwaway keys, SSH-signed tags),
+  `check-trusted-keys.test.mjs`. Still open: the owner creates the real key (guide, section 2); until then
+  `release.yml` refuses to build a release.
 - **P3 (L, two PRs) Updater via CLI.** 3a: staging, tar reader, backup, switch, health, rollback, status, prune. 3b:
   `state.json`, resume unit, unit refresh, failed-version memory. Tests (container): good update keeps data and
   sign-ins; `..`, absolute path, link, device or oversize refused before anything stops; failing `/health` rolls back
@@ -444,7 +460,9 @@ run from the `updater` symlink. Only wrappers and units are sh/systemd.
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
   data folder, not in it (7.2). Recommend accepting that.
 - **D7 Air-gap drop-in** default on, LAN ranges asked (yes). **D8 Version suffix** after the rename: `-plus` today,
-  `-il` possible; decide before P2 (one constant and the tag pattern, 3.3). **D9 OS:** Debian 13 first, Debian 12
+  `-il` possible; still open after P2, `-plus` kept (one constant, `VERSION_PATTERN` and the tag pattern, 3.3). Decide
+  before the first signed release: afterwards an installed updater refuses the other suffix, so a change would need
+  one release whose updater accepts both. **D9 OS:** Debian 13 first, Debian 12
   and Ubuntu 24.04 too; Ubuntu 26.04 when a site asks.
 - **D10 (decided, 2026-12-17):** a Forgejo issue with the phases as checkboxes: #103.
 - **D11 CA parameters:** CA 10 years, server certificate 397 days, renewal at 60 days, name constraints critical
