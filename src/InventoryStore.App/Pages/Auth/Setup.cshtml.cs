@@ -34,7 +34,7 @@ public class SetupModel : PageModel
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync([FromServices] InventoryStore.App.Node.NodeSessions sessions)
     {
         if (!await _authService.IsSetupRequiredAsync())
             return RedirectToPage("/Index");
@@ -60,7 +60,7 @@ public class SetupModel : PageModel
                 _appTimeZone.Set(tz);
             }
 
-            await InventoryStore.App.Infrastructure.SignInCookie.SignInAsync(HttpContext, user, stay: false);
+            await sessions.StartAsync(user.Id, user.Username, false, HttpContext); // should Node not do it, /Index sends to sign in
 
             return RedirectToPage("/Index");
         }

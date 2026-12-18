@@ -90,7 +90,7 @@
                     <li><a class="dropdown-item" href="/Settings?tab=account"><i class="bi bi-person me-2"></i>@T("My Account")</a></li>
                     <li id="install-app-entry" hidden><button type="button" class="dropdown-item" onclick="installApp()"><i class="bi bi-phone me-2"></i>@T("Install as app")</button></li>
                     <li><partial name="_LanguageLinks" model='"dropdown-item"' /></li>
-                    <li><form method="post" asp-page="/Auth/Logout" class="d-inline w-100">
+                    <li><form method="post" action="~/Auth/Logout" asp-antiforgery="true" class="d-inline w-100">
                         <button type="submit" class="dropdown-item w-100 text-start"><i class="bi bi-box-arrow-left me-2"></i>@T("Logout")</button>
                     </form></li>
                 </ul>

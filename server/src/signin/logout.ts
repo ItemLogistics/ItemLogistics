@@ -1,6 +1,5 @@
-// POST /Auth/Logout in Node (#65 step 5). The .NET app forwards it from step 5c on (NodeHostRules.Routes), after it
-// checked the request's CSRF token; Node does not check it again. Until then the Razor page
-// (Pages/Auth/Logout.cshtml.cs) answers, and this route is only reached by the tests.
+// POST /Auth/Logout in Node (#65 step 5). The .NET app forwards it since step 5c (NodeHostRules.Routes; the Razor page
+// that answered it before is gone), after it checked the request's CSRF token; Node does not check it again.
 //
 // It ends every sign-in the browser's cookies map to: inv_session, and the session derived from an old
 // .AspNetCore.Cookies sign-in (possibly in chunks), so a sign-out also ends a sign-in bridged in the same request. It

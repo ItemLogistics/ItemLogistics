@@ -39,7 +39,7 @@ public class LoginModel : PageModel
         return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync([FromServices] InventoryStore.App.Node.NodeSessions sessions)
     {
         var username = Request.Form["username"].ToString().Trim();
         var password = Request.Form["password"].ToString();
@@ -51,8 +51,9 @@ public class LoginModel : PageModel
         if (user is null)
             return BadRequest(T("Invalid username or password."));
 
-        // "Stay signed in on this device" is off unless ticked
-        await InventoryStore.App.Infrastructure.SignInCookie.SignInAsync(HttpContext, user, stay: Request.Form["stay"] == "true");
+        // "Stay signed in on this device" is off unless ticked. Node keeps the sign-in; while it cannot, nobody signs in.
+        if (await sessions.StartAsync(user.Id, user.Username, Request.Form["stay"] == "true", HttpContext) is var started && started != true)
+            return started is null ? new ObjectResult(T("Signing in is not possible just now. Try again in a minute.")) { StatusCode = 503 } : BadRequest(T("Invalid username or password."));
 
         _ = _ntfy.NotifyLoginAsync(user.DisplayName);
 

@@ -51,11 +51,11 @@ public static partial class NodeHostRules
     /// <summary>An internal header: never taken from a client, never passed on from Node's answers.</summary>
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c), and in Development the test route.
-    /// Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and forwards it; it answers 503
-    /// while Node cannot.</summary>
+    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5), and in
+    /// Development the test route. Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and
+    /// forwards it; it answers 503 while Node cannot.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
-        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>

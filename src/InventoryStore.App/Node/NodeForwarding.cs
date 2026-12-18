@@ -70,7 +70,7 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
                 + NodeHostRules.CanonicalPath(pattern, context.Request.RouteValues) + context.Request.QueryString);
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
-            if (context.User.Identity?.IsAuthenticated == true) // only the app reads the sign-in until #65 step 5; as IsInRole
+            if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole
                 request.Headers.TryAddWithoutValidation(NodeHostRules.RolesHeader,
                     string.Join(',', context.User.Identities.SelectMany(i => i.FindAll(i.RoleClaimType)).Select(c => c.Value)));
         }

@@ -37,6 +37,10 @@
     <ProjectReference Include="..\InventoryStore.Infrastructure\InventoryStore.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="InventoryStore.Tests" />
+  </ItemGroup>
+
   <!-- Ships the user guide inside the app itself (embedded, not fetched over the network) so
        the AI assistant's help lookup works offline and always matches the installed version. -->
   <ItemGroup>

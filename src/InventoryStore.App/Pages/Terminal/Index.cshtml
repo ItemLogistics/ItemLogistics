@@ -103,7 +103,7 @@
                         <i class="bi bi-house"></i>
                     </a>
                 }
-                <form method="post" asp-page="/Auth/Logout" class="m-0" data-forget="@Model.KeepKey">
+                <form method="post" action="~/Auth/Logout" asp-antiforgery="true" class="m-0" data-forget="@Model.KeepKey">
                     <input type="hidden" name="returnUrl" value="/Terminal" />
                     <button type="submit" class="btn btn-outline-danger term-btn px-3" title="@T("Log out")">
                         <i class="bi bi-box-arrow-left"></i>

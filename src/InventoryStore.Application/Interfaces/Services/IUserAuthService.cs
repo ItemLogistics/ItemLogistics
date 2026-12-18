@@ -11,12 +11,10 @@ public interface IUserAuthService
     Task<User?> ValidateCredentialsAsync(string username, string password);
     Task<string> ResetAdminPasswordAsync(string newPassword);
     Task<UserDto?> GetUserAsync(int id);
-    // The account as it is now, or null if it was deleted or is suspended. For the check of a sign-in (SignInRules).
-    Task<User?> GetActiveUserAsync(int id);
     Task<IEnumerable<UserDto>> GetAllUsersAsync();
     Task<UserDto> CreateUserAsync(CreateUserDto dto);
-    Task UpdateUserAsync(int id, UpdateUserDto dto);
-    Task ResetUserPasswordAsync(int id, string newPassword);
+    Task<string?> UpdateUserAsync(int id, UpdateUserDto dto); // the new stamp, null if it kept its stamp
+    Task<string> ResetUserPasswordAsync(int id, string newPassword); // the new stamp
     Task SetUserSuspendedAsync(int id, bool suspended);
     Task DeleteUserAsync(int id);
 

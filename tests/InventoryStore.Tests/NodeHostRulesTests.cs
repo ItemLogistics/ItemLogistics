@@ -47,9 +47,9 @@ public class NodeHostRulesTests
     }
 
     [Fact]
-    public void TheTranslationsTheLanguageSwitchAndTheManifestsAreForwarded()
+    public void TheTranslationsTheLanguageSwitchTheManifestsAndTheSignOutAreForwarded()
     {
-        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest"];
+        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest", "POST /Auth/Logout"];
         Assert.Equal(moved, NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern}"));
         Assert.Equal([.. moved, "GET " + NodeHostRules.TestPath], NodeHostRules.Routes(true).Select(r => $"{r.Method} {r.Pattern}"));
     }

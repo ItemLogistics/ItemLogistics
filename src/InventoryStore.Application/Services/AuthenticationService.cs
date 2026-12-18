@@ -142,9 +142,6 @@ public class AuthenticationService : IUserAuthService
         return user is null ? null : MapToDto(user, await GetLockedAdminIdAsync());
     }
 
-    public async Task<User?> GetActiveUserAsync(int id) =>
-        await _userRepository.GetByIdAsync(id) is { IsActive: true } user ? user : null;
-
     public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
     {
         var users = await _userRepository.GetAllAsync();
@@ -189,7 +186,7 @@ public class AuthenticationService : IUserAuthService
         return MapToDto(created);
     }
 
-    public async Task UpdateUserAsync(int id, UpdateUserDto dto)
+    public async Task<string?> UpdateUserAsync(int id, UpdateUserDto dto)
     {
         await GuardLockedAccountAsync(id, T("This is a protected system account and cannot be modified."));
         var user = await _userRepository.GetByIdAsync(id)
@@ -199,14 +196,15 @@ public class AuthenticationService : IUserAuthService
         user.LastName = dto.LastName?.Trim();
         user.Email = dto.Email?.Trim();
         // A new name only changes what is shown; a new role or suspension ends the sign-ins of the account
-        if (user.Role != dto.Role || user.IsActive != dto.IsActive)
-            user.SecurityStamp = SignInRules.NewStamp();
+        var stamp = user.Role != dto.Role || user.IsActive != dto.IsActive ? SignInRules.NewStamp() : null;
+        user.SecurityStamp = stamp ?? user.SecurityStamp;
         user.Role = dto.Role;
         user.IsActive = dto.IsActive;
         await _userRepository.UpdateAsync(user);
+        return stamp;
     }
 
-    public async Task ResetUserPasswordAsync(int id, string newPassword)
+    public async Task<string> ResetUserPasswordAsync(int id, string newPassword)
     {
         var user = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException(T("User {0} not found.", id));
@@ -222,6 +220,7 @@ public class AuthenticationService : IUserAuthService
             Action = "PasswordReset",
             Details = $"Password reset for user '{user.Username}'"
         });
+        return user.SecurityStamp;
     }
 
     public async Task SetUserSuspendedAsync(int id, bool suspended)

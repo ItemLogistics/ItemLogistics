@@ -21,8 +21,8 @@ internal static class ClaimsPrincipalExtensions
         return (id, username);
     }
 
-    // The account itself, not only its id (SignInRules.AccountKey). The cookie check puts the current one into the
-    // principal on every request, so it is the account in the database, not the one of an old cookie.
+    // The account itself, not only its id (SignInRules.AccountKey). The sign-in check (NodeSessionHandler) builds it on
+    // every request from the account in the database, not from what an old cookie says.
     internal static string AccountKey(this ClaimsPrincipal user) =>
         user.FindFirstValue(SignInRules.AccountClaimType) ?? "";
 

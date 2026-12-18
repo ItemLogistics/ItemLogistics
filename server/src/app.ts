@@ -1,7 +1,7 @@
 // The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (NodeHostRules.Routes:
-// the translation files, the language switch and the two app manifests, #65 step 3c), and the test route the process
-// tests reach through the .NET app (tests/node-host). The session service (#65 step 5, signin/) answers the internal
-// session routes and POST /Auth/Logout; nothing in the .NET app calls or forwards them before step 5c.
+// the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
+// the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
+// signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
