@@ -374,6 +374,16 @@ test('refusals come before any change', () => withSetup((t) => {
         [() => state('ldd-node', "\tlibc.so.6 => /lib/libc.so.6\n\t/lib/libc.so.6: version `GLIBC_2.99' not found (required by node)\n"),
             /libraries are missing:.*GLIBC_2\.99.*\(node\/node\)/, () => rmSync(join(t.state, 'ldd-node'))],
         [() => state('ss', 'LISTEN 0 512 *:5050 *:*\n'), /port 5050 is taken/, () => rmSync(join(t.state, 'ss'))],
+        // An updater holds its lock and still runs.
+        [() => {
+            mkdirSync(t.at('var/lib/itemlogistics-update/state'), { recursive: true });
+            writeFileSync(t.at('var/lib/itemlogistics-update/state/apply.lock'), '4711 apply\n');
+            mkdirSync(t.at('proc/4711'));
+            writeFileSync(t.at('proc/4711/cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0');
+        }, /itemlogistics-update runs \(process 4711\)/, () => {
+            rmSync(t.at('var'), { recursive: true });
+            rmSync(t.at('proc/4711'), { recursive: true });
+        }],
         [() => rmSync(join(app, 'node/server.mjs')), /node\/server\.mjs is missing/, () => writeFileSync(join(app, 'node/server.mjs'), '')],
         [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), '')],
         // As on a file system mounted noexec, where the kernel refuses to run it.

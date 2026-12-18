@@ -137,5 +137,5 @@ sudo itemlogistics-update verify /media/usb/itemlogistics-<version>-linux-x64.ta
 It reads `<file>.sig.json` beside the package (or a second path) and checks, in this order: (1) the shape of both
 files, (2) the signature by a key compiled into the installed updater, (3) product, platform and file name, (4) the
 version against `/opt/itemlogistics/current/VERSION`: newer only, and the installed one at least `minFromVersion`,
-(5) the package's size and sha256. It changes nothing; it prints what it checked or "refused (check N of 5)" with the
-reason. Installing an update with `apply` comes with phase P3.
+(5) the package's size and sha256. It changes nothing; it prints what it checked or "refused (check N of 6)" with the
+reason. `apply` installs the update (phase P3a, the README's "Updating").

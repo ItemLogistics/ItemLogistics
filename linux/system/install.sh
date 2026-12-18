@@ -105,6 +105,18 @@ if [ ! -d "$R/run/systemd/system" ] || ! command -v systemctl >/dev/null 2>&1; t
   refuse "systemd does not run this computer; ItemLogistics runs as a systemd service only"
 fi
 
+# itemlogistics-update apply, rollback or prune changes the same folders: not while one runs (its lock names the
+# process; a lock whose process is gone or is no updater any more does not count).
+lock_pid=$(cut -d ' ' -f 1 "$UPDATE_DIR/state/apply.lock" 2>/dev/null || true)
+case $lock_pid in
+  '' | *[!0-9]*) ;;
+  *)
+    if tr '\0' '\n' <"$R/proc/$lock_pid/cmdline" 2>/dev/null | grep -q '/update\.mjs$'; then
+      refuse "itemlogistics-update runs (process $lock_pid); wait until it is done (itemlogistics-update status)"
+    fi
+    ;;
+esac
+
 # .NET does not start without SSE4.2 and POPCNT.
 if ! grep -qw sse4_2 "$R/proc/cpuinfo" || ! grep -qw popcnt "$R/proc/cpuinfo"; then
   refuse "the processor lacks SSE4.2 or POPCNT. In a virtual machine, set the CPU type to host or x86-64-v2."

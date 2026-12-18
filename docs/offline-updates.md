@@ -1,9 +1,9 @@
 # Offline updates and local HTTPS for an air-gapped Linux server
 
 The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
-relative to the repository. Phases P0 (one version and a Linux release), P1 (product layout and first install) and P2
-(the signature, `docs/update-signing.md`) are built (section 8.3); everything else is still a plan. Where this text
-names code, it names the file and the function or setting, not line numbers.
+relative to the repository. Phases P0 (one version and a Linux release), P1 (product layout and first install), P2
+(the signature, `docs/update-signing.md`) and P3a (the updater's `apply`, `status`, `rollback`) are built (section
+8.3); everything else is still a plan. Where this text names code, it names the file and the function or setting.
 
 ## 1. Scope and scenario
 
@@ -85,7 +85,7 @@ template with empty notes: the signing step builds the final text with the same 
 those bytes. `app/VERSION` holds the version followed by a newline; every check trims it. `unpackedSize` is the sum of the regular files' sizes in `app/`.
 `minFromVersion` comes from `.forgejo/min-from-version` (section 5).
 
-### 3.2 Checks, in this order (same code in CLI, web handler and root updater)
+### 3.2 Checks, in this order (same code in CLI, web handler and root updater; refusals name "check N of 6")
 1. Shape: strict hand-written validator, unknown fields refused (no zod in root-run code, 8.1).
 2. `keyId` is one of the public keys compiled into the **installed** updater, never a key from the file.
    `crypto.verify(null, manifestBytes, publicKey, sig)` from `node:crypto`; no dependency.
@@ -169,12 +169,18 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 - Built in P1: the layout above (without `inbox/`), `itemlogistics.service` and the wrappers. The app unit has no
   `Requires=`/`After=` on the resume unit and no `ReadWritePaths=<inbox>` yet, and the update, path and resume units
   are not shipped: their program `update.mjs` comes with P2 (`verify` and `keys` only) and P3, the inbox with P5.
-  Until P3, `apply` says it comes later, and `install.sh` of a newer package is the way to update (it switches
-  `current`, restarts, checks `/health?node=1` and switches back on failure; no data rollback).
+  Before P3a, `install.sh` of a newer package was the only way to update (switch back, no data rollback). P3a: the
+  CLI runs 4.4 under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a
+  stale lock is renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater
+  refuse while the other runs (also `sh install.sh` started in its folder, found through the process's folder).
 
 ### 4.2 Entry (a): CLI at the server
 `sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
-`rollback --restore-data <set>`. The guide mounts the stick `-o ro,nosuid,nodev,noexec`. `apply` (and `rollback`):
+`rollback --restore-data <set>` (P3a: `rollback [--keep-data] --yes`, `prune`; without `--yes` rollback only says
+what it would do, exits 0 and leaves `status.json` alone; `apply` and `rollback` ignore SIGHUP, SIGINT, SIGTERM and
+SIGTSTP once the app is stopped, and run `systemctl` and the self test in a process group and session of their own,
+so a Ctrl-C or a closed SSH session reaches neither; the updater sets umask 022 and gives every folder and file of a
+release an explicit mode, so a strict umask of the caller does not lock the app out). The guide mounts the stick `-o ro,nosuid,nodev,noexec`. `apply` (and `rollback`):
 1. Opens `<file>` and `<file>.sig.json` with `O_NOFOLLOW`, `fstat`: regular file, size cap; checks 3.2 1-4.
 2. `mkdir staging/pending` (atomic; exists -> "another update is waiting"), copies the tar.gz in while hashing
    (3.2 5), writes `request.json`; `systemctl start --no-block` the update unit, prints progress from `status.json`
@@ -217,7 +223,9 @@ path is derived from validated versions.
    `ln -sfn` + `mv -T` for `current` (as `switch_to` in `deployer.sh`), fsync.
 6. **Start** and **check health**: `systemctl start` returns after READY; `/health?node=1` on the effective port
    (`systemctl show -p Environment`: `Proxy__Port` / `INVENTORYSTORE_PROXY_PORT`, else 5050); `/proc/<MainPID>/exe`
-   must lie in `releases/<to>/`. Fail fast when the unit is `failed`.
+   must lie in `releases/<to>/`. Fail fast when the unit is `failed` or in `auto-restart` (a version that crashes
+   while starting never reaches `failed` under `Restart=always`, and `systemctl start` would wait the whole
+   `TimeoutStartSec`; P3a watches for it while `systemctl start` waits and during the health wait).
 7. **Success**: record `healthy` first. Move `updater` to `<to>` only if `releases/<to>/node/update.mjs selftest`
    passes (test vectors: verify, tar reader, certificate encoder). Prune (keep 3 releases, 5 backup sets; never one
    named by `current`, `updater` or `state.json`), write `status.json` (with the 7.2 warnings), clear staging.
@@ -238,7 +246,12 @@ resume fails, the app does not start (`Requires=`), so nobody writes into a half
   (`src/InventoryStore.Infrastructure/Data/DatabaseInitializer.cs`) adds columns and tables, rebuilds `Users`, runs
   backfills; no schema version, no down step; from #65 step 4 `server.mjs migrate` runs before .NET. So the
   automatic rollback restores the pre-update set.
-- A manual `rollback` keeps the current data by default; `--restore-data <set>` first takes a fresh backup.
+- A manual `rollback --yes` (P3a) checks the free space for a fresh set before it stops the app, takes the set,
+  then restores the last update's set; `--keep-data` keeps the current database (the checklist's test below). It
+  also puts back the unit and the air-gap drop-in as they were at that update: a change to `airgap.conf` made since
+  is undone (it is kept in the fresh set). The `updater` link moves to the previous release only if its updater
+  passes its self test. Sets are ordered by a sequence number in `backup.json`, not by the clock, which may step
+  back on a server without a time source.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208-plus`, the
@@ -369,37 +382,17 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   phone, Windows with Edge and Firefox). Never on the test instance; it keeps `deployer.sh`.
 
 ### 8.3 Phases (each one or two small PRs with CI tests)
-- **P0 (S) One version and a Linux release. Built.** `release-version.sh` is the one version rule (3.3);
-  `package-linux.sh` writes `app/VERSION`, checks that the program carries the same version, refuses links and
-  special files, and packs reproducibly (3.1). From one build it leaves two archives: the product package
-  `itemlogistics-<version>-linux-x64.tar.gz` with `.sha256` and `.manifest.json`, packed **before** `app/deploy/` is
-  added, and the test instance's `app-<sha>.tar.gz` with `app/deploy/` as before. So the othala-only files never
-  reach a site, while the test instance's deployer, which fetches `app-<sha>.tar.gz` from the package registry and
-  replaces itself with the `deploy/deployer.sh` of the package it installed, works unchanged; `ci.yml` is unchanged.
-  `tools/tag-release.sh`; `release.yml` (3.4) replaces the removed installer workflow and publishes a draft only.
-  Tests: `tests/scripts/release-version.test.mjs`, `tests/scripts/release-workflow.test.mjs`. Accept: tar.gz +
-  `.sha256` + unsigned manifest on a draft release, versions equal (tag, `app/VERSION`, manifest, App Info); the
-  first tag waits for the owner's OK.
-- **P1 (M) Product layout and first install. Built.** `linux/system/` becomes `app/system/` of both packages
-  (`package-linux.sh`, before the product package is packed): `install.sh`, `itemlogistics.service`, the wrappers,
-  `lan-check.mjs`, and moved from `linux/`: `reset-admin-password.sh` (default unit `itemlogistics`; the test
-  instance's `app/deploy/` keeps a copy), `hosted.conf.sample`, `autobackup.sh`, `setup-autobackup.sh` (new names).
-  `install.sh` checks first (root, package, x86-64, systemd, SSE4.2/POPCNT, `ldconfig -p` and `ldd`, version order,
-  an earlier install, port 5050, the air-gap ranges), then changes: user, folders of 4.1, release copied as
-  `.incoming-<v>` and renamed, unit, drop-in, wrappers, `current`, start, health, `updater`. A second run with the
-  same package changes nothing; a newer one updates with switch-back; an older one is refused. It also moves an
-  install of the README's earlier steps (`/opt/inventorystore`, `inventorystore.service`, `/var/lib/inventorystore`):
-  `--move-old` disables its backup timer and the service, checks that it is stopped, copies the data and takes over
-  its drop-ins (not one that names the old paths or a user), never over an existing database; failures name the way
-  back. `--keep-old` needs the old service disabled. An update keeps the replaced unit and air-gap drop-in and puts
-  them back when it switches back.
-  README and guide install with `install.sh`; `linux/install.sh`, `linux/update.sh`, `linux/inventorystore.service`
-  and `deploy/autoupdate.sh` are marked upstream-only; `release.yml` checks for `app/system/install.sh`;
-  `.forgejo/min-from-version` raised (section 5). Tests: `tests/scripts/install.test.mjs` (stubs for systemctl and
-  the like in PATH, every path below `IL_ROOT`; `systemd-analyze verify` on the installed unit where it exists) and
-  `tests/scripts/lan-check.test.mjs`. Still open, needs a systemd container (owner approval for apt downloads):
-  fresh install on the three OS without network; 443 bound as the service user with a test `.pfx`; the service user
-  cannot write `/opt/itemlogistics`; the sandbox and the air-gap drop-in in a real systemd.
+- **P0 (S) One version and a Linux release. Built (#108).** `release-version.sh` (3.3), `package-linux.sh` packs
+  reproducibly the product package `itemlogistics-<version>-linux-x64.tar.gz` (+ `.sha256`, `.manifest.json`) before
+  `app/deploy/` is added, and the test instance's `app-<sha>.tar.gz` as before; `tools/tag-release.sh`; `release.yml`
+  publishes a draft on a tag. Tests: `release-version.test.mjs`, `release-workflow.test.mjs`. The first tag waits for
+  the owner's OK.
+- **P1 (M) Product layout and first install. Built (#110).** `linux/system/` becomes `app/system/`: `install.sh`
+  (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back; moves the README's
+  earlier install with `--move-old`), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:
+  `install.test.mjs`, `lan-check.test.mjs`. Still open, needs a systemd container (owner approval for apt downloads):
+  fresh install on the three OS without network; 443 bound as the service user; the service user cannot write
+  `/opt/itemlogistics`; the sandbox and the air-gap drop-in in a real systemd.
 - **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
   `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
   name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`
@@ -416,6 +409,15 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   with identical rows; failing mid-migration restores the set; full disk refused; client kill during apply; second
   `apply` refused; symlink on the stick refused. VM: power off after backup, after switch, during DB restore -> old
   version on its data, app never started before the resume. Value: the site can update offline from here on.
+  **P3a built** (`server/src/update/`: `tar.ts`, `staging.ts`, `lock.ts`, `backup.ts`, `release.ts`, `service.ts`,
+  `apply.ts`, `rollback.ts`, `prune.ts`, `status.ts`, `steps.ts`, `log.ts`, `selftest.ts`): 4.4 steps 1-8 without
+  `state.json`; backup set `<from>-to-<to>-<time>/` with the database files, unit, drop-in, `backup.json` (sha256,
+  mode, owner, sequence) and `complete`; prune keeps `current`, `updater`, the previous release, five sets (always
+  the rollback set), 20 run logs, and refuses without `current`. Test builds read `IL_ROOT`, `IL_HEALTH_TIMEOUT`, `IL_TEST_FAIL_AFTER=<step>`. Tests:
+  `server/test/update-{tar,steps,apply}.test.ts`, `tests/scripts/update-apply.test.mjs`. **Open:** P3b, `--reinstall`,
+  `--allow-downgrade`, the rest of step 4 (`integrity_check`, other data, `ca/`), the library check, the container
+  and VM tests above (a real systemd: the sandbox, `auto-restart`, signals at a real terminal; not run yet), raising
+  `.forgejo/min-from-version` with the first release that has `apply`.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2 (units, root bundle); lands before
   the site's first install. `server/src/tls/` (DER, two templates, PKCS#12), `itemlogistics-cert

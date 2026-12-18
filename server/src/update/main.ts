@@ -1,21 +1,55 @@
 // Entry point of node/update.mjs, the updater that runs as root (docs/offline-updates.md, sections 4 and 8.1):
 //
-//   itemlogistics-update verify <package.tar.gz> [<sig.json>]      (the wrapper: env -i <updater>/node/node update.mjs)
+//   itemlogistics-update verify|apply|status|rollback|prune|keys ...   (the wrapper: env -i <updater>/node/node update.mjs)
 //
 // Its own esbuild entry, bundled from Node's built-in modules and the files of this folder only, no third-party code
-// (server/test/update.test.ts checks the imports). The wrappers run it with an empty environment; it reads none,
-// except IL_ROOT in a test build (one that trusts test keys), which puts every server path below that folder.
+// (server/test/update-cli.test.ts checks the imports). The wrappers run it with an empty environment; it reads none,
+// except in a test build (one that trusts test keys): IL_ROOT puts every server path below that folder,
+// IL_HEALTH_TIMEOUT (seconds) replaces the unit's TimeoutStartSec for the health wait, and IL_TEST_FAIL_AFTER=<step>
+// makes the run fail right after that step, to test the way back.
 import { builtInKeys, isTestBuild } from './keys.ts';
 import { run } from './cli.ts';
 
-// Output into a closed pipe (`... | head`) must not turn a result into a crash.
+// sudo hands on the caller's umask (at least 022); a hardened host's 027 or 077 would make the folders of a new
+// release unreadable for the app's user. Files and folders get explicit modes too (tar.ts), this is the second line.
+process.umask(0o022);
+
+// Output into a closed pipe (`... | head`) or a terminal that is gone must not turn a result into a crash.
 process.stdout.on('error', () => {});
 process.stderr.on('error', () => {});
 
 const keys = builtInKeys();
-const root = isTestBuild(keys) && process.env.IL_ROOT ? process.env.IL_ROOT : '/';
+const test = isTestBuild(keys);
+const env = (name: string): string | undefined => (test ? process.env[name] : undefined);
+const timeout = Number(env('IL_HEALTH_TIMEOUT'));
+
+let protecting = false;
+/**
+ * Once the app is stopped, a closed SSH session (SIGHUP), Ctrl-C, Ctrl-Z or SIGTERM must not leave it half switched.
+ * systemctl and the self test run in their own process group (service.ts, cli.ts), so the terminal's signals do not
+ * reach them either.
+ */
+const protect = (): void => {
+    if (protecting) return;
+    protecting = true;
+    for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM', 'SIGTSTP'] as const) {
+        process.on(signal, () => {
+            process.stderr.write(`itemlogistics-update: ${signal} ignored: the update goes on and ends healthy or switched back; `
+                + 'see itemlogistics-update status\n');
+        });
+    }
+};
+
 const code = await run(process.argv.slice(2), {
-    keys, root,
+    keys,
+    root: env('IL_ROOT') || '/',
+    healthTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout * 1000 : undefined,
+    failAfter: env('IL_TEST_FAIL_AFTER') || undefined,
+    protect,
     io: { out: (line) => process.stdout.write(`${line}\n`), err: (line) => process.stderr.write(`${line}\n`) },
 });
 process.exitCode = code;
+// Exit once the output is written, not when the event loop runs dry: after a crash on start, startWatched (service.ts)
+// leaves the `systemctl start` client waiting for its job, which on systemd before 254 may never end.
+await new Promise<void>((resolve) => process.stdout.write('', () => process.stderr.write('', () => resolve())));
+process.exit(code);
