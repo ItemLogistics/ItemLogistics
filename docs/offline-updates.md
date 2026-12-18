@@ -260,7 +260,7 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   `-plus`), the first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with
   the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
   that is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but
-  not install it. **The first P3 release raised it** to its own version, `26.1218.0801-il` (2026-12-18), so only updaters
+  not install it. **The first P3 release raised it** to its own version, `26.1218.0849-il` (2026-12-18), so only updaters
   with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
