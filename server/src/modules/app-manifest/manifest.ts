@@ -1,7 +1,7 @@
 // The web app manifests: what a phone, a tablet or a computer shows for the installed app, in the visitor's language.
 // Id, start address, scope and icons never change, because an installed app is known by its id: a new id would be a
-// second app next to the first. Written as AppManifest.cs writes them (snake_case, no null members, the relaxed
-// encoder), member for member in the same order, so the bytes stay the same.
+// second app next to the first. Written as the .NET app wrote them until #65 step 3g (snake_case, no null members, the
+// relaxed encoder), member for member in the same order, so the bytes stay the same.
 
 import type { Json } from '../../lib/dotnet-json.ts';
 import type { Translate } from '../texts/catalog.ts';

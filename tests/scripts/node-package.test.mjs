@@ -35,7 +35,7 @@ test('set-node-paths.sh puts the two paths into the real appsettings.json and ke
         const settings = parse(readFileSync(file, 'utf8'));
         assert.equal(settings.ITEMLOGISTICS_NODE_EXE, 'node/node');
         assert.equal(settings.ITEMLOGISTICS_NODE_SERVER, 'node/server.mjs');
-        assert.equal(settings.ITEMLOGISTICS_NODE_MODE, undefined, 'the package leaves the mode to its default');
+        assert.equal(settings.ITEMLOGISTICS_NODE_MODE, undefined, 'no Node mode: it is no longer read (#65 step 3g)');
         assert.deepEqual({ ...settings, ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined },
             { ...parse(appsettings), ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined });
 
@@ -58,7 +58,7 @@ test('the package layout is the one the deployers check', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.match(pack, /set-node-paths\.sh "\$rel\/appsettings\.json" node\/node node\/server\.mjs/);
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
-    assert.match(pack, /\/health\?node=1/, 'the default smoke start checks Node');
+    assert.match(pack, /\/health\?node=1/, 'the smoke start checks Node');
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m, 'the package carries app/system/');
     assert.match(pack, /^cp linux\/system\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the test instance keeps the admin reset');
     const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');

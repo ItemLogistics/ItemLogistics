@@ -26,7 +26,7 @@ pid=""
 trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"' EXIT
 mkdir -m 0700 "$tmp/data"
 
-(cd "$app" && exec env INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$port" ITEMLOGISTICS_NODE_MODE=off \
+(cd "$app" && exec env INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$port" \
   ./InventoryStore.App) >"$tmp/first.log" 2>&1 &
 pid=$!
 tries=60
@@ -48,7 +48,7 @@ app=$1 tmp=$2 port=$3 here=$4
 ip link set lo up
 # Proxy mode would turn HTTPS off: none of its settings may come from the caller's environment.
 (cd "$app" && exec env -u INVENTORYSTORE_PROXY_PORT -u INVENTORYSTORE_PROXY_ENABLED INVENTORYSTORE_DATA="$tmp/data" \
-  ITEMLOGISTICS_NODE_MODE=off ./InventoryStore.App) >"$tmp/https.log" 2>&1 &
+  ./InventoryStore.App) >"$tmp/https.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 url="https://inventar.example.lan:$port/health"

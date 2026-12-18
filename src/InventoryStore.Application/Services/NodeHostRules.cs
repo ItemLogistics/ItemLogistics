@@ -7,7 +7,8 @@ namespace InventoryStore.Application.Services;
 /// </summary>
 public static partial class NodeHostRules
 {
-    // Read from the environment or appsettings.json. On unless the mode is "off" (#65 step 3f).
+    // Read from the environment or appsettings.json. The mode switched Node off until #65 step 3g; it is no longer
+    // read, and NodeServer logs a value that is still set.
     public const string ModeSetting = "ITEMLOGISTICS_NODE_MODE";
     public const string ExeSetting = "ITEMLOGISTICS_NODE_EXE";
     public const string ServerSetting = "ITEMLOGISTICS_NODE_SERVER";
@@ -17,16 +18,11 @@ public static partial class NodeHostRules
     /// <summary>Only for a signed-in visitor: the roles of the sign-in, separated by commas (empty when it has none).</summary>
     public const string RolesHeader = "X-Internal-Roles";
 
-    /// <summary>Answered by Node and by a .NET stand-in, only in Development; the process tests use it.</summary>
+    /// <summary>Answered by Node, only in Development; the process tests use it.</summary>
     public const string TestPath = "/test/node-echo";
 
     /// <summary>After this long without a crash, the next restart waits the shortest time again.</summary>
     public static readonly TimeSpan StableUptime = TimeSpan.FromMinutes(5);
-
-    /// <summary>On unless "off" (any case, spaces ignored): any other value counts as on, so a typo never removes Node
-    /// unnoticed. NodeServer logs a value that IsKnownMode does not know (only nothing, "on" and "off").</summary>
-    public static bool IsOn(string? mode) => !string.Equals(mode?.Trim(), "off", StringComparison.OrdinalIgnoreCase);
-    public static bool IsKnownMode(string? mode) => mode?.Trim().ToLowerInvariant() is null or "" or "on" or "off";
 
     /// <summary>1, 2, 4 … seconds after the 1st, 2nd, 3rd … crash in a row, at most 60.</summary>
     public static TimeSpan RestartDelay(int crashesInARow) =>
@@ -56,7 +52,8 @@ public static partial class NodeHostRules
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The routes Node answers, by method and route pattern (#65 step 3c), and in Development the test route.
-    /// Every one of them also has a .NET handler, which answers while Node is not ready.</summary>
+    /// Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and forwards it; it answers 503
+    /// while Node cannot.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
         new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 

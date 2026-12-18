@@ -51,3 +51,32 @@ test('an empty roles header is a sign-in without roles; an unknown language is E
     assert.deepEqual(await shortcuts({ [CULTURE_HEADER]: 'fr' }), ['en', '/?scan=1', '/Terminal', '/Inventory']);
     assert.deepEqual(await shortcuts({}), ['en', '/?scan=1', '/Terminal', '/Inventory']);
 });
+
+// An installed app is known by its id: another id, start address or scope would make a second app, and the installed
+// one would no longer be updated. Kept from the .NET tests (AppManifestTests) when its C# was deleted (#65 step 3g), so
+// a new record of the contract cannot change these unnoticed.
+test('id, start address, scope and icons never change; every shortcut has an icon and stays in the app', async () => {
+    const get = forwarded();
+    const icons = ['/img/icon-192.png 192x192 any', '/img/icon-512.png 512x512 any',
+        '/img/icon-maskable-192.png 192x192 maskable', '/img/icon-maskable-512.png 512x512 maskable'];
+    type Manifest = { id: string; start_url: string; scope: string; display: string; short_name: string; name: string;
+        icons: { src: string; sizes: string; purpose: string }[]; shortcuts?: { url: string; short_name: string; icons: unknown[] }[] };
+    const read = async (path: string, headers: Record<string, string>): Promise<Manifest> =>
+        JSON.parse(await (await get(path, headers)).text()) as Manifest;
+    for (const [lang, roles] of [['en', undefined], ['de', undefined], ['de', 'Viewer']] as const) {
+        const main = await read('/manifest.webmanifest', { [CULTURE_HEADER]: lang, ...(roles ? { [ROLES_HEADER]: roles } : {}) });
+        assert.deepEqual([main.id, main.start_url, main.scope, main.display], ['/', '/', '/', 'standalone'], lang);
+        assert.deepEqual(main.icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`), icons, lang);
+        for (const shortcut of main.shortcuts ?? []) {
+            assert.ok(shortcut.url.startsWith('/') && !shortcut.url.startsWith('//'), shortcut.url);
+            assert.ok(shortcut.icons.length > 0 && shortcut.short_name.trim() !== '', shortcut.url);
+        }
+    }
+    for (const [lang, name] of [['en', 'Inventory Terminal'], ['de', 'Inventar-Terminal']] as const) {
+        const terminal = await read('/terminal.webmanifest', { [CULTURE_HEADER]: lang });
+        assert.deepEqual([terminal.name, terminal.short_name, terminal.id, terminal.start_url, terminal.scope],
+            [name, 'Terminal', '/Terminal', '/Terminal', '/'], lang);
+        assert.equal(terminal.shortcuts, undefined, lang);
+        assert.deepEqual(terminal.icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`), icons, lang);
+    }
+});

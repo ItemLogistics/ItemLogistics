@@ -13,16 +13,16 @@
 # version rule, .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md, section 3).
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
-# Before packing, the app is started twice against an empty data folder: once as it runs by default, with the Node
-# mode on, and once with it off; then https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT
-# and the next two). Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
+# Before packing, the app is started once against an empty data folder, with the Node server beside it, which it always
+# runs (#65 step 3g); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT and the
+# next one). Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
 # server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
 # with its cache and SHA256 check), its LICENSE, the server bundle and the updater (update.mjs) built with that same
 # Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this; that Node also writes
 # the manifest. TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a
 # release.
 # The packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
-# node/server.mjs; the Node mode is on by default (#65 step 3f), ITEMLOGISTICS_NODE_MODE=off turns it off.
+# node/server.mjs.
 set -eu
 
 out=${1:?usage: package-linux.sh <outDir>}
@@ -69,16 +69,13 @@ others=$(find "$rel" ! -type f ! -type d -print)
 # App Info shows the version stamped into the program; it must be the one of app/VERSION.
 grep -qaF "$version" "$rel/InventoryStore.App" || fail "InventoryStore.App does not carry the version $version"
 
-# Starts the packed app on a new data folder: $1 is the Node mode (default, which sets nothing, or off), $2 the port.
-# The Node settings of the environment are left out, so the packed appsettings.json is what finds node/.
+# Starts the packed app on a new data folder and port $1. The Node settings of the environment are left out, so the
+# packed appsettings.json is what finds node/.
 start() {
-  mkdir "$tmp/data-$1"
-  mode=
-  [ "$1" = default ] || mode="ITEMLOGISTICS_NODE_MODE=$1"
-  # shellcheck disable=SC2086 # $mode is one word or nothing
+  mkdir "$tmp/data"
   (cd "$rel" && exec env -u ITEMLOGISTICS_NODE_MODE -u ITEMLOGISTICS_NODE_EXE -u ITEMLOGISTICS_NODE_SERVER \
-    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$tmp/data-$1" INVENTORYSTORE_PROXY_PORT="$2" $mode ./InventoryStore.App) \
-    >"$tmp/out-$1.log" 2>&1 &
+    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$1" ./InventoryStore.App) \
+    >"$tmp/out.log" 2>&1 &
   pid=$!
 }
 # Waits until $1 answers Healthy; $2 is the log to show if it never does.
@@ -103,22 +100,22 @@ stop() {
 printf '%s\n' "$rel_path/node/server.mjs" >"$tmp/pattern"
 node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 
-# By default the Node mode is on (#65 step 3f), so /health?node=1 is only Healthy once Node answers. The pages link
+# /health?node=1 is only Healthy once Node answers too. The pages link
 # /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
 # the same version, or Node would serve stale texts under that address.
-# SMOKE_PORT picks the first of the three ports by hand, e.g. beside other test servers on the same machine.
+# SMOKE_PORT picks the first of the two ports by hand, e.g. beside other test servers on the same machine.
 port=${SMOKE_PORT:-$((20000 + $$ % 20000))}
-start default "$port"
-wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-default.log"
+start "$port"
+wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out.log"
 app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:$port/Auth/Login" \
   | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
-texts_line=$(grep '"msg":"texts loaded"' "$tmp/out-default.log" | tail -n 1)
+texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 stop
-[ -n "$app_version" ] || { cat "$tmp/out-default.log" >&2; fail "the login page links no German texts"; }
+[ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the login page links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
-  || { cat "$tmp/out-default.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
+  || { cat "$tmp/out.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
 [ "$node_version_de" = "$app_version" ] \
   || fail "Node's German texts have version '$node_version_de', the app's $app_version: node/texts is not from this commit"
 # Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak.
@@ -128,18 +125,7 @@ while node_runs; do
   [ "$tries" -gt 0 ] || fail "Node still runs after the app stopped"
   sleep 1
 done
-echo "[package] smoke start, Node mode default (on): /health?node=1 is Healthy, Node's German texts are $app_version" >&2
-
-# With ITEMLOGISTICS_NODE_MODE=off the app runs alone, as before step 3: no Node, /health?node=1 is plain /health.
-port=$((port + 1))
-start off "$port"
-wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-off.log"
-sleep 1
-! node_runs || fail "Node runs although the mode is off"
-! grep -q 'Node server' "$tmp/out-off.log" \
-  || { cat "$tmp/out-off.log" >&2; fail "the app logs a Node server although the mode is off"; }
-stop
-echo "[package] smoke start, Node mode off: /health?node=1 is Healthy without Node" >&2
+echo "[package] smoke start: /health?node=1 is Healthy, Node's German texts are $app_version" >&2
 
 # Manual HTTPS with a .pfx of the local CA's code (server/src/tls): Kestrel must load it without a password and serve it
 # (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.

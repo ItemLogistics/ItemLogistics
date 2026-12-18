@@ -3,10 +3,11 @@
 # No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent. The browsers the
 # tests start get a dead proxy of their own (lib.mjs noNet).
 # Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
-# Node server (#65 step 3): unless ITEMLOGISTICS_NODE_MODE=off, the app starts ITEMLOGISTICS_NODE_EXE (default: node
-# from PATH) with ITEMLOGISTICS_NODE_SERVER (default: the bundle server/dist/server.mjs of the worktree, built with
+# Node server (#65 step 3): the app starts ITEMLOGISTICS_NODE_EXE (default: node from PATH) with
+# ITEMLOGISTICS_NODE_SERVER (default: the bundle server/dist/server.mjs of the worktree, built with
 # cd server && npm ci && npm run build, else server/src/main.ts, which needs cd server && npm ci); relative paths count
 # from the worktree. The start then waits for /health?node=1, so Node must answer too; APP_HEALTH replaces that path.
+# ITEMLOGISTICS_NODE_MODE=off leaves Node out only for a worktree of steps 3b-3f, which still has the .NET handlers.
 # stop waits until the app and every process it started are gone.
 set -euo pipefail
 export PATH="$HOME/.dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1
@@ -32,14 +33,19 @@ stop) stop "$2" ;;
 start)
   wt=$(cd "$2" && pwd) port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
   health=/health
-  # The same rule as the app's: only "off" turns Node off (NodeHostRules.IsOn). A version from before #65 step 3 has no
-  # server/ and knows no Node mode, so it is started as it is, with plain /health.
-  if [ -d "$wt/server" ] && [ "$(printf %s "${ITEMLOGISTICS_NODE_MODE:-}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')" != off ]; then
+  # A version from before #65 step 3 has no server/ and knows no Node mode, so it is started as it is, with plain
+  # /health. For steps 3b-3f (the .NET handlers of the moved routes are still there) only "off" leaves Node out, as
+  # NodeHostRules.IsOn had it then. From step 3g on the app no longer reads the mode and always runs Node.
+  mode=$(printf %s "${ITEMLOGISTICS_NODE_MODE:-}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+  handlers=; [ -f "$wt/src/InventoryStore.App/Api/LanguageEndpoints.cs" ] && handlers=1
+  [ "$mode" = off ] && [ -d "$wt/server" ] && [ -z "$handlers" ] \
+    && echo "app.sh: ITEMLOGISTICS_NODE_MODE is no longer read since #65 step 3g: the app runs the Node server" >&2
+  if [ -d "$wt/server" ] && { [ "$mode" != off ] || [ -z "$handlers" ]; }; then
     health='/health?node=1'
     server=${ITEMLOGISTICS_NODE_SERVER:-server/dist/server.mjs}
     [ -n "${ITEMLOGISTICS_NODE_SERVER:-}" ] || [ -f "$wt/$server" ] || server=server/src/main.ts
     if [ "$server" = server/src/main.ts ] && [ ! -d "$wt/server/node_modules" ]; then
-      echo "app.sh: no Node server: cd server && npm ci && npm run build, or ITEMLOGISTICS_NODE_MODE=off" >&2; exit 1
+      echo "app.sh: no Node server: cd server && npm ci && npm run build" >&2; exit 1
     fi
     ITEMLOGISTICS_NODE_EXE=$(absolute "${ITEMLOGISTICS_NODE_EXE:-node}")
     ITEMLOGISTICS_NODE_SERVER=$(absolute "$server")

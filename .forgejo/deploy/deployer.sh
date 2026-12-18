@@ -8,10 +8,10 @@
 #      (which backs up the database first),
 #   4. waits for /health?node=1; if that never answers, current goes back to the previous release.
 #
-# /health?node=1 is /health while the Node mode is off; with the mode on, the default since #65 step 3f, it also needs
-# the Node server (node/ in the release, #65 step 3) to answer. A release is one folder, node/ included, so going back to the previous
+# /health?node=1 also needs the Node server (node/ in the release, #65 step 3) to answer; since step 3g the app has no
+# other answer for the routes Node took over. A release is one folder, node/ included, so going back to the previous
 # release also brings back its Node. A release from before step 3d has no node/, so it is checked with plain /health:
-# going back to one with the mode on still counts as up, as its .NET part answers.
+# going back to one still counts as up, as its .NET part answers every route then.
 #
 # The release carries the next version of this file in deploy/; after a successful run it replaces $SELF.
 # POSIX sh only.

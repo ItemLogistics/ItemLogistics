@@ -86,7 +86,7 @@ jobs:
         run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
 
       # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
-      # the release for the test instance and starts it twice, with the Node mode on (the default) and off. The Node in
+      # the release for the test instance and starts it once, with the Node server beside it. The Node in
       # the release, and the Node that builds its server bundle, is the pinned one from fetch-node.sh (SHA256-checked,
       # cached in the runner's tool cache when it has one), not the runner's own Node, which only runs the tests above.
       - name: Package the Linux app

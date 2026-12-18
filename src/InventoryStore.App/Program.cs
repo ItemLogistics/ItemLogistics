@@ -512,7 +512,7 @@ internal class Program
         services.AddSingleton<UpdateInfo>();
         services.AddSingleton<UpdateCheckService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateCheckService>());
-        // The Node server beside the app (#65 step 3), on unless its mode is off: then nothing starts or is forwarded.
+        // The Node server beside the app (#65 step 3); since step 3g it alone answers the routes it took over.
         services.AddHttpForwarder();
         services.AddSingleton<InventoryStore.App.Node.NodeServer>();
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());
@@ -718,16 +718,13 @@ internal class Program
 
         app.UseMiddleware<FirstRunMiddleware>();
 
-        var node = app.ApplicationServices.GetRequiredService<InventoryStore.App.Node.NodeServer>();
-        if (node.Enabled) app.UseMiddleware<InventoryStore.App.Node.NodeForwarding>();
+        app.UseMiddleware<InventoryStore.App.Node.NodeForwarding>();
 
         app.UseEndpoints(endpoints =>
         {
             endpoints.MapHealthEndpoint();
-            // The .NET side of the process tests' route: it answers while Node is not ready (tests/node-host).
-            if (node.Enabled && env.IsDevelopment()) endpoints.MapGet(NodeHostRules.TestPath, () => "dotnet");
-            endpoints.MapLanguages();
-            endpoints.MapAppManifests();
+            // The routes Node answers (and in Development the process tests' route): 503 while Node cannot.
+            InventoryStore.App.Node.NodeForwarding.MapRoutes(endpoints, env.IsDevelopment());
             endpoints.MapJobHistory();
             endpoints.MapNumberTemplates();
             endpoints.MapScanMoves();
