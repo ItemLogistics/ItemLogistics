@@ -40,7 +40,7 @@ test('an empty file gets the shape of current.sql; a second start changes nothin
     assert.deepEqual(events(first).slice(-1), ['migrated']);
     const db = new DatabaseSync(file, { readOnly: true });
     assert.equal(shapeOf(db), currentShape());
-    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['m0001_adopt', 'm0002_normalize']);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['m0001_adopt', 'm0002_normalize', 'm0003_signin']);
     db.close();
     const second = migrateProcess(['--db', file]);
     assert.equal(second.status, 0);
@@ -181,8 +181,11 @@ for (const [what, drop] of [
             assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
             const after = new DatabaseSync(file, { readOnly: true });
             assert.equal(shapeOf(after), currentShape());
-            // Accounts without a stamp keep none: their sign-ins stay until the next password change
-            assert.equal(after.prepare("SELECT SecurityStamp FROM Users WHERE Username = 'kim'").get()?.SecurityStamp, null);
+            // At a start, accounts without a stamp keep none: their sign-ins stay until the next password change. A
+            // restore gives every account a new one, as everybody signs in again after it.
+            const stamp = after.prepare("SELECT SecurityStamp FROM Users WHERE Username = 'kim'").get()?.SecurityStamp;
+            if (mode === 'start') assert.equal(stamp, null);
+            else assert.match(String(stamp), /^[0-9A-F]{32}$/);
             after.close();
         });
     }

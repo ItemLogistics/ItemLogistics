@@ -17,10 +17,7 @@ internal static class ClaimsPrincipalExtensions
             ?? throw new InvalidOperationException("NameIdentifier claim is missing from the authenticated principal.");
         if (!int.TryParse(idStr, out var id))
             throw new InvalidOperationException($"NameIdentifier claim '{idStr}' is not a valid integer.");
-        // Prefer the dedicated username claim; fall back to Name for cookies issued before it existed.
-        var username = user.FindFirstValue(UsernameClaimType)
-            ?? user.FindFirstValue(ClaimTypes.Name)
-            ?? "Unknown";
+        var username = user.FindFirstValue(UsernameClaimType) ?? "Unknown";
         return (id, username);
     }
 

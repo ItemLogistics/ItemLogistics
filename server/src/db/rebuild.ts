@@ -3,8 +3,9 @@
 // another name, copy the rows, drop the old one, rename the new one. Runs inside the migrator's transaction with
 // foreign keys off; the migrator checks the whole result before it commits.
 //
-// What it refuses (throws), so that no data can go: a target table that is missing, a target column the table lacks,
-// a column the target lacks unless it is in `mayDrop` and empty, and a copy whose data differs from the old table's.
+// What it refuses (throws), so that no data can go: a target table that is missing, a target column the table lacks
+// unless it is in `mayAdd` (a new nullable column without a default: NULL in every row), a column the target lacks
+// unless it is in `mayDrop` and empty, and a copy whose data differs from the old table's.
 // What it keeps: every row with its rowid and values, the sqlite_sequence row of a rebuilt table exactly as it was (a
 // copy would lower it to the highest id, and the id of a deleted row would be given out again), indexes of a rebuilt
 // table that are not in the target, and every view and trigger (made again from their stored text). Views and triggers
@@ -25,6 +26,10 @@ export interface ConvergeOptions {
     readonly mayDrop: ReadonlySet<string>;
     /** "Table.Column": foreign key columns whose orphans (a value with no parent row) are set to NULL. */
     readonly orphansToNull: ReadonlySet<string>;
+    /** "Table.Column": new nullable columns without a default that a table may lack; they are NULL in every row. */
+    readonly mayAdd?: ReadonlySet<string>;
+    /** The scratch table is "<table>_<scratch>" (m0002 by default; the name is never stored). */
+    readonly scratch?: string;
     note(event: string, fields: Record<string, string | number>): void;
 }
 
@@ -49,14 +54,23 @@ function dataHash(db: Db, table: string, columns: readonly string[]): string {
 function rebuildTable(db: Db, target: SchemaObject, known: ReadonlySet<string>, options: ConvergeOptions): void {
     const name = target.name;
     const have = columnsOf(db, name);
-    const scratch = `${name}_m0002`;
+    const scratch = `${name}_${options.scratch ?? 'm0002'}`;
     const prefix = `CREATE TABLE ${ident(name)} (`;
     if (!target.sql.startsWith(prefix)) throw new RefusedError(`the target text of ${name} does not start with ${prefix}`);
     runCreate(db, `CREATE TABLE ${ident(scratch)} (${target.sql.slice(prefix.length)}`);
-    const want = columnsOf(db, scratch);
+    const targetColumns = columnsOf(db, scratch);
+    const added = targetColumns.filter((c) => !have.includes(c) && options.mayAdd?.has(`${name}.${c}`));
+    for (const column of added) {
+        const info = all(db, `PRAGMA table_info(${ident(scratch)})`).find((c) => c.name === column)!;
+        if (Number(info.notnull) !== 0 || info.dflt_value !== null) {
+            throw new RefusedError(`${name}.${column} cannot be added by a rebuild: it is not nullable without a default`);
+        }
+    }
+    // The columns both have: copied, and compared before and after
+    const want = targetColumns.filter((c) => !added.includes(c));
     const missing = want.filter((c) => !have.includes(c));
     if (missing.length) throw new RefusedError(`${name} lacks the column(s) ${missing.join(', ')}`);
-    for (const column of have.filter((c) => !want.includes(c))) {
+    for (const column of have.filter((c) => !targetColumns.includes(c))) {
         if (!options.mayDrop.has(`${name}.${column}`)) {
             throw new RefusedError(`${name}.${column} is not part of this version's tables; it is kept, so nothing is changed`);
         }

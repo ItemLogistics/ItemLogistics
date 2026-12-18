@@ -83,16 +83,27 @@
         typingEl.classList.remove('d-none');
         form.querySelector('button').disabled = true;
 
+        function ask(conversationId) {
+            return fetch('/api/ai/chat/ask', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    conversationId: conversationId ? parseInt(conversationId, 10) : null,
+                    message: text
+                })
+            });
+        }
+
+        // A conversation belongs to the user who started it. One this browser kept from another user, or one that is
+        // gone (a restore), answers 404: forget it and start a new one.
         var conversationId = localStorage.getItem(CONV_KEY);
-        fetch('/api/ai/chat/ask', {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                conversationId: conversationId ? parseInt(conversationId, 10) : null,
-                message: text
+        ask(conversationId)
+            .then(function (r) {
+                if (r.status !== 404 || !conversationId) return r;
+                localStorage.removeItem(CONV_KEY);
+                return ask(null);
             })
-        })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 if (data.conversationId) localStorage.setItem(CONV_KEY, data.conversationId);

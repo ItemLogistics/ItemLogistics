@@ -302,6 +302,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ChatConversation>(e =>
         {
             e.HasKey(c => c.Id);
+            e.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ChatMessage>(e =>

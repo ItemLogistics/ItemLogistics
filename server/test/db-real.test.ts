@@ -50,7 +50,8 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             const db = new DatabaseSync(file, { readOnly: true });
             try {
                 assert.equal(shapeOf(db), currentShape());
-                const got = digest(db);
+                const got = digest(db, { ignoreColumns: ['ChatConversations.UserId'] });
+                assert.equal(db.prepare('SELECT count(*) AS n FROM ChatConversations WHERE UserId IS NOT NULL').get()?.n, 0);
                 for (const table of Object.keys(want.tables)) {
                     assert.equal(got.tables[table]?.rows, want.tables[table]!.rows, `${table}: rows`);
                     assert.equal(got.tables[table]?.sha256, want.tables[table]!.sha256, `${table}: data`);

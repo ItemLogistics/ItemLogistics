@@ -5,8 +5,9 @@
 //
 // Left out everywhere, as it changes on every run without any case writing data:
 //   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
-//   - the table Sessions (the server-side sign-ins of step 5 of #65, not there today): every sign-in of the harness
-//     adds a row and every sign-out ends one, so the checks of the cases (signs in, sign-in ended) stand for them
+//   - the tables Sessions and NodeState (the server-side sign-ins of step 5 of #65, empty until step 5c): every sign-in
+//     of the harness adds a row and every sign-out ends one, so the checks of the cases (signs in, sign-in ended) stand
+//     for them; NodeState holds Node's own facts about them
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
 //   - Users.LastLoginAt and the ActivityLogs rows with the action "Login"
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
@@ -19,7 +20,7 @@ import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
 
 export const IGNORED = { ApiKeys: ['LastUsedAt'] };
-export const IGNORED_TABLES = ['Sessions'];
+export const IGNORED_TABLES = ['Sessions', 'NodeState'];
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
 

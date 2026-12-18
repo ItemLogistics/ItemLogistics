@@ -11,6 +11,7 @@ import { run } from '../src/db/sqlite.ts';
 import { currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
 
 const quiet = { note: () => {} };
+const EMPTY = { rows: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' };
 const golden = (name: string): unknown => JSON.parse(readFileSync(join(FIXTURES, 'history', `${name}.after-m0001.json`), 'utf8'));
 
 function adopt(file: string): DatabaseSync {
@@ -64,8 +65,10 @@ for (const name of [...HISTORY, 'empty']) {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
             assert.equal(shapeOf(db), currentShape());
-            const got = digest(db);
-            assert.deepEqual(got.tables, want.tables);
+            // m0003 adds the owner of a conversation (NULL in every old row) and the empty tables of the sign-ins
+            const got = digest(db, { ignoreColumns: ['ChatConversations.UserId'] });
+            assert.deepEqual(got.tables, { ...want.tables, Sessions: EMPTY, NodeState: EMPTY });
+            assert.equal(db.prepare('SELECT count(*) AS n FROM ChatConversations WHERE UserId IS NOT NULL').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
             assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

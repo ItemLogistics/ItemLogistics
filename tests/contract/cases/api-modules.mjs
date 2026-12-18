@@ -11,7 +11,10 @@ export default [
     { name: 'sds', module: 'sds', path: '/api/sds' },
     { name: 'sds-item', module: 'sds', path: `/api/sds/item/${F.item.tape}`, route: '/api/sds/item/{itemId:int}' },
     { name: 'chat-status', module: 'ai', path: '/api/ai/chat/status' },
+    // A conversation belongs to the user who started it: c-admin's own, one without an owner, and one that is not there
     { name: 'chat-history', module: 'ai', path: `/api/ai/chat/history/${F.chat}`, route: '/api/ai/chat/history/{conversationId:int}' },
+    { name: 'chat-history-own', module: 'ai', path: `/api/ai/chat/history/${F.chatOwn}`, route: '/api/ai/chat/history/{conversationId:int}' },
+    { name: 'chat-history-unknown', module: 'ai', path: `/api/ai/chat/history/${F.missing}`, route: '/api/ai/chat/history/{conversationId:int}' },
     { name: 'metadata', module: 'lookup', path: '/api/metadata' },
     { name: 'number-templates', module: 'numbers', path: '/api/number-templates' },
     { name: 'number-templates-item', module: 'numbers', path: '/api/number-templates?kind=Item' },

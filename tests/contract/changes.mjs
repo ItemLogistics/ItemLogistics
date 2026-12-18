@@ -37,7 +37,7 @@ const userRow = (id, username, action, details) => ({
 const CSRF_NOTE = 'The refusal is the one of the page handlers: 400 with an empty body and no content type (decided in #65). ';
 
 export default [
-    // Step 5: sign-in kept in the database, the token check on /api, the owner of a conversation
+    // Step 5: sign-in kept in the database, the token check on /api (the owner of a conversation is in expected/)
     {
         id: 'csrf-api',
         issue: 65,
@@ -70,19 +70,6 @@ export default [
         note: `${CSRF_NOTE}Decided in #65: the token is checked before the module, so a missing token answers 400 also `
             + 'while the module is off; the role check (401, 403) still comes first, and those records stay. The recorded '
             + '400 are kit check-in, which stays open with kits off (#85), and the cost settings, which fail on the body.',
-    },
-    {
-        id: 'chat-history-owner',
-        issue: 78,
-        summary: 'A conversation of the AI chat answers 404, empty, to anyone but its owner',
-        level: 'must',
-        step: 5,
-        keys: ['api-modules|chat-history|{admin,manager,viewer,staff}|*'],
-        expect: { status: 404, type: '', body: '' },
-        note: '#78 item 1, decided: conversations get an owner, another user\'s conversation answers 404 with an empty body, '
-            + 'and one saved before the owner column (the seeded one) belongs to nobody, so it answers 404 to everyone. '
-            + 'The empty type is inferred: it follows the other empty 404s (none of the recorded ones has a type). Item 2 '
-            + '(the assistant\'s tools by role) is still open.',
     },
     {
         id: 'logout-ends-session',

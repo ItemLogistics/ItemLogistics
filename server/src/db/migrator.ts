@@ -6,12 +6,14 @@
 // sequence lower than before, and sqlite_master equal to the head schema (the result of all migrations on an empty
 // database; schema/sqlite/current.sql is the same text). Anything else is a ROLLBACK, a "refused" line and exit 1.
 // With nothing pending, a shape that differs from the head (the previous release adds InventoryItems.MetadataSource
-// again) is repaired the same way. Before a change at start, a checked copy goes to <data>/backups (backup.ts); a run
+// again) is repaired the same way, also after pending migrations; the sign-ins kept in the database then lose their live
+// rows (signin-data.ts). Before a change at start, a checked copy goes to <data>/backups (backup.ts); a run
 // that is refused removes its copy again, as the file is as it was. PRAGMA integrity_check runs before a change, not at
 // a start with nothing to do (it reads the whole file).
 //
 // Modes: start (the app's start), restore (an uploaded backup, before it replaces the data: no backup copy, always the
-// integrity check, refuses a database of a newer release and views or triggers this app never makes) and check (the
+// integrity check, refuses a database of a newer release and views or triggers this app never makes; at the end every
+// account gets a new stamp and every sign-in in the copy ends, signin-data.ts) and check (the
 // whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing).
 import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
@@ -21,10 +23,11 @@ import { MIGRATIONS } from './migrations/index.ts';
 import { MAY_DROP, ORPHANS_TO_NULL } from './migrations/m0002-normalize.ts';
 import type { Migration, MigrationContext, RowChanges } from './migrations/types.ts';
 import { converge, RefusedError } from './rebuild.ts';
+import { clearLiveSessions, endSignIns, olderReleaseRan } from './signin-data.ts';
 import {
     compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
 } from './schema.ts';
-import { all, efDate, openDb, run, scalar, type Db } from './sqlite.ts';
+import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
 
 export type Mode = 'start' | 'restore' | 'check';
 export type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, string | number>) => void;
@@ -93,24 +96,34 @@ function plan(db: Db, migrations: readonly Migration[], head: readonly SchemaObj
 
 const hasWork = (p: Plan): boolean => p.unknown.length === 0 && (p.pending.length > 0 || p.differs.length > 0);
 
-/** Runs the pending migrations (or repairs the shape) and checks the result; inside BEGIN IMMEDIATE. */
-function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): void {
+/**
+ * Runs the pending migrations, repairs what still differs from the head, and checks the result; inside BEGIN
+ * IMMEDIATE. The objects it repaired, empty when the migrations alone gave the head.
+ */
+function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): SchemaObject[] {
     const context: MigrationContext = { note: (event, fields) => log('info', event, fields) };
     const fkBefore = foreignKeyViolations(db);
     for (const [where, rows] of fkBefore) log('warn', 'foreign-key-problem', { where, rows });
     const countsBefore = rowCounts(db);
     const sequenceBefore = sequences(db);
     const declared: RowChanges = new Map();
+    const add = (changes: RowChanges): void => {
+        for (const [table, rows] of changes) declared.set(table, (declared.get(table) ?? 0) + rows);
+    };
+    if (olderReleaseRan(db)) add(clearLiveSessions(db, context.note));
     if (p.pending.length > 0) {
         for (const migration of p.pending) {
             const started = performance.now();
-            for (const [table, rows] of migration.run(db, context)) declared.set(table, (declared.get(table) ?? 0) + rows);
+            add(migration.run(db, context));
             log('info', 'migration', { id: migration.id, ms: Math.round(performance.now() - started) });
         }
         if (!countsBefore.has('SchemaMigrations')) db.prepare(BOOKKEEPING).run();
         for (const migration of p.pending) run(db, 'INSERT INTO SchemaMigrations (Id, AppliedAt) VALUES (?, ?)', migration.id, efDate());
-        declared.set('SchemaMigrations', p.pending.length);
-    } else {
+        add(new Map([['SchemaMigrations', p.pending.length]]));
+    }
+    // What an older release changed (a migration changes only its own tables)
+    const drift = compareSchema(readSchema(db), head).differs;
+    if (drift.length) {
         const tables = head.filter((o) => o.type === 'table');
         const indexes = head.filter((o) => o.type === 'index');
         converge(db, { tables, indexes }, { mayDrop: MAY_DROP, orphansToNull: ORPHANS_TO_NULL, note: context.note });
@@ -138,6 +151,7 @@ function change(db: Db, p: Plan, head: readonly SchemaObject[], log: Log): void 
     const added = after.extra.filter((o) => !extraBefore.has(`${o.type} ${o.name}`));
     if (added.length) problems.push(`the result has objects this release does not make: ${describe(added)}`);
     if (problems.length) throw new RefusedError(problems.join('; '));
+    return drift;
 }
 
 /** Switches to WAL. A failure (another program reads the file just then) is a warning: the data is ready either way. */
@@ -230,7 +244,7 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
                 return EXIT.ready;
             }
             const started = performance.now();
-            change(db, p, head, log);
+            const repaired = change(db, p, head, log);
             const from = p.applied.at(-1) ?? 'none';
             if (mode === 'check') {
                 run(db, 'ROLLBACK');
@@ -239,7 +253,7 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
             }
             run(db, 'COMMIT');
             state.committed = true;
-            if (p.pending.length === 0) log('warn', 'drift-repaired', { objects: describe(p.differs) });
+            if (repaired.length) log('warn', 'drift-repaired', { objects: describe(repaired) });
             const journal = useWal(db, log);
             log('info', 'migrated', { from, to: headId, ms: Math.round(performance.now() - started), journal, backup: state.backup ?? 'none' });
             return EXIT.ready;
@@ -310,7 +324,12 @@ export function migrate(file: string, options: MigrateOptions): number {
         db = options.mode === 'check'
             ? memoryCopy(file, exists)
             : openDb(file, { timeoutMs: options.timeoutMs ?? 30_000, untrusted: options.mode === 'restore' });
-        return migrateOpen(db, file, options, state);
+        const code = migrateOpen(db, file, options, state);
+        if (code === EXIT.ready && options.mode === 'restore') {
+            const open = db;
+            log('info', 'signins-ended', withImmediate(open, () => endSignIns(open)));
+        }
+        return code;
     } catch (error) {
         const message = (error as Error).message;
         const known = error instanceof RefusedError || error instanceof SpaceError;

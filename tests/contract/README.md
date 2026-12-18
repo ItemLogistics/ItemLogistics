@@ -326,7 +326,7 @@ move, which is a plain change of the records), then `tests/contract/run.sh recor
 
 ## Intended changes
 
-Some recorded answers are known bugs (#78, #80, #83, #85, #87, #89, the missing token check of the minimal APIs). The
+Some recorded answers are known bugs (#80, #83, #85, #87, #89, the missing token check of the minimal APIs). The
 new server (#65) fixes them, so it must not copy those answers, and it must not fail the contract for them either.
 `changes.mjs` lists each such change with the answer the new server gives instead; `lib/changes.mjs` reads it.
 
