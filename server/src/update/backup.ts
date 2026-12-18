@@ -2,15 +2,17 @@
 // is stopped, backups/<from>-to-<to>-<UTC time>/ (root 0700) gets: the SQLite files of the data folder (inventory.db
 // and its -wal, -shm and -journal, as they lie: copied together after the stop they are consistent), checked on a
 // scratch copy with PRAGMA integrity_check (dbcheck.ts); the rest of the data folder in data/ (sign-in keys,
-// https.pfx, local-api.key, ...; not backups/, logs/ or tools/ with cloudflared) and the CA folder in ca/ (tree.ts);
-// the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256, mode and owner and what
-// was skipped (a symbolic link is never followed), synced, then the marker `complete`. A restore checks every sha256
-// first, then puts the files back under temporary names renamed into place (owner and mode as they were) and checks
-// the database bytes again: every file of the set then has the bytes it had at the backup, and a database file that
-// was not there is removed; other files the newer version added stay. A database file that is a link refuses the run
-// before anything stops.
+// https.pfx, local-api.key, ...; not backups/, logs/, tools/ with cloudflared or .sessions-carry.json*) and the CA
+// folder in ca/ (tree.ts); the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256,
+// mode and owner and what was skipped (a symbolic link is never followed), synced, then the marker `complete`. A
+// restore checks every sha256 first, then puts the files back under temporary names renamed into place (owner and mode
+// as they were) and checks the database bytes again: every file of the set then has the bytes it had at the backup,
+// and a database file that was not there is removed; other files the newer version added stay. A database file that is
+// a link refuses the run before anything stops. The sign-ins of the data a restore replaces are carried into it by
+// sessions-carry.ts around restoreData.
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CARRY_APPLYING, CARRY_FILE, CARRY_TEMP } from '../db/sessions-carry-file.ts';
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
 import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
@@ -20,8 +22,11 @@ import { UpdateRefused } from './verify.ts';
 
 export const DB_FILES = ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db-journal'] as const;
 export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf', RENEW_UNIT, RENEW_TIMER] as const;
-/** Not in a backup set: the database files (saved on their own), the app's own backups, its logs, downloaded tools. */
-const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools']);
+/**
+ * Not in a backup set: the database files (saved on their own), the app's own backups, its logs, downloaded tools, and
+ * the sign-ins carried into restored data (sessions-carry.ts), which belong to that one restore only.
+ */
+const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools', CARRY_FILE, CARRY_TEMP, CARRY_APPLYING]);
 export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
 const SET_NAME = /^(\d{2}\.\d{4}\.\d{4}-[a-z]+)-to-(\d{2}\.\d{4}\.\d{4}-[a-z]+)-(\d{8}T\d{6}Z)$/;
 

@@ -119,7 +119,7 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     });
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const node = await theNode();
-    assert.deepEqual(cmdline(node), [nodeExe, '--disable-sigusr1', nodeServer, 'serve']);
+    assert.deepEqual(cmdline(node), [nodeExe, '--disable-sigusr1', nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '200 Healthy');

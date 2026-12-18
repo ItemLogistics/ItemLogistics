@@ -42,8 +42,8 @@ The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no
 ## How the .NET app runs it
 
 ```bash
-node --disable-sigusr1 src/main.ts serve        # development
-node --disable-sigusr1 server.mjs serve         # the bundle
+node --disable-sigusr1 src/main.ts serve --db <file>     # development
+node --disable-sigusr1 server.mjs serve --db <file>      # the bundle
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
@@ -69,6 +69,12 @@ opening the inspector.
   ```json
   {"time":"2026-12-17T12:00:00.000Z","level":"info","msg":"ready","event":"ready","hostname":"127.0.0.1","port":40123,"pid":4711}
   ```
+- **Database:** `--db` names the shared database file, an absolute path (#65 step 5b). Node keeps the sign-ins there
+  (`src/signin`): the routes `POST /internal/session/{check,start,keep,bridge,end}` and the sign-out `POST
+  /Auth/Logout`, which .NET calls and forwards from step 5c on. A connection per call; a write waits at most 2 s for the
+  lock and then answers 503. Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once at
+  the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
+  hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
 - **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port or translation files.
 
 To try it by hand, keep stdin open after the key with `cat`, and stop it with Ctrl+C:
@@ -151,6 +157,17 @@ the app does not start, and a restore is refused.
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
   refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
   would lose a column of unknown origin is refused.
+- **Sign-ins carried over a data rollback** (#65 step 5b): the updater's `rollback` with data and its put-back after a
+  failed update restore a backup set, whose `Sessions` rows are those of that moment. So it reads the sign-ins of the
+  data it replaces (from a scratch copy, never the live file), ends those that no longer counted there, and leaves them
+  in `<data folder>/.sessions-carry.json` (0600, owned by the data folder's owner; never part of a backup set). The
+  next start applies the file once the database is ready: `Sessions` and the carried `NodeState` keys become its rows
+  (rows of a user that is gone are skipped), event `sessions-carried` {count, skipped}, and the file goes. It is renamed
+  to `.sessions-carry.json.applying` first and removed only after `COMMIT`. A file that is not valid, or an `.applying`
+  one left by a start cut short, ends every live sign-in instead (`sessions-carry-refused`): a sign-out, never a
+  revival. When the older release's mark was found at this start, only the file's ended rows are applied. `--check`,
+  `--for-restore` and a newer release's database leave the file alone. A target from before step 4 or without
+  `Sessions` gets no file.
 - **A newer release's database** (it has a migration this release does not know) is left alone at a start, with a
   warning; a restore refuses it.
 - `schema/sqlite/current.sql` is the result, generated (`npm run schema`); the C# tests create their databases from it,

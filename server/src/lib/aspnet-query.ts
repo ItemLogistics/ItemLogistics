@@ -1,6 +1,8 @@
 // A query value read the way ASP.NET Core binds `string? name` in a minimal API (QueryHelpers): names ignore case and
 // are decoded too, '+' is a space, %XX sequences are decoded as UTF-8, and a sequence that is not valid UTF-8 stays as
-// it was written. Several values are joined with commas, empty ones left out (StringValues.ToString).
+// it was written. Several values are joined with commas, empty ones left out (StringValues.ToString). A Razor page
+// handler takes the first value instead (queryValues); a cookie value is decoded without the '+' rule
+// (unescapeDataString, as Uri.UnescapeDataString).
 
 const fatal = new TextDecoder('utf-8', { fatal: true });
 
@@ -45,8 +47,8 @@ function decodeRun(text: string, at: number): [string, number] {
     return [out, at + starts.length * 3];
 }
 
-export function decodeQueryPart(raw: string): string {
-    const text = raw.replace(/\+/g, ' ');
+/** %XX sequences decoded as UTF-8, everything else as it is (Uri.UnescapeDataString). */
+export function unescapeDataString(text: string): string {
     let out = '';
     for (let i = 0; i < text.length; ) {
         if (isHexPair(text, i)) {
@@ -61,21 +63,26 @@ export function decodeQueryPart(raw: string): string {
     return out;
 }
 
-// undefined when the query has no such name, as a missing parameter is null in .NET.
-export function queryValue(url: string, name: string): string | undefined {
+export const decodeQueryPart = (raw: string): string => unescapeDataString(raw.replace(/\+/g, ' '));
+
+/** Every value of the name in the query of a URL, in order, empty ones too; none when the name is not there. */
+export function queryValues(url: string, name: string): string[] {
     const start = url.indexOf('?');
-    if (start < 0) return undefined;
+    if (start < 0) return [];
     const end = url.indexOf('#', start);
     const wanted = name.toLowerCase();
-    let found = false;
     const values: string[] = [];
     for (const pair of url.slice(start + 1, end < 0 ? undefined : end).split('&')) {
         if (pair === '') continue;
         const at = pair.indexOf('=');
         if (decodeQueryPart(at < 0 ? pair : pair.slice(0, at)).toLowerCase() !== wanted) continue;
-        found = true;
-        const value = at < 0 ? '' : decodeQueryPart(pair.slice(at + 1));
-        if (value !== '') values.push(value);
+        values.push(at < 0 ? '' : decodeQueryPart(pair.slice(at + 1)));
     }
-    return found ? values.join(',') : undefined;
+    return values;
+}
+
+// undefined when the query has no such name, as a missing parameter is null in .NET.
+export function queryValue(url: string, name: string): string | undefined {
+    const values = queryValues(url, name);
+    return values.length === 0 ? undefined : values.filter((v) => v !== '').join(',');
 }

@@ -66,12 +66,15 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `ca` | `itemlogistics-cert init`, `issue`, `status`, `export-ca`; `openssl verify -x509_strict -purpose sslserver`, the SAN, the `.pfx` without a password and without `-legacy`, the fingerprint file; a second `init` and a name outside the constraints refused |
 | `https` | until PH1b's `use`: the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2 |
 | `move-old` | an install by the README's old steps (`/opt/inventorystore`, `inventorystore.service` with a drop-in, data in `/var/lib/inventorystore`): `install.sh` without `--move-old` refuses, with it the row moves over, the old unit is stopped and disabled, its drop-in taken over |
+| `sessions-carry` | the sign-ins kept in the database over a data rollback (#65 step 5b): rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |
 
 ## Last run
 
 2026-12-18, packages of commit d9df03d (v1 `26.1218.0428-plus`, v2 `26.1218.0444-plus`): all eleven scenarios pass on
 each distribution. Again on Debian 13 after step 3g, the signing key and the `-il` suffix (v1 `26.1218.0606-il`, v2
-`26.1218.0633-il`): all pass.
+`26.1218.0633-il`): all pass. `sessions-carry` (step 5b, packages of commit 52d23d5: v1 `26.1218.2024-il`, v2 `26.1218.2045-il`)
+passes on each distribution; `rollback`, `broken`, `kill`, `power-cut`, `apply` and `migrate-refuses` pass again on
+Debian 13 with those packages.
 
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|

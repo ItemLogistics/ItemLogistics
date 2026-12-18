@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { printable, run, type Context } from '../src/update/cli.ts';
@@ -176,10 +176,8 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
         }
         writeFileSync(join(sources, file), source);
     }
-    mkdirSync(join(dir, 'slot-build/src/tls'));
-    for (const file of readdirSync(join(serverDir, 'src/tls'))) {
-        writeFileSync(join(dir, 'slot-build/src/tls', file), readFileSync(join(serverDir, 'src/tls', file)));
-    }
+    // The other folders the updater imports from, as they are.
+    for (const folder of ['tls', 'db', 'signin']) cpSync(join(serverDir, 'src', folder), join(dir, 'slot-build/src', folder), { recursive: true });
     const slotBuild = bundle('update-slot.mjs', [], join(sources, 'main.ts'));
     const evil = newKey('test-evil');
     const preload = join(dir, 'preload.mjs');
@@ -206,9 +204,12 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
     assert.match(refused.stderr, /check 2 of 6\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
 });
 
-test('the updater imports only Node\'s modules, its own folder and src/tls', () => {
+// src/db and src/signin only for the sign-ins carried over a data rollback (update/sessions-carry.ts): src/db imports
+// nothing but node: and its own files (db-schema-file.test.ts), src/signin/rules.ts nothing but node:.
+test('the updater imports only Node\'s modules, its own folder, src/tls and the sign-in rules and carry file', () => {
     const src = join(serverDir, 'src');
     const folders = [join(src, 'update'), join(src, 'tls')];
+    const shared = [join(src, 'db'), join(src, 'db', 'migrations'), join(src, 'signin')];
     const seen = new Set<string>();
     const visit = (file: string): void => {
         if (seen.has(file)) return;
@@ -217,14 +218,18 @@ test('the updater imports only Node\'s modules, its own folder and src/tls', () 
         for (const m of source.matchAll(/^\s*(?:import|export)\b[^'"]*?from\s+'([^']+)'/gm)) {
             const spec = m[1]!;
             if (spec.startsWith('node:')) continue;
-            assert.match(spec, /^(\.\/|\.\.\/tls\/|\.\.\/update\/)[a-z0-9-]+\.ts$/, `${file} imports ${spec}`);
+            assert.match(spec, /^\.\.?\/([a-z]+\/)?[a-z0-9-]+\.ts$/, `${file} imports ${spec}`);
             const target = resolve(dirname(file), spec);
-            assert.ok(folders.includes(dirname(target)), `${file} imports ${spec} from outside src/update and src/tls`);
+            assert.ok([...folders, ...shared].includes(dirname(target)), `${file} imports ${spec} from outside the updater's folders`);
             visit(target);
         }
     };
     visit(join(folders[0]!, 'main.ts'));
-    assert.deepEqual([...seen].map((f) => f.slice(src.length + 1)).sort(),
+    const inside = (f: string) => folders.includes(dirname(f));
+    assert.deepEqual([...seen].filter(inside).map((f) => f.slice(src.length + 1)).sort(),
         folders.flatMap((f) => readdirSync(f).map((name) => `${f.slice(src.length + 1)}/${name}`)).sort(),
         'every file of src/update and src/tls is part of the updater');
+    assert.deepEqual([...seen].filter((f) => !inside(f)).map((f) => f.slice(src.length + 1)).sort(), [
+        'db/migrations/types.ts', 'db/schema.ts', 'db/sessions-carry-file.ts', 'db/signin-data.ts', 'db/sqlite.ts', 'signin/rules.ts',
+    ]);
 });

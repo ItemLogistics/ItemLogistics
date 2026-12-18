@@ -255,6 +255,11 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   is undone (it is kept in the fresh set). The `updater` link moves to the previous release only if its updater
   passes its self test. Sets are ordered by a sequence number in `backup.json`, not by the clock, which may step
   back on a server without a time source.
+- A data rollback (manual or the put-back after a failed update) carries the sign-ins of the data it replaces into
+  the restored data (#65 step 5b, server/README.md): a sign-out or a new stamp since the set was taken still counts.
+  They are kept in `state/sessions-carry.json` before the restore begins, so `resume` after a power cut carries the
+  same rows; scratch copies live in `backups/.carry` (0700) and are removed by every run. `--keep-data` carries
+  nothing.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
+import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 export function serverTests(entry: string, texts: string): void {
     const run = (t: TestContext, options?: StartOptions): Running => {
@@ -190,11 +191,71 @@ export function serverTests(entry: string, texts: string): void {
         assert.ok(!server.stdout().includes('"event":"ready"'));
     });
 
-    test('exits 2 without the serve command', async (t) => {
-        for (const args of [[], ['migrate'], ['serve', 'extra']]) {
+    test('exits 2 without the serve command, or with --db not followed by one absolute file', async (t) => {
+        for (const args of [[], ['migrate'], ['serve', 'extra'], ['serve', '--db'], ['serve', '--db', 'inventory.db'], ['serve', '--db', '/x.db', 'extra'],
+            ['serve', '--DB', '/x.db'], ['serve', '/x.db', '--db']]) {
             const server = run(t, { args });
             assert.equal((await exitWithin(server, 5000)).code, 2, `args ${args.join(' ')}`);
             assert.match(server.stderr(), /usage/);
+        }
+    });
+
+    // The session service (#65 step 5): serve --db <file>, as the .NET app starts it.
+    const session = (port: number, key: string, route: string, body: unknown): Promise<Response> =>
+        fetch(`http://127.0.0.1:${port}/internal/session/${route}`, {
+            method: 'POST', headers: { 'X-Internal-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+    const startBody = { userId: 1, username: 'alex', persistent: false, secure: false, replaces: [], oldCookies: [] };
+
+    test('serve --db opens the sign-ins of the database, quietly when it is in WAL mode', async (t) => {
+        const key = newKey();
+        const server = run(t, { key, args: ['serve', '--db', signinDb(t)] });
+        const { port } = await server.ready;
+        const res = await session(port, key, 'start', startBody);
+        assert.equal(res.status, 200);
+        const token = String(((await res.json()) as { setCookie: string[] }).setCookie[0]).slice('inv_session='.length, 'inv_session='.length + 43);
+        assert.equal((await session(port, key, 'check', { token })).status, 200);
+        assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
+        server.child.stdin!.end();
+        await exitWithin(server, 5000);
+        assert.ok(!server.stdout().includes(token), 'no token on stdout');
+    });
+
+    test('serve --db warns when the database is not in WAL mode', async (t) => {
+        const server = run(t, { args: ['serve', '--db', signinDb(t, { wal: false })] });
+        await server.ready;
+        assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn').map((l) => [l['msg'], l['journalMode']]),
+            [['the database is not in WAL mode', 'delete']]);
+    });
+
+    test('the session routes answer 503 without --db and without the Sessions table, and say why once', async (t) => {
+        for (const args of [['serve'], ['serve', '--db', signinDb(t, { sessions: false })]]) {
+            const key = newKey();
+            const server = run(t, { key, args });
+            const { port } = await server.ready;
+            for (let i = 0; i < 2; i++) assert.equal((await session(port, key, 'start', startBody)).status, 503, args.join(' '));
+            assert.equal((await session(port, key, 'end', { tokens: [] })).status, 503);
+            const logout = await fetch(`http://127.0.0.1:${port}/Auth/Logout`, { method: 'POST', headers: { 'X-Internal-Key': key }, redirect: 'manual' });
+            assert.deepEqual([logout.status, logout.headers.getSetCookie()], [503, []]);
+            assert.equal(server.lines().filter((l) => l['event'] === 'sessions-unavailable').length, 1, args.join(' '));
+        }
+    });
+
+    test('the clean-up runs on its timer', async (t) => {
+        const file = signinDb(t);
+        addSession(file, { Id: 'ended-long-ago', UserId: 1, EndedAt: Date.now() - 2 * DAY });
+        addSession(file, { Id: 'live', UserId: 1, ExpiresAt: Date.now() + DAY });
+        const server = run(t, { args: ['serve', '--db', file], env: { ITEMLOGISTICS_NODE_CLEANUP_MS: '50' } });
+        await server.ready;
+        for (let i = 0; i < 100 && !server.lines().some((l) => l['event'] === 'sessions-cleaned'); i++) await new Promise((r) => setTimeout(r, 50));
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'sessions-cleaned').map((l) => [l['deleted'], l['batches']]), [[1, 1]]);
+        assert.deepEqual(sessions(file).map((r) => r.Id), ['live']);
+    });
+
+    test('exits 2 on a bad clean-up interval', async (t) => {
+        for (const value of ['0', 'x', '86400001', '1.5']) {
+            const server = run(t, { env: { ITEMLOGISTICS_NODE_CLEANUP_MS: value } });
+            assert.equal((await exitWithin(server, 5000)).code, 2, value);
         }
     });
 }

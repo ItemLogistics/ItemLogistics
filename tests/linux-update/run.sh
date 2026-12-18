@@ -5,7 +5,7 @@
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
 # Scenarios (default: all): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
-# move-old.
+# move-old sessions-carry.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
 # which is removed at the end with its throwaway key. KEEP=1 keeps the container of a failed scenario.
 # Results: one line per distribution and scenario on stdout and in $RESULTS/summary.txt (default
@@ -22,7 +22,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old"
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry"
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
 

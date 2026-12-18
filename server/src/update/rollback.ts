@@ -6,13 +6,15 @@
 // if the previous release does not get healthy (or a power cut ends the run), the current one comes back on that fresh
 // set. The steps are those of apply (state.ts): stop, backup, switch (current and the units of the older set),
 // restore (recorded before its data goes back, unless --keep-data, which keeps the current data: section 5's
-// checklist), start, healthy, finish.
-import { backupBytes, checkBackup, restoreData, restoreUnits, takeBackup, type BackupSet } from './backup.ts';
+// checklist), start, healthy, finish. The sign-ins of the current data, read from the fresh set, are carried into the
+// restored data (sessions-carry.ts).
+import { backupBytes, checkBackup, restoreUnits, takeBackup, type BackupSet } from './backup.ts';
 import { requireInstalled } from './apply.ts';
 import { previousRelease } from './prune.ts';
 import { pointAt } from './release.ts';
 import { daemonReload, stopService } from './service.ts';
 import { checkSpace } from './staging.ts';
+import { restoreCarrying } from './sessions-carry.ts';
 import { refuseOpen } from './state.ts';
 import { done, finish, goBack, manualSteps, startAndCheck, type Env, type Outcome } from './steps.ts';
 import { UpdateRefused } from './verify.ts';
@@ -63,7 +65,7 @@ export async function rollback(env: Env, options: RollbackOptions): Promise<Outc
         if (!options.keepData) {
             // Recorded before the first file changes: a cut in the middle of the restore puts the fresh set back.
             await done(env, 'restore');
-            await restoreData(l, set);
+            await restoreCarrying(l, set, fresh, log);
             log.info(`restored the data of ${set.name} (sha256 checked)`);
         }
         await done(env, 'start');
