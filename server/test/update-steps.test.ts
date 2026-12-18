@@ -1,0 +1,291 @@
+// The parts of an update run one by one (docs/offline-updates.md, section 4.4): the free-space check, the lock, the
+// backup set and its restore byte for byte, the switch of current and back, the unit kept and put back, the time
+// spans of systemd, and staging with the tree check.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+    chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { checkBackup, databaseSize, listBackups, readBackup, restoreDatabase, restoreUnits, takeBackup } from '../src/update/backup.ts';
+import { breakStaleLock, takeLock } from '../src/update/lock.ts';
+import { installedRelease, linkedVersion, pointAt, putUnit } from '../src/update/release.ts';
+import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
+import { checkSpace, checkTree, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
+import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
+import { newKey, trust, workFolder } from './update-helpers.ts';
+import { DB, installRelease, makeRoot, NEW, OLD, releaseFiles, WAL, writeSignedPackage } from './update-root.ts';
+
+const dir = workFolder();
+const key = newKey('test-steps');
+const keys = trust([key, 'test']);
+
+const isRefused = (pattern: RegExp, step = 0) => (error: unknown): boolean => {
+    assert.ok(error instanceof UpdateRefused, String(error));
+    assert.equal(error.step, step, error.message);
+    assert.match(error.message, pattern);
+    return true;
+};
+
+test('free space: the needs of one file system add up, plus a tenth and a margin', async () => {
+    const fs = (free: Record<string, number>, devices: Record<string, number>): FileSystems => ({
+        device: async (p) => devices[p]!, free: async (p) => free[p]!,
+    });
+    const needs = [
+        { path: '/staging', bytes: 100e6, what: 'the package copy' },
+        { path: '/opt', bytes: 300e6, what: 'the release' },
+        { path: '/backups', bytes: 50e6, what: 'the database backup' },
+    ];
+    const enough = 450e6 + 45e6 + SPACE_MARGIN;
+    await checkSpace(needs, fs({ '/staging': enough, '/opt': enough, '/backups': enough }, { '/staging': 1, '/opt': 1, '/backups': 1 }));
+    await assert.rejects(checkSpace(needs, fs({ '/staging': enough - 1 }, { '/staging': 1, '/opt': 1, '/backups': 1 })),
+        isRefused(/not enough free space on the file system of \/staging: it needs \d+ MB \(the package copy 96 MB, the release 287 MB, the database backup 48 MB, plus a margin\)/));
+    // On separate file systems each needs only its own share.
+    const separate = { '/staging': 1, '/opt': 2, '/backups': 3 };
+    await checkSpace(needs, fs({ '/staging': 110e6 + SPACE_MARGIN, '/opt': 330e6 + SPACE_MARGIN, '/backups': 55e6 + SPACE_MARGIN }, separate));
+    await assert.rejects(checkSpace(needs, fs({ '/staging': 1e9, '/opt': 1e9, '/backups': 1e6 }, separate)), isRefused(/of \/backups/));
+    // The real file systems answer too.
+    await checkSpace([{ path: dir, bytes: 1, what: 'a byte' }]);
+});
+
+test('the lock: one holder, a stale lock removed, a running updater or install.sh refused', async () => {
+    const { l } = makeRoot(dir);
+    const notes: string[] = [];
+    const lock = await takeLock(l, 'apply', (n) => notes.push(n));
+    assert.equal(readFileSync(l.lockFile, 'utf8'), `${process.pid} apply\n`);
+    // Another updater sees the lock; its holder runs update.mjs.
+    mkdirSync(join(l.proc, String(process.pid)), { recursive: true });
+    writeFileSync(join(l.proc, String(process.pid), 'cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0x\0');
+    await assert.rejects(takeLock(l, 'rollback', () => {}), isRefused(new RegExp(`another itemlogistics-update runs \\(process ${process.pid}, apply\\)`)));
+    await lock.release();
+    assert.equal(existsSync(l.lockFile), false);
+
+    // A lock of a process that is gone, or whose id now belongs to another program, is stale.
+    writeFileSync(l.lockFile, '999999 apply\n');
+    const again = await takeLock(l, 'prune', (n) => notes.push(n));
+    assert.match(notes.join('\n'), /removed a stale lock \("999999 apply"\)/);
+    await again.release();
+    writeFileSync(l.lockFile, `${process.pid} apply\n`);
+    writeFileSync(join(l.proc, String(process.pid), 'cmdline'), 'bash\0');
+    await (await takeLock(l, 'prune', () => {})).release();
+
+    // install.sh running (from a package or from an installed release) refuses the updater.
+    mkdirSync(join(l.proc, '4711'));
+    writeFileSync(join(l.proc, '4711', 'cmdline'), 'sh\0app/system/install.sh\0--lan\0x\0');
+    await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/install\.sh runs \(process 4711\)/));
+    rmSync(join(l.proc, '4711'), { recursive: true });
+
+    // Also `cd app/system && sudo sh install.sh`: a relative install.sh next to the unit and the wrapper, found
+    // through the process's folder. Another program's install.sh is none of ours; an unreadable folder counts as ours.
+    const system = join(dir, 'package/app/system');
+    mkdirSync(system, { recursive: true });
+    writeFileSync(join(system, 'itemlogistics.service'), '');
+    writeFileSync(join(system, 'itemlogistics-update'), '');
+    mkdirSync(join(l.proc, '4712'));
+    writeFileSync(join(l.proc, '4712', 'cmdline'), 'sh\0install.sh\0');
+    symlinkSync(system, join(l.proc, '4712', 'cwd'));
+    await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/install\.sh runs \(process 4712\)/));
+    rmSync(join(l.proc, '4712', 'cwd'));
+    symlinkSync(join(dir, 'package'), join(l.proc, '4712', 'cwd'));
+    await (await takeLock(l, 'apply', () => {})).release();
+    rmSync(join(l.proc, '4712', 'cwd'));
+    await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/install\.sh runs \(process 4712\)/));
+    rmSync(join(l.proc, '4712'), { recursive: true });
+    assert.deepEqual(readdirSync(l.state).filter((n) => n.startsWith('apply.lock')), [], 'no lock and no temporary file left');
+
+    // Without the state folder there is no install.
+    rmSync(l.state, { recursive: true });
+    await assert.rejects(takeLock(l, 'apply', () => {}), isRefused(/state is missing/));
+});
+
+test('a stale lock is removed only while it is still the one judged stale', async () => {
+    const { l } = makeRoot(dir);
+    // Two updaters judged "999999 apply" stale; the first removed it and took the lock: the second must leave it.
+    writeFileSync(l.lockFile, '888 apply\n');
+    assert.equal(await breakStaleLock(l, '999999 apply\n'), false);
+    assert.equal(readFileSync(l.lockFile, 'utf8'), '888 apply\n');
+    assert.deepEqual(readdirSync(l.state).filter((n) => n !== 'apply.lock'), []);
+    assert.equal(await breakStaleLock(l, '888 apply\n'), true);
+    assert.equal(existsSync(l.lockFile), false);
+    assert.equal(await breakStaleLock(l, '888 apply\n'), true, 'a lock that is gone already is fine');
+});
+
+test('a backup set holds the database files and units byte for byte; a restore brings exactly those bytes back', async () => {
+    const { l } = makeRoot(dir);
+    assert.equal(await databaseSize(l), DB.length + WAL.length);
+    const set = await takeBackup(l, OLD, NEW, new Date('2027-01-15T09:30:00Z'));
+    assert.equal(set.name, `${OLD}-to-${NEW}-20270115T093000Z`);
+    assert.deepEqual(set.info.files.map((f) => [f.name, f.size]), [['inventory.db', DB.length], ['inventory.db-wal', WAL.length]]);
+    assert.deepEqual(set.info.units.map((f) => f.name), ['itemlogistics.service', 'airgap.conf']);
+    assert.ok(existsSync(join(set.dir, 'complete')));
+    assert.deepEqual(await readBackup(l, set.name), set);
+
+    // The new version writes: the database changes, a -shm appears, the -wal is gone.
+    writeFileSync(join(l.data, 'inventory.db'), 'changed by the new version');
+    writeFileSync(join(l.data, 'inventory.db-shm'), 'shm');
+    rmSync(join(l.data, 'inventory.db-wal'));
+    await restoreDatabase(l, set);
+    assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
+    assert.deepEqual(readFileSync(join(l.data, 'inventory.db-wal')), WAL);
+    assert.equal(existsSync(join(l.data, 'inventory.db-shm')), false, 'a file the set does not hold is removed');
+
+    // A link planted in place of the database is removed as a link, never followed.
+    const outside = join(dir, 'outside.txt');
+    writeFileSync(outside, 'not to be touched');
+    rmSync(join(l.data, 'inventory.db'));
+    symlinkSync(outside, join(l.data, 'inventory.db'));
+    await assert.rejects(databaseSize(l), isRefused(/inventory\.db is a symbolic link; the updater does not follow it/));
+    await restoreDatabase(l, set);
+    assert.equal(readFileSync(outside, 'utf8'), 'not to be touched');
+    assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
+
+    // A set whose bytes changed is refused, and so is one without its complete marker.
+    writeFileSync(join(set.dir, 'inventory.db-wal'), 'tampered');
+    await assert.rejects(checkBackup(set), isRefused(/is damaged: inventory\.db-wal does not have the bytes it had/));
+    await assert.rejects(restoreDatabase(l, set), isRefused(/damaged/));
+    rmSync(join(set.dir, 'complete'));
+    assert.equal(await readBackup(l, set.name), null);
+    assert.deepEqual((await listBackups(l)).map((b) => [b.name, b.set]), [[set.name, null]]);
+});
+
+test('switch and switch back: current and its unit move together, the drop-in stays the site\'s', async () => {
+    const { l } = makeRoot(dir);
+    installRelease(l, NEW);
+    assert.equal(await installedRelease(l), OLD);
+    const set = await takeBackup(l, OLD, NEW);
+    assert.equal(await putUnit(l, NEW), true);
+    assert.equal(await putUnit(l, NEW), false, 'the same unit again changes nothing');
+    await pointAt(l, 'current', NEW);
+    assert.equal(readlinkSync(l.current), `releases/${NEW}`);
+    assert.equal(await installedRelease(l), NEW);
+    assert.equal(await linkedVersion(l, 'updater'), OLD);
+    assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-plus/);
+
+    // Back: the link, and the unit and air-gap drop-in as the set holds them (also when the drop-in was changed).
+    writeFileSync(l.airgapDropIn, 'changed');
+    await pointAt(l, 'current', OLD);
+    assert.equal(await restoreUnits(l, set), true);
+    assert.equal(await restoreUnits(l, set), false);
+    assert.equal(readFileSync(l.unitFile, 'utf8'), releaseFiles(OLD)['system/itemlogistics.service']![0]);
+    assert.match(readFileSync(l.airgapDropIn, 'utf8'), /IPAddressAllow=localhost 192\.168\.10\.0\/24/);
+    assert.equal(await installedRelease(l), OLD);
+
+    // current pointing elsewhere is no release.
+    rmSync(l.current);
+    symlinkSync('/etc', l.current);
+    await assert.rejects(installedRelease(l), /points at "\/etc", which is not a release/);
+});
+
+test('systemd time spans', () => {
+    assert.equal(parseTimespan('15min'), 900_000);
+    assert.equal(parseTimespan('1h 30min'), 5_400_000);
+    assert.equal(parseTimespan('90'), 90_000);
+    assert.equal(parseTimespan('1min 30s 500ms'), 90_500);
+    assert.equal(parseTimespan('infinity'), null);
+    assert.equal(parseTimespan(''), null);
+    assert.equal(parseTimespan('5 parsecs'), null);
+});
+
+test('staging copies and checks the package; the tree check wants VERSION, COMMIT and every file install.sh needs', async () => {
+    const { l } = makeRoot(dir);
+    const built = writeSignedPackage(join(dir, 'stick'), NEW, key);
+    const { manifest } = checkSigned(readFileSync(built.sigPath, 'utf8'), keys);
+    const staged = await stagePackage(l, built.path, manifest);
+    assert.deepEqual(readFileSync(staged), readFileSync(built.path));
+    const incoming = await unpackRelease(l, staged, manifest);
+    assert.equal(incoming, l.incoming(NEW));
+    assert.equal(readFileSync(join(incoming, 'VERSION'), 'utf8'), `${NEW}\n`);
+
+    // A symlink on the stick, and bytes that differ from the manifest, are refused at check 5.
+    const link = join(dir, 'stick/link.tar.gz');
+    symlinkSync(built.path, link);
+    await assert.rejects(stagePackage(l, link, manifest), isRefused(/is a symbolic link/, 5));
+    const copy = join(dir, 'stick/copy.tar.gz');
+    const bytes = readFileSync(built.path);
+    bytes[bytes.length - 5]! ^= 1;
+    writeFileSync(copy, bytes);
+    await assert.rejects(stagePackage(l, copy, manifest), isRefused(/sha256 .* the package was changed/, 5));
+
+    rmSync(join(incoming, 'COMMIT'));
+    await assert.rejects(checkTree(incoming, manifest), isRefused(/lacks app\/COMMIT/, 6));
+    writeFileSync(join(incoming, 'COMMIT'), `${'0'.repeat(40)}\n`);
+    await assert.rejects(checkTree(incoming, manifest), isRefused(/app\/COMMIT says "0{40}", the manifest/, 6));
+    writeFileSync(join(incoming, 'COMMIT'), `${manifest.commit}\n`);
+    writeFileSync(join(incoming, 'VERSION'), 'x\n');
+    await assert.rejects(checkTree(incoming, manifest), isRefused(/app\/VERSION says "x"/, 6));
+    writeFileSync(join(incoming, 'VERSION'), `${NEW}\n`);
+    chmodSync(join(incoming, 'node/node'), 0o644);
+    await assert.rejects(checkTree(incoming, manifest), isRefused(/app\/node\/node in the package is not executable/, 6));
+});
+
+test('backup sets are ordered by their sequence, not by the clock, which may step back on a server without time source', async () => {
+    const { l } = makeRoot(dir);
+    const first = await takeBackup(l, OLD, NEW, new Date('2027-02-01T00:00:00Z'));
+    const second = await takeBackup(l, NEW, OLD, new Date('2027-01-01T00:00:00Z'));
+    assert.deepEqual([first.info.sequence, second.info.sequence], [1, 2]);
+    assert.deepEqual((await listBackups(l)).map((b) => b.name), [second.name, first.name]);
+    // A backup.json without a sequence is no valid set.
+    const info = join(first.dir, 'backup.json');
+    writeFileSync(info, readFileSync(info, 'utf8').replace(/"sequence": 1,/, ''));
+    assert.equal(await readBackup(l, first.name), null);
+});
+
+test('a crash loop is seen while systemctl start still waits, and during the health wait', async () => {
+    let state = 'activating';
+    let release: ((r: Result) => void) | null = null;
+    const calls: string[] = [];
+    const sc: Systemctl = async (...args) => {
+        calls.push(args.join(' '));
+        if (args[0] === 'start') return new Promise<Result>((resolve) => { release = resolve; });
+        if (args[0] === 'show') return { code: 0, stdout: `${state}\n`, stderr: '' };
+        return { code: 1, stdout: '', stderr: '' };
+    };
+    const pending = startWatched(sc, 20);
+    await new Promise((r) => setTimeout(r, 70));
+    state = 'auto-restart';
+    assert.match((await pending) ?? '', /itemlogistics\.service ended and systemd restarts it again and again/);
+    release!({ code: 1, stdout: '', stderr: 'canceled' });
+
+    // A start that returns at once asks nothing more.
+    calls.length = 0;
+    const quick: Systemctl = async (...args) => {
+        calls.push(args.join(' '));
+        return { code: 0, stdout: '', stderr: '' };
+    };
+    assert.equal(await startWatched(quick, 20), null);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual(calls, ['start itemlogistics']);
+
+    state = 'auto-restart-queued';
+    assert.match((await waitHealthy(sc, { port: 1, timeoutMs: 60_000, intervalMs: 20 })) ?? '', /restarts it again and again/);
+});
+
+test('Ctrl-C or a hangup at the terminal does not reach systemctl: it runs in its own process group', async () => {
+    const { root, l } = makeRoot(dir);
+    const flag = join(root, 'started-systemctl');
+    writeFileSync(l.tool('systemctl'), `#!/bin/sh\nPATH=/usr/bin:/bin\ntouch '${flag}'\nsleep 2\nexit 0\n`, { mode: 0o755 });
+    const script = join(root, 'start.mjs');
+    const url = (p: string) => JSON.stringify(pathToFileURL(join(import.meta.dirname, p)).href);
+    writeFileSync(script, `import { startService, systemctl } from ${url('../src/update/service.ts')};
+import { layout } from ${url('../src/update/paths.ts')};
+for (const s of ['SIGINT', 'SIGHUP']) process.on(s, () => console.log('ignored', s));
+try { await startService(systemctl(layout(process.argv[2]))); console.log('started'); }
+catch (error) { console.log('failed:', error.message); process.exitCode = 1; }
+`);
+    // The child leads a process group of its own, as the updater does at the terminal; the signals go to the group.
+    const child = spawn(process.execPath, [script, root], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    child.stderr.on('data', (chunk) => { out += chunk; });
+    const exited = new Promise<number | null>((resolve) => child.on('exit', resolve));
+    for (let i = 0; i < 100 && !existsSync(flag); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(existsSync(flag), 'the stand-in systemctl started');
+    process.kill(-child.pid!, 'SIGINT');
+    await new Promise((r) => setTimeout(r, 200));
+    process.kill(-child.pid!, 'SIGHUP');
+    assert.equal(await exited, 0, out);
+    assert.match(out, /ignored SIGINT/);
+    assert.match(out, /^started$/m);
+});

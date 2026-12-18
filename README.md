@@ -130,11 +130,11 @@ starts the app and waits until `/health?node=1` answers `Healthy`:
 |---|---|
 | `/opt/itemlogistics/releases/<version>/` | the program, one folder per installed version; owned by root, the app cannot change it |
 | `/opt/itemlogistics/current` | link to the version that runs |
-| `/opt/itemlogistics/updater` | link to the version whose updater runs (for the offline updates, planned) |
+| `/opt/itemlogistics/updater` | link to the version whose updater `itemlogistics-update` runs: the last one that ran healthy |
 | `/var/lib/itemlogistics/` | the [data](#data-backup-and-restore), owned by `itemlogistics` and closed to other accounts |
-| `/var/lib/itemlogistics-update/` | root's folders for the offline updates (empty for now) |
+| `/var/lib/itemlogistics-update/` | root's folders for the offline updates: `staging/`, `backups/` (a backup set of the database per update), `state/` (run logs), `status.json` (the last result) |
 | `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/` |
-| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for offline updates and certificates; so far `itemlogistics-update verify <file>` only checks a signed update |
+| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for [offline updates](#updating) and, later, certificates |
 
 The unit runs `/opt/itemlogistics/current/InventoryStore.App` as `itemlogistics`, restarts it when it stops, and lets
 it bind ports 80 and 443 for HTTPS.
@@ -349,6 +349,27 @@ Do not copy `inventory.db` alone while the app runs: changes that are still in t
 
 ## Updating
 
+### Offline, from a USB stick (signed update)
+
+Copy the package `itemlogistics-<version>-linux-x64.tar.gz` and its `.tar.gz.sig.json` onto a USB stick, then:
+
+```bash
+sudo mkdir -p /media/usb && sudo mount -o ro,nosuid,nodev,noexec /dev/sdX1 /media/usb   # lsblk shows the partition
+sudo itemlogistics-update apply /media/usb/itemlogistics-<version>-linux-x64.tar.gz      # finds the .sig.json beside it
+sudo itemlogistics-update status            # installed and previous version, the last run, the backup sets
+```
+
+Before it stops anything, `apply` checks the signature, the version order, the package's sha256, free space and every
+file it unpacks; a failure leaves the app untouched. Then it stops the app, copies the database and the unit into
+`/var/lib/itemlogistics-update/backups/`, switches `current` and waits for `Healthy` (up to 15 minutes). If that
+fails, the old version, its unit and the database bytes from before come back. Ctrl-C or a dropped SSH session
+does not interrupt it once the app is stopped. `sudo itemlogistics-update rollback --yes` (without `--yes` it only tells)
+keeps the current database in a new set and undoes everything since the update (`--keep-data` keeps the database),
+also later changes to `itemlogistics.service.d/airgap.conf`: check it afterwards. An install whose `apply` says
+installing comes later updates once with `install.sh` below. Resuming after a power cut comes with P3b.
+
+### With install.sh
+
 On the build machine, `git pull` in the repository and build the package as in [Install](#install-on-debian-or-ubuntu),
 step 2. Copy it and its `.sha256` file to the server and check it with `sha256sum -c`, then:
 
@@ -365,9 +386,8 @@ refreshes the unit and restarts the app (the data folder and your drop-ins stay)
 reports ready, which can take up to 15 minutes while it upgrades a large database; then `install.sh` waits up to two
 minutes for `Healthy`. If the new version fails either, it points `current` back, puts back the unit and the air-gap
 drop-in it replaced, and starts the old version again. It refuses a package older
-than the installed version. It does not restore data: the new version may have changed the database. To go back by
-hand, stop the app, point `current` at the old version and restore the backup as in
-[Restore an archive](#data-backup-and-restore):
+than the installed version, and while `itemlogistics-update` runs. It does not restore data. To go back by hand, stop
+the app, point `current` at the old version and restore the backup as in [Restore an archive](#data-backup-and-restore):
 
 ```bash
 sudo systemctl stop itemlogistics
@@ -376,14 +396,8 @@ sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C 
 sudo systemctl start itemlogistics
 ```
 
-Old versions stay in `/opt/itemlogistics/releases/`, about 250 MB each. Delete the ones that neither `current` nor
-`updater` points at (`ls -l /opt/itemlogistics` shows both).
-
-The app does not check for updates by itself; the package turns that off. Signed updates from a USB stick for servers
-without internet (`itemlogistics-update`), and HTTPS with a local certificate authority (`itemlogistics-cert`), are
-planned in [docs/offline-updates.md](docs/offline-updates.md). The signature is built: `sudo itemlogistics-update
-verify <package.tar.gz>` checks a package and its `.sig.json` without changing anything; installing comes later. How
-releases are signed: [docs/update-signing.md](docs/update-signing.md).
+Old versions stay in `/opt/itemlogistics/releases/` until `sudo itemlogistics-update prune`; the app never checks for
+updates by itself. HTTPS with a local CA (`itemlogistics-cert`) is planned in docs/offline-updates.md.
 
 ## API
 

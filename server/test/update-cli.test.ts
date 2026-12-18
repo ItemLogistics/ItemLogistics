@@ -47,23 +47,23 @@ test('verify reports what it checked, and refuses with the step', async () => {
 
     const same = context(installed(VERSION));
     assert.equal(await run(['verify', tarball], same), 1);
-    assert.deepEqual(same.errors, [`itemlogistics-update: refused (check 4 of 5): ${VERSION} is already installed`]);
+    assert.deepEqual(same.errors, [`itemlogistics-update: refused (check 4 of 6): ${VERSION} is already installed`]);
 
     const other = context(installed(INSTALLED), trust([newKey('il-2027-2'), 'current']));
     assert.equal(await run(['verify', tarball], other), 1);
-    assert.match(other.errors[0]!, /check 2 of 5\): signed with the key il-2027-1, which this updater does not trust/);
+    assert.match(other.errors[0]!, /check 2 of 6\): signed with the key il-2027-1, which this updater does not trust/);
 });
 
-test('wrong use exits 2, the later commands say they come later', async () => {
+test('wrong use exits 2, the unit\'s commands say they come later', async () => {
     for (const argv of [[], ['verify'], ['verify', 'a', 'b', 'c'], ['verify', '--reinstall', tarball], ['keys', 'x'], ['nonsense']]) {
         const c = context(installed(null));
         assert.equal(await run(argv, c), 2, argv.join(' '));
         assert.match(c.errors.join('\n'), /^usage: itemlogistics-update verify/);
     }
-    for (const command of ['apply', 'status', 'rollback', 'run', 'resume']) {
+    for (const command of ['run', 'resume']) {
         const c = context(installed(null));
-        assert.equal(await run([command, tarball], c), 1);
-        assert.match(c.errors.join('\n'), /comes with a later version; this release can verify only/);
+        assert.equal(await run([command], c), 1);
+        assert.match(c.errors.join('\n'), /comes with a later version; use apply, status and rollback/);
     }
     const cert = context(installed(null));
     assert.equal(await run(['cert', 'status'], cert), 1);
@@ -92,7 +92,7 @@ test('notes and messages cannot steer the terminal or start a line of their own'
     assert.deepEqual(c.output, []);
     assert.equal(c.errors.length, 1);
     assert.doesNotMatch(c.errors[0]!, /\n/);
-    assert.match(c.errors[0]!, /check 1 of 5\): the \.sig\.json has unknown fields: x\\u000averified: itemlogistics/);
+    assert.match(c.errors[0]!, /check 1 of 6\): the \.sig\.json has unknown fields: x\\u000averified: itemlogistics/);
 });
 
 const serverDir = fileURLToPath(new URL('..', import.meta.url));
@@ -134,7 +134,7 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     assert.doesNotMatch(keys.stderr, /TEST BUILD/);
     const none = runBundle(plain, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
     assert.equal(none.status, 1);
-    assert.match(none.stderr, /check 2 of 5\)/, 'the throwaway key of this test is never trusted by a normal build');
+    assert.match(none.stderr, /check 2 of 6\)/, 'the throwaway key of this test is never trusted by a normal build');
 
     const testKey = newKey('test-p2');
     const packageDir = join(dir, 'test-build');
@@ -156,7 +156,7 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     assert.match(good.stdout, new RegExp(`installed ${INSTALLED}`));
     const older = runBundle(testBuild, ['verify', path], { IL_ROOT: installed('27.0201.0000-plus') });
     assert.equal(older.status, 1);
-    assert.match(older.stderr, /check 4 of 5\): 27\.0115\.0930-plus is older than the installed 27\.0201\.0000-plus/);
+    assert.match(older.stderr, /check 4 of 6\): 27\.0115\.0930-plus is older than the installed 27\.0201\.0000-plus/);
     // The key of the first tests is not trusted by this build.
     const foreign = runBundle(testBuild, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
     assert.equal(foreign.status, 1);
@@ -164,7 +164,7 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
     writeFileSync(path, 'test-signed packagE');
     const tampered = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
     assert.equal(tampered.status, 1);
-    assert.match(tampered.stderr, /check 5 of 5\): the sha256 of .* the package was changed/);
+    assert.match(tampered.stderr, /check 5 of 6\): the sha256 of .* the package was changed/);
 });
 
 test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, and with it IL_ROOT', () => {
@@ -192,7 +192,7 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
     // With IL_ROOT honoured, the same version installed there would be refused at check 4; it is not read.
     const sameInstalled = runBundle(slotBuild, ['verify', tarball], { IL_ROOT: installed(VERSION) }, node);
     assert.doesNotMatch(sameInstalled.stderr, /already installed|TEST BUILD/);
-    assert.match(sameInstalled.stdout + sameInstalled.stderr, /verified: itemlogistics|check 4 of 5/);
+    assert.match(sameInstalled.stdout + sameInstalled.stderr, /verified: itemlogistics|check 4 of 6/);
 
     // And a package signed with the preloaded key is not trusted.
     const packageDir = join(dir, 'evil');
@@ -201,7 +201,7 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
     writeFileSync(`${path}.sig.json`, signed(m, evil));
     const refused = runBundle(slotBuild, ['verify', path], {}, node);
     assert.equal(refused.status, 1);
-    assert.match(refused.stderr, /check 2 of 5\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
+    assert.match(refused.stderr, /check 2 of 6\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
 });
 
 test('the updater imports only Node\'s modules and its own folder', () => {

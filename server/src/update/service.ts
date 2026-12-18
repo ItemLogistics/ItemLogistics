@@ -1,0 +1,208 @@
+// The app's unit through systemctl, by its absolute path and with a fixed environment, and its health
+// (docs/offline-updates.md, section 4.4, steps 3 and 6): `systemctl start` returns once the app reported READY;
+// then /health?node=1 must answer Healthy on the app's port within the unit's TimeoutStartSec, the unit must not be
+// failed, and the main process must run the program of the release that was switched to.
+import { spawn } from 'node:child_process';
+import { constants } from 'node:os';
+import { request } from 'node:http';
+import { readlink, realpath } from 'node:fs/promises';
+import { join, sep } from 'node:path';
+import { SERVICE, type Layout } from './paths.ts';
+
+export interface Result {
+    readonly code: number;
+    readonly stdout: string;
+    readonly stderr: string;
+}
+
+export type Systemctl = (...args: string[]) => Promise<Result>;
+
+/**
+ * Runs a program in a process group and session of its own (detached), with only the environment given, and collects
+ * its output (up to 1 MB each). A Ctrl-C or a closed SSH session signals the terminal's whole foreground group; a
+ * `systemctl start` or a self test ended that way would turn a good update into a rollback, while the updater itself
+ * ignores those signals once the app is stopped (main.ts). The code is 127 when it could not start, 128 + the signal's
+ * number when a signal ended it (timeoutMs: SIGKILL).
+ */
+export function runApart(file: string, args: readonly string[], env: NodeJS.ProcessEnv, timeoutMs?: number): Promise<Result> {
+    return new Promise((resolve) => {
+        const child = spawn(file, args, { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        const out = { stdout: '', stderr: '' };
+        for (const name of ['stdout', 'stderr'] as const) {
+            child[name].setEncoding('utf8');
+            child[name].on('data', (chunk: string) => {
+                if (out[name].length < 1024 * 1024) out[name] += chunk;
+            });
+        }
+        const timer = timeoutMs ? setTimeout(() => child.kill('SIGKILL'), timeoutMs) : undefined;
+        let settled = false;
+        const settle = (result: Result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+        };
+        child.on('error', (error) => {
+            if (child.pid === undefined) settle({ code: 127, stdout: '', stderr: error.message });
+        });
+        child.on('close', (code, signal) => settle({
+            code: code ?? 128 + (signal ? constants.signals[signal] : 0),
+            stdout: out.stdout, stderr: out.stderr || (signal ? `ended by ${signal}` : ''),
+        }));
+    });
+}
+
+/** Runs <root>/usr/bin/systemctl with only LC_ALL=C in its environment, apart from the terminal (runApart). */
+export function systemctl(l: Layout): Systemctl {
+    return (...args) => runApart(l.tool('systemctl'), args, { LC_ALL: 'C' });
+}
+
+const lastLine = (r: Result): string => (r.stderr || r.stdout).trim().split('\n').at(-1) ?? '';
+
+export async function stopService(sc: Systemctl): Promise<void> {
+    const r = await sc('stop', SERVICE);
+    if (r.code !== 0) throw new Error(`systemctl stop ${SERVICE} failed: ${lastLine(r)}`);
+    if ((await sc('is-active', '--quiet', SERVICE)).code === 0) throw new Error(`${SERVICE} still runs after systemctl stop`);
+}
+
+/** Starts the app; the error names systemctl's last words. */
+export async function startService(sc: Systemctl): Promise<void> {
+    const r = await sc('start', SERVICE);
+    if (r.code !== 0) throw new Error(`systemctl start ${SERVICE} failed: ${lastLine(r)}`);
+}
+
+/**
+ * Why the app is down: its unit failed, or its process ended and systemd waits to start it again (Restart=always;
+ * "auto-restart", "auto-restart-queued" since systemd 254). A version that crashes on start loops like that without
+ * ever reaching "failed", and `systemctl start` would wait the whole TimeoutStartSec. Null while neither is the case.
+ */
+export async function crashed(sc: Systemctl): Promise<string | null> {
+    if ((await sc('is-failed', '--quiet', SERVICE)).code === 0) return `${SERVICE}.service failed`;
+    if ((await show(sc, 'SubState')).startsWith('auto-restart')) {
+        return `${SERVICE}.service ended and systemd restarts it again and again (it crashes while starting)`;
+    }
+    return null;
+}
+
+/**
+ * startService, and while it waits, a look every intervalMs whether the app crashes (crashed()). Null once started,
+ * else why not; after a crash the start job is left to the `systemctl stop` of the way back, which cancels it.
+ */
+export function startWatched(sc: Systemctl, intervalMs = 1000): Promise<string | null> {
+    let finished = false;
+    const start = startService(sc).then(() => null, (error: Error) => error.message).finally(() => {
+        finished = true;
+    });
+    const watch = new Promise<string>((resolve) => {
+        let timer: NodeJS.Timeout;
+        const tick = async (): Promise<void> => {
+            const why = finished ? null : await crashed(sc);
+            if (finished) return;
+            if (why) resolve(why);
+            else timer = setTimeout(tick, intervalMs);
+        };
+        timer = setTimeout(tick, intervalMs);
+        void start.finally(() => clearTimeout(timer));
+    });
+    return Promise.race([start, watch]);
+}
+
+export async function daemonReload(sc: Systemctl): Promise<void> {
+    const r = await sc('daemon-reload');
+    if (r.code !== 0) throw new Error(`systemctl daemon-reload failed: ${lastLine(r)}`);
+}
+
+const show = async (sc: Systemctl, property: string): Promise<string> =>
+    (await sc('show', '-p', property, '--value', SERVICE)).stdout.trim();
+
+/** The port the app answers on: a proxy port set in its environment (a drop-in), else 5050, as install.sh finds it. */
+export async function servicePort(sc: Systemctl): Promise<number> {
+    const words = (await show(sc, 'Environment')).split(/\s+/);
+    const value = (name: string) => words.filter((w) => w.startsWith(`${name}=`)).map((w) => w.slice(name.length + 1)).at(-1);
+    const text = value('INVENTORYSTORE_PROXY_PORT') ?? value('Proxy__Port') ?? '5050';
+    const port = Number(text);
+    return Number.isInteger(port) && port > 0 && port < 65536 ? port : 5050;
+}
+
+const UNITS: Record<string, number> = {
+    us: 1e-3, usec: 1e-3, ms: 1, msec: 1, s: 1000, sec: 1000, second: 1000, seconds: 1000, m: 60_000, min: 60_000,
+    minute: 60_000, minutes: 60_000, h: 3_600_000, hr: 3_600_000, hour: 3_600_000, hours: 3_600_000, d: 86_400_000,
+    day: 86_400_000, days: 86_400_000,
+};
+
+/** A systemd time span ("15min", "1h 30min", "90s", "infinity") in milliseconds; null when it is none. */
+export function parseTimespan(text: string): number | null {
+    const t = text.trim();
+    if (t === '' || t === 'infinity') return null;
+    let total = 0;
+    let rest = t;
+    while (rest.length > 0) {
+        const m = rest.match(/^(\d+(?:\.\d+)?)\s*([a-z]*)\s*/);
+        if (!m || m[0].length === 0) return null;
+        const unit = m[2] === '' ? 's' : m[2]!;
+        if (!(unit in UNITS)) return null;
+        total += Number(m[1]) * UNITS[unit]!;
+        rest = rest.slice(m[0].length);
+    }
+    return Math.round(total);
+}
+
+/** How long a start may take: the unit's TimeoutStartSec, else 15 minutes (the shipped unit's value). */
+export async function startTimeout(sc: Systemctl): Promise<number> {
+    return parseTimespan(await show(sc, 'TimeoutStartUSec')) ?? 15 * 60_000;
+}
+
+/** GET http://127.0.0.1:<port>/health?node=1; the body, or null when nothing answers within 5 seconds. */
+export function health(port: number): Promise<string | null> {
+    return new Promise((resolve) => {
+        const req = request({ host: '127.0.0.1', port, path: '/health?node=1', timeout: 5000, agent: false }, (res) => {
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => {
+                if (body.length < 4096) body += chunk;
+            });
+            res.on('end', () => resolve(body.trim()));
+            res.on('error', () => resolve(null));
+        });
+        req.on('timeout', () => req.destroy());
+        req.on('error', () => resolve(null));
+        req.end();
+    });
+}
+
+export interface HealthWait {
+    readonly port: number;
+    readonly timeoutMs: number;
+    readonly intervalMs?: number;
+}
+
+/** Waits for Healthy; stops early when the unit has failed or crash-loops. The reason when it never comes, else null. */
+export async function waitHealthy(sc: Systemctl, { port, timeoutMs, intervalMs = 1000 }: HealthWait): Promise<string | null> {
+    const deadline = Date.now() + timeoutMs;
+    let last: string | null = null;
+    for (;;) {
+        last = await health(port);
+        if (last === 'Healthy') return null;
+        const down = await crashed(sc);
+        if (down) return down;
+        if (Date.now() >= deadline) {
+            const said = last === null ? 'no answer' : `the answer ${JSON.stringify(last.slice(0, 80))}`;
+            return `/health?node=1 on port ${port} was not Healthy within ${Math.round(timeoutMs / 1000)} s (${said})`;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(intervalMs, Math.max(0, deadline - Date.now()))));
+    }
+}
+
+/** Null when the unit's main process runs a program inside release; else why not. */
+export async function mainProcessIn(l: Layout, sc: Systemctl, release: string): Promise<string | null> {
+    const pid = Number(await show(sc, 'MainPID'));
+    if (!Number.isSafeInteger(pid) || pid <= 0) return `${SERVICE}.service has no main process`;
+    let exe: string;
+    try {
+        exe = await readlink(join(l.proc, String(pid), 'exe'));
+    } catch {
+        return `the program of process ${pid} cannot be read`;
+    }
+    const dir = await realpath(release);
+    return exe.startsWith(dir + sep) ? null : `the main process ${pid} runs ${exe}, not a program of ${dir}`;
+}
