@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 #
+# UPSTREAM ONLY: this file comes from the original project and is not used for ItemLogistics. It works with the
+# original project's GitHub releases and its old layout (/opt/inventorystore). ItemLogistics installs and updates
+# with app/system/install.sh from its own package (linux/system/install.sh; docs/offline-updates.md).
+#
 # Installs Inventory Store as a systemd service on Ubuntu / Debian.
 #
 # Usage (from the extracted release directory):

@@ -59,7 +59,8 @@ test('the package layout is the one the deployers check', () => {
     assert.match(pack, /set-node-paths\.sh "\$rel\/appsettings\.json" node\/node node\/server\.mjs/);
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
     assert.match(pack, /\/health\?node=1/, 'the default smoke start checks Node');
-    assert.match(pack, /^cp linux\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the package carries the admin reset');
+    assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m, 'the package carries app/system/');
+    assert.match(pack, /^cp linux\/system\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the test instance keeps the admin reset');
     const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
     assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
     assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);

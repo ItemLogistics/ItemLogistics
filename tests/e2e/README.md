@@ -60,7 +60,7 @@ answered after it). Its sign-out part is issue #63 and only printed.
   `ticketforge()`, a small tool that reads the sign-in cookie and moves its time back.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
-  `linux/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
+  `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
   script), `t-mail.sh` (password reset links only for this computer's own address; it turns mail on with a dummy
   account; `t-mail-page.mjs` checks the page for it). Each takes the port and runs under `suite.sh`.
 - `probes/`: probes, not tests. They print what the app does where the right behaviour is still open, and check

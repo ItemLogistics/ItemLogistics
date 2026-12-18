@@ -62,12 +62,13 @@ an anonymous usage notice; it sends nothing unless the admin agrees.
 
 | Distribution | Packages | Tested |
 |---|---|---|
-| Debian 13 | `libicu76 libatomic1 curl iproute2 python3` | yes, on a minimal Debian 13 without network after the packages |
-| Ubuntu 24.04 | `libicu74 libatomic1 curl iproute2 python3` | not yet |
+| Debian 13 | `libicu76 libssl3t64 libatomic1 curl iproute2 python3` | yes, on a minimal Debian 13 without network after the packages |
+| Debian 12 | `libicu72 libssl3 libatomic1 curl iproute2 python3` | not yet |
+| Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` | not yet |
 
-The app needs `libicu76` (or the ICU version of your release), the bundled Node `libatomic1`; without it
-`/health?node=1` answers "Node server unavailable". `curl` and `iproute2` (`ss`) are for the checks and the admin
-password reset, `python3` (or `sqlite3`) for [backups](#data-backup-and-restore) while the app runs.
+The app needs ICU (`libicu76` or the version of your release) and OpenSSL 3, the bundled Node `libatomic1`; the
+installer checks all three. `curl` and `iproute2` (`ip`, `ss`) are for the installer's checks and the admin password
+reset, `python3` (or `sqlite3`) for [backups](#data-backup-and-restore) while the app runs.
 
 **Clients:** a current web browser. The camera scanner and installing the app on a phone need
 [HTTPS](#https-and-reverse-proxy).
@@ -78,14 +79,14 @@ ICU library, `libatomic1` and a CPU with SSE4.2. It can be the server itself dur
 
 ## Install on Debian or Ubuntu
 
-There is no ready-made download yet. Until there is, you build the package from this repository. A packaged release
-for offline servers is planned. The commands use `sudo`; a Debian server installed with a root password has none, so
-run them as root without it.
+There is no ready-made download yet. Until there is, you build the package from this repository. Signed packages for
+offline servers are planned. The commands use `sudo`; a Debian server installed with a root password has none, so run
+them as root without it.
 
-**1. Packages** on the server, while it still has internet (Debian 13; see [Requirements](#requirements) for Ubuntu):
+**1. Packages** on the server, while it still has internet (Debian 13; see [Requirements](#requirements) for the others):
 
 ```bash
-sudo apt install libicu76 libatomic1 curl iproute2 python3
+sudo apt install libicu76 libssl3t64 libatomic1 curl iproute2 python3
 ```
 
 **2. Build the package** on the build machine:
@@ -103,37 +104,89 @@ self-contained program, and starts the result twice as a test. It leaves the pac
 UTC with a suffix, for example `26.1218.0930-plus`; Settings > App Info shows the same version. Each archive has one
 top folder, `app/`. The script deletes and recreates the `release/` folder on every run.
 
-**3. Copy to the server** (over the network or on a USB stick): the archive, its `.sha256` file and the `linux/` folder
-of the repository. Then check the archive there, in the folder that holds both files:
+**3. Copy to the server** (over the network or on a USB stick): the archive and its `.sha256` file. Then check the
+archive there, in the folder that holds both files:
 
 ```bash
 sha256sum -c itemlogistics-<version>-linux-x64.tar.gz.sha256
 ```
 
-**4. Install** on the server, in the same folder:
+**4. Install** on the server, in the same folder. Unpack into a new folder, then run the installer of the package:
 
 ```bash
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin inventorystore
-sudo mkdir -p /opt/inventorystore
-sudo tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C /opt/inventorystore --strip-components=1
-sudo cp linux/inventorystore.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now inventorystore
+mkdir itemlogistics-<version>
+tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C itemlogistics-<version>
+sudo sh itemlogistics-<version>/app/system/install.sh
 ```
 
-The unit `linux/inventorystore.service` runs `/opt/inventorystore/InventoryStore.App` as the user `inventorystore`.
-It keeps the data and the log file in `/var/lib/inventorystore` (`INVENTORYSTORE_DATA`), closed to other local
-accounts, restarts the app when it stops, and lets it bind ports 80 and 443 for HTTPS.
+`install.sh` checks everything before it changes anything, and stops with the reason if a check fails: root, the
+complete package, x86-64, systemd, a CPU with SSE4.2 and POPCNT, the libraries of step 1 (it names the missing ones
+and the `apt` command), that the package's programs can run from where it was unpacked (not on a `noexec` mount such
+as `/tmp` often is), that no newer version is installed, that port 5050 is free, and the network ranges below.
+Then it creates the service user `itemlogistics`, copies the program into `/opt/itemlogistics`, installs the unit,
+starts the app and waits until `/health?node=1` answers `Healthy`:
+
+| Path | Content |
+|---|---|
+| `/opt/itemlogistics/releases/<version>/` | the program, one folder per installed version; owned by root, the app cannot change it |
+| `/opt/itemlogistics/current` | link to the version that runs |
+| `/opt/itemlogistics/updater` | link to the version whose updater runs (for the offline updates, planned) |
+| `/var/lib/itemlogistics/` | the [data](#data-backup-and-restore), owned by `itemlogistics` and closed to other accounts |
+| `/var/lib/itemlogistics-update/` | root's folders for the offline updates (empty for now) |
+| `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/` |
+| `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for offline updates and certificates; they do nothing yet |
+
+The unit runs `/opt/itemlogistics/current/InventoryStore.App` as `itemlogistics`, restarts it when it stops, and lets
+it bind ports 80 and 443 for HTTPS.
+
+**The air-gap drop-in.** `install.sh` asks for the networks of the clients and writes them to
+`itemlogistics.service.d/airgap.conf`. With it, the app can reach only this server and these networks; the internet
+and every other network are blocked for the app (not for the rest of the server). Lookups and other internet calls
+then fail at once instead of waiting, and nothing leaves the network. Browsers from other networks are blocked too, so
+name every network the clients use. Enter takes the server's own networks (not those of Docker or virtual machine
+bridges); `none` writes no rules. Ranges that hold none of the server's addresses are refused, so the clients cannot
+be locked out by a typo, and so is a range that holds only the server's own address (such as `192.168.10.5/32`):
+give the clients' networks. Ranges wider than /8 (IPv6: /16, except inside `fc00::/7` and `fe80::/10`) are refused too. Without a
+terminal (a script), give the answer as an option:
+
+```bash
+sudo sh itemlogistics-<version>/app/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"   # or --no-airgap
+```
+
+The choice is kept; run `install.sh` again with `--lan` or `--no-airgap` to change it.
 
 **5. Check it:**
 
 ```bash
-systemctl status inventorystore
-curl -s 'http://127.0.0.1:5050/health?node=1'   # prints Healthy (the Node server needs a few seconds after a start)
+systemctl status itemlogistics
+curl -s 'http://127.0.0.1:5050/health?node=1'   # prints Healthy
 ```
 
 **6. Firewall.** The app listens on port 5050 on all addresses. With ufw: `sudo ufw allow 5050/tcp`. Open 80 and
 443 too if you turn on HTTPS in the app.
+
+**7. Create the first admin** right away, see [First run](#first-run).
+
+Running `install.sh` again with the same package changes nothing and restarts nothing; with an installed version,
+`sudo sh /opt/itemlogistics/current/system/install.sh` puts back a changed unit or link.
+
+**Moving from an earlier install.** This README used to install into `/opt/inventorystore` with the service
+`inventorystore` and the data in `/var/lib/inventorystore`. `install.sh` finds such an install and asks whether to
+move its data over (`--move-old`; `--keep-old` leaves it alone and starts empty, once `sudo systemctl disable --now
+inventorystore` has stopped it for good). Moving stops and disables `inventorystore` and its nightly backup
+`inventorystore-backup.timer`, copies `/var/lib/inventorystore` to `/var/lib/itemlogistics` and takes over its
+drop-ins, such as `hosted.conf`; it refuses a drop-in that names the old paths or a `User=`/`Group=`. A data folder
+that already holds a database is never overwritten. If the move fails, `sudo systemctl disable --now itemlogistics`
+and `sudo systemctl enable --now inventorystore` bring the old install back. For nightly backups of the new install,
+run `setup-autobackup.sh` again as in [Data, backup and restore](#data-backup-and-restore). The old files stay; once
+the new install works, remove them:
+
+```bash
+sudo rm -rf /opt/inventorystore /var/lib/inventorystore /etc/systemd/system/inventorystore.service*
+sudo rm -f /etc/systemd/system/inventorystore-backup.* /usr/local/bin/inventorystore-autobackup
+sudo systemctl daemon-reload
+sudo userdel inventorystore
+```
 
 Do not use `linux/install.sh`, `linux/update.sh` or the scripts in the repository's top-level `deploy/` folder. They
 come from the original project: `linux/update.sh` downloads the original project's releases and would replace this
@@ -156,17 +209,16 @@ Then, under Settings:
 **Forgotten passwords.** An admin sets a new password for a user under Settings > Users. Reset links by e-mail need
 the Email Delivery module, and with it internet.
 
-**Lost admin password.** On the server, with the `linux/` folder copied in step 3 of the install:
+**Lost admin password.** On the server:
 
 ```bash
-sudo bash linux/reset-admin-password.sh          # or: ... reset-admin-password.sh <unit> for another service name
+sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh   # or: ... <unit> for another service name
 ```
 
 It asks for the new password twice (at least 8 characters; from a pipe it takes the first line), sets it for the
 oldest admin account and signs that admin out everywhere. It finds the data folder and port in the service's
 settings, talks only to the service's own process on 127.0.0.1 and proves it runs on the server with the key file
-`local-api.key` from the data folder. The service must be running. Keep the `linux/` folder on the server: the package does not carry the script yet (a later
-step of [offline updates](docs/offline-updates.md) adds it).
+`local-api.key` from the data folder. The service must be running.
 
 ## Everyday use
 
@@ -179,17 +231,17 @@ Everyone opens `http://<server>:5050` (or the HTTPS address) and signs in. The u
 - **Help:** the built-in guide at `/UserGuide` works without internet.
 
 Settings that are read at start, such as HTTPS, need a restart: the "Restart Service" button under Settings >
-Network, or `sudo systemctl restart inventorystore`. systemd starts the app again.
+Network, or `sudo systemctl restart itemlogistics`. systemd starts the app again.
 
 ## Configuration
 
 Most settings are made in the browser under Settings and are stored in the database. A few are read once at start
 from the environment; some of them can also come from `appsettings.json` in the app folder (the environment wins).
-Do not edit `appsettings.json` in `/opt/inventorystore`: an update replaces it. Set them in a systemd drop-in, for
-example:
+Do not edit `appsettings.json` in `/opt/itemlogistics`: it belongs to one version and an update brings a new one. Set
+them in a systemd drop-in, for example:
 
 ```bash
-sudo systemctl edit inventorystore
+sudo systemctl edit itemlogistics
 ```
 
 ```ini
@@ -197,11 +249,11 @@ sudo systemctl edit inventorystore
 Environment=ITEMLOGISTICS_NODE_MODE=off
 ```
 
-Then `sudo systemctl restart inventorystore`.
+Then `sudo systemctl restart itemlogistics`.
 
 | Setting | Meaning |
 |---|---|
-| `INVENTORYSTORE_DATA` | The data folder (environment only). **Required on Linux**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/inventorystore`. |
+| `INVENTORYSTORE_DATA` | The data folder (environment only). **Required on Linux**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/itemlogistics`. |
 | `ASPNETCORE_ENVIRONMENT` | `Production` on a server (the unit sets it). `Development` uses port 5051 and `inventory-dev.db`. |
 | `INVENTORYSTORE_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port` (or `Proxy:Port` in appsettings.json). |
 | `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
@@ -212,7 +264,7 @@ Then `sudo systemctl restart inventorystore`.
 | `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, the app runs without Node and logs a warning at start. |
 | `ITEMLOGISTICS_NODE_TEXTS` | Folder of the translation files for Node (environment only). Default: `texts/` beside `server.mjs`. |
 | `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
-| `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/inventorystore/logs`. |
+| `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
 | `GitHub__Repository` | The update check (`GitHub:Repository` in appsettings.json). The package leaves it empty, which turns the check off. |
 
 ## HTTPS and reverse proxy
@@ -230,17 +282,17 @@ but it needs internet and a public DNS name.
 
 **Reverse proxy.** Put nginx, Caddy or another proxy in front and let it handle TLS. Set a port, and the app runs in
 proxy mode: it listens only on that port, plain HTTP, ignores its own HTTPS settings and honours `X-Forwarded-*`
-headers. Settings > Network is then locked. A sample drop-in with comments is in `linux/hosted.conf.sample`; it sets
-port 8080, so change the port in it first if needed:
+headers. Settings > Network is then locked. A sample drop-in with comments comes with the package; it sets port 8080,
+so change the port in it first if needed:
 
 ```bash
-sudo mkdir -p /etc/systemd/system/inventorystore.service.d
-sudo cp linux/hosted.conf.sample /etc/systemd/system/inventorystore.service.d/hosted.conf
-sudo systemctl daemon-reload && sudo systemctl restart inventorystore
+sudo mkdir -p /etc/systemd/system/itemlogistics.service.d
+sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system/itemlogistics.service.d/hosted.conf
+sudo systemctl daemon-reload && sudo systemctl restart itemlogistics
 ```
 
 The proxy port listens on all addresses. Block it in the firewall or set `Proxy__TrustedProxies` to the proxy's
-address.
+address. With the air-gap drop-in, a proxy on another computer must be in one of its networks.
 
 **Tunnels.** Settings > Network can also open a Cloudflare tunnel, a Serveo tunnel (needs `openssh-client`) or
 localtunnel for remote access. They need internet and make the app reachable from outside; turn them off under
@@ -248,7 +300,7 @@ Settings > General on an offline site.
 
 ## Data, backup and restore
 
-Everything the app keeps is in the data folder, `/var/lib/inventorystore`:
+Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 
 | Path | Content |
 |---|---|
@@ -262,35 +314,35 @@ Everything the app keeps is in the data folder, `/var/lib/inventorystore`:
 | `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:
-`journalctl -u inventorystore -f`. The database schema is created and upgraded at every start; there are no manual
+`journalctl -u itemlogistics -f`. The database schema is created and upgraded at every start; there are no manual
 migration steps.
 
 **Backup in the browser.** Settings > Database > Download Backup gives a `.db` file. The app keeps running. Restore from
 Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. The
 file does not contain the sign-in keys, so after a restore on another server everyone signs in again.
 
-**Nightly backup on the server.** With the `linux/` folder copied in step 3 of the install:
+**Nightly backup on the server:**
 
 ```bash
-sudo bash linux/setup-autobackup.sh
+sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh
 ```
 
-This installs `inventorystore-backup.timer`. Every night at 02:00 it writes an archive of the whole data folder to
+This installs `itemlogistics-backup.timer`. Every night at 02:00 it writes an archive of the whole data folder to
 `~/backups/autobackups` of the user who ran the command, and keeps only the newest one. The database goes in as a
 consistent SQLite copy (with `python3` or `sqlite3`; with neither, the service is stopped for the copy). The archive
 is readable by its owner only. Copy it to another machine yourself.
 
 ```bash
-sudo systemctl start inventorystore-backup.service      # back up now
-systemctl list-timers inventorystore-backup.timer       # next run
+sudo systemctl start itemlogistics-backup.service       # back up now
+systemctl list-timers itemlogistics-backup.timer        # next run
 ```
 
 **Restore an archive:**
 
 ```bash
-sudo systemctl stop inventorystore
-sudo tar -xzf ~/backups/autobackups/inventorystore-autobackup-<date>.tar.gz -C /var/lib
-sudo systemctl start inventorystore
+sudo systemctl stop itemlogistics
+sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+sudo systemctl start itemlogistics
 ```
 
 Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal` file would be missing.
@@ -298,32 +350,38 @@ Do not copy `inventory.db` alone while the app runs: changes that are still in t
 ## Updating
 
 On the build machine, `git pull` in the repository and build the package as in [Install](#install-on-debian-or-ubuntu),
-step 2. Copy it, its `.sha256` file and the repository's `linux/` folder to the server, check it with `sha256sum -c`,
-then:
+step 2. Copy it and its `.sha256` file to the server and check it with `sha256sum -c`, then:
 
 ```bash
-sudo systemctl start inventorystore-backup.service      # a backup first (or Download Backup in the browser)
+sudo systemctl start itemlogistics-backup.service         # a backup first (or Download Backup in the browser)
 sudo cp -a ~/backups/autobackups ~/backups/before-update  # the nightly run keeps only the newest archive
-sudo systemctl stop inventorystore
-sudo rm -rf /opt/inventorystore.old                     # the fallback of the last update
-sudo mv /opt/inventorystore /opt/inventorystore.old
-sudo mkdir /opt/inventorystore
-sudo tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C /opt/inventorystore --strip-components=1
-sudo systemctl start inventorystore
-curl -s 'http://127.0.0.1:5050/health?node=1'           # prints Healthy after a few seconds
+mkdir itemlogistics-<version>
+tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C itemlogistics-<version>
+sudo sh itemlogistics-<version>/app/system/install.sh
 ```
 
-If `linux/inventorystore.service` changed, copy it to `/etc/systemd/system/` again and run
-`sudo systemctl daemon-reload` before the start. To go back, stop the service, put the old version back and restore
-the backup as in [Restore an archive](#data-backup-and-restore), because the new version may have changed the database:
+`install.sh` puts the new version beside the old one in `/opt/itemlogistics/releases/`, points `current` at it,
+refreshes the unit and restarts the app (the data folder and your drop-ins stay). The restart waits until the app
+reports ready, which can take up to 15 minutes while it upgrades a large database; then `install.sh` waits up to two
+minutes for `Healthy`. If the new version fails either, it points `current` back, puts back the unit and the air-gap
+drop-in it replaced, and starts the old version again. It refuses a package older
+than the installed version. It does not restore data: the new version may have changed the database. To go back by
+hand, stop the app, point `current` at the old version and restore the backup as in
+[Restore an archive](#data-backup-and-restore):
 
 ```bash
-sudo rm -rf /opt/inventorystore && sudo mv /opt/inventorystore.old /opt/inventorystore
+sudo systemctl stop itemlogistics
+sudo ln -sfn releases/<old version> /opt/itemlogistics/current
+sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+sudo systemctl start itemlogistics
 ```
+
+Old versions stay in `/opt/itemlogistics/releases/`, about 250 MB each. Delete the ones that neither `current` nor
+`updater` points at (`ls -l /opt/itemlogistics` shows both).
 
 The app does not check for updates by itself; the package turns that off. Signed updates from a USB stick for servers
-without internet, and HTTPS with a local certificate authority, are planned in
-[docs/offline-updates.md](docs/offline-updates.md).
+without internet (`itemlogistics-update`), and HTTPS with a local certificate authority (`itemlogistics-cert`), are
+planned in [docs/offline-updates.md](docs/offline-updates.md).
 
 ## API
 
@@ -359,7 +417,8 @@ src/InventoryStore.App             ASP.NET Core app: pages, APIs, starts and for
 server/                            TypeScript server (Node), see server/README.md
 tests/                             .NET tests, contract, browser, Node host and shared database tests
 .forgejo/                          CI workflows and scripts, the test server's deploy files
-linux/                             systemd unit, proxy sample, backup scripts (from the original project)
+linux/system/                      app/system/ of the package: install.sh, unit, wrappers, admin and backup scripts
+linux/                             scripts of the original project, not used here
 docs/                              the user guide built into the app, with its styles, fonts and icons
 ```
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Takes a single data-only backup of Inventory Store into ~/backups/autobackups,
+# Takes a single data-only backup of ItemLogistics into ~/backups/autobackups,
 # deleting the previous nightly backup first so only the latest is kept.
 #
-# This is the worker run by the inventorystore-backup.timer (installed by
+# This is the worker run by the itemlogistics-backup.timer (installed by
 # setup-autobackup.sh). It can also be run by hand:
-#   sudo ./autobackup.sh
+#   sudo sh /opt/itemlogistics/current/system/autobackup.sh
 #
 # The target home directory is taken from $BACKUP_HOME when set (the systemd
 # service sets it); otherwise it is resolved from the invoking user.
@@ -13,8 +13,8 @@ if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 
 set -euo pipefail
 
-DATA_DIR=/var/lib/inventorystore
-SNAPSHOT_SERVICE=inventorystore
+DATA_DIR=/var/lib/itemlogistics
+SNAPSHOT_SERVICE=itemlogistics
 
 # --- The archive: a SQLite database goes in as a snapshot -------------------------------------------------------
 # A plain copy of a database that the app is writing can miss or tear what is still in its -wal file. So each *.db is
@@ -106,13 +106,13 @@ fi
 AUTO_DIR="$HOME_DIR/backups/autobackups"
 
 if [[ ! -d "$DATA_DIR" ]]; then
-  echo "Data directory $DATA_DIR not found - is Inventory Store installed?" >&2
+  echo "Data directory $DATA_DIR not found - is ItemLogistics installed?" >&2
   exit 1
 fi
 
 mkdir -p "$AUTO_DIR"
 
-BACKUP_FILE="$AUTO_DIR/inventorystore-autobackup-$(date +%Y%m%d-%H%M%S).tar.gz"
+BACKUP_FILE="$AUTO_DIR/itemlogistics-autobackup-$(date +%Y%m%d-%H%M%S).tar.gz"
 # Readable by its owner only: the archive holds the database and the sign-in keys.
 if ! archive_data "$BACKUP_FILE" "$(dirname "$DATA_DIR")" "$(basename "$DATA_DIR")"; then
   echo "Nightly backup failed." >&2
@@ -127,7 +127,7 @@ fi
 
 # Delete the stale backup(s) now that a good fresh one exists, keeping only the
 # one we just created.
-for f in "$AUTO_DIR"/inventorystore-autobackup-*.tar.gz; do
+for f in "$AUTO_DIR"/itemlogistics-autobackup-*.tar.gz; do
   [[ -f "$f" ]] || continue
   [[ "$f" == "$BACKUP_FILE" ]] && continue
   rm -f "$f"
