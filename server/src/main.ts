@@ -1,4 +1,5 @@
-// Entry point: node src/main.ts serve (development) or node server.mjs serve (the bundle).
+// Entry point: node src/main.ts serve (development) or node server.mjs serve (the bundle). `server.mjs https ...` sets
+// the app's HTTPS settings for the certificate tool instead and exits (https-cli.ts).
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
 // 2. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
@@ -12,6 +13,7 @@ import type { Server } from 'node:http';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
+import { httpsCommand, processIo } from './https-cli.ts';
 import { ConfigError, loadConfig } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
@@ -21,8 +23,10 @@ const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
 const STOP_GRACE_MS = 500;
 
+if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] !== 'serve' || process.argv.length !== 3) {
-    process.stderr.write('usage: node server.mjs serve   (the internal key is the first line on stdin)\n');
+    process.stderr.write('usage: node server.mjs serve   (the internal key is the first line on stdin)\n'
+        + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n');
     process.exit(2);
 }
 

@@ -2,7 +2,7 @@
 
 The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
 relative to the repository. Phases P0 (one version and a Linux release), P1 (product layout and first install), P2
-(the signature, `docs/update-signing.md`), P3a (the updater's `apply`, `status`, `rollback`) and PH1a (the local CA's
+(the signature, `docs/update-signing.md`), P3a (the updater's `apply`, `status`, `rollback`) and PH1 (the local CA's
 tool, `docs/https-local-ca.md`) are built (8.3); the rest is a plan. Code is named by its file and function or setting.
 
 ## 1. Scope and scenario
@@ -52,10 +52,10 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
-3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. Planned with PH1 (P1's `install.sh` does not yet):
-   `install.sh` offers `itemlogistics-cert init` (section 7): asks names and IPs, creates CA and server certificate,
-   turns HTTPS on. A company certificate is the alternative (`cert import`, or today's `.pfx` upload under
-   Settings > Network, the only way until PH1). Then the air-gap checklist (section 6) and the CA on each
+3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal
+   asks for HTTPS with the local CA (`--https-local` without one; section 7): `itemlogistics-cert init`, `issue`,
+   `use` make the CA and server certificate and turn HTTPS on. A company certificate is the alternative (`cert
+   import`, or the `.pfx` upload under Settings > Network). Then the air-gap checklist (section 6) and the CA on each
    client (7.3). Moving existing data: Settings > Database > Download Backup, then Restore from Backup on the new
    server (`OnPostRestoreBackupAsync` in `src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`); everybody signs
    in again.
@@ -427,13 +427,13 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `.forgejo/min-from-version` at the first P3 release.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
-  **PH1a built:** `server/src/tls/` (DER, both templates, PKCS#12, encoder vectors in `selftest`), `itemlogistics-cert
-  init|issue|status|export-ca` (`server/src/update/cert*.ts`), the Kestrel check `.forgejo/scripts/https-smoke.sh`;
-  profiles, commands, client devices: `docs/https-local-ca.md`. **PH1b:** `server.mjs https use-local` and the switch
-  (7.2), `renew-if-due` + timer, `import`, `rollover`, `export --with-key`, `install.sh` prompt, warnings in
-  `itemlogistics-update status`, German guide. Tests open: renewal at 59 days (shifted clock), imported certificate
-  never overwritten, failed switch restores the old `.pfx`, symlinked `https.pfx` not followed, the app serves the new
-  certificate (`curl --cacert`). VM: device test (7.3).
+  **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
+  German twin): `itemlogistics-cert init [--from]|issue|use|import|renew-if-due|rollover [--activate]|status|export-ca|
+  export --with-key`, `server.mjs https use-local|restore` as the service user, the switch with TLS probe and way back
+  (7.2), `itemlogistics-cert-renew.timer` (daily, enabled by `init`), `install.sh` prompt and `--https-local`, warnings
+  in `itemlogistics-update status`/`status.json`, `https-smoke.sh`. Tested: 59 against 61 days (shifted clock), failed
+  switch restores `.pfx` and settings, linked `https.pfx` not followed, import never renewed, rollover, passphrases,
+  `ca/` in backups. **Open:** container/VM test of the units and the switch under a real systemd; device test (7.3).
 - **P5 (M) Root side of the web path.** Path unit and inbox ingest (4.3, kinds `update` and `cert`), with a fake
   writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id, `.ready` without files ->
   refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.

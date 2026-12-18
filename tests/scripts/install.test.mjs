@@ -5,133 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import {
-    chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync,
-    writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-// IL_TEST_SH=<shell> runs install.sh with another shell, such as Debian's dash on a machine whose sh is bash.
-const SH = process.env.IL_TEST_SH || 'sh';
-const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const V1 = '26.1218.1000-il';
-const V2 = '26.1219.0800-il';
-const CPUINFO = 'flags\t\t: fpu sse4_1 sse4_2 popcnt avx\n';
-const LIBS = ['libicuuc.so.76', 'libicui18n.so.76', 'libssl.so.3', 'libatomic.so.1']
-    .map((lib) => `\t${lib} (libc6,x86-64) => /lib/x86_64-linux-gnu/${lib}`).join('\n');
-
-const STUBS = {
-    id: '[ "$1" = -u ] && cat "$STATE/uid" || echo root',
-    uname: 'cat "$STATE/arch"',
-    useradd: 'for a; do n=$a; done; touch "$STATE/user-$n"',
-    getent: '[ -e "$STATE/user-$2" ]',
-    chown: 'exit 0',
-    ldconfig: 'cat "$STATE/ldconfig"',
-    ldd: 'f="$STATE/ldd-${1##*/}"; if [ -f "$f" ]; then cat "$f"; else echo "	linux-vdso.so.1 (0x00007ffc)"; fi',
-    ip: 'cat "$STATE/ip"',
-    ss: 'cat "$STATE/ss" 2>/dev/null || true',
-    // Healthy unless the release that current points at is marked broken; the port is logged.
-    curl: `for a; do url=$a; done; echo "url $url" >>"$STATE/calls"
-v=$(readlink "$IL_ROOT/opt/itemlogistics/current"); v=\${v##*/}
-[ -e "$STATE/broken-$v" ] && echo Unhealthy || echo Healthy`,
-    // A unit marked stuck keeps running after disable --now.
-    systemctl: `case $1 in
-  is-active) [ -e "$STATE/active-$3" ] ;;
-  is-enabled) [ -e "$STATE/enabled-$3" ] ;;
-  restart|start) [ ! -e "$STATE/fail-start" ] && touch "$STATE/active-$2" ;;
-  disable) rm -f "$STATE/enabled-$3"; [ -e "$STATE/stuck-$3" ] || rm -f "$STATE/active-$3" ;;
-  show) cat "$STATE/env" 2>/dev/null || true ;;
-  *) exit 0 ;;
-esac`,
-};
-
-function stubs(dir) {
-    mkdirSync(dir);
-    for (const [name, body] of Object.entries(STUBS)) {
-        const prefix = name === 'curl' ? '' : `echo "${name} $*" >>"$STATE/calls"\n`;
-        writeFileSync(join(dir, name), `#!/bin/sh\n${prefix}${body}\n`);
-        chmodSync(join(dir, name), 0o755);
-    }
-}
-
-// Writes an unpacked package (app/ with a stand-in program, Node and the real system/ folder) and returns app/.
-function makePackage(work, version, commit = 'a'.repeat(40)) {
-    const app = join(work, `pkg-${version}-${commit.slice(0, 4)}`, 'app');
-    mkdirSync(join(app, 'node'), { recursive: true });
-    writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\necho app\n', { mode: 0o755 });
-    writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
-    writeFileSync(join(app, 'node', 'server.mjs'), '');
-    writeFileSync(join(app, 'node', 'update.mjs'), '');
-    writeFileSync(join(app, 'VERSION'), `${version}\n`);
-    writeFileSync(join(app, 'COMMIT'), `${commit}\n`);
-    cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
-    return app;
-}
-
-function setup() {
-    const work = mkdtempSync(join(tmpdir(), 'il-install-'));
-    const root = join(work, 'root');
-    const state = join(work, 'state');
-    mkdirSync(join(root, 'run/systemd/system'), { recursive: true });
-    mkdirSync(join(root, 'proc'));
-    mkdirSync(state);
-    writeFileSync(join(root, 'proc/cpuinfo'), CPUINFO);
-    writeFileSync(join(state, 'uid'), '0\n');
-    writeFileSync(join(state, 'arch'), 'x86_64\n');
-    writeFileSync(join(state, 'ldconfig'), `${LIBS}\n`);
-    writeFileSync(join(state, 'ip'), '1: lo    inet 127.0.0.1/8 scope host lo\n2: eth0    inet 192.168.10.5/24 brd 192.168.10.255 scope global eth0\n');
-    stubs(join(work, 'bin'));
-    const env = { PATH: `${join(work, 'bin')}:/usr/bin:/bin`, IL_ROOT: root, IL_HEALTH_TRIES: '2', STATE: state };
-    const t = {
-        work, root, state,
-        at: (path) => join(root, path),
-        pkg: (version, commit) => makePackage(work, version, commit),
-        calls: () => (existsSync(join(state, 'calls')) ? readFileSync(join(state, 'calls'), 'utf8') : ''),
-        clearCalls: () => rmSync(join(state, 'calls'), { force: true }),
-        run: (app, args = [], options = {}) => spawnSync(SH,
-            ['-c', `umask ${options.umask ?? '022'}; exec "$0" "$@"`, SH, join(app, 'system/install.sh'), ...args],
-            { env: { ...env, ...options.env }, input: options.input ?? '', encoding: 'utf8' }),
-        env,
-    };
-    return t;
-}
-
-function withSetup(fn) {
-    const t = setup();
-    try {
-        fn(t);
-    } finally {
-        rmSync(t.work, { recursive: true, force: true });
-    }
-}
-
-// Every path below the root with its type, mode, link target or content hash.
-function snapshot(root) {
-    const out = [];
-    const walk = (dir) => {
-        for (const name of readdirSync(dir).sort()) {
-            const path = join(dir, name);
-            const stat = lstatSync(path);
-            const mode = (stat.mode & 0o7777).toString(8);
-            if (stat.isSymbolicLink()) out.push(`${path} -> ${readlinkSync(path)}`);
-            else if (stat.isDirectory()) { out.push(`${path}/ ${mode}`); walk(path); }
-            else out.push(`${path} ${mode} ${createHash('sha256').update(readFileSync(path)).digest('hex')}`);
-        }
-    };
-    walk(root);
-    return out.join('\n');
-}
-
-const mode = (path) => (lstatSync(path).mode & 0o777).toString(8);
-const ok = (result) => assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-const refused = (result, pattern) => {
-    assert.notEqual(result.status, 0, result.stdout);
-    assert.match(result.stderr, pattern);
-    assert.match(result.stderr, /nothing was changed/);
-};
+import {
+    CPUINFO, LIBS, mode, ok, refused, repo, SH, snapshot, UPDATER, V1, V2, withSetup,
+} from './install-helpers.mjs';
 
 test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and data folders', () => withSetup((t) => {
     const app = t.pkg(V1);
@@ -150,6 +28,11 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'),
         readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'));
     assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'), /^Requires=itemlogistics-update-resume\.service$/m);
+    // The certificate renewal and its timer are installed; only `itemlogistics-cert init` enables the timer.
+    for (const unit of ['itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer']) {
+        assert.equal(readFileSync(t.at(`etc/systemd/system/${unit}`), 'utf8'), readFileSync(repo(`linux/system/${unit}`), 'utf8'));
+        assert.equal(mode(t.at(`etc/systemd/system/${unit}`)), '644');
+    }
     // Finishing a healthy run puts the new wrappers in place: /usr/local/sbin must be writable under ProtectSystem=strict.
     assert.match(readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'), /^ReadWritePaths=.* -\/usr\/local\/sbin$/m);
     assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf'), 'utf8'),
@@ -170,10 +53,12 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.match(calls, /^systemctl enable --quiet itemlogistics$/m);
     assert.match(calls, /^systemctl restart itemlogistics$/m);
     assert.match(calls, /^url http:\/\/127\.0\.0\.1:5050\/health\?node=1$/m);
+    assert.doesNotMatch(calls, /enable .*cert-renew|update\.mjs/, 'no timer and no HTTPS without --https-local');
 
     // The unit and the drop-in as systemd reads them, where systemd-analyze is installed and new enough for --root
     // with verify (older ones say "--root is only supported for cat-config").
-    const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service', 'itemlogistics-update-resume.service'], { encoding: 'utf8' });
+    const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service', 'itemlogistics-update-resume.service',
+        'itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer'], { encoding: 'utf8' });
     if (!verify.error && !/unrecognized option|unknown option|only supported for/i.test(verify.stderr)) {
         assert.equal(`${verify.status} ${verify.stderr}`, '0 ', 'systemd-analyze verify');
     }
@@ -244,8 +129,10 @@ test('a switch back also puts back the units, the updater and the air-gap drop-i
     const resume = t.at('etc/systemd/system/itemlogistics-update-resume.service');
     const dropin = t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf');
     ok(t.run(t.pkg(V1), ['--lan', '192.168.10.0/24']));
-    // An install from before the resume unit: the switch back removes it again.
+    // An install from before the resume and renewal units: the switch back removes them again.
     rmSync(resume);
+    rmSync(t.at('etc/systemd/system/itemlogistics-cert-renew.service'));
+    rmSync(t.at('etc/systemd/system/itemlogistics-cert-renew.timer'));
     const before = [readFileSync(unit, 'utf8'), readFileSync(dropin, 'utf8')];
     const app = t.pkg(V2);
     writeFileSync(join(app, 'system/itemlogistics.service'), `${before[0]}# changed in ${V2}\n`);
@@ -257,6 +144,7 @@ test('a switch back also puts back the units, the updater and the air-gap drop-i
     assert.match(result.stderr, /26\.1218\.1000-il runs again with its units and air-gap drop-in/);
     assert.deepEqual([readFileSync(unit, 'utf8'), readFileSync(dropin, 'utf8')], before);
     assert.equal(existsSync(resume), false);
+    assert.equal(existsSync(t.at('etc/systemd/system/itemlogistics-cert-renew.timer')), false);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
     assert.equal(mode(unit), '644');
     assert.match(t.calls(), /daemon-reload\n(.*\n)*systemctl daemon-reload\nsystemctl restart itemlogistics\n(.*\n)*$/,
@@ -411,7 +299,9 @@ test('refusals come before any change', () => withSetup((t) => {
             writeFileSync(t.at('var/lib/itemlogistics-update/state/state.json'), '{}');
         }, /an update did not end .*state\.json\); run\n.*itemlogistics-update resume/s, () => rmSync(t.at('var'), { recursive: true })],
         [() => rmSync(join(app, 'node/server.mjs')), /node\/server\.mjs is missing/, () => writeFileSync(join(app, 'node/server.mjs'), '')],
-        [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), '')],
+        [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), UPDATER)],
+        [() => rmSync(join(app, 'system/itemlogistics-cert-renew.timer')), /itemlogistics-cert-renew\.timer is missing/,
+            () => cpSync(repo('linux/system/itemlogistics-cert-renew.timer'), join(app, 'system/itemlogistics-cert-renew.timer'))],
         // As on a file system mounted noexec, where the kernel refuses to run it.
         [() => writeFileSync(join(app, 'node/node'), '#!/bin/sh\nexit 126\n'), /package's Node .* does not run here.*noexec/s,
             () => writeFileSync(join(app, 'node/node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`)],

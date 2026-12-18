@@ -1,0 +1,192 @@
+# HTTPS mit der eigenen lokalen CA des Servers
+
+Ein Server ohne Internet bekommt kein Zertifikat von Let's Encrypt. Deshalb bringt ItemLogistics eine kleine eigene
+Zertifizierungsstelle (CA) mit: `itemlogistics-cert` legt die CA einmal an, stellt das Serverzertifikat aus, schaltet
+es in die App, erneuert es nachts, wenn es fällig ist, und exportiert das CA-Zertifikat für die Geräte. Stattdessen
+lässt sich auch ein Firmenzertifikat importieren. Jeder Befehl läuft als root. Die englische Fassung
+[https-local-ca.md](https-local-ca.md) beschreibt zusätzlich die Zertifikatsprofile Byte für Byte, das `.pfx`-Format
+und die Tests; der Entwurf steht in [offline-updates.md](offline-updates.md), Abschnitt 7.
+
+**Stand:** gebaut und gegen Platzhalter für systemd und die App getestet (der echte HTTPS-Modus der App in
+`https-smoke.sh`). Offen sind ein Test unter echtem systemd (Container oder VM) und der Gerätetest; die Schritte für die
+Geräte am Ende sind noch nicht bestätigt.
+
+## Schnellstart
+
+Bei einer Erstinstallation am Terminal fragt `install.sh` nach dem ersten Start der App: „Set up HTTPS with a local CA
+now? [y/N]“. Ohne Terminal geschieht das nur mit `--https-local` (und `--domain <Suffix>` für die Namen der CA, siehe
+`init`). In beiden Fällen laufen `init` (falls noch keine CA besteht), `issue` und `use`, aber nie, wenn schon eine
+`https.pfx` besteht: Eine Aktualisierung oder ein zweiter Lauf mit `--https-local` behält das ausgelieferte (womöglich
+importierte) Zertifikat. Von Hand dasselbe:
+
+```bash
+sudo itemlogistics-cert init --domain lager.example     # die CA, einmal; schaltet die nächtliche Erneuerung ein
+sudo itemlogistics-cert issue                           # Serverzertifikat für die Namen und Adressen dieses Servers
+sudo itemlogistics-cert use                             # in die App: HTTPS auf 443 (80 leitet um, HTTP auf 5050)
+sudo itemlogistics-cert export-ca /media/usb            # ca.crt für die Geräte (Ende dieser Seite)
+```
+
+Danach die CA auf jedes Gerät bringen und `https://<Servername>` öffnen. `use` startet die App neu (einige Sekunden
+nicht erreichbar).
+
+## Befehle
+
+```bash
+sudo itemlogistics-cert init [--site <Name>] [--domain <Suffix oder Kurzname>]... [--constraints-not-critical]
+sudo itemlogistics-cert init --from <ca.p12>
+sudo itemlogistics-cert issue [--dns <Name>]... [--ip <Adresse>]... [--days <30-825>]
+sudo itemlogistics-cert use [<Seriennummer>] [--port <HTTPS-Port>]
+sudo itemlogistics-cert import <Datei.pfx | cert.pem key.pem [chain.pem]> [--ca] [--port <HTTPS-Port>]
+sudo itemlogistics-cert renew-if-due
+sudo itemlogistics-cert rollover [--site <Name>] [--domain <Suffix>]... [--constraints-not-critical]
+sudo itemlogistics-cert rollover --activate [--dns <Name>]... [--ip <Adresse>]... [--port <HTTPS-Port>]
+sudo itemlogistics-cert status
+sudo itemlogistics-cert export-ca <Ordner>
+sudo itemlogistics-cert export --with-key <Ordner>
+```
+
+Exit-Codes: 0 erledigt, 1 abgelehnt oder fehlgeschlagen (eine Zeile auf stderr nennt den Grund), 2 falscher Aufruf.
+Eine Ablehnung ändert nichts; ein fehlgeschlagener Wechsel meldet, wie der Rückweg verlief. Die Meldungen des Werkzeugs
+sind englisch.
+
+- **`init`** legt die CA einmal an und schaltet `itemlogistics-cert-renew.timer` ein. `--site` (Vorgabe: der kurze
+  Hostname) kommt in den Namen der CA. `--domain` (mehrfach oder mit Komma) nennt die DNS-Suffixe, für die die CA
+  ausstellen darf, etwa `lager.example`; ein einzelnes Label wie `inventar` erlaubt diesen Kurznamen und Namen darunter.
+  Der kurze Hostname kommt immer dazu. Ohne `--domain` gilt die Domain des vollen Hostnamens. Die eigene Domain des
+  Standorts verwenden, nie ein öffentliches Suffix wie `com`: diese Namen begrenzen, was ein gestohlener CA-Schlüssel
+  anrichten kann. Ein zweites `init` wird abgelehnt; eine neue CA entsteht mit `rollover`.
+- **`init --from <ca.p12>`** stellt eine CA wieder her, die `export --with-key` geschrieben hat (Serverumzug, unten).
+  Die Passphrase wird am Terminal abgefragt. Abgelehnt, wenn schon eine CA besteht.
+- **`issue`** erzeugt einen neuen Schlüssel und ein Serverzertifikat. Ohne `--dns` und `--ip` nimmt es den kurzen und
+  den vollen Hostnamen und jede private Adresse des Servers (ohne Loopback und Container- oder VM-Brücken). Namen
+  außerhalb der CA, öffentliche Adressen, Platzhalter (`*`) und `--days` außerhalb 30 bis 825 werden abgelehnt. Die
+  Dateien liegen danach in `ca/issued/<Seriennummer>/`; die App nutzt sie erst nach `use`.
+- **`use [<Seriennummer>]`** schaltet ein ausgestelltes Zertifikat (Vorgabe: das letzte) in die App, siehe „Der
+  Wechsel“. `--port` setzt den HTTPS-Port (nicht 80 oder 5050); ohne ihn bleibt die Einstellung der App, sonst 443.
+- **`import`** schaltet ein Firmenzertifikat auf dieselbe Weise ein: eine `.pfx` (ihr Passwort wird am Terminal
+  abgefragt; `.pfx`-Dateien alter Werkzeuge mit RC2 oder RC4 vorher mit `openssl pkcs12 -legacy` nach PEM wandeln)
+  oder PEM-Dateien (ein verschlüsselter Schlüssel fragt nach seiner Passphrase). Vorher wird geprüft: Schlüssel passt
+  zum Zertifikat, kein CA-Zertifikat, subjectAltName vorhanden, erweiterte Schlüsselverwendung serverAuth, jetzt
+  gültig. Mit `--ca` wird die Wurzel-CA aus den Dateien zur `ca.crt` der App, die die App den Geräten anbietet. Ein
+  importiertes Zertifikat wird nie erneuert oder überschrieben; `status` warnt 30 Tage vor dem Ende.
+- **`renew-if-due`** läuft jede Nacht über den Timer (unten); von Hand einmal dasselbe.
+- **`rollover`** legt die nächste CA neben der aktuellen an, **`rollover --activate`** lässt sie ausstellen (unten).
+- **`status`** zeigt die CA (und eine wartende neue), das zuletzt ausgestellte und das von der App ausgelieferte
+  Zertifikat. Warnungen auf stderr: weniger als zwei Jahre Laufzeit der CA („plan the CA change“) oder weniger als
+  90 Tage; weniger als 30 Tage für das ausgelieferte Zertifikat; eine fehlgeschlagene Erneuerung; eine Serveruhr vor
+  dem Start der CA oder mehr als eine Stunde hinter dem letzten Lauf. Dieselben Zeilen zeigt
+  `itemlogistics-update status` (`https:` und `WARNING:`), und `status.json` enthält sie unter `certificates`. Beide
+  Statusbefehle geben nur aus; `status.json` schreiben unter der Aktualisierungssperre jeder Aktualisierungslauf sowie
+  `use`, `import`, `renew-if-due` und `rollover`, damit kein Zertifikatsbefehl das Ergebnis einer Aktualisierung
+  überschreibt.
+- **`export-ca <Ordner>`** schreibt `ca.crt`, `ca.pem` und `ca-fingerprint.txt` (SHA-256-Fingerabdruck) in den Ordner,
+  etwa einen USB-Stick; wartet eine neue CA, auch `ca-new.crt` und `ca-new.pem`. Nie ein Schlüssel, nie überschreiben.
+- **`export --with-key <Ordner>`** schreibt `itemlogistics-ca-<n>.p12`: die ausstellende CA mit ihrem privaten
+  Schlüssel, für einen Umzug oder einen Tresor. Die Passphrase wird zweimal am Terminal abgefragt (nie aus Argumenten
+  oder Umgebung) und braucht mindestens 12 Zeichen; ohne Terminal wird der Befehl abgelehnt.
+
+## Der Wechsel (`use`, `import`, Erneuerung, `rollover --activate`)
+
+1. Zuerst die Prüfungen, noch ohne Änderung: keine Aktualisierung läuft oder ist offen; die Datenbank der App besteht
+   (die App lief einmal); die App läuft nicht hinter einem Reverse-Proxy (`INVENTORYSTORE_PROXY_PORT` oder
+   `Proxy__Port` in der Unit: dort ist HTTPS Sache des Proxys); `https.pfx` und `ca.crt` im Datenordner sind keine
+   symbolischen Links (sie werden nie verfolgt, sondern abgelehnt).
+2. Die App hält an. Die bisherige `https.pfx` bleibt als `https.pfx.prev`; die neue `https.pfx` und `ca.crt` werden
+   unter einem temporären Namen geschrieben, dem Dienstbenutzer übergeben, gesichert und umbenannt.
+3. `server.mjs https use-local` setzt als Dienstbenutzer `itemlogistics` (nie als root) die Einstellungen der App:
+   HTTPS an, Modus manuell, kein Zertifikatspasswort, der Port.
+4. Die App startet; eine TLS-Verbindung zu `127.0.0.1:<Port>` muss das neue Zertifikat bekommen (SHA-256 verglichen).
+
+Scheitert Schritt 2, 3 oder 4, folgt der Rückweg für das, was sich geändert hat, Schritt für Schritt, sodass ein
+gescheiterter Schritt (eine volle Platte) die übrigen nicht verhindert: anhalten, alte `https.pfx` und `ca.crt` zurück,
+alte Einstellungen zurück, starten, auf `/health` warten. Die Meldung nennt den Fehler, ob der Rückweg gelang, und
+`https.pfx.prev`, wenn es geschrieben wurde. Ist die Antwort von `use-local` nicht lesbar, sind die alten Einstellungen
+unbekannt: Die Dateien kommen zurück, die App bleibt angehalten, und die Meldung sagt das.
+
+Noch nicht abgedeckt: ein Stromausfall mitten im Wechsel. Beim nächsten Start findet die App womöglich die neue
+`https.pfx` mit den alten Einstellungen; ist dort HTTPS mit Passwort an (eine `.pfx` von der Einstellungsseite), lädt
+sie die neue nicht und startet nicht. Dann `use` erneut ausführen oder `https.pfx.prev` als `https.pfx` zurücklegen.
+
+## Erneuerung
+
+`itemlogistics-cert-renew.timer` startet `itemlogistics-cert-renew.service` jede Nacht um 02:30 plus bis zu 90 Minuten
+Zufall; `Persistent=true` holt eine verpasste Nacht nach (dann womöglich am Tag). `init` schaltet den Timer ein;
+`install.sh` und die Aktualisierung installieren beide Units, schalten den Timer aber nie ohne CA ein. Der Dienst:
+
+- überspringt (Exit 0), solange eine Aktualisierung läuft oder offen ist; die nächste Nacht versucht es wieder;
+- erneuert nur ein ausgeliefertes Zertifikat, das die lokale CA ausgestellt hat; ein importiertes wird nur beobachtet;
+- erneuert, wenn weniger als 60 Tage bleiben oder neue Namen in `ca/request.json` warten: neues Zertifikat für
+  397 Tage, dann der Wechsel. Die App startet also etwa alle 11 Monate einmal neu, nachts;
+- erneuert nicht, wenn das ausgelieferte Zertifikat schon mit der CA endet (ein Zertifikat gilt nie länger als seine
+  CA; ein neues würde die App nur jede Nacht neu starten): vermerkt „the CA ends on <Datum>: renewal cannot extend the
+  certificate“, womit `status` warnt, Exit 0. Abhilfe: `rollover`, dann `rollover --activate`;
+- vermerkt einen Fehler in `ca/state.json`; `status` warnt damit, bis eine Erneuerung gelingt. Eine `request.json`, die
+  kein JSON ist, scheitert genauso: korrigieren oder löschen.
+
+Der Dienst darf 45 Minuten laufen (der Start der App und auf dem Rückweg die Prüfung von `/health` dauern je bis zu
+15). Prüfen: `systemctl list-timers itemlogistics-cert-renew.timer` und `journalctl -u itemlogistics-cert-renew`.
+
+## CA-Wechsel (Rollover)
+
+Eine CA gilt 10 Jahre; `status` warnt zwei Jahre vor dem Ende. `rollover` legt CA 2 in `ca/ca-2/` an und ändert sonst
+nichts: CA 1 stellt weiter aus, die App behält ihr Zertifikat. `export-ca` schreibt nun auch `ca-new.crt`: diese Datei
+auf jedes Gerät bringen, neben die aktuelle CA. Danach stellt `rollover --activate` ein Zertifikat von CA 2 aus
+(dieselben Namen, sofern nicht `--dns`/`--ip` angegeben), schaltet es ein und lässt ab dann CA 2 ausstellen. Geräte
+ohne CA 2 warnen ab diesem Moment. Das Zertifikat von CA 1 erst von den Geräten entfernen, wenn alles läuft.
+
+## Serverumzug, CA wiederherstellen
+
+1. Auf dem alten Server: `sudo itemlogistics-cert export --with-key /media/usb` (Passphrase zweimal, mindestens
+   12 Zeichen; Stick und Passphrase getrennt aufbewahren). Die Daten ziehen wie im README um („Sicherung
+   herunterladen“, „Aus Sicherung wiederherstellen“).
+2. Auf dem neuen Server nach `install.sh` (ohne HTTPS): `sudo itemlogistics-cert init --from
+   /media/usb/itemlogistics-ca-1.p12`, dann `issue` (für die Namen des neuen Servers) und `use`. Die Geräte behalten
+   ihre CA.
+3. Die `.p12` danach löschen oder weggeschlossen aufbewahren: sie enthält den CA-Schlüssel.
+
+Eine falsche Passphrase wird abgelehnt und schreibt nichts. Ohne die `.p12` braucht der neue Server eine neue CA und
+jedes Gerät die neue `ca.crt`.
+
+## Sperren und install.sh
+
+Die ändernden Befehle (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`) lehnen ab, solange
+`itemlogistics-update` läuft oder eine Aktualisierung offen ist (zuerst `itemlogistics-update resume`). Alle außer
+`init` halten dabei die Sperre der Aktualisierung und lehnen auch ab, solange `install.sh` läuft, außer `install.sh`
+hat sie selbst aufgerufen: So richtet `install.sh` am Ende HTTPS ein. `status`, `export-ca` und `export --with-key`
+lesen nur.
+
+## Dateien und Sicherungen
+
+`/var/lib/itemlogistics-update/ca/` (root, 0700): `ca.key`, `ca.crt`, `ca.pem`, `ca.json` der CA 1, `state.json`,
+`ca-<n>/` für CA n eines Rollovers, `issued/<Seriennummer>/` je Zertifikat, `request.json` für gewünschte Namen. Im
+Datenordner `/var/lib/itemlogistics`: `https.pfx` (was die App ausliefert), `https.pfx.prev` (das vorige) und `ca.crt`
+(die CA, die die App den Geräten anbietet).
+
+`ca/` und der Datenordner gehören zu jedem Sicherungssatz einer Aktualisierung; ein Rollback bringt sie mit der
+Datenbank zurück, die App liefert dann das Zertifikat jenes Zeitpunkts aus. Danach angelegte Dateien bleiben. Ein
+verlorener CA-Schlüssel bedeutet eine neue CA auf jedem Gerät (eine Kopie mit `export --with-key` verhindert das).
+
+## Die CA auf die Geräte bringen
+
+**Noch nicht bestätigt:** Der Gerätetest (Abschnitt 7.3 des Plans: ein iPhone, ein Android-Telefon, Windows mit Edge
+und Firefox) steht aus; die Schritte stammen aus Wissen, und Hersteller ändern sie. Den Fingerabdruck aus
+`ca-fingerprint.txt` mit der Anzeige des Geräts vergleichen, oder mit `certutil -hashfile ca.crt SHA256` (Windows),
+`shasum -a 256 ca.crt` (macOS) oder `sha256sum ca.crt` (Linux).
+
+- **iPhone, iPad:** `ca.crt` aufs Gerät bringen (Dateien vom USB-Stick, AirDrop oder Mail) und öffnen: „Profil
+  geladen“. Einstellungen > Allgemein > VPN und Geräteverwaltung > das Profil > Installieren. Dann Einstellungen >
+  Allgemein > Info > Zertifikatsvertrauenseinstellungen > volles Vertrauen für „ItemLogistics local CA ...“
+  einschalten. Ohne diesen zweiten Schritt warnt Safari weiter.
+- **Android:** Einstellungen > Sicherheit > Weitere Sicherheitseinstellungen > Verschlüsselung und Anmeldedaten >
+  Zertifikat installieren > CA-Zertifikat > `ca.crt` wählen. Eventuell ist eine Displaysperre nötig; danach erscheint
+  „Netzwerk wird eventuell überwacht“. Chrome und daraus installierte Apps (PWA) nutzen es; Firefox für Android
+  braucht seine Option für Zertifikate von Drittanbietern.
+- **Windows:** Doppelklick auf `ca.crt` > Zertifikat installieren > Lokaler Computer > Alle Zertifikate in folgendem
+  Speicher speichern > Vertrauenswürdige Stammzertifizierungsstellen. Oder als Administrator:
+  `certutil -addstore -f Root ca.crt`. Edge und Chrome nutzen es, Firefox über seine Einstellung für Unternehmens-CAs.
+- **macOS:** Doppelklick auf `ca.crt` (Schlüsselbundverwaltung, Schlüsselbund System), öffnen, Vertrauen > Bei
+  Verwendung dieses Zertifikats: Immer vertrauen.
+- **Linux:** Chrome und Chromium: Einstellungen > Datenschutz und Sicherheit > Sicherheit > Zertifikate verwalten >
+  Zertifizierungsstellen > `ca.crt` importieren. Firefox hat einen eigenen Speicher (Einstellungen > Datenschutz &
+  Sicherheit > Zertifikate). Für das System unter Debian/Ubuntu: `ca.pem` nach
+  `/usr/local/share/ca-certificates/itemlogistics-ca.crt` kopieren und `sudo update-ca-certificates` ausführen.

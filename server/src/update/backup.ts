@@ -13,13 +13,13 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
-import { RESUME_UNIT, type Layout } from './paths.ts';
+import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, type Layout } from './paths.ts';
 import { isOtherVersion, isVersion } from './rules.ts';
 import { copyTree, isTreeEntry, restoreTree, treeBytes, type TreeEntry } from './tree.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const DB_FILES = ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db-journal'] as const;
-export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf'] as const;
+export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf', RENEW_UNIT, RENEW_TIMER] as const;
 /** Not in a backup set: the database files (saved on their own), the app's own backups, its logs, downloaded tools. */
 const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools']);
 export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
@@ -65,7 +65,8 @@ export interface BackupSet {
 }
 
 const unitPath = (l: Layout, name: string): string =>
-    (name === 'airgap.conf' ? l.airgapDropIn : name === RESUME_UNIT ? l.resumeUnitFile : l.unitFile);
+    ({ 'airgap.conf': l.airgapDropIn, [RESUME_UNIT]: l.resumeUnitFile, [RENEW_UNIT]: l.renewUnitFile, [RENEW_TIMER]: l.renewTimerFile }[name]
+        ?? l.unitFile);
 
 /** The data folder must be a folder, not a link; each database file a regular file or absent. Returns their bytes. */
 export async function databaseSize(l: Layout): Promise<number> {

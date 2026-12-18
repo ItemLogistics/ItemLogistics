@@ -1,0 +1,246 @@
+// Switching a certificate into the app (docs/offline-updates.md, section 7.2; docs/https-local-ca.md): the .NET app's
+// manual HTTPS mode, reused unchanged, loads <data>/https.pfx with the password https.cert.password at its start. So,
+// with the update lock held by the caller and the app's database made by its first start:
+//   1. stop the app;
+//   2. keep the old https.pfx as https.pfx.prev and write the new one, and ca.crt (each under a temporary name made
+//      with O_EXCL|O_NOFOLLOW in the data folder, handed to the service user, synced, renamed into place; a link or
+//      anything but a regular file at either name refuses before the stop);
+//   3. `runuser -u itemlogistics -- <current>/node/node <current>/node/server.mjs https use-local` sets the settings
+//      as the service user (src/https-cli.ts), never as root;
+//   4. start the app; a TLS probe on 127.0.0.1:<https port> must see the new certificate's fingerprint.
+// If any of 2 to 4 fails, what changed goes back, each step on its own: the old files, the old settings (`https
+// restore`), start, health. Only an unreadable reply of use-local leaves the app stopped (its old settings are unknown).
+import { connect } from 'node:tls';
+import { X509Certificate } from 'node:crypto';
+import { rename, rm, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import type { CertContext } from './cert-args.ts';
+import { CertRefused } from './cert-store.ts';
+import { createNew, lstatOrNull, openForReading, syncDir, type Owner } from './files.ts';
+import { SERVICE_USER, type Layout } from './paths.ts';
+import {
+    crashed, runApart, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
+} from './service.ts';
+
+/** The settings `https use-local` reports (server/src/https-cli.ts; the updater bundle takes no code from outside). */
+const HTTPS_KEYS = ['https.enabled', 'https.mode', 'https.port', 'https.cert.password'];
+
+export interface SwitchIn {
+    /** The new https.pfx: leaf, its key and the chain, no password. */
+    readonly pfx: Buffer;
+    /** The leaf certificate in it (DER). */
+    readonly leaf: Buffer;
+    /** The CA certificate for <data>/ca.crt; null: no ca.crt (an imported certificate without --ca). */
+    readonly caCert: Buffer | null;
+    /** --port: the HTTPS port to set; null keeps the app's setting (443 when none). */
+    readonly port: string | null;
+}
+
+/** Reads a file of the data folder whole, never through a link; null when it is not there. */
+async function readData(path: string): Promise<{ bytes: Buffer; mode: number } | null> {
+    const found = await lstatOrNull(path);
+    if (found === null) return null;
+    if (!found.isFile()) {
+        throw new CertRefused(`${path} is ${found.isSymbolicLink() ? 'a symbolic link' : 'not a regular file'}; it is not followed. `
+            + 'Find out who put it there and remove it, then run this again');
+    }
+    const { handle, stat: s } = await openForReading(path);
+    try {
+        if (s.size > 1024 * 1024) throw new CertRefused(`${path} is bigger than 1 MB`);
+        return { bytes: await handle.readFile(), mode: s.mode & 0o777 };
+    } finally {
+        await handle.close();
+    }
+}
+
+/** Writes a file of the data folder whole: a new temporary file (O_EXCL|O_NOFOLLOW), the owner and mode, renamed. */
+export async function writeData(path: string, content: Buffer, mode: number, owner: Owner, placed?: () => void): Promise<void> {
+    const temp = join(dirname(path), `.${basename(path)}.new-${process.pid}`);
+    await rm(temp, { force: true });
+    try {
+        const handle = await createNew(temp, mode);
+        try {
+            await handle.writeFile(content);
+            await handle.chmod(mode);
+            await handle.chown(owner.uid, owner.gid);
+            await handle.sync();
+        } finally {
+            await handle.close();
+        }
+        await rename(temp, path);
+    } catch (error) {
+        // A full disk or a read-only folder: no half-written temporary file stays behind.
+        await rm(temp, { force: true }).catch(() => {});
+        throw error;
+    }
+    placed?.();
+    await syncDir(dirname(path));
+}
+
+/** Puts a data file in place as given: these bytes and mode, or no file; placed is called once the name changed. */
+async function putData(path: string, want: { bytes: Buffer; mode: number } | null, owner: Owner, placed?: () => void): Promise<void> {
+    if (want) await writeData(path, want.bytes, want.mode, owner, placed);
+    else {
+        await rm(path, { force: true });
+        placed?.();
+        await syncDir(dirname(path));
+    }
+}
+
+/** The SHA-256 fingerprint of the certificate served on 127.0.0.1:port, as node:tls gives it; null when none. */
+export function servedFingerprint(port: number, timeoutMs = 5000): Promise<string | null> {
+    return new Promise((resolve) => {
+        const socket = connect({ host: '127.0.0.1', port, rejectUnauthorized: false, timeout: timeoutMs });
+        const end = (value: string | null): void => {
+            socket.destroy();
+            resolve(value);
+        };
+        socket.on('secureConnect', () => end(socket.getPeerCertificate()?.fingerprint256 ?? null));
+        socket.on('timeout', () => end(null));
+        socket.on('error', () => end(null));
+    });
+}
+
+/** Waits until the new certificate is served; the reason when it is not within timeoutMs, else null. */
+async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: number): Promise<string | null> {
+    const deadline = Date.now() + timeoutMs;
+    let seen: string | null = null;
+    for (;;) {
+        seen = await servedFingerprint(port);
+        if (seen === want) return null;
+        const down = await crashed(sc);
+        if (down) return down;
+        if (Date.now() >= deadline) {
+            return seen === null
+                ? `nothing answered TLS on port ${port} within ${Math.round(timeoutMs / 1000)} s`
+                : `port ${port} serves another certificate (${seen}), not the new one`;
+        }
+        await new Promise((r) => setTimeout(r, Math.min(1000, Math.max(0, deadline - Date.now()))));
+    }
+}
+
+/** The proxy mode of a hosted.conf turns the app's own HTTPS off (ProxyOptions.cs): then a switch makes no sense. */
+async function refuseProxyMode(sc: Systemctl): Promise<void> {
+    const words = (await sc('show', '-p', 'Environment', '--value', 'itemlogistics')).stdout.split(/\s+/);
+    const on = words.find((w) => /^(INVENTORYSTORE_PROXY_PORT|Proxy__Port)=\d+$/.test(w) || /^(INVENTORYSTORE_PROXY_ENABLED|Proxy__Enabled)=true$/i.test(w));
+    if (on) {
+        throw new CertRefused(`the app runs behind a reverse proxy (${on} in its unit or a drop-in such as hosted.conf), which owns TLS; `
+            + 'the app\'s own HTTPS is off in that mode');
+    }
+}
+
+interface Settings {
+    readonly before: Record<string, string | null>;
+    readonly port: number;
+}
+
+/** Runs server.mjs https <command> of the current release as the service user. */
+function runHttps(l: Layout, command: string, args: string[], input?: string) {
+    const node = join(l.current, 'node');
+    return runApart(l.tool('runuser'), ['-u', SERVICE_USER, '--', join(node, 'node'), join(node, 'server.mjs'), 'https', command,
+        '--data', l.data, ...args], {}, 120_000, input);
+}
+
+function parseUseLocal(stdout: string): Settings {
+    const line = stdout.trim().split('\n').at(-1) ?? '';
+    const o = JSON.parse(line) as { event?: string; before?: Record<string, string | null>; port?: number };
+    if (o.event !== 'https-use-local' || !o.before || !HTTPS_KEYS.every((k) => k in o.before!) || !Number.isInteger(o.port)) {
+        throw new Error('server.mjs https use-local did not report the settings');
+    }
+    return { before: o.before, port: o.port! };
+}
+
+export interface Switched {
+    readonly port: number;
+    readonly fingerprint: string;
+    /** Whether an earlier https.pfx was kept as https.pfx.prev (not on a first switch). */
+    readonly keptPrev: boolean;
+}
+
+/**
+ * Steps 1 to 4 above. Throws a CertRefused before the stop (nothing changed), or an Error after it whose message says
+ * what failed and how the way back went.
+ */
+export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Promise<Switched> {
+    const sc = context.systemctl ?? systemctl(l);
+    const data = await lstatOrNull(l.data);
+    if (!data?.isDirectory()) throw new CertRefused(`${l.data} is not a folder (or is a link): is ItemLogistics installed?`);
+    const db = await lstatOrNull(join(l.data, 'inventory.db'));
+    if (!db?.isFile()) throw new CertRefused(`${join(l.data, 'inventory.db')} is missing: start the app once first, then run this again`);
+    const owner = { uid: data.uid, gid: data.gid };
+    const files = { pfx: join(l.data, 'https.pfx'), prev: join(l.data, 'https.pfx.prev'), ca: join(l.data, 'ca.crt') };
+    const old = { pfx: await readData(files.pfx), ca: await readData(files.ca) };
+    // A link at https.pfx.prev is replaced, not followed (rename); a folder there would stop the switch half way.
+    if ((await lstatOrNull(files.prev))?.isDirectory()) throw new CertRefused(`${files.prev} is a folder; remove it first`);
+    const server = join(l.current, 'node', 'server.mjs');
+    if (!(await stat(server).catch(() => null))?.isFile()) throw new CertRefused(`${server} is missing`);
+    if (!(await lstatOrNull(l.tool('runuser')))) throw new CertRefused(`${l.tool('runuser')} is missing (util-linux)`);
+    await refuseProxyMode(sc);
+    const want = new X509Certificate(s.leaf).fingerprint256;
+    const timeoutMs = context.healthTimeoutMs ?? await startTimeout(sc);
+    const say = (line: string) => context.io.out(`  ${line}`);
+
+    say('stopping the app');
+    await stopService(sc);
+    context.protect?.();
+    // What really changed, so that the way back puts back only that: a write that failed renamed nothing.
+    const placed = { prev: false, pfx: false, ca: false };
+    let settings: Settings | null = null;
+    /** use-local changed the settings, but its reply could not be read: what they were is not known. */
+    let settingsUnknown = false;
+    let why: string | null;
+    try {
+        if (old.pfx) await writeData(files.prev, old.pfx.bytes, old.pfx.mode, owner, () => { placed.prev = true; });
+        await writeData(files.pfx, s.pfx, 0o600, owner, () => { placed.pfx = true; });
+        await putData(files.ca, s.caCert ? { bytes: s.caCert, mode: 0o644 } : null, owner, () => { placed.ca = true; });
+        const r = await runHttps(l, 'use-local', s.port ? ['--port', s.port] : []);
+        if (r.code !== 0) throw new Error(`server.mjs https use-local: ${(r.stderr || r.stdout).trim().split('\n').at(-1) ?? r.code}`);
+        try {
+            settings = parseUseLocal(r.stdout);
+        } catch (error) {
+            settingsUnknown = true;
+            throw error;
+        }
+        say(`settings: manual HTTPS on port ${settings.port}, no certificate password; starting the app`);
+        why = await startWatched(sc) ?? await waitServed(sc, settings.port, want, timeoutMs);
+    } catch (error) {
+        why = (error as Error).message;
+    }
+    if (why === null) return { port: settings!.port, fingerprint: want, keptPrev: placed.prev };
+
+    // The way back: each step on its own, so that one that fails does not keep the app from starting again.
+    context.io.err(`itemlogistics-cert: the switch failed: ${why}; putting the earlier certificate and settings back`);
+    const back: string[] = [];
+    const step = async (body: () => Promise<string | null | void>): Promise<boolean> => {
+        try {
+            const problem = await body();
+            if (problem) back.push(problem);
+            return !problem;
+        } catch (error) {
+            back.push((error as Error).message);
+            return false;
+        }
+    };
+    await step(() => stopService(sc));
+    if (placed.pfx) await step(() => putData(files.pfx, old.pfx, owner));
+    if (placed.ca) await step(() => putData(files.ca, old.ca, owner));
+    if (settings) {
+        const before = settings.before;
+        await step(async () => {
+            const r = await runHttps(l, 'restore', [], JSON.stringify(before));
+            return r.code === 0 ? null : `the settings were not put back (${(r.stderr || r.stdout).trim()})`;
+        });
+    }
+    if (settingsUnknown) {
+        // The old https.pfx with settings meant for the new one (no password) may not load: better stopped than wrong.
+        back.push('server.mjs https use-local changed the HTTPS settings, but its reply could not be read, so they were not '
+            + 'put back and the app was left stopped: run this again, or sudo systemctl start itemlogistics and check the '
+            + 'HTTPS settings');
+    } else if (await step(() => startWatched(sc))) {
+        await step(async () => waitHealthy(sc, { port: context.httpPort ?? await servicePort(sc), timeoutMs }));
+    }
+    const kept = placed.prev ? `; the earlier certificate is kept as ${files.prev}` : '';
+    throw new Error(`${why}. ${back.length === 0
+        ? 'The earlier certificate and settings are back and the app is healthy'
+        : `The way back did not finish: ${back.join('; ')}. See journalctl -u itemlogistics${kept}`}`);
+}

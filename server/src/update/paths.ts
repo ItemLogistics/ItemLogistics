@@ -6,6 +6,11 @@ import { isVersion } from './rules.ts';
 export const SERVICE = 'itemlogistics';
 /** The root oneshot that runs `update.mjs resume` before the app starts (docs/offline-updates.md, section 4.1). */
 export const RESUME_UNIT = 'itemlogistics-update-resume.service';
+/** The daily renewal of the local CA's server certificate (docs/https-local-ca.md): a root oneshot and its timer. */
+export const RENEW_UNIT = 'itemlogistics-cert-renew.service';
+export const RENEW_TIMER = 'itemlogistics-cert-renew.timer';
+/** The app's service user, which owns the data folder. */
+export const SERVICE_USER = 'itemlogistics';
 
 export interface Layout {
     readonly root: string;
@@ -29,11 +34,13 @@ export interface Layout {
     readonly units: string;
     readonly unitFile: string;
     readonly resumeUnitFile: string;
+    readonly renewUnitFile: string;
+    readonly renewTimerFile: string;
     readonly airgapDropIn: string;
     readonly sbin: string;
     readonly proc: string;
     /** A program by its absolute path, never looked up in PATH (the root unit has none). */
-    tool(name: 'systemctl'): string;
+    tool(name: 'systemctl' | 'runuser'): string;
     release(version: string): string;
     incoming(version: string): string;
     /** Where a release is moved aside while `apply --reinstall` puts the package's copy of it in place. */
@@ -65,10 +72,13 @@ export function layout(root: string): Layout {
         ca: join(updateDir, 'ca'),
         unitFile: join(units, `${SERVICE}.service`),
         resumeUnitFile: join(units, RESUME_UNIT),
+        renewUnitFile: join(units, RENEW_UNIT),
+        renewTimerFile: join(units, RENEW_TIMER),
         airgapDropIn: join(units, `${SERVICE}.service.d`, 'airgap.conf'),
         sbin: at('usr/local/sbin'),
         proc: at('proc'),
-        tool: (name) => at(`usr/bin/${name}`),
+        // runuser is in /usr/sbin on Debian and Ubuntu (util-linux), systemctl in /usr/bin.
+        tool: (name) => at(name === 'runuser' ? 'usr/sbin/runuser' : `usr/bin/${name}`),
         release: (version) => join(opt, 'releases', checked(version)),
         incoming: (version) => join(opt, 'releases', `.incoming-${checked(version)}`),
         aside: (version) => join(opt, 'releases', `.replaced-${checked(version)}`),

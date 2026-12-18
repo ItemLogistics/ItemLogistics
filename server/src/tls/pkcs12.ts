@@ -7,7 +7,7 @@
 import { createCipheriv, createHash, createHmac, pbkdf2Sync, randomBytes, type KeyObject } from 'node:crypto';
 import { explicit, int, nul, octets, oid, seq, set } from './der.ts';
 
-const OID = {
+export const OID = {
     data: '1.2.840.113549.1.7.1',
     keyBag: '1.2.840.113549.1.12.10.1.2',
     certBag: '1.2.840.113549.1.12.10.1.3',
@@ -33,16 +33,17 @@ export interface Salts {
 export const newSalts = (): Salts => ({ key: randomBytes(16), iv: randomBytes(16), mac: randomBytes(16) });
 
 /** The password as PKCS#12's key derivation takes it: UTF-16BE with a final 0x0000 (two zero bytes when empty). */
-function bmpPassword(password: string): Buffer {
+export function bmpPassword(password: string): Buffer {
     const bytes = Buffer.alloc(password.length * 2 + 2);
     for (let i = 0; i < password.length; i++) bytes.writeUInt16BE(password.charCodeAt(i), i * 2);
     return bytes;
 }
 
-/** The key derivation of RFC 7292, appendix B.2, with SHA-256 (u = 32, v = 64 bytes). */
-export function pkcs12Kdf(password: Buffer, salt: Buffer, id: number, iterations: number, length: number): Buffer {
-    const u = 32;
-    const v = 64;
+/** The key derivation of RFC 7292, appendix B.2: SHA-256 (u = 32, v = 64 bytes) unless another hash is named. */
+export function pkcs12Kdf(password: Buffer, salt: Buffer, id: number, iterations: number, length: number, hash = 'sha256'): Buffer {
+    const u = { sha1: 20, sha256: 32, sha384: 48, sha512: 64 }[hash];
+    const v = hash === 'sha384' || hash === 'sha512' ? 128 : 64;
+    if (!u) throw new Error(`PKCS#12: the hash ${hash} is not supported`);
     const fill = (source: Buffer): Buffer => {
         if (source.length === 0) return Buffer.alloc(0);
         const out = Buffer.alloc(v * Math.ceil(source.length / v));
@@ -53,8 +54,8 @@ export function pkcs12Kdf(password: Buffer, salt: Buffer, id: number, iterations
     const input = Buffer.concat([fill(salt), fill(password)]);
     const out: Buffer[] = [];
     for (let produced = 0; produced < length; produced += u) {
-        let a = createHash('sha256').update(d).update(input).digest();
-        for (let r = 1; r < iterations; r++) a = createHash('sha256').update(a).digest();
+        let a = createHash(hash).update(d).update(input).digest();
+        for (let r = 1; r < iterations; r++) a = createHash(hash).update(a).digest();
         out.push(a);
         // I_j = (I_j + B + 1) mod 2^(8v), B = A repeated to v bytes.
         const b = Buffer.alloc(v);
@@ -71,13 +72,13 @@ export function pkcs12Kdf(password: Buffer, salt: Buffer, id: number, iterations
     return Buffer.concat(out).subarray(0, length);
 }
 
-function shroudedKey(key: KeyObject, password: string, salts: Salts): Buffer {
+function shroudedKey(key: KeyObject, password: string, salts: Salts, iterations: number): Buffer {
     const info = key.export({ type: 'pkcs8', format: 'der' });
-    const derived = pbkdf2Sync(Buffer.from(password, 'utf8'), salts.key, ITERATIONS, 32, 'sha256');
+    const derived = pbkdf2Sync(Buffer.from(password, 'utf8'), salts.key, iterations, 32, 'sha256');
     const cipher = createCipheriv('aes-256-cbc', derived, salts.iv);
     const encrypted = Buffer.concat([cipher.update(info), cipher.final()]);
     const algorithm = seq(oid(OID.pbes2), seq(
-        seq(oid(OID.pbkdf2), seq(octets(salts.key), int(ITERATIONS), seq(oid(OID.hmacWithSHA256), nul()))),
+        seq(oid(OID.pbkdf2), seq(octets(salts.key), int(iterations), seq(oid(OID.hmacWithSHA256), nul()))),
         seq(oid(OID.aes256Cbc), octets(salts.iv)),
     ));
     return seq(algorithm, octets(encrypted));
@@ -99,19 +100,22 @@ export interface PfxOptions {
     /** Empty by default. */
     readonly password?: string;
     readonly salts?: Salts;
+    /** The count of both key derivations: ITERATIONS by default, more for a file that a passphrase protects. */
+    readonly iterations?: number;
 }
 
 /** The .pfx file: version 3, the bags in one plain data content, the SHA-256 MAC. */
 export function pkcs12(o: PfxOptions): Buffer {
     const password = o.password ?? '';
     const salts = o.salts ?? newSalts();
+    const iterations = o.iterations ?? ITERATIONS;
     // localKeyId pairs the key with its certificate: the SHA-1 of the certificate, as OpenSSL sets it.
     const keyId = createHash('sha1').update(o.cert).digest();
-    const keyBag = seq(oid(OID.keyBag), explicit(0, shroudedKey(o.key, password, salts)), attributes(keyId));
+    const keyBag = seq(oid(OID.keyBag), explicit(0, shroudedKey(o.key, password, salts, iterations)), attributes(keyId));
     const contents = seq(keyBag, certBag(o.cert, keyId), ...o.chain.map((c) => certBag(c)));
     const authSafe = seq(data(contents));
-    const macKey = pkcs12Kdf(bmpPassword(password), salts.mac, 3, ITERATIONS, 32);
+    const macKey = pkcs12Kdf(bmpPassword(password), salts.mac, 3, iterations, 32);
     const mac = createHmac('sha256', macKey).update(authSafe).digest();
-    const macData = seq(seq(seq(oid(OID.sha256), nul()), octets(mac)), octets(salts.mac), int(ITERATIONS));
+    const macData = seq(seq(seq(oid(OID.sha256), nul()), octets(mac)), octets(salts.mac), int(iterations));
     return seq(int(3), data(authSafe), macData);
 }

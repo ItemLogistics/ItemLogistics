@@ -21,8 +21,9 @@ file it unpacks; a refusal leaves the app untouched and says which check failed.
 1. stops the app and takes a backup set in `/var/lib/itemlogistics-update/backups/<from>-to-<to>-<time>/` (below);
    a copy of the database that fails SQLite's `PRAGMA integrity_check` refuses the update here, and the old version
    starts again unchanged;
-2. puts the new release in place with its units (`itemlogistics.service` and `itemlogistics-update-resume.service`,
-   when they differ; your drop-ins in `itemlogistics.service.d/` are never touched) and switches `current`;
+2. puts the new release in place with its units (`itemlogistics.service`, `itemlogistics-update-resume.service` and the
+   certificate renewal's service and timer, when they differ; drop-ins in `itemlogistics.service.d/` stay) and
+   switches `current`;
 3. starts the app and waits for `Healthy` on `/health?node=1` (up to 15 minutes while a large database is upgraded).
 
 If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for
@@ -45,7 +46,8 @@ run's output, in `backup.json` and in `status` ("skipped: ..."). Find out who pu
 ## Status, failed versions and --reinstall
 
 `sudo itemlogistics-update status` shows the installed, previous and updater release, an open run (see below), the
-versions that failed here, the last run and the backup sets. A version whose update was rolled back or failed is
+versions that failed here, the last run, the backup sets and the served HTTPS certificate with the warnings of
+`itemlogistics-cert status` (docs/https-local-ca.md). A version whose update was rolled back or failed is
 refused by later `apply` runs ("was rolled back ...; to try it again"). Once the cause is fixed:
 
 ```bash

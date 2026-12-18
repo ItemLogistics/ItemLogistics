@@ -1,10 +1,12 @@
 // `itemlogistics-update status` and status.json (docs/offline-updates.md, section 4.1): the running and previous
 // release, the updater, the releases on disk, an open run (state.json), the versions that failed here, the last run's
-// result and the backup sets. status.json
-// (/var/lib/itemlogistics-update/status.json, root 0644) holds the last run's result for the CLI and, later, the app.
+// result, the served HTTPS certificate with the certificate warnings (cert-served.ts) and the backup sets. status.json
+// (/var/lib/itemlogistics-update/status.json, root 0644) holds the last run's result and the certificate warnings for
+// the CLI and, later, the app; the status commands only print, they never write it.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isOtherSet, listBackups } from './backup.ts';
+import { certReport, type CertReport } from './cert-served.ts';
 import { readFailed } from './failed.ts';
 import { lstatOrNull, readSmall, writeAtomic } from './files.ts';
 import type { Log } from './log.ts';
@@ -16,20 +18,45 @@ import { activeState, RUNNING, type Systemctl } from './service.ts';
 import { LEFT_OPEN, readState, type RunRecord } from './state.ts';
 import type { Outcome } from './steps.ts';
 
+/** The certificate part of status.json: when it was looked at, the served certificate, the warnings. */
+export interface CertNote {
+    readonly checked: string;
+    readonly served: string;
+    readonly warnings: readonly string[];
+}
+
 export interface Status extends Outcome {
     readonly command: string;
     readonly started: string;
     readonly finished: string;
     readonly log: string | null;
+    readonly certificates?: CertNote;
 }
 
-export async function writeStatus(l: Layout, status: Status): Promise<void> {
-    await writeAtomic(l.statusFile, `${JSON.stringify(status, null, 2)}\n`, 0o644);
+/** status.json as read: a run's status, or only the certificate part before the first run. */
+export type StatusFile = Partial<Status> & { readonly certificates?: CertNote };
+
+const note = (report: CertReport, now: Date): CertNote => ({ checked: now.toISOString(), served: report.served, warnings: report.warnings });
+
+/** Writes the run's status with the certificate warnings of now (a failure to read them is a warning itself). */
+export async function writeStatus(l: Layout, status: Status, now = new Date()): Promise<void> {
+    const certificates = await certReport(l, now).then((r) => note(r, now),
+        (error: Error): CertNote => ({ checked: now.toISOString(), served: 'unknown', warnings: [`the certificates cannot be read: ${error.message}`] }));
+    await writeAtomic(l.statusFile, `${JSON.stringify({ ...status, certificates }, null, 2)}\n`, 0o644);
 }
 
-export async function readStatus(l: Layout): Promise<Status | null> {
+/**
+ * Puts the certificate warnings into status.json and keeps the last run there: the certificate tool's use, import,
+ * renew-if-due and rollover, while they hold the update lock (unlocked, an apply's writeStatus could be lost).
+ */
+export async function noteCertificates(l: Layout, report: CertReport, now: Date): Promise<void> {
+    const old = await readStatus(l);
+    await writeAtomic(l.statusFile, `${JSON.stringify({ ...(old ?? {}), certificates: note(report, now) }, null, 2)}\n`, 0o644);
+}
+
+export async function readStatus(l: Layout): Promise<StatusFile | null> {
     try {
-        return JSON.parse((await readSmall(l.statusFile)) ?? 'null') as Status | null;
+        return JSON.parse((await readSmall(l.statusFile)) ?? 'null') as StatusFile | null;
     } catch {
         return null;
     }
@@ -58,7 +85,9 @@ const runningWhileOpen = (l: Layout, open: RunRecord): string =>
     + 'and discards what was entered since. Decide now: sudo itemlogistics-update resume goes back at once'
     + `${open.step === 'start' ? `; to keep ${open.to}: sudo rm ${l.stateFile}` : ''} (docs/updating.md, "After a power cut").`;
 
-export async function printStatus(l: Layout, log: Log, printable: (text: string) => string, sc?: Systemctl): Promise<boolean> {
+export async function printStatus(
+    l: Layout, log: Log, printable: (text: string) => string, sc?: Systemctl, now = new Date(),
+): Promise<boolean> {
     const current = await installedRelease(l).catch((error: Error) => {
         log.error(error.message);
         return null;
@@ -99,14 +128,19 @@ export async function printStatus(l: Layout, log: Log, printable: (text: string)
     }
 
     const last = await readStatus(l);
-    if (last) {
+    if (last?.command) {
         const pair = last.from && last.to ? ` ${last.from} -> ${last.to}` : '';
         log.info(`last run:  ${last.command}${pair}: ${last.result}, ${last.finished}`);
-        log.info(`           ${printable(last.message)}`);
+        log.info(`           ${printable(last.message ?? '')}`);
         if (last.log) log.info(`           log: ${join(l.state, last.log)}`);
     } else {
         log.info('last run:  none recorded');
     }
+
+    // The certificate the app serves and the warnings of itemlogistics-cert status, also kept in status.json.
+    const report = await certReport(l, now);
+    log.info(`https:     ${printable(report.served)}`);
+    for (const line of report.warnings) log.error(`WARNING:  ${printable(line)}`);
 
     const lock = await readSmall(l.lockFile).catch(() => null);
     if (lock) log.info(`lock:      ${printable(lock.trim())} (an update may be running)`);

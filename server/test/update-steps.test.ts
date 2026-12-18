@@ -195,6 +195,29 @@ test('switch and switch back: current and its units move together, the drop-in s
     await assert.rejects(installedRelease(l), /points at "\/etc", which is not a release/);
 });
 
+test('a release with the certificate renewal units installs them; switching back to one without removes them', async () => {
+    const { l } = makeRoot(dir);
+    installRelease(l, NEW);
+    for (const name of ['itemlogistics-cert-renew.service', 'itemlogistics-cert-renew.timer']) {
+        writeFileSync(join(l.release(NEW), 'system', name), `# ${name} of ${NEW}\n`);
+    }
+    const set = await takeBackup(l, OLD, NEW);
+    assert.equal(await putUnits(l, NEW), true);
+    assert.equal(readFileSync(l.renewUnitFile, 'utf8'), `# itemlogistics-cert-renew.service of ${NEW}\n`);
+    assert.equal(readFileSync(l.renewTimerFile, 'utf8'), `# itemlogistics-cert-renew.timer of ${NEW}\n`);
+    assert.equal(await restoreUnits(l, set), true);
+    assert.equal(existsSync(l.renewUnitFile) || existsSync(l.renewTimerFile), false, 'the set held none');
+
+    // Kept in the next set and put back from it.
+    await putUnits(l, NEW);
+    const kept = await takeBackup(l, NEW, OLD);
+    assert.ok(kept.info.units.some((f) => f.name === 'itemlogistics-cert-renew.timer'));
+    assert.equal(await putUnits(l, OLD), true);
+    assert.equal(existsSync(l.renewTimerFile), false);
+    assert.equal(await restoreUnits(l, kept), true);
+    assert.equal(readFileSync(l.renewTimerFile, 'utf8'), `# itemlogistics-cert-renew.timer of ${NEW}\n`);
+});
+
 test('systemd time spans', () => {
     assert.equal(parseTimespan('15min'), 900_000);
     assert.equal(parseTimespan('1h 30min'), 5_400_000);

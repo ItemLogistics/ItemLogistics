@@ -396,7 +396,7 @@ sudo systemctl start itemlogistics
 ```
 
 Old versions stay in `/opt/itemlogistics/releases/` until `sudo itemlogistics-update prune`; the app never checks for
-updates by itself. HTTPS with a local CA: `itemlogistics-cert`, docs/https-local-ca.md (switching it in comes later).
+updates by itself. HTTPS with a local CA: `install.sh --https-local` or `itemlogistics-cert`, docs/https-local-ca.md.
 
 ## API
 

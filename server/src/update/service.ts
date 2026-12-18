@@ -19,18 +19,22 @@ export type Systemctl = (...args: string[]) => Promise<Result>;
 
 /**
  * Runs a program in a process group and session of its own (detached), with only the environment given, and collects
- * its output (up to 1 MB each). A Ctrl-C or a closed SSH session signals the terminal's whole foreground group; a
+ * its output (up to 1 MB each); input, when given, is its stdin. A Ctrl-C or a closed SSH session signals the terminal's whole foreground group; a
  * `systemctl start` or a self test ended that way would turn a good update into a rollback, while the updater itself
  * ignores those signals once the app is stopped (main.ts). The code is 127 when it could not start, 128 + the signal's
  * number when a signal ended it (timeoutMs: SIGKILL).
  */
-export function runApart(file: string, args: readonly string[], env: NodeJS.ProcessEnv, timeoutMs?: number): Promise<Result> {
+export function runApart(file: string, args: readonly string[], env: NodeJS.ProcessEnv, timeoutMs?: number, input?: string): Promise<Result> {
     return new Promise((resolve) => {
-        const child = spawn(file, args, { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(file, args, { env, detached: true, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+        if (input !== undefined) {
+            child.stdin?.on('error', () => {});
+            child.stdin?.end(input);
+        }
         const out = { stdout: '', stderr: '' };
         for (const name of ['stdout', 'stderr'] as const) {
-            child[name].setEncoding('utf8');
-            child[name].on('data', (chunk: string) => {
+            child[name]!.setEncoding('utf8');
+            child[name]!.on('data', (chunk: string) => {
                 if (out[name].length < 1024 * 1024) out[name] += chunk;
             });
         }

@@ -1,7 +1,8 @@
 // Entry point of node/update.mjs, the updater that runs as root (docs/offline-updates.md, sections 4 and 8.1):
 //
 //   itemlogistics-update verify|apply|status|rollback|prune|keys ...   (the wrapper: env -i <updater>/node/node update.mjs)
-//   itemlogistics-cert init|issue|status|export-ca ...                 (the wrapper: ... update.mjs cert ...)
+//   itemlogistics-cert init|issue|use|import|renew-if-due|rollover|status|export-ca|export ...
+//                                                                      (the wrapper: ... update.mjs cert ...)
 //
 // Its own esbuild entry, bundled from Node's built-in modules, this folder and src/tls only, no third-party code
 // (server/test/update-cli.test.ts checks the imports). The wrappers run it with an empty environment; it reads none,
@@ -9,7 +10,8 @@
 // IL_HEALTH_TIMEOUT (seconds) replaces the unit's TimeoutStartSec for the health wait, IL_TEST_FAIL_AFTER=<step>
 // makes the run fail right after that step, to test the way back, and IL_TEST_PAUSE_AT=<step> makes it wait ten minutes
 // right after that step is recorded, to be killed there as a power cut would end it (the resume tests), and
-// IL_TEST_NOW=<ISO time> sets the certificate tool's clock (itemlogistics-cert, cert.ts).
+// IL_TEST_NOW=<ISO time> sets the certificate tool's clock (itemlogistics-cert, cert.ts; the renewal at 59 days is
+// tested that way), and IL_HEALTH_TIMEOUT also bounds its wait for the new certificate.
 import { builtInKeys, isTestBuild } from './keys.ts';
 import { run } from './cli.ts';
 

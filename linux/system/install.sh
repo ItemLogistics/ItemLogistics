@@ -2,22 +2,22 @@
 # Installs ItemLogistics from the unpacked package, or installs a newer package over it, on Debian or Ubuntu with
 # systemd (docs/offline-updates.md, sections 2, 4.1 and 6). From the folder the package was unpacked in:
 #
-#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--move-old | --keep-old]
-#
+#   sudo sh app/system/install.sh [--lan "<ranges>" | --no-airgap] [--move-old | --keep-old] [--https-local]
 #   --lan "<ranges>"  the networks of the clients for the air-gap drop-in, e.g. "192.168.10.0/24 10.20.0.0/16"
 #   --no-airgap       no air-gap rules (the drop-in then only notes that choice)
 #   --move-old        move the data of an earlier install in /opt/inventorystore (the README's old way) over
 #   --keep-old        leave such an install alone and start with an empty data folder
+#   --https-local     HTTPS with the local CA unless https.pfx exists (docs/https-local-ca.md); --domain <suffix>...
 #
-# Without these options it asks on a terminal; without a terminal it stops and names the option it needs.
+# Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
+# asked on a first install only, and never set up without a terminal unless --https-local is given).
 # Every check runs before anything is changed: root, the package, x86-64, systemd, SSE4.2, the native libraries, that
 # the package's Node runs (no noexec mount), curl and ip, the version order, an earlier install (kept only disabled,
-# moved only with drop-ins that fit), the free port and the network ranges. Then it creates the user
-# itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's, read-only for the app), points
-# the symlinks current and updater at it, installs the unit, the drop-in and the wrappers itemlogistics-update and
-# itemlogistics-cert and the resume unit, starts the app and waits for /health?node=1. A newer package goes in beside
-# the running one; if it does not get healthy, current, updater, the units and the air-gap drop-in go back and the old
-# release starts again.
+# moved only with drop-ins that fit), the free port and the network ranges. Then it creates the user itemlogistics,
+# copies the package to /opt/itemlogistics/releases/<version>/ (root's, read-only for the app), points current and
+# updater at it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the
+# wrappers itemlogistics-update and itemlogistics-cert, starts the app and waits for /health?node=1. A newer package
+# goes in beside the running one; if it does not get healthy, current, updater, the units and the drop-in go back.
 # Running it again with the same package changes nothing and restarts nothing.
 #
 # IL_ROOT=<folder> puts every path below that folder, and IL_HEALTH_TRIES the seconds to wait for health: for the
@@ -39,17 +39,9 @@ OLD_DATA=$R/var/lib/inventorystore
 PORT=5050
 
 say() { echo "install.sh: $*"; }
-# Before any change.
-refuse() {
-  echo "install.sh: $*" >&2
-  echo "install.sh: nothing was changed." >&2
-  exit 1
-}
-# After changes began.
-fail() {
-  echo "install.sh: $*" >&2
-  exit 1
-}
+# Before any change, and after changes began.
+refuse() { echo "install.sh: $*" >&2; echo "install.sh: nothing was changed." >&2; exit 1; }
+fail() { echo "install.sh: $*" >&2; exit 1; }
 # On every failure, also one that set -e stops, the way back once the earlier install was disabled ($back), and
 # the folder of the saved unit and drop-in ($saved) removed.
 back=
@@ -62,11 +54,11 @@ on_exit() {
 trap on_exit EXIT
 usage() { sed -n '5,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
-lan=
-airgap=ask
-move_old=ask
+lan= airgap=ask move_old=ask https=ask domains=
 while [ $# -gt 0 ]; do
   case $1 in
+    --https-local) https=yes ;;
+    --domain) [ $# -ge 2 ] || refuse "--domain needs a domain"; domains="$domains --domain $2"; shift ;;
     --lan) [ $# -ge 2 ] || refuse "--lan needs the ranges"; lan=$2; airgap=yes; shift ;;
     --lan=*) lan=${1#--lan=}; airgap=yes ;;
     --no-airgap) airgap=no ;;
@@ -79,6 +71,9 @@ while [ $# -gt 0 ]; do
 done
 interactive=no
 [ -t 0 ] && interactive=yes
+[ -z "$domains" ] || [ "$https" = yes ] || refuse "--domain goes with --https-local"
+# Passed to the certificate tool unquoted: letters, digits, dots, hyphens and commas only.
+case $domains in *[!a-zA-Z0-9.,\ -]* | *' --domain -'*) refuse "--domain takes a domain such as lager.example" ;; esac
 
 # --- Checks --------------------------------------------------------------------------------------------------------
 
@@ -91,7 +86,8 @@ for f in InventoryStore.App node/node; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
 for f in node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
-  system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service; do
+  system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service \
+  system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
 version=$(head -n 1 "$pkg/VERSION")
@@ -310,15 +306,16 @@ changed=no
 
 # An update keeps the units and the air-gap drop-in it replaces, to put them back if it switches back.
 RESUME=$UNITS/itemlogistics-update-resume.service
+RENEW=$UNITS/itemlogistics-cert-renew
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
   saved=$(mktemp -d)
-  for f in "$UNITS/$NAME.service" "$RESUME" "$DROPINS/airgap.conf"; do
+  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$DROPINS/airgap.conf"; do
     if [ -f "$f" ]; then cp -p "$f" "$saved/" || fail "could not keep a copy of $f"; fi
   done
 fi
-# Puts them back: the files of $saved, and no resume unit or air-gap drop-in where there was none.
+# Puts them back: the files of $saved, and no unit or air-gap drop-in where there was none.
 restore() {
-  for f in "$UNITS/$NAME.service" "$RESUME" "$DROPINS/airgap.conf"; do
+  for f in "$UNITS/$NAME.service" "$RESUME" "$RENEW.service" "$RENEW.timer" "$DROPINS/airgap.conf"; do
     if [ -f "$saved/${f##*/}" ]; then
       cmp -s "$saved/${f##*/}" "$f" || { cp -p "$saved/${f##*/}" "$f.new" && mv -f "$f.new" "$f"; } || return 1
     else
@@ -370,6 +367,8 @@ fi
 
 put "$UNITS/$NAME.service" "$here/itemlogistics.service" 0644 && changed=yes
 put "$RESUME" "$here/itemlogistics-update-resume.service" 0644 && changed=yes
+put "$RENEW.service" "$here/itemlogistics-cert-renew.service" 0644 && changed=yes
+put "$RENEW.timer" "$here/itemlogistics-cert-renew.timer" 0644 && changed=yes
 put "$SBIN/itemlogistics-update" "$here/itemlogistics-update" 0755 || true
 put "$SBIN/itemlogistics-cert" "$here/itemlogistics-cert" 0755 || true
 
@@ -477,6 +476,24 @@ if [ "$move_old" = yes ]; then
     say "  sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh"
   fi
 fi
+# HTTPS with the local CA, after the first start made the database: asked on a first install at a terminal, else only
+# with --https-local; never over an existing https.pfx. The certificate tool's update lock lets its caller install.sh by.
+if [ "$https" = ask ] && [ -z "$installed" ] && [ "$interactive" = yes ] && [ ! -f "$UPDATE_DIR/ca/ca.json" ]; then
+  printf 'Set up HTTPS with a local CA now? [y/N] '
+  read -r answer || answer=n
+  case $answer in [yY]*) https=yes ;; esac
+fi
+url="http://<this server>:$port"
+if [ "$https" = yes ] && { [ -e "$DATA/https.pfx" ] || [ -L "$DATA/https.pfx" ]; }; then
+  say "HTTPS is set up already ($DATA/https.pfx); skipped (sudo itemlogistics-cert status, use or import)"
+elif [ "$https" = yes ]; then
+  back=
+  cert() { env -i ${R:+"IL_ROOT=$R"} "$OPT/updater/node/node" "$OPT/updater/node/update.mjs" cert "$@"; }
+  { [ -f "$UPDATE_DIR/ca/ca.json" ] || cert init $domains; } && cert issue && cert use || fail "HTTPS with the local CA was
+  not set up (see above); the app runs on $url. Later: sudo itemlogistics-cert (docs/https-local-ca.md)"
+  say "HTTPS runs: put the CA on each device first (sudo itemlogistics-cert export-ca <USB stick>)."
+  url="https://<this server>"
+fi
 if [ -z "$installed" ] && [ "$move_old" = no ]; then
-  say "next: open http://<this server>:$port in a browser and create the first admin, before others can reach it."
+  say "next: open $url in a browser and create the first admin, before others can reach it."
 fi

@@ -6,7 +6,7 @@
 import { readdir, readlink, rename, rm, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hashFile, lstatOrNull, readSmall, syncDir, writeAtomic } from './files.ts';
-import { RESUME_UNIT, SERVICE, type Layout } from './paths.ts';
+import { RENEW_TIMER, RENEW_UNIT, RESUME_UNIT, SERVICE, type Layout } from './paths.ts';
 import { compareVersions, isVersion } from './rules.ts';
 
 export type Link = 'current' | 'updater';
@@ -91,13 +91,16 @@ async function put(from: string, path: string, mode: number): Promise<boolean> {
 }
 
 /**
- * Step 5, the unit refresh: the app unit and the resume unit of releases/<version>/system/ replace the installed ones
- * where they differ (a unit the release does not have is removed); true when something changed (daemon-reload
- * needed). Switching back puts the backup set's units back (backup.ts, restoreUnits).
+ * Step 5, the unit refresh: the app unit, the resume unit and the renewal's service and timer of
+ * releases/<version>/system/ replace the installed ones where they differ (a unit the release does not have is
+ * removed); true when something changed (daemon-reload needed). Whether the timer is enabled stays as it was (cert init
+ * enables it). Switching back puts the backup set's units back (backup.ts, restoreUnits).
  */
 export async function putUnits(l: Layout, version: string): Promise<boolean> {
     let changed = false;
-    for (const [name, path] of [[`${SERVICE}.service`, l.unitFile], [RESUME_UNIT, l.resumeUnitFile]] as const) {
+    const units = [[`${SERVICE}.service`, l.unitFile], [RESUME_UNIT, l.resumeUnitFile], [RENEW_UNIT, l.renewUnitFile],
+        [RENEW_TIMER, l.renewTimerFile]] as const;
+    for (const [name, path] of units) {
         const from = join(l.release(version), 'system', name);
         if (await lstatOrNull(from)) {
             changed = (await put(from, path, 0o644)) || changed;

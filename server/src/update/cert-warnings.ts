@@ -1,6 +1,7 @@
 // The certificate warnings of docs/offline-updates.md, section 7.2: the CA under two years ("plan the CA change") and
-// under 90 days, the server certificate under 30 days, and a server clock before the CA's start or behind the last
-// time the tool ran (an air-gapped server without a time source can drift or be set back).
+// under 90 days, the server certificate under 30 days (the one the app serves, else the last issued), a failed
+// renewal, and a server clock before the CA's start or behind the last time the tool ran (an air-gapped server without
+// a time source can drift or be set back).
 const DAY = 86_400_000;
 
 export interface Validity {
@@ -10,34 +11,46 @@ export interface Validity {
 
 export interface WarningInput {
     readonly now: Date;
-    readonly ca: Validity;
-    /** The last issued server certificate; null when none was issued. */
+    /** The CA that issues; null when there is none (an imported certificate only). */
+    readonly ca: Validity | null;
+    /** The served certificate, else the last issued one; null when there is neither. */
     readonly leaf: Validity | null;
+    /** What leaf is, for the text: by default "the last issued server certificate". */
+    readonly leafName?: string;
+    /** What to do when leaf ends soon: by default "issue a new one". */
+    readonly leafAction?: string;
     /** The last time init or issue ran. */
     readonly lastSeen: Date | null;
+    /** The last renewal that failed. */
+    readonly renewFailed?: { readonly at: string; readonly message: string } | null;
 }
 
 const date = (d: Date): string => d.toISOString().slice(0, 10);
 const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
 
 /** The warnings, one line each; none when all is well. */
-export function certWarnings({ now, ca, leaf, lastSeen }: WarningInput): string[] {
+export function certWarnings({ now, ca, leaf, leafName, leafAction, lastSeen, renewFailed }: WarningInput): string[] {
     const out: string[] = [];
-    if (now < ca.notBefore) {
+    if (ca && now < ca.notBefore) {
         out.push(`the server clock (${now.toISOString()}) is before the CA's start (${ca.notBefore.toISOString()}): set the time `
             + '(a LAN time source for chrony), or clients will refuse the certificates');
     } else if (lastSeen && now.getTime() < lastSeen.getTime() - 3_600_000) {
         out.push(`the server clock (${now.toISOString()}) is behind the last time the certificate tool ran `
             + `(${lastSeen.toISOString()}): check the time`);
     }
-    const caLeft = daysLeft(now, ca.notAfter);
-    if (caLeft < 0) out.push(`the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
-    else if (caLeft < 90) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
-    else if (caLeft < 730) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
-    if (leaf) {
-        const left = daysLeft(now, leaf.notAfter);
-        if (left < 0) out.push(`the last issued server certificate ended on ${date(leaf.notAfter)}: issue a new one`);
-        else if (left < 30) out.push(`the last issued server certificate ends on ${date(leaf.notAfter)} (in ${left} days): issue a new one`);
+    if (ca) {
+        const caLeft = daysLeft(now, ca.notAfter);
+        if (caLeft < 0) out.push(`the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
+        else if (caLeft < 90) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
+        else if (caLeft < 730) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
     }
+    if (leaf) {
+        const name = leafName ?? 'the last issued server certificate';
+        const action = leafAction ?? 'issue a new one';
+        const left = daysLeft(now, leaf.notAfter);
+        if (left < 0) out.push(`${name} ended on ${date(leaf.notAfter)}: ${action}`);
+        else if (left < 30) out.push(`${name} ends on ${date(leaf.notAfter)} (in ${left} days): ${action}`);
+    }
+    if (renewFailed) out.push(`the renewal failed on ${renewFailed.at}: ${renewFailed.message}`);
     return out;
 }

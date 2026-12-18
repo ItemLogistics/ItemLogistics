@@ -297,7 +297,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>Phones and tablets install apps and open the camera only from a secure address that starts with <code>https://</code>. A plain <code>http://</code> address in the local network works in the browser, but cannot be installed, and <strong>Install as app</strong> says so. Two ways give the app an https address:</p>
       <ul>
         <li><a href="#remote-access">Remote access</a> through a tunnel</li>
-        <li><a href="#custom-https">HTTPS / TLS</a> with your own domain, for example with a free certificate from Let's Encrypt</li>
+        <li><a href="#custom-https">HTTPS / TLS</a> with your own domain, for example with a free certificate from Let's Encrypt, or on a server without internet with its own local certificate authority</li>
       </ul>
 
       <h3>Install it</h3>
@@ -1097,7 +1097,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="custom-https">
       <h2><i class="fa-solid fa-lock"></i> HTTPS / TLS</h2>
-      <p>If you own a domain, you can run Inventory Store over a secure <code>https://</code> address on port 443 without any tunnel. This is the right choice when the server is reachable from the internet on a fixed address. There are two ways to do it: let the app get a free certificate for you automatically, or upload one you already have.</p>
+      <p>If you own a domain, you can run Inventory Store over a secure <code>https://</code> address on port 443 without any tunnel. This is the right choice when the server is reachable from the internet on a fixed address. There are two ways to do it: let the app get a free certificate for you automatically, or upload one you already have.</p> <p><strong>On a server without internet</strong> (installed with <code>install.sh</code>), Let's Encrypt cannot work; the server's own local certificate authority (CA) gives it an <code>https://</code> address instead. A first <code>install.sh</code> offers to set it up; later run <code>sudo itemlogistics-cert init</code>, then <code>issue</code> and <code>use</code>. The certificate renews itself at night when it is due. Each phone, tablet and computer needs the CA certificate once: <code>sudo itemlogistics-cert export-ca &lt;folder on a USB stick&gt;</code>. A company certificate goes in with <code>itemlogistics-cert import</code>. Details, also on moving a server: <code>docs/https-local-ca.md</code> (in German: <code>docs/https-local-ca.de.md</code>).</p>
 
       <h3>Automatic certificate (Let's Encrypt)</h3>
       <p>This is the easiest option. Inventory Store will fetch a free certificate from Let's Encrypt, turn on HTTPS, and renew the certificate on its own before it ever runs out, all in the background.</p>

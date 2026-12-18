@@ -2,7 +2,8 @@
 // state/apply.lock, created with O_EXCL and holding the process id. A lock whose process is gone (or is no updater any
 // more) is stale: it is renamed aside and removed only if it still is the lock judged stale, so two updaters started
 // after a crash cannot both take it. They also refuse while install.sh runs, which changes the same folders;
-// install.sh in turn refuses while the lock is held by a running updater.
+// install.sh in turn refuses while the lock is held by a running updater. An install.sh that is an ancestor of this
+// process does not count: it called the certificate tool itself at its end, after its own changes (its HTTPS setup).
 import { access, link, readdir, readFile, readlink, rename, unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { createNew, errno, readSmall, syncDir } from './files.ts';
@@ -44,7 +45,23 @@ async function isInstaller(proc: string, pid: number, args: readonly string[]): 
     return false;
 }
 
-/** The process id of a running install.sh, or null. */
+/** The parent process of pid, from <proc>/<pid>/stat (the field after the name in parentheses); null when unknown. */
+async function parentOf(proc: string, pid: number): Promise<number | null> {
+    const text = await readFile(join(proc, String(pid), 'stat'), 'utf8').catch(() => null);
+    const ppid = Number(text?.slice(text.lastIndexOf(')') + 2).split(' ')[1]);
+    return Number.isSafeInteger(ppid) && ppid > 0 ? ppid : null;
+}
+
+/** This process's parent, its parent and so on (at most 64), as far as <proc> tells. */
+async function ancestors(proc: string): Promise<Set<number>> {
+    const found = new Set<number>();
+    for (let pid: number | null = process.ppid; pid !== null && pid > 1 && !found.has(pid) && found.size < 64; pid = await parentOf(proc, pid)) {
+        found.add(pid);
+    }
+    return found;
+}
+
+/** The process id of a running install.sh that did not start this process, or null. */
 export async function runningInstaller(proc: string): Promise<number | null> {
     let names: string[];
     try {
@@ -52,8 +69,9 @@ export async function runningInstaller(proc: string): Promise<number | null> {
     } catch {
         return null;
     }
+    const callers = await ancestors(proc);
     for (const name of names) {
-        if (!/^\d+$/.test(name) || Number(name) === process.pid) continue;
+        if (!/^\d+$/.test(name) || Number(name) === process.pid || callers.has(Number(name))) continue;
         const args = await commandLine(proc, Number(name));
         if (args && await isInstaller(proc, Number(name), args)) return Number(name);
     }
