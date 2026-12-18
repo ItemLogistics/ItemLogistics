@@ -144,9 +144,12 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     const ready = join(root, 'app.ready');
     writeFileSync(join(root, 'usr/bin/systemctl'), `#!/bin/sh
 echo "$*" >>'${root}/systemctl.log'
-running() { [ -f '${pid}' ] && kill -0 "$(cat '${pid}')" 2>/dev/null; }
+# A process that ended is no longer running, also as a zombie: a container's PID 1 may never reap it (CI).
+running() { [ -f '${pid}' ] && kill -0 "$(cat '${pid}')" 2>/dev/null \
+  && ! grep -q '^State:[[:space:]]*Z' "/proc/$(cat '${pid}')/status" 2>/dev/null; }
 case $1 in
-  stop) if running; then kill "$(cat '${pid}')"; while running; do sleep 0.05; done; fi; rm -f '${pid}' ;;
+  stop) if running; then kill "$(cat '${pid}')"; n=0; while running; do n=$((n + 1)); [ $n -lt 200 ] || exit 1; sleep 0.05; done; fi
+    rm -f '${pid}' ;;
   start) rm -f '${ready}'; '${process.execPath}' '${app}' '${data}' ${port} '${ready}' </dev/null >/dev/null 2>&1 &
     echo $! >'${pid}'; n=0; until [ -f '${ready}' ]; do n=$((n + 1)); [ $n -lt 100 ] || exit 1; sleep 0.05; done ;;
   is-active) running ;;
