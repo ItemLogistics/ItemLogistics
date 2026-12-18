@@ -1,10 +1,13 @@
 // The commands of itemlogistics-update (docs/offline-updates.md, section 4.2). apply, rollback, resume and prune hold
 // the lock (lock.ts) and keep a run log; apply and rollback record each step in state.json (state.ts) and, like
-// resume, write status.json. The update unit's run comes with the web upload (P5), the certificate tool with PH1.
+// resume, write status.json. The update unit's run comes with the web upload (P5). `cert ...` is itemlogistics-cert,
+// the local CA (cert.ts).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { apply } from './apply.ts';
+import { certCommand } from './cert.ts';
 import { noteOutcome } from './failed.ts';
+import type { HostFacts } from '../tls/names.ts';
 import type { TrustedKey } from './keys.ts';
 import { LockBusy, takeLock } from './lock.ts';
 import { Log, type Io } from './log.ts';
@@ -49,6 +52,10 @@ export interface Context {
     readonly healthTimeoutMs?: number;
     readonly failAfter?: string;
     readonly pauseAt?: string;
+    /** Test builds only (IL_TEST_NOW): the clock of the certificate tool. */
+    readonly now?: Date;
+    /** Tests only: the host facts the certificate tool takes its default names from. */
+    readonly host?: HostFacts;
     /** Called when the app is about to stop: signals must not end the run from then on. */
     readonly protect?: () => void;
     /** Tests only. */
@@ -289,8 +296,7 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                     return 1;
                 }
             case 'cert':
-                io.err('itemlogistics-cert: this release has no certificate tool yet; a later version brings it.');
-                return 1;
+                return await certCommand(args, { root: context.root, io, now: context.now, host: context.host });
             default:
                 if (command in LATER) {
                     io.err(`itemlogistics-update: ${LATER[command]} comes with a later version; use apply, status and rollback.`);

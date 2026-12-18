@@ -1,11 +1,13 @@
 // `update.mjs selftest`: run by the updater with the NEW release's own Node and update.mjs before the updater
 // symlink moves to it (docs/offline-updates.md, section 4.4, step 7). Ed25519 with the test vector of RFC 8032
-// (test 1), at least one trusted key loads, and the tar reader takes a good archive and refuses a ".." path.
+// (test 1), at least one trusted key loads, the tar reader takes a good archive and refuses a ".." path, and the
+// certificate encoder's vectors pass (src/tls/selftest.ts).
 import { createPublicKey, verify } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { tlsSelftest } from '../tls/selftest.ts';
 import { builtInKeys } from './keys.ts';
 import { extractTar } from './tar.ts';
 import { tarArchive } from './tar-write.ts';
@@ -38,5 +40,6 @@ export async function selftest(): Promise<string[]> {
     } finally {
         await rm(dir, { recursive: true, force: true });
     }
+    done.push(...tlsSelftest());
     return done;
 }

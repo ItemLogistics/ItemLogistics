@@ -1,0 +1,69 @@
+#!/bin/sh
+# https-smoke.sh <app folder> <port>: the .NET check of the local CA's .pfx (docs/https-local-ca.md). The app's manual
+# HTTPS mode (Kestrel's listen.UseHttps(path, password) in src/InventoryStore.App/Program.cs, no password) must load the
+# .pfx that server/src/tls writes and serve its certificate:
+#   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
+#   2. https-smoke.mjs makes a throwaway CA and server certificate, writes <data>/https.pfx and turns manual HTTPS on
+#      <port> on in the database;
+#   3. the app starts again inside a user and network namespace of its own (unshare -rn), where it may bind port 80 and
+#      <port> without root and without touching the host's ports; curl fetches /health over HTTPS trusting only that
+#      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx.
+# Skipped, with a notice, where unshare -rn, ip or curl is not available (some CI containers). <app folder> is a packed
+# app/ (package-linux.sh) with InventoryStore.App and node/node.
+set -eu
+
+app=$(cd "${1:?usage: https-smoke.sh <app folder> <port>}" && pwd -P)
+port=${2:?usage: https-smoke.sh <app folder> <port>}
+here=$(cd "$(dirname "$0")" && pwd -P)
+fail() { echo "[https-smoke] $*" >&2; exit 1; }
+skip() { echo "[https-smoke] skipped: $*" >&2; exit 0; }
+command -v curl >/dev/null 2>&1 || skip "no curl"
+command -v ip >/dev/null 2>&1 || skip "no ip (iproute2) to bring up the namespace's loopback"
+unshare -rn sh -c 'ip link set lo up' 2>/dev/null || skip "user and network namespaces (unshare -rn) are not allowed here"
+
+tmp=$(mktemp -d)
+pid=""
+trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$tmp"' EXIT
+mkdir -m 0700 "$tmp/data"
+
+(cd "$app" && exec env INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$port" ITEMLOGISTICS_NODE_MODE=off \
+  ./InventoryStore.App) >"$tmp/first.log" 2>&1 &
+pid=$!
+tries=60
+until [ "$(curl -s --max-time 5 "http://127.0.0.1:$port/health" || true)" = Healthy ]; do
+  tries=$((tries - 1))
+  if [ "$tries" -le 0 ] || ! kill -0 "$pid" 2>/dev/null; then cat "$tmp/first.log" >&2; fail "the first start did not get healthy"; fi
+  sleep 1
+done
+kill "$pid"
+wait "$pid" 2>/dev/null || true
+pid=""
+
+"$app/node/node" "$here/https-smoke.mjs" prepare "$tmp/data" "$tmp" "$port"
+
+# Inside the namespace: loopback up, the app in the background, then the checks; the app is stopped on every way out.
+unshare -rn sh -s "$app" "$tmp" "$port" "$here" <<'EOF' || { cat "$tmp/https.log" >&2; fail "the app did not serve the .pfx over HTTPS"; }
+set -eu
+app=$1 tmp=$2 port=$3 here=$4
+ip link set lo up
+# Proxy mode would turn HTTPS off: none of its settings may come from the caller's environment.
+(cd "$app" && exec env -u INVENTORYSTORE_PROXY_PORT -u INVENTORYSTORE_PROXY_ENABLED INVENTORYSTORE_DATA="$tmp/data" \
+  ITEMLOGISTICS_NODE_MODE=off ./InventoryStore.App) >"$tmp/https.log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+url="https://inventar.example.lan:$port/health"
+resolve="inventar.example.lan:$port:127.0.0.1"
+tries=60
+until [ "$(curl -s --max-time 5 --cacert "$tmp/ca.pem" --resolve "$resolve" "$url" || true)" = Healthy ]; do
+  tries=$((tries - 1))
+  [ "$tries" -gt 0 ] && kill -0 "$pid" 2>/dev/null || exit 1
+  sleep 1
+done
+# Without the CA the same request must fail: the check above trusted the local CA, nothing else.
+if curl -s --max-time 5 --resolve "$resolve" "$url" >/dev/null 2>&1; then
+  echo "[https-smoke] curl trusted the certificate without the local CA" >&2
+  exit 1
+fi
+"$app/node/node" "$here/https-smoke.mjs" probe "$tmp" "$port" >"$tmp/served"
+EOF
+echo "[https-smoke] Kestrel served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2

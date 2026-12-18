@@ -1,0 +1,43 @@
+// The certificate warnings of docs/offline-updates.md, section 7.2: the CA under two years ("plan the CA change") and
+// under 90 days, the server certificate under 30 days, and a server clock before the CA's start or behind the last
+// time the tool ran (an air-gapped server without a time source can drift or be set back).
+const DAY = 86_400_000;
+
+export interface Validity {
+    readonly notBefore: Date;
+    readonly notAfter: Date;
+}
+
+export interface WarningInput {
+    readonly now: Date;
+    readonly ca: Validity;
+    /** The last issued server certificate; null when none was issued. */
+    readonly leaf: Validity | null;
+    /** The last time init or issue ran. */
+    readonly lastSeen: Date | null;
+}
+
+const date = (d: Date): string => d.toISOString().slice(0, 10);
+const daysLeft = (now: Date, end: Date): number => Math.floor((end.getTime() - now.getTime()) / DAY);
+
+/** The warnings, one line each; none when all is well. */
+export function certWarnings({ now, ca, leaf, lastSeen }: WarningInput): string[] {
+    const out: string[] = [];
+    if (now < ca.notBefore) {
+        out.push(`the server clock (${now.toISOString()}) is before the CA's start (${ca.notBefore.toISOString()}): set the time `
+            + '(a LAN time source for chrony), or clients will refuse the certificates');
+    } else if (lastSeen && now.getTime() < lastSeen.getTime() - 3_600_000) {
+        out.push(`the server clock (${now.toISOString()}) is behind the last time the certificate tool ran `
+            + `(${lastSeen.toISOString()}): check the time`);
+    }
+    const caLeft = daysLeft(now, ca.notAfter);
+    if (caLeft < 0) out.push(`the CA ended on ${date(ca.notAfter)}: every certificate it issued is refused; a new CA is needed`);
+    else if (caLeft < 90) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): make the CA change now`);
+    else if (caLeft < 730) out.push(`the CA ends on ${date(ca.notAfter)} (in ${caLeft} days): plan the CA change`);
+    if (leaf) {
+        const left = daysLeft(now, leaf.notAfter);
+        if (left < 0) out.push(`the last issued server certificate ended on ${date(leaf.notAfter)}: issue a new one`);
+        else if (left < 30) out.push(`the last issued server certificate ends on ${date(leaf.notAfter)} (in ${left} days): issue a new one`);
+    }
+    return out;
+}

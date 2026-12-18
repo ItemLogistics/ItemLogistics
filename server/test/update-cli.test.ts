@@ -64,8 +64,8 @@ test('wrong use exits 2, the unit\'s commands say they come later', async () => 
     assert.equal(await run(['run'], unit), 1);
     assert.match(unit.errors.join('\n'), /comes with a later version; use apply, status and rollback/);
     const cert = context(installed(null));
-    assert.equal(await run(['cert', 'status'], cert), 1);
-    assert.match(cert.errors[0]!, /itemlogistics-cert: this release has no certificate tool yet/);
+    assert.equal(await run(['cert', 'nonsense'], cert), 2);
+    assert.match(cert.errors.join('\n'), /^usage: itemlogistics-cert init/);
     const keys = context(installed(null));
     assert.equal(await run(['keys'], keys), 0);
     assert.deepEqual(keys.output.map((l) => JSON.parse(l).keyId), ['il-2027-1']);
@@ -176,6 +176,10 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
         }
         writeFileSync(join(sources, file), source);
     }
+    mkdirSync(join(dir, 'slot-build/src/tls'));
+    for (const file of readdirSync(join(serverDir, 'src/tls'))) {
+        writeFileSync(join(dir, 'slot-build/src/tls', file), readFileSync(join(serverDir, 'src/tls', file)));
+    }
     const slotBuild = bundle('update-slot.mjs', [], join(sources, 'main.ts'));
     const evil = newKey('test-evil');
     const preload = join(dir, 'preload.mjs');
@@ -202,8 +206,9 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
     assert.match(refused.stderr, /check 2 of 6\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
 });
 
-test('the updater imports only Node\'s modules and its own folder', () => {
-    const folder = join(serverDir, 'src/update');
+test('the updater imports only Node\'s modules, its own folder and src/tls', () => {
+    const src = join(serverDir, 'src');
+    const folders = [join(src, 'update'), join(src, 'tls')];
     const seen = new Set<string>();
     const visit = (file: string): void => {
         if (seen.has(file)) return;
@@ -212,13 +217,14 @@ test('the updater imports only Node\'s modules and its own folder', () => {
         for (const m of source.matchAll(/^\s*(?:import|export)\b[^'"]*?from\s+'([^']+)'/gm)) {
             const spec = m[1]!;
             if (spec.startsWith('node:')) continue;
-            assert.match(spec, /^\.\/[a-z-]+\.ts$/, `${file} imports ${spec}`);
+            assert.match(spec, /^(\.\/|\.\.\/tls\/|\.\.\/update\/)[a-z0-9-]+\.ts$/, `${file} imports ${spec}`);
             const target = resolve(dirname(file), spec);
-            assert.equal(dirname(target), folder, `${file} imports ${spec} from outside src/update`);
+            assert.ok(folders.includes(dirname(target)), `${file} imports ${spec} from outside src/update and src/tls`);
             visit(target);
         }
     };
-    visit(join(folder, 'main.ts'));
-    assert.deepEqual([...seen].map((f) => f.slice(folder.length + 1)).sort(), readdirSync(folder).sort(),
-        'every file of src/update is part of the updater');
+    visit(join(folders[0]!, 'main.ts'));
+    assert.deepEqual([...seen].map((f) => f.slice(src.length + 1)).sort(),
+        folders.flatMap((f) => readdirSync(f).map((name) => `${f.slice(src.length + 1)}/${name}`)).sort(),
+        'every file of src/update and src/tls is part of the updater');
 });
