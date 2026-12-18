@@ -1,9 +1,9 @@
 # Reverse-proxy / hosted deployment drop-in.
 #
 # Install as:
-#   sudo mkdir -p /etc/systemd/system/inventorystore.service.d
-#   sudo cp hosted.conf.sample /etc/systemd/system/inventorystore.service.d/hosted.conf
-#   sudo systemctl daemon-reload && sudo systemctl restart inventorystore
+#   sudo mkdir -p /etc/systemd/system/itemlogistics.service.d
+#   sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system/itemlogistics.service.d/hosted.conf
+#   sudo systemctl daemon-reload && sudo systemctl restart itemlogistics
 #
 # With Proxy__Port set, the app binds ONLY that port as plain HTTP. It does not
 # bind 80 or 443, does not serve TLS, and skips Let's Encrypt and manual

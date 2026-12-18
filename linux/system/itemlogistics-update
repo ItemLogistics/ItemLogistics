@@ -1,0 +1,10 @@
+#!/bin/sh
+# sudo itemlogistics-update verify|apply|status|rollback [file]: runs the updater of the release that
+# /opt/itemlogistics/updater points at, as root and with an empty environment (docs/offline-updates.md, section 4.1).
+u=/opt/itemlogistics/updater/node
+[ "$(id -u)" = 0 ] || { echo "itemlogistics-update: run it as root (sudo itemlogistics-update ...)" >&2; exit 1; }
+if [ ! -f "$u/update.mjs" ]; then
+  echo "itemlogistics-update: the installed release has no updater yet; a later version brings it." >&2
+  exit 1
+fi
+exec env -i "$u/node" "$u/update.mjs" "$@"

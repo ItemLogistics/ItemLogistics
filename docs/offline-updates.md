@@ -1,8 +1,9 @@
 # Offline updates and local HTTPS for an air-gapped Linux server
 
 The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
-relative to the repository. Phase P0 (one version and a Linux release, section 8.3) is built; everything else is
-still a plan. Where this text names code, it names the file and the function or setting, not line numbers.
+relative to the repository. Phases P0 (one version and a Linux release) and P1 (product layout and first install) are
+built (section 8.3); everything else is still a plan. Where this text names code, it names the file and the function
+or setting, not line numbers.
 
 ## 1. Scope and scenario
 
@@ -35,22 +36,26 @@ database stays as the new version left it), no signature, no version order and n
 ## 2. First installation (precondition; the full guide goes into the README / user guide)
 
 Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64 with SSE4.2 (the CPU check in
-`linux/install.sh`). The online window is used for exactly three things:
+`linux/system/install.sh`). The online window is used for exactly three things:
 1. **OS:** `apt update && apt full-upgrade`, reboot. The installer checks native libraries while `apt` can still
    fetch them: `ldd` on `InventoryStore.App`, the `.so` files beside it and `node/node` (glibc/libstdc++ floor), plus
-   `ldconfig -p` for `libicuuc.so.*` and `libssl.so.3` (.NET loads ICU and OpenSSL with `dlopen`, `ldd` does not
-   list them). Node has both built in. Afterwards the OS patch level is frozen (the site's matter). Point chrony
-   at a LAN time source if there is one: the updater needs no clock, the CA does (section 7).
-2. **The package:** copy `itemlogistics-<version>-linux-x64.tar.gz` + `.sig.json`, unpack,
-   `sudo ./app/system/install.sh`. It creates the user `itemlogistics`, `/opt/itemlogistics/releases/<version>/`
-   (root 0755), the symlinks `current` and `updater`, the units of 4.1, the wrappers `itemlogistics-update` and
-   `itemlogistics-cert` in `/usr/local/sbin`, data in `/var/lib/itemlogistics` (`INVENTORYSTORE_DATA`,
-   `src/InventoryStore.Application/Services/DataFolder.cs`), and offers the air-gap drop-in (phase R). Create the
+   `ldconfig -p` for `libicuuc.so.*`, `libicui18n.so.*`, `libssl.so.3` and `libatomic.so.1` (.NET loads ICU and
+   OpenSSL with `dlopen`, `ldd` does not list them). Node has ICU and OpenSSL built in, but needs libatomic.
+   Afterwards the OS patch level is frozen (the site's matter). Point chrony at a LAN time source if there is one:
+   the updater needs no clock, the CA does (section 7).
+2. **The package:** copy `itemlogistics-<version>-linux-x64.tar.gz` + `.sig.json` (P1: `.sha256`), unpack,
+   `sudo sh app/system/install.sh`. It creates the user `itemlogistics`, `/opt/itemlogistics/releases/<version>/`
+   (root 0755), the symlinks `current` and `updater`, the app unit `itemlogistics.service` of 4.1 (P1 ships only
+   this one; the update, path and resume units come with P2/P3), the wrappers `itemlogistics-update` and
+   `itemlogistics-cert` in `/usr/local/sbin` (in P1 they only say that the release has no updater yet), data in
+   `/var/lib/itemlogistics` (`INVENTORYSTORE_DATA`, `src/InventoryStore.Application/Services/DataFolder.cs`), and
+   asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
-3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. `install.sh` offers `itemlogistics-cert init`
-   (section 7): asks names and IPs, creates CA and server certificate, turns HTTPS on. A company certificate is the
-   alternative (`cert import`, or today's `.pfx` upload). Then the air-gap checklist (section 6) and the CA on each
+3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. Planned with PH1 (P1's `install.sh` does not yet):
+   `install.sh` offers `itemlogistics-cert init` (section 7): asks names and IPs, creates CA and server certificate,
+   turns HTTPS on. A company certificate is the alternative (`cert import`, or today's `.pfx` upload under
+   Settings > Network, the only way until PH1). Then the air-gap checklist (section 6) and the CA on each
    client (7.3). Moving existing data: Settings > Database > Download Backup, then Restore from Backup on the new
    server (`OnPostRestoreBackupAsync` in `src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`); everybody signs
    in again.
@@ -133,7 +138,8 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 | `.../itemlogistics-update/status.json` | root 0644 | last update and certificate result, readable by app and CLI |
 
 - `itemlogistics.service` (app): `User=itemlogistics`, `ExecStart=/opt/itemlogistics/current/InventoryStore.App`,
-  `NoNewPrivileges=true`, `ProtectSystem=strict` (as `linux/inventorystore.service`),
+  `NoNewPrivileges=true`, `ProtectSystem=strict` and the test instance's other sandbox settings
+  (`linux/system/itemlogistics.service`),
   `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable besides `ReadWritePaths=<inbox>` only),
   `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` (HTTPS binds 80 and 443, the Kestrel setup
   in `src/InventoryStore.App/Program.cs`; the test instance's empty set fits only its proxy mode),
@@ -153,6 +159,11 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   <updater>/node/update.mjs [cert] "$@"`; root only.
 - The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot
   pass arguments to root: it can only offer a file or request, which root verifies itself.
+- Built in P1: the layout above (without `inbox/`), `itemlogistics.service` and the wrappers. The app unit has no
+  `Requires=`/`After=` on the resume unit and no `ReadWritePaths=<inbox>` yet, and the update, path and resume units
+  are not shipped: their program `update.mjs` comes with P2/P3, the inbox with P5. Until then the wrappers say that
+  the installed release has no updater, and `install.sh` of a newer package is the way to update (it switches
+  `current`, restarts, checks `/health?node=1` and switches back on failure; no data rollback).
 
 ### 4.2 Entry (a): CLI at the server
 `sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
@@ -223,9 +234,10 @@ resume fails, the app does not start (`Requires=`), so nobody writes into a half
 - A manual `rollback` keeps the current data by default; `--restore-data <set>` first takes a fresh backup.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
-- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It starts at `26.1217.2208-plus`, the
-  first master commit without Windows; raise it to the first release with the P1 layout when P1 ships, because an
-  older install has no updater to take a bundle.
+- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208-plus`, the
+  first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with the P1
+  layout count (an older install has no updater to take a bundle). The value must not be newer than the commit that
+  is packed (`release-manifest.mjs` refuses that).
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N remove a bridge (#65 "one release later the C# code is deleted"; step 5's 30-day cookie bridge)? Then
@@ -243,7 +255,12 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   at once: it fixes the product lookup's waits (up to 3 x 10 s, the HTTP clients in `Program.cs`), stops the PostHog
   ping (`Program.cs`, the "someone is using the app" event) even in the online window, silences the tunnel
   autostart and bounds certificate status lookups. Zero C#. It also drops incoming packets, so `install.sh` checks
-  the ranges against the server's own addresses.
+  the ranges against the server's own addresses. Built in P1: the ranges come from the prompt (default: the
+  server's own networks without Docker and VM bridges, and without networks that hold only the server's own
+  addresses) or `--lan`; `linux/system/lan-check.mjs` refuses anything that is not an address, wider than /8 (IPv6
+  /16, except inside `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that
+  hold none of them (`ip -o addr`), before anything is written.
+  `--no-airgap` writes a drop-in with comments only, so later runs keep the choice.
 - Online Product Lookup off (the `lookup` module in `src/InventoryStore.App/Modules/ModuleRegistry.cs`). The PostHog
   question: "No thanks"; goes with #65 step 8.
 - **Certificate status lookups (OCSP/AIA):** manual mode serves the `.pfx` via Kestrel's `listen.UseHttps(path,
@@ -353,12 +370,26 @@ run from the `updater` symlink. Only wrappers and units are sh/systemd.
   Tests: `tests/scripts/release-version.test.mjs`, `tests/scripts/release-workflow.test.mjs`. Accept: tar.gz +
   `.sha256` + unsigned manifest on a draft release, versions equal (tag, `app/VERSION`, manifest, App Info); the
   first tag waits for the owner's OK.
-- **P1 (M) Product layout and first install.** `app/system/` with `install.sh`, units of 4.1, wrappers, `ldd`/SSE4.2
-  checks, drop-in prompt, `reset-admin-password.sh` (today only in the test instance's `app/deploy/` and in
-  `linux/`); README and guide "Install on an air-gapped server"; `linux/update.sh` and `deploy/autoupdate.sh`
-  removed or marked upstream-only; `.forgejo/min-from-version` raised (section 5). Accept (container): fresh install
-  on the three OS without network; 443 bound as the service user with a test `.pfx`; the service user cannot write
-  `/opt/itemlogistics`.
+- **P1 (M) Product layout and first install. Built.** `linux/system/` becomes `app/system/` of both packages
+  (`package-linux.sh`, before the product package is packed): `install.sh`, `itemlogistics.service`, the wrappers,
+  `lan-check.mjs`, and moved from `linux/`: `reset-admin-password.sh` (default unit `itemlogistics`; the test
+  instance's `app/deploy/` keeps a copy), `hosted.conf.sample`, `autobackup.sh`, `setup-autobackup.sh` (new names).
+  `install.sh` checks first (root, package, x86-64, systemd, SSE4.2/POPCNT, `ldconfig -p` and `ldd`, version order,
+  an earlier install, port 5050, the air-gap ranges), then changes: user, folders of 4.1, release copied as
+  `.incoming-<v>` and renamed, unit, drop-in, wrappers, `current`, start, health, `updater`. A second run with the
+  same package changes nothing; a newer one updates with switch-back; an older one is refused. It also moves an
+  install of the README's earlier steps (`/opt/inventorystore`, `inventorystore.service`, `/var/lib/inventorystore`):
+  `--move-old` disables its backup timer and the service, checks that it is stopped, copies the data and takes over
+  its drop-ins (not one that names the old paths or a user), never over an existing database; failures name the way
+  back. `--keep-old` needs the old service disabled. An update keeps the replaced unit and air-gap drop-in and puts
+  them back when it switches back.
+  README and guide install with `install.sh`; `linux/install.sh`, `linux/update.sh`, `linux/inventorystore.service`
+  and `deploy/autoupdate.sh` are marked upstream-only; `release.yml` checks for `app/system/install.sh`;
+  `.forgejo/min-from-version` raised (section 5). Tests: `tests/scripts/install.test.mjs` (stubs for systemctl and
+  the like in PATH, every path below `IL_ROOT`; `systemd-analyze verify` on the installed unit where it exists) and
+  `tests/scripts/lan-check.test.mjs`. Still open, needs a systemd container (owner approval for apt downloads):
+  fresh install on the three OS without network; 443 bound as the service user with a test `.pfx`; the service user
+  cannot write `/opt/itemlogistics`; the sandbox and the air-gap drop-in in a real systemd.
 - **P2 (M) Signature.** `server/src/update/` (validator, Ed25519, version order), `tools/sign-update.mjs`, key guide,
   `itemlogistics-update verify`. Tests: genuine passes; a flipped byte in tar, manifest or signature fails; unknown
   key; wrong product/platform; older/equal; below `minFromVersion`; unknown field; size lie; the signer refuses an

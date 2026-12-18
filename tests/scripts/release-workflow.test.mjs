@@ -26,7 +26,8 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     // The checks that stop a wrong tag come before the build and the upload.
     const order = ['rev-list --first-parent origin/master', '[ "v${version}" = "$tag" ]', 'csharp-lines.sh', 'dotnet test',
         'node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs', 'npm test',
-        'package-linux.sh release', 'dump-routes.sh --check', "grep -q '^app/deploy/' ../entries.txt", 'publish-release.mjs'];
+        'package-linux.sh release', 'dump-routes.sh --check', "grep -q '^app/deploy/' ../entries.txt",
+        "grep -qx 'app/system/install.sh' ../entries.txt", 'publish-release.mjs'];
     const at = order.map((needle) => workflow.indexOf(needle));
     for (const [i, position] of at.entries()) assert.ok(position > 0, `release.yml lacks ${order[i]}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, 'steps out of order');
@@ -42,6 +43,8 @@ test('package-linux.sh packs the product package before the test instance\'s dep
     const deploy = pack.indexOf('cp .forgejo/deploy/* "$rel/deploy/"');
     const app = pack.indexOf('pack "app-$sha.tar.gz"');
     assert.ok(product > 0 && manifest > product && deploy > manifest && app > deploy, 'wrong order');
+    const system = pack.indexOf('cp linux/system/* "$rel/system/"');
+    assert.ok(system > 0 && system < product, 'app/system/ is in the product package');
     assert.equal(pack.match(/^pack /gm).length, 2);
     assert.match(pack, /^product="itemlogistics-\$version-linux-x64\.tar\.gz"$/m);
     assert.match(pack, /^version=\$\(sh \.forgejo\/scripts\/release-version\.sh "\$sha"\)$/m);

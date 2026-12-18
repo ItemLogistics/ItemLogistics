@@ -245,27 +245,32 @@
       <h2><i class="fa-solid fa-download"></i> Installation</h2>
       <p>Inventory Store runs on a Linux server. Everybody uses it in a browser, on a computer, a phone or a tablet; there is nothing to install on those.</p>
 
-      <h3>Linux (Ubuntu / Debian)</h3>
-      <p>Inventory Store runs quietly in the background as a service, and you reach it from your browser.</p>
+      <h3>Install on an air-gapped server</h3>
+      <p>Inventory Store runs quietly in the background as a service on one Debian or Ubuntu server with systemd, and you reach it from your browser. The server needs the internet only for its first setup; after that, everything works in the closed network.</p>
       <ol>
-        <li>Download <code>InventoryStore-linux-x64-&lt;version&gt;.tar.gz</code> from the <a href="https://github.com/JTCozart/inventory-store/releases/latest" target="_blank">latest release</a>.</li>
-        <li>Open a terminal, unpack it, and run the installer:</li>
+        <li>While the server still has internet, install the libraries it needs (Debian 13; the README lists the packages for Debian 12 and Ubuntu 24.04):</li>
       </ol>
-      <pre><code>tar xzf InventoryStore-linux-x64-&lt;version&gt;.tar.gz
-cd InventoryStore-linux-x64-&lt;version&gt;
-sudo ./install.sh</code></pre>
-      <p>The installer sets everything up for you and starts the app at boot. When it finishes, open <strong>http://localhost:5050</strong> (or <code>http://&lt;your-server-ip&gt;:5050</code> from another computer) to create your admin account.</p>
+      <pre><code>sudo apt install libicu76 libssl3t64 libatomic1 curl iproute2 python3</code></pre>
+      <ol start="2">
+        <li>Copy the package <code>itemlogistics-&lt;version&gt;-linux-x64.tar.gz</code> and its <code>.sha256</code> file to the server, for example on a USB stick, and check it with <code>sha256sum -c</code>.</li>
+        <li>Unpack it into a new folder and run its installer:</li>
+      </ol>
+      <pre><code>mkdir itemlogistics-&lt;version&gt;
+tar -xzf itemlogistics-&lt;version&gt;-linux-x64.tar.gz -C itemlogistics-&lt;version&gt;
+sudo sh itemlogistics-&lt;version&gt;/app/system/install.sh</code></pre>
+      <p>The installer first checks the server: processor, systemd, the libraries and port 5050. If something is missing, it says what and changes nothing. Then it asks for the networks of the computers and phones that will use the app. The app may then reach only the server and these networks, nothing on the internet; press Enter to take the server's own network. It installs the app in <code>/opt/itemlogistics</code>, keeps the data in <code>/var/lib/itemlogistics</code>, starts the app at boot and waits until it answers.</p>
+      <p>When it finishes, open <strong>http://&lt;your-server-ip&gt;:5050</strong> right away and create your admin account, before anyone else can reach the server.</p>
       <p>To check on the app or read its logs later, use:</p>
-      <pre><code>systemctl status inventorystore     # is it running?
-journalctl -u inventorystore -f     # watch the logs
-sudo systemctl restart inventorystore</code></pre>
+      <pre><code>systemctl status itemlogistics     # is it running?
+journalctl -u itemlogistics -f     # watch the logs
+sudo systemctl restart itemlogistics</code></pre>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        <strong>Linux requirements:</strong> a 64-bit Ubuntu or Debian-based system with systemd, and a processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD). In a virtual machine, set the CPU type to <code>host</code> or <code>x86-64-v2</code>. Nothing else to install - the download includes everything it needs. For Serveo remote access only, also install <code>openssh-client</code>.
+        <strong>Linux requirements:</strong> a 64-bit (x86-64) Debian or Ubuntu system with systemd, and a processor with SSE4.2 (since about 2009 from Intel, 2011 from AMD). In a virtual machine, set the CPU type to <code>host</code> or <code>x86-64-v2</code>. .NET and Node come with the package. For Serveo remote access only, also install <code>openssh-client</code>.
       </div>
 
       <h3>Upgrading</h3>
-      <p>Download the new archive and run <code>sudo ./install.sh</code> again. Your database and settings are kept.</p>
+      <p>Take a backup first (<strong>Settings → Database → Download Backup</strong>). Then unpack the new package into a new folder and run its <code>install.sh</code> the same way. The new version is installed beside the old one; if it does not start properly, the installer switches back to the old one. Your database and settings are kept.</p>
     </section>
 
     <section id="first-login">
@@ -1135,7 +1140,7 @@ sudo systemctl restart inventorystore</code></pre>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        The certificate password is stored in the app database. The .pfx file is stored next to your database in the app's data folder (<code>/var/lib/inventorystore</code>). Back up your certificate separately.
+        The certificate password is stored in the app database. The .pfx file is stored next to your database in the app's data folder (<code>/var/lib/itemlogistics</code>). Back up your certificate separately.
       </div>
 
       <h3>Removing HTTPS</h3>
@@ -1146,7 +1151,7 @@ sudo systemctl restart inventorystore</code></pre>
 
       <h3>Running behind a reverse proxy</h3>
       <p>If something already sits in front of your server handling web addresses and secure connections - a reverse proxy, a load balancer, or a hosting provider - Inventory Store can run behind it instead of managing its own certificate. Give it a single port to listen on and it will stay out of the way of everything else on the machine.</p>
-      <p>Add the settings to the service. Create <code>/etc/systemd/system/inventorystore.service.d/hosted.conf</code> (a ready-made <code>hosted.conf.sample</code> ships with the app):</p>
+      <p>Add the settings to the service. Create <code>/etc/systemd/system/itemlogistics.service.d/hosted.conf</code> (a ready-made <code>hosted.conf.sample</code> ships with the app):</p>
       <pre><code>[Service]
 Environment=Proxy__Port=8080
 Environment=Proxy__RedirectToTls=false</code></pre>
@@ -1319,15 +1324,15 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <p>Inventory Store checks for new releases on GitHub automatically in the background. When an update is available you will see a notice without needing to do anything.</p>
       <p>When a newer version is available, a small notice appears <strong>above the logout button</strong> in the sidebar with the new version number and a link to the GitHub release. The notice persists until the app is updated - it does not need to be dismissed.</p>
       <p>To trigger an immediate check, go to <strong>Settings → App Info</strong> and click <strong>Check for Updates</strong>. The result appears inline - either a version badge linking to the release page or a confirmation that the current version is up to date.</p>
-      <p>To update, download the new archive and run <code>sudo ./install.sh</code> again, or run <code>sudo ./update.sh</code>, which takes a backup first. The service restarts automatically, typically in under 30 seconds.</p>
+      <p>To update, take a backup and run the <code>install.sh</code> of the new package, as in <a href="#installation">Upgrading</a>. The installer restarts the service and waits for it: the restart can take up to 15 minutes while a large database is upgraded, then up to two minutes until the app answers.</p>
       <p>The current version is shown in <strong>Settings → App Info</strong>.</p>
     </section>
 
     <section id="admin-reset">
       <h2><i class="fa-solid fa-key"></i> Reset the Admin Password</h2>
       <p>An admin can set a new password for any other user in <strong>Settings → User Management</strong>. If the admin password itself is lost and email is not set up for <strong>Forgot your password?</strong>, set a new one on the server while the service runs:</p>
-      <pre><code>sudo bash reset-admin-password.sh</code></pre>
-      <p>The script asks for the new password twice. It also signs the admin account out on every device. The script is in the <code>linux</code> folder of the Inventory Store source code. If the service has another name than <code>inventorystore</code>, give the name as the first argument.</p>
+      <pre><code>sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh</code></pre>
+      <p>The script asks for the new password twice. It also signs the admin account out on every device. It comes with the package. If the service has another name than <code>itemlogistics</code>, give the name as the first argument.</p>
     </section>
 
     <section id="roles">

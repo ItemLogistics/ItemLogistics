@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # Installs and starts a systemd timer that takes a data-only backup of
-# Inventory Store every night into ~/backups/autobackups, keeping only the
+# ItemLogistics every night into ~/backups/autobackups, keeping only the
 # most recent backup (the stale one is deleted each run).
 #
 # Usage (from the extracted release directory):
-#   sudo ./setup-autobackup.sh
+#   sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh
 #
 # Expects autobackup.sh next to this script.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
@@ -13,9 +13,9 @@ if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKER=/usr/local/bin/inventorystore-autobackup
-SERVICE_UNIT=/etc/systemd/system/inventorystore-backup.service
-TIMER_UNIT=/etc/systemd/system/inventorystore-backup.timer
+WORKER=/usr/local/bin/itemlogistics-autobackup
+SERVICE_UNIT=/etc/systemd/system/itemlogistics-backup.service
+TIMER_UNIT=/etc/systemd/system/itemlogistics-backup.timer
 
 if [[ $EUID -ne 0 ]]; then
   echo "Please run as root: sudo ./setup-autobackup.sh" >&2
@@ -42,7 +42,7 @@ install -m 0755 "$SCRIPT_DIR/autobackup.sh" "$WORKER"
 # 2. Write the oneshot service that runs the worker.
 cat > "$SERVICE_UNIT" <<EOF
 [Unit]
-Description=Inventory Store nightly backup
+Description=ItemLogistics nightly backup
 After=network.target
 
 [Service]
@@ -54,7 +54,7 @@ EOF
 # 3. Write the timer that fires nightly (catching up if the machine was off).
 cat > "$TIMER_UNIT" <<'EOF'
 [Unit]
-Description=Run Inventory Store nightly backup
+Description=Run ItemLogistics nightly backup
 
 [Timer]
 OnCalendar=*-*-* 02:00:00
@@ -66,7 +66,7 @@ EOF
 
 # 4. Enable + start the timer.
 systemctl daemon-reload
-systemctl enable --now inventorystore-backup.timer
+systemctl enable --now itemlogistics-backup.timer
 
 echo
 echo "Nightly backup service installed."
@@ -74,6 +74,6 @@ echo "Backups are written to: $HOME_DIR/backups/autobackups (only the latest is 
 echo "Runs every night at 02:00."
 echo
 echo "Useful commands:"
-echo "  systemctl list-timers inventorystore-backup.timer   # next run time"
-echo "  systemctl start inventorystore-backup.service       # back up right now"
-echo "  journalctl -u inventorystore-backup.service         # backup logs"
+echo "  systemctl list-timers itemlogistics-backup.timer   # next run time"
+echo "  systemctl start itemlogistics-backup.service       # back up right now"
+echo "  journalctl -u itemlogistics-backup.service         # backup logs"

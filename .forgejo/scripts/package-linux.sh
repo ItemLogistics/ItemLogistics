@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the Linux release once and packs it twice: the self-contained Linux app, the pinned Node with the TypeScript
-# server beside it (#65 step 3), app/VERSION and app/COMMIT.
+# server beside it (#65 step 3), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh, the unit, the
+# wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
@@ -8,9 +9,10 @@
 #   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it
 #   app-<sha>.tar.gz, .sha256                                           the test instance's package; ci.yml publishes it
 # Only the test instance's package has app/deploy/: the files of .forgejo/deploy (its deployer replaces itself with the
-# deploy/deployer.sh of the package it installed) and linux/reset-admin-password.sh. <version> is the one version rule,
-# .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md, section 3). Both archives are
-# packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without a name or time.
+# deploy/deployer.sh of the package it installed) and linux/system/reset-admin-password.sh. <version> is the one
+# version rule, .forgejo/scripts/release-version.sh; the manifest is unsigned (docs/offline-updates.md, section 3).
+# Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
+# a name or time.
 # Before packing, the app is started twice against an empty data folder: once as it runs by default, with the Node
 # mode on, and once with it off. Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
 # server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
@@ -50,6 +52,9 @@ cp -R "$tmp/node" "$rel/node"
 sh .forgejo/scripts/set-node-paths.sh "$rel/appsettings.json" node/node node/server.mjs
 printf '%s\n' "$sha" >"$rel/COMMIT"
 printf '%s\n' "$version" >"$rel/VERSION"
+mkdir "$rel/system"
+cp linux/system/* "$rel/system/"
+chmod 0755 "$rel/system/"*.sh "$rel/system/itemlogistics-update" "$rel/system/itemlogistics-cert"
 chmod -R u+rwX,go+rX,go-w "$rel"
 
 leaks=$(find "$rel" \( -name '.env*' -o -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' -o -name node_modules \) -print)
@@ -149,7 +154,7 @@ unpacked=$(find "$rel" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%
 mkdir "$rel/deploy"
 cp .forgejo/deploy/* "$rel/deploy/"
 # Sets a lost admin password on the server: sudo bash deploy/reset-admin-password.sh inventar
-cp linux/reset-admin-password.sh "$rel/deploy/"
+cp linux/system/reset-admin-password.sh "$rel/deploy/"
 chmod -R u+rwX,go+rX,go-w "$rel/deploy"
 pack "app-$sha.tar.gz"
 rm -rf "$rel"

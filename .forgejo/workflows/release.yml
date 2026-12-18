@@ -7,7 +7,7 @@
 # It runs for tags of the shape vYY.MMDD.HHMM-plus only, never for a branch, a pull request or by hand. The tag must
 # name a commit on master and be exactly that commit's version (.forgejo/scripts/release-version.sh), or the run fails
 # before it builds anything. The draft release gets:
-#   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION and COMMIT, no deploy/)
+#   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION, COMMIT, system/; no deploy/)
 #   itemlogistics-<version>-linux-x64.tar.gz.sha256          its checksum
 #   itemlogistics-<version>-linux-x64.tar.gz.manifest.json   its unsigned manifest
 # The maintainer signs the manifest offline, attaches the .sig.json and publishes the draft (section 3.4). The test
@@ -116,6 +116,7 @@ jobs:
           # List first: a pipe into grep -q would hide the match from a shell with pipefail.
           tar -tzf "$name" > ../entries.txt
           ! grep -q '^app/deploy/' ../entries.txt || { echo "::error::the product package carries app/deploy/"; exit 1; }
+          grep -qx 'app/system/install.sh' ../entries.txt || { echo "::error::the product package lacks app/system/install.sh"; exit 1; }
           node -e '
             const [file, version, commit, size] = process.argv.slice(1);
             const m = JSON.parse(require("node:fs").readFileSync(file, "utf8"));

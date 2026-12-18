@@ -30,7 +30,7 @@ The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs
 ## Identities and languages
 
 `anonymous`, `admin`, `manager`, `viewer`, `staff` (signed in once per run), `apikey` (`X-Api-Key`) and `tray`
-(`X-Local-Secret`, the key of `local-api.key` that `linux/reset-admin-password.sh` sends). `tray` keeps its name from
+(`X-Local-Secret`, the key of `local-api.key` that `linux/system/reset-admin-password.sh` sends). `tray` keeps its name from
 the Windows tray program that used the key first, so that the keys of the recorded answers stay as they are. Each
 request sends `Accept-Language: de` or `en`; the culture cookie is never kept. Redirects are not followed. For every
 method except GET and HEAD a fresh antiforgery token is taken from the case's `owner` page and sent as the form field

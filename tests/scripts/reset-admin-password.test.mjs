@@ -1,6 +1,6 @@
-// Tests for linux/reset-admin-password.sh against a stand-in for the app's local API on 127.0.0.1: the key goes in the
-// X-Local-Secret header, the password in a JSON body, neither on a command line, and every refusal stops it before it
-// changes anything. The real app is tested with it in tests/e2e/t-local.sh.
+// Tests for linux/system/reset-admin-password.sh against a stand-in for the app's local API on 127.0.0.1: the key goes
+// in the X-Local-Secret header, the password in a JSON body, neither on a command line, and every refusal stops it
+// before it changes anything. The real app is tested with it in tests/e2e/t-local.sh.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(new URL('../../linux/reset-admin-password.sh', import.meta.url));
+const script = fileURLToPath(new URL('../../linux/system/reset-admin-password.sh', import.meta.url));
 const KEY = 'a1'.repeat(32);
 
 // A stand-in for the app: answer(request, body) gives [status, body, headers]; every request is kept.

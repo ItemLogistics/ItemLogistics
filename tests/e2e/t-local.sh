@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # t-local.sh <port>: the local API (reset-admin, status) answers only on this computer and only with the key file
 # local-api.key from the data folder; no header trick and no other address gets in, and the key is not in the app log. It
-# resets the admin password on the way, and puts the test password back at the end with linux/reset-admin-password.sh
+# resets the admin password on the way, and puts the test password back at the end with linux/system/reset-admin-password.sh
 # (checked with a sign-in).
 P=$1; H=$(cd "$(dirname "$0")" && pwd); D=$H/.data/$P; LOG=$H/.data/log-$P; K=$(cat "$D/local-api.key"); bad=0
 TEST='Local-Test-Only-42!'; N='{"newPassword":"Local-Test-Only-43!"}'
@@ -26,7 +26,7 @@ done
 [ "$(h)" != "$before" ]; check $? "the password was reset"
 n=$(grep -c -- "$K" "$LOG"); [ "$n" = 0 ]; check $? "the secret is not in the app log ($n times)"
 # put the test password back with the script the server ships, and sign in with it
-o=$(printf '%s\n' "$TEST" | DATA_DIR=$D PORT=$P bash "$H/../../linux/reset-admin-password.sh" 2>&1); r=$?
+o=$(printf '%s\n' "$TEST" | DATA_DIR=$D PORT=$P bash "$H/../../linux/system/reset-admin-password.sh" 2>&1); r=$?
 echo "$o" | grep -q "admin account 'testadmin' is set"; g=$?; [ "$r" = 0 ] && [ "$g" = 0 ]; check $? "reset-admin-password.sh: $o"
 J=$(mktemp); T=$(curl -s -c "$J" "http://localhost:$P/Auth/Login" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
 l=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" -b "$J" -c "$J" --data-urlencode "__RequestVerificationToken=$T" --data-urlencode "username=testadmin" \

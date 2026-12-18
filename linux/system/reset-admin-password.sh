@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
-# Sets a new password for the admin account of an installed Inventory Store, for when it is lost and no email is
+# Sets a new password for the admin account of an installed ItemLogistics, for when it is lost and no email is
 # set up for "Forgot your password?".
 #
 # Usage:
-#   sudo bash reset-admin-password.sh [unit]
+#   sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh [unit]
 #
-# unit is the systemd service of the app, inventorystore by default. The service must be running: this script asks
-# it through its local API (/api/local/reset-admin on 127.0.0.1) and proves that it runs on the server with the key
-# file local-api.key from the data folder, which only the service account and root can read. The service sets the
-# password, ends every sign-in of the admin account and notes the reset in the activity log.
+# unit is the systemd service of the app, itemlogistics by default (the test instance passes inventar). The service
+# must be running: this script asks it through its local API (/api/local/reset-admin on 127.0.0.1) and proves that it
+# runs on the server with the key file local-api.key from the data folder, which only the service account and root
+# can read. The service sets the password, ends every sign-in of the admin account and notes the reset in the
+# activity log.
 #
 # The data folder and the port come from the Environment= settings of the unit (INVENTORYSTORE_DATA, and
 # INVENTORYSTORE_PROXY_PORT or Proxy__Port, else 5050). DATA_DIR=... and PORT=... set them by hand instead. Only
@@ -26,7 +27,7 @@ if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -euo pipefail
 set -f   # no file patterns: the words of the unit's settings are split, never expanded
 
-UNIT=${1:-inventorystore}
+UNIT=${1:-itemlogistics}
 fail() { echo "reset-admin-password: $*" >&2; exit 1; }
 
 command -v curl >/dev/null 2>&1 || fail "curl is missing (sudo apt install curl)."
@@ -45,7 +46,7 @@ UNIT_ENV=
 if [ -z "${DATA_DIR:-}" ] || [ -z "${PORT:-}" ]; then
   command -v systemctl >/dev/null 2>&1 || fail "systemctl is missing; give DATA_DIR=... and PORT=... instead."
   [ "$(systemctl show -p LoadState --value "$UNIT" 2>/dev/null)" = loaded ] \
-    || fail "there is no service '$UNIT'. Name it: sudo bash reset-admin-password.sh <unit>"
+    || fail "there is no service '$UNIT'. Name it: sudo sh reset-admin-password.sh <unit>"
   UNIT_ENV=$(systemctl show -p Environment --value "$UNIT")
 fi
 
