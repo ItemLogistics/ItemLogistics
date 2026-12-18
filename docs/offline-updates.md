@@ -377,8 +377,8 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 `env -i` (no `NODE_OPTIONS`); always run from the `updater` symlink. Only wrappers and units are sh/systemd.
 
 ### 8.2 Test environment
-- **Podman with systemd as PID 1** (Debian 13, 12, Ubuntu 24.04; `--systemd=always --network=none`), driven by
-  `tests/linux-update/*.sh`: install, apply, rollback, inbox, certificates, privileges. In CI only if the runner allows.
+- **Docker with systemd as PID 1** (Debian 13, 12, Ubuntu 24.04; `--network none`), `tests/linux-update/run.sh`:
+  install, apply, rollback, resume, certificates, privileges. Not in CI (needs docker): [linux-tests.md](linux-tests.md).
 - **QEMU/libvirt VM, Debian 13 cloud image:** power loss (`virsh destroy` mid-step via a step delay only test-key
   builds accept), air-gap smoke without NIC, a client VM, and the **device test** of 7.3 (one iPhone, one Android
   phone, Windows with Edge and Firefox). Never on the test instance; it keeps `deployer.sh`.
@@ -392,9 +392,9 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **P1 (M) Product layout and first install. Built (#110).** `linux/system/` becomes `app/system/`: `install.sh`
   (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back; moves the README's
   earlier install with `--move-old`), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:
-  `install.test.mjs`, `lan-check.test.mjs`. Still open, needs a systemd container (owner approval for apt downloads):
-  fresh install on the three OS without network; 443 bound as the service user; the service user cannot write
-  `/opt/itemlogistics`; the sandbox and the air-gap drop-in in a real systemd.
+  `install.test.mjs`, `lan-check.test.mjs`. Container tests (`docs/linux-tests.md`, pass on the three OS, 2026-12-18):
+  fresh install without network; 443 bound as the service user; the service user cannot write `/opt/itemlogistics`;
+  the sandbox and the air-gap drop-in in a real systemd; `--move-old`.
 - **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
   `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
   name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`
@@ -422,9 +422,9 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `apply --reinstall`, step 4 in full (rest of the data, `ca/`, `integrity_check`); prune keeps what `state.json` names;
   test builds read `IL_TEST_PAUSE_AT=<step>`. Tests: `server/test/update-{state,resume,resume-rollback}.test.ts`,
   `tests/scripts/update-resume.test.mjs` (SIGKILL at each step of apply and rollback). Guide: `docs/updating.md`.
-  **Open:** `--allow-downgrade`, the library check, the container and VM tests above (a real systemd: the sandbox,
-  `auto-restart`, `Requires=` on the resume unit, power off; signals at a real terminal; not run yet), raising
-  `.forgejo/min-from-version` at the first P3 release.
+  Container tests pass on the three OS (2026-12-18): apply, crash-looping release, rollback, SIGKILL at each step, power
+  cut and reboot, `Requires=` on the resume unit. **Open:** `--allow-downgrade`, the library check, the VM tests above,
+  signals at a real terminal, raising `.forgejo/min-from-version` at the first P3 release.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
