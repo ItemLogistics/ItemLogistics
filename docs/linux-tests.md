@@ -72,8 +72,8 @@ only a new or empty folder or one it made before (with `versions.env`).
 
 2026-12-18, packages of commit d9df03d (v1 `26.1218.0428-plus`, v2 `26.1218.0444-plus`): all eleven scenarios pass on
 each distribution. Again on Debian 13 after step 3g, the signing key and the `-il` suffix (v1 `26.1218.0606-il`, v2
-`26.1218.0633-il`): all pass. `sessions-carry` (step 5b, v1 `26.1218.1920-il`, v2 `26.1218.1944-il`, both built from
-that branch) passes on each distribution; `rollback`, `broken`, `kill`, `power-cut`, `apply` and `migrate-refuses` pass again on
+`26.1218.0633-il`): all pass. `sessions-carry` (step 5b, packages of commit 52d23d5: v1 `26.1218.2024-il`, v2 `26.1218.2045-il`)
+passes on each distribution; `rollback`, `broken`, `kill`, `power-cut`, `apply` and `migrate-refuses` pass again on
 Debian 13 with those packages.
 
 | Distribution | systemd | OpenSSL | ICU |
