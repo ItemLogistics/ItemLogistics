@@ -2,12 +2,12 @@
 // at and the previous one (the release the newest backup set for current belongs to, so `rollback` can go back to it);
 // always that rollback set and the newest other complete sets, five in all; the newest run logs; and whatever an open
 // run in state.json names (its releases, its set, and its leftovers too, for resume, unless it is the caller's own run
-// that got healthy). Everything else in releases/, backups/ and staging/ is removed: other releases, incomplete sets,
-// .incoming-* and .replaced-* folders and staged copies a broken run left. Runs with the lock held (after apply,
-// rollback and resume, or as `itemlogistics-update prune`).
+// that got healthy), and sets of another version suffix (D8). Everything else in releases/, backups/ and staging/ is
+// removed: other releases, incomplete sets, .incoming-* and .replaced-* folders and staged copies a broken run left.
+// Runs with the lock held (after apply, rollback and resume, or as `itemlogistics-update prune`).
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listBackups, type BackupSet } from './backup.ts';
+import { isOtherSet, listBackups, type BackupSet } from './backup.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
 import { linkedVersion, listReleases } from './release.ts';
@@ -82,7 +82,7 @@ export async function prune(env: { l: Layout; log: Log }, options: PruneOptions 
     const keepSets = new Set([previous?.set.name, open?.set].filter((n): n is string => !!n));
     for (const { set } of sets) if (set && keepSets.size < KEEP_SETS) keepSets.add(set.name);
     for (const { name, set } of sets) {
-        if (keepSets.has(name)) continue;
+        if (keepSets.has(name) || isOtherSet(name)) continue;
         await rm(join(l.backups, name), { recursive: true, force: true });
         log.info(`removed the backup set ${name}${set ? '' : ' (incomplete)'}`);
     }

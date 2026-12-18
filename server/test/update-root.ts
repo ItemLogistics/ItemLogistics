@@ -15,9 +15,9 @@ import type { Result, Systemctl } from '../src/update/service.ts';
 import { tarArchive, type TarEntry } from '../src/update/tar-write.ts';
 import { signed, type TestKey } from './update-helpers.ts';
 
-export const OLD = '27.0101.1200-plus';
-export const NEW = '27.0115.0930-plus';
-export const NEWER = '27.0201.0800-plus';
+export const OLD = '27.0101.1200-il';
+export const NEW = '27.0115.0930-il';
+export const NEWER = '27.0201.0800-il';
 export const commitOf = (version: string): string => createHash('sha1').update(version).digest('hex');
 
 /** The files of a release (app/ without the prefix): path -> [content, mode]. */
@@ -73,7 +73,7 @@ export function writeSignedPackage(dir: string, version: string, key: TestKey, o
     const path = join(dir, assetName(version));
     writeFileSync(path, bytes);
     const manifest = manifestText({
-        version, commit: options.commit ?? commitOf(version), minFromVersion: options.minFromVersion ?? '26.1218.0014-plus',
+        version, commit: options.commit ?? commitOf(version), minFromVersion: options.minFromVersion ?? '26.1218.0014-il',
         name: assetName(version), size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
         unpackedSize: unpacked, notes: { en: 'Test update.', de: 'Testupdate.' },
     });

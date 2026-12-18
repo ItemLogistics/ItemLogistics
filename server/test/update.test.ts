@@ -49,7 +49,7 @@ test('a genuine package passes every check, signed with the current or the next 
 });
 
 test('a changed byte in the manifest, the signature or the package is refused', async () => {
-    const { path, manifest } = writePackage(dir, '27.0115.0931-plus');
+    const { path, manifest } = writePackage(dir, '27.0115.0931-il');
     const good = JSON.parse(signed(manifest, current)) as { manifest: string; keyId: string; sig: string };
     // The manifest with another sha256 digit: still valid in shape, so only the signature can catch it.
     const flipped = good.manifest.replace(/"sha256":"(.)/, (_, c: string) => `"sha256":"${c === 'a' ? 'b' : 'a'}`);
@@ -86,7 +86,7 @@ test('product, platform and file name must be this product\'s', async () => {
     const cases: [(m: rules.Manifest) => void, RegExp][] = [
         [(m) => { m.product = 'otherproduct'; }, /product "otherproduct"/],
         [(m) => { m.platform = 'linux-arm64'; }, /platform "linux-arm64"/],
-        [(m) => { m.file.name = 'itemlogistics-27.0115.0930-plus-linux-arm64.tar.gz'; }, /names the file/],
+        [(m) => { m.file.name = 'itemlogistics-27.0115.0930-il-linux-arm64.tar.gz'; }, /names the file/],
     ];
     for (const [change, pattern] of cases) {
         await refused(() => checkSigned(signed(changed(manifest, change), current), keys), 3, pattern);
@@ -99,13 +99,15 @@ test('the version must be newer than the installed one, which must be at least m
     checkVersions(m, INSTALLED);
     checkVersions(m, MIN_FROM);
     await refused(() => checkVersions(m, VERSION), 4, /already installed/);
-    await refused(() => checkVersions(m, '27.0115.0931-plus'), 4, /older than the installed 27\.0115\.0931-plus/);
-    await refused(() => checkVersions(m, '26.1218.0013-plus'), 4, /updates only from 26\.1218\.0014-plus or newer; this server runs 26\.1218\.0013-plus/);
+    await refused(() => checkVersions(m, '27.0115.0931-il'), 4, /older than the installed 27\.0115\.0931-il/);
+    await refused(() => checkVersions(m, '26.1218.0013-il'), 4, /updates only from 26\.1218\.0014-il or newer; this server runs 26\.1218\.0013-il/);
     await refused(() => checkVersions(m, 'dev'), 4, /not a release version/);
+    // D8: only test builds ever had the -plus suffix; install.sh, not the updater, takes such an install further.
+    await refused(() => checkVersions(m, '26.1218.0930-plus'), 4, /the installed version "26\.1218\.0930-plus" is not a release version/);
     // The flags P3 brings: apply --reinstall and apply --allow-downgrade.
     checkVersions(m, VERSION, { reinstall: true });
-    checkVersions(m, '27.0115.0931-plus', { allowDowngrade: true });
-    await refused(() => checkVersions({ ...m, minFromVersion: '27.0116.0000-plus' }, INSTALLED), 4, /newer than the update/);
+    checkVersions(m, '27.0115.0931-il', { allowDowngrade: true });
+    await refused(() => checkVersions({ ...m, minFromVersion: '27.0116.0000-il' }, INSTALLED), 4, /newer than the update/);
 });
 
 test('the shape is strict: unknown, missing or repeated fields, other spacing and oversize files are refused', async () => {
@@ -131,6 +133,7 @@ test('the shape is strict: unknown, missing or repeated fields, other spacing an
         [manifest.replace('{"format":1,', '{"format":1,"format":1,'), /exact form/],
         [manifest.replace('"format":1', '"format":2'), /format 2/],
         [manifest.replace(`"version":"${VERSION}"`, '"version":"27.0115.0930"'), /not a release version/],
+        [manifest.replace(`"version":"${VERSION}"`, '"version":"27.0115.0930-plus"'), /not a release version/],
         [manifest.replace('"size":', '"size":-'), /size is not a whole number/],
         [manifest.replace(COMMIT, 'C'.repeat(40)), /commit is not valid/],
         [manifest.replace('Fixes the scanner.', 'x'.repeat(1501)), /notes are too long/],

@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 // IL_TEST_SH=<shell> runs install.sh with another shell, such as Debian's dash on a machine whose sh is bash.
 const SH = process.env.IL_TEST_SH || 'sh';
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const V1 = '26.1218.1000-plus';
-const V2 = '26.1219.0800-plus';
+const V1 = '26.1218.1000-il';
+const V2 = '26.1219.0800-il';
 const CPUINFO = 'flags\t\t: fpu sse4_1 sse4_2 popcnt avx\n';
 const LIBS = ['libicuuc.so.76', 'libicui18n.so.76', 'libssl.so.3', 'libatomic.so.1']
     .map((lib) => `\t${lib} (libc6,x86-64) => /lib/x86_64-linux-gnu/${lib}`).join('\n');
@@ -164,7 +164,7 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
 
     const calls = t.calls();
     assert.match(calls, /^useradd --system --user-group --home-dir \/var\/lib\/itemlogistics --no-create-home --shell \/usr\/sbin\/nologin itemlogistics$/m);
-    assert.match(calls, /^chown -R root:root .*\.incoming-26\.1218\.1000-plus$/m, 'the release belongs to root');
+    assert.match(calls, /^chown -R root:root .*\.incoming-26\.1218\.1000-il$/m, 'the release belongs to root');
     assert.match(calls, /^chown itemlogistics:itemlogistics .*\/var\/lib\/itemlogistics$/m);
     assert.match(calls, /^systemctl daemon-reload$/m);
     assert.match(calls, /^systemctl enable --quiet itemlogistics$/m);
@@ -195,7 +195,7 @@ test('running it again with the same package changes nothing and restarts nothin
 
     const again = t.run(app);
     ok(again);
-    assert.match(again.stdout, /release 26\.1218\.1000-plus is installed already/);
+    assert.match(again.stdout, /release 26\.1218\.1000-il is installed already/);
     assert.equal(snapshot(t.root), before);
     assert.doesNotMatch(t.calls(), /useradd|restart|daemon-reload/);
 
@@ -211,7 +211,7 @@ test('a newer package goes in beside the old one and both symlinks move after he
     t.clearCalls();
     const result = t.run(t.pkg(V2));
     ok(result);
-    assert.match(result.stdout, /updated from 26\.1218\.1000-plus/);
+    assert.match(result.stdout, /updated from 26\.1218\.1000-il/);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V2}`);
     assert.ok(existsSync(t.at(`opt/itemlogistics/releases/${V1}/InventoryStore.App`)), 'the old release stays');
@@ -219,12 +219,22 @@ test('a newer package goes in beside the old one and both symlinks move after he
     assert.doesNotMatch(t.calls(), /useradd/);
 }));
 
+test('a test install of the earlier -plus versions counts as older by its digits (D8)', () => withSetup((t) => {
+    const plus = '26.1218.1000-plus';
+    ok(t.run(t.pkg(plus), ['--no-airgap']));
+    const result = t.run(t.pkg(V2));
+    ok(result);
+    assert.match(result.stdout, /updated from 26\.1218\.1000-plus/);
+    assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V2}`);
+    refused(t.run(t.pkg(plus)), /ItemLogistics 26\.1219\.0800-il is installed; this package \(26\.1218\.1000-plus\) is older/);
+}));
+
 test('a newer package that does not get healthy is switched back', () => withSetup((t) => {
     ok(t.run(t.pkg(V1), ['--no-airgap']));
     writeFileSync(join(t.state, `broken-${V2}`), '');
     const result = t.run(t.pkg(V2));
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /26\.1219\.0800-plus did not get healthy on port 5050; 26\.1218\.1000-plus runs again/);
+    assert.match(result.stderr, /26\.1219\.0800-il did not get healthy on port 5050; 26\.1218\.1000-il runs again/);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/current')), `releases/${V1}`);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
 }));
@@ -244,7 +254,7 @@ test('a switch back also puts back the units, the updater and the air-gap drop-i
     mkdirSync(join(t.work, 'tmp'));
     const result = t.run(app, ['--lan', '192.168.10.0/24 10.20.0.0/16'], { env: { TMPDIR: join(t.work, 'tmp') } });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /26\.1218\.1000-plus runs again with its units and air-gap drop-in/);
+    assert.match(result.stderr, /26\.1218\.1000-il runs again with its units and air-gap drop-in/);
     assert.deepEqual([readFileSync(unit, 'utf8'), readFileSync(dropin, 'utf8')], before);
     assert.equal(existsSync(resume), false);
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
@@ -257,8 +267,8 @@ test('a switch back also puts back the units, the updater and the air-gap drop-i
 test('an older package and another build of the same version are refused', () => withSetup((t) => {
     ok(t.run(t.pkg(V2), ['--no-airgap']));
     const before = snapshot(t.root);
-    refused(t.run(t.pkg(V1)), /ItemLogistics 26\.1219\.0800-plus is installed; this package \(26\.1218\.1000-plus\) is older/);
-    refused(t.run(t.pkg(V2, 'b'.repeat(40))), /holds another build of 26\.1219\.0800-plus/);
+    refused(t.run(t.pkg(V1)), /ItemLogistics 26\.1219\.0800-il is installed; this package \(26\.1218\.1000-il\) is older/);
+    refused(t.run(t.pkg(V2, 'b'.repeat(40))), /holds another build of 26\.1219\.0800-il/);
     assert.equal(snapshot(t.root), before);
 }));
 

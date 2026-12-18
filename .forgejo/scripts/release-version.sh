@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints the version of a commit: the UTC time its committer made it, as YY.MMDD.HHMM, and the fork suffix.
 #
-#   sh .forgejo/scripts/release-version.sh [<commit>]      (default HEAD) -> e.g. 26.1218.0930-plus
+#   sh .forgejo/scripts/release-version.sh [<commit>]      (default HEAD) -> e.g. 26.1218.0930-il
 #
 # The one version rule (docs/offline-updates.md, section 3.3). package-linux.sh stamps it into the app (App Info shows
 # it), writes it to app/VERSION and names the package after it; tools/tag-release.sh tags v<version>; release.yml
@@ -10,7 +10,7 @@
 set -eu
 
 # Changing the suffix (decision D8) also changes the tag pattern in .forgejo/workflows/release.yml.
-SUFFIX=plus
+SUFFIX=il
 
 commit=${1:-HEAD}
 stamp=$(TZ=UTC git show -s --format=%cd --date=format-local:%y.%m%d.%H%M "$commit^{commit}") || {

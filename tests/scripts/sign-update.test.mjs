@@ -16,7 +16,7 @@ const repoFile = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.ur
 const tool = repoFile('tools/sign-update.mjs');
 const trustedKeysSource = readFileSync(repoFile('server/src/update/trusted-keys.ts'), 'utf8');
 const PASS = 'correct horse battery staple';
-const MIN_FROM = '26.1218.0014-plus';
+const MIN_FROM = '26.1218.0014-il';
 const hasSshKeygen = spawnSync('ssh-keygen', ['-?'], { encoding: 'utf8' }).error === undefined;
 
 const top = mkdtempSync(join(tmpdir(), 'sign-update-'));
@@ -69,7 +69,7 @@ function release(date, { current = 'current: null,', next = 'next: null,', minFr
     const d = new Date(date);
     const two = (n) => String(n).padStart(2, '0');
     const version = `${two(d.getUTCFullYear() % 100)}.${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}.`
-        + `${two(d.getUTCHours())}${two(d.getUTCMinutes())}-plus`;
+        + `${two(d.getUTCHours())}${two(d.getUTCMinutes())}-il`;
     return { commit, version, minFrom };
 }
 
@@ -133,14 +133,14 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
         const v1 = release('2027-01-15T09:30:00Z', { current: line1 });
         git(repo, ['tag', '-a', '-m', 'unsigned', `v${v1.version}`]);
         const a1 = assets(v1);
-        assert.match(sign('il-2027-1', v1, a1.dir).stderr, /git verify-tag v27\.0115\.0930-plus failed/);
+        assert.match(sign('il-2027-1', v1, a1.dir).stderr, /git verify-tag v27\.0115\.0930-il failed/);
         git(repo, ['tag', '-d', `v${v1.version}`]);
         git(repo, ['tag', '-s', '-m', 'v1', `v${v1.version}`]);
 
         // Refusals that leave nothing behind.
         const cases = [
-            [assets(v1, { commit: 'f'.repeat(40) }).dir, [], `${PASS}\n`, /names the commit f{40}, but v27\.0115\.0930-plus is/],
-            [assets(v1, { minFrom: '26.1218.0013-plus' }).dir, [], `${PASS}\n`, /minFromVersion 26\.1218\.0013-plus, the commit 26\.1218\.0014-plus/],
+            [assets(v1, { commit: 'f'.repeat(40) }).dir, [], `${PASS}\n`, /names the commit f{40}, but v27\.0115\.0930-il is/],
+            [assets(v1, { minFrom: '26.1218.0013-il' }).dir, [], `${PASS}\n`, /minFromVersion 26\.1218\.0013-il, the commit 26\.1218\.0014-il/],
             [a1.dir, [], 'a wrong passphrase\n', /wrong passphrase/],
             [a1.dir, ['--notes-en', join(top, 'missing-notes')], `${PASS}\n`, /no such file/],
         ];
@@ -151,7 +151,7 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
             assert.ok(!existsSync(join(dir, `${assetName(v1.version)}.sig.json`)));
         }
         const tampered = assets(v1);
-        writeFileSync(join(tampered.dir, assetName(v1.version)), 'package 27.0115.0930-pluS');
+        writeFileSync(join(tampered.dir, assetName(v1.version)), 'package 27.0115.0930-iL');
         assert.match(sign('il-2027-1', v1, tampered.dir).stderr, /sha256 .* not the one the manifest names/);
         assert.ok(!existsSync(join(top, 'keys', 'signed-versions.txt')), 'no ledger line for a refusal');
 
@@ -166,7 +166,7 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
         assert.equal(ledger(), `${v1.version} ${v1.commit} ${manifest.file.sha256} il-2027-1\n`);
 
         // The same version again, or an older one, is refused by the ledger.
-        assert.match(sign('il-2027-1', v1, assets(v1).dir).stderr, /already has 27\.0115\.0930-plus: 27\.0115\.0930-plus is not newer/);
+        assert.match(sign('il-2027-1', v1, assets(v1).dir).stderr, /already has 27\.0115\.0930-il: 27\.0115\.0930-il is not newer/);
         const tag = (rel) => git(repo, ['tag', '-s', '-m', 'x', `v${rel.version}`, rel.commit]);
         const old = release('2027-01-14T00:00:00Z', { current: line1 });
         tag(old);
@@ -175,14 +175,14 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
         // A tag that is not the version of its commit.
         const slot = (name, id) => `${name}: { keyId: '${id}', publicKey: '${publicOf(id)}' },`;
         const v2 = release('2027-02-01T12:00:00Z', { current: line1, next: slot('next', 'il-2027-2') });
-        git(repo, ['tag', '-s', '-m', 'x', 'v27.0201.1201-plus', v2.commit]);
-        const wrongTag = signer(['sign', '--key', keyFile('il-2027-2'), '--tag', 'v27.0201.1201-plus', '--dir', assets(v2).dir, '--repo', repo]);
-        assert.match(wrongTag.stderr, /the version of [0-9a-f]{40} is 27\.0201\.1200-plus, but the tag says 27\.0201\.1201-plus/);
+        git(repo, ['tag', '-s', '-m', 'x', 'v27.0201.1201-il', v2.commit]);
+        const wrongTag = signer(['sign', '--key', keyFile('il-2027-2'), '--tag', 'v27.0201.1201-il', '--dir', assets(v2).dir, '--repo', repo]);
+        assert.match(wrongTag.stderr, /the version of [0-9a-f]{40} is 27\.0201\.1200-il, but the tag says 27\.0201\.1201-il/);
 
         // Rotation: v2 adds il-2027-2 as next. v1 (signed, at or above minFromVersion) trusts only il-2027-1, so
         // il-2027-2 cannot sign v2 yet.
         tag(v2);
-        assert.match(sign('il-2027-2', v2, assets(v2).dir).stderr, /v27\.0115\.0930-plus does not trust il-2027-2/);
+        assert.match(sign('il-2027-2', v2, assets(v2).dir).stderr, /v27\.0115\.0930-il does not trust il-2027-2/);
         const v2ok = sign('il-2027-1', v2, assets(v2).dir);
         assert.equal(v2ok.status, 0, v2ok.stderr);
         // The fingerprints of the keys the signed release trusts, for a comparison on another channel.
@@ -203,7 +203,7 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
         const ledgerBefore = ledger();
         const dropped = sign('il-2027-2', v4, a4.dir);
         assert.equal(dropped.status, 1);
-        assert.match(dropped.stderr, /v27\.0401\.1200-plus does not trust il-2027-2, the key that signs it: .* --release-drops-signing-key/);
+        assert.match(dropped.stderr, /v27\.0401\.1200-il does not trust il-2027-2, the key that signs it: .* --release-drops-signing-key/);
         assert.match(dropped.stdout, new RegExp(`current il-2027-1, fingerprint ${fingerprintOf(publicOf('il-2027-1'))}`));
         assert.ok(!existsSync(a4.sig));
         assert.equal(ledger(), ledgerBefore);
@@ -214,7 +214,7 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
         symlinkSync(join(top, 'nowhere'), a4.sig);
         const blocked = sign('il-2027-2', v4, a4.dir, drop);
         assert.equal(blocked.status, 1);
-        assert.match(blocked.stderr, /cannot write .*\.sig\.json \(EEXIST\); the ledger line for 27\.0401\.1200-plus was removed again/);
+        assert.match(blocked.stderr, /cannot write .*\.sig\.json \(EEXIST\); the ledger line for 27\.0401\.1200-il was removed again/);
         assert.equal(ledger(), ledgerBefore);
         const fresh = join(top, 'fresh-ledger.txt');
         assert.equal(sign('il-2027-2', v4, a4.dir, [...drop, '--ledger', fresh]).status, 1);
@@ -227,7 +227,7 @@ test('sign checks tag, commit, version, package, ledger and keys, then writes a 
 
         const v4ok = sign('il-2027-2', v4, a4.dir, drop);
         assert.equal(v4ok.status, 0, v4ok.stderr);
-        assert.match(v4ok.stdout, /--release-drops-signing-key: v27\.0401\.1200-plus no longer trusts il-2027-2/);
+        assert.match(v4ok.stdout, /--release-drops-signing-key: v27\.0401\.1200-il no longer trusts il-2027-2/);
         assert.equal(checkSigned(readFileSync(a4.sig, 'utf8'),
             makeKeys([{ keyId: 'il-2027-2', slot: 'current', publicKey: publicOf('il-2027-2') }])).manifest.version, v4.version);
         assert.equal(ledger(), `${ledgerBefore}${v4.version} ${v4.commit} ${createHash('sha256').update(`package ${v4.version}`).digest('hex')} il-2027-2\n`);

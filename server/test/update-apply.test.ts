@@ -69,7 +69,7 @@ test('a good update: verified, staged, stopped, backed up, switched, healthy; up
     const { l } = t;
     assert.equal(readlinkSync(l.current), `releases/${NEW}`);
     assert.equal(readlinkSync(l.updater), `releases/${NEW}`);
-    assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-plus/);
+    assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-il/);
     assert.equal(readFileSync(join(l.sbin, 'itemlogistics-update'), 'utf8'), releaseFiles(NEW)['system/itemlogistics-update']![0]);
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), migrated(NEW));
     assert.deepEqual(readdirSync(l.releases).sort(), [OLD, NEW].sort(), 'the previous release stays, no .incoming');
@@ -85,14 +85,14 @@ test('a good update: verified, staged, stopped, backed up, switched, healthy; up
     assert.deepEqual([s.command, s.result, s.from, s.to], ['apply', 'updated', OLD, NEW]);
     const log = readFileSync(join(l.state, s.log!), 'utf8');
     for (const step of ['verify', 'stage', 'unpack', 'stop', 'backup', 'switch', 'healthy', 'finish']) assert.match(log, new RegExp(`step ${step} done`));
-    assert.match(t.out.join('\n'), /done: updated from 27\.0101\.1200-plus to 27\.0115\.0930-plus/);
+    assert.match(t.out.join('\n'), /done: updated from 27\.0101\.1200-il to 27\.0115\.0930-il/);
 
     t.out.length = 0;
     assert.equal(await t.run('status'), 0);
     const shown = t.out.join('\n');
     assert.match(shown, new RegExp(`installed: ${NEW.replace(/\./g, '\\.')} \\(commit [0-9a-f]{40}\\)`));
-    assert.match(shown, /previous:  27\.0101\.1200-plus \(rollback with backup set 27\.0101\.1200-plus-to-27\.0115\.0930-plus-/);
-    assert.match(shown, /last run:  apply 27\.0101\.1200-plus -> 27\.0115\.0930-plus: updated/);
+    assert.match(shown, /previous:  27\.0101\.1200-il \(rollback with backup set 27\.0101\.1200-il-to-27\.0115\.0930-il-/);
+    assert.match(shown, /last run:  apply 27\.0101\.1200-il -> 27\.0115\.0930-il: updated/);
     assert.match(shown, /2 database file\(s\)/);
 });
 
@@ -110,8 +110,8 @@ test('health failing: back to the old release, its unit, and the database with i
     assert.equal(t.fake.active, true, 'the old version runs again');
     const s = status(l);
     assert.equal(s.result, 'rolled-back');
-    assert.match(s.message, /update to 27\.0115\.0930-plus failed \(\/health\?node=1 on port \d+ was not Healthy within 2 s \(the answer "Unhealthy"\)\); 27\.0101\.1200-plus runs again on the data of the backup set\. Changes made between/);
-    assert.match(t.err.join('\n'), /the update to 27\.0115\.0930-plus failed/);
+    assert.match(s.message, /update to 27\.0115\.0930-il failed \(\/health\?node=1 on port \d+ was not Healthy within 2 s \(the answer "Unhealthy"\)\); 27\.0101\.1200-il runs again on the data of the backup set\. Changes made between/);
+    assert.match(t.err.join('\n'), /the update to 27\.0115\.0930-il failed/);
 });
 
 test('a start that fails, and failures right after the backup and after the switch, all end on the old release', async () => {
@@ -149,12 +149,12 @@ test('refused before anything stops: no install, older, same, minFrom, symlink, 
         assert.deepEqual(db(t.l), [DB, WAL]);
     };
     const t = setup();
-    const older = writeSignedPackage(join(dir, 'older'), '26.1230.1000-plus', key);
-    await refusedBefore(t, ['apply', older.path], /refused \(check 4 of 6\): 26\.1230\.1000-plus is older than the installed 27\.0101\.1200-plus/);
+    const older = writeSignedPackage(join(dir, 'older'), '26.1230.1000-il', key);
+    await refusedBefore(t, ['apply', older.path], /refused \(check 4 of 6\): 26\.1230\.1000-il is older than the installed 27\.0101\.1200-il/);
     const same = writeSignedPackage(join(dir, 'same'), OLD, key);
-    await refusedBefore(t, ['apply', same.path], /check 4 of 6\): 27\.0101\.1200-plus is already installed/);
-    const far = writeSignedPackage(join(dir, 'far'), NEWER, key, { minFromVersion: '27.0110.0000-plus' });
-    await refusedBefore(t, ['apply', far.path], /check 4 of 6\): 27\.0201\.0800-plus updates only from 27\.0110\.0000-plus or newer/);
+    await refusedBefore(t, ['apply', same.path], /check 4 of 6\): 27\.0101\.1200-il is already installed/);
+    const far = writeSignedPackage(join(dir, 'far'), NEWER, key, { minFromVersion: '27.0110.0000-il' });
+    await refusedBefore(t, ['apply', far.path], /check 4 of 6\): 27\.0201\.0800-il updates only from 27\.0110\.0000-il or newer/);
     const link = join(dir, 'link', good.path.split('/').at(-1)!);
     mkdirSync(join(dir, 'link'), { recursive: true });
     symlinkSync(good.path, link);
@@ -194,7 +194,7 @@ test('an updater that fails its self test is not switched to; the update still s
     assert.equal(await t.run('apply', good.path), 0);
     assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
     assert.equal(readlinkSync(t.l.updater), `releases/${OLD}`);
-    assert.match(t.err.join('\n'), /self test of 27\.0115\.0930-plus's updater failed/);
+    assert.match(t.err.join('\n'), /self test of 27\.0115\.0930-il's updater failed/);
 });
 
 test('a version that crashes on start is left at once, not after the start timeout; a failure after the way back says so', async () => {
@@ -207,7 +207,7 @@ test('a version that crashes on start is left at once, not after the start timeo
     assert.equal(readlinkSync(t.l.current), `releases/${OLD}`);
     assert.deepEqual(db(t.l), [DB, WAL]);
     assert.equal(status(t.l).result, 'rolled-back');
-    assert.match(status(t.l).message, /update to 27\.0115\.0930-plus failed \(itemlogistics\.service ended and systemd restarts it again and again/);
+    assert.match(status(t.l).message, /update to 27\.0115\.0930-il failed \(itemlogistics\.service ended and systemd restarts it again and again/);
     assert.equal(t.fake.active, true, 'the old version runs again');
 
     // A failure right after the old version is healthy again (P3b records that step) is reported as what it is.
@@ -215,7 +215,7 @@ test('a version that crashes on start is left at once, not after the start timeo
     u.fake.unhealthy.add(NEW);
     assert.equal(await u.run('apply', good.path), 1);
     assert.equal(status(u.l).result, 'failed');
-    assert.match(status(u.l).message, /27\.0101\.1200-plus runs healthy again, but recording that failed: test failure injected after the step restored/);
+    assert.match(status(u.l).message, /27\.0101\.1200-il runs healthy again, but recording that failed: test failure injected after the step restored/);
     assert.doesNotMatch(status(u.l).message, /the app was not stopped/);
 });
 
@@ -244,7 +244,7 @@ test('rollback checks the free space before it stops, and moves the updater only
     assert.equal(await u.run('rollback', '--yes'), 0, u.err.join('\n'));
     assert.equal(readlinkSync(u.l.current), `releases/${NEW}`);
     assert.equal(readlinkSync(u.l.updater), `releases/${NEWER}`);
-    assert.match(u.err.join('\n'), /the self test of 27\.0115\.0930-plus's updater failed; the updater stays the one that ran this run/);
+    assert.match(u.err.join('\n'), /the self test of 27\.0115\.0930-il's updater failed; the updater stays the one that ran this run/);
     assert.ok(existsSync(u.l.release(NEWER)), 'prune keeps the updater\'s release');
 });
 
@@ -252,7 +252,7 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     const t = setup();
     const { l } = t;
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /refused: there is no backup set of an update to 27\.0101\.1200-plus/);
+    assert.match(t.err.join('\n'), /refused: there is no backup set of an update to 27\.0101\.1200-il/);
 
     migrates(t);
     assert.equal(await t.run('apply', good.path), 0);
@@ -260,7 +260,7 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     t.err.length = 0;
     // Without --yes it only tells: exit 0, and the apply stays the last run that status (and later the app) shows.
     assert.equal(await t.run('rollback'), 0);
-    assert.match(t.out.join('\n'), /rollback: 27\.0115\.0930-plus -> 27\.0101\.1200-plus; restores the data of/);
+    assert.match(t.out.join('\n'), /rollback: 27\.0115\.0930-il -> 27\.0101\.1200-il; restores the data of/);
     assert.match(t.out.join('\n'), /nothing was changed; to roll back, run it again with --yes/);
     assert.deepEqual(t.fake.calls.filter((c) => c.startsWith('stop')), []);
     assert.equal(status(l).command, 'apply');
@@ -275,13 +275,13 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     writeFileSync(wal, WAL);
     const info = join(l.backups, set!, 'backup.json');
     const saved = readFileSync(info, 'utf8');
-    writeFileSync(info, saved.replace(`"from": "${OLD}"`, '"from": "26.1201.0000-plus"'));
+    writeFileSync(info, saved.replace(`"from": "${OLD}"`, '"from": "26.1201.0000-il"'));
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /no backup set of an update to 27\.0115\.0930-plus/);
+    assert.match(t.err.join('\n'), /no backup set of an update to 27\.0115\.0930-il/);
     writeFileSync(info, saved);
     rmSync(join(l.release(OLD), 'node/node'));
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /cannot go back to 27\.0101\.1200-plus with .*: releases\/27\.0101\.1200-plus lacks node\/node/);
+    assert.match(t.err.join('\n'), /cannot go back to 27\.0101\.1200-il with .*: releases\/27\.0101\.1200-il lacks node\/node/);
     rmSync(l.release(OLD), { recursive: true });
     installRelease(l, OLD);
 
@@ -298,7 +298,7 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     assert.deepEqual(readFileSync(join(l.backups, fresh, 'inventory.db')), migrated(NEW));
     t.out.length = 0;
     await t.run('status');
-    assert.match(t.out.join('\n'), /previous:  27\.0115\.0930-plus \(rollback with backup set 27\.0115\.0930-plus-to-27\.0101\.1200-plus-/);
+    assert.match(t.out.join('\n'), /previous:  27\.0115\.0930-il \(rollback with backup set 27\.0115\.0930-il-to-27\.0101\.1200-il-/);
 });
 
 test('rollback --keep-data keeps the current database; a previous release that fails brings the current one back', async () => {
@@ -318,13 +318,13 @@ test('rollback --keep-data keeps the current database; a previous release that f
     assert.equal(readlinkSync(u.l.current), `releases/${NEW}`);
     assert.deepEqual(readFileSync(join(u.l.data, 'inventory.db')), migrated(NEW));
     assert.equal(status(u.l).result, 'rolled-back');
-    assert.match(status(u.l).message, /rollback to 27\.0101\.1200-plus failed .*; 27\.0115\.0930-plus runs again on its data/);
+    assert.match(status(u.l).message, /rollback to 27\.0101\.1200-il failed .*; 27\.0115\.0930-il runs again on its data/);
 });
 
 test('prune keeps current, updater and previous, the rollback set and the newest sets, five in all; removes leftovers', async () => {
     const t = setup(NEW);
     const { l } = t;
-    for (const v of ['26.1201.0000-plus', '26.1202.0000-plus', OLD]) installRelease(l, v);
+    for (const v of ['26.1201.0000-il', '26.1202.0000-il', OLD]) installRelease(l, v);
     mkdirSync(l.incoming(NEWER));
     mkdirSync(join(l.staging, NEWER));
     let sequence = 0;
@@ -337,8 +337,10 @@ test('prune keeps current, updater and previous, the rollback set and the newest
     };
     const rollbackSet = set(OLD, NEW, '2027-01-15T09:30:00.000Z');
     // The clock stepped back after the first of these: the order is the sequence, not the time.
-    const later = ['20', '02', '03', '04', '05'].map((d) => set('26.1201.0000-plus', '26.1202.0000-plus', `2027-02-${d}T00:00:00.000Z`));
+    const later = ['20', '02', '03', '04', '05'].map((d) => set('26.1201.0000-il', '26.1202.0000-il', `2027-02-${d}T00:00:00.000Z`));
     const broken = set(OLD, NEW, '2027-03-01T00:00:00.000Z', false);
+    // Made by an updater of the earlier -plus suffix (D8): not ours, so it stays, complete as it is.
+    const plusSet = set('26.1201.0000-plus', '26.1202.0000-plus', '2027-03-02T00:00:00.000Z');
 
     // Without current, prune would keep only the updater's release: refused, nothing removed.
     rmSync(l.current);
@@ -352,9 +354,14 @@ test('prune keeps current, updater and previous, the rollback set and the newest
     const left = readdirSync(l.backups).sort();
     assert.ok(left.includes(rollbackSet), 'the rollback set stays even when five are newer');
     assert.ok(!left.includes(broken), 'an incomplete set goes');
+    assert.ok(left.includes(plusSet), 'a set of another version suffix stays');
+    assert.ok(existsSync(join(l.backups, plusSet, 'complete')));
+    assert.doesNotMatch(t.out.join('\n'), /plus/, 'and is not logged as removed');
     assert.deepEqual(left.filter((n) => later.includes(n)), later.slice(1).sort(), 'the four highest sequences, not the latest times');
     assert.deepEqual(readdirSync(l.staging), []);
     assert.equal(existsSync(l.statusFile), false, 'prune writes no status');
+    await t.run('status');
+    assert.match(t.out.join('\n'), new RegExp(`^  ${plusSet}: of another version suffix, not used and kept$`, 'm'));
 });
 
 test('the commands and their wrong use', async () => {

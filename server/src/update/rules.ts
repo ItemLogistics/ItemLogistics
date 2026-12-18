@@ -7,9 +7,12 @@ export const PRODUCT = 'itemlogistics';
 export const PLATFORM = 'linux-x64';
 // YY.MMDD.HHMM-<suffix>, as .forgejo/scripts/release-version.sh prints it; month, day, hour and minute must be real.
 // The suffix is SUFFIX in that script (decision D8); tests/scripts/release-version.test.mjs keeps them in step.
-export const VERSION_PATTERN = /^\d{2}\.(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.([01]\d|2[0-3])[0-5]\d-plus$/;
+export const VERSION_PATTERN = /^\d{2}\.(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\.([01]\d|2[0-3])[0-5]\d-il$/;
 
 export const isVersion = (value: unknown): value is string => typeof value === 'string' && VERSION_PATTERN.test(value);
+/** The shape with another suffix (`-plus`, before D8): not ours to judge; the updater skips such sets and entries. */
+export const isOtherVersion = (value: unknown): boolean =>
+    typeof value === 'string' && /^\d{2}\.\d{4}\.\d{4}-[a-z]+$/.test(value) && !isVersion(value);
 
 /** Release order: below 0 when a is older than b, 0 when equal. The digits have a fixed width, so text order works. */
 export function compareVersions(a: string, b: string): number {

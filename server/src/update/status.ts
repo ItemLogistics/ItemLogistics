@@ -4,7 +4,7 @@
 // (/var/lib/itemlogistics-update/status.json, root 0644) holds the last run's result for the CLI and, later, the app.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { listBackups } from './backup.ts';
+import { isOtherSet, listBackups } from './backup.ts';
 import { readFailed } from './failed.ts';
 import { lstatOrNull, readSmall, writeAtomic } from './files.ts';
 import type { Log } from './log.ts';
@@ -117,7 +117,7 @@ export async function printStatus(l: Layout, log: Log, printable: (text: string)
         const what = set
             ? `${set.info.files.length} database file(s), ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
                 + `${set.info.skipped.length ? `; skipped: ${printable(set.info.skipped.join(', '))}` : ''}`
-            : 'incomplete';
+            : isOtherSet(name) ? 'of another version suffix, not used and kept' : 'incomplete';
         log.info(`  ${name}: ${what}`);
     }
     return true;

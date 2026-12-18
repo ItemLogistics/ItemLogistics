@@ -75,8 +75,8 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
 
 ```json
 { "format": 1, "product": "itemlogistics", "platform": "linux-x64",
-  "version": "27.0115.0930-plus", "commit": "<40 hex>", "minFromVersion": "26.1217.2208-plus",
-  "file": { "name": "itemlogistics-27.0115.0930-plus-linux-x64.tar.gz", "size": 104857600,
+  "version": "27.0115.0930-il", "commit": "<40 hex>", "minFromVersion": "26.1217.2208-il",
+  "file": { "name": "itemlogistics-27.0115.0930-il-linux-x64.tar.gz", "size": 104857600,
             "sha256": "<hex>", "unpackedSize": 262144000 },
   "notes": { "en": "...", "de": "..." } }
 ```
@@ -97,10 +97,10 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 
 ### 3.3 Versions and downgrade rule
 - One version source, `.forgejo/scripts/release-version.sh`: the UTC committer time of the commit,
-  `YY.MMDD.HHMM-plus`. `package-linux.sh` stamps it into the app (`-p:InformationalVersion`, which Settings > App
+  `YY.MMDD.HHMM-il`. `package-linux.sh` stamps it into the app (`-p:InformationalVersion`, which Settings > App
   Info shows as `v<version>` and the service worker address carries), writes it to `app/VERSION` and names the
   product package after it. `tools/tag-release.sh` tags `v<version>`; `release.yml` fails if the tag differs. A
-  build outside the package (`dotnet run`) shows `dev`. The suffix may change with the rename (D8); it is one
+  build outside the package (`dotnet run`) shows `dev`. The suffix is `-il` since the rename (D8); it is one
   constant in that script, `VERSION_PATTERN` in `server/src/update/rules.ts` (the one copy of the rules: the updater
   bundles it, `release-manifest.mjs` and the signing tool import it) and the tag pattern in `release.yml`, kept in
   step by `tests/scripts/release-version.test.mjs`.
@@ -115,7 +115,7 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   tag. It never pushes; `git push origin v<version>` starts the release, with the owner's OK. Push the tag only after
   the test instance runs that commit: the release run posts statuses on it, and a failed run would make the test
   instance's deployer skip the commit.
-- `.forgejo/workflows/release.yml` (tags `vYY.MMDD.HHMM-plus` only, never a branch): checks tag, commit and version,
+- `.forgejo/workflows/release.yml` (tags `vYY.MMDD.HHMM-il` only, never a branch): checks tag, commit and version,
   runs the C# limit, `dotnet test`, the script tests, the server tests, `package-linux.sh` (with its smoke starts)
   and the route check, then attaches the tar.gz, `.sha256` and the **unsigned** manifest to a **draft** release
   (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
@@ -245,10 +245,9 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 ## 5. Data safety
 
-- Migrations run forward only: `DatabaseInitializer`
-  (`src/InventoryStore.Infrastructure/Data/DatabaseInitializer.cs`) adds columns and tables, rebuilds `Users`, runs
-  backfills; no schema version, no down step; from #65 step 4 `server.mjs migrate` runs before .NET. So the
-  automatic rollback restores the pre-update set.
+- Migrations run forward only: `DatabaseInitializer` (`src/InventoryStore.Infrastructure/Data/DatabaseInitializer.cs`)
+  adds columns and tables, rebuilds `Users`, runs backfills; no schema version, no down step; from #65 step 4
+  `server.mjs migrate` runs before .NET. So the automatic rollback restores the pre-update set.
 - A manual `rollback --yes` (P3a) checks the free space for a fresh set before it stops the app, takes the set,
   then restores the last update's set; `--keep-data` keeps the current database (the checklist's test below). It
   also puts back the unit and the air-gap drop-in as they were at that update: a change to `airgap.conf` made since
@@ -257,11 +256,11 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   back on a server without a time source.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
-- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208-plus`, the
-  first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with the P1
-  layout count (an older install has no updater to take a bundle). The value must not be newer than the commit that
-  is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but not
-  install it. **The first P3 release raises it**, to its own version (owner, at release time with the tag; P3a/P3b
+- `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
+  `-plus`), the first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with
+  the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
+  that is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but
+  not install it. **The first P3 release raises it**, to its own version (owner, at release time with the tag; P3a/P3b
   leave the file), so only updaters with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
@@ -469,11 +468,12 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **D6 (decided, 2026-12-17):** HTTPS at the site uses a local, self-made certificate built into the app (section 7,
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
   data folder, not in it (7.2). Recommend accepting that.
-- **D7 Air-gap drop-in** default on, LAN ranges asked (yes). **D8 Version suffix** after the rename: `-plus` today,
-  `-il` possible; still open after P2, `-plus` kept (one constant, `VERSION_PATTERN` and the tag pattern, 3.3). Decide
-  before the first signed release: afterwards an installed updater refuses the other suffix, so a change would need
-  one release whose updater accepts both. **D9 OS:** Debian 13 first, Debian 12
-  and Ubuntu 24.04 too; Ubuntu 26.04 when a site asks.
+- **D7 Air-gap drop-in** default on, LAN ranges asked (yes).
+- **D8 (decided, 2026-12-18):** the suffix is `-il` (`26.1218.0930-il`), not `-plus`; no `-plus` release was tagged,
+  so only `-il` is a version (3.3). A `-plus` test install: its updater refuses an `-il` bundle (check 1), an `-il`
+  updater refuses it (check 4); the new package's `app/system/install.sh` updates it (by the digits). Then the `-il`
+  updater skips `-plus` entries in `failed-versions.json` and keeps `-plus` backup sets (unused; remove by hand).
+- **D9 OS:** Debian 13 first, Debian 12 and Ubuntu 24.04 too; Ubuntu 26.04 when a site asks.
 - **D10 (decided, 2026-12-17):** a Forgejo issue with the phases as checkboxes: #103.
 - **D11 CA parameters:** CA 10 years, server certificate 397 days, renewal at 60 days, name constraints critical
   unless a client fails the device test (then non-critical). Recommend yes; confirm after PH1's device test.

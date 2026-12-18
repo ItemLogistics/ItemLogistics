@@ -5,7 +5,7 @@
 //   { "format": 1, "failed": [ { "version": "<version>", "result": "rolled-back", "at": "<ISO time>" } ] }
 import { readSmall, writeAtomic } from './files.ts';
 import type { Layout } from './paths.ts';
-import { isVersion } from './rules.ts';
+import { isOtherVersion, isVersion } from './rules.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const MAX_FAILED = 20;
@@ -17,7 +17,7 @@ export interface FailedVersion {
 }
 
 const valid = (f: FailedVersion): boolean =>
-    typeof f === 'object' && f !== null && Object.keys(f).length === 3 && isVersion(f.version)
+    typeof f === 'object' && f !== null && Object.keys(f).length === 3 && (isVersion(f.version) || isOtherVersion(f.version))
     && (f.result === 'rolled-back' || f.result === 'failed') && typeof f.at === 'string' && !Number.isNaN(Date.parse(f.at));
 
 /** The failed versions, oldest first; a file that is not valid is refused with what to do. */
@@ -39,7 +39,8 @@ export async function readFailed(l: Layout): Promise<FailedVersion[]> {
         return bad();
     }
     if (o?.format !== 1 || !Array.isArray(o.failed) || !o.failed.every(valid)) bad();
-    return o.failed as FailedVersion[];
+    // An entry of another version suffix (D8) cannot be applied here: skipped, and dropped at the next write.
+    return (o.failed as FailedVersion[]).filter((f) => isVersion(f.version));
 }
 
 async function write(l: Layout, failed: readonly FailedVersion[]): Promise<void> {

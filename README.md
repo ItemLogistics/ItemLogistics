@@ -101,7 +101,7 @@ The script downloads Node 26.15.0 (and checks its SHA256), builds the TypeScript
 self-contained program, and starts the result twice as a test. It leaves the package
 `release/itemlogistics-<version>-linux-x64.tar.gz` with a `.sha256` and a `.manifest.json` file, and
 `app-<commit>.tar.gz`, the same app with the files of the project's test server. `<version>` is the commit's time in
-UTC with a suffix, for example `26.1218.0930-plus`; Settings > App Info shows the same version. Each archive has one
+UTC with a suffix, for example `26.1218.0930-il`; Settings > App Info shows the same version. Each archive has one
 top folder, `app/`. The script deletes and recreates the `release/` folder on every run.
 
 **3. Copy to the server** (over the network or on a USB stick): the archive and its `.sha256` file. Then check the
