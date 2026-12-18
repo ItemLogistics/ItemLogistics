@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <!-- Logic worth testing belongs in Application. InventoryStore.App only for what has to live there: the sign-in
-       handler (#65 step 5, NodeSessionHandlerTests). Linux only, as the app (Program.cs). -->
+       handler and the session token (#65 step 5, NodeSessionHandlerTests, SessionCsrfTests). Linux only, as the app. -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>linux</_Parameter1></AssemblyAttribute>
     <ProjectReference Include="..\..\src\InventoryStore.App\InventoryStore.App.csproj" />

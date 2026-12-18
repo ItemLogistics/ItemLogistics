@@ -523,11 +523,8 @@ internal class Program
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());
         services.AddSingleton<IDatabaseSetup, InventoryStore.App.Node.NodeMigrate>();
 
-        services.AddAntiforgery(options =>
-        {
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.None;
-        });
+        // The token bound to the sign-in (#65 step 5); after AddRazorPages, so it replaces ASP.NET's.
+        services.AddSingleton<Microsoft.AspNetCore.Antiforgery.IAntiforgery, SessionCsrf>();
 
         // The keys of the old sign-in cookies live in the data folder; the bridge (NodeSessionHandler) still reads them.
         services.AddSignInKeys(InventoryStore.App.Utilities.AppPaths.DataDir);
@@ -665,6 +662,7 @@ internal class Program
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.Use(SessionCsrf.CheckApi);
 
         // API documentation lives at /api/docs and follows the Public API module: 404 while it is off.
         app.Use(async (ctx, next) =>

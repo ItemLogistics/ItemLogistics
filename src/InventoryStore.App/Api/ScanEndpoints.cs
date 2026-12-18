@@ -68,8 +68,11 @@ internal static class ScanEndpoints
     // a list is read or changed before the role is checked.
     private static IResult? Refused(HttpRequest http, ClaimsPrincipal user) =>
         MoveService.IsOtherAccount(http.Headers[AccountHeader].ToString(), user.AccountKey()) ? OtherAccountAnswer()
-        : MoveService.Roles.Any(user.IsInRole) ? null
+        : MayBook(user) ? null
         : Results.Forbid();
+
+    /// <summary>Whether the user may book a list; SessionCsrf skips the token for the others, whom this refuses first.</summary>
+    internal static bool MayBook(ClaimsPrincipal user) => MoveService.Roles.Any(user.IsInRole);
 
     private static IResult OtherAccountAnswer() =>
         Results.Conflict(new { row = (int?)null, error = T("This list belongs to another sign-in.") });

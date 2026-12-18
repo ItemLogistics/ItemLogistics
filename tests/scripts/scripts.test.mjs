@@ -1,7 +1,7 @@
 // Tests for the browser scripts, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // Loads scripts of wwwroot/js into an empty page. Every element exists and has the given value.
@@ -205,4 +205,25 @@ test('labels on A4 stay inside the printable area', () => {
             const { columns, rows } = a4Grid({ width, height });
             assert.ok(columns >= 1 && rows >= 1 && columns * width <= 194 && rows * height <= 281);
         }
+});
+
+// site.js wraps fetch so that every changing request to the site carries the antiforgery token (#65 step 5). So a page
+// loads it before any script of its own that changes something; a script that sends the token itself needs it not.
+test('every page whose scripts change something loads site.js before them', () => {
+    const app = new URL('../../src/InventoryStore.App/', import.meta.url);
+    const read = path => readFileSync(new URL(path, app), 'utf8');
+    const changes = text => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
+    const pages = readdirSync(new URL('Pages', app), { recursive: true }).filter(f => f.endsWith('.cshtml')).map(f => `Pages/${f}`)
+        .filter(f => f === 'Pages/Shared/_Layout.cshtml' || read(f).includes('Layout = null'));
+    assert.ok(pages.includes('Pages/Terminal/Index.cshtml') && pages.length >= 4, pages.join());
+    for (const page of pages) {
+        // In the order the page loads them; a layout's pages put their own scripts where it renders section Scripts
+        const scripts = [...read(page).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>|RenderSectionAsync\("Scripts"/g)].map(([tag, attributes, inline]) => {
+            const file = (attributes ?? '').match(/src="~\/js\/([^"]+)"/)?.[1];
+            return tag.startsWith('Render') ? { name: 'section Scripts', changes: true }
+                : { name: file ?? 'an inline script', changes: changes(file ? read(`wwwroot/js/${file}`) : inline ?? '') };
+        });
+        const [site, first] = [scripts.findIndex(s => s.name === 'site.js'), scripts.findIndex(s => s.changes && s.name !== 'site.js')];
+        assert.ok(first < 0 || (site >= 0 && site < first), `${page}: ${scripts[first]?.name} comes before site.js`);
+    }
 });

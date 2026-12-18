@@ -251,8 +251,9 @@ test('a form the page stops itself is left alone', async () => {
 // site.js in an empty page. `online` is navigator.onLine, `network` answers fetch.
 function siteScript({ online = true, network = () => Promise.reject(new TypeError('Failed to fetch')) } = {}) {
     const calls = [];
-    const window = { console, Promise, URL, t: text => text, fetch: (url, init) => { calls.push([url, init && init.method]); return network(); },
-        document: { addEventListener() {} }, addEventListener() {}, navigator: { onLine: online } };
+    const window = { console, Promise, URL, Request, Headers, location: new URL('http://localhost/'), t: text => text,
+        fetch: (url, init) => { calls.push([url, init && init.method]); return network(); }, addEventListener() {}, navigator: { onLine: online },
+        document: { addEventListener() {}, getElementById: () => null, querySelector: () => null } };
     window.window = window;
     vm.createContext(window);
     vm.runInContext(source('js/site.js'), window);
