@@ -1,7 +1,7 @@
 // `server.mjs migrate`: the calls, the exit codes, --check and --for-restore (#65 step 4, server/README.md "Database
 // setup"). The history of shapes is in db-history.test.ts, the failure paths in db-safety.test.ts.
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, symlinkSync } from 'node:fs';
+import { chownSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -59,7 +59,10 @@ test('wrong use exits 2 and changes nothing', (t) => {
 });
 
 test('root may only migrate a folder root owns: the -wal and -shm files must stay the service user\'s', (t) => {
-    const file = join(tempFolder(t), 'inventory.db');
+    const folder = tempFolder(t);
+    // Under root (as in CI) the test folder is root's own: hand it to nobody, as the service user owns the data folder.
+    if (process.getuid?.() === 0) chownSync(folder, 65534, 65534);
+    const file = join(folder, 'inventory.db');
     lines.length = 0;
     assert.equal(migrate(file, { mode: 'start', log, uid: 0 }), 2);
     assert.match(String(lines.at(-1)?.fields.reason), /never as root/);
