@@ -5,8 +5,9 @@
 // over TLS on a port from 7650 to 7699, beside a /health server on another one.
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
-import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, chownSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { run, type Context } from '../src/update/cli.ts';
@@ -88,6 +89,39 @@ export interface CertServer {
     close(): Promise<void>;
 }
 
+/**
+ * The stand-in for runuser. As a normal user it runs the rest as that user. As root (CI containers) it really drops to
+ * nobody with setpriv, as the real runuser drops to the service user: server.mjs https use-local refuses root.
+ * record names a file that gets the user asked for, one per line.
+ */
+export function runuserStub(record?: string): string {
+    return '#!/bin/sh\n[ "$1" = -u ] && [ "$2" = itemlogistics ] && [ "$3" = -- ] || exit 64\n'
+        + (record ? `echo "$2" >>'${record}'\n` : '')
+        + 'shift 3\n'
+        + `[ "$(id -u)" = 0 ] && exec /usr/bin/setpriv --reuid=${NOBODY} --regid=${NOBODY} --clear-groups -- "$@"\n`
+        + 'exec "$@"\n';
+}
+
+const NOBODY = 65534;
+
+/**
+ * As root, hands the data folder and what is in it to nobody, as install.sh hands it to the service user, and opens
+ * the folders above it up to the test folder, so that the stand-in runuser's nobody reaches the database. Does nothing for a normal user.
+ */
+export function forServiceUser(data: string): void {
+    if (process.getuid?.() !== 0) return;
+    // Up to the test folder below the temporary folder, never the temporary folder itself or anything above it.
+    for (let up = data; up.startsWith(`${tmpdir()}/`); up = dirname(up)) chmodSync(up, 0o755);
+    const own = (path: string): void => {
+        chownSync(path, NOBODY, NOBODY);
+        for (const entry of readdirSync(path, { withFileTypes: true })) {
+            if (entry.isDirectory()) own(join(path, entry.name));
+            else chownSync(join(path, entry.name), NOBODY, NOBODY);
+        }
+    };
+    own(data);
+}
+
 let count = 0;
 
 export async function certServer(dir: string, { database = true } = {}): Promise<CertServer> {
@@ -101,9 +135,9 @@ export async function certServer(dir: string, { database = true } = {}): Promise
     writeFileSync(join(l.release(VERSION), 'node', 'server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
     writeFileSync(join(l.release(VERSION), 'VERSION'), `${VERSION}\n`);
     symlinkSync(`releases/${VERSION}`, l.current);
-    writeFileSync(l.tool('runuser'), '#!/bin/sh\n[ "$1" = -u ] && [ "$3" = -- ] || exit 64\n'
-        + `echo "$2" >>'${join(root, 'runuser-users')}'\nshift 3\nexec "$@"\n`, { mode: 0o755 });
+    writeFileSync(l.tool('runuser'), runuserStub(join(root, 'runuser-users')), { mode: 0o755 });
     if (database) makeDatabase(join(l.data, 'inventory.db'), { 'https.enabled': 'false', 'https.cert.password': 'old secret' });
+    forServiceUser(l.data);
 
     const health = createHttpServer((_req, res) => res.end(t.active ? 'Healthy' : 'Unhealthy'));
     const httpPort = await listen(health);

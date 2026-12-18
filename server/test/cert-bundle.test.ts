@@ -11,7 +11,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
-import { makeDatabase, settingsOf } from './cert-helpers.ts';
+import { forServiceUser, makeDatabase, runuserStub, settingsOf } from './cert-helpers.ts';
 import { newKey, workFolder } from './update-helpers.ts';
 
 const dir = workFolder();
@@ -135,7 +135,8 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     writeFileSync(join(release, 'node/server.mjs'), `await import(${JSON.stringify(mainTs)});\n`);
     symlinkSync('releases/27.0101.1200-il', join(root, 'opt/itemlogistics/current'));
     makeDatabase(join(data, 'inventory.db'), { 'https.enabled': 'false' });
-    writeFileSync(join(root, 'usr/sbin/runuser'), '#!/bin/sh\n[ "$1" = -u ] && [ "$2" = itemlogistics ] && [ "$3" = -- ] || exit 64\nshift 3\nexec "$@"\n', { mode: 0o755 });
+    writeFileSync(join(root, 'usr/sbin/runuser'), runuserStub(), { mode: 0o755 });
+    forServiceUser(data);
     const port = await freePort();
     const app = join(root, 'app.mjs');
     writeFileSync(app, APP);
