@@ -1,11 +1,11 @@
 # Browser tests on every push (#65 step 1): the tests in tests/e2e/ci.sh, which need no phone, VM or old build, run
 # against the app built from this commit, in Chromium. Since 10 green runs in a row (#65 step 1), a pull request is
-# merged only when this job is green, the same as the CI job. The Node mode is on by default (#65 step 3f), so every app
-# these tests start runs the Node server beside it, from the bundle that ships (tests/e2e/app.sh).
+# merged only when this job is green, the same as the CI job. Every app these tests start runs the Node server beside
+# it, from the bundle that ships (tests/e2e/app.sh).
 #
 # The contract test, the Node host tests and the shared database test run in a second job beside it, "Contract and Node
 # host", so the two halves take about 19 minutes side by side instead of 34 one after the other. It has to be green for
-# a merge as well. Each job builds the app itself; their ports do not overlap (7150-7152 here, 7153-7156 there).
+# a merge as well. Each job builds the app itself; their ports do not overlap (7150-7152 here, 7153-7155 there).
 
 name: Browser tests
 
@@ -122,25 +122,17 @@ jobs:
           npm run build
 
       # The contract test (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
-      # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh. The Node mode is on by default
-      # (#65 step 3f): app.sh starts the bundle beside the app, Node answers the routes of NodeHostRules.Routes
-      # (translation files, language switch, app manifests), and every record, the header records too, must stay the
+      # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh. app.sh starts the bundle beside the
+      # app, Node alone answers the routes of NodeHostRules.Routes since #65 step 3g (translation files, language
+      # switch, app manifests), and every record, the header records made from the .NET handlers too, must stay the
       # same.
       - name: Contract test
         run: |
           export HOME=/root
           PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
 
-      # The same with the Node mode off: the .NET handlers, which answer whenever Node cannot, must give the same
-      # records. Port 7156; also after a failed run above.
-      - name: Contract test, Node mode off
-        if: ${{ !cancelled() }}
-        run: |
-          export HOME=/root
-          ITEMLOGISTICS_NODE_MODE=off PORT=7156 CHECK_WRITES=1 tests/contract/run.sh
-
-      # The app starts, restarts and stops the Node server, and forwards to it; the moved routes give the same bytes
-      # from Node and from .NET (tests/node-host). Port 7155.
+      # The app starts, restarts and stops the Node server, and forwards to it; the moved routes answer 503 while Node
+      # cannot, and Node gives the answers recorded from the .NET handlers (tests/node-host/moved.json). Port 7155.
       - name: Node host
         if: ${{ !cancelled() }}
         run: |
@@ -148,7 +140,7 @@ jobs:
           PORT=7155 tests/node-host/run.sh
 
       # .NET and Node book one item at the same time on one database file (#65, step 2): no change may be lost and no
-      # side may see "database is locked". The app runs with the Node server beside it, as by default. Port 7154; also
+      # side may see "database is locked". The app runs with the Node server beside it, as always. Port 7154; also
       # after a failed contract test.
       - name: Shared database
         if: ${{ !cancelled() }}

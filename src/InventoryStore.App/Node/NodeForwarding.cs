@@ -7,16 +7,17 @@ namespace InventoryStore.App.Node;
 
 /// <summary>
 /// Sends the requests of the routes in NodeHostRules.Routes to the Node server, after the app has done everything a
-/// request goes through before its handler: sign-in, language, first-run redirect, route match. Only while the mode is
-/// on (Program.ConfigureApp). While Node is not ready, or does not answer, the route's .NET handler answers.
+/// request goes through before its handler: sign-in, language, first-run redirect, route match. Since #65 step 3g these
+/// routes have no .NET handler, only the stand-in of MapRoutes: while Node is not ready, or does not answer, it answers
+/// 503.
 /// </summary>
 internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHttpForwarder forwarder, IWebHostEnvironment environment)
 {
     // Node speaks HTTP/1.1 only. A Node that takes a request but sends nothing for 15 s is given up on (instead of the
-    // default 100 s), and the .NET handler answers. The time counts from the last data that moved, not from the start
-    // of the request, so a long answer that keeps flowing is not cut. Node is on the same computer and answers in
-    // milliseconds; 15 s still leaves room for a busy database, and the visitor gets the .NET answer well before a
-    // browser or a reverse proxy in front of the app gives up (nginx waits 60 s by default).
+    // default 100 s), and the 503 answers. The time counts from the last data that moved, not from the start of the
+    // request, so a long answer that keeps flowing is not cut. Node is on the same computer and answers in milliseconds;
+    // 15 s still leaves room for a busy database, and the visitor gets the 503 well before a browser or a reverse proxy
+    // in front of the app gives up (nginx waits 60 s by default).
     private static readonly ForwarderRequestConfig Config = new()
     {
         Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact,
@@ -25,14 +26,30 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
 
     private readonly IReadOnlyList<NodeRoute> _routes = NodeHostRules.Routes(environment.IsDevelopment());
 
+    /// <summary>
+    /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it
+    /// before InvokeAsync forwards it, and Node's path is rebuilt from the route. It answers only while Node cannot,
+    /// with a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The pages and the rest of the app
+    /// still work then; only the texts of the scripts, the language switch and the app manifests are missing.
+    /// </summary>
+    public static void MapRoutes(IEndpointRouteBuilder endpoints, bool development)
+    {
+        foreach (var route in NodeHostRules.Routes(development))
+            endpoints.MapMethods(route.Pattern, [route.Method], (HttpResponse response) =>
+            {
+                response.Headers.CacheControl = "no-store";
+                return Results.Text("Node server unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
+            });
+    }
+
     public async Task InvokeAsync(HttpContext context)
     {
         if (node.Target is { } target && (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText is { } pattern
             && NodeHostRules.IsForwarded(_routes, context.Request.Method, pattern))
         {
             var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key, pattern));
-            // Every listed route is a GET, so its .NET handler can still answer when Node could not.
-            if (error == ForwarderError.None || context.Response.HasStarted || !HttpMethods.IsGet(context.Request.Method)) return;
+            // Nothing sent yet: what Node may have set is cleared, and the stand-in answers 503.
+            if (error == ForwarderError.None || context.Response.HasStarted) return;
             context.Response.Clear();
         }
         await next(context);

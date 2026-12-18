@@ -4,10 +4,11 @@ The server that runs beside the .NET app and takes over one area after another (
 `/internal/health` for the .NET app, the routes the .NET app forwards to it (`NodeHostRules.Routes`: the translation
 files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
 `/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
-The .NET app starts it unless `ITEMLOGISTICS_NODE_MODE=off` (on by default since step 3f; see the main README,
-"Configuration" and "Moving to TypeScript"). The Linux package carries the bundle in `node/`. A run of the app from the
-repository starts it only with `ITEMLOGISTICS_NODE_EXE` and
-`ITEMLOGISTICS_NODE_SERVER` set; `tests/e2e/app.sh` sets both, to `dist/server.mjs` when it is built.
+The .NET app always starts it (see the main README, "Configuration" and "Moving to TypeScript"); since step 3g the
+.NET app has no handlers of its own for these routes, only a stand-in that answers 503 while Node cannot. The Linux
+package carries the bundle in `node/`. A run of the app from the repository starts it only with
+`ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set; `tests/e2e/app.sh` sets both, to `dist/server.mjs` when
+it is built.
 
 One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
 

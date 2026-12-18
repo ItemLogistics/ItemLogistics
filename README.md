@@ -67,8 +67,8 @@ an anonymous usage notice; it sends nothing unless the admin agrees.
 | Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` | not yet |
 
 The app needs ICU (`libicu76` or the version of your release) and OpenSSL 3, the bundled Node `libatomic1`; the
-installer checks all three. `curl` and `iproute2` (`ip`, `ss`) are for the installer's checks and the admin password
-reset, `python3` (or `sqlite3`) for [backups](#data-backup-and-restore) while the app runs.
+installer checks all three (without Node, the routes it serves answer 503). `curl` and `iproute2` (`ip`, `ss`) are for
+the installer's checks and the admin password reset, `python3` (or `sqlite3`) for backups while the app runs.
 
 **Clients:** a current web browser. The camera scanner and installing the app on a phone need
 [HTTPS](#https-and-reverse-proxy).
@@ -246,7 +246,7 @@ sudo systemctl edit itemlogistics
 
 ```ini
 [Service]
-Environment=ITEMLOGISTICS_NODE_MODE=off
+Environment=INVENTORYSTORE_PROXY_PORT=8080
 ```
 
 Then `sudo systemctl restart itemlogistics`.
@@ -259,11 +259,11 @@ Then `sudo systemctl restart itemlogistics`.
 | `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
 | `INVENTORYSTORE_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
 | `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
-| `ITEMLOGISTICS_NODE_MODE` | `off` runs the app without the Node server. Unset or `on` starts it (the default). Other values count as `on` and log a warning. |
 | `ITEMLOGISTICS_NODE_EXE` | The Node program. The package's `appsettings.json` sets `node/node` (relative to the app folder). |
-| `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, the app runs without Node and logs a warning at start. |
+| `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, Node is not started: the app logs an error at start, and the routes Node answers (see [Moving to TypeScript](#moving-to-typescript)) give 503. |
 | `ITEMLOGISTICS_NODE_TEXTS` | Folder of the translation files for Node (environment only). Default: `texts/` beside `server.mjs`. |
 | `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
+| `ITEMLOGISTICS_NODE_MODE` | No longer read: the Node server always runs. A value that is still set only logs a warning; remove it from the unit. |
 | `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
 | `GitHub__Repository` | The update check (`GitHub:Repository` in appsettings.json). The package leaves it empty, which turns the check off. |
 
@@ -417,8 +417,7 @@ Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409). The int
 `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is on.
 
 `GET /health` answers `Healthy` (200) when the database answers, else 503. `/health?node=1` also needs the Node
-server, unless the Node mode is off. Every other `/api/*` route belongs to the app's own pages and is not a stable
-interface.
+server. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.
 
 ## Development
 
@@ -451,9 +450,9 @@ INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONME
 ```
 
 The app is then at `http://localhost:5051`. Always pass `-r linux-x64`; the project picks its Linux target from it.
-Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. To run without Node, set
-`ITEMLOGISTICS_NODE_MODE=off` instead of the two Node paths. A run from the repository checks the original project's
-releases for updates; set `GitHub__Repository=` to turn that off.
+Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. Without the two Node paths the app still
+runs, but the translations of the scripts, the language switch and the app manifests answer 503. A run from the
+repository checks the original project's releases for updates; set `GitHub__Repository=` to turn that off.
 
 **Tests** (the same as in CI):
 
@@ -461,8 +460,8 @@ releases for updates; set `GitHub__Repository=` to turn that off.
 dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
 node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
 (cd server && npm ci && npm run typecheck && npm test && npm run build && npm run smoke)
-CHECK_WRITES=1 tests/contract/run.sh               # contract test; ITEMLOGISTICS_NODE_MODE=off for the run without Node
-PORT=7155 tests/node-host/run.sh                   # the app starting and forwarding to Node
+CHECK_WRITES=1 tests/contract/run.sh               # contract test
+PORT=7155 tests/node-host/run.sh                   # the app starting and forwarding to Node, and without it
 PORT=7154 tests/shared-db/run.sh                   # the app and Node threads writing stock in one database at once
 (cd tests/e2e && npm ci && npx playwright-core install chromium && ./ci.sh)   # browser tests, Chromium
 sh .forgejo/scripts/package-linux.sh release       # build and smoke-test the package
@@ -483,10 +482,12 @@ the original project and do not run here.
 The server is moving from C# to TypeScript, one area at a time
 ([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Today the .NET app is in front. It
 starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only, and forwards the routes
-that have moved (so far the translation files, the language switch and the app manifests). The .NET handlers stay as
-a fallback while Node is not ready. `ITEMLOGISTICS_NODE_MODE=off` turns Node off. The Node server does not open the
-database yet; when it does, both servers will share the same database file (`tests/shared-db` checks that this is
-safe).
+that have moved (so far the translation files, the language switch and the app manifests). One release after Node
+took them over, their C# handlers are deleted, and there is no switching back. While Node is not ready (just after a
+start, or after a crash until it is started again after 1, 2, 4 … 60 s), these routes answer 503 and
+`/health?node=1` says "Node server unavailable"; the pages and everything else keep working. The Node server does
+not open the database yet; when it does, both servers will share the same database file (`tests/shared-db` checks
+that this is safe).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

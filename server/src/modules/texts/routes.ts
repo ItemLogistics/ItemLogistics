@@ -1,5 +1,6 @@
-// The translation files and the language switch, answered as the .NET app answers them (LanguageEndpoints.cs, which
-// stays as the fallback until #65 step 3g). Open to everyone: the login page needs both.
+// The translation files and the language switch, answered as the .NET app answered them until #65 step 3g deleted its
+// handlers (its answers are recorded in tests/contract/expected/ and tests/node-host/moved.json). Open to everyone: the
+// login page needs both.
 //
 // The .NET app forwards only requests that matched its own routes, and rebuilds the path from the route pattern and
 // the route values (NodeHostRules.CanonicalPath): the literal parts as written in the pattern, each value encoded once.
@@ -16,7 +17,7 @@ const COOKIE_ATTRIBUTES = 'max-age=31536000; path=/; samesite=lax; httponly';
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 
 // A local address to go back to: one slash and no second slash or backslash after it (which would leave the site),
-// printable ASCII only. As LanguageEndpoints.IsLocal.
+// printable ASCII only. As the .NET handler checked it.
 export function isLocal(url: string | undefined): url is string {
     return url !== undefined && /^\/(?![/\\])[\x20-\x7e]*$/.test(url);
 }

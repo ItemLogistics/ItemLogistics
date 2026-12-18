@@ -21,9 +21,10 @@ internal static class HealthEndpoints
             response.Headers.CacheControl = "no-store";
             if (!await DatabaseProbe.CanReachAsync(database.Database.CanConnectAsync, cancel))
                 return Results.Text("Database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
-            // /health?node=1, for the update timer, the package check and the tests: with the Node mode on, Node must
-            // answer too. Plain /health, which the pages ask, stays 200 meanwhile, as the app's own handlers answer.
-            return request.Query["node"] == "1" && node.Enabled && !await node.AnswersAsync(cancel)
+            // /health?node=1, for the update timer, the package check and the tests: Node must answer too. Plain
+            // /health, which the pages ask, stays 200 meanwhile: the pages and forms still work, only the routes Node
+            // answers give 503 (NodeForwarding.MapRoutes).
+            return request.Query["node"] == "1" && !await node.AnswersAsync(cancel)
                 ? Results.Text("Node server unavailable", statusCode: StatusCodes.Status503ServiceUnavailable)
                 : Results.Text("Healthy");
         });

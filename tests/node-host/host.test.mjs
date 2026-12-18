@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signIn } from '../contract/lib/identities.mjs';
@@ -20,9 +20,6 @@ const { ITEMLOGISTICS_NODE_EXE: nodeExe, ITEMLOGISTICS_NODE_SERVER: nodeServer }
 assert.ok(nodeExe && nodeServer, 'ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER must be set, see run.sh');
 const logs = mkdtempSync(join(tmpdir(), 'node-host-logs-'));
 const spyDir = mkdtempSync(join(tmpdir(), 'node-host-spy-'));
-const ON = { ITEMLOGISTICS_NODE_MODE: 'on' };
-const OFF = { ITEMLOGISTICS_NODE_MODE: 'off' };
-const DEFAULT = { ITEMLOGISTICS_NODE_MODE: undefined }; // not set at all: on since #65 step 3f
 // Would stop Node at once if it reached Node: the app must remove every NODE_* variable.
 const POISON = { NODE_OPTIONS: '--require /nonexistent/node-host-poison.js', NODE_PATH: '/nonexistent' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -115,37 +112,12 @@ function files(dir) {
     });
 }
 
-test('mode off: no Node, /health and /health?node=1 answer as before, the test route does not exist', async () => {
-    app('start', OFF, 'fresh');
+test('Node starts clean, listens on loopback only and answers through the app', async () => {
+    app('start', { ITEMLOGISTICS_NODE_MODE: undefined, ...POISON }, 'fresh');
     const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], {
         env: { ...process.env, BASE_URL: base }, encoding: 'utf8',
     });
     assert.equal(first.status, 0, first.stdout + first.stderr);
-    await sleep(500);
-    assert.deepEqual(nodeChildren(appPid()), []);
-    assert.equal(await health(), '200 Healthy');
-    assert.equal(await health('/health?node=1'), '200 Healthy');
-    assert.equal((await get('/test/node-echo')).status, 404);
-    assert.doesNotMatch(appLog(), /Node server/);
-    app('stop');
-});
-
-test('mode not set: Node starts, as on is the default; a value other than on or off counts as on and is logged', async () => {
-    app('start', DEFAULT);
-    await theNode();
-    assert.equal(await health('/health?node=1'), '200 Healthy');
-    assert.equal(JSON.parse((await get('/test/node-echo')).text).server, 'node');
-    assert.doesNotMatch(appLog(), /neither on nor off/);
-    app('stop');
-
-    app('start', { ITEMLOGISTICS_NODE_MODE: 'yes' });
-    await theNode();
-    assert.match(appLog(), /ITEMLOGISTICS_NODE_MODE is neither on nor off: the Node server runs, as by default/);
-    app('stop');
-});
-
-test('mode on: Node starts clean, listens on loopback only and answers through the app', async () => {
-    app('start', { ...ON, ...POISON });
     const node = await theNode();
     assert.deepEqual(cmdline(node), [nodeExe, '--disable-sigusr1', nodeServer, 'serve']);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
@@ -167,20 +139,31 @@ test('mode on: Node starts clean, listens on loopback only and answers through t
         assert.deepEqual([...res.headers.keys()].filter(h => h.startsWith('x-internal-')), [], 'Node\'s internal header');
     }
     assert.equal((await get('/internal/health')).status, 404, 'Node\'s own routes are not forwarded');
+    assert.doesNotMatch(appLog(), /no longer read/);
 });
 
-test('Node killed: the app keeps answering, the deep check fails until Node is back', async () => {
+// The routes Node answers have no .NET handler since #65 step 3g, only a stand-in that answers this while Node cannot.
+const UNAVAILABLE = ['/test/node-echo', '/i18n/de.js?v=x', '/language/de?returnUrl=/Inventory', '/manifest.webmanifest',
+    '/terminal.webmanifest'];
+async function unavailable() {
+    const answers = await Promise.all(UNAVAILABLE.map(path => get(path)));
+    return answers.map(a => `${a.status} ${a.text.slice(0, 40)} ${a.headers.get('cache-control')}`);
+}
+const DOWN = UNAVAILABLE.map(() => '503 Node server unavailable no-store');
+
+test('Node killed: the moved routes answer 503 until Node is back, the rest of the app keeps answering', async () => {
     const first = await theNode();
     process.kill(first, 'SIGKILL');
+    assert.deepEqual(await unavailable(), DOWN, 'never cached: /i18n/ is cached for a year when it works');
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
-    const fallback = await get('/test/node-echo');
-    assert.equal(`${fallback.status} ${fallback.text}`, '200 dotnet', 'the .NET handler answers meanwhile');
+    assert.equal((await get('/Auth/Login', { 'Accept-Language': 'de' })).status, 200, 'the pages still answer');
 
     const second = await theNode();
     assert.notEqual(second, first);
     await waitFor('/health?node=1 healthy again', async () => (await health('/health?node=1')) === '200 Healthy');
     assert.equal(JSON.parse((await get('/test/node-echo')).text).server, 'node');
+    assert.equal((await get('/manifest.webmanifest')).status, 200);
     assert.match(appLog(), /The Node server stopped, exit code 137/);
     assert.match(appLog(), /The Node server is started again in 1 s/);
 });
@@ -194,7 +177,7 @@ test('app stopped: Node stops with it', async () => {
 });
 
 test('app killed: Node stops when its stdin closes', async () => {
-    app('start', ON);
+    app('start');
     const node = await theNode();
     process.kill(appPid(), 'SIGKILL');
     await waitFor('Node gone after the app was killed', () => !alive(node), 6_000);
@@ -204,7 +187,7 @@ test('app killed: Node stops when its stdin closes', async () => {
 test('the key: new at every start of Node, only on its stdin, never in a log', async () => {
     const keys = join(spyDir, 'keys.txt'); // not under logs, which appLog reads
     const spy = { SPY_NODE: nodeExe, SPY_KEYS: keys, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/spy-node.sh') };
-    app('start', { ...ON, ...spy });
+    app('start', spy);
     const read = () => (existsSync(keys) ? readFileSync(keys, 'utf8').trim().split('\n') : []);
     const node = await theNode();
     process.kill(node, 'SIGKILL');
@@ -227,30 +210,40 @@ test('the key: new at every start of Node, only on its stdin, never in a log', a
 
 test('much on stderr before Node starts: the app reads it from the start and logs it as warnings', async () => {
     const noisy = { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/noisy-node.sh') };
-    app('start', { ...ON, ...noisy, APP_HEALTH: '/health' });
+    app('start', { ...noisy, APP_HEALTH: '/health' });
     // Unread, the 300 kB would fill the pipe: the shim would block and Node would never be ready.
     await waitFor('/health?node=1 healthy', async () => (await health('/health?node=1')) === '200 Healthy');
     assert.match(appLog(), /warn: InventoryStore\.App\.Node\.NodeServer\[0\]\n\s+Node: node-host stderr marker\n/);
     app('stop');
 });
 
-test('a hung Node: a forwarded GET gets the .NET answer after 15 s, not 100 s', async () => {
+test('ITEMLOGISTICS_NODE_MODE is no longer read (#65 step 3g): with off, Node starts too, and the log says so', async () => {
+    app('start', { ITEMLOGISTICS_NODE_MODE: 'off' });
+    await theNode();
+    assert.equal(await health('/health?node=1'), '200 Healthy');
+    assert.equal(JSON.parse((await get('/test/node-echo')).text).server, 'node');
+    assert.match(appLog(), /ITEMLOGISTICS_NODE_MODE is no longer read: the Node server always runs/);
+    app('stop');
+});
+
+test('a hung Node: a forwarded GET gets the 503 after 15 s, not 100 s', async () => {
     const hung = { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh') };
-    app('start', { ...ON, ...hung });
+    app('start', hung);
     const started = Date.now();
     const res = await get('/test/node-echo');
     const seconds = (Date.now() - started) / 1000;
-    assert.equal(`${res.status} ${res.text}`, '200 dotnet');
+    assert.equal(`${res.status} ${res.text} ${res.headers.get('cache-control')}`, DOWN[0]);
     assert.ok(seconds >= 14 && seconds < 30, `answered after ${seconds} s`);
     assert.equal(await health('/health?node=1'), '200 Healthy', 'Node itself still answers');
     app('stop');
 });
 
-test('a missing Node: the app answers, the deep check says why', async () => {
-    app('start', { ...ON, ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' });
+test('a missing Node: the moved routes answer 503, the rest of the app answers, the deep check and the log say why', async () => {
+    app('start', { ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' });
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
-    assert.equal(`${(await get('/test/node-echo')).text}`, 'dotnet');
+    assert.deepEqual(await unavailable(), DOWN);
+    assert.equal((await get('/Auth/Login')).status, 200);
     await waitFor('the reason in the log', () => /could not be started .*\/nonexistent\/node does not exist/.test(appLog()));
     assert.deepEqual(nodeChildren(appPid()), []);
     app('stop');
@@ -268,10 +261,24 @@ const MOVED = [
     '/manifest.webmanifest', '/terminal.webmanifest', '/Manifest.WebManifest/',
 ];
 const MARK = 'x-node-host-served'; // set by mark-node.sh on everything Node answers
+const RECORDED = join(root, 'tests/node-host/moved.json');
+const sha256 = data => createHash('sha256').update(data).digest('hex');
+
+// The version of the German texts the pages link (/i18n/de.js?v=<version>), computed by .NET from its own copy of the
+// texts. English has no translations, and its page links no file.
+async function germanVersion() {
+    const page = await get('/Auth/Login', { 'Accept-Language': 'de' });
+    const version = page.text.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];
+    assert.ok(version, 'the login page links the German texts');
+    return version;
+}
 
 // Every moved request as anonymous (en, de, the culture cookie) and as a signed-in admin and viewer (de): status, the
-// header names and values a browser acts on, and the body as bytes.
+// header names and values a browser acts on, and the SHA-256 of the body. The German translation file changes with
+// every text, so it is kept as <texts de> when it has the version the pages link (the first 12 hex characters of the
+// SHA-256 of the JSON): with another version a browser would keep an old file for a year.
 async function movedAnswers() {
+    const version = await germanVersion();
     const jars = { admin: await signIn(base, USERS.admin.username), viewer: await signIn(base, USERS.viewer.username) };
     const who = [['anonymous', { 'Accept-Language': 'en' }], ['anonymous', { 'Accept-Language': 'de' }],
         ['anonymous', { 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }],
@@ -282,45 +289,42 @@ async function movedAnswers() {
             const cookie = jars[identity] ? { Cookie: jars[identity].header } : {};
             const res = await fetch(base + path, { headers: { ...headers, ...cookie }, redirect: 'manual' });
             const pick = n => res.headers.get(n);
+            const bytes = Buffer.from(await res.arrayBuffer());
+            const texts = res.status === 200 && pick('content-type')?.startsWith('text/javascript')
+                && sha256(bytes.toString().match(/^window\.I18N = (\{.*\});$/s)?.[1] ?? '').slice(0, 12) === version;
             answers[`${path} ${identity} ${JSON.stringify(headers)}`] = {
-                status: res.status, served: pick(MARK), contentType: pick('content-type'), length: pick('content-length'),
+                status: res.status, served: pick(MARK), contentType: pick('content-type'),
+                length: texts ? '<texts>' : pick('content-length'),
                 cacheControl: pick('cache-control'), vary: pick('vary'), location: pick('location'),
-                setCookie: res.headers.getSetCookie(), body: Buffer.from(await res.arrayBuffer()).toString('base64'),
+                setCookie: res.headers.getSetCookie(),
+                body: texts ? 'window.I18N = <texts de>;' : sha256(bytes),
                 names: [...res.headers.keys()].filter(n => n !== 'date' && !n.startsWith('x-node-host-')).sort(),
             };
         }
     return answers;
 }
 
-test('the moved routes: from .NET while Node is missing, from Node when it is ready, the same bytes', async () => {
+// moved.json was recorded from the .NET handlers before #65 step 3g deleted them (Node gave the same bytes then).
+// RECORD_MOVED=1 tests/node-host/run.sh records it again, from Node: needed only when a text of a manifest changes.
+test('the moved routes: Node gives the answers recorded from the .NET handlers (moved.json)', async () => {
     const seed = spawnSync(process.execPath, [join(root, 'tests/contract/seed-contract.mjs'), join(data, port)], { encoding: 'utf8' });
     assert.equal(seed.status, 0, seed.stdout + seed.stderr); // the users of every role
 
-    app('start', { ...ON, ITEMLOGISTICS_NODE_EXE: '/nonexistent/node', APP_HEALTH: '/health' });
-    const dotnet = await movedAnswers();
-    assert.deepEqual(Object.values(dotnet).filter(a => a.served !== null), [], 'Node is not there');
-    assert.deepEqual([...new Set(Object.values(dotnet).map(a => a.status))].sort(), [200, 302, 404]);
-    const terminal = who => JSON.parse(Buffer.from(dotnet[`/manifest.webmanifest ${who} {"Accept-Language":"de"}`].body,
-        'base64').toString()).shortcuts.some(s => s.url === '/Terminal');
-    assert.deepEqual([terminal('anonymous'), terminal('admin'), terminal('viewer')], [true, true, false]);
-    app('stop');
-
-    app('start', { ...ON, REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mark-node.sh') });
-    const node = await movedAnswers();
-    assert.deepEqual(Object.entries(node).filter(([, a]) => a.served !== 'node').map(([k]) => k), [], 'answered by Node');
-    for (const key of Object.keys(dotnet)) assert.deepEqual({ ...node[key], served: null }, dotnet[key], key);
-
-    // The pages link /i18n/de.js?v=<version>, computed by .NET from its own copy of the texts; what Node serves under
-    // that address must have that version (the first 12 hex characters of the SHA-256 of the JSON), or a browser would
-    // keep an old file for a year.
-    const page = await get('/Auth/Login', { 'Accept-Language': 'de' });
-    const version = page.text.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];
-    assert.ok(version, 'the login page links the German texts');
-    const script = await get(`/i18n/de.js?v=${version}`);
-    assert.equal(script.headers.get(MARK), 'node');
-    const json = script.text.slice('window.I18N = '.length, -1);
-    assert.equal(createHash('sha256').update(json).digest('hex').slice(0, 12), version);
-    assert.match(appLog(), new RegExp(`"msg":"texts loaded".*"version_de":"${version}"`));
+    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mark-node.sh') });
+    const answers = await movedAnswers();
+    assert.deepEqual(Object.entries(answers).filter(([, a]) => a.served !== 'node').map(([k]) => k), [], 'answered by Node');
+    for (const answer of Object.values(answers)) delete answer.served;
+    assert.deepEqual([...new Set(Object.values(answers).map(a => a.status))].sort(), [200, 302, 404]);
+    const terminal = who => answers[`/manifest.webmanifest ${who} {"Accept-Language":"de"}`].body;
+    assert.equal(terminal('anonymous'), terminal('admin'));
+    assert.notEqual(terminal('admin'), terminal('viewer'), 'a Viewer has no Terminal shortcut');
+    if (process.env.RECORD_MOVED)
+        writeFileSync(RECORDED, `{\n${Object.entries(answers).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n}\n`);
+    const recorded = JSON.parse(readFileSync(RECORDED, 'utf8'));
+    assert.deepEqual(Object.keys(answers), Object.keys(recorded));
+    for (const key of Object.keys(recorded)) assert.deepEqual(answers[key], recorded[key], key);
+    assert.ok(Object.values(answers).some(a => a.body === 'window.I18N = <texts de>;'), 'the German texts');
+    assert.match(appLog(), new RegExp(`"msg":"texts loaded".*"version_de":"${await germanVersion()}"`));
 
     // A client cannot pass roles on: a Viewer would lose the Terminal shortcut.
     const spoofed = await get('/manifest.webmanifest', { 'X-Internal-Roles': 'Viewer' });

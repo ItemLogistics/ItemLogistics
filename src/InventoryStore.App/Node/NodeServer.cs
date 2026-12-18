@@ -8,11 +8,11 @@ using InventoryStore.Application.Services;
 namespace InventoryStore.App.Node;
 
 /// <summary>
-/// Starts the Node server beside the app unless ITEMLOGISTICS_NODE_MODE is "off" (#65 step 3f), and keeps it running:
+/// Starts the Node server beside the app (#65 step 3) and keeps it running:
 /// node --disable-sigusr1 &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
 /// from the app's folder. Each start gets a new random key as the first line on stdin; Node listens on 127.0.0.1 on a
 /// free port and names it in its ready line. A crash is followed by a restart after 1, 2, 4 … 60 s. On shutdown stdin
-/// is closed, which stops Node; after 5 s it is killed. While Node is not ready, the app's own handlers answer.
+/// is closed, which stops Node; after 5 s it is killed. While Node is not ready, the routes it answers give 503.
 /// </summary>
 internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, ILogger<NodeServer> log)
     : BackgroundService
@@ -29,8 +29,6 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
     private static readonly JsonSerializerOptions LineFormat = new(JsonSerializerDefaults.Web);
 
     private volatile NodeTarget? _target;
-
-    public bool Enabled { get; } = NodeHostRules.IsOn(config[NodeHostRules.ModeSetting]);
 
     /// <summary>Null while Node is not ready.</summary>
     public NodeTarget? Target => _target;
@@ -56,9 +54,8 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        if (!NodeHostRules.IsKnownMode(config[NodeHostRules.ModeSetting]))
-            log.LogWarning("{Mode} is neither on nor off: the Node server runs, as by default", NodeHostRules.ModeSetting);
-        if (!Enabled) return;
+        if (!string.IsNullOrWhiteSpace(config[NodeHostRules.ModeSetting]))
+            log.LogWarning("{Mode} is no longer read: the Node server always runs (#65 step 3g)", NodeHostRules.ModeSetting);
         // Not before the app has started: the database is set up then.
         using (var started = CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStarted, stop))
             try { await Task.Delay(Timeout.Infinite, started.Token); }
@@ -68,8 +65,9 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         if (string.IsNullOrWhiteSpace(config[NodeHostRules.ExeSetting])
             || string.IsNullOrWhiteSpace(config[NodeHostRules.ServerSetting]))
         {
-            log.LogWarning("The Node server is not started, as {Exe} or {Server} is not set (only a package sets them); "
-                + "{Mode}=off turns this off", NodeHostRules.ExeSetting, NodeHostRules.ServerSetting, NodeHostRules.ModeSetting);
+            log.LogError("The Node server is not started, as {Exe} or {Server} is not set (only a package sets them): the "
+                + "translations of the scripts, the language switch and the app manifests answer 503",
+                NodeHostRules.ExeSetting, NodeHostRules.ServerSetting);
             return;
         }
         var exe = Path.GetFullPath(config[NodeHostRules.ExeSetting]!, AppContext.BaseDirectory);

@@ -3,7 +3,7 @@
 # Node is ITEMLOGISTICS_NODE_EXE (default: node from PATH) running ITEMLOGISTICS_NODE_SERVER (default: the bundle
 # server/dist/server.mjs, built with cd server && npm ci && npm run build). The app is built and started by
 # tests/e2e/app.sh, on its own database in tests/e2e/.data/<port>, which is removed at the end; the app's log stays in
-# tests/e2e/.data/log-<port>.
+# tests/e2e/.data/log-<port>. RECORD_MOVED=1 records tests/node-host/moved.json again, from Node (see host.test.mjs).
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$H/../.." && pwd)

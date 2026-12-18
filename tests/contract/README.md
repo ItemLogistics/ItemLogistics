@@ -12,7 +12,6 @@ tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
-ITEMLOGISTICS_NODE_MODE=off tests/contract/run.sh   # without the Node server beside the app (it runs by default)
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 ```
 
@@ -87,22 +86,25 @@ masked: the seed and the case order are fixed. Records are one per line, so `exp
 The answers above leave most headers out. For the routes that move to the Node server first (`/i18n/{code}.js`,
 `/language/{code}` and the two app manifests), `live/headers.test.mjs` also compares the headers a browser acts on with
 `expected/headers.json`, in phase A after the contract test; `run.sh record` records them too. They were recorded from
-the .NET server before Node answers any of these routes (#65 step 3). Per case, identity and language
+the .NET server before Node answered any of these routes (#65 step 3); since step 3g only Node answers them. Per case, identity and language
 (`lib/headers.mjs`): status, Content-Type with charset, Cache-Control, Vary, Location, whether there is an ETag or a
 Last-Modified, every Set-Cookie with its attributes (sorted; only the culture cookie keeps its value, Expires is
 masked), the names of all headers except Date, Content-Length, Transfer-Encoding, Connection and Keep-Alive, and the
 status of the same request sent again with `If-None-Match`. Today none of them sends an ETag, so that status is never
 304. `coverage.test.mjs` checks that the file holds exactly the keys of `lib/headers.mjs`, one per line.
 
-## Node mode
+## The Node server
 
-The Node mode is on by default (#65 step 3f): the app starts the Node server beside it (see the README, "Moving to
-TypeScript"), `tests/e2e/app.sh` points it at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`)
-and waits for `/health?node=1`, which needs Node to answer too. Node then answers the routes in `NodeHostRules.Routes`
-(the translation files, the language switch and the two app manifests, #65 step 3c). CI runs the contract a second time
-with `ITEMLOGISTICS_NODE_MODE=off` (port 7156), and every record, `expected/headers.json` too, must be the same both
-times: the .NET handlers answer whenever Node cannot. That the moved routes give the same bytes from Node as from .NET (the contract
-compares parsed bodies and only the status of `/i18n/{code}.js`) is checked by `tests/node-host`.
+The app always starts the Node server beside it (see the README, "Moving to TypeScript"); `tests/e2e/app.sh` points it
+at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`) and waits for `/health?node=1`, which
+needs Node to answer too. Node answers the routes in `NodeHostRules.Routes` (the translation files, the language switch
+and the two app manifests, #65 step 3c). Since step 3g these have no .NET handler any more: the records of them in
+`expected/`, `expected/headers.json` too, were made from the .NET handlers and are now the reference Node is held to. A
+later `run.sh record` records Node's own answers instead, so do not record these routes again unless one of their
+answers is meant to change. That the moved routes give the bytes the .NET handlers gave (the contract compares parsed
+bodies and only the status of `/i18n/{code}.js`) is checked by `tests/node-host` against `tests/node-host/moved.json`;
+what they answer while Node cannot (503) is checked there too. When a manifest text or header is meant to change,
+`RECORD_MOVED=1 tests/node-host/run.sh` records that file again, from Node.
 
 ## Modules switched off
 
