@@ -3,8 +3,9 @@
 # HTTPS mode (Kestrel's listen.UseHttps(path, password) in src/InventoryStore.App/Program.cs, no password) must load the
 # .pfx that server/src/tls writes and serve its certificate:
 #   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
-#   2. https-smoke.mjs makes a throwaway CA and server certificate, writes <data>/https.pfx and turns manual HTTPS on
-#      <port> on in the database;
+#   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx; the package's
+#      server.mjs https use-local turns manual HTTPS on <port> on in the app's own database, as itemlogistics-cert use
+#      does (not as root: unshare maps the caller to nobody, as the tool refuses root);
 #   3. the app starts again inside a user and network namespace of its own (unshare -rn), where it may bind port 80 and
 #      <port> without root and without touching the host's ports; curl fetches /health over HTTPS trusting only that
 #      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx.
@@ -39,7 +40,10 @@ kill "$pid"
 wait "$pid" 2>/dev/null || true
 pid=""
 
-"$app/node/node" "$here/https-smoke.mjs" prepare "$tmp/data" "$tmp" "$port"
+"$app/node/node" "$here/https-smoke.mjs" prepare "$tmp/data" "$tmp"
+unshare --user --map-user=65534 --map-group=65534 "$app/node/node" "$app/node/server.mjs" https use-local \
+  --data "$tmp/data" --port "$port" >"$tmp/use-local.json" || fail "server.mjs https use-local failed"
+grep -q '"event":"https-use-local"' "$tmp/use-local.json" || fail "server.mjs https use-local said: $(cat "$tmp/use-local.json")"
 
 # Inside the namespace: loopback up, the app in the background, then the checks; the app is stopped on every way out.
 unshare -rn sh -s "$app" "$tmp" "$port" "$here" <<'EOF' || { cat "$tmp/https.log" >&2; fail "the app did not serve the .pfx over HTTPS"; }

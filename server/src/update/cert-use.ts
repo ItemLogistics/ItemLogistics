@@ -1,0 +1,283 @@
+// `use [<serial>]` switches a certificate of the local CA into the app, `import` a company certificate, and
+// `renew-if-due` (the nightly timer) a new one of the local CA when the served one has under 60 days left or new names
+// wait (docs/https-local-ca.md). All three hold the update lock and refuse while an update run is open; renew-if-due
+// skips then instead, leaves an imported certificate alone and does not restart the app for a certificate that cannot
+// get longer (it ends with the CA already).
+import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { createSecureContext } from 'node:tls';
+import { ipAddress, NameRefused } from '../tls/names.ts';
+import { pkcs12 } from '../tls/pkcs12.ts';
+import { Pkcs12Error, readPkcs12 } from '../tls/pkcs12-read.ts';
+import { fingerprint, SERVER_DAYS, serialOf, subjectAltNames, validity } from '../tls/x509.ts';
+import { DAY, daysLeft, type CertContext, type Options } from './cert-args.ts';
+import { issueCert, type Names } from './cert-issue.ts';
+import { certReport, cn, leafOf, servedCertificate } from './cert-served.ts';
+import {
+    CertRefused, issuerAmong, loadAllCas, loadCa, pemBody, readBytes, readCaState, refuseWhileUpdating, writeCaState, type Ca,
+} from './cert-store.ts';
+import { switchIn, type Switched } from './cert-switch.ts';
+import { terminalPrompt } from './cert-tty.ts';
+import { readSmall } from './files.ts';
+import { takeLock } from './lock.ts';
+import type { Layout } from './paths.ts';
+import { noteCertificates } from './status.ts';
+import { UpdateRefused } from './verify.ts';
+
+/** Days before the end from which renew-if-due renews (docs/offline-updates.md, D11). */
+export const RENEW_DAYS = 60;
+const SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
+
+/** --port, checked before anything stops (server.mjs checks it again). */
+export function portOf(o: Options): string | null {
+    const text = o.values.get('--port')?.[0];
+    if (text === undefined) return null;
+    const n = Number(text);
+    if (!/^\d{1,5}$/.test(text) || n < 1 || n > 65535 || n === 80 || n === 5050) {
+        throw new NameRefused(`--port ${JSON.stringify(text)}: a port from 1 to 65535 other than 80 and 5050 (the app's plain HTTP)`);
+    }
+    return String(n);
+}
+
+/**
+ * Puts the certificate warnings of now into status.json. Only while the update lock is held: an apply's writeStatus
+ * between its read and its write would be lost otherwise.
+ */
+export async function noteLocked(l: Layout, context: CertContext): Promise<void> {
+    const now = context.now ?? new Date();
+    await certReport(l, now).then((report) => noteCertificates(l, report, now)).catch(() => {});
+}
+
+/** body under the update lock, refused while an update run is open; status.json notes the certificates after it. */
+export async function locked<T>(l: Layout, command: string, context: CertContext, body: () => Promise<T>): Promise<T> {
+    const lock = await takeLock(l, `cert ${command}`, (line) => context.io.err(line));
+    try {
+        await refuseWhileUpdating(l);
+        try {
+            return await body();
+        } finally {
+            await noteLocked(l, context);
+        }
+    } finally {
+        await lock.release();
+    }
+}
+
+const done = (context: CertContext, what: string, der: Buffer, switched: Switched): void => {
+    const { port } = switched;
+    const { notAfter } = validity(der);
+    context.io.out(`the app serves ${what} on port ${port}: ${cn(new X509Certificate(der).subject)}, valid to ${notAfter.toISOString().slice(0, 10)}`);
+    const kept = switched.keptPrev ? '; the earlier certificate is kept as https.pfx.prev' : '';
+    context.io.out(`  SHA-256 fingerprint ${fingerprint(der)}${kept}`);
+};
+
+/** `use [<serial>]`: an issued certificate (default: the last) into the app. */
+export async function use(o: Options, context: CertContext, l: Layout): Promise<number> {
+    const port = portOf(o);
+    return await locked(l, 'use', context, async () => {
+        const cas = await loadAllCas(l);
+        const active = await loadCa(l);
+        const serial = o.words[0]?.toLowerCase() ?? active.state.lastIssued;
+        if (!serial) throw new CertRefused('nothing issued yet: sudo itemlogistics-cert issue');
+        const dir = active.paths.serial(serial);
+        const text = await readSmall(join(dir, 'server.crt')).catch(() => null);
+        if (text === null) throw new CertRefused(`${dir} holds no certificate`);
+        const der = pemBody(text);
+        const issuer = issuerAmong(der, cas);
+        if (!issuer) throw new CertRefused(`the certificate in ${dir} was not issued by this server's CA`);
+        if (issuer.generation === active.state.next) {
+            throw new CertRefused(`it was issued by CA ${issuer.generation}, which waits: sudo itemlogistics-cert rollover --activate`);
+        }
+        if (validity(der).notAfter <= (context.now ?? new Date())) throw new CertRefused(`it ended on ${validity(der).notAfter.toISOString()}`);
+        const pfx = await readBytes(join(dir, 'https.pfx'));
+        const switched = await switchIn({ pfx, leaf: der, caCert: issuer.cert, port }, context, l);
+        done(context, `the local CA's certificate ${serial}`, der, switched);
+        return 0;
+    });
+}
+
+/** The DER certificates of a PEM text, in order. */
+function pemCerts(text: string, file: string): Buffer[] {
+    const blocks = [...text.matchAll(/-----BEGIN CERTIFICATE-----\r?\n([A-Za-z0-9+/=\r\n]+?)-----END CERTIFICATE-----/g)];
+    if (blocks.length === 0) throw new CertRefused(`${file} holds no PEM certificate`);
+    return blocks.map((m) => Buffer.from(m[1]!.replace(/\s/g, ''), 'base64'));
+}
+
+/** The private key of a PEM text; an encrypted one asks for its passphrase on the terminal. */
+async function pemKey(text: string, file: string, context: CertContext): Promise<KeyObject> {
+    // An encrypted key (BEGIN ENCRYPTED PRIVATE KEY, or Proc-Type: 4,ENCRYPTED) needs its passphrase.
+    if (!/-----BEGIN ENCRYPTED PRIVATE KEY-----|Proc-Type: 4,ENCRYPTED/.test(text)) {
+        try {
+            return createPrivateKey(text);
+        } catch {
+            throw new CertRefused(`${file} holds no private key that can be read`);
+        }
+    }
+    const passphrase = await (context.prompt ?? terminalPrompt)(`Passphrase of ${file}: `);
+    if (passphrase === null) throw new CertRefused(`${file} is encrypted and its passphrase is asked on the terminal only`);
+    try {
+        return createPrivateKey({ key: text, passphrase });
+    } catch {
+        throw new CertRefused(`the passphrase does not fit ${file}`);
+    }
+}
+
+/** Key, leaf and chain of the files given: a .pfx, or cert.pem key.pem [chain.pem]. */
+async function importFiles(files: readonly string[], context: CertContext): Promise<{ key: KeyObject; leaf: Buffer; chain: Buffer[] }> {
+    if (files.length === 1) {
+        const bytes = await readBytes(files[0]!);
+        let content;
+        try {
+            content = readPkcs12(bytes, '');
+        } catch (error) {
+            if (!(error instanceof Pkcs12Error)) throw error;
+            if (!error.wrongPassword) throw new CertRefused(`${files[0]}: ${error.message}`);
+            const password = await (context.prompt ?? terminalPrompt)(`Password of ${files[0]}: `);
+            if (password === null) throw new CertRefused(`${files[0]} has a password, which is asked on the terminal only`);
+            try {
+                content = readPkcs12(bytes, password);
+            } catch (again) {
+                throw new CertRefused(again instanceof Pkcs12Error && again.wrongPassword ? `the password does not fit ${files[0]}` : `${files[0]}: ${(again as Error).message}`);
+            }
+        }
+        const leaf = leafOf(content.certs);
+        if (!content.key || !leaf) throw new CertRefused(`${files[0]} does not hold a certificate with its private key`);
+        return { key: content.key, leaf, chain: content.certs.map((c) => c.der).filter((d) => !d.equals(leaf)) };
+    }
+    const certs = pemCerts((await readBytes(files[0]!)).toString('utf8'), files[0]!);
+    const key = await pemKey((await readBytes(files[1]!)).toString('utf8'), files[1]!, context);
+    const chain = files[2] ? pemCerts((await readBytes(files[2])).toString('utf8'), files[2]) : [];
+    return { key, leaf: certs[0]!, chain: [...certs.slice(1), ...chain] };
+}
+
+const selfSigned = (x: X509Certificate): boolean => x.ca && x.checkIssued(x) && x.verify(x.publicKey);
+
+/** `import <pfx | cert.pem key.pem [chain.pem]> [--ca] [--port <n>]`: a company certificate into the app. */
+export async function importCert(o: Options, context: CertContext, l: Layout): Promise<number> {
+    const port = portOf(o);
+    const now = context.now ?? new Date();
+    const { key, leaf, chain } = await importFiles(o.words, context);
+    const x = new X509Certificate(leaf);
+    if (!x.checkPrivateKey(key)) throw new CertRefused('the private key does not belong to the certificate');
+    if (x.ca) throw new CertRefused('that is a CA certificate, not a server certificate');
+    const san = subjectAltNames(leaf);
+    if (san.dns.length + san.ips.length === 0) throw new CertRefused('the certificate has no DNS name or address (subjectAltName); browsers refuse it');
+    if (!(x.keyUsage ?? []).includes(SERVER_AUTH)) throw new CertRefused('the certificate is not for TLS servers (extended key usage serverAuth missing)');
+    const { notBefore, notAfter } = validity(leaf);
+    if (now < notBefore) throw new CertRefused(`the certificate starts only on ${notBefore.toISOString()} (or the server clock is wrong)`);
+    if (now >= notAfter) throw new CertRefused(`the certificate ended on ${notAfter.toISOString()}`);
+    const xs = chain.map((d) => new X509Certificate(d));
+    if (!xs.some((c) => x.checkIssued(c) && x.verify(c.publicKey))) {
+        context.io.out('  note: the files hold no certificate of its issuer; clients must have it (or its intermediate) already');
+    }
+    if ((notAfter.getTime() - notBefore.getTime()) / DAY > 825) {
+        context.io.out('  note: valid for more than 825 days; Apple devices refuse such a certificate');
+    }
+    const root = xs.find(selfSigned);
+    if (o.switches.has('--ca') && !root) throw new CertRefused('--ca: the files hold no root CA certificate (self-signed) to offer');
+    const pfx = pkcs12({ key, cert: leaf, chain: xs.filter((c) => !selfSigned(c)).map((c) => Buffer.from(c.raw)) });
+    createSecureContext({ pfx });
+    return await locked(l, 'import', context, async () => {
+        const switched = await switchIn({ pfx, leaf, caCert: o.switches.has('--ca') ? Buffer.from(root!.raw) : null, port }, context, l);
+        done(context, 'the imported certificate', leaf, switched);
+        context.io.out(`  it is only watched here, never renewed: import a new one before ${notAfter.toISOString().slice(0, 10)}`
+            + `${o.switches.has('--ca') ? `; ca.crt is now the company root ${cn(root!.subject)}` : ''}`);
+        return 0;
+    });
+}
+
+/** The names waiting in ca/request.json ({"dns": [...], "ips": [...]}); null when there is none. */
+async function request(path: string): Promise<Names | null> {
+    const text = await readSmall(path).catch(() => null);
+    if (text === null) return null;
+    let o: { dns?: unknown; ips?: unknown };
+    try {
+        o = JSON.parse(text) as typeof o;
+    } catch (error) {
+        throw new CertRefused(`${path} is not JSON (${(error as Error).message}); remove it and ask for the names again`);
+    }
+    const list = (v: unknown): string[] => (Array.isArray(v) && v.every((s) => typeof s === 'string') ? v : []);
+    return { dns: list(o.dns), ips: list(o.ips).map(ipAddress) };
+}
+
+/** `renew-if-due`: what the nightly timer runs. 0 also when it skipped or had nothing to do. */
+export async function renewIfDue(context: CertContext, l: Layout): Promise<number> {
+    const { io } = context;
+    const now = context.now ?? new Date();
+    const cas = await loadAllCas(l).catch(() => []);
+    if (cas.length === 0) {
+        io.out('renew-if-due: no local CA here; nothing to renew');
+        return 0;
+    }
+    let lock;
+    try {
+        lock = await takeLock(l, 'cert renew-if-due', (line) => io.err(line));
+    } catch (error) {
+        if (!(error instanceof UpdateRefused)) throw error;
+        io.out(`renew-if-due: skipped: ${error.message}`);
+        return 0;
+    }
+    try {
+        try {
+            await refuseWhileUpdating(l);
+        } catch (error) {
+            if (!(error instanceof CertRefused)) throw error;
+            io.out(`renew-if-due: skipped: ${error.message}`);
+            return 0;
+        }
+        try {
+            return await renewLocked(context, l, now, cas);
+        } finally {
+            await noteLocked(l, context);
+        }
+    } finally {
+        await lock.release();
+    }
+}
+
+/** The renewal itself, under the lock; a failure (or a renewal the CA's end makes useless) is recorded for status. */
+async function renewLocked(context: CertContext, l: Layout, now: Date, cas: readonly Ca[]): Promise<number> {
+    const { io } = context;
+    const active = await loadCa(l, { withKey: true });
+    const record = async (message: string | null): Promise<void> => {
+        const state = await readCaState(active.paths.dir, now.toISOString());
+        await writeCaState(active.paths, { ...state, renewFailed: message === null ? null : { at: now.toISOString(), message: message.slice(0, 500) } });
+    };
+    const served = await servedCertificate(l, cas);
+    if (served.kind !== 'cert' || !served.issuer) {
+        io.out(`renew-if-due: nothing to renew: ${served.kind === 'none' ? 'the app serves no certificate (sudo itemlogistics-cert use)'
+            : served.kind === 'unreadable' ? served.why : `the served certificate was issued by ${cn(new X509Certificate(served.der).issuer)}, `
+                + 'not by the local CA: it is only watched'}`);
+        return 0;
+    }
+    try {
+        const left = daysLeft(now, validity(served.der).notAfter);
+        const wanted = await request(active.paths.request);
+        if (left >= RENEW_DAYS && !wanted) {
+            io.out(`renew-if-due: not due: the served certificate ${serialOf(served.der)} has ${left} days left (renewal from ${RENEW_DAYS})`);
+            return 0;
+        }
+        // A certificate ends with its CA at the latest: once the served one does, a new one would only restart the app.
+        const caEnd = validity(active.cert).notAfter;
+        if (!wanted && caEnd <= validity(served.der).notAfter) {
+            const message = `the CA ends on ${caEnd.toISOString().slice(0, 10)}: renewal cannot extend the certificate; `
+                + `${active.state.next ? '' : 'sudo itemlogistics-cert rollover, then '}sudo itemlogistics-cert rollover --activate`;
+            io.out(`renew-if-due: not renewed: ${message}`);
+            await record(message);
+            return 0;
+        }
+        const san = subjectAltNames(served.der);
+        const names = wanted ?? { dns: san.dns, ips: san.ips.map(ipAddress) };
+        io.out(`renew-if-due: ${wanted ? 'new names were asked for' : `the served certificate has ${left} days left`}; renewing`);
+        const issued = await issueCert(active, names, SERVER_DAYS.default, context);
+        const switched = await switchIn({ pfx: issued.pfx, leaf: issued.der, caCert: active.cert, port: null }, context, l);
+        if (wanted) await rm(active.paths.request, { force: true });
+        await record(null);
+        done(context, `the renewed certificate ${issued.serial}`, issued.der, switched);
+        return 0;
+    } catch (error) {
+        await record((error as Error).message).catch(() => {});
+        throw error;
+    }
+}

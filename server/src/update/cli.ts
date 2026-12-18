@@ -1,13 +1,14 @@
 // The commands of itemlogistics-update (docs/offline-updates.md, section 4.2). apply, rollback, resume and prune hold
 // the lock (lock.ts) and keep a run log; apply and rollback record each step in state.json (state.ts) and, like
-// resume, write status.json. The update unit's run comes with the web upload (P5). `cert ...` is itemlogistics-cert,
-// the local CA (cert.ts).
+// resume, write status.json (with the certificate warnings). The update unit's run comes with the web upload (P5).
+// `cert ...` is itemlogistics-cert, the local CA (cert.ts).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { apply } from './apply.ts';
 import { certCommand } from './cert.ts';
 import { noteOutcome } from './failed.ts';
 import type { HostFacts } from '../tls/names.ts';
+import type { Prompt } from './cert-tty.ts';
 import type { TrustedKey } from './keys.ts';
 import { LockBusy, takeLock } from './lock.ts';
 import { Log, type Io } from './log.ts';
@@ -56,6 +57,9 @@ export interface Context {
     readonly now?: Date;
     /** Tests only: the host facts the certificate tool takes its default names from. */
     readonly host?: HostFacts;
+    /** Tests only: the app's plain HTTP port and the passphrases of the certificate tool (cert-args.ts). */
+    readonly httpPort?: number;
+    readonly prompt?: Prompt;
     /** Called when the app is about to stop: signals must not end the run from then on. */
     readonly protect?: () => void;
     /** Tests only. */
@@ -184,7 +188,8 @@ async function locked(context: Context, command: string, body: (env: Env, state:
         else log.error(outcome.message);
         // The last real run stays what status shows (and the app, later): prune and a dry run do not replace it.
         if (command !== 'prune' && !NOT_KEPT.includes(outcome.result)) {
-            await writeStatus(l, { command, ...outcome, started: started.toISOString(), finished: new Date().toISOString(), log: log.name });
+            await writeStatus(l, { command, ...outcome, started: started.toISOString(), finished: new Date().toISOString(), log: log.name },
+                context.now);
         }
         // A run that failed while its files were half put back stays open: the resume unit tries the way back again
         // before the app can start. So does every resume that did not end its work (refused or failed): the next
@@ -283,7 +288,7 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'status':
                 if (args.length > 0) return wrongUse(context);
                 const l = layout(context.root);
-                return (await printStatus(l, new Log(io), printable, context.systemctl ?? systemctl(l))) ? 0 : 1;
+                return (await printStatus(l, new Log(io), printable, context.systemctl ?? systemctl(l), context.now)) ? 0 : 1;
             case 'keys':
                 return args.length === 0 ? listKeys(context) : wrongUse(context);
             case 'selftest':
@@ -296,7 +301,10 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                     return 1;
                 }
             case 'cert':
-                return await certCommand(args, { root: context.root, io, now: context.now, host: context.host });
+                return await certCommand(args, {
+                    root: context.root, io, now: context.now, host: context.host, protect: context.protect,
+                    healthTimeoutMs: context.healthTimeoutMs, systemctl: context.systemctl, httpPort: context.httpPort, prompt: context.prompt,
+                });
             default:
                 if (command in LATER) {
                     io.err(`itemlogistics-update: ${LATER[command]} comes with a later version; use apply, status and rollback.`);

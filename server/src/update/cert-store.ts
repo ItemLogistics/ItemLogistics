@@ -6,12 +6,15 @@
 //   ca.key                   the CA's private key (PKCS#8 PEM, 0600)
 //   ca.crt, ca.pem           the CA certificate (DER and PEM)
 //   ca.json                  what init was given: site, domains, criticality of the name constraints (written once)
-//   state.json               the last issued serial and the last time the tool ran (rewritten whole)
+//   ca-<n>/                  the same four files of CA n (2, 3, ...), made by rollover
+//   state.json               the CA that issues, one that waits for rollover --activate, the last issued serial,
+//                            the last time the tool ran and the last failed renewal (rewritten whole)
+//   request.json             names for the next renewal ({"dns": [...], "ips": [...]}; PH2 writes it, root only)
 //   issued/<serial>/         server.crt (PEM), server.key (PEM, 0600), https.pfx (0600, leaf + CA, no password)
-import { createPrivateKey, type KeyObject } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { createPrivateKey, X509Certificate, type KeyObject } from 'node:crypto';
+import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createNew, errno, lstatOrNull, readSmall, writeAtomic } from './files.ts';
+import { createNew, errno, lstatOrNull, openForReading, readSmall, writeAtomic } from './files.ts';
 import { liveHolder } from './lock.ts';
 import type { Layout } from './paths.ts';
 import { readState } from './state.ts';
@@ -33,10 +36,21 @@ export interface CaState {
     readonly format: 1;
     readonly lastIssued: string | null;
     readonly lastSeen: string;
+    /** The CA that issues: 1 is the folder itself, n > 1 the folder ca-<n>/. Missing: 1. */
+    readonly active?: number;
+    /** A CA made by rollover that waits for rollover --activate; null or missing: none. */
+    readonly next?: number | null;
+    /** The last renewal that failed, until one succeeds. */
+    readonly renewFailed?: { readonly at: string; readonly message: string } | null;
 }
 
 export interface CaPaths {
     readonly dir: string;
+    /** The CA's number: 1 for the files in dir, n for those in dir/ca-<n>/. */
+    readonly generation: number;
+    /** Where this CA's key, certificate and ca.json lie. */
+    readonly own: string;
+    readonly request: string;
     readonly key: string;
     readonly crt: string;
     readonly pem: string;
@@ -48,11 +62,13 @@ export interface CaPaths {
 
 export const SERIAL = /^[0-9a-f]{32}$/;
 
-export function caPaths(l: Layout): CaPaths {
+export function caPaths(l: Layout, generation = 1): CaPaths {
+    if (!Number.isSafeInteger(generation) || generation < 1) throw new CertRefused(`not a CA number: ${generation}`);
     const dir = l.ca;
+    const own = generation === 1 ? dir : join(dir, `ca-${generation}`);
     return {
-        dir, key: join(dir, 'ca.key'), crt: join(dir, 'ca.crt'), pem: join(dir, 'ca.pem'), info: join(dir, 'ca.json'),
-        state: join(dir, 'state.json'), issued: join(dir, 'issued'),
+        dir, generation, own, key: join(own, 'ca.key'), crt: join(own, 'ca.crt'), pem: join(own, 'ca.pem'), info: join(own, 'ca.json'),
+        state: join(dir, 'state.json'), request: join(dir, 'request.json'), issued: join(dir, 'issued'),
         serial: (serial) => {
             if (!SERIAL.test(serial)) throw new CertRefused(`not a serial of this tool: ${serial}`);
             return join(dir, 'issued', serial);
@@ -87,12 +103,24 @@ export async function checkFolder(path: string, { create = false, parent = false
     }
 }
 
-/** The CA folder and its parent, checked; created when asked (init). */
-export async function caFolder(l: Layout, create = false): Promise<CaPaths> {
+/** The CA folder and its parent, checked; created when asked (init). With a generation > 1, that CA's folder too. */
+export async function caFolder(l: Layout, create = false, generation = 1): Promise<CaPaths> {
     await checkFolder(l.updateDir, { parent: true });
-    const paths = caPaths(l);
+    const paths = caPaths(l, generation);
     await checkFolder(paths.dir, { create });
+    if (generation > 1) await checkFolder(paths.own, { create });
     return paths;
+}
+
+/** The numbers of the CAs in the folder: 1 when ca.json is there, n for each ca-<n>/ (no link). */
+export async function generations(l: Layout): Promise<number[]> {
+    const found: number[] = [];
+    if (await lstatOrNull(caPaths(l).info)) found.push(1);
+    for (const name of await readdir(l.ca).catch(() => [] as string[])) {
+        const m = name.match(/^ca-([1-9]\d{0,3})$/);
+        if (m && Number(m[1]) > 1 && (await lstatOrNull(join(l.ca, name)))?.isDirectory()) found.push(Number(m[1]));
+    }
+    return found.sort((a, b) => a - b);
 }
 
 /** Writes a new file whole (never over one that exists, never through a link) and syncs it. */
@@ -123,6 +151,24 @@ async function readFile(path: string): Promise<string | null> {
     }
 }
 
+/** Reads a regular file whole (at most max bytes), never through a link; refuses a missing one. */
+export async function readBytes(path: string, max = 1024 * 1024): Promise<Buffer> {
+    try {
+        const { handle, stat } = await openForReading(path);
+        try {
+            if (stat.size > max) throw new CertRefused(`${path} is bigger than ${max} bytes`);
+            return await handle.readFile();
+        } finally {
+            await handle.close();
+        }
+    } catch (error) {
+        if (errno(error) === 'ENOENT') throw new CertRefused(`${path}: no such file`);
+        if (errno(error) === 'ELOOP') throw new CertRefused(`${path} is a symbolic link; it is not followed`);
+        if (error instanceof CertRefused) throw error;
+        throw new CertRefused(`${path}: ${(error as Error).message}`);
+    }
+}
+
 /** The certificate of a PEM file: the DER bytes of its one CERTIFICATE block. */
 export function pemBody(text: string, label = 'CERTIFICATE'): Buffer {
     const m = text.match(new RegExp(`^-----BEGIN ${label}-----\\n([A-Za-z0-9+/=\\n]+)-----END ${label}-----\\n$`));
@@ -132,6 +178,7 @@ export function pemBody(text: string, label = 'CERTIFICATE'): Buffer {
 
 export interface Ca {
     readonly paths: CaPaths;
+    readonly generation: number;
     readonly info: CaInfo;
     readonly state: CaState;
     readonly cert: Buffer;
@@ -139,11 +186,25 @@ export interface Ca {
     readonly key?: KeyObject;
 }
 
-/** The local CA; refuses when there is none or an init did not finish. */
-export async function loadCa(l: Layout, { withKey = false } = {}): Promise<Ca> {
-    const paths = await caFolder(l);
+/** The tool's state.json in the CA folder dir; a fresh one when it is missing. */
+export async function readCaState(dir: string, fallbackSeen: string): Promise<CaState> {
+    const state = JSON.parse((await readFile(join(dir, 'state.json'))) ?? 'null') as CaState | null;
+    return state ?? { format: 1, lastIssued: null, lastSeen: fallbackSeen };
+}
+
+/**
+ * A local CA: the one that issues (state.json's active), or the one numbered. Refuses when there is none or an init
+ * did not finish.
+ */
+export async function loadCa(l: Layout, { withKey = false, generation }: { withKey?: boolean; generation?: number } = {}): Promise<Ca> {
+    const top = await caFolder(l);
+    const stateText = await readFile(top.state);
+    const saved = JSON.parse(stateText ?? 'null') as CaState | null;
+    const number = generation ?? saved?.active ?? 1;
+    const paths = number === 1 ? top : await caFolder(l, false, number);
     const infoText = await readFile(paths.info);
     if (infoText === null) {
+        if (number > 1) throw new CertRefused(`CA ${number} is not complete (${paths.info} is missing)`);
         if (await lstatOrNull(paths.key)) {
             throw new CertRefused(`${paths.dir} holds a CA key but no ca.json: an init did not finish; `
                 + 'move the folder\'s files aside and run init again (docs/https-local-ca.md)');
@@ -151,7 +212,7 @@ export async function loadCa(l: Layout, { withKey = false } = {}): Promise<Ca> {
         throw new CertRefused('no local CA here: sudo itemlogistics-cert init makes one');
     }
     const info = JSON.parse(infoText) as CaInfo;
-    const state = JSON.parse((await readFile(paths.state)) ?? 'null') as CaState | null;
+    const state = saved;
     const pemText = await readFile(paths.pem);
     if (pemText === null) throw new CertRefused(`${paths.pem} is missing`);
     const cert = pemBody(pemText);
@@ -161,7 +222,31 @@ export async function loadCa(l: Layout, { withKey = false } = {}): Promise<Ca> {
         if (keyText === null) throw new CertRefused(`${paths.key} is missing`);
         key = createPrivateKey(keyText);
     }
-    return { paths, info, state: state ?? { format: 1, lastIssued: null, lastSeen: info.created }, cert, key };
+    return { paths, generation: number, info, state: state ?? { format: 1, lastIssued: null, lastSeen: info.created }, cert, key };
+}
+
+/** Every CA of the folder (the one that issues, older ones, one that waits), to find the issuer of a certificate. */
+export async function loadAllCas(l: Layout): Promise<Ca[]> {
+    const out: Ca[] = [];
+    for (const n of await generations(l)) {
+        // A CA folder that a cut-off rollover left without its ca.json issued nothing: left out.
+        const ca = await loadCa(l, { generation: n }).catch((error: unknown) => {
+            if (n > 1 && error instanceof CertRefused) return null;
+            throw error;
+        });
+        if (ca) out.push(ca);
+    }
+    return out;
+}
+
+/** The CA of the folder that issued cert (checkIssued and its signature), or null. */
+export function issuerAmong(cert: Buffer, cas: readonly Ca[]): Ca | null {
+    const leaf = new X509Certificate(cert);
+    for (const ca of cas) {
+        const x = new X509Certificate(ca.cert);
+        if (leaf.checkIssued(x) && leaf.verify(x.publicKey)) return ca;
+    }
+    return null;
 }
 
 export async function writeCaState(paths: CaPaths, state: CaState): Promise<void> {

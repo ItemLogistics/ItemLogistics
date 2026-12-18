@@ -1,58 +1,181 @@
 # HTTPS with the server's own local CA
 
 An air-gapped server cannot get a certificate from Let's Encrypt, so ItemLogistics brings its own small certificate
-authority (CA): `itemlogistics-cert` makes the CA once, issues the server certificate and exports the CA certificate
-for the client devices. The design is in [offline-updates.md](offline-updates.md), section 7 (phase PH1). Every
-command runs as root.
+authority (CA): `itemlogistics-cert` makes the CA once, issues the server certificate, switches it into the app, renews
+it every night when it is due and exports the CA certificate for the client devices. A company certificate can be
+imported instead. The design is in [offline-updates.md](offline-updates.md), section 7 (phase PH1). Every command runs
+as root. German: [https-local-ca.de.md](https-local-ca.de.md).
 
-**State of this version (PH1a):** the CA, the server certificate and its `.pfx` are made and checked, but the app does
-not use them yet. Switching the certificate into the app (`server.mjs https use-local`), renewal by a timer, import of
-a company certificate, the CA change (`rollover`), a key export and the prompt in `install.sh` come with PH1b. Until
-then the `.pfx` can be put in by hand: copy `https.pfx` out of the root-only folder `ca/issued/<serial>/` (the copy
-holds the server's private key: keep it from others and delete it afterwards), then Settings > Network, manual HTTPS,
-upload it without a password. If a certificate password was ever saved there, press Remove Certificate first: it
-clears the password, and an old password with the new `.pfx` keeps the app from starting.
+**State:** built and tested against stand-ins for systemd and the app (and the app's real HTTPS mode in
+`https-smoke.sh`). Still open: a test under a real systemd (container or VM) and the device test; the steps for the
+client devices at the end are not confirmed yet.
+
+## Quick start
+
+On a first install at a terminal, `install.sh` asks "Set up HTTPS with a local CA now? [y/N]" after the app's first
+start; without a terminal it does this only with `--https-local` (and `--domain <suffix>` for the CA's names, see
+`init`). Either way it runs `init` (unless a CA exists), `issue` and `use`, but never when `https.pfx` exists already:
+an update or a second run with `--https-local` keeps the served (perhaps imported) certificate. By hand, the same:
+
+```bash
+sudo itemlogistics-cert init --domain lager.example     # the CA, once; enables the nightly renewal
+sudo itemlogistics-cert issue                           # a server certificate for this server's names and addresses
+sudo itemlogistics-cert use                             # into the app: HTTPS on 443 (80 redirects, plain HTTP on 5050)
+sudo itemlogistics-cert export-ca /media/usb            # ca.crt for the client devices (end of this page)
+```
+
+Then put the CA on each device and open `https://<server name>`. `use` restarts the app (a few seconds offline).
 
 ## Commands
 
 ```bash
 sudo itemlogistics-cert init [--site <name>] [--domain <suffix or short name>]... [--constraints-not-critical]
+sudo itemlogistics-cert init --from <ca.p12>
 sudo itemlogistics-cert issue [--dns <name>]... [--ip <address>]... [--days <30-825>]
+sudo itemlogistics-cert use [<serial>] [--port <https port>]
+sudo itemlogistics-cert import <file.pfx | cert.pem key.pem [chain.pem]> [--ca] [--port <https port>]
+sudo itemlogistics-cert renew-if-due
+sudo itemlogistics-cert rollover [--site <name>] [--domain <suffix>]... [--constraints-not-critical]
+sudo itemlogistics-cert rollover --activate [--dns <name>]... [--ip <address>]... [--port <https port>]
 sudo itemlogistics-cert status
 sudo itemlogistics-cert export-ca <folder>
+sudo itemlogistics-cert export --with-key <folder>
 ```
 
-Exit codes: 0 done, 1 refused or failed (one line on stderr says why; nothing was changed), 2 wrong use (the usage).
-The wrapper `/usr/local/sbin/itemlogistics-cert` runs `node/update.mjs cert ...` of the release that
-`/opt/itemlogistics/updater` points at, with an empty environment, as `itemlogistics-update` does.
+Exit codes: 0 done, 1 refused or failed (a line on stderr says why), 2 wrong use (the usage). A refusal changes
+nothing; a failed switch says how its way back went. The wrapper `/usr/local/sbin/itemlogistics-cert` runs
+`node/update.mjs cert ...` of the release that `/opt/itemlogistics/updater` points at, with an empty environment, as
+`itemlogistics-update` does.
 
-- **`init`** makes the CA, once. `--site` (default: the short host name) goes into the CA's name; 1 to 30 of letters,
-  digits, space, `.`, `_` and `-`. `--domain` (repeatable, or comma-separated) names the DNS suffixes the CA may issue
-  for, such as `lager.example`; a single label such as `inventar` works the same way and allows that short name and
-  names below it. The short host name is always added. Without `--domain` the domain of the host's full name is taken
-  (the host name if it has dots, else the name in `/etc/hosts` that starts with the host name and a dot). Use your
-  site's own domain, never a public suffix like `com`: these names are what limits a stolen CA key. So a default domain
-  of a single label (`inventar.de` gives `de`) is refused, except the private-use ones `lan`, `local`, `home`,
-  `internal`, `localdomain`, `intranet`, `corp` and `private`: give `--domain` then. Without `--site`, a host name of
-  more than 30 characters is cut to 30. A second `init` is refused; a new CA comes with `rollover` (PH1b).
+- **`init`** makes the CA, once, and enables `itemlogistics-cert-renew.timer`. `--site` (default: the short host
+  name) goes into the CA's name; 1 to 30 of letters, digits, space, `.`, `_` and `-`. `--domain` (repeatable, or
+  comma-separated) names the DNS suffixes the CA may issue for, such as `lager.example`; a single label such as
+  `inventar` works the same way and allows that short name and names below it. The short host name is always added.
+  Without `--domain` the domain of the host's full name is taken (the host name if it has dots, else the name in
+  `/etc/hosts` that starts with the host name and a dot). Use your site's own domain, never a public suffix like
+  `com`: these names are what limits a stolen CA key. So a default domain of a single label (`inventar.de` gives `de`)
+  is refused, except the private-use ones `lan`, `local`, `home`, `internal`, `localdomain`, `intranet`, `corp` and
+  `private`: give `--domain` then. Without `--site`, a host name of more than 30 characters is cut to 30. A second
+  `init` is refused; a new CA comes with `rollover`.
+- **`init --from <ca.p12>`** restores a CA that `export --with-key` wrote (moving a server, below). It asks the
+  passphrase on the terminal, checks that the file holds a CA certificate with its key, and writes `ca/` as `init`
+  would; `ca.json` is made from the certificate (site, domains, criticality). Refused when a CA exists.
 - **`issue`** makes a new key and server certificate. Without `--dns` and `--ip` it takes the short host name, the full
   name and every address of the server in the private ranges, outside loopback and container or VM bridges (`docker0`,
   `br-*`, `veth*`, `virbr*`); what it leaves out it prints. Names given are checked strictly: a name outside the CA's
   names, an address outside the private ranges, a wildcard, a label with other characters than `a-z`, `0-9`, `-`, or
   `--days` outside 30 to 825 is refused. Upper case is taken as lower case. The files go into a new folder
-  `ca/issued/<serial>/`: `server.crt`, `server.key` (0600) and `https.pfx` (0600, no password).
-- **`status`** shows the CA and the last issued certificate (subject, names, validity, SHA-256 fingerprint, folder;
-  or that its folder is missing) and warns on stderr: the CA has under two years left ("plan the CA change") or
-  under 90 days, the last issued certificate has under 30 days left, the server clock is before the CA's start or more than an hour behind the last
-  run of `init` or `issue`. Warnings do not change the exit code.
+  `ca/issued/<serial>/`: `server.crt`, `server.key` (0600) and `https.pfx` (0600, no password). The app does not use
+  it until `use`.
+- **`use [<serial>]`** switches an issued certificate (default: the last) into the app; see "The switch" below.
+  Refused for a certificate that ended or whose CA waits for `rollover --activate`. `--port` sets the HTTPS port
+  (not 80 or 5050); without it the app's setting stays, or 443 when there is none.
+- **`import`** switches a company certificate into the app in the same way: a `.pfx` (its password is asked on the
+  terminal; RC2 or RC4 `.pfx` files of old tools are refused: convert them with `openssl pkcs12 -legacy` to PEM
+  first), or PEM files (an encrypted key asks for its passphrase). Before anything stops it checks that the key
+  belongs to the certificate, that it is no CA certificate, has a subjectAltName, the extended key usage serverAuth,
+  and is valid now. The chain goes into the `.pfx`. With `--ca` the root among the files (self-signed) is written as
+  the app's `ca.crt`, the file the app offers the devices; without it `ca.crt` is removed. An imported certificate is
+  never renewed or overwritten by `renew-if-due`; `status` warns 30 days before its end: import a new one.
+- **`renew-if-due`** is what the nightly timer runs (below). By hand it does the same once.
+- **`rollover`** makes the next CA beside the current one, and **`rollover --activate`** moves issuing to it (below).
+- **`status`** shows the CA (and a waiting new one), the last issued certificate and the certificate the app serves
+  (from `https.pfx`: local CA with serial, or imported, with its end and days left). Warnings go to stderr: the CA
+  has under two years left ("plan the CA change") or under 90 days; the served (or, without one, the last issued)
+  certificate has under 30 days left; the last renewal failed; the server clock is before the CA's start or more than
+  an hour behind the tool's last run. The same lines appear in `itemlogistics-update status` (`https:` and `WARNING:`)
+  and as `certificates` in `/var/lib/itemlogistics-update/status.json`. Warnings do not change the exit code. Both
+  status commands only print; `status.json` is written under the update lock, by every update run and by `use`,
+  `import`, `renew-if-due` and `rollover`, so that a certificate command never loses an update's result there.
 - **`export-ca <folder>`** writes `ca.crt` (DER), `ca.pem` and `ca-fingerprint.txt` (the SHA-256 fingerprint, as
-  devices show it and in `sha256sum` form) into the folder, a USB stick for example. It never writes over a file and
-  never exports a key.
+  devices show it and in `sha256sum` form) into the folder, a USB stick for example; while a new CA waits also
+  `ca-new.crt` and `ca-new.pem` (and both fingerprints). It never writes over a file and never exports a key.
+- **`export --with-key <folder>`** writes `itemlogistics-ca-<n>.p12`, the issuing CA with its private key, for moving
+  the server or a safe. The passphrase is asked twice on the terminal (never from arguments or the environment) and
+  needs at least 12 characters; without a terminal the command is refused. PBES2 with PBKDF2-HMAC-SHA256 (600,000
+  iterations) and AES-256-CBC, MAC HMAC-SHA256; the file is 0600 and read back before the command says done.
 
-`init` and `issue` refuse while `itemlogistics-update` runs or an update run is open (`itemlogistics-update resume`
-first): updates back up `ca/` and may put it back. `issue` also holds the update lock while it writes (without
-waiting: it refuses when the lock is taken), so an update never backs up a half-written certificate. `init` does not
-take the lock, so that `install.sh` can call it (PH1b). `status` and `export-ca` only read and never refuse for this.
+## The switch (`use`, `import`, renewal, `rollover --activate`)
+
+1. Checks first, nothing changed yet: the update lock is free and no update run is open; the app's database exists
+   (the app ran once); the app does not run behind a reverse proxy (`INVENTORYSTORE_PROXY_PORT` or `Proxy__Port` in
+   its unit: there HTTPS is the proxy's job, and the app turns its own off); `https.pfx` and `ca.crt` in
+   `/var/lib/itemlogistics` are no symbolic links (never followed: refused).
+2. The app stops. The current `https.pfx` is kept as `https.pfx.prev`; the new `https.pfx` (0600) and `ca.crt`
+   (0644) are written under a temporary name opened with `O_EXCL|O_NOFOLLOW`, owned by the service user, synced and
+   renamed into place.
+3. `runuser -u itemlogistics -- <current>/node/node <current>/node/server.mjs https use-local --data <data> [--port n]`
+   sets the app's settings, as the service user and never as root (it refuses uid 0): `https.enabled=true`,
+   `https.mode=manual`, no `https.cert.password` (an old password with the new `.pfx` would stop the app) and the
+   port. It reports the settings it found, for the way back.
+4. The app starts; a TLS connection to `127.0.0.1:<port>` must get the new certificate (SHA-256 compared) within the
+   unit's start timeout. Then it is done.
+
+If step 2, 3 or 4 fails, the way back puts back what was changed, each step on its own so that one that fails (a full
+disk) does not keep the others from running: stop, the old `https.pfx` and `ca.crt` back (or none, where there were
+none), the old settings back (`server.mjs https restore`, the found settings on stdin), start, and wait for `/health`.
+The message says what failed and whether the way back finished, and names `https.pfx.prev` when it was written. If
+`use-local` changed the settings but its reply cannot be read, the old settings are unknown: the files go back, the
+app stays stopped and the message says so. Signals (a closed SSH session, Ctrl-C) do not stop a switch half way.
+
+Not covered yet: a power cut inside the switch. At the next boot the app may find the new `https.pfx` with the old
+settings; if those have HTTPS on with a password (a `.pfx` uploaded on the Settings page), it cannot load the new one
+and does not start. Then run `use` again, or put `https.pfx.prev` back as `https.pfx`.
+
+## Renewal
+
+`itemlogistics-cert-renew.timer` starts `itemlogistics-cert-renew.service` every night at 02:30 plus up to 90 random
+minutes; `Persistent=true` catches up a night the server was off (then possibly in the day). `init` enables it;
+`install.sh` and the updater install and refresh both units with the others, but never enable the timer without a
+CA. The service runs `renew-if-due` as root in a sandbox (read-only system, writes only the data and update folders,
+localhost only). It:
+
+- skips (exit 0) while `itemlogistics-update` runs or an update run is open, or another certificate command holds
+  the lock; the next night tries again;
+- renews only a served certificate the local CA issued (its issuer and signature checked against every local CA);
+  an imported or other certificate is only watched;
+- renews when under 60 days are left, or when new names wait in `ca/request.json` (`{"dns": [...], "ips": [...]}`,
+  written by the web page of PH2; removed after the switch): issue with the served names (or the requested ones) for
+  397 days, then the switch. So the app restarts about every 11 months, at night;
+- does not renew when the served certificate already ends with the CA (a certificate never outlives its CA, so a new
+  one would only restart the app every night): it records "the CA ends on <date>: renewal cannot extend the
+  certificate", which `status` warns with, and exits 0. `rollover`, then `rollover --activate` ends that;
+- on failure records it in `ca/state.json`; `status` warns with the message until a renewal succeeds. A refused
+  request (names outside the CA) or a `request.json` that is no JSON fails the same way: fix or delete it.
+
+Check it with `systemctl list-timers itemlogistics-cert-renew.timer` and `journalctl -u itemlogistics-cert-renew`.
+
+## The CA change (rollover)
+
+A CA lasts 10 years; `status` warns two years before its end. `rollover` makes CA 2 in `ca/ca-2/` (same site and
+domains unless given) and changes nothing else: CA 1 still issues, the app keeps its certificate, renewals stay with
+CA 1. `export-ca` now also writes `ca-new.crt`: put it on every device beside the current CA. Then
+`rollover --activate` issues a certificate of CA 2 (the served names unless `--dns`/`--ip` are given), switches it in
+and lets CA 2 issue from then on; the app's `ca.crt` becomes CA 2. Devices without CA 2 warn from then on. CA 1's
+files stay; remove its certificate from the devices once everything works. A second `rollover` while one waits is
+refused.
+
+The service may run for 45 minutes (the app's start and, on a way back, the wait for `/health` take up to 15 each).
+
+## Moving a server, restoring the CA
+
+1. On the old server: `sudo itemlogistics-cert export --with-key /media/usb` (passphrase twice, 12 characters or
+   more; keep the stick and the passphrase apart). The data comes over as in the README (Download Backup, Restore).
+2. On the new server, after `install.sh` (without HTTPS): `sudo itemlogistics-cert init --from
+   /media/usb/itemlogistics-ca-1.p12`, then `issue` (for the new server's names) and `use`. The devices keep their CA.
+3. Delete the `.p12` once the new server runs, or keep it locked away: it holds the CA key.
+
+A wrong passphrase is refused and writes nothing. Without the `.p12`, the new server needs a new CA (`init`) and every
+device the new `ca.crt`.
+
+## Locks and install.sh
+
+Every command that changes the server (`init`, `issue`, `use`, `import`, `renew-if-due`, `rollover`) refuses while
+`itemlogistics-update` runs or an update run is open (`itemlogistics-update resume` first): updates back up `ca/` and
+the data folder and may put them back. All but `init` also hold the update lock while they work (without waiting:
+refused when it is taken; `renew-if-due` skips instead). They refuse while `install.sh` runs, unless that `install.sh`
+is their own parent: that is how `install.sh` calls `init`, `issue` and `use` at its end, after its own checks and the
+app's first health. `status`, `export-ca` and `export --with-key` only read `ca/` and never refuse for this.
 
 ## Files
 
@@ -63,15 +186,27 @@ parent when it is a symbolic link, not owned by root or open to others; it creat
 
 | File | Content |
 |---|---|
-| `ca.key` | the CA's private key, PKCS#8 PEM, 0600; written first, so a second `init` stops at it |
-| `ca.crt`, `ca.pem` | the CA certificate, DER and PEM |
+| `ca.key` | CA 1's private key, PKCS#8 PEM, 0600; written first, so a second `init` stops at it |
+| `ca.crt`, `ca.pem` | CA 1's certificate, DER and PEM |
 | `ca.json` | what `init` was given (site, domains, criticality, serial, fingerprint); written last |
-| `state.json` | the last issued serial and the last time `init` or `issue` ran |
-| `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each `issue` |
+| `state.json` | last issued serial, last run, the issuing CA (`active`), a waiting one (`next`), a failed renewal |
+| `ca-<n>/` | CA n of a rollover: `ca.key`, `ca.crt`, `ca.pem`, `ca.json` |
+| `issued/<serial>/` | `server.crt`, `server.key`, `https.pfx` of each issue |
+| `request.json` | names asked for (PH2); the next `renew-if-due` uses and removes it |
 
-`ca/` is part of every update backup set (root-only). If `ca.key` exists without `ca.json`, an `init` was cut off:
-move the folder's files aside and run `init` again. Losing `ca.key` means a new CA on every device; a stolen key
-allows certificates inside the name constraints until every device drops the CA (there is no revocation offline).
+In the data folder `/var/lib/itemlogistics` (the service user's): `https.pfx` (what the app serves),
+`https.pfx.prev` (the one before the last switch) and `ca.crt` (the CA the app offers the devices).
+
+If `ca.key` exists without `ca.json`, an `init` was cut off: move the folder's files aside and run `init` again (a
+`ca-<n>/` without `ca.json` is ignored; remove it and run `rollover` again). Losing every CA key means a new CA on
+every device (an `export --with-key` copy avoids that); a stolen key allows certificates inside the name constraints
+until every device drops the CA (there is no revocation offline).
+
+**Backups:** `ca/` and the data folder (with `https.pfx`, `https.pfx.prev`, `ca.crt`) are part of every update backup
+set (root-only), byte for byte, and a rollback puts them back with the database: the app then serves the certificate
+of that time with the settings of that time. Files made after the set stay (an issued folder, a `ca-<n>/`); a set from
+before a `rollover --activate` makes the old CA issue again, and one from before a `rollover` forgets the waiting CA
+(its folder stays; a new `rollover` makes the next number).
 
 ## Certificate profiles, as encoded
 
@@ -123,31 +258,46 @@ is HMAC-SHA256 with a key from the PKCS#12 key derivation (SHA-256, 16-byte salt
 the empty password with a MAC, as `openssl pkcs12 -export -passout pass:` writes it. OpenSSL 3 reads it without
 `-legacy`, `node:tls` loads it, and so does Kestrel with no password set.
 
+`server/src/tls/pkcs12-read.ts` reads `.pfx` files for `import` and `init --from`: the MAC with SHA-1 or SHA-2, PBES2
+(PBKDF2 with SHA-1 or SHA-2; AES-CBC or 3DES), the older PKCS#12 3DES scheme, plain and shrouded key bags. RC2, RC4
+and PBMAC1 are refused with a hint; more than 10 million iterations are refused as well.
+
 ## How it is checked
 
 - `server/test/tls-*.test.ts`: the DER writer and reader; both templates parsed back with `node:crypto`'s
   `X509Certificate` (subject, names, validity, CA flag, `checkIssued`, `verify`); refusals (names outside, wildcard,
-  bad label, 826 days); the `.pfx` in a real TLS handshake through `node:tls`. With `openssl` installed (skipped
-  otherwise): `x509 -text` for every extension and its criticality, `verify -x509_strict -purpose sslserver`, a
-  certificate outside the constraints refused ("permitted subtree violation"), `pkcs12 -info -noenc` without
-  `-legacy`, and the PKCS#12 key derivation against `openssl kdf PKCS12KDF`.
-- `server/test/cert-cli.test.ts`, `cert-bundle.test.ts`: the commands, also as the bundle under an empty environment
-  against a test root (`IL_ROOT`), with the clock shifted by `IL_TEST_NOW`; both are read only by test builds.
+  bad label, 826 days); the `.pfx` in a real TLS handshake through `node:tls`; the `.pfx` reader with wrong passwords
+  and damaged files. With `openssl` installed (skipped otherwise): `x509 -text` for every extension and its
+  criticality, `verify -x509_strict -purpose sslserver`, a certificate outside the constraints refused, `pkcs12 -info`
+  without `-legacy`, the PKCS#12 key derivation against `openssl kdf PKCS12KDF`, `.pfx` files openssl writes (AES,
+  3DES, RC2 refused) and the export read by openssl with the passphrase.
+- `server/test/cert-*.test.ts`, `https-cli.test.ts`: every command and its refusals against a test root (`IL_ROOT`):
+  the switch with `runuser` and `server.mjs https use-local` against an AppSettings table as EF Core makes it, a
+  stand-in `systemctl` that serves the `.pfx` over TLS; a certificate that is not served or a start that fails puts
+  the old `.pfx`, `ca.crt` and settings back; a write that fails (read-only folder) still starts the app; a linked
+  `https.pfx` or `ca.crt` is not followed; renewal at 59 days and not at 61 (shifted clock, also as the bundle with
+  `IL_TEST_NOW`), with `request.json`, after a failure, and no nightly restart once it ends with the CA; an
+  imported certificate never renewed; rollover and activate; export and `init --from` with wrong, short and different
+  passphrases and without a terminal; `install.sh` as the parent; the warnings in `itemlogistics-update status` and
+  `status.json`; `ca/` in a backup set and back. `tests/scripts/install.test.mjs`: the prompt, `--https-local`,
+  `--domain`, a failed setup, the renewal units (`systemd-analyze verify` where it is installed).
 - `update.mjs selftest` (run before a release's updater is trusted): a fixed key (RFC 6979, A.2.5) and a fixed time
   must give known DER for both templates (SHA-256 of the TBS parts in `server/src/tls/selftest.ts`), the signed
   certificates must parse back and verify, a name outside the constraints must be refused, and the `.pfx` must load.
-- **.NET:** `.forgejo/scripts/https-smoke.sh`, run by `package-linux.sh` on the packed app: a throwaway CA and
-  certificate from `server/src/tls`, the `.pfx` as `https.pfx` with manual HTTPS on and no password, the app started
-  inside a user and network namespace of its own (`unshare -rn`, so it may bind 80 and the HTTPS port without root),
-  then `curl --cacert ca.pem` gets `/health` (and fails without the CA), and a TLS probe compares the served
-  certificate with the one in the `.pfx`. Where namespaces are not allowed (some CI containers) it is skipped with a
-  notice; run `package-linux.sh` locally before a release then.
+- **.NET:** `.forgejo/scripts/https-smoke.sh`, run by `package-linux.sh` on the packed app: the app makes its database,
+  a throwaway CA and certificate from `server/src/tls` go in as `https.pfx`, the package's `server.mjs https
+  use-local` turns manual HTTPS on in that database, the app starts inside a user and network namespace of its own
+  (`unshare -rn`, so it may bind 80 and the HTTPS port without root), `curl --cacert ca.pem` gets `/health` (and fails
+  without the CA), and a TLS probe compares the served certificate with the one in the `.pfx`. Where namespaces are
+  not allowed (some CI containers) it is skipped with a notice; run `package-linux.sh` locally before a release then.
+- Not yet: the units and the switch under a real systemd (container or VM), the device test, and a record of a
+  switch that a power cut could finish or undo (above).
 
 ## Putting the CA on the client devices
 
-To be confirmed by the device test (section 7.3 of the plan: one iPhone, one Android phone, Windows with Edge and
-Firefox); the steps below are from knowledge and vendors change them. Before PH2 the CA comes on a USB stick
-(`export-ca`); compare the fingerprint in `ca-fingerprint.txt` with what the device shows, or with
+**Not confirmed yet:** the device test (section 7.3 of the plan: one iPhone, one Android phone, Windows with Edge and
+Firefox) is still open; the steps below are from knowledge and vendors change them. Before PH2 the CA comes on a USB
+stick (`export-ca`); compare the fingerprint in `ca-fingerprint.txt` with what the device shows, or with
 `certutil -hashfile ca.crt SHA256` (Windows), `shasum -a 256 ca.crt` (macOS) or `sha256sum ca.crt` (Linux).
 
 - **iPhone, iPad (iOS/iPadOS 13+):** get `ca.crt` onto the device (Files from a USB stick, AirDrop or mail; Safari

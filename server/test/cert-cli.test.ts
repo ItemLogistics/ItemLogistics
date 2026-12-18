@@ -76,7 +76,7 @@ test('init makes the CA once; issue, status and export-ca use it', async () => {
     assert.equal(leaf.subjectAltName, 'DNS:inventar.lager.example, DNS:inventar, IP Address:192.168.10.5');
     assert.equal(leaf.validToDate.getTime(), NOW.getTime() - DAY + 30 * DAY - 1000);
     createSecureContext({ pfx: readFileSync(join(folder, 'https.pfx')) });
-    assert.match(issued.out, /the app does not use it yet/);
+    assert.match(issued.out, /next: sudo itemlogistics-cert use/);
     assert.equal(JSON.parse(readFileSync(join(ca, 'state.json'), 'utf8')).lastIssued, serial);
 
     const status = await cert(root, ['status']);

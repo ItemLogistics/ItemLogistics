@@ -1,0 +1,15 @@
+# Starts itemlogistics-cert-renew.service once a day at night (docs/https-local-ca.md). A renewal restarts the app
+# once, about every 11 months, until the app can swap certificates without a restart (#65 step 12). Persistent=true
+# catches up a check the server slept through; that check may restart the app in the day if a renewal is due then.
+# `itemlogistics-cert init` enables it; while no CA exists it is not enabled.
+
+[Unit]
+Description=ItemLogistics: daily check whether the local CA's server certificate is due
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=90min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
