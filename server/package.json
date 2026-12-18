@@ -11,7 +11,9 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "node --test \"test/*.test.ts\"",
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node26 --legal-comments=eof --outfile=dist/server.mjs",
+    "build": "npm run build:server && npm run build:update",
+    "build:server": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node26 --legal-comments=eof --outfile=dist/server.mjs",
+    "build:update": "esbuild src/update/main.ts --bundle --platform=node --format=esm --target=node26 --define:__TEST_UPDATE_KEYS__=undefined --outfile=dist/update.mjs",
     "smoke": "node --test test/bundle.smoke.ts"
   },
   "dependencies": {

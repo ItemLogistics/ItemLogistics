@@ -89,7 +89,7 @@ for f in InventoryStore.App node/node; do
   # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
-for f in node/server.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
+for f in node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
   system/itemlogistics-update system/itemlogistics-cert; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done

@@ -1,0 +1,226 @@
+// itemlogistics-update as the wrapper runs it: the commands of cli.ts, then the bundle node/update.mjs itself, built
+// here with the command of `npm run build:update` (a normal build, a test build with a throwaway key as
+// TEST_UPDATE_KEYS makes it, and a normal build of sources with a throwaway key in a slot) and run with an empty
+// environment. Also: the updater's sources import nothing but Node's own modules and each other.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { printable, run, type Context } from '../src/update/cli.ts';
+import { slotEntries } from '../src/update/keys.ts';
+import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
+import { INSTALLED, newKey, signed, trust, VERSION, workFolder, writePackage } from './update-helpers.ts';
+
+const key = newKey('il-2027-1');
+const dir = workFolder();
+const { path: tarball, manifest } = writePackage(dir);
+writeFileSync(`${tarball}.sig.json`, signed(manifest, key));
+
+function context(root: string, keys = trust([key, 'current'])): Context & { output: string[]; errors: string[] } {
+    const output: string[] = [];
+    const errors: string[] = [];
+    return { keys, root, io: { out: (l) => output.push(l), err: (l) => errors.push(l) }, output, errors };
+}
+
+/** A root folder with /opt/itemlogistics/current/VERSION, as install.sh leaves it. */
+function installed(version: string | null): string {
+    const root = join(dir, `root-${version ?? 'none'}`);
+    mkdirSync(join(root, 'opt/itemlogistics/current'), { recursive: true });
+    if (version) writeFileSync(join(root, 'opt/itemlogistics/current/VERSION'), `${version}\n`);
+    return root;
+}
+
+test('verify reports what it checked, and refuses with the step', async () => {
+    const ok = context(installed(INSTALLED));
+    assert.equal(await run(['verify', tarball], ok), 0, ok.errors.join('\n'));
+    assert.equal(ok.output[0], `verified: itemlogistics ${VERSION} (commit ${'c'.repeat(40)})`);
+    assert.match(ok.output.join('\n'), /signed with il-2027-1 \(current key, fingerprint [0-9a-f]{32}\)/);
+    assert.match(ok.output.join('\n'), new RegExp(`installed ${INSTALLED}: the update is newer`));
+    assert.match(ok.output.join('\n'), /notes \(de\): Behebt den Scanner\./);
+    assert.deepEqual(ok.errors, []);
+
+    const explicit = context(installed(null));
+    assert.equal(await run(['verify', tarball, `${tarball}.sig.json`], explicit), 0);
+    assert.match(explicit.output.join('\n'), /no installed release found here, so the version order was not checked/);
+
+    const same = context(installed(VERSION));
+    assert.equal(await run(['verify', tarball], same), 1);
+    assert.deepEqual(same.errors, [`itemlogistics-update: refused (check 4 of 5): ${VERSION} is already installed`]);
+
+    const other = context(installed(INSTALLED), trust([newKey('il-2027-2'), 'current']));
+    assert.equal(await run(['verify', tarball], other), 1);
+    assert.match(other.errors[0]!, /check 2 of 5\): signed with the key il-2027-1, which this updater does not trust/);
+});
+
+test('wrong use exits 2, the later commands say they come later', async () => {
+    for (const argv of [[], ['verify'], ['verify', 'a', 'b', 'c'], ['verify', '--reinstall', tarball], ['keys', 'x'], ['nonsense']]) {
+        const c = context(installed(null));
+        assert.equal(await run(argv, c), 2, argv.join(' '));
+        assert.match(c.errors.join('\n'), /^usage: itemlogistics-update verify/);
+    }
+    for (const command of ['apply', 'status', 'rollback', 'run', 'resume']) {
+        const c = context(installed(null));
+        assert.equal(await run([command, tarball], c), 1);
+        assert.match(c.errors.join('\n'), /comes with a later version; this release can verify only/);
+    }
+    const cert = context(installed(null));
+    assert.equal(await run(['cert', 'status'], cert), 1);
+    assert.match(cert.errors[0]!, /itemlogistics-cert: this release has no certificate tool yet/);
+    const keys = context(installed(null));
+    assert.equal(await run(['keys'], keys), 0);
+    assert.deepEqual(keys.output.map((l) => JSON.parse(l).keyId), ['il-2027-1']);
+});
+
+test('notes and messages cannot steer the terminal or start a line of their own', async () => {
+    assert.equal(printable('ok\u001b[2Jx\u0007\u202e'), 'ok\\u001b[2Jx\\u0007\\u202e');
+    assert.equal(printable('line one\nline two'), 'line one\\u000aline two');
+    assert.equal(printable('a\r\nb\tc'), 'a\\u000d\\u000ab\tc');
+    // Only the signed notes keep their newlines; a carriage return still cannot overwrite a line.
+    assert.equal(printable('line one\nline two\rx', { newlines: true }), 'line one\nline two\\u000dx');
+    // Marks and zero-width characters that reorder or hide text: LRM, RLM, ALM, ZWSP, ZWNJ, ZWJ, word joiner, BOM.
+    assert.equal(printable('a\u200e\u200f\u061c\u200b\u200c\u200d\u2060\ufeffb'),
+        'a\\u200e\\u200f\\u061c\\u200b\\u200c\\u200d\\u2060\\ufeffb');
+    assert.equal(printable('Grüße, 1 × 2 – ok'), 'Grüße, 1 × 2 – ok');
+
+    // An unsigned .sig.json names its unknown fields in the refusal: a newline there must not forge a result line.
+    const forged = join(dir, 'forged.sig.json');
+    writeFileSync(forged, JSON.stringify({ ...JSON.parse(signed(manifest, key)), [`x\nverified: itemlogistics ${VERSION}`]: 1 }));
+    const c = context(installed(null));
+    assert.equal(await run(['verify', tarball, forged], c), 1);
+    assert.deepEqual(c.output, []);
+    assert.equal(c.errors.length, 1);
+    assert.doesNotMatch(c.errors[0]!, /\n/);
+    assert.match(c.errors[0]!, /check 1 of 5\): the \.sig\.json has unknown fields: x\\u000averified: itemlogistics/);
+});
+
+const serverDir = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * Builds the updater with the very command of `npm run build:update` (server/package.json), into this test's folder;
+ * from another entry when given, plus the extra flags, as node-folder.sh appends its define for a test build.
+ */
+function bundle(name: string, extra: string[] = [], entry = 'src/update/main.ts'): string {
+    const outfile = join(dir, name);
+    const script = (JSON.parse(readFileSync(join(serverDir, 'package.json'), 'utf8')) as { scripts: Record<string, string> })
+        .scripts['build:update']!;
+    const [program, ...args] = script.split(' ');
+    assert.equal(program, 'esbuild');
+    assert.ok(args.includes('--define:__TEST_UPDATE_KEYS__=undefined'), 'a normal build defines no test keys');
+    const result = spawnSync(join(serverDir, 'node_modules/.bin/esbuild'), [
+        ...args.map((a) => (a === 'src/update/main.ts' ? entry : a.startsWith('--outfile=') ? `--outfile=${outfile}` : a)),
+        '--log-level=warning', ...extra,
+    ], { cwd: serverDir, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return outfile;
+}
+
+/** Runs a bundle the way the wrapper does: env -i, plus the variables given, and Node options before the file. */
+const runBundle = (file: string, args: string[], env: Record<string, string> = {}, node: string[] = []) =>
+    spawnSync(process.execPath, [...node, file, ...args], { encoding: 'utf8', env });
+
+test('the bundle runs with an empty environment; a test build trusts its test key and reads IL_ROOT', () => {
+    const plain = bundle('update.mjs');
+    const text = readFileSync(plain, 'utf8');
+    assert.doesNotMatch(text, /node_modules/, 'no third-party code');
+    assert.doesNotMatch(text, /__TEST_UPDATE_KEYS__/, 'a normal build has no global to look up');
+    for (const m of text.matchAll(/^import .* from "([^"]+)";$/gm)) assert.match(m[1]!, /^node:/, m[1]);
+    // A normal build trusts exactly the slots of trusted-keys.ts (none until the owner commits the real key).
+    const keys = runBundle(plain, ['keys']);
+    assert.equal(keys.status, 0);
+    const listed = keys.stdout.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, string>);
+    assert.deepEqual(listed.map((k) => `${k.slot} ${k.keyId}`), slotEntries(TRUSTED_KEYS).map((k) => `${k.slot} ${k.keyId}`));
+    assert.doesNotMatch(keys.stderr, /TEST BUILD/);
+    const none = runBundle(plain, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /check 2 of 5\)/, 'the throwaway key of this test is never trusted by a normal build');
+
+    const testKey = newKey('test-p2');
+    const packageDir = join(dir, 'test-build');
+    mkdirSync(packageDir);
+    const { path, manifest: m } = writePackage(packageDir, VERSION, 'test-signed package');
+    writeFileSync(`${path}.sig.json`, signed(m, testKey));
+    // As node-folder.sh does it: the script's own define first, the test keys' define after it.
+    const testBuild = bundle('update-test.mjs', [`--define:__TEST_UPDATE_KEYS__="test-p2:${testKey.publicKey}"`]);
+    const testKeys = runBundle(testBuild, ['keys']);
+    assert.match(testKeys.stderr, /THIS IS A TEST BUILD/);
+    assert.equal(testKeys.status, 0);
+    const { keyId, slot, fingerprint } = JSON.parse(testKeys.stdout.split('\n').filter(Boolean).at(-1)!) as Record<string, string>;
+    assert.deepEqual([keyId, slot], ['test-p2', 'test']);
+    assert.match(fingerprint!, /^[0-9a-f]{32}$/);
+
+    const good = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
+    assert.equal(good.status, 0, good.stderr);
+    assert.match(good.stdout, /^verified: itemlogistics 27\.0115\.0930-plus/);
+    assert.match(good.stdout, new RegExp(`installed ${INSTALLED}`));
+    const older = runBundle(testBuild, ['verify', path], { IL_ROOT: installed('27.0201.0000-plus') });
+    assert.equal(older.status, 1);
+    assert.match(older.stderr, /check 4 of 5\): 27\.0115\.0930-plus is older than the installed 27\.0201\.0000-plus/);
+    // The key of the first tests is not trusted by this build.
+    const foreign = runBundle(testBuild, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
+    assert.equal(foreign.status, 1);
+    assert.match(foreign.stderr, /il-2027-1, which this updater does not trust \(it trusts test-p2\)/);
+    writeFileSync(path, 'test-signed packagE');
+    const tampered = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
+    assert.equal(tampered.status, 1);
+    assert.match(tampered.stderr, /check 5 of 5\): the sha256 of .* the package was changed/);
+});
+
+test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, and with it IL_ROOT', () => {
+    // A normal build of sources whose current slot holds this test's throwaway real key, so verify gets to check 4.
+    const sources = join(dir, 'slot-build/src/update');
+    mkdirSync(sources, { recursive: true });
+    for (const file of readdirSync(join(serverDir, 'src/update'))) {
+        let source = readFileSync(join(serverDir, 'src/update', file), 'utf8');
+        if (file === 'trusted-keys.ts') {
+            source = source.replace(/^( *)current: .*$/m, `$1current: { keyId: '${key.keyId}', publicKey: '${key.publicKey}' },`);
+        }
+        writeFileSync(join(sources, file), source);
+    }
+    const slotBuild = bundle('update-slot.mjs', [], join(sources, 'main.ts'));
+    const evil = newKey('test-evil');
+    const preload = join(dir, 'preload.mjs');
+    writeFileSync(preload, `globalThis.__TEST_UPDATE_KEYS__ = ${JSON.stringify(`test-evil:${evil.publicKey}`)};\n`);
+    const node = ['--import', pathToFileURL(preload).href];
+
+    const keys = runBundle(slotBuild, ['keys'], {}, node);
+    assert.equal(keys.status, 0, keys.stderr);
+    assert.deepEqual(keys.stdout.split('\n').filter(Boolean).map((l) => (JSON.parse(l) as Record<string, string>).keyId), [key.keyId]);
+    assert.doesNotMatch(keys.stderr, /TEST BUILD/);
+
+    // With IL_ROOT honoured, the same version installed there would be refused at check 4; it is not read.
+    const sameInstalled = runBundle(slotBuild, ['verify', tarball], { IL_ROOT: installed(VERSION) }, node);
+    assert.doesNotMatch(sameInstalled.stderr, /already installed|TEST BUILD/);
+    assert.match(sameInstalled.stdout + sameInstalled.stderr, /verified: itemlogistics|check 4 of 5/);
+
+    // And a package signed with the preloaded key is not trusted.
+    const packageDir = join(dir, 'evil');
+    mkdirSync(packageDir);
+    const { path, manifest: m } = writePackage(packageDir, VERSION, 'evil package');
+    writeFileSync(`${path}.sig.json`, signed(m, evil));
+    const refused = runBundle(slotBuild, ['verify', path], {}, node);
+    assert.equal(refused.status, 1);
+    assert.match(refused.stderr, /check 2 of 5\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
+});
+
+test('the updater imports only Node\'s modules and its own folder', () => {
+    const folder = join(serverDir, 'src/update');
+    const seen = new Set<string>();
+    const visit = (file: string): void => {
+        if (seen.has(file)) return;
+        seen.add(file);
+        const source = readFileSync(file, 'utf8');
+        for (const m of source.matchAll(/^\s*(?:import|export)\b[^'"]*?from\s+'([^']+)'/gm)) {
+            const spec = m[1]!;
+            if (spec.startsWith('node:')) continue;
+            assert.match(spec, /^\.\/[a-z-]+\.ts$/, `${file} imports ${spec}`);
+            const target = resolve(dirname(file), spec);
+            assert.equal(dirname(target), folder, `${file} imports ${spec} from outside src/update`);
+            visit(target);
+        }
+    };
+    visit(join(folder, 'main.ts'));
+    assert.deepEqual([...seen].map((f) => f.slice(folder.length + 1)).sort(), readdirSync(folder).sort(),
+        'every file of src/update is part of the updater');
+});

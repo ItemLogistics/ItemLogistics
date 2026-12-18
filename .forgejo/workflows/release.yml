@@ -10,8 +10,10 @@
 #   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION, COMMIT, system/; no deploy/)
 #   itemlogistics-<version>-linux-x64.tar.gz.sha256          its checksum
 #   itemlogistics-<version>-linux-x64.tar.gz.manifest.json   its unsigned manifest
-# The maintainer signs the manifest offline, attaches the .sig.json and publishes the draft (section 3.4). The test
-# instance is not involved: it keeps installing app-<sha>.tar.gz from ci.yml.
+# The maintainer signs the manifest offline (tools/sign-update.mjs), attaches the .sig.json and publishes the draft
+# (section 3.4, docs/update-signing.md). A release is refused while server/src/update/trusted-keys.ts holds no real
+# key, and when the packed updater trusts any other key (a test key). The test instance is not involved: it keeps
+# installing app-<sha>.tar.gz from ci.yml.
 
 name: Release
 
@@ -61,6 +63,11 @@ jobs:
             || { echo "::error::the tag is ${tag}, but the version of ${commit} is ${version} (tools/tag-release.sh makes the right tag)"; exit 1; }
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
+      # Fails until the owner has created the signing key and committed its public part (docs/update-signing.md):
+      # a release whose updater trusts no key could never take a signed update.
+      - name: The updater trusts a real signing key
+        run: node .forgejo/scripts/check-trusted-keys.mjs
 
       # The same system packages as the browser tests: the app needs ICU, the smoke starts curl.
       - name: System packages
@@ -117,6 +124,10 @@ jobs:
           tar -tzf "$name" > ../entries.txt
           ! grep -q '^app/deploy/' ../entries.txt || { echo "::error::the product package carries app/deploy/"; exit 1; }
           grep -qx 'app/system/install.sh' ../entries.txt || { echo "::error::the product package lacks app/system/install.sh"; exit 1; }
+          grep -qx 'app/node/update.mjs' ../entries.txt || { echo "::error::the product package lacks app/node/update.mjs"; exit 1; }
+          # The packed updater trusts exactly the committed keys: no test key, nothing else.
+          tar -xzOf "$name" app/node/update.mjs > ../update.mjs
+          node ../.forgejo/scripts/check-trusted-keys.mjs ../update.mjs
           node -e '
             const [file, version, commit, size] = process.argv.slice(1);
             const m = JSON.parse(require("node:fs").readFileSync(file, "utf8"));

@@ -64,6 +64,7 @@ function makePackage(work, version, commit = 'a'.repeat(40)) {
     writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\necho app\n', { mode: 0o755 });
     writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(app, 'node', 'server.mjs'), '');
+    writeFileSync(join(app, 'node', 'update.mjs'), '');
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${commit}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
@@ -374,6 +375,7 @@ test('refusals come before any change', () => withSetup((t) => {
             /libraries are missing:.*GLIBC_2\.99.*\(node\/node\)/, () => rmSync(join(t.state, 'ldd-node'))],
         [() => state('ss', 'LISTEN 0 512 *:5050 *:*\n'), /port 5050 is taken/, () => rmSync(join(t.state, 'ss'))],
         [() => rmSync(join(app, 'node/server.mjs')), /node\/server\.mjs is missing/, () => writeFileSync(join(app, 'node/server.mjs'), '')],
+        [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), '')],
         // As on a file system mounted noexec, where the kernel refuses to run it.
         [() => writeFileSync(join(app, 'node/node'), '#!/bin/sh\nexit 126\n'), /package's Node .* does not run here.*noexec/s,
             () => writeFileSync(join(app, 'node/node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`)],

@@ -24,10 +24,15 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
         assert.ok(!on.includes(word), word);
     }
     // The checks that stop a wrong tag come before the build and the upload.
-    const order = ['rev-list --first-parent origin/master', '[ "v${version}" = "$tag" ]', 'csharp-lines.sh', 'dotnet test',
+    // The signing keys are checked before the build (a real key is committed) and after it (the packed updater trusts
+    // exactly that key, no test key).
+    const order = ['rev-list --first-parent origin/master', '[ "v${version}" = "$tag" ]',
+        'run: node .forgejo/scripts/check-trusted-keys.mjs\n', 'csharp-lines.sh', 'dotnet test',
         'node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs', 'npm test',
         'package-linux.sh release', 'dump-routes.sh --check', "grep -q '^app/deploy/' ../entries.txt",
-        "grep -qx 'app/system/install.sh' ../entries.txt", 'publish-release.mjs'];
+        "grep -qx 'app/system/install.sh' ../entries.txt", "grep -qx 'app/node/update.mjs' ../entries.txt",
+        'tar -xzOf "$name" app/node/update.mjs > ../update.mjs',
+        'node ../.forgejo/scripts/check-trusted-keys.mjs ../update.mjs', 'publish-release.mjs'];
     const at = order.map((needle) => workflow.indexOf(needle));
     for (const [i, position] of at.entries()) assert.ok(position > 0, `release.yml lacks ${order[i]}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at, 'steps out of order');
@@ -35,6 +40,9 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     assert.match(workflow, /"\$name" "\$name\.sha256" "\$name\.manifest\.json"$/m);
     assert.doesNotMatch(workflow, /secrets\./, 'the automatic token is enough for a release');
     assert.doesNotMatch(workflow, /\.exe|windows|inventory-store-plus/i);
+    assert.doesNotMatch(workflow, /TEST_UPDATE_KEYS/, 'a release is never a test build');
+    // Normal CI builds may carry test keys and no real key yet: the key check is for releases only.
+    assert.doesNotMatch(read('.forgejo/workflows/ci.yml'), /check-trusted-keys/);
 });
 
 test('package-linux.sh packs the product package before the test instance\'s deploy/ files go in', () => {

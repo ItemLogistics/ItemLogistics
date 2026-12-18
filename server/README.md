@@ -20,12 +20,23 @@ cd server
 npm ci                # exact versions from package-lock.json; .npmrc turns install scripts off
 npm run typecheck     # tsc (TypeScript 7) as a checker only, it writes no files
 npm test              # node --test on the .ts files
-npm run build         # esbuild: one file, dist/server.mjs, the only thing that ships
+npm run build         # esbuild: dist/server.mjs (the server) and dist/update.mjs (the updater), both ship
 npm run smoke         # the same process tests on dist/server.mjs, copied into an empty folder
 ```
 
 Development runs the `.ts` files directly: Node strips the types. So only syntax Node can strip is allowed
 (`erasableSyntaxOnly`: no enums, namespaces or parameter properties), and imports name the `.ts` file.
+
+## The updater (`src/update`)
+
+A second entry, `src/update/main.ts`, becomes `dist/update.mjs` (`npm run build:update`), which ships as
+`node/update.mjs` and runs as root through `itemlogistics-update` (`docs/offline-updates.md`, sections 3 and 4). It
+imports only Node's own modules and the files of its folder, never a package (`test/update-cli.test.ts` checks that).
+The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no test key; only a test build of
+`.forgejo/scripts/node-folder.sh` (`TEST_UPDATE_KEYS`) defines it again.
+`src/update/rules.ts` is the one copy of the version rules and the manifest text; the build scripts and
+`tools/sign-update.mjs` import it too. The keys it trusts are in `src/update/trusted-keys.ts`; see
+`docs/update-signing.md`.
 
 ## How the .NET app runs it
 
