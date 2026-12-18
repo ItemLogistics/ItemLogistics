@@ -11,6 +11,10 @@ name: Browser tests
 
 on:
   push:
+    # Branches only: a release tag names a master commit whose push already ran these tests, and release.yml runs
+    # beside it on the same runner.
+    # A filter on branches alone leaves tags out (tags-ignore alone matched no branch push on Forgejo).
+    branches: ['**']
   workflow_dispatch:
 
 env:
