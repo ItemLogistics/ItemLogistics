@@ -2,8 +2,8 @@
 
 The plan behind Forgejo issue #103, revision 5 of 2026-12-17, brought into the repository with phase P0. Paths are
 relative to the repository. Phases P0 (one version and a Linux release), P1 (product layout and first install), P2
-(the signature, `docs/update-signing.md`) and P3a (the updater's `apply`, `status`, `rollback`) are built (section
-8.3); everything else is still a plan. Where this text names code, it names the file and the function or setting.
+(the signature, `docs/update-signing.md`), P3a (the updater's `apply`, `status`, `rollback`) and PH1a (the local CA's
+tool, `docs/https-local-ca.md`) are built (8.3); the rest is a plan. Code is named by its file and function or setting.
 
 ## 1. Scope and scenario
 
@@ -427,14 +427,14 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `auto-restart`, `Requires=` on the resume unit, power off; signals at a real terminal; not run yet), raising
   `.forgejo/min-from-version` at the first P3 release.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
-- **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2 (units, root bundle); lands before
-  the site's first install. `server/src/tls/` (DER, two templates, PKCS#12), `itemlogistics-cert
-  init|issue|renew-if-due|status|export-ca|export|import|rollover`, renew timer, `server.mjs https use-local`,
-  `install.sh` prompt, guide per platform (EN/DE). Tests: `openssl x509`/`verify`/`pkcs12` and `node:crypto` parse
-  every output; a SAN outside the constraints refused; 825-day cap; renewal at 59 days with a shifted clock (test-key
-  builds only); imported certificate never overwritten; failed switch restores the old `.pfx`; symlinked `https.pfx`
-  not followed; the app serves the new certificate (`curl --cacert`); warnings at 29 days and for a CA under 2 years.
-  VM: device test (7.3).
+- **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
+  **PH1a built:** `server/src/tls/` (DER, both templates, PKCS#12, encoder vectors in `selftest`), `itemlogistics-cert
+  init|issue|status|export-ca` (`server/src/update/cert*.ts`), the Kestrel check `.forgejo/scripts/https-smoke.sh`;
+  profiles, commands, client devices: `docs/https-local-ca.md`. **PH1b:** `server.mjs https use-local` and the switch
+  (7.2), `renew-if-due` + timer, `import`, `rollover`, `export --with-key`, `install.sh` prompt, warnings in
+  `itemlogistics-update status`, German guide. Tests open: renewal at 59 days (shifted clock), imported certificate
+  never overwritten, failed switch restores the old `.pfx`, symlinked `https.pfx` not followed, the app serves the new
+  certificate (`curl --cacert`). VM: device test (7.3).
 - **P5 (M) Root side of the web path.** Path unit and inbox ingest (4.3, kinds `update` and `cert`), with a fake
   writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id, `.ready` without files ->
   refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.

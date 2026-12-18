@@ -14,7 +14,8 @@
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
 # Before packing, the app is started twice against an empty data folder: once as it runs by default, with the Node
-# mode on, and once with it off. Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
+# mode on, and once with it off; then https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT
+# and the next two). Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the
 # server's packages. The Node part of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh,
 # with its cache and SHA256 check), its LICENSE, the server bundle and the updater (update.mjs) built with that same
 # Node, and texts/*.json, so nothing shipped depends on the Node of the machine that runs this; that Node also writes
@@ -105,7 +106,7 @@ node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 # By default the Node mode is on (#65 step 3f), so /health?node=1 is only Healthy once Node answers. The pages link
 # /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
 # the same version, or Node would serve stale texts under that address.
-# SMOKE_PORT picks the first of the two ports by hand, e.g. beside other test servers on the same machine.
+# SMOKE_PORT picks the first of the three ports by hand, e.g. beside other test servers on the same machine.
 port=${SMOKE_PORT:-$((20000 + $$ % 20000))}
 start default "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out-default.log"
@@ -139,6 +140,10 @@ sleep 1
   || { cat "$tmp/out-off.log" >&2; fail "the app logs a Node server although the mode is off"; }
 stop
 echo "[package] smoke start, Node mode off: /health?node=1 is Healthy without Node" >&2
+
+# Manual HTTPS with a .pfx of the local CA's code (server/src/tls): Kestrel must load it without a password and serve it
+# (docs/https-local-ca.md). Skipped, with a notice, where user and network namespaces are not allowed.
+sh .forgejo/scripts/https-smoke.sh "$rel" $((port + 1))
 
 # Packs app/ into $1 in $out: the same bytes for the same files on every machine and run.
 pack() {
