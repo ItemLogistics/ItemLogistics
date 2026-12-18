@@ -115,6 +115,14 @@ export async function daemonReload(sc: Systemctl): Promise<void> {
 const show = async (sc: Systemctl, property: string): Promise<string> =>
     (await sc('show', '-p', property, '--value', SERVICE)).stdout.trim();
 
+/** The app unit's ActiveState (active, activating, inactive, failed, ...); empty when systemctl says nothing. */
+export const activeState = (sc: Systemctl): Promise<string> => show(sc, 'ActiveState');
+/** The ActiveStates in which the app's process may run. */
+/** The unit's SubState, such as running, or auto-restart while systemd waits to start a process that ended. */
+export const subState = (sc: Systemctl): Promise<string> => show(sc, 'SubState');
+
+export const RUNNING: readonly string[] = ['active', 'activating', 'deactivating', 'reloading', 'refreshing'];
+
 /** The port the app answers on: a proxy port set in its environment (a drop-in), else 5050, as install.sh finds it. */
 export async function servicePort(sc: Systemctl): Promise<number> {
     const words = (await show(sc, 'Environment')).split(/\s+/);

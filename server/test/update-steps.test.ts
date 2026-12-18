@@ -9,9 +9,9 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { checkBackup, databaseSize, listBackups, readBackup, restoreDatabase, restoreUnits, takeBackup } from '../src/update/backup.ts';
+import { checkBackup, databaseSize, listBackups, readBackup, restoreData, restoreUnits, takeBackup } from '../src/update/backup.ts';
 import { breakStaleLock, takeLock } from '../src/update/lock.ts';
-import { installedRelease, linkedVersion, pointAt, putUnit } from '../src/update/release.ts';
+import { installedRelease, linkedVersion, pointAt, putUnits } from '../src/update/release.ts';
 import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
 import { checkSpace, checkTree, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
@@ -55,12 +55,19 @@ test('the lock: one holder, a stale lock removed, a running updater or install.s
     const notes: string[] = [];
     const lock = await takeLock(l, 'apply', (n) => notes.push(n));
     assert.equal(readFileSync(l.lockFile, 'utf8'), `${process.pid} apply\n`);
-    // Another updater sees the lock; its holder runs update.mjs.
-    mkdirSync(join(l.proc, String(process.pid)), { recursive: true });
-    writeFileSync(join(l.proc, String(process.pid), 'cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0x\0');
-    await assert.rejects(takeLock(l, 'rollback', () => {}), isRefused(new RegExp(`another itemlogistics-update runs \\(process ${process.pid}, apply\\)`)));
     await lock.release();
     assert.equal(existsSync(l.lockFile), false);
+    // Another updater sees the lock; its holder runs update.mjs.
+    writeFileSync(l.lockFile, '4243 apply\n');
+    mkdirSync(join(l.proc, '4243'), { recursive: true });
+    writeFileSync(join(l.proc, '4243', 'cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0apply\0x\0');
+    await assert.rejects(takeLock(l, 'rollback', () => {}), isRefused(/another itemlogistics-update runs \(process 4243, apply\)/));
+    // After a reboot the id in a lock may be this very process's: that lock is stale, not "another updater".
+    mkdirSync(join(l.proc, String(process.pid)), { recursive: true });
+    writeFileSync(join(l.proc, String(process.pid), 'cmdline'), '/opt/itemlogistics/updater/node/node\0/opt/itemlogistics/updater/node/update.mjs\0resume\0');
+    writeFileSync(l.lockFile, `${process.pid} apply\n`);
+    await (await takeLock(l, 'resume', () => {})).release();
+    rmSync(join(l.proc, '4243'), { recursive: true });
 
     // A lock of a process that is gone, or whose id now belongs to another program, is stale.
     writeFileSync(l.lockFile, '999999 apply\n');
@@ -118,15 +125,16 @@ test('a backup set holds the database files and units byte for byte; a restore b
     const set = await takeBackup(l, OLD, NEW, new Date('2027-01-15T09:30:00Z'));
     assert.equal(set.name, `${OLD}-to-${NEW}-20270115T093000Z`);
     assert.deepEqual(set.info.files.map((f) => [f.name, f.size]), [['inventory.db', DB.length], ['inventory.db-wal', WAL.length]]);
-    assert.deepEqual(set.info.units.map((f) => f.name), ['itemlogistics.service', 'airgap.conf']);
+    assert.deepEqual(set.info.units.map((f) => f.name), ['itemlogistics.service', 'itemlogistics-update-resume.service', 'airgap.conf']);
     assert.ok(existsSync(join(set.dir, 'complete')));
-    assert.deepEqual(await readBackup(l, set.name), set);
+    assert.equal(set.integrity, null, 'the copy of the database passed its integrity check');
+    assert.deepEqual((await readBackup(l, set.name))?.info, set.info);
 
     // The new version writes: the database changes, a -shm appears, the -wal is gone.
     writeFileSync(join(l.data, 'inventory.db'), 'changed by the new version');
     writeFileSync(join(l.data, 'inventory.db-shm'), 'shm');
     rmSync(join(l.data, 'inventory.db-wal'));
-    await restoreDatabase(l, set);
+    await restoreData(l, set);
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db-wal')), WAL);
     assert.equal(existsSync(join(l.data, 'inventory.db-shm')), false, 'a file the set does not hold is removed');
@@ -137,40 +145,49 @@ test('a backup set holds the database files and units byte for byte; a restore b
     rmSync(join(l.data, 'inventory.db'));
     symlinkSync(outside, join(l.data, 'inventory.db'));
     await assert.rejects(databaseSize(l), isRefused(/inventory\.db is a symbolic link; the updater does not follow it/));
-    await restoreDatabase(l, set);
+    await restoreData(l, set);
     assert.equal(readFileSync(outside, 'utf8'), 'not to be touched');
     assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), DB);
 
     // A set whose bytes changed is refused, and so is one without its complete marker.
     writeFileSync(join(set.dir, 'inventory.db-wal'), 'tampered');
     await assert.rejects(checkBackup(set), isRefused(/is damaged: inventory\.db-wal does not have the bytes it had/));
-    await assert.rejects(restoreDatabase(l, set), isRefused(/damaged/));
+    await assert.rejects(restoreData(l, set), isRefused(/damaged/));
     rmSync(join(set.dir, 'complete'));
     assert.equal(await readBackup(l, set.name), null);
     assert.deepEqual((await listBackups(l)).map((b) => [b.name, b.set]), [[set.name, null]]);
 });
 
-test('switch and switch back: current and its unit move together, the drop-in stays the site\'s', async () => {
+test('switch and switch back: current and its units move together, the drop-in stays the site\'s', async () => {
     const { l } = makeRoot(dir);
     installRelease(l, NEW);
     assert.equal(await installedRelease(l), OLD);
     const set = await takeBackup(l, OLD, NEW);
-    assert.equal(await putUnit(l, NEW), true);
-    assert.equal(await putUnit(l, NEW), false, 'the same unit again changes nothing');
+    assert.equal(await putUnits(l, NEW), true);
+    assert.equal(await putUnits(l, NEW), false, 'the same unit again changes nothing');
     await pointAt(l, 'current', NEW);
     assert.equal(readlinkSync(l.current), `releases/${NEW}`);
     assert.equal(await installedRelease(l), NEW);
     assert.equal(await linkedVersion(l, 'updater'), OLD);
     assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-plus/);
+    assert.match(readFileSync(l.resumeUnitFile, 'utf8'), /resume unit of 27\.0115\.0930-plus/);
 
-    // Back: the link, and the unit and air-gap drop-in as the set holds them (also when the drop-in was changed).
+    // Back: the link, and the units and air-gap drop-in as the set holds them (also when the drop-in was changed).
     writeFileSync(l.airgapDropIn, 'changed');
     await pointAt(l, 'current', OLD);
     assert.equal(await restoreUnits(l, set), true);
     assert.equal(await restoreUnits(l, set), false);
     assert.equal(readFileSync(l.unitFile, 'utf8'), releaseFiles(OLD)['system/itemlogistics.service']![0]);
+    assert.equal(readFileSync(l.resumeUnitFile, 'utf8'), releaseFiles(OLD)['system/itemlogistics-update-resume.service']![0]);
     assert.match(readFileSync(l.airgapDropIn, 'utf8'), /IPAddressAllow=localhost 192\.168\.10\.0\/24/);
     assert.equal(await installedRelease(l), OLD);
+
+    // A release without a resume unit removes the installed one; switching back puts it back.
+    rmSync(join(l.release(NEW), 'system/itemlogistics-update-resume.service'));
+    assert.equal(await putUnits(l, NEW), true);
+    assert.equal(existsSync(l.resumeUnitFile), false);
+    assert.equal(await restoreUnits(l, set), true);
+    assert.equal(readFileSync(l.resumeUnitFile, 'utf8'), releaseFiles(OLD)['system/itemlogistics-update-resume.service']![0]);
 
     // current pointing elsewhere is no release.
     rmSync(l.current);

@@ -1,5 +1,5 @@
 // apply, rollback, status and prune as commands (cli.ts run()), in-process against a root folder with a stand-in for
-// systemctl and a real /health server on a port from 7500 to 7549 (docs/offline-updates.md, sections 4.2, 4.4, 5).
+// systemctl and a real /health server on a port from 7550 to 7599 (docs/offline-updates.md, sections 4.2, 4.4, 5).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,7 +10,7 @@ import { run, type Context } from '../src/update/cli.ts';
 import type { Layout } from '../src/update/paths.ts';
 import { newKey, trust, workFolder } from './update-helpers.ts';
 import {
-    DB, fakeService, healthAnswer, healthServer, installRelease, makeRoot, NEW, NEWER, OLD, releaseEntries,
+    DB, fakeService, healthAnswer, healthServer, installRelease, makeRoot, migrated, NEW, NEWER, OLD, releaseEntries,
     releaseFiles, WAL, writeSignedPackage, type FakeService,
 } from './update-root.ts';
 
@@ -54,7 +54,7 @@ const db = (l: Layout) => [readFileSync(join(l.data, 'inventory.db')), existsSyn
 const migrates = (t: Setup) => {
     t.fake.onStart = (v) => {
         if (v !== OLD) {
-            writeFileSync(join(t.l.data, 'inventory.db'), `migrated by ${v}`);
+            writeFileSync(join(t.l.data, 'inventory.db'), migrated(v));
             rmSync(join(t.l.data, 'inventory.db-wal'), { force: true });
             writeFileSync(join(t.l.data, 'inventory.db-shm'), 'shm');
         }
@@ -70,7 +70,7 @@ test('a good update: verified, staged, stopped, backed up, switched, healthy; up
     assert.equal(readlinkSync(l.updater), `releases/${NEW}`);
     assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-plus/);
     assert.equal(readFileSync(join(l.sbin, 'itemlogistics-update'), 'utf8'), releaseFiles(NEW)['system/itemlogistics-update']![0]);
-    assert.equal(readFileSync(join(l.data, 'inventory.db'), 'utf8'), `migrated by ${NEW}`);
+    assert.deepEqual(readFileSync(join(l.data, 'inventory.db')), migrated(NEW));
     assert.deepEqual(readdirSync(l.releases).sort(), [OLD, NEW].sort(), 'the previous release stays, no .incoming');
     assert.deepEqual(readdirSync(l.staging), []);
     const [set] = readdirSync(l.backups);
@@ -109,7 +109,7 @@ test('health failing: back to the old release, its unit, and the database with i
     assert.equal(t.fake.active, true, 'the old version runs again');
     const s = status(l);
     assert.equal(s.result, 'rolled-back');
-    assert.match(s.message, /update to 27\.0115\.0930-plus failed \(\/health\?node=1 on port \d+ was not Healthy within 2 s \(the answer "Unhealthy"\)\); 27\.0101\.1200-plus runs again on the database of the backup set\. Changes made between/);
+    assert.match(s.message, /update to 27\.0115\.0930-plus failed \(\/health\?node=1 on port \d+ was not Healthy within 2 s \(the answer "Unhealthy"\)\); 27\.0101\.1200-plus runs again on the data of the backup set\. Changes made between/);
     assert.match(t.err.join('\n'), /the update to 27\.0115\.0930-plus failed/);
 });
 
@@ -128,7 +128,7 @@ test('a start that fails, and failures right after the backup and after the swit
         assert.equal(readlinkSync(t.l.current), `releases/${OLD}`, what);
         assert.deepEqual(db(t.l), [DB, WAL], what);
         assert.equal(status(t.l).result, 'rolled-back', what);
-        assert.equal(/database of the backup set/.test(status(t.l).message), restored, `${what}: ${status(t.l).message}`);
+        assert.equal(/data of the backup set/.test(status(t.l).message), restored, `${what}: ${status(t.l).message}`);
         assert.equal(t.fake.active, true, what);
         assert.equal(existsSync(t.l.lockFile), false);
     }
@@ -224,7 +224,7 @@ test('rollback checks the free space before it stops, and moves the updater only
     t.fake.calls.length = 0;
     t.extra = { fs: { device: async () => 1, free: async () => 1000 } };
     assert.equal(await t.run('rollback', '--yes'), 1);
-    assert.match(t.err.join('\n'), /refused: not enough free space .*\(the backup of the current database /);
+    assert.match(t.err.join('\n'), /refused: not enough free space .*\(the backup of the current data /);
     assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start)/.test(c)), [], 'nothing was stopped');
     assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
 
@@ -243,7 +243,7 @@ test('rollback checks the free space before it stops, and moves the updater only
     assert.equal(await u.run('rollback', '--yes'), 0, u.err.join('\n'));
     assert.equal(readlinkSync(u.l.current), `releases/${NEW}`);
     assert.equal(readlinkSync(u.l.updater), `releases/${NEWER}`);
-    assert.match(u.err.join('\n'), /the self test of 27\.0115\.0930-plus's updater failed; the updater stays the one that ran this rollback/);
+    assert.match(u.err.join('\n'), /the self test of 27\.0115\.0930-plus's updater failed; the updater stays the one that ran this run/);
     assert.ok(existsSync(u.l.release(NEWER)), 'prune keeps the updater\'s release');
 });
 
@@ -259,7 +259,7 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     t.err.length = 0;
     // Without --yes it only tells: exit 0, and the apply stays the last run that status (and later the app) shows.
     assert.equal(await t.run('rollback'), 0);
-    assert.match(t.out.join('\n'), /rollback: 27\.0115\.0930-plus -> 27\.0101\.1200-plus; restores the database of/);
+    assert.match(t.out.join('\n'), /rollback: 27\.0115\.0930-plus -> 27\.0101\.1200-plus; restores the data of/);
     assert.match(t.out.join('\n'), /nothing was changed; to roll back, run it again with --yes/);
     assert.deepEqual(t.fake.calls.filter((c) => c.startsWith('stop')), []);
     assert.equal(status(l).command, 'apply');
@@ -294,7 +294,7 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     assert.equal(status(l).result, 'reverted');
     // The data of NEW is kept in a fresh set, and the way back to NEW is open.
     const fresh = readdirSync(l.backups).find((n) => n.startsWith(`${NEW}-to-${OLD}-`))!;
-    assert.equal(readFileSync(join(l.backups, fresh, 'inventory.db'), 'utf8'), `migrated by ${NEW}`);
+    assert.deepEqual(readFileSync(join(l.backups, fresh, 'inventory.db')), migrated(NEW));
     t.out.length = 0;
     await t.run('status');
     assert.match(t.out.join('\n'), /previous:  27\.0115\.0930-plus \(rollback with backup set 27\.0115\.0930-plus-to-27\.0101\.1200-plus-/);
@@ -306,7 +306,7 @@ test('rollback --keep-data keeps the current database; a previous release that f
     assert.equal(await t.run('apply', good.path), 0);
     assert.equal(await t.run('rollback', '--keep-data', '--yes'), 0, t.err.join('\n'));
     assert.equal(readlinkSync(t.l.current), `releases/${OLD}`);
-    assert.equal(readFileSync(join(t.l.data, 'inventory.db'), 'utf8'), `migrated by ${NEW}`);
+    assert.deepEqual(readFileSync(join(t.l.data, 'inventory.db')), migrated(NEW));
 
     const u = setup();
     migrates(u);
@@ -315,7 +315,7 @@ test('rollback --keep-data keeps the current database; a previous release that f
     u.fake.unhealthy.add(OLD);
     assert.equal(await u.run('rollback', '--yes'), 1);
     assert.equal(readlinkSync(u.l.current), `releases/${NEW}`);
-    assert.equal(readFileSync(join(u.l.data, 'inventory.db'), 'utf8'), `migrated by ${NEW}`);
+    assert.deepEqual(readFileSync(join(u.l.data, 'inventory.db')), migrated(NEW));
     assert.equal(status(u.l).result, 'rolled-back');
     assert.match(status(u.l).message, /rollback to 27\.0101\.1200-plus failed .*; 27\.0115\.0930-plus runs again on its data/);
 });
@@ -358,16 +358,17 @@ test('prune keeps current, updater and previous, the rollback set and the newest
 
 test('the commands and their wrong use', async () => {
     const t = setup();
-    for (const argv of [['apply'], ['apply', 'a', 'b', 'c'], ['apply', '--reinstall', 'x'], ['rollback', 'x'], ['rollback', '--force'], ['status', 'x'], ['prune', 'x']]) {
+    for (const argv of [['apply'], ['apply', 'a', 'b', 'c'], ['apply', '--force', 'x'], ['rollback', 'x'], ['rollback', '--force'], ['status', 'x'], ['prune', 'x'], ['resume', 'x']]) {
         t.err.length = 0;
         assert.equal(await t.run(...argv), 2, argv.join(' '));
         assert.match(t.err.join('\n'), /^usage: itemlogistics-update verify/m);
     }
-    for (const command of ['run', 'resume']) {
-        t.err.length = 0;
-        assert.equal(await t.run(command), 1);
-        assert.match(t.err.join('\n'), /comes with a later version/);
-    }
+    t.err.length = 0;
+    assert.equal(await t.run('run'), 1);
+    assert.match(t.err.join('\n'), /comes with a later version/);
+    t.out.length = 0;
+    assert.equal(await t.run('resume'), 0, 'nothing open: nothing to do');
+    assert.deepEqual(t.out, ['itemlogistics-update: nothing to resume']);
     // The sources trust no key (trusted-keys.ts is empty until the owner commits the real key): such an updater must
     // never become the updater. The bundle of a test build passes (tests/scripts/update-apply.test.mjs).
     t.out.length = 0;

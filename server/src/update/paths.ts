@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { isVersion } from './rules.ts';
 
 export const SERVICE = 'itemlogistics';
+/** The root oneshot that runs `update.mjs resume` before the app starts (docs/offline-updates.md, section 4.1). */
+export const RESUME_UNIT = 'itemlogistics-update-resume.service';
 
 export interface Layout {
     readonly root: string;
@@ -18,8 +20,15 @@ export interface Layout {
     readonly state: string;
     readonly statusFile: string;
     readonly lockFile: string;
+    /** The open run of apply or rollback (state.ts), for the resume unit. */
+    readonly stateFile: string;
+    /** The versions whose apply ended rolled back or failed (failed.ts). */
+    readonly failedFile: string;
+    /** The certificate tool's folder (CA key and state, root 0700; section 7.2): part of every backup set. */
+    readonly ca: string;
     readonly units: string;
     readonly unitFile: string;
+    readonly resumeUnitFile: string;
     readonly airgapDropIn: string;
     readonly sbin: string;
     readonly proc: string;
@@ -27,6 +36,8 @@ export interface Layout {
     tool(name: 'systemctl'): string;
     release(version: string): string;
     incoming(version: string): string;
+    /** Where a release is moved aside while `apply --reinstall` puts the package's copy of it in place. */
+    aside(version: string): string;
 }
 
 export function layout(root: string): Layout {
@@ -49,12 +60,17 @@ export function layout(root: string): Layout {
         state: join(updateDir, 'state'),
         statusFile: join(updateDir, 'status.json'),
         lockFile: join(updateDir, 'state', 'apply.lock'),
+        stateFile: join(updateDir, 'state', 'state.json'),
+        failedFile: join(updateDir, 'state', 'failed-versions.json'),
+        ca: join(updateDir, 'ca'),
         unitFile: join(units, `${SERVICE}.service`),
+        resumeUnitFile: join(units, RESUME_UNIT),
         airgapDropIn: join(units, `${SERVICE}.service.d`, 'airgap.conf'),
         sbin: at('usr/local/sbin'),
         proc: at('proc'),
         tool: (name) => at(`usr/bin/${name}`),
         release: (version) => join(opt, 'releases', checked(version)),
         incoming: (version) => join(opt, 'releases', `.incoming-${checked(version)}`),
+        aside: (version) => join(opt, 'releases', `.replaced-${checked(version)}`),
     };
 }

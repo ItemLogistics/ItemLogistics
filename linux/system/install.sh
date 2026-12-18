@@ -15,8 +15,9 @@
 # moved only with drop-ins that fit), the free port and the network ranges. Then it creates the user
 # itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's, read-only for the app), points
 # the symlinks current and updater at it, installs the unit, the drop-in and the wrappers itemlogistics-update and
-# itemlogistics-cert, starts the app and waits for /health?node=1. A newer package goes in beside the running one;
-# if it does not get healthy, current, the unit and the air-gap drop-in go back and the old release starts again.
+# itemlogistics-cert and the resume unit, starts the app and waits for /health?node=1. A newer package goes in beside
+# the running one; if it does not get healthy, current, updater, the units and the air-gap drop-in go back and the old
+# release starts again.
 # Running it again with the same package changes nothing and restarts nothing.
 #
 # IL_ROOT=<folder> puts every path below that folder, and IL_HEALTH_TRIES the seconds to wait for health: for the
@@ -90,7 +91,7 @@ for f in InventoryStore.App node/node; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
 for f in node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
-  system/itemlogistics-update system/itemlogistics-cert; do
+  system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
 done
 version=$(head -n 1 "$pkg/VERSION")
@@ -116,6 +117,9 @@ case $lock_pid in
     fi
     ;;
 esac
+# An update or rollback that a power cut or a kill ended is finished by its resume first (state.json, section 4.4).
+[ ! -e "$UPDATE_DIR/state/state.json" ] || refuse "an update did not end ($UPDATE_DIR/state/state.json); run
+  'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
 
 # .NET does not start without SSE4.2 and POPCNT.
 if ! grep -qw sse4_2 "$R/proc/cpuinfo" || ! grep -qw popcnt "$R/proc/cpuinfo"; then
@@ -304,16 +308,17 @@ put() {
 }
 changed=no
 
-# An update keeps the unit and the air-gap drop-in it replaces, to put them back if it switches back.
+# An update keeps the units and the air-gap drop-in it replaces, to put them back if it switches back.
+RESUME=$UNITS/itemlogistics-update-resume.service
 if [ -n "$installed" ] && [ "$installed" != "$version" ]; then
   saved=$(mktemp -d)
-  for f in "$UNITS/$NAME.service" "$DROPINS/airgap.conf"; do
+  for f in "$UNITS/$NAME.service" "$RESUME" "$DROPINS/airgap.conf"; do
     if [ -f "$f" ]; then cp -p "$f" "$saved/" || fail "could not keep a copy of $f"; fi
   done
 fi
-# Puts them back: the files of $saved, and no air-gap drop-in where there was none.
+# Puts them back: the files of $saved, and no resume unit or air-gap drop-in where there was none.
 restore() {
-  for f in "$UNITS/$NAME.service" "$DROPINS/airgap.conf"; do
+  for f in "$UNITS/$NAME.service" "$RESUME" "$DROPINS/airgap.conf"; do
     if [ -f "$saved/${f##*/}" ]; then
       cmp -s "$saved/${f##*/}" "$f" || { cp -p "$saved/${f##*/}" "$f.new" && mv -f "$f.new" "$f"; } || return 1
     else
@@ -364,6 +369,7 @@ if [ "$move_old" = yes ]; then
 fi
 
 put "$UNITS/$NAME.service" "$here/itemlogistics.service" 0644 && changed=yes
+put "$RESUME" "$here/itemlogistics-update-resume.service" 0644 && changed=yes
 put "$SBIN/itemlogistics-update" "$here/itemlogistics-update" 0755 || true
 put "$SBIN/itemlogistics-cert" "$here/itemlogistics-cert" 0755 || true
 
@@ -402,9 +408,12 @@ link() {
   ln -sfn "releases/$2" "$OPT/.$1.new"
   mv -T "$OPT/.$1.new" "$OPT/$1"
 }
+# updater moves with current: the resume unit runs its update.mjs before the app starts (an earlier one may lack it).
 switched=no
+old_updater=$(readlink "$OPT/updater" 2>/dev/null || true)
 if [ "$installed" != "$version" ]; then
   link current "$version"
+  link updater "$version"
   switched=yes
 fi
 
@@ -441,12 +450,13 @@ healthy() {
 if ! healthy; then
   if [ "$switched" = yes ] && [ -n "$installed" ] && [ -d "$OPT/releases/$installed" ]; then
     link current "$installed"
+    [ -z "$old_updater" ] || link updater "${old_updater##*/}"
     if ! restore; then
       say "could not put back the earlier unit and air-gap drop-in; they are in $saved"
       saved=
     fi
     systemctl restart "$NAME" || true
-    fail "$version did not get healthy on port $port; $installed runs again with its unit and air-gap drop-in.
+    fail "$version did not get healthy on port $port; $installed runs again with its units and air-gap drop-in.
   See: journalctl -u $NAME"
   fi
   fail "$NAME.service did not get healthy on port $port. See: journalctl -u $NAME"

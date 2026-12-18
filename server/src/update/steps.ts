@@ -1,26 +1,26 @@
-// What apply and rollback share: the run's environment, the named steps (logged now; P3b records them in state.json
-// for the resume unit through Env.record), starting a release and checking it, and going back to a release with a
-// backup set (docs/offline-updates.md, section 4.4, steps 6 and 8).
+// What apply, rollback and resume share: the run's environment, the named steps (logged, and written to state.json
+// for the resume unit through Env.record, state.ts), starting a release and checking it, going back to a release with
+// a backup set (docs/offline-updates.md, section 4.4, steps 6 and 8) and finishing step 7.
 import type { TrustedKey } from './keys.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
-import { restoreDatabase, restoreUnits, type BackupSet } from './backup.ts';
-import { pointAt } from './release.ts';
+import { restoreData, restoreUnits, type BackupSet } from './backup.ts';
+import { prune } from './prune.ts';
+import { ensureRelease, pointAt, putWrappers } from './release.ts';
 import {
     daemonReload, mainProcessIn, servicePort, startTimeout, startWatched, stopService, waitHealthy, type Systemctl,
 } from './service.ts';
 import type { FileSystems } from './staging.ts';
+import { restoreByHand, type Step } from './state.ts';
 
-export type Step =
-    | 'verify' | 'stage' | 'unpack' | 'stop' | 'backup' | 'switch' | 'start' | 'healthy' | 'finish'
-    | 'switch-back' | 'restore' | 'start-old' | 'restored';
+export type { Step } from './state.ts';
 
 export interface Env {
     readonly l: Layout;
     readonly keys: readonly TrustedKey[];
     readonly log: Log;
     readonly sc: Systemctl;
-    /** Records that a step is done; P3b writes state.json here. */
+    /** Records that a step is done: writes state.json (cli.ts, a RunState). */
     readonly record?: (step: Step, detail: Record<string, string>) => Promise<void>;
     /** Called once the app is about to stop: from then on a closed terminal or Ctrl-C must not end the run. */
     readonly protect?: () => void;
@@ -28,14 +28,20 @@ export interface Env {
     readonly healthTimeoutMs?: number;
     readonly healthIntervalMs?: number;
     readonly failAfter?: string;
+    /** Test builds only: the run waits ten minutes right after this step is recorded, to be killed there. */
+    readonly pauseAt?: string;
     /** Tests only: free space and devices. */
     readonly fs?: FileSystems;
     /** Runs `update.mjs selftest` of a release; true when it passes. */
     readonly selftest: (version: string) => Promise<boolean>;
 }
 
-/** planned: a rollback without --yes, which only says what it would do (not kept in status.json). */
-export type Result = 'updated' | 'rolled-back' | 'reverted' | 'failed' | 'refused' | 'pruned' | 'planned';
+/**
+ * planned: a rollback without --yes, which only says what it would do (not kept in status.json). interrupted: a run
+ * that a power cut or a kill ended before its new release started, put back by resume. nothing: resume found no
+ * open run (not kept in status.json either).
+ */
+export type Result = 'updated' | 'rolled-back' | 'reverted' | 'failed' | 'refused' | 'pruned' | 'planned' | 'interrupted' | 'nothing';
 
 export interface Outcome {
     readonly result: Result;
@@ -45,10 +51,17 @@ export interface Outcome {
     readonly backup?: string;
 }
 
-/** Logs and records a finished step; in a test build fails right after the step IL_TEST_FAIL_AFTER names. */
+/**
+ * Logs and records a finished step. In a test build it waits after the step IL_TEST_PAUSE_AT names (to be killed
+ * there, as a power cut would end it) and fails right after the step IL_TEST_FAIL_AFTER names.
+ */
 export async function done(env: Env, step: Step, detail: Record<string, string> = {}): Promise<void> {
     env.log.info(`step ${step} done${Object.keys(detail).length ? ` ${JSON.stringify(detail)}` : ''}`);
     await env.record?.(step, detail);
+    if (env.pauseAt === step) {
+        env.log.info(`paused after the step ${step} (test build)`);
+        await new Promise((resolve) => setTimeout(resolve, 600_000));
+    }
     if (env.failAfter === step) throw new Error(`test failure injected after the step ${step}`);
 }
 
@@ -73,9 +86,11 @@ export interface Back {
 }
 
 /**
- * Stops the app, points current at back.version, puts the set's unit and drop-in back, restores its database files
- * when asked (only once the app is surely stopped), starts and checks. Null when that release runs healthy again,
- * else what went wrong; it goes on as far as it safely can.
+ * Stops the app, points current at back.version, puts the set's units and drop-in back, restores its data (database,
+ * the rest of the data folder, ca/) when asked, only once the app is surely stopped, starts and checks. Records `back`
+ * before the data goes back (without data the step the run reached stays: a resume puts current and the units back
+ * the same way, and does not count the version as failed for an interruption) and `back-done` once the files are
+ * back. Null when that release runs healthy again, else what went wrong; it goes on as far as it safely can.
  */
 export async function goBack(env: Env, back: Back): Promise<string | null> {
     const { l, sc, log } = env;
@@ -86,14 +101,9 @@ export async function goBack(env: Env, back: Back): Promise<string | null> {
         return `could not stop the app, so nothing was put back: ${(error as Error).message}`;
     }
     try {
-        await pointAt(l, 'current', back.version);
-        if (back.set && await restoreUnits(l, back.set)) await daemonReload(sc);
-        await done(env, 'switch-back', { current: back.version });
-        if (back.restoreData && back.set) {
-            await restoreDatabase(l, back.set);
-            log.info(`restored the database files of ${back.set.name} (sha256 checked)`);
-            await done(env, 'restore', { set: back.set.name });
-        }
+        if (back.restoreData && back.set) await done(env, 'back', { current: back.version });
+        await putBack(env, back);
+        await done(env, 'back-done', { current: back.version });
     } catch (error) {
         return `could not put ${back.version} back: ${(error as Error).message}`;
     }
@@ -107,9 +117,45 @@ export async function goBack(env: Env, back: Back): Promise<string | null> {
     return null;
 }
 
+/** The files of the way back, with the app stopped: the release, current, the units and, if asked, the data. */
+export async function putBack(env: Env, back: Back): Promise<void> {
+    const { l, sc, log } = env;
+    await ensureRelease(l, back.version);
+    await pointAt(l, 'current', back.version);
+    if (back.set && await restoreUnits(l, back.set)) {
+        log.info(`put back the units of ${back.set.name}`);
+        await daemonReload(sc);
+    }
+    if (back.restoreData && back.set) {
+        await restoreData(l, back.set);
+        log.info(`restored the data of ${back.set.name} (sha256 checked)`);
+    }
+}
+
+/**
+ * Step 7 once the release `to` ran healthy: the updater link (only when the new updater passes its self test) and the
+ * wrappers, then prune. Records `finish`. Errors are logged: the release runs, the rest is tidied by a later run.
+ */
+export async function finish(env: Env, to: string): Promise<void> {
+    const { l, log } = env;
+    try {
+        if (await env.selftest(to)) {
+            await pointAt(l, 'updater', to);
+            await putWrappers(l, to);
+            log.info(`the updater is now the one of ${to}`);
+        } else {
+            log.error(`the self test of ${to}'s updater failed; the updater stays the one that ran this run`);
+        }
+        await prune(env, { ownRun: true });
+        await done(env, 'finish');
+    } catch (error) {
+        log.error(`after the switch to ${to}: ${(error as Error).message}`);
+    }
+}
+
 /** The lines for an app that is down after a failed way back. */
 export const manualSteps = (l: Layout, version: string, set: BackupSet | null): string =>
     `ItemLogistics may be down. By hand: sudo systemctl stop itemlogistics; check that ${l.current} points at `
-    + `releases/${version}${set ? `; copy the inventory.db* files of ${set.dir} into ${l.data} (owner itemlogistics)` : ''}; `
-    + 'sudo systemctl start itemlogistics; see journalctl -u itemlogistics and the run log in '
-    + `${l.state}.`;
+    + `releases/${version}${set ? `; if the newer version had started: ${restoreByHand(l, set.dir)}` : ''}; `
+    + 'sudo systemctl start itemlogistics (the resume unit runs first and finishes what it can); see journalctl -u '
+    + `itemlogistics and the run log in ${l.state}.`;

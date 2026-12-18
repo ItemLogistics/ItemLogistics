@@ -1,20 +1,28 @@
 // The backup set of a run (docs/offline-updates.md, section 4.4, step 4) and putting it back (step 8). While the app
-// is stopped, the SQLite files of the data folder (inventory.db and its -wal, -shm and -journal, as they lie: copied
-// together after the stop they are consistent) and the unit with the air-gap drop-in go into
-// backups/<from>-to-<to>-<UTC time>/ (root 0700), with backup.json naming each file's size, sha256, mode and owner,
-// synced, then the marker `complete`. A restore checks every sha256 first, removes the database files of the data
-// folder, copies the set back under temporary names (owner and mode as they were), renames them into place and checks
-// the bytes again: the data folder then holds exactly the bytes it held at the backup. Links are never followed: a
-// database file that is a link refuses the run before anything stops.
+// is stopped, backups/<from>-to-<to>-<UTC time>/ (root 0700) gets: the SQLite files of the data folder (inventory.db
+// and its -wal, -shm and -journal, as they lie: copied together after the stop they are consistent), checked on a
+// scratch copy with PRAGMA integrity_check (dbcheck.ts); the rest of the data folder in data/ (sign-in keys,
+// https.pfx, local-api.key, ...; not backups/, logs/ or tools/ with cloudflared) and the CA folder in ca/ (tree.ts);
+// the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256, mode and owner and what
+// was skipped (a symbolic link is never followed), synced, then the marker `complete`. A restore checks every sha256
+// first, then puts the files back under temporary names renamed into place (owner and mode as they were) and checks
+// the database bytes again: every file of the set then has the bytes it had at the backup, and a database file that
+// was not there is removed; other files the newer version added stay. A database file that is a link refuses the run
+// before anything stops.
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
-import type { Layout } from './paths.ts';
+import { RESUME_UNIT, type Layout } from './paths.ts';
 import { isVersion } from './rules.ts';
+import { copyTree, isTreeEntry, restoreTree, treeBytes, type TreeEntry } from './tree.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const DB_FILES = ['inventory.db', 'inventory.db-wal', 'inventory.db-shm', 'inventory.db-journal'] as const;
-export const UNIT_FILES = ['itemlogistics.service', 'airgap.conf'] as const;
+export const UNIT_FILES = ['itemlogistics.service', RESUME_UNIT, 'airgap.conf'] as const;
+/** Not in a backup set: the database files (saved on their own), the app's own backups, its logs, downloaded tools. */
+const NOT_DATA = new Set<string>([...DB_FILES, 'backups', 'logs', 'tools']);
+export const notData = (path: string): boolean => NOT_DATA.has(path) || /^\..+\.restore$/.test(path.split('/').at(-1)!);
 const SET_NAME = /^(\d{2}\.\d{4}\.\d{4}-[a-z]+)-to-(\d{2}\.\d{4}\.\d{4}-[a-z]+)-(\d{8}T\d{6}Z)$/;
 
 export interface SavedFile {
@@ -27,7 +35,8 @@ export interface SavedFile {
 }
 
 export interface BackupInfo {
-    readonly format: 1;
+    /** 2 since the rest of the data and ca/ are kept (a set of format 1 has neither). */
+    readonly format: 1 | 2;
     readonly from: string;
     readonly to: string;
     readonly created: string;
@@ -40,15 +49,23 @@ export interface BackupInfo {
     readonly files: readonly SavedFile[];
     /** The unit and the air-gap drop-in as they were (in units/); one that was not there is not listed. */
     readonly units: readonly SavedFile[];
+    /** The rest of the data folder (in data/) and the CA folder (in ca/), folders before their files. */
+    readonly data: readonly TreeEntry[];
+    readonly ca: readonly TreeEntry[];
+    /** What was not copied and why (a symbolic link, a special file). */
+    readonly skipped: readonly string[];
 }
 
 export interface BackupSet {
     readonly name: string;
     readonly dir: string;
     readonly info: BackupInfo;
+    /** Set by takeBackup only: null when the copy of the database passed PRAGMA integrity_check, else what failed. */
+    readonly integrity?: string | null;
 }
 
-const unitPath = (l: Layout, name: string): string => (name === 'airgap.conf' ? l.airgapDropIn : l.unitFile);
+const unitPath = (l: Layout, name: string): string =>
+    (name === 'airgap.conf' ? l.airgapDropIn : name === RESUME_UNIT ? l.resumeUnitFile : l.unitFile);
 
 /** The data folder must be a folder, not a link; each database file a regular file or absent. Returns their bytes. */
 export async function databaseSize(l: Layout): Promise<number> {
@@ -65,6 +82,11 @@ export async function databaseSize(l: Layout): Promise<number> {
         total += s.size;
     }
     return total;
+}
+
+/** What a backup set needs on its file system: the database twice (the set and the checked copy), the rest, ca/. */
+export async function backupBytes(l: Layout): Promise<number> {
+    return 2 * await databaseSize(l) + await treeBytes(l.data, notData) + await treeBytes(l.ca);
 }
 
 /** Copies the files of names in folder `from` (those that exist) into `to`, root 0600, with what was copied. */
@@ -85,18 +107,35 @@ async function saveFiles(names: readonly string[], pathOf: (name: string) => str
 export async function takeBackup(l: Layout, from: string, to: string, now = new Date()): Promise<BackupSet> {
     await databaseSize(l);
     const sequence = 1 + Math.max(0, ...(await listBackups(l)).map(({ set }) => set?.info.sequence ?? 0));
-    const name = `${from}-to-${to}-${stamp(now)}`;
+    // A set of the same two versions from the same second (a run again right after a resume) gets the next free
+    // second in its name: the name is a label, sets are ordered by their sequence.
+    let name = '';
+    for (let tries = 0; !name; tries++) {
+        const candidate = `${from}-to-${to}-${stamp(new Date(now.getTime() + tries * 1000))}`;
+        try {
+            await mkdir(join(l.backups, candidate), { mode: 0o700 });
+            name = candidate;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || tries >= 59) throw error;
+        }
+    }
     const dir = join(l.backups, name);
-    await mkdir(dir, { mode: 0o700 });
     await mkdir(join(dir, 'units'), { mode: 0o700 });
     const files = await saveFiles(DB_FILES, (n) => join(l.data, n), dir);
     const units = await saveFiles(UNIT_FILES, (n) => unitPath(l, n), join(dir, 'units'));
-    const info: BackupInfo = { format: 1, from, to, created: now.toISOString(), sequence, files, units };
+    const data = await copyTree(l.data, join(dir, 'data'), notData);
+    const ca = await copyTree(l.ca, join(dir, 'ca'));
+    const skipped = [...data.skipped.map((s) => `data/${s}`), ...ca.skipped.map((s) => `ca/${s}`)];
+    const info: BackupInfo = {
+        format: 2, from, to, created: now.toISOString(), sequence, files, units, data: data.entries, ca: ca.entries, skipped,
+    };
     await syncDir(join(dir, 'units'));
+    await syncDir(dir);
+    const integrity = await checkDatabaseCopy(dir, files.map((f) => f.name));
     await writeAtomic(join(dir, 'backup.json'), `${JSON.stringify(info, null, 2)}\n`, 0o600);
     await writeAtomic(join(dir, 'complete'), '', 0o600);
     await syncDir(l.backups);
-    return { name, dir, info };
+    return { name, dir, info, integrity };
 }
 
 const isSaved = (value: unknown, names: readonly string[]): value is SavedFile => {
@@ -113,15 +152,18 @@ export async function readBackup(l: Layout, name: string): Promise<BackupSet | n
     if ((await lstatOrNull(join(dir, 'complete')))?.isFile() !== true) return null;
     let info: BackupInfo;
     try {
-        info = JSON.parse((await readSmall(join(dir, 'backup.json'))) ?? 'null') as BackupInfo;
+        const read = JSON.parse((await readSmall(join(dir, 'backup.json'), 8 * 1024 * 1024)) ?? 'null') as BackupInfo;
+        info = read?.format === 1 ? { ...read, data: [], ca: [], skipped: [] } : read;
     } catch {
         return null;
     }
-    if (info?.format !== 1 || info.from !== m[1] || info.to !== m[2] || !isVersion(info.from) || !isVersion(info.to)) return null;
+    if ((info?.format !== 1 && info?.format !== 2) || info.from !== m[1] || info.to !== m[2] || !isVersion(info.from) || !isVersion(info.to)) return null;
     if (typeof info.created !== 'string' || Number.isNaN(Date.parse(info.created))) return null;
     if (!Number.isSafeInteger(info.sequence) || info.sequence < 1) return null;
     if (!Array.isArray(info.files) || !info.files.every((f) => isSaved(f, DB_FILES))) return null;
     if (!Array.isArray(info.units) || !info.units.every((f) => isSaved(f, UNIT_FILES))) return null;
+    if (![info.data, info.ca].every((t) => Array.isArray(t) && t.every(isTreeEntry))) return null;
+    if (!Array.isArray(info.skipped) || !info.skipped.every((s) => typeof s === 'string')) return null;
     return { name, dir, info };
 }
 
@@ -140,12 +182,17 @@ export async function listBackups(l: Layout): Promise<{ name: string; set: Backu
 
 /** Refuses unless every file of the set still has the bytes backup.json names. */
 export async function checkBackup(set: BackupSet): Promise<void> {
-    for (const [folder, files] of [[set.dir, set.info.files], [join(set.dir, 'units'), set.info.units]] as const) {
-        for (const f of files) {
-            const { size, sha256 } = await hashFile(join(folder, f.name)).catch(() => ({ size: -1, sha256: '' }));
-            if (size !== f.size || sha256 !== f.sha256) {
-                throw new UpdateRefused(0, `the backup set ${set.name} is damaged: ${f.name} does not have the bytes it had`);
-            }
+    const tree = (sub: string, entries: readonly TreeEntry[]) =>
+        entries.filter((e) => e.type === 'file').map((e) => ({ path: join(set.dir, sub, e.path), name: `${sub}/${e.path}`, size: e.size, sha256: e.sha256 }));
+    const all = [
+        ...set.info.files.map((f) => ({ ...f, path: join(set.dir, f.name) })),
+        ...set.info.units.map((f) => ({ ...f, path: join(set.dir, 'units', f.name) })),
+        ...tree('data', set.info.data), ...tree('ca', set.info.ca),
+    ];
+    for (const f of all) {
+        const { size, sha256 } = await hashFile(f.path).catch(() => ({ size: -1, sha256: '' }));
+        if (size !== f.size || sha256 !== f.sha256) {
+            throw new UpdateRefused(0, `the backup set ${set.name} is damaged: ${f.name} does not have the bytes it had`);
         }
     }
 }
@@ -164,11 +211,16 @@ async function putBack(folder: string, saved: readonly SavedFile[], names: reado
     }
 }
 
-/** Step 8: the database files of the set back into the data folder, byte for byte. The app must be stopped. */
-export async function restoreDatabase(l: Layout, set: BackupSet): Promise<void> {
+/**
+ * Step 8: the database files, the rest of the data folder and ca/ of the set back, byte for byte. The app must be
+ * stopped. Idempotent: after a power cut in the middle it runs again and ends the same.
+ */
+export async function restoreData(l: Layout, set: BackupSet): Promise<void> {
     await checkBackup(set);
     const data = await lstatOrNull(l.data);
     if (!data?.isDirectory()) throw new Error(`${l.data} is not a folder (or is a link); nothing was restored`);
+    await restoreTree(join(set.dir, 'data'), l.data, set.info.data);
+    await restoreTree(join(set.dir, 'ca'), l.ca, set.info.ca);
     await putBack(set.dir, set.info.files, DB_FILES, (n) => join(l.data, n));
     await syncDir(l.data);
     for (const f of set.info.files) {

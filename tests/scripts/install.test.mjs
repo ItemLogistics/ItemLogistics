@@ -146,6 +146,12 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.deepEqual(readdirSync(t.at('opt/itemlogistics/releases')), [V1], 'no .incoming folder is left');
     assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'),
         readFileSync(repo('linux/system/itemlogistics.service'), 'utf8'));
+    // The resume unit runs the updater before the app starts; the app's unit requires it.
+    assert.equal(readFileSync(t.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'),
+        readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'));
+    assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8'), /^Requires=itemlogistics-update-resume\.service$/m);
+    // Finishing a healthy run puts the new wrappers in place: /usr/local/sbin must be writable under ProtectSystem=strict.
+    assert.match(readFileSync(repo('linux/system/itemlogistics-update-resume.service'), 'utf8'), /^ReadWritePaths=.* -\/usr\/local\/sbin$/m);
     assert.match(readFileSync(t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf'), 'utf8'),
         /^\[Service\]\nIPAddressDeny=any\nIPAddressAllow=localhost 192\.168\.10\.0\/24\n$/m);
     for (const wrapper of ['itemlogistics-update', 'itemlogistics-cert']) {
@@ -167,7 +173,7 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
 
     // The unit and the drop-in as systemd reads them, where systemd-analyze is installed and new enough for --root
     // with verify (older ones say "--root is only supported for cat-config").
-    const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service'], { encoding: 'utf8' });
+    const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service', 'itemlogistics-update-resume.service'], { encoding: 'utf8' });
     if (!verify.error && !/unrecognized option|unknown option|only supported for/i.test(verify.stderr)) {
         assert.equal(`${verify.status} ${verify.stderr}`, '0 ', 'systemd-analyze verify');
     }
@@ -223,10 +229,13 @@ test('a newer package that does not get healthy is switched back', () => withSet
     assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
 }));
 
-test('a switch back also puts back the unit and the air-gap drop-in of the old release', () => withSetup((t) => {
+test('a switch back also puts back the units, the updater and the air-gap drop-in of the old release', () => withSetup((t) => {
     const unit = t.at('etc/systemd/system/itemlogistics.service');
+    const resume = t.at('etc/systemd/system/itemlogistics-update-resume.service');
     const dropin = t.at('etc/systemd/system/itemlogistics.service.d/airgap.conf');
     ok(t.run(t.pkg(V1), ['--lan', '192.168.10.0/24']));
+    // An install from before the resume unit: the switch back removes it again.
+    rmSync(resume);
     const before = [readFileSync(unit, 'utf8'), readFileSync(dropin, 'utf8')];
     const app = t.pkg(V2);
     writeFileSync(join(app, 'system/itemlogistics.service'), `${before[0]}# changed in ${V2}\n`);
@@ -235,8 +244,10 @@ test('a switch back also puts back the unit and the air-gap drop-in of the old r
     mkdirSync(join(t.work, 'tmp'));
     const result = t.run(app, ['--lan', '192.168.10.0/24 10.20.0.0/16'], { env: { TMPDIR: join(t.work, 'tmp') } });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /26\.1218\.1000-plus runs again with its unit and air-gap drop-in/);
+    assert.match(result.stderr, /26\.1218\.1000-plus runs again with its units and air-gap drop-in/);
     assert.deepEqual([readFileSync(unit, 'utf8'), readFileSync(dropin, 'utf8')], before);
+    assert.equal(existsSync(resume), false);
+    assert.equal(readlinkSync(t.at('opt/itemlogistics/updater')), `releases/${V1}`);
     assert.equal(mode(unit), '644');
     assert.match(t.calls(), /daemon-reload\n(.*\n)*systemctl daemon-reload\nsystemctl restart itemlogistics\n(.*\n)*$/,
         'reloaded after the files went back, then restarted');
@@ -384,6 +395,11 @@ test('refusals come before any change', () => withSetup((t) => {
             rmSync(t.at('var'), { recursive: true });
             rmSync(t.at('proc/4711'), { recursive: true });
         }],
+        // An update that a power cut ended is open: its resume comes first.
+        [() => {
+            mkdirSync(t.at('var/lib/itemlogistics-update/state'), { recursive: true });
+            writeFileSync(t.at('var/lib/itemlogistics-update/state/state.json'), '{}');
+        }, /an update did not end .*state\.json\); run\n.*itemlogistics-update resume/s, () => rmSync(t.at('var'), { recursive: true })],
         [() => rmSync(join(app, 'node/server.mjs')), /node\/server\.mjs is missing/, () => writeFileSync(join(app, 'node/server.mjs'), '')],
         [() => rmSync(join(app, 'node/update.mjs')), /node\/update\.mjs is missing/, () => writeFileSync(join(app, 'node/update.mjs'), '')],
         // As on a file system mounted noexec, where the kernel refuses to run it.

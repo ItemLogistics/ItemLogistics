@@ -1,0 +1,27 @@
+# Finishes or undoes an update or rollback that a power cut or a kill ended, before the app starts: it runs the
+# updater's `resume` (docs/offline-updates.md, section 4.4, "Power loss"). itemlogistics.service requires it, so it
+# runs before every start of the app; when it fails, the app does not start on half-restored data. It exits at once
+# when no run is open; while an update or rollback runs, it lets the app start only where that run starts it itself,
+# and fails while files are being changed. install.sh and the updater install it from the release; switching back
+# puts the earlier one back.
+
+[Unit]
+Description=ItemLogistics: finish an interrupted update before the app starts
+Before=itemlogistics.service
+# Local file systems only: /opt and /var/lib must be mounted, nothing else is needed.
+RequiresMountsFor=/opt/itemlogistics /var/lib/itemlogistics /var/lib/itemlogistics-update
+
+[Service]
+Type=oneshot
+# No RemainAfterExit: it runs again before each start of the app, also one by hand after an interrupted run.
+ExecStart=/opt/itemlogistics/updater/node/node /opt/itemlogistics/updater/node/update.mjs resume
+# Restoring a large database takes a while; the app waits for it.
+TimeoutStartSec=30min
+UMask=0022
+# It writes only the release links, the data folder, its own folder, the units it puts back and, when it finishes a
+# healthy run, the wrappers in /usr/local/sbin.
+ProtectSystem=strict
+ReadWritePaths=-/opt/itemlogistics -/var/lib/itemlogistics -/var/lib/itemlogistics-update /etc/systemd/system -/usr/local/sbin
+ProtectHome=yes
+PrivateTmp=yes
+IPAddressDeny=any

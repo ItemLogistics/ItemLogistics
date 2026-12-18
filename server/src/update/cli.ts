@@ -1,18 +1,21 @@
-// The commands of itemlogistics-update (docs/offline-updates.md, section 4.2). apply, rollback and prune hold the lock
-// (lock.ts) and keep a run log; apply and rollback write status.json. The root unit's run and resume, state.json and
-// the unit refresh come with phase P3b, the certificate tool with PH1.
+// The commands of itemlogistics-update (docs/offline-updates.md, section 4.2). apply, rollback, resume and prune hold
+// the lock (lock.ts) and keep a run log; apply and rollback record each step in state.json (state.ts) and, like
+// resume, write status.json. The update unit's run comes with the web upload (P5), the certificate tool with PH1.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { apply } from './apply.ts';
+import { noteOutcome } from './failed.ts';
 import type { TrustedKey } from './keys.ts';
-import { takeLock } from './lock.ts';
+import { LockBusy, takeLock } from './lock.ts';
 import { Log, type Io } from './log.ts';
-import { layout } from './paths.ts';
+import { layout, type Layout } from './paths.ts';
 import { prune } from './prune.ts';
+import { resume } from './resume.ts';
 import { rollback } from './rollback.ts';
 import { selftest } from './selftest.ts';
 import { runApart, systemctl, type Systemctl } from './service.ts';
 import type { FileSystems } from './staging.ts';
+import { APP_MAY_START, LEFT_OPEN, readState, RunState, type Command } from './state.ts';
 import { printStatus, writeStatus } from './status.ts';
 import type { Env, Outcome } from './steps.ts';
 import { checkPackage, checkSigned, checkVersions, readSignedFile, UpdateRefused } from './verify.ts';
@@ -20,17 +23,20 @@ import { checkPackage, checkSigned, checkVersions, readSignedFile, UpdateRefused
 export type { Io } from './log.ts';
 
 export const USAGE = `usage: itemlogistics-update verify <package.tar.gz> [<package.tar.gz.sig.json>]
-       itemlogistics-update apply <package.tar.gz> [<package.tar.gz.sig.json>]
+       itemlogistics-update apply [--reinstall] <package.tar.gz> [<package.tar.gz.sig.json>]
        itemlogistics-update status
        itemlogistics-update rollback [--keep-data] --yes
+       itemlogistics-update resume
        itemlogistics-update prune
        itemlogistics-update keys
   verify    checks the signature, the version order and the package's size and sha256; changes nothing
-  apply     verifies, unpacks, stops the app, backs up its database, switches to the new release and starts it;
-            if it does not get healthy, the old release comes back with the database as it was
-  status    shows the installed and previous release, the last run and the backup sets
-  rollback  goes back to the previous release with the database of its backup set (--keep-data: keeps the
-            current database); without --yes it only says what it would do
+  apply     verifies, unpacks, stops the app, backs up its data, switches to the new release and starts it;
+            if it does not get healthy, the old release comes back with the data as it was. --reinstall: the
+            installed version again, or a version that failed here before
+  status    shows the installed and previous release, an open run, failed versions, the last run, the backup sets
+  rollback  goes back to the previous release with the data of its backup set (--keep-data: keeps the current
+            data); without --yes it only says what it would do
+  resume    finishes or undoes a run that a power cut or a kill ended; the resume unit runs it before the app starts
   prune     removes old releases, backup sets and leftovers (apply does it after each update)
   keys      lists the signing keys this updater trusts`;
 
@@ -42,6 +48,7 @@ export interface Context {
     /** Test builds only (main.ts): a shorter health wait, a failure injected after a step. */
     readonly healthTimeoutMs?: number;
     readonly failAfter?: string;
+    readonly pauseAt?: string;
     /** Called when the app is about to stop: signals must not end the run from then on. */
     readonly protect?: () => void;
     /** Tests only. */
@@ -51,7 +58,7 @@ export interface Context {
 }
 
 const LATER: Record<string, string> = {
-    run: 'the update unit', resume: 'the resume unit',
+    run: 'the update unit',
 };
 
 // Control characters (C0 but tab, DEL, C1), the Arabic letter mark, zero-width characters, the left-to-right and
@@ -119,45 +126,113 @@ const releaseSelftest = (root: string) => (version: string): Promise<boolean> =>
 };
 
 const DONE: readonly string[] = ['updated', 'reverted', 'pruned'];
+/** resume did its work when the old release is back in place too: the app may start. */
+const RESUMED: readonly string[] = [...DONE, 'rolled-back', 'interrupted', 'nothing'];
+/** Not kept in status.json: a dry run, and a resume that found nothing to do. */
+const NOT_KEPT: readonly string[] = ['planned', 'nothing'];
 
-/** Runs body with the lock held and a run log open; records the outcome in status.json (not for prune). */
-async function locked(context: Context, command: string, body: (env: Env) => Promise<Outcome>): Promise<number> {
+/**
+ * Runs body with the lock held, a run log open and, for apply and rollback, state.json written at each step; records
+ * the outcome in status.json (not for prune), then removes state.json unless the run failed half way back or a resume
+ * did not end its work. A resume that finds another updater running ends at once (busyResume).
+ */
+async function locked(context: Context, command: string, body: (env: Env, state: RunState) => Promise<Outcome>): Promise<number> {
     const l = layout(context.root);
     const log = new Log(context.io);
-    const lock = await takeLock(l, command, (line) => log.info(line));
+    let lock;
+    try {
+        lock = await takeLock(l, command, (line) => log.info(line));
+    } catch (error) {
+        if (!(error instanceof LockBusy) || command !== 'resume') throw error;
+        return await busyResume(l, log, error);
+    }
     const started = new Date();
+    const state = new RunState(l, (command === 'rollback' ? 'rollback' : 'apply') satisfies Command);
     let outcome: Outcome;
     try {
         await log.open(l.state, command, started);
         log.info(`itemlogistics-update ${command} (process ${process.pid})`);
         const env: Env = {
             l, log, keys: context.keys, sc: context.systemctl ?? systemctl(l), protect: context.protect,
-            healthTimeoutMs: context.healthTimeoutMs, failAfter: context.failAfter, fs: context.fs,
+            healthTimeoutMs: context.healthTimeoutMs, failAfter: context.failAfter, pauseAt: context.pauseAt, fs: context.fs,
             selftest: context.selftest ?? releaseSelftest(context.root),
+            record: command === 'prune' ? undefined : (step, detail) => state.write(step, detail),
         };
         try {
-            outcome = await body(env);
+            outcome = await body(env, state);
         } catch (error) {
             if (error instanceof UpdateRefused) outcome = { result: 'refused', message: refusal(error) };
             else {
-                // Apply and rollback catch every error once the app is stopped, so this one came before that.
+                // Apply and rollback catch every error once the app is stopped, so this one came before that; resume
+                // may have stopped the app and switched current already.
                 log.info(`error: ${(error as Error).stack ?? String(error)}`);
-                outcome = { result: 'failed', message: `${printable((error as Error).message ?? String(error))} (the app was not stopped)` };
+                const message = printable((error as Error).message ?? String(error));
+                outcome = { result: 'failed', message: command === 'resume' ? message : `${message} (the app was not stopped)` };
             }
         }
+        const good = command === 'resume' ? RESUMED : DONE;
         if (outcome.result === 'refused') log.error(outcome.message);
-        else if (outcome.result === 'planned') log.info(outcome.message);
-        else if (DONE.includes(outcome.result)) log.info(`done: ${outcome.message}`);
+        else if (NOT_KEPT.includes(outcome.result)) log.info(outcome.message);
+        else if (good.includes(outcome.result)) log.info(`done: ${outcome.message}`);
         else log.error(outcome.message);
         // The last real run stays what status shows (and the app, later): prune and a dry run do not replace it.
-        if (command !== 'prune' && outcome.result !== 'planned') {
+        if (command !== 'prune' && !NOT_KEPT.includes(outcome.result)) {
             await writeStatus(l, { command, ...outcome, started: started.toISOString(), finished: new Date().toISOString(), log: log.name });
+        }
+        // A run that failed while its files were half put back stays open: the resume unit tries the way back again
+        // before the app can start. So does every resume that did not end its work (refused or failed): the next
+        // start of the app must not find the record gone. Every other end closes it.
+        const step = state.step;
+        const keep = command === 'resume'
+            ? !RESUMED.includes(outcome.result)
+            : outcome.result === 'failed' && step !== null && LEFT_OPEN.includes(step);
+        if (step !== null && keep) {
+            log.error(`${l.stateFile} stays (step ${step}): the app does not start until itemlogistics-update resume succeeds`);
+        } else {
+            await state.clear();
         }
     } finally {
         await log.close();
         await lock.release();
     }
-    return DONE.includes(outcome.result) || outcome.result === 'planned' ? 0 : 1;
+    return (command === 'resume' ? RESUMED : DONE).includes(outcome.result) || outcome.result === 'planned' ? 0 : 1;
+}
+
+/**
+ * resume while another updater holds the lock. The app's start during an apply or rollback pulls in the resume unit;
+ * it may go on only at a step where the run starts the app itself or the app runs anyway (APP_MAY_START). While files
+ * are being changed, or the holder is a resume or prune with a run open, the app must not start: exit 1.
+ */
+async function busyResume(l: Layout, log: Log, error: LockBusy): Promise<number> {
+    const open = await readState(l);
+    if (open === null) {
+        log.info(`nothing to resume: ${printable(error.message)}`);
+        return 0;
+    }
+    if ((error.holder === 'apply' || error.holder === 'rollback') && APP_MAY_START.includes(open.step)) {
+        log.info(`nothing to resume now: the ${error.holder} that runs is at the step ${open.step} and starts the app itself`);
+        return 0;
+    }
+    log.error(`the app must not start now: ${printable(error.message)}; the open ${open.command} ${open.from} -> ${open.to} `
+        + `is at the step ${open.step}, where files are being changed`);
+    return 1;
+}
+
+/** `resume`: nothing to do without an open run (no lock, no log); an invalid state.json fails, so the app stays down. */
+async function resumeCommand(context: Context, l: Layout): Promise<number> {
+    if ((await readState(l)) === null) {
+        context.io.out('itemlogistics-update: nothing to resume');
+        return 0;
+    }
+    return await locked(context, 'resume', async (env, state) => {
+        const open = await readState(l);
+        if (open === null) return { result: 'nothing', message: 'nothing to resume: the run ended meanwhile' };
+        state.adopt(open);
+        env.protect?.();
+        const outcome = await resume(env, open);
+        if (open.command === 'apply') await noteOutcome(l, outcome, (line) => env.log.error(line));
+        return outcome;
+    });
 }
 
 const wrongUse = (context: Context): number => {
@@ -177,10 +252,16 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'verify':
                 return files.length < 1 || files.length > 2 || flags.length > 0 ? wrongUse(context) : await verify(files, context);
             case 'apply': {
-                if (files.length < 1 || files.length > 2 || flags.length > 0) return wrongUse(context);
+                if (files.length < 1 || files.length > 2 || flags.some((f) => f !== '--reinstall')) return wrongUse(context);
                 const [tarball, sigPath = `${files[0]}.sig.json`] = files as [string, string?];
-                return await locked(context, 'apply', (env) => apply(env, tarball, sigPath));
+                return await locked(context, 'apply', async (env) => {
+                    const outcome = await apply(env, tarball, sigPath, { reinstall: flags.includes('--reinstall') });
+                    await noteOutcome(env.l, outcome, (line) => env.log.error(line));
+                    return outcome;
+                });
             }
+            case 'resume':
+                return args.length > 0 ? wrongUse(context) : await resumeCommand(context, layout(context.root));
             case 'rollback': {
                 if (files.length > 0 || flags.some((f) => f !== '--yes' && f !== '--keep-data')) return wrongUse(context);
                 const options = { yes: flags.includes('--yes'), keepData: flags.includes('--keep-data') };
@@ -194,7 +275,8 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
                 });
             case 'status':
                 if (args.length > 0) return wrongUse(context);
-                return (await printStatus(layout(context.root), new Log(io), printable)) ? 0 : 1;
+                const l = layout(context.root);
+                return (await printStatus(l, new Log(io), printable, context.systemctl ?? systemctl(l))) ? 0 : 1;
             case 'keys':
                 return args.length === 0 ? listKeys(context) : wrongUse(context);
             case 'selftest':

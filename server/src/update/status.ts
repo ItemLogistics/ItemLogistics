@@ -1,14 +1,19 @@
 // `itemlogistics-update status` and status.json (docs/offline-updates.md, section 4.1): the running and previous
-// release, the updater, the releases on disk, the last run's result and the backup sets. status.json
+// release, the updater, the releases on disk, an open run (state.json), the versions that failed here, the last run's
+// result and the backup sets. status.json
 // (/var/lib/itemlogistics-update/status.json, root 0644) holds the last run's result for the CLI and, later, the app.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { listBackups } from './backup.ts';
+import { readFailed } from './failed.ts';
 import { lstatOrNull, readSmall, writeAtomic } from './files.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
 import { previousRelease } from './prune.ts';
+import { liveHolder } from './lock.ts';
 import { installedRelease, linkedVersion, listReleases } from './release.ts';
+import { activeState, RUNNING, type Systemctl } from './service.ts';
+import { LEFT_OPEN, readState, type RunRecord } from './state.ts';
 import type { Outcome } from './steps.ts';
 
 export interface Status extends Outcome {
@@ -42,7 +47,18 @@ async function folderBytes(dir: string): Promise<number> {
 
 const size = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-export async function printStatus(l: Layout, log: Log, printable: (text: string) => string): Promise<boolean> {
+/**
+ * The warning for a run that is open while the app runs and no updater does: it was ended while it started the app (or
+ * someone started the app). The next start of the app runs resume, which goes back to the data of the set and discards
+ * what was entered meanwhile (unless the new release served long enough that resume refuses instead: resume.ts).
+ */
+const runningWhileOpen = (l: Layout, open: RunRecord): string =>
+    `WARNING:  itemlogistics runs while the ${open.command} ${open.from} -> ${open.to} is open (step ${open.step}). `
+    + `The next start of the app runs resume: it goes back to ${open.from}${open.set ? ` with the data of ${open.set}` : ''} `
+    + 'and discards what was entered since. Decide now: sudo itemlogistics-update resume goes back at once'
+    + `${open.step === 'start' ? `; to keep ${open.to}: sudo rm ${l.stateFile}` : ''} (docs/updating.md, "After a power cut").`;
+
+export async function printStatus(l: Layout, log: Log, printable: (text: string) => string, sc?: Systemctl): Promise<boolean> {
     const current = await installedRelease(l).catch((error: Error) => {
         log.error(error.message);
         return null;
@@ -60,6 +76,27 @@ export async function printStatus(l: Layout, log: Log, printable: (text: string)
         : `previous:  ${previous.version} (rollback with backup set ${previous.set.name}`
             + `${previous.problem ? `; not possible: ${previous.problem}` : ''})`);
     log.info(`releases:  ${(await listReleases(l)).join(', ') || 'none'}`);
+    try {
+        const open = await readState(l);
+        if (open) {
+            log.info(`open run:  ${open.command} ${open.from} -> ${open.to}, stopped after the step ${open.step}; `
+                + 'the resume unit finishes it before the app starts (or: sudo itemlogistics-update resume)');
+            if (LEFT_OPEN.includes(open.step) && sc && !(await liveHolder(l)) && RUNNING.includes(await activeState(sc))) {
+                log.error(runningWhileOpen(l, open));
+            }
+        }
+    } catch (error) {
+        log.error(`open run:  ${printable((error as Error).message)}`);
+    }
+    try {
+        const failed = await readFailed(l);
+        if (failed.length > 0) {
+            log.info(`failed:    ${failed.map((f) => `${f.version} (${f.result}, ${f.at})`).join(', ')}; `
+                + 'apply refuses these until --reinstall');
+        }
+    } catch (error) {
+        log.error(`failed:    ${printable((error as Error).message)}`);
+    }
 
     const last = await readStatus(l);
     if (last) {
@@ -79,6 +116,7 @@ export async function printStatus(l: Layout, log: Log, printable: (text: string)
     for (const { name, set } of sets) {
         const what = set
             ? `${set.info.files.length} database file(s), ${size(await folderBytes(join(l.backups, name)))}, made ${set.info.created}`
+                + `${set.info.skipped.length ? `; skipped: ${printable(set.info.skipped.join(', '))}` : ''}`
             : 'incomplete';
         log.info(`  ${name}: ${what}`);
     }

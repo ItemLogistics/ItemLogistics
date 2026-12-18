@@ -1,9 +1,12 @@
-// A server below a test folder, as install.sh leaves it (IL_ROOT layout of docs/offline-updates.md, section 4.1), and
-// signed update packages built with the updater's own tar writer. Also a stand-in for systemctl and a /health server
-// on a port from 7500 to 7549, so apply and rollback run in-process without systemd.
+// A server below a test folder, as install.sh leaves it (IL_ROOT layout of docs/offline-updates.md, section 4.1), with
+// a real SQLite database and the rest of a data folder, and signed update packages built with the updater's own tar
+// writer. Also a stand-in for systemctl and a /health server on a port from 7550 to 7599, so apply and rollback run
+// in-process without systemd.
 import { createServer, type Server } from 'node:http';
-import { mkdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { layout, type Layout } from '../src/update/paths.ts';
@@ -28,6 +31,7 @@ export function releaseFiles(version: string, commit = commitOf(version)): Recor
         'node/update.mjs': ['// updater\n', 0o644],
         'system/install.sh': ['#!/bin/sh\n', 0o755],
         'system/itemlogistics.service': [`[Service]\n# unit of ${version}\n`, 0o644],
+        'system/itemlogistics-update-resume.service': [`[Service]\n# resume unit of ${version}\n`, 0o644],
         'system/lan-check.mjs': ['// lan\n', 0o644],
         'system/itemlogistics-update': ['#!/bin/sh\n# update wrapper\n', 0o755],
         'system/itemlogistics-cert': ['#!/bin/sh\n# cert wrapper\n', 0o755],
@@ -77,10 +81,61 @@ export function writeSignedPackage(dir: string, version: string, key: TestKey, o
     return { path, sigPath: `${path}.sig.json`, manifest };
 }
 
-export const DB = Buffer.from('SQLite format 3\0 the database of the test, page one');
-export const WAL = Buffer.from('the write-ahead log of the test');
+const databases = new Map<string, { db: Buffer; wal: Buffer }>();
 
-/** A root with one installed release, its unit and air-gap drop-in, and a database with a -wal file. */
+/**
+ * A real SQLite database in WAL mode whose last row, label, is still in the -wal file (as a stopped app leaves it):
+ * the bytes of both files, made once per label. With withWal false the row is checkpointed into the database file.
+ */
+export function sqliteFiles(label: string, withWal = true): { db: Buffer; wal: Buffer } {
+    const key = `${label}\0${withWal}`;
+    const made = databases.get(key);
+    if (made) return made;
+    const folder = mkdtempSync(join(tmpdir(), 'il-sqlite-'));
+    try {
+        const path = join(folder, 'inventory.db');
+        const db = new DatabaseSync(path);
+        for (const sql of ['PRAGMA journal_mode = WAL', 'PRAGMA wal_autocheckpoint = 0', 'CREATE TABLE items (name TEXT)',
+            "INSERT INTO items VALUES ('first')", 'PRAGMA wal_checkpoint(TRUNCATE)']) db.prepare(sql).all();
+        db.prepare('INSERT INTO items VALUES (?)').run(label);
+        if (!withWal) db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
+        const files = { db: readFileSync(path), wal: readFileSync(`${path}-wal`) };
+        db.close();
+        databases.set(key, files);
+        return files;
+    } finally {
+        rmSync(folder, { recursive: true, force: true });
+    }
+}
+
+/** The last row of a database whose files are given (copied to a scratch folder first). */
+export function lastRow(db: Buffer, wal: Buffer | null = null): string {
+    const folder = mkdtempSync(join(tmpdir(), 'il-sqlite-'));
+    try {
+        writeFileSync(join(folder, 'x.db'), db);
+        if (wal) writeFileSync(join(folder, 'x.db-wal'), wal);
+        const d = new DatabaseSync(join(folder, 'x.db'));
+        const row = d.prepare('SELECT name FROM items ORDER BY rowid DESC LIMIT 1').get() as { name: string };
+        d.close();
+        return row.name;
+    } finally {
+        rmSync(folder, { recursive: true, force: true });
+    }
+}
+
+export const { db: DB, wal: WAL } = sqliteFiles('the data before the update');
+/** The database file a new version leaves after its migration (no -wal). */
+export const migrated = (version: string): Buffer => sqliteFiles(`migrated by ${version}`, false).db;
+
+/** The rest of the data folder: sign-in keys, the HTTPS certificate, the local API key; and what is never saved. */
+export const DATA_FILES: Record<string, string> = {
+    'keys/key-1.xml': '<key id="1"/>', 'https.pfx': 'pfx bytes', 'local-api.key': 'api key',
+};
+export const NOT_SAVED: Record<string, string> = {
+    'logs/app.log': 'a log line', 'backups/nightly.tar.gz': 'an archive', 'tools/cloudflared': 'a program',
+};
+
+/** A root with one installed release, its units and air-gap drop-in, a database with a -wal file, more data, ca/. */
 export function makeRoot(dir: string, version = OLD): { root: string; l: Layout } {
     const root = join(dir, `root-${Math.random().toString(16).slice(2)}`);
     const l = layout(root);
@@ -91,9 +146,15 @@ export function makeRoot(dir: string, version = OLD): { root: string; l: Layout 
     symlinkSync(`releases/${version}`, l.current);
     symlinkSync(`releases/${version}`, l.updater);
     writeFileSync(l.unitFile, releaseFiles(version)['system/itemlogistics.service']![0]);
+    writeFileSync(l.resumeUnitFile, releaseFiles(version)['system/itemlogistics-update-resume.service']![0]);
     writeFileSync(l.airgapDropIn, '[Service]\nIPAddressDeny=any\nIPAddressAllow=localhost 192.168.10.0/24\n');
     writeFileSync(join(l.data, 'inventory.db'), DB);
     writeFileSync(join(l.data, 'inventory.db-wal'), WAL);
+    for (const [path, content] of Object.entries({ ...DATA_FILES, ...NOT_SAVED })) {
+        mkdirSync(join(l.data, path, '..'), { recursive: true });
+        writeFileSync(join(l.data, path), content, { mode: 0o600 });
+    }
+    writeFileSync(join(l.ca, 'ca.key'), 'the CA key', { mode: 0o600 });
     return { root, l };
 }
 
@@ -153,6 +214,7 @@ export function fakeService(l: Layout, port: number): FakeService {
                     if (property === 'TimeoutStartUSec') return ok('15min\n');
                     if (property === 'MainPID') return ok(fake.active ? '4242\n' : '0\n');
                     if (property === 'SubState') return ok(waiting ? 'auto-restart\n' : fake.active ? 'running\n' : 'dead\n');
+                    if (property === 'ActiveState') return ok(waiting ? 'activating\n' : fake.active ? 'active\n' : 'inactive\n');
                     return ok('\n');
                 }
                 default: return no(`unknown: ${args.join(' ')}`);
@@ -168,15 +230,15 @@ export function healthAnswer(l: Layout, fake: FakeService): string {
     return fake.active && !fake.unhealthy.has(current) ? 'Healthy' : 'Unhealthy';
 }
 
-/** A /health server on the first free port from 7500 to 7549, answering what answer() says. */
+/** A /health server on the first free port from 7550 to 7599, answering what answer() says. */
 export async function healthServer(answer: () => string): Promise<{ port: number; server: Server }> {
     const server = createServer((_req, res) => res.end(answer()));
-    for (let port = 7500; port < 7550; port++) {
+    for (let port = 7550; port < 7600; port++) {
         const ok = await new Promise<boolean>((resolve) => {
             server.once('error', () => resolve(false));
             server.listen(port, '127.0.0.1', () => resolve(true));
         });
         if (ok) return { port, server };
     }
-    throw new Error('no free port from 7500 to 7549');
+    throw new Error('no free port from 7550 to 7599');
 }

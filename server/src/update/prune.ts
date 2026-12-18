@@ -1,8 +1,10 @@
 // What stays on disk (docs/offline-updates.md, sections 4.4, step 7, and 5): the releases current and updater point
 // at and the previous one (the release the newest backup set for current belongs to, so `rollback` can go back to it);
-// always that rollback set and the newest other complete sets, five in all; the newest run logs. Everything else in
-// releases/, backups/ and staging/ is removed: other releases, incomplete sets, .incoming-* folders and staged copies
-// a broken run left. Runs with the lock held (after apply and rollback, or as `itemlogistics-update prune`).
+// always that rollback set and the newest other complete sets, five in all; the newest run logs; and whatever an open
+// run in state.json names (its releases, its set, and its leftovers too, for resume, unless it is the caller's own run
+// that got healthy). Everything else in releases/, backups/ and staging/ is removed: other releases, incomplete sets,
+// .incoming-* and .replaced-* folders and staged copies a broken run left. Runs with the lock held (after apply,
+// rollback and resume, or as `itemlogistics-update prune`).
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { listBackups, type BackupSet } from './backup.ts';
@@ -11,6 +13,7 @@ import type { Layout } from './paths.ts';
 import { linkedVersion, listReleases } from './release.ts';
 import { lstatOrNull, readSmall } from './files.ts';
 import { REQUIRED_FILES } from './staging.ts';
+import { readState } from './state.ts';
 import { UpdateRefused } from './verify.ts';
 
 export const KEEP_SETS = 5;
@@ -44,29 +47,39 @@ export async function previousRelease(l: Layout, current: string): Promise<Previ
     return null;
 }
 
-export async function prune(env: { l: Layout; log: Log }): Promise<void> {
+export interface PruneOptions {
+    /**
+     * The open record is the caller's own run, which got healthy (step 7 of apply, rollback or resume): its releases
+     * and set are still kept, but its leftovers are not needed for a resume any more and go.
+     */
+    readonly ownRun?: boolean;
+}
+
+export async function prune(env: { l: Layout; log: Log }, options: PruneOptions = {}): Promise<void> {
     const { l, log } = env;
     const current = await linkedVersion(l, 'current');
     // Never without current (removed by mistake, or an install.sh that broke off): it would keep only the updater's release.
     if (current === null) throw new UpdateRefused(0, `no installed ItemLogistics found (${l.current} is missing); nothing was removed`);
     const updater = await linkedVersion(l, 'updater');
     const previous = await previousRelease(l, current);
-    const keep = new Set([current, updater, previous?.version].filter((v): v is string => !!v));
+    const open = await readState(l);
+    const keep = new Set([current, updater, previous?.version, open?.from, open?.to].filter((v): v is string => !!v));
+    const keepLeftovers = open !== null && !options.ownRun;
 
     for (const version of await listReleases(l)) {
         if (keep.has(version)) continue;
         await rm(l.release(version), { recursive: true, force: true });
         log.info(`removed the release ${version}`);
     }
-    for (const name of await readdir(l.releases).catch(() => [] as string[])) {
-        if (!name.startsWith('.incoming-')) continue;
+    for (const name of keepLeftovers ? [] : await readdir(l.releases).catch(() => [] as string[])) {
+        if (!name.startsWith('.incoming-') && !name.startsWith('.replaced-')) continue;
         await rm(join(l.releases, name), { recursive: true, force: true });
         log.info(`removed the unfinished ${name}`);
     }
 
     // The rollback set first, then the newest complete sets up to KEEP_SETS.
     const sets = await listBackups(l);
-    const keepSets = new Set(previous ? [previous.set.name] : []);
+    const keepSets = new Set([previous?.set.name, open?.set].filter((n): n is string => !!n));
     for (const { set } of sets) if (set && keepSets.size < KEEP_SETS) keepSets.add(set.name);
     for (const { name, set } of sets) {
         if (keepSets.has(name)) continue;
@@ -74,7 +87,7 @@ export async function prune(env: { l: Layout; log: Log }): Promise<void> {
         log.info(`removed the backup set ${name}${set ? '' : ' (incomplete)'}`);
     }
 
-    for (const name of await readdir(l.staging).catch(() => [] as string[])) {
+    for (const name of keepLeftovers ? [] : await readdir(l.staging).catch(() => [] as string[])) {
         await rm(join(l.staging, name), { recursive: true, force: true });
     }
 
