@@ -457,8 +457,9 @@ public partial class IndexModel : PageModel
             return RedirectWithMessage("account", error: T("Passwords do not match."));
 
         // The new password signs out all other devices; this one stays signed in
-        await sessions.KeepAsync(HttpContext, await _authService.ResetUserPasswordAsync(userId, newPassword));
-        return RedirectWithMessage("account", success: T("Password updated successfully."));
+        return await sessions.KeepAsync(HttpContext, await _authService.ResetUserPasswordAsync(userId, newPassword))
+            ? RedirectWithMessage("account", success: T("Password updated successfully."))
+            : SignInAgain(T("Password changed. Sign in again with the new password."));
     }
 
     public async Task<IActionResult> OnPostAddUserAsync(AddUserInput add)
@@ -497,12 +498,8 @@ public partial class IndexModel : PageModel
 
         // An admin who changes the own role or password stays signed in on this device, with the new role (the stamp
         // just written; null when it stayed). Changes to other accounts sign those out on all their devices.
-        async Task<IActionResult> KeepOwnSignInAsync(string? stamp, IActionResult result)
-        {
-            if (edit.UserId == User.GetIdentity().userId)
-                await sessions.KeepAsync(HttpContext, stamp);
-            return result;
-        }
+        async Task<IActionResult> KeepOwnSignInAsync(string? stamp, IActionResult result) =>
+            edit.UserId != User.GetIdentity().userId || await sessions.KeepAsync(HttpContext, stamp) ? result : SignInAgain(T("User updated. Sign in again."));
     }
 
     public async Task<IActionResult> OnPostToggleSuspendAsync(int userId, bool suspend)
@@ -786,13 +783,16 @@ public partial class IndexModel : PageModel
         }
 
         // The restored data has its own accounts and no live sign-in: this device signs in anew if its account is in it.
-        if (await sessions.StartAsync(User.GetIdentity().userId, User.GetIdentity().username, User.FindFirstValue("stay") == "true", HttpContext) != true)
-        {
-            foreach (var name in ((string[])HttpContext.Items[NodeSessionHandler.OldKey]!).Append(NodeSessionHandler.SchemeName)) Response.Cookies.Delete(name);
-            return RedirectToPage("/Auth/Login", new { success = T("The data was restored. Sign in with the password of the restored data.") });
-        }
+        return await sessions.StartAsync(User.GetIdentity().userId, User.GetIdentity().username, User.FindFirstValue("stay") == "true", HttpContext) == true
+            ? RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."))
+            : SignInAgain(T("The data was restored. Sign in with the password of the restored data."));
+    }
 
-        return RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."));
+    // This device's sign-in ended or is about to (Node did not keep or start it): its cookies go, the login page says why
+    private IActionResult SignInAgain(string message)
+    {
+        foreach (var name in ((string[])HttpContext.Items[NodeSessionHandler.OldKey]!).Append(NodeSessionHandler.SchemeName)) Response.Cookies.Delete(name);
+        return RedirectToPage("/Auth/Login", new { success = message });
     }
 
     public async Task<IActionResult> OnPostToggleModuleAsync(string key, bool enabled)

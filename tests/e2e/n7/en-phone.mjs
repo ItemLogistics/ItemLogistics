@@ -1,6 +1,6 @@
 // n7/en-phone.mjs: English, 390 px, touch: the button and rows, the lock, a lost answer, a refused row on a long list,
 // two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px, a long message on a low screen (#8).
-import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools } from './common.mjs';
+import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools, signInAgain } from './common.mjs';
 export async function run(){
 const {browser,page,errs}=await session(0,{locale:'en-US',viewport:{width:390,height:844},hasTouch:true,isMobile:true}); const {w,scan,button,alert,row,count,book,to,note,inView}=tools(page);
 await page.goto('/Terminal'); await w();
@@ -24,13 +24,15 @@ await scan('NB-15-WS'); await to('Lost EN'); await page.tap('#term-list-box [dat
 ok((await note()).includes('“Discard” asks the server first: if it was saved, the list is emptied; if not, the list can be changed again.'),'English: the lock note',await note());
 await page.reload(); await w(1200);
 ok((await button()).trim()==='Send again'&&await count()===1&&(await note()).startsWith('This booking was still open when the page was closed.'),'English, phone: after a reload the open booking is back, locked',await note());
-// R4-1 English: the same id under another account (another creation time) is refused with the owner named
+// R4-1 English: the same id under another account (another creation time, signed in as it in another tab) is refused
+// with the owner named. Asking needs no token, so the page from before the new sign-in can ask.
 const createdEN=db("select CreatedAt c from Users where Username='testadmin'")[0].c; db("update Users set CreatedAt='2020-01-01 00:00:00' where Username='testadmin'");
-await page.tap('#term-list-box [data-act=discard]'); await w(1000);
+await signInAgain(page); await page.tap('#term-list-box [data-act=discard]'); await w(1000);
 ok((await alert())==='This list belongs to another sign-in. Sign in as Test Admin to send or discard it.'&&(await button()).trim()==='Send again','R4-1 English: Discard from a page of another account',await alert());
 db("update Users set CreatedAt=? where Username='testadmin'",createdEN);
-await page.tap('#term-list-box [data-act=discard]'); await w(1000); await page.unroute('**/api/scan/move');
+await signInAgain(page); await page.tap('#term-list-box [data-act=discard]'); await w(1000); await page.unroute('**/api/scan/move');
 ok((await alert()).includes('The booking had been saved after all. 1 item checked out to Lost EN')&&await count()===0&&openRecs('NB-15-WS','Lost EN').length===1,'English: Discard finds it saved',await alert());
+await page.reload(); await w(1200); if(!await page.locator('#term-list').isVisible()){ await page.tap('#term-list-btn'); await w(300); } // the page of the sign-in that changes things now
 for(const c of ['HDD-12TB-SAS','SSD-480-SATA','PSU-800','RAM-16-SO4','TL-OPM']) await scan(c,250); await w(500); await to('Beispiel AG'); await w(300);
 await page.evaluate(i=>fetch('/api/inventory/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:i,checkedOutBy:'Someone',quantity:1})}),id('TL-OPM'));
 await page.locator('#term-list-box [data-act=send]').scrollIntoViewIfNeeded(); await page.tap('#term-list-box [data-act=send]'); await w(1200);

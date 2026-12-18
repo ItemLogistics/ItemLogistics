@@ -1,11 +1,14 @@
 // import { open, ok, summary } from './lib.mjs'; const { browser, context, page, base } = await open(port, { browser: 'chromium'|'firefox' });
 // open() signs in as a local test admin and creates it first if the database is empty. launch() starts a browser without
-// signing in. Both give the browser a dead proxy, so that it cannot reach the internet (see noNet).
+// signing in. Both give the browser a dead proxy, so that it cannot reach the internet (see noNet). The sign-in is the cookie
+// inv_session, a row of the table Sessions behind it (#65 step 5): session(), ageSession(), apiPost().
 import { createRequire } from 'module';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
 import { execFileSync } from 'child_process';
 import { existsSync, statSync, mkdirSync } from 'fs';
+import { createHash } from 'crypto';
+import { DatabaseSync } from 'node:sqlite';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
 // The browsers: where PLAYWRIGHT_BROWSERS_PATH points if it is set ("0": inside node_modules, as Playwright has it), else
@@ -88,22 +91,55 @@ export async function addUsers(page, users) {
   return out;
 }
 
-// signIn(port, stay): signs the test admin in through the sign-in form with fetch, no browser. Returns the sign-in
-// cookie's value and the antiforgery cookie ("name=value") that goes with the form tokens of later pages.
-export async function signIn(port, stay = false) {
+// signIn(port, stay, username): signs a user in (the test admin if none is named) through the sign-in form with fetch, no
+// browser. Returns the inv_session token and the cookie of the sign-in page ("name=value", the anonymous token inv_csrf).
+// Later pages carry form tokens of the sign-in itself, so that cookie is only needed for anonymous pages.
+export async function signIn(port, stay = false, username = user) {
   const base = `http://localhost:${port}`;
   const r = await fetch(base + '/Auth/Login'), html = await r.text();
-  const token = /name="__RequestVerificationToken"[^>]*value="([^"]+)"/.exec(html)[1];
+  const token = html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)[1];
   const af = r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
-  const body = new URLSearchParams({ username: user, password: PASS, __RequestVerificationToken: token });
+  const body = new URLSearchParams({ username, password: PASS, __RequestVerificationToken: token });
   if (stay) body.set('stay', 'true');
   const s = await fetch(base + '/Auth/Login', { method: 'POST', body, headers: { cookie: af }, redirect: 'manual' });
-  const cookie = /\.AspNetCore\.Cookies=([^;]+)/.exec(s.headers.getSetCookie().join('\n'))?.[1];
+  const cookie = sessionOf(s.headers.getSetCookie());
   if (!cookie) throw new Error(`sign-in failed: ${s.status}`);
   return { cookie, af };
 }
 
-// ticketforge(): path of the small tool in ticketforge/ that reads and ages sign-in cookies; built on first use and after a change.
+// sessionOf(setCookies): the inv_session value a list of Set-Cookie lines sets ('' for a deletion), undefined without one.
+export const sessionOf = list => list.find(c => c.startsWith('inv_session='))?.match(/^inv_session=([^;]*)/)[1];
+
+// The sign-ins are rows of the table Sessions (#65 step 5), found by the hex SHA-256 of the token (server/src/signin/rules.ts
+// sessionId). dbFile(port) is the database of the app on that port; session(dbFile, token) reads the row of a token
+// (times in unix ms), undefined if there is none.
+export const dbFile = port => new URL(`./.data/${+port}/inventory-dev.db`, import.meta.url).pathname;
+export const sessionId = token => createHash('sha256').update(token, 'utf8').digest('hex');
+export function session(file, token) {
+  const d = new DatabaseSync(file, { readOnly: true, timeout: 20000 });
+  try { return d.prepare('SELECT * FROM Sessions WHERE Id = ?').get(sessionId(token)); } finally { d.close(); }
+}
+// ageSession(dbFile, token, ms): moves the last renewal and the expiry of that sign-in back by ms, as if it had been made
+// (or last renewed) that long ago. The cookie stays as it is: the server alone decides how long a sign-in counts. Returns
+// the number of rows moved (1, or 0 for a token without a row).
+export function ageSession(file, token, ms) {
+  const d = new DatabaseSync(file, { timeout: 20000 });
+  try {
+    return Number(d.prepare('UPDATE Sessions SET RenewedAt = RenewedAt - ?, ExpiresAt = ExpiresAt - ? WHERE Id = ?')
+      .run(Math.round(ms), Math.round(ms), sessionId(token)).changes);
+  } finally { d.close(); }
+}
+
+// apiPost(page, url, data, options): page.request.post with the RequestVerificationToken header of the page, as the
+// fetch of site.js adds it: a changing request of a signed-in browser needs the token of its sign-in (#65 step 5).
+export async function apiPost(page, url, data, options = {}) {
+  const token = await page.evaluate(() =>
+    (document.getElementById('af-token') || document.querySelector('input[name="__RequestVerificationToken"]'))?.value ?? '');
+  return page.request.post(url, { data, ...options, headers: { RequestVerificationToken: token, ...options.headers } });
+}
+
+// ticketforge(): path of the small tool in ticketforge/ that reads, ages and makes the sign-in cookies from before #65 step 5
+// (.AspNetCore.Cookies, with the keys of the data folder), for the tests of the bridge; built on first use and after a change.
 // Suites side by side share it: the build runs under a lock and checks again inside it, so only one of them builds.
 export function ticketforge() {
   const h = new URL('.', import.meta.url).pathname, dll = h + '.data/ticketforge/ticketforge.dll';

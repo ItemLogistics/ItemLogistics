@@ -1,15 +1,20 @@
 // The header records (#65 step 3): for the routes that move to the Node server first (the translation files, the
 // language switch and the two app manifests), the response headers a browser acts on, recorded from the .NET server
 // before Node answers them, so that Node can be compared with them (live/headers.test.mjs, expected/headers.json). The
-// contract test itself records only status, content type without charset, Location and the body.
+// contract test itself records only status, content type without charset, Location and the body. Since #65 step 5 also
+// two pages whose headers the token check sets: the sign-in page (X-Frame-Options SAMEORIGIN, never cached, the token
+// cookie inv_csrf) and the public view, which keeps its own ALLOWALL.
 //
-// Per key `case|identity|lang`: the status; Content-Type (with charset), Cache-Control, Vary, Location; ETag and
-// Last-Modified as "<etag>"/"<date>" when present; every Set-Cookie as "name=value" plus its attributes, lower case and
-// sorted, with the value kept only for the culture cookie and Expires masked; the names of all headers except the
-// framing ones (Date, Content-Length, Transfer-Encoding, Connection, Keep-Alive), sorted, so a header Node adds or
-// drops shows; and the status of the same request sent again with If-None-Match (the ETag, or a made-up one), which
-// shows whether the server answers 304.
+// Per key `case|identity|lang`: the status; Content-Type (with charset), Cache-Control, Vary, Location,
+// X-Frame-Options; ETag and Last-Modified as "<etag>"/"<date>" when present; every Set-Cookie as "name=value" plus its
+// attributes, lower case and sorted, with the value kept only for the culture cookie and Expires masked; the names of
+// all headers except the framing ones (Date, Content-Length, Transfer-Encoding, Connection, Keep-Alive), sorted, so a
+// header Node adds or drops shows; and the status of the same request sent again with If-None-Match (the ETag, or a
+// made-up one), which shows whether the server answers 304.
+//
+// tokenRenders checks the token of a page (#65 step 5): masked anew on every render, every one of them accepted.
 import { LANGS, expand } from './cases.mjs';
+import { afToken, send } from './http.mjs';
 
 // The culture cookie's value is the language chosen, part of the contract; other cookies carry random values.
 const KEPT_VALUES = new Set(['.AspNetCore.Culture']);
@@ -32,6 +37,8 @@ export const HEADER_CASES = [
     language('language-foreign-return', '/language/de?returnUrl=%2F%2Fevil.test'),
     manifest('manifest', '/manifest.webmanifest'),
     manifest('terminal-manifest', '/terminal.webmanifest'),
+    { name: 'login-page', path: '/Auth/Login', identities: anonymous, langs: ['en'] },
+    { name: 'public-view', path: '/Public', identities: anonymous, langs: ['en'] },
 ];
 
 // The keys in run order, like the contract test's.
@@ -59,6 +66,7 @@ export function headerRecord(status, headers, revalidated) {
         cacheControl: get('cache-control'),
         vary: get('vary'),
         location: get('location'),
+        frameOptions: get('x-frame-options'),
         etag: get('etag') === null ? null : '<etag>',
         lastModified: get('last-modified') === null ? null : '<date>',
         setCookie: headers.getSetCookie().map(setCookieRecord).sort(),
@@ -73,4 +81,22 @@ export async function headerCase(who, c, identity, lang) {
     const condition = { 'If-None-Match': res.headers.get('etag') ?? NO_ETAG };
     const again = await who.request(identity, { path: c.path, lang, headers: condition });
     return headerRecord(res.status, res.headers, again.status);
+}
+
+// tokenRenders(baseUrl, jar, page, post): renders page twice with jar and sends post ({ method, path, form }) once with
+// each token, as the RequestVerificationToken header and, with a form, as its field. Returns { differ, answers }:
+// whether the two tokens differ, and the status and text of each post (a refused token is 400 with no text). A new jar
+// (no sign-in) gets the token cookie inv_csrf from the first render and keeps it for the second.
+export async function tokenRenders(baseUrl, jar, page, { method = 'POST', path, form }) {
+    const tokens = [];
+    for (let i = 0; i < 2; i++) tokens.push(afToken((await send(baseUrl, { path: page, jar })).text));
+    if (tokens.includes(null)) throw new Error(`no antiforgery token on ${page}`);
+    const answers = [];
+    for (const token of tokens) {
+        const { status, text } = await send(baseUrl, {
+            method, path, jar, headers: { RequestVerificationToken: token }, form: form && { ...form, __RequestVerificationToken: token },
+        });
+        answers.push({ status, text });
+    }
+    return { differ: tokens[0] !== tokens[1], answers };
 }

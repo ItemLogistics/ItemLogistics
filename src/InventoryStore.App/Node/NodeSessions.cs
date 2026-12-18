@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using InventoryStore.Application.Services;
+using InventoryStore.Infrastructure.Data;
 
 namespace InventoryStore.App.Node;
 
@@ -16,18 +17,20 @@ public sealed class NodeSessions(Func<NodeTarget?> target, HttpMessageInvoker cl
     public Task<NodeReply?> BridgeAsync(string token, int userId, string username, string? stamp, bool persistent, bool secure,
         long issued, long expires) => CallAsync("bridge", new { token, userId, username, stamp, persistent, secure, issued, expires });
 
-    /// <summary>Signs in anew (true), ending what the request's cookies stood for (Items); false: account gone or changed.</summary>
+    /// <summary>Signs in anew (true), ending what the request's cookies stood for (Items); false: account gone or changed.
+    /// Between stock changes, which otherwise keep Node from the database under load (never called within one).</summary>
     public async Task<bool?> StartAsync(int userId, string username, bool stay, HttpContext http)
     {
-        var reply = await CallAsync("start", new { userId, username, persistent = stay, secure = http.Request.IsHttps,
-            replaces = http.Items[NodeSessionHandler.TokensKey], oldCookies = http.Items[NodeSessionHandler.OldKey] });
+        var reply = await StockTransaction.PauseAsync(() => CallAsync("start", new { userId, username, persistent = stay,
+            secure = http.Request.IsHttps, replaces = http.Items[NodeSessionHandler.TokensKey], oldCookies = http.Items[NodeSessionHandler.OldKey] }));
         foreach (var line in reply?.Body?.SetCookie ?? []) http.Response.Headers.Append("Set-Cookie", line);
         return reply is null ? null : !reply.Refused;
     }
 
-    /// <summary>The request's sign-in takes the account's stamp just written here, unless it changed again since.</summary>
-    public Task KeepAsync(HttpContext http, string? stamp) => http.Items[NodeSessionHandler.TokenKey] is string token && stamp is not null
-        ? CallAsync("keep", new { token, stamp }) : Task.CompletedTask;
+    /// <summary>The request's sign-in takes the account's stamp just written here, unless it changed again since. False:
+    /// Node did not do it, so the stamp ends this sign-in at its next check. Between stock changes, as StartAsync.</summary>
+    public async Task<bool> KeepAsync(HttpContext http, string? stamp) => http.Items[NodeSessionHandler.TokenKey] is not string token
+        || stamp is null || await StockTransaction.PauseAsync(() => CallAsync("keep", new { token, stamp })) is not null;
 
     private async Task<NodeReply?> CallAsync(string route, object body)
     {

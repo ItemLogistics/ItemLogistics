@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
 
 namespace InventoryStore.App.Infrastructure;
 
@@ -31,17 +32,21 @@ public sealed class SessionCsrf : IAntiforgery
         if (!string.Equals(headers.Pragma.FirstOrDefault(), "no-cache", StringComparison.OrdinalIgnoreCase)) headers.Pragma = "no-cache";
     }
 
-    /// <summary>Right after UseAuthorization: 400 with no body when Requires holds and the token is missing or wrong.</summary>
+    /// <summary>Right after UseAuthorization: 400 with no body when Requires holds and the token is missing or wrong. When
+    /// Node did not answer the sign-in check (the only failure), the challenge's 503 instead: a sign-out is tried again.</summary>
     public static async Task CheckApi(HttpContext context, RequestDelegate next)
     {
-        if (Requires(context) && !await IsValidAsync(context, rewind: true)) context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        if (!Requires(context)) await next(context);
+        else if (context.Items.ContainsKey(Node.NodeSessionHandler.AwayKey)) await context.ChallengeAsync();
+        else if (!await IsValidAsync(context, rewind: true)) context.Response.StatusCode = StatusCodes.Status400BadRequest;
         else await next(context);
     }
 
-    /// <summary>Fail-closed: an unsafe signed-in request to a matched endpoint that is not a page, except /api/v1 (API key),
-    /// /api/local (local secret), and scan/move for a user who may not book (its handler refuses before anything).</summary>
+    /// <summary>Fail-closed: an unsafe request to a matched endpoint that is not a page, signed in or not (an anonymous Logout
+    /// would otherwise let a sibling site delete the cookie), except /api/v1 (API key), /api/local (local secret), and
+    /// scan/move for a user who may not book (its handler refuses before anything).</summary>
     public static bool Requires(HttpContext context) =>
-        context.GetEndpoint() is { } endpoint && SignedIn(context) && Requires(context.Request.Method, context.Request.Path, endpoint)
+        context.GetEndpoint() is { } endpoint && Requires(context.Request.Method, context.Request.Path, endpoint)
         && !((endpoint as RouteEndpoint)?.RoutePattern.RawText == "/api/scan/move" && !Api.ScanEndpoints.MayBook(context.User));
     /// <summary>The same rule for a route, whoever is signed in (Tools/RouteDump).</summary>
     public static bool Requires(string method, PathString path, Endpoint endpoint) => !Safe(method)

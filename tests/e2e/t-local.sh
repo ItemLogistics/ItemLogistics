@@ -31,7 +31,7 @@ echo "$o" | grep -q "admin account 'testadmin' is set"; g=$?; [ "$r" = 0 ] && [ 
 J=$(mktemp); T=$(curl -s -c "$J" "http://localhost:$P/Auth/Login" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' | head -1 | sed 's/.*value="//;s/"//')
 l=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" -b "$J" -c "$J" --data-urlencode "__RequestVerificationToken=$T" --data-urlencode "username=testadmin" \
   --data-urlencode "password=$TEST" "http://localhost:$P/Auth/Login")
-grep -q AspNetCore.Cookies "$J"; c=$?; rm -f "$J"
+grep -q inv_session "$J"; c=$?; rm -f "$J"
 # the sign-in page posts with fetch: 200 and the sign-in cookie on success, 401 without it
 [ "$r" = 0 ] && [ "$c" = 0 ] && [ "${l%% *}" = 200 ]; check $? "test password put back, the test admin signs in with it ($l)"
 [ $bad = 0 ] && echo 'all ok' || { echo "$bad FAILED"; exit 1; }

@@ -260,6 +260,9 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   They are kept in `state/sessions-carry.json` before the restore begins, so `resume` after a power cut carries the
   same rows; scratch copies live in `backups/.carry` (0700) and are removed by every run. `--keep-data` carries
   nothing.
+- **Sign-ins over the update to #65 step 5c** (server/README.md, "Sign-in"): nobody signs in again; an old cookie is
+  swapped once, at its first request, and stays for an updater rollback. Node not up gives 503, never a sign-out. Pages
+  left open must be reloaded once (no CSRF grace); scripts with a copied cookie must use `/api/v1` with a key.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
@@ -442,11 +445,11 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **P5 (M) Root side of the web path.** Path unit and inbox ingest (4.3, kinds `update` and `cert`), with a fake
   writer as the service user: wrong owner, symlink, FIFO, hard link, oversize, bad id, `.ready` without files ->
   refused and deleted, no retrigger loop; a `cert` request outside the constraints refused.
-- **P6 (M) Phase W: web upload.** Node handlers, form, result notice. Precondition: #65 step 5 (Node checks sessions
-  and CSRF) and Node routes without .NET stubs (`src/InventoryStore.App/Node/NodeForwarding.cs`). Tests: contract per
-  role (403 Manager/Viewer/Staff/API key; 400 without CSRF, body unread; 403 plain HTTP from another host; 413 above
-  the manifest size); e2e with a test-key build: upload, escaped notes, tampered and older files refused; VM:
-  upload-update-rollback from the client VM.
+- **P6 (M) Phase W: web upload.** Node handlers, form, result notice. Precondition: #65 step 5 (Node checks sessions;
+  .NET checks the CSRF token of every changing request before it forwards one) and Node routes without .NET stubs
+  (`src/InventoryStore.App/Node/NodeForwarding.cs`). Tests: contract per role (403 Manager/Viewer/Staff/API key; 400
+  without CSRF, body unread; 403 plain HTTP from another host; 413 above the manifest size); e2e with a test-key build:
+  upload, escaped notes, tampered and older files refused; VM: upload-update-rollback from the client VM.
 - **PH2 (M) Certificates in the web UI (P-HTTPS UI).** Same precondition as P6, beside it. Public `/ca.crt` and
   `/ca.pem` (no sign-in, also on 5050); admin page "Certificates": fingerprints, valid-until, SANs, QR code, install
   steps per platform, rollover state; a SAN change is a `cert` request through the P5 inbox, root revalidates and

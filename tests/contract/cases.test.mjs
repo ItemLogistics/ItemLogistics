@@ -2,7 +2,7 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expand, refusedBy, withoutCsrf } from './lib/cases.mjs';
+import { expand, refusedBy, withoutCsrf, wrongCsrf } from './lib/cases.mjs';
 
 test('refusedBy keeps the order of the identities', () => {
     assert.deepEqual(refusedBy(['admin']), ['anonymous', 'manager', 'viewer', 'staff', 'apikey', 'tray']);
@@ -36,4 +36,12 @@ test('withoutCsrf sends to the identities in noCsrfAs instead, and leaves cases 
         { ...sent, name: 'r-no-csrf', identities: ['admin', 'staff'], csrf: false },
         bare,
     ]);
+});
+
+test('wrongCsrf sends the request again with the token of another sign-in, never the case\'s own', () => {
+    const post = { name: 'p', method: 'POST', path: '/api/x', json: {}, identities: ['admin', 'staff'] };
+    assert.deepEqual(wrongCsrf(post, 'viewer'), { ...post, name: 'p-wrong-csrf', tokenOf: 'viewer' });
+    assert.throws(() => wrongCsrf(post, 'staff'), /not that of another sign-in/);
+    assert.throws(() => wrongCsrf(post, 'apikey'), /not that of another sign-in/);
+    assert.throws(() => wrongCsrf({ ...post, identities: undefined }, 'viewer'), /not that of another sign-in/);
 });

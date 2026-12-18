@@ -14,7 +14,8 @@
 # Both archives are packed reproducibly: sorted pax entries, owner 0, every time set to the commit time, gzip without
 # a name or time.
 # Before packing, the app is started once against an empty data folder, with the Node server beside it, which it always
-# runs (#65 step 3g), and once against the oldest tables (Node's migrate brings them up to date, #65 step 4); then
+# runs (#65 step 3g): setup, a sign-in and /Inventory with its cookie must work there (Node keeps the sign-in, #65
+# step 5c). Then once against the oldest tables (Node's migrate brings them up to date, #65 step 4); then
 # https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT, the next one and the one after).
 # Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
 # of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
@@ -104,6 +105,26 @@ stop() {
   wait "$pid" 2>/dev/null || true
   pid=""
 }
+# Setup, a sign-in and a page with its cookie on the base address $1 (#65 step 5c): the packed Node keeps the sign-in
+# in the database, so this fails if .NET cannot reach it or Node cannot write there. Each form posts the token of its
+# page (from the cookie inv_csrf before a sign-in), so every step keeps its cookie jar.
+signin_smoke() {
+  pw=Smoke-Test-1234
+  token() { curl -s --max-time 10 -b "$2" -c "$2" "$1" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' \
+    | head -n 1 | sed 's/.*value="//; s/"$//'; }
+  t=$(token "$1/Auth/Setup" "$tmp/setup.jar")
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/setup.jar" -c "$tmp/setup.jar" \
+    --data-urlencode "__RequestVerificationToken=$t" -d "Input.Username=smoke&Input.Password=$pw&Input.ConfirmPassword=$pw" \
+    "$1/Auth/Setup")
+  [ "$code" = 302 ] || { cat "$tmp/out.log" >&2; fail "setup answered $code, not 302"; }
+  t=$(token "$1/Auth/Login" "$tmp/signin.jar")
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/signin.jar" -c "$tmp/signin.jar" \
+    --data-urlencode "__RequestVerificationToken=$t" -d "username=smoke&password=$pw" "$1/Auth/Login")
+  [ "$code" = 200 ] || { cat "$tmp/out.log" >&2; fail "the sign-in answered $code, not 200"; }
+  grep -q 'inv_session' "$tmp/signin.jar" || fail "the sign-in set no cookie inv_session"
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/signin.jar" "$1/Inventory")
+  [ "$code" = 200 ] || { cat "$tmp/out.log" >&2; fail "/Inventory with the sign-in's cookie answered $code, not 200"; }
+}
 
 # The app starts Node with the full path of server.mjs, which is what /proc/<pid>/cmdline shows.
 printf '%s\n' "$rel_path/node/server.mjs" >"$tmp/pattern"
@@ -121,6 +142,7 @@ app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:
 texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
+signin_smoke "http://127.0.0.1:$port"
 stop
 [ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the login page links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
@@ -134,7 +156,7 @@ while node_runs; do
   [ "$tries" -gt 0 ] || fail "Node still runs after the app stopped"
   sleep 1
 done
-echo "[package] smoke start: /health?node=1 is Healthy, Node's German texts are $app_version" >&2
+echo "[package] smoke start: /health?node=1 is Healthy, setup and sign-in work, Node's German texts are $app_version" >&2
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 
 # Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)

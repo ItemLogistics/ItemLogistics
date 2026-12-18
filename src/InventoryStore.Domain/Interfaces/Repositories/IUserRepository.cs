@@ -10,6 +10,7 @@ public interface IUserRepository
     Task<IEnumerable<User>> GetAllAsync();
     Task<User> CreateAsync(User user);
     Task UpdateAsync(User user);
+    Task SetLastLoginAsync(int id, DateTime at);
     Task DeleteAsync(int id);
     Task<bool> AnyAsync();
     Task<User?> GetAdminAsync();

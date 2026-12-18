@@ -17,7 +17,7 @@ const lo = page.locator('form[action*="Logout"] button, form[action*="Logout"] [
 if (ok(await lo.count() > 0, 'the Terminal has a sign-out button')) {
   await Promise.all([page.waitForURL(/Auth\/Login/), lo.click({ force: true })]);
   ok(where().toLowerCase() === '/auth/login?returnurl=%2fterminal', 'signed out: the sign-in page, back to the Terminal after', where());
-  ok(!(await ctx.cookies()).some(c => c.name === '.AspNetCore.Cookies'), 'the sign-in cookie is gone');
+  ok(!(await ctx.cookies()).some(c => c.name === 'inv_session'), 'the sign-in cookie is gone');
 }
 ok(!errs.length, 'no script or console errors', errs.join(' | '));
 await browser.close(); summary();

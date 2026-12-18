@@ -4,6 +4,7 @@
 // A sign-in counts when its jar opens /Inventory (200; a sign-in that no longer counts is sent to /Auth/Login). The
 // checks sign users in again with the old and the new password; a sign-in writes Users.LastLoginAt and a Login row of
 // ActivityLogs, so the checks run only after the rows were read again, and their sign-ins are in no record.
+// renewSignIn makes the server renew a sign-in before a case (renew), in the table Sessions, which no record holds.
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +16,34 @@ import { PASSWORD } from './fixtures.mjs';
 export const signedIn = async (baseUrl, jar) => (await send(baseUrl, { path: '/Inventory', jar })).status === 200;
 const signsIn = (baseUrl, username, password) => signIn(baseUrl, username, password).then(() => true, () => false);
 
+const HOUR = 3_600_000;
+
+// renewSignIn(baseUrl, dataDir, jar, username): the server renews the sign-in of jar, as it does on a request once 4
+// hours have passed since the last renewal (1 hour with "Stay signed in"). The harness moves that renewal 5 hours back
+// in Sessions (#65 step 5; the sign-in lasts 8 hours or 30 days after it, so it still counts), then the jar opens
+// /Inventory. Fails unless the user has exactly one live sign-in and the server renewed it.
+export async function renewSignIn(baseUrl, dataDir, jar, username) {
+    const live = 'FROM Sessions WHERE EndedAt IS NULL AND UserId = (SELECT Id FROM Users WHERE Username = ?)';
+    const open = () => new DatabaseSync(dbFile(dataDir), { timeout: 5000 });
+    let db = open();
+    try {
+        const { changes } = db.prepare(`UPDATE Sessions SET RenewedAt = RenewedAt - ? WHERE Id IN (SELECT Id ${live})`)
+            .run(5 * HOUR, username);
+        if (changes !== 1) throw new Error(`renewSignIn: ${changes} live sign-ins of ${username}, not one`);
+    } finally {
+        db.close();
+    }
+    const since = Date.now();
+    if (!(await signedIn(baseUrl, jar))) throw new Error(`renewSignIn: the sign-in of ${username} no longer counts`);
+    db = open();
+    try {
+        if (!(db.prepare(`SELECT RenewedAt AS at ${live}`).get(username)?.at >= since))
+            throw new Error(`renewSignIn: the sign-in of ${username} was not renewed`);
+    } finally {
+        db.close();
+    }
+}
+
 // A copy of a jar, so that a check can send the cookie the browser had before the answer replaced or removed it.
 export function copyJar(jar) {
     const copy = new Jar();
@@ -23,9 +52,10 @@ export function copyJar(jar) {
 }
 
 // The checks of the page writes, merged into CHECKS of lib/writes.mjs. Each gets
-// { res, before, after, baseUrl, jar, jarBefore, watch, c }: jar is the case's own jar (a user of its own or a new
-// one), jarBefore a copy of it from before the request, watch the second jar of c.user signed in before the request
-// (watch: true), c the case with c.user and c.password (the new password it sets).
+// { res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c }: jar is the case's own jar (a user of its
+// own or a new one), jarBefore a copy of it from before the request, jarUnrenewed one from before the renewal of its
+// sign-in (renew: true), watch the second jar of c.user signed in before the request (watch: true), c the case with
+// c.user and c.password (the new password it sets).
 export const PAGE_CHECKS = {
     // A changed name keeps the sign-ins of the account
     'session-kept': async ({ baseUrl, watch }) => ({ watchedSessionKept: await signedIn(baseUrl, watch) }),
@@ -56,10 +86,12 @@ export const PAGE_CHECKS = {
     'user-added': async ({ baseUrl, c }) => ({ signsIn: await signsIn(baseUrl, c.user, c.password) }),
     // The sign-in page: the new jar is signed in afterwards
     'signed-in': async ({ baseUrl, jar }) => ({ signedIn: await signedIn(baseUrl, jar) }),
-    // The sign-out: the jar is signed out; the cookie it held before, sent again, still counts or not
-    'signed-out': async ({ baseUrl, jar, jarBefore }) => ({
+    // The sign-out: the jar is signed out; the cookie it held before, sent again, still counts or not, and so does a
+    // copy taken before the server renewed the sign-in (#63: a renewal must not leave a second sign-in behind)
+    'signed-out': async ({ baseUrl, jar, jarBefore, jarUnrenewed }) => ({
         signedOut: !(await signedIn(baseUrl, jar)),
         oldCookieStillSignsIn: await signedIn(baseUrl, jarBefore),
+        renewedCopyStillSignsIn: await signedIn(baseUrl, jarUnrenewed),
     }),
     // The restore: the restoring device stays signed in (its account is in the backup), every other sign-in ends, as
     // every account gets a new stamp (left out of the record, see ignore)

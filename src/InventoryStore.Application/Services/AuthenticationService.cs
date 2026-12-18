@@ -99,11 +99,13 @@ public class AuthenticationService : IUserAuthService
     public async Task<User?> ValidateCredentialsAsync(string username, string password)
     {
         var user = await _userRepository.GetByUsernameAsync(username);
-        if (user is null || !user.IsActive || !_passwordHasher.Verify(password, user.PasswordHash))
-            return null;
+        return user is null || !user.IsActive || !_passwordHasher.Verify(password, user.PasswordHash) ? null : user;
+    }
 
-        user.LastLoginAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+    // Only once the sign-in exists: since #65 step 5 Node may still refuse to start it after the password matched
+    public async Task RecordLoginAsync(User user)
+    {
+        await _userRepository.SetLastLoginAsync(user.Id, DateTime.UtcNow);
 
         await _activityLogRepository.CreateAsync(new ActivityLog
         {
@@ -112,8 +114,6 @@ public class AuthenticationService : IUserAuthService
             Action = "Login",
             Details = "User logged in"
         });
-
-        return user;
     }
 
     public async Task<string> ResetAdminPasswordAsync(string newPassword)

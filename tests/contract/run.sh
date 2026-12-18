@@ -4,8 +4,8 @@
 #   2. creates the first admin through /Auth/Setup (first-admin.mjs)
 #   3. stops the app, seeds the database and the local API key (seed-contract.mjs)
 #   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
-#      the routes that move to Node first with expected/headers.json (live/headers.test.mjs), or with "record" rewrites
-#      expected/ (record.mjs)
+#      the routes that move to Node first and of two pages with expected/headers.json, then checks the token of a page
+#      (live/headers.test.mjs), or with "record" rewrites expected/ (record.mjs)
 #   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), starts it again and
 #      compares each write's answer and database effect with expected/writes-*.json (live/writes.test.mjs), or records
 #      them (record.mjs writes)

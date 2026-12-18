@@ -15,8 +15,12 @@ export default [
         name: 'login', path: '/Auth/Login', identity: 'anonymous', owner: '/Auth/Login', verify: 'signed-in',
         form: { username: ` ${username.login} `, password: PASSWORD, returnUrl: '/Reports' },
     },
-    // A local return address is passed on to the sign-in page
-    { name: 'logout', path: '/Auth/Logout', identity: username.logout, owner: '/Inventory', form: { returnUrl: '/Terminal' }, verify: 'signed-out' },
+    // A local return address is passed on to the sign-in page. The server renews the sign-in first, so the checks also
+    // send a copy of the cookie from before the renewal
+    {
+        name: 'logout', path: '/Auth/Logout', identity: username.logout, owner: '/Inventory', form: { returnUrl: '/Terminal' },
+        renew: true, verify: 'signed-out',
+    },
     // The first admin exists: nothing is made
     {
         name: 'setup-done', path: '/Auth/Setup', identity: 'anonymous', owner: RESET_PAGE,

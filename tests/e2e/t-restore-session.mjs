@@ -10,7 +10,7 @@ await page.goto('/Settings?tab=database');
 const r = await page.evaluate(async b64 => { const fd = new FormData(); fd.append('backupFile', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]), 'b.db');
   fd.append('__RequestVerificationToken', document.querySelector('input[name=__RequestVerificationToken]').value);
   const r = await fetch('/Settings?handler=RestoreBackup', { method: 'POST', body: fd }); return new URL(r.url).pathname + new URL(r.url).search; }, bytes.toString('base64'));
-const c = (await ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies');
+const c = (await ctx.cookies()).find(c => c.name === 'inv_session');
 const ok = r.startsWith('/Settings?tab=database') && c && c.expires === -1 && (await ctx.request.get('/', { maxRedirects: 0 })).status() === 200;
 console.log(`${ok ? 'PASS' : 'FAIL'} session sign-in across a restore: ${decodeURIComponent(r).slice(0, 40)}…, cookie expires=${c?.expires}`);
 await browser.close(); process.exit(ok ? 0 : 1);

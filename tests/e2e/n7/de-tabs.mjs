@@ -74,27 +74,36 @@ const left=await keptKeys();
 ok(otherKey&&otherKey!==mineKey&&!await other.locator('#term-list').isVisible()&&!await other.locator('#term-alert').isVisible()&&left.includes(mine[0])&&left.includes('it-scan-open-998-x')&&!left.includes('it-scan-open-999-x'),
   'R4-1: the other account sees no list and no note; the kept lists of others stay, one older than 30 days is removed',otherKey+' | '+left.join());
 await page.evaluate(()=>localStorage.removeItem('it-scan-open-998-x'));
-// back in the old tab, now with the other account's cookie
+// back in the old tab, now with the other account's cookie. Its page holds the token of the old sign-in (#65 step 5): a
+// changing request is refused before the server looks at the list (400), so the page says it is out of date; asking
+// (Discard) needs no token, and the server names the owner.
+const STALE='Diese Seite ist nicht mehr aktuell. Neu laden und noch einmal versuchen.', GONE='Die Anmeldung ist abgelaufen. In einem neuen Tab erneut anmelden, die Liste bleibt hier erhalten.';
+const fresh=async()=>{ const p=await page.context().newPage(); await signIn(p,'testadmin'); await p.close(); };
 const marks=db('select count(*) n from ScanRequests')[0].n;
 await page.click(DISCARD); await w(1000);
 ok((await alert())===OTHER&&(await button()).trim()==='Erneut senden','R4-1: Discard under another account: refused with the owner named, still locked',await alert());
-await book();
-ok((await alert())===OTHER&&(await button()).trim()==='Erneut senden'&&openRecs('SFP-10G-SR','Fremd').length===1&&db('select count(*) n from ScanRequests')[0].n===marks&&JSON.stringify(await keptKeys())===JSON.stringify([mine[0]]),
-  'R4-1: Send again too: still booked once, nothing marked, the kept list untouched',await alert());
+await book(); const sentOther=await alert();
+ok([OTHER,STALE].some(m=>sentOther.includes(m))&&(await button()).trim()==='Erneut senden'&&openRecs('SFP-10G-SR','Fremd').length===1&&db('select count(*) n from ScanRequests')[0].n===marks&&JSON.stringify(await keptKeys())===JSON.stringify([mine[0]]),
+  'R4-1: Send again too: still booked once, nothing marked, the kept list untouched',sentOther);
 const api=await other.evaluate(async k=>{const b=JSON.stringify({requestId:'fremd-'+Date.now(),rows:[{itemId:14,quantity:1}],to:'Fremd API'});
   const r=await fetch('/api/scan/move',{method:'POST',headers:{'Content-Type':'application/json','X-Scan-Account':k},body:b}); const g=await fetch('/api/scan/move/nie-'+Date.now(),{headers:{'X-Scan-Account':k}}); return r.status+' '+g.status;},mineKey);
 ok(api==='409 409'&&openRecs('SFP-10G-SR','Fremd API').length===0&&db('select count(*) n from ScanRequests')[0].n===marks,'R4-1: the server refuses a list of another account with 409 and books or marks nothing',api);
 await other.context().clearCookies(); await signIn(other,'testadmin'); await other.close();
-await book(); ok((await alert()).includes('1 Artikel an Fremd ausgeliehen')&&openRecs('SFP-10G-SR','Fremd').length===1&&(await keptKeys()).length===0,'R4-1: signed in as its owner again: Send again gives the saved answer, booked once',await alert());
-// a new account with the same numeric id (a restore, a new database) is another account: here by another creation time
+// signed in as the owner again, in another tab: a new sign-in, so the old tab is reloaded first
+await page.reload(); await w(1200);
+const back=(await button()).trim()==='Erneut senden'; ok(back,'R4-1: signed in as its owner again: the reloaded Terminal has the list back, locked');
+if(back){ await book(); ok((await alert()).includes('1 Artikel an Fremd ausgeliehen')&&openRecs('SFP-10G-SR','Fremd').length===1&&(await keptKeys()).length===0,'R4-1: signed in as its owner again: Send again gives the saved answer, booked once',await alert()); }
+if(!await page.locator('#term-list').isVisible()){ await page.click('#term-list-btn'); await w(300); }
+// a new account with the same numeric id (a restore, a new database) is another account: here by another creation time.
+// The sign-in was made for the account as it was, so it no longer counts either.
 armLose(); await losing(); await scan('SFP-10G-SR'); await to('Neu angelegt'); await book(); await page.unroute('**/api/scan/move');
 const created=db("select CreatedAt c from Users where Username='testadmin'")[0].c;
 db("update Users set CreatedAt='2020-01-01 00:00:00' where Username='testadmin'");
-await book(); ok((await alert())===OTHER&&openRecs('SFP-10G-SR','Neu angelegt').length===1,'R4-1: same id, made at another moment: refused',await alert());
-await page.reload(); await w(1200);
-ok(!await page.locator('#term-list').isVisible()&&!await page.locator('#term-alert').isVisible()&&(await page.getAttribute('#term-list-box','data-account'))!==mineKey&&(await keptKeys()).join()===mine[0],'R4-1: its Terminal never shows the old list',await page.getAttribute('#term-list-box','data-account'));
-db("update Users set CreatedAt=? where Username='testadmin'",created); await page.reload(); await w(1200);
-ok((await button()).trim()==='Erneut senden'&&await page.inputValue(WHO)==='Neu angelegt','R4-1: the account itself again: the list is back');
+await book(); ok((await alert()).startsWith(GONE)&&(await button()).trim()==='Erneut senden'&&openRecs('SFP-10G-SR','Neu angelegt').length===1,'R4-1: same id, made at another moment: its sign-in no longer counts, the list stays, booked once',await alert());
+await fresh(); await page.reload(); await w(1200);
+ok(!await page.locator('#term-list').isVisible()&&!await page.locator('#term-alert').isVisible()&&(await page.getAttribute('#term-list-box','data-account'))!==mineKey&&(await keptKeys()).join()===mine[0],'R4-1: signed in as that account, its Terminal never shows the old list',await page.getAttribute('#term-list-box','data-account'));
+db("update Users set CreatedAt=? where Username='testadmin'",created); await fresh(); await page.reload(); await w(1200);
+ok((await button()).trim()==='Erneut senden'&&await page.inputValue(WHO)==='Neu angelegt','R4-1: the account itself again (signed in again): the list is back');
 await book(); ok(openRecs('SFP-10G-SR','Neu angelegt').length===1&&(await keptKeys()).length===0,'R4-1: and booked once');
 ok(!oerrs.length,'no script errors in the other tab',oerrs.join(' | '));
 await page.goto('/Terminal'); await w(); if(!await page.locator('#term-list').isVisible()){ await page.click('#term-list-btn'); await w(300); }
@@ -137,6 +146,7 @@ const dashForget=await dash.locator('form[data-forget]').count();
 await Promise.all([dash.waitForNavigation(),dash.locator('form[action*="Logout"] button[type=submit]').first().evaluate(b=>b.click())]); await dash.waitForTimeout(500);
 ok(dash.url().includes('/Auth/Login')&&!dd.length&&(await keptKeys()).length===1&&dashForget===0,'D3: signed out on the Dashboard: no question, the booking stays kept',dash.url()+' '+dd.join());
 await signIn(dash,'testadmin'); await dash.close();
+await t1.reload(); await t1.waitForTimeout(1000); // its sign-out form holds the token of the sign-in D3 ended
 // D4: the Terminal tab without a list asks too, because signing out there forgets every kept booking of the account
 await t1.bringToFront(); let q=[]; const ask=d=>{q.push(d.type()); (q.length<3?d.dismiss():d.accept()).catch(()=>{});}; t1.on('dialog',ask);
 await t1.click('form[data-forget] button[type=submit]'); await t1.waitForTimeout(1200);

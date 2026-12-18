@@ -55,6 +55,7 @@ public class LoginModel : PageModel
         if (await sessions.StartAsync(user.Id, user.Username, Request.Form["stay"] == "true", HttpContext) is var started && started != true)
             return started is null ? new ObjectResult(T("Signing in is not possible just now. Try again in a minute.")) { StatusCode = 503 } : BadRequest(T("Invalid username or password."));
 
+        await _authService.RecordLoginAsync(user);
         _ = _ntfy.NotifyLoginAsync(user.DisplayName);
 
         // Respect where they came from (e.g. /Terminal); otherwise Staff land on the Terminal

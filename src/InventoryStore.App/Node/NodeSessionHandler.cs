@@ -18,6 +18,8 @@ internal sealed partial class NodeSessionHandler(Microsoft.Extensions.Options.IO
     // For a sign-in, sign-out or restore in the same request: the token it is signed in with, every token its cookies map
     // to, and the names of its old cookies (Node ends and deletes them, so nothing bridged here outlives them).
     public const string TokenKey = "inv_session.token", TokensKey = "inv_session.tokens", OldKey = "inv_session.old";
+    // Set when Node did not answer the check: the token check gives way to the challenge's 503 (SessionCsrf.CheckApi).
+    public const string AwayKey = "inv_session.away";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -72,7 +74,7 @@ internal sealed partial class NodeSessionHandler(Microsoft.Extensions.Options.IO
     }
 
     // The only failure: HandleChallengeAsync answers 503 for it.
-    private static AuthenticateResult NodeAway() => AuthenticateResult.Fail("Node did not answer the sign-in check");
+    private AuthenticateResult NodeAway() { Context.Items[AwayKey] = true; return AuthenticateResult.Fail("Node did not answer the sign-in check"); }
 
     /// <summary>From Users.CreatedAt as stored, read as EF reads it: Z or an offset gives UTC (NodeSessionHandlerTests).</summary>
     internal static string AccountKey(SignedIn s) =>

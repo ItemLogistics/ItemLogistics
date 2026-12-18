@@ -186,8 +186,8 @@
         return node;
     }
 
-    // The quantity typed into a row: at least 1
-    function quantity(value) { return Math.max(1, parseInt(value, 10) || 1); }
+    // The quantity typed into a row: at least 1, at most what the server can read (an unreadable one is an empty 400)
+    function quantity(value) { return Math.min(Math.max(1, parseInt(value, 10) || 1), 999999999); }
 
     // A quantity typed into a row of rowsBox and not confirmed yet (no Enter, no Tab) when the rows change or are drawn
     // again, after a scan or the camera: its row (drawn: the rows as drawn) takes it, unless the list is locked, and the

@@ -14,7 +14,7 @@ async function login(n, stay) {
   await Promise.all([p.waitForURL(u => !u.pathname.startsWith('/Auth/')), p.click('#login-btn')]); return { ctx, p };
 }
 const signed = async ctx => (await ctx.request.get('/', { maxRedirects: 0 })).status() === 200;
-const lasting = async ctx => (await ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies')?.expires !== -1;
+const lasting = async ctx => (await ctx.cookies()).find(c => c.name === 'inv_session')?.expires !== -1;
 async function post(p, handler, fields) {
   await p.goto('/Settings?tab=users');
   return p.evaluate(async ([h, f]) => {

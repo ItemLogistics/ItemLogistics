@@ -59,13 +59,14 @@ public class SessionCsrfTests
     }
 
     [Fact]
-    public async Task CheckApiRefusesEveryUnsafeSignedInRequestToAMatchedEndpointThatIsNoPageWith400()
+    public async Task CheckApiRefusesEveryUnsafeRequestToAMatchedEndpointThatIsNoPageWith400()
     {
-        // Fail-closed: none of these endpoints has [Authorize] metadata. scan/move is exempt only for a user its handler refuses.
-        Assert.All(["POST /api/inventory/checkout Staff", "DELETE /api/clients/1 Viewer", "POST /Auth/Logout Viewer", "POST /api/scan/move Staff"],
+        // Fail-closed, signed in or not: none of these endpoints has [Authorize] metadata. An anonymous Logout is checked too,
+        // or a sibling site's form post deletes the cookie. scan/move is exempt only for a user its handler refuses.
+        Assert.All(["POST /api/inventory/checkout Staff", "DELETE /api/clients/1 Viewer", "POST /Auth/Logout Viewer", "POST /Auth/Logout", "POST /api/scan/move Staff"],
             (string r) => Assert.True(SessionCsrf.Requires(At(r)), r));
         Assert.All(["POST /api/scan/move Viewer", "POST /api/v1/consumables/1/consume Admin", "POST /api/local/reset-admin Admin", "GET /api/x Staff",
-            "HEAD /api/x Staff", "OPTIONS /api/x Staff", "TRACE /api/x Staff", "POST /api/x"], (string r) => Assert.False(SessionCsrf.Requires(At(r)), r));
+            "HEAD /api/x Staff", "OPTIONS /api/x Staff", "TRACE /api/x Staff"], (string r) => Assert.False(SessionCsrf.Requires(At(r)), r));
         Assert.False(SessionCsrf.Requires(At("POST /Settings Admin", metadata: new Microsoft.AspNetCore.Mvc.RazorPages.PageActionDescriptor()))); // the page filter's
         Assert.False(SessionCsrf.Requires(new DefaultHttpContext { Request = { Method = "POST" }, User = At("GET / Staff").User })); // no endpoint matched
         var (refused, form, seen) = (At("POST /api/x Staff", form: "returnUrl=%2F"), $"{SessionCsrf.FieldName}={Token()}&returnUrl=%2FInventory", "");

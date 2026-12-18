@@ -17,7 +17,7 @@ if (step === 'signin') {
   shot('10-login-filled');
   await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/Auth/')), page.click('#login-btn')]);
   const cookies = await ctx.cookies(base);
-  const auth = cookies.filter(c => c.expires > 0 && /auth|identity|inventory|AspNetCore.Cookies/i.test(c.name)).map(c => `${c.name} expires ${new Date(c.expires * 1000).toISOString()}`);
+  const auth = cookies.filter(c => c.expires > 0 && /auth|identity|inventory|inv_session/i.test(c.name)).map(c => `${c.name} expires ${new Date(c.expires * 1000).toISOString()}`);
   ck(auth.length > 0, 'signed in, "Stay signed in" makes a persistent cookie', auth.join('; ') || JSON.stringify(cookies.map(c => [c.name, c.expires])));
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
@@ -173,7 +173,7 @@ if (step === 'signedin') {
   const { browser, ctx, page } = await openFromIcon();
   const r = await page.evaluate(async () => ({ url: location.pathname, h1: document.querySelector('h1')?.textContent.trim(), nav: !!document.getElementById('topnav'),
     api: (await fetch('/api/inventory/status/1', { credentials: 'include', redirect: 'manual' })).status }));
-  const c = (await ctx.cookies(base)).find(c => c.name === '.AspNetCore.Cookies');
+  const c = (await ctx.cookies(base)).find(c => c.name === 'inv_session');
   shot(`70-signedin-${what.replace(/\W+/g, '-')}`);
   ck(!r.url.startsWith('/Auth') && r.nav && r.api === 200, `still signed in after ${what}`, JSON.stringify(r) + ` cookie expires ${c ? new Date(c.expires * 1000).toISOString() : 'none'}`);
   await browser.close().catch(() => {});
