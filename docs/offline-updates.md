@@ -260,8 +260,8 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   `-plus`), the first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with
   the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
   that is packed (`release-manifest.mjs` refuses that). P2 leaves it as it is: a P2 install can `verify` a bundle but
-  not install it. **The first P3 release raises it**, to its own version (owner, at release time with the tag; P3a/P3b
-  leave the file), so only updaters with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
+  not install it. **The first P3 release raised it** to its own version, `26.1218.0801-il` (2026-12-18), so only updaters
+  with `apply` and `resume` count; P1/P2 sites run that release's `install.sh`.
 - Release checklist (release PR template):
   - Can N-1 run on N's database? Test: apply N, `rollback` without data restore, health green.
   - Does N remove a bridge (#65 "one release later the C# code is deleted"; step 5's 30-day cookie bridge)? Then
@@ -424,7 +424,7 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `tests/scripts/update-resume.test.mjs` (SIGKILL at each step of apply and rollback). Guide: `docs/updating.md`.
   Container tests pass on the three OS (2026-12-18): apply, crash-looping release, rollback, SIGKILL at each step, power
   cut and reboot, `Requires=` on the resume unit. **Open:** `--allow-downgrade`, the library check, the VM tests above,
-  signals at a real terminal, raising `.forgejo/min-from-version` at the first P3 release.
+  signals at a real terminal.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
