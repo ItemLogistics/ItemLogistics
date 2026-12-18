@@ -72,16 +72,16 @@ test('the server certificate: names, 397 days counted from a day back, CA:FALSE,
     const aki = children(read(ext.get('2.5.29.35')!.value))[0]!.content;
     assert.deepEqual(aki, issuerOf(ca.cert).keyId);
 
-    // Only addresses: the CN is the first one.
-    assert.equal(new X509Certificate(issue(ca, { dns: [], ips: ['10.1.2.3'] }).cert).subject, 'CN=10.1.2.3');
-    // RFC 5280 caps a common name at 64 characters: the first name that fits, else the first address, else refused.
+    // Only addresses: a fixed label, never the address (OpenSSL 3 would check it against the DNS constraints).
+    assert.equal(new X509Certificate(issue(ca, { dns: [], ips: ['10.1.2.3'] }).cert).subject, 'CN=ItemLogistics server');
+    // RFC 5280 caps a common name at 64 characters: the first name that fits, else the fixed label.
     const long = `${'a'.repeat(63)}.${'b'.repeat(16)}.example.lan`;
     assert.equal(long.length, 92);
     const both = new X509Certificate(issue(ca, { dns: [long, 'inventar'], ips: [] }).cert);
     assert.equal(both.subject, 'CN=inventar');
     assert.equal(both.subjectAltName, `DNS:${long}, DNS:inventar`, 'the long name stays in the SAN');
-    assert.equal(new X509Certificate(issue(ca, { dns: [long], ips: ['10.1.2.3'] }).cert).subject, 'CN=10.1.2.3');
-    assert.throws(() => issue(ca, { dns: [long], ips: [] }), /no name of at most 64 characters/);
+    assert.equal(new X509Certificate(issue(ca, { dns: [long], ips: ['10.1.2.3'] }).cert).subject, 'CN=ItemLogistics server');
+    assert.equal(new X509Certificate(issue(ca, { dns: [long], ips: [] }).cert).subject, 'CN=ItemLogistics server');
     const sixtyFour = `${'c'.repeat(52)}.example.lan`;
     assert.equal(new X509Certificate(issue(ca, { dns: [sixtyFour], ips: [] }).cert).subject, `CN=${sixtyFour}`);
 });

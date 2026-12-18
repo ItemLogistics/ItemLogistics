@@ -326,7 +326,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   then cannot pose as an internet site on the clients. Critical or not after the device test (D11).
 - **Server certificate** (`cert issue`): P-256, 397 days by default (settable 30-825), notBefore = now minus 1 day,
   SAN = configured DNS names and IPs (default: hostname, FQDN, every non-loopback address; DNS labels
-  `[a-z0-9-]`, no wildcards, all inside the constraints), CN = first name, EKU serverAuth, keyUsage digitalSignature
+  `[a-z0-9-]`, no wildcards, all inside the constraints), CN = first DNS name, EKU serverAuth, keyUsage digitalSignature
   (critical), CA:FALSE, SKI/AKI, random 16-byte serial, **no AIA/CRL/OCSP**. The `.pfx` holds leaf + CA, no password.
 - **Switching it in** (after the app's first start, so the DB exists): stop the app; write `https.pfx` (temp
   `O_EXCL|O_NOFOLLOW` in the data folder, `fchown`, fsync, rename; old one kept as `.prev`); `runuser -u itemlogistics

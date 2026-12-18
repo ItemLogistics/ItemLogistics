@@ -21,6 +21,8 @@ const OID = {
 const DAY = 86_400_000;
 /** ub-common-name of RFC 5280. */
 const UB_COMMON_NAME = 64;
+/** The subject of a server certificate whose DNS names are all too long for it, or that has addresses only. */
+export const SERVER_LABEL = 'ItemLogistics server';
 export const CA_YEARS = 10;
 export const SERVER_DAYS = { min: 30, max: 825, default: 397 } as const;
 
@@ -243,9 +245,10 @@ export function serverTbs(o: ServerOptions): ServerPlan {
             throw new NameRefused(`${ipText(ip)} lies outside the CA's ranges (${o.issuer.ranges.map(rangeText).join(', ')})`);
         }
     }
-    // RFC 5280's upper bound for a common name is 64 characters: the first DNS name that fits, else the first address.
-    const cn = dns.find((d) => d.length <= UB_COMMON_NAME) ?? (ips[0] ? ipText(ips[0]) : null);
-    if (cn === null) throw new NameRefused(`no name of at most ${UB_COMMON_NAME} characters for the subject: add a shorter --dns name or an --ip`);
+    // RFC 5280's upper bound for a common name is 64 characters: the first DNS name that fits, else a fixed label. Never
+    // an address: without a DNS name in the SAN, OpenSSL 3 checks a CN that looks like a host name against the CA's DNS
+    // constraints, and "10.1.2.3" is in none of them; a label with a space is no host name, so it is not checked.
+    const cn = dns.find((d) => d.length <= UB_COMMON_NAME) ?? SERVER_LABEL;
     const notBefore = new Date(seconds(o.now).getTime() - DAY);
     // The validity counts both ends (RFC 5280), so `days` days in all, as Apple's 825-day cap measures it.
     let notAfter = new Date(notBefore.getTime() + o.days * DAY - 1000);

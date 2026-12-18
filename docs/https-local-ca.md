@@ -98,7 +98,7 @@ No authorityKeyIdentifier (self-signed), no AIA, CRL or OCSP addresses.
 | Field | Value |
 |---|---|
 | issuer | the CA's subject, byte for byte |
-| subject | `CN=<first DNS name of at most 64 characters>` (RFC 5280's limit; else the first address; else refused) |
+| subject | `CN=<first DNS name of at most 64 characters>` (RFC 5280's limit), else `CN=ItemLogistics server` (never an address: OpenSSL 3 checks such a CN against the DNS constraints) |
 | validity | from now minus 1 day, for `--days` days in all (default 397, 30 to 825), counted with both ends as RFC 5280 does; never beyond the CA's end (then `issue` says so) |
 | basicConstraints | critical; CA:FALSE (empty sequence) |
 | keyUsage | critical; digitalSignature |
