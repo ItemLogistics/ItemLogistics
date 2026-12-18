@@ -13,9 +13,13 @@
 // rows, the ended ones too: a row the newer data no longer had was deleted there (expired and cleaned up, or its user
 // deleted), and must not come back. A row whose user is not in the restored data is skipped (it could never count, and
 // it would break the foreign key). The carried NodeState keys are replaced the same way, other keys stay. A file that
-// cannot be read or fails the check ends every live sign-in instead: a sign-out, never a revival. Either way the file is
-// deleted, the good one inside the same transaction, so a file that cannot be deleted is never applied twice.
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, rmSync } from 'node:fs';
+// cannot be read or fails the check ends every live sign-in instead: a sign-out, never a revival. Before the transaction
+// the file is renamed to CARRY_APPLYING (the folder synced), and that name is removed only after COMMIT: a start that a
+// power cut, a full disk or a kill ends in between leaves it, and the next start, which cannot know whether the rows
+// went in, ends every live sign-in and removes it. So a file is never applied twice, and never lost before its rows are
+// in. After an older release ran on the database (the migrator deleted the live rows at this start, signin-data.ts),
+// only the file's ended rows go in: its live ones are no fresher than those just deleted.
+import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { NODE_STATE_RESTART } from './signin-data.ts';
 import { all, int, run, scalar, withImmediate, type Db } from './sqlite.ts';
@@ -23,6 +27,8 @@ import { all, int, run, scalar, withImmediate, type Db } from './sqlite.ts';
 export const CARRY_FILE = '.sessions-carry.json';
 /** The name the updater writes the file under before it renames it into place. */
 export const CARRY_TEMP = '.sessions-carry.json.new';
+/** The name the start renames the file to while it puts the rows in; one found at a start was cut short there. */
+export const CARRY_APPLYING = '.sessions-carry.json.applying';
 export const CARRY_HEADER = '{"carry":"sessions","format":1}';
 /** About 190,000 rows; a bigger file is not one the updater wrote. */
 export const CARRY_MAX_BYTES = 64 * 1024 * 1024;
@@ -143,8 +149,18 @@ function readCarryFile(path: string): string {
 
 const exists = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
-/** Puts the file's rows in, replacing Sessions and the carried keys, and deletes the file; in one transaction. */
-function replaceRows(db: Db, carry: Carry, path: string): { count: number; skipped: number } {
+/** Syncs a folder, so a rename or removal in it survives a power cut. */
+function syncFolder(folder: string): void {
+    const fd = openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY);
+    try {
+        fsyncSync(fd);
+    } finally {
+        closeSync(fd);
+    }
+}
+
+/** Puts the file's rows in, replacing Sessions and the carried keys, in one transaction. */
+function replaceRows(db: Db, carry: Carry): { count: number; skipped: number } {
     return withImmediate(db, () => {
         const users = new Set(all(db, 'SELECT Id FROM Users').map((r) => Number(r.Id)));
         run(db, 'DELETE FROM Sessions');
@@ -159,36 +175,84 @@ function replaceRows(db: Db, carry: Carry, path: string): { count: number; skipp
             count++;
         }
         for (const f of carry.facts) run(db, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?)', f.Key, f.Value);
-        // Before COMMIT: a file that stays would be applied again at the next start, over the sign-outs made meanwhile.
-        rmSync(path);
         return { count, skipped: carry.sessions.length - count };
     });
 }
 
+const endAll = (db: Db, now: number): number =>
+    withImmediate(db, () => run(db, 'UPDATE Sessions SET EndedAt = ? WHERE EndedAt IS NULL', int(now)));
+
+/** Removes the carry file under the names given; true when none of them is left. */
+function removeCarry(folder: string, names: readonly string[], log: Log): boolean {
+    try {
+        for (const name of names) rmSync(join(folder, name), { force: true });
+        syncFolder(folder);
+        return true;
+    } catch (error) {
+        log('error', 'sessions-carry-stays', {
+            folder, reason: (error as Error).message, note: 'the next start ends every live sign-in for it',
+        });
+        return false;
+    }
+}
+
+export interface ApplyOptions {
+    readonly now?: number;
+    /**
+     * The migrator deleted the live sign-ins at this start because an older release ran on the database. A carry file
+     * then was written for that older release, which never reads it (by an updater that did not yet leave it out):
+     * its live rows date from before the older release ran and must not come back. Its ended rows still go in, so a
+     * sign-out made then keeps counting (a missing row could be bridged again from an old cookie, an ended one not).
+     */
+    readonly olderReleaseRan?: boolean;
+}
+
 /**
  * At a start (migrator, mode start, the database ready and of this release): applies <folder>/.sessions-carry.json if
- * there is one. Logs sessions-carried {count, skipped}, or an error and the live sign-ins it ended instead. Throws only
- * when even ending the sign-ins failed: then the app must not start on sign-ins that may have been ended since.
+ * there is one, after ending every live sign-in if a start before was cut short while it applied one (CARRY_APPLYING).
+ * Logs sessions-carried {count, skipped}, or an error and the live sign-ins it ended instead. Throws only when even
+ * ending the sign-ins failed: then the app must not start on sign-ins that may have been ended since.
  */
-export function applyCarry(db: Db, folder: string, log: Log, now = Date.now()): void {
+export function applyCarry(db: Db, folder: string, log: Log, options: ApplyOptions = {}): void {
     const path = join(folder, CARRY_FILE);
-    if (!exists(path)) return;
+    const applying = join(folder, CARRY_APPLYING);
+    const cutShort = exists(applying);
+    if (!cutShort && !exists(path)) return;
     if (scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'Sessions'") !== 1) return;
+    const now = options.now ?? Date.now();
+    if (cutShort) {
+        const ended = endAll(db, now);
+        log('error', 'sessions-carry-cut-short', {
+            file: applying, ended,
+            note: 'a start was ended while it put carried sign-ins in, so whether they went in is not known: every live '
+                + 'sign-in was ended (everybody signs in again)',
+        });
+        if (!removeCarry(folder, [CARRY_APPLYING], log) || !exists(path)) return;
+    }
     let reason: string;
     try {
-        const carried = replaceRows(db, parseCarry(readCarryFile(path)), path);
+        renameSync(path, applying);
+        syncFolder(folder);
+        let carry = parseCarry(readCarryFile(applying));
+        if (options.olderReleaseRan) {
+            const ended = carry.sessions.filter((s) => s.EndedAt !== null);
+            log('warn', 'sessions-carry-ended-only', {
+                live: carry.sessions.length - ended.length,
+                note: 'an older release ran on this database since the file was written: only its ended sign-ins go in',
+            });
+            carry = { sessions: ended, facts: [] };
+        }
+        const carried = replaceRows(db, carry);
         log('info', 'sessions-carried', carried);
+        removeCarry(folder, [CARRY_APPLYING], log);
         return;
     } catch (error) {
         reason = (error as Error).message;
     }
-    const ended = withImmediate(db, () => run(db, 'UPDATE Sessions SET EndedAt = ? WHERE EndedAt IS NULL', int(now)));
+    const ended = endAll(db, now);
     log('error', 'sessions-carry-refused', {
         file: path, reason, ended, note: 'the file was not used: every live sign-in was ended instead (everybody signs in again)',
     });
-    try {
-        rmSync(path, { force: true });
-    } catch (error) {
-        log('error', 'sessions-carry-stays', { file: path, reason: (error as Error).message, note: 'the next start ends every sign-in again' });
-    }
+    // Under either name: the rename itself may be what failed.
+    removeCarry(folder, [CARRY_APPLYING, CARRY_FILE], log);
 }

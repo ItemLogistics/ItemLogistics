@@ -409,7 +409,8 @@ s_move_old() {
 # 11. #65 step 5b: a rollback with data carries the sign-ins of the data it replaces. Sessions rows are put into the
 # database directly (no sign-in writes them before step 5c), for two accounts made here: a sign-in that stays live,
 # one signed out after the update, one of an account that got a new stamp after the update (in the restored data its
-# old stamp matches again), and one made after the update.
+# old stamp matches again), and one made after the update. The sign-out gets the time of now: an end older than a day
+# would be deleted by Node's hourly clean-up (its first run comes a minute after each start) before the rollback.
 sid() { printf '%s' "ctest-$1" | sha256sum | cut -c1-64; }
 srow() { echo "('$(sid "$1")', $2, '2026-01-02 03:04:05', '$3', $4, 1000, 9000000000000, 1000, NULL, 0)"; }
 ended_at() { sql "SELECT coalesce(EndedAt, 'live') FROM Sessions WHERE Id = '$(sid "$1")';"; }
@@ -424,7 +425,8 @@ s_sessions_carry() {
     INSERT INTO Sessions $cols VALUES $(srow live 901 S1 1), $(srow out 901 S1 0), $(srow stamp 902 S2 1);"
   check "apply v2" update apply "$V2_PKG"
   check "healthy on v2" wait_health 10
-  check "on v2: one signed out, kim's stamp changed, a sign-in made" sql "UPDATE Sessions SET EndedAt = 7000
+  ended=$(( $(date +%s) * 1000 ))
+  check "on v2: one signed out, kim's stamp changed, a sign-in made" sql "UPDATE Sessions SET EndedAt = $ended
     WHERE Id = '$(sid out)'; UPDATE Users SET SecurityStamp = 'S2b' WHERE Id = 902;
     INSERT INTO Sessions $cols VALUES $(srow after 901 S1 0);"
   out=$(update rollback --yes 2>&1)
@@ -433,14 +435,14 @@ s_sessions_carry() {
   expect "current points at v1" "$(current)" "releases/$V1"
   check "healthy" wait_health 30
   expect "kim's stamp is the old one again (data of the set)" "$(sql "SELECT SecurityStamp FROM Users WHERE Id = 902;")" S2
-  expect "the sign-in signed out on v2 stays ended" "$(ended_at out)" 7000
+  expect "the sign-in signed out on v2 stays ended" "$(ended_at out)" "$ended"
   stamped=$(ended_at stamp)
-  check "the sign-in of the account with a new stamp is ended ($stamped)" test "$stamped" -gt 7000
+  check "the sign-in of the account with a new stamp is ended ($stamped)" test "$stamped" -ge "$ended"
   expect "the sign-in made on v2 is there and live" "$(ended_at after)" live
   expect "the sign-in of before the update is still live" "$(ended_at live)" live
-  check "the carry file is gone after the start" sh -c "! test -e $DATA/.sessions-carry.json"
+  check "the carry file is gone after the start" sh -c "! test -e $DATA/.sessions-carry.json && ! test -e $DATA/.sessions-carry.json.applying"
   check "nothing kept for a cut restore" sh -c "! test -e $UPD/state/sessions-carry.json"
-  check "no scratch copy left in a backup set" sh -c "[ -z \"\$(find $UPD/backups -name .carry)\" ]"
+  check "no scratch copy left in backups/" sh -c "[ -z \"\$(find $UPD/backups -name .carry)\" ]"
   note "the app's start: $(journalctl -u itemlogistics --no-pager -o cat | grep -o 'sessions-carried[^}]*' | tail -n 1)"
 }
 

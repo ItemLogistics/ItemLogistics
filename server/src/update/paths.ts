@@ -29,6 +29,8 @@ export interface Layout {
     readonly stateFile: string;
     /** The sign-ins to carry into restored data, kept while a restore of the open run may be cut (sessions-carry.ts). */
     readonly carryFile: string;
+    /** The scratch copy of a database the carry reads (sessions-carry.ts): one fixed place, so every run cleans it. */
+    readonly carryScratch: string;
     /** The versions whose apply ended rolled back or failed (failed.ts). */
     readonly failedFile: string;
     /** The certificate tool's folder (CA key and state, root 0700; section 7.2): part of every backup set. */
@@ -71,6 +73,8 @@ export function layout(root: string): Layout {
         lockFile: join(updateDir, 'state', 'apply.lock'),
         stateFile: join(updateDir, 'state', 'state.json'),
         carryFile: join(updateDir, 'state', 'sessions-carry.json'),
+        // In backups/, on the file system the sets' space check counts; listBackups and prune skip dot names.
+        carryScratch: join(updateDir, 'backups', '.carry'),
         failedFile: join(updateDir, 'state', 'failed-versions.json'),
         ca: join(updateDir, 'ca'),
         unitFile: join(units, `${SERVICE}.service`),

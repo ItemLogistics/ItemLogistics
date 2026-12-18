@@ -14,12 +14,14 @@
 // It never starts the app: at boot systemd starts it right after this, by hand `systemctl start itemlogistics` does
 // (and runs the resume unit first). A running app is stopped before files are put back. While apply or rollback holds
 // the lock, cli.ts lets the app start only at the steps where that run starts it itself (state.ts, APP_MAY_START).
+// Whatever the step, it first removes the scratch copy a carry of sign-ins may have left in a read (sessions-carry.ts).
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DB_FILES, readBackup } from './backup.ts';
 import { lstatOrNull } from './files.ts';
 import { linkedVersion } from './release.ts';
 import { activeState, RUNNING, startTimeout, stopService, subState } from './service.ts';
+import { removeScratch } from './sessions-carry.ts';
 import { BEFORE_STOP, SETTLED, TOUCHED, type RunRecord } from './state.ts';
 import { done, finish, putBack, type Env, type Outcome } from './steps.ts';
 import { UpdateRefused } from './verify.ts';
@@ -56,6 +58,8 @@ export async function resume(env: Env, s: RunRecord): Promise<Outcome> {
     const pair = { from: s.from, to: s.to, backup: s.set ?? undefined };
     const forward = s.command === 'apply' ? 'updated' as const : 'reverted' as const;
     log.info(`resume: ${cut}`);
+    // Only disk space is at stake: a scratch copy that cannot be removed must not keep the app down.
+    await removeScratch(l).catch((error: Error) => log.error(`could not remove ${l.carryScratch}: ${error.message}`));
 
     if (BEFORE_STOP.includes(s.step)) {
         await leftovers(env, s.to);

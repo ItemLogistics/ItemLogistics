@@ -2,7 +2,8 @@
 // internal key like every route of app.ts. The .NET app never forwards /internal* from a client (NodeHostRules), so
 // only it reaches them. Every body is checked by hand: exactly the fields named, each of its type; a token must have
 // the shape of one (rules.ts isToken). Anything else is 400 and touches nothing. Without a database the routes answer
-// 503 (the reason was logged once at the start, store.ts openSessionStore).
+// 503 (the reason was logged once at the start, store.ts openSessionStore), and so does a write that found the database
+// locked for its 2 s (store.ts): the .NET app then answers 503 itself, and the user can try again.
 //
 // The .NET app tells Node whether the site is HTTPS ("secure" in start and bridge): Node sits behind it on the loopback
 // address and cannot see the scheme, and the cookie gets its Secure attribute only then.
@@ -10,7 +11,7 @@ import type { Context, Hono } from 'hono';
 import { empty } from '../lib/empty.ts';
 import { deletion, OLD_COOKIE_NAME, sessionCookie } from './cookies.ts';
 import { isToken } from './rules.ts';
-import type { SessionStore } from './store.ts';
+import { isBusy, type Log, type SessionStore } from './store.ts';
 
 /** The largest body taken, and the most tokens or cookie names in one list. */
 const MAX_BODY_CHARS = 16_384;
@@ -47,12 +48,27 @@ async function body<T>(c: Context, fields: Record<keyof T & string, Field>): Pro
 
 const none = (c: Context): Response => c.body(null, 204);
 
-export function registerSessionRoutes(app: Hono, store: SessionStore | null): void {
+/**
+ * The answer of a session call that threw: 503 without a body when another program held the database lock (logged
+ * with the path alone, never a token), else the error goes on to the app's error handler (500).
+ */
+export function busyAnswer(c: Context, log: Log, error: unknown): Response {
+    if (!isBusy(error)) throw error;
+    log('warn', 'the database is busy: the session route answers 503', { event: 'sessions-busy', path: c.req.path });
+    return empty(c, 503);
+}
+
+export function registerSessionRoutes(app: Hono, store: SessionStore | null, log: Log): void {
     const route = <T>(name: string, fields: Record<keyof T & string, Field>, handle: (c: Context, store: SessionStore, input: T) => Response): void => {
         app.post(`/internal/session/${name}`, async (c) => {
             if (store === null) return empty(c, 503);
             const input = await body<T>(c, fields);
-            return input === undefined ? empty(c, 400) : handle(c, store, input);
+            if (input === undefined) return empty(c, 400);
+            try {
+                return handle(c, store, input);
+            } catch (error) {
+                return busyAnswer(c, log, error);
+            }
         });
     };
 

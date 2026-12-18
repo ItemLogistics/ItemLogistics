@@ -80,10 +80,12 @@ export function parseCookies(header: string | undefined): RequestCookies {
 
 const valueOf = (cookies: RequestCookies, name: string): string | undefined => cookies.get(name.toLowerCase())?.value;
 
-// "chunks-<n>" as int.TryParse with NumberStyles.None reads it: digits only, at most int.MaxValue; 0 otherwise.
+// "chunks-<n>" as int.TryParse with NumberStyles.None reads it: digits only, which .NET's number parser lets trailing
+// NUL characters follow (and only trailing ones), at most int.MaxValue; 0 otherwise.
 function chunkCount(value: string | undefined): number {
-    const digits = value?.startsWith('chunks-') ? value.slice('chunks-'.length) : '';
-    const n = /^[0-9]+$/.test(digits) ? Number(digits) : 0;
+    const rest = value?.startsWith('chunks-') ? value.slice('chunks-'.length) : '';
+    const digits = rest.match(/^([0-9]+)\0*$/)?.[1];
+    const n = digits === undefined ? 0 : Number(digits);
     return n <= 2_147_483_647 ? n : 0;
 }
 

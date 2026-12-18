@@ -7,38 +7,36 @@
 // always deletes inv_session, the old cookie and every chunk of it the request carried, and redirects to the login
 // page exactly as the Razor page did: RedirectToPage("/Auth/Login", new { returnUrl }) for a local returnUrl
 // (Url.IsLocalUrl), else RedirectToPage("/Auth/Login"), with the no-cache headers the cookie handler's sign-out added.
-// Without a database it answers 503 and touches no cookie, so the user can try again: a sign-out is never only local.
+// Without a database, or when the database stayed locked for the 2 s a write waits, it answers 503 and touches no
+// cookie, so the user can try again: a sign-out is never only local.
 import type { Context, Hono } from 'hono';
 import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import { empty } from '../lib/empty.ts';
 import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
+import { busyAnswer } from './internal-routes.ts';
 import { isLocalUrl, urlEncode } from './local-url.ts';
 import { bridgeToken, isToken } from './rules.ts';
-import type { SessionStore } from './store.ts';
+import type { Log, SessionStore } from './store.ts';
 
 export const LOGOUT_PATH = '/Auth/Logout';
 const LOGIN_PATH = '/Auth/Login';
 const FORM = /^application\/x-www-form-urlencoded[ \t]*(;|$)/i;
 
 /**
- * The values of a name in a form body as ASP.NET's FormReader reads it: a key runs to the next '=', its value to the
- * next '&' (so a pair without '=' swallows the next key), '+' is a space, %XX is decoded; names ignore case.
+ * The values of a name in a form body as ASP.NET Core's FormPipeReader reads it (Request.ReadFormAsync, which MVC
+ * binds from): the body splits at '&' first, then each pair at its first '='; a pair without '=' is a name with the
+ * value '', an empty pair the name ''. '+' is a space, %XX is decoded; names ignore case.
  */
 export function formValues(form: string, name: string): string[] {
     const wanted = name.toLowerCase();
     const values: string[] = [];
     for (let i = 0; i < form.length; ) {
-        const equals = form.indexOf('=', i);
-        const key = decodeQueryPart(form.slice(i, equals < 0 ? form.length : equals));
-        let value = '';
-        if (equals < 0) {
-            i = form.length;
-        } else {
-            const amp = form.indexOf('&', equals + 1);
-            value = decodeQueryPart(form.slice(equals + 1, amp < 0 ? form.length : amp));
-            i = amp < 0 ? form.length : amp + 1;
-        }
-        if (key.toLowerCase() === wanted) values.push(value);
+        const amp = form.indexOf('&', i);
+        const pair = form.slice(i, amp < 0 ? form.length : amp);
+        i = amp < 0 ? form.length : amp + 1;
+        const equals = pair.indexOf('=');
+        const key = decodeQueryPart(equals < 0 ? pair : pair.slice(0, equals));
+        if (key.toLowerCase() === wanted) values.push(equals < 0 ? '' : decodeQueryPart(pair.slice(equals + 1)));
     }
     return values;
 }
@@ -64,11 +62,15 @@ export function candidateTokens(cookieHeader: string | undefined): string[] {
     return [...tokens];
 }
 
-export function registerLogout(app: Hono, store: SessionStore | null): void {
+export function registerLogout(app: Hono, store: SessionStore | null, log: Log): void {
     app.post(LOGOUT_PATH, async (c) => {
         if (store === null) return empty(c, 503);
         const cookieHeader = c.req.header('Cookie');
-        store.end(candidateTokens(cookieHeader));
+        try {
+            store.end(candidateTokens(cookieHeader));
+        } catch (error) {
+            return busyAnswer(c, log, error);
+        }
 
         const returnUrl = await returnUrlOf(c);
         const headers = new Headers({

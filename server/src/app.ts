@@ -36,8 +36,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     app.get('/internal/health', (c) => c.text('ok'));
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
-    registerSessionRoutes(app, sessions);
-    registerLogout(app, sessions);
+    registerSessionRoutes(app, sessions, log);
+    registerLogout(app, sessions, log);
 
     // What reached Node: the language, and the names (never the values) of the internal and proxy headers. Its
     // X-Internal-Echo header must not reach the client.

@@ -4,17 +4,20 @@
 // systemctl's start runs the migrator in-process, as the app's start would).
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chownSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, chownSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { migrate } from '../src/db/migrator.ts';
-import { CARRY_FILE, CARRY_TEMP, carryText, parseCarry, type Carry, type CarrySession } from '../src/db/sessions-carry-file.ts';
-import { notData, takeBackup, type BackupSet } from '../src/update/backup.ts';
+import {
+    CARRY_APPLYING, CARRY_FILE, CARRY_TEMP, carryText, parseCarry, type Carry, type CarrySession,
+} from '../src/db/sessions-carry-file.ts';
+import { listBackups, notData, takeBackup, type BackupSet } from '../src/update/backup.ts';
 import { run } from '../src/update/cli.ts';
 import { Log } from '../src/update/log.ts';
 import type { Layout } from '../src/update/paths.ts';
 import { carryProbe, restoreCarrying } from '../src/update/sessions-carry.ts';
-import { session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
+import { clearState, stateText } from '../src/update/state.ts';
+import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
 import { newKey, trust, workFolder } from './update-helpers.ts';
 import { fakeService, healthAnswer, healthServer, makeRoot, NEW, OLD, writeSignedPackage, type FakeService } from './update-root.ts';
 
@@ -105,10 +108,13 @@ function setup(rows: typeof AT_UPDATE | null = AT_UPDATE): Setup {
     return t;
 }
 
-/** Records every database file the carry opens. */
+/** Records every database file the carry opens, and the mode of the folder it lies in. */
 function probe(): string[] {
     const opened: string[] = [];
-    carryProbe.opened = (file) => opened.push(file);
+    carryProbe.opened = (file) => {
+        opened.push(file);
+        assert.equal(statSync(dirname(file)).mode & 0o777, 0o700, 'the scratch folder is root-only');
+    };
     after(() => delete carryProbe.opened);
     return opened;
 }
@@ -138,9 +144,11 @@ function assertCarried(t: Setup, from: number, opened: string[]): void {
     assert.deepEqual(ends(restored.sessions, from, Date.now()), rest);
     assert.deepEqual(restored.facts, { 'other.fact': 'at the update', 'signin.bridge-until': '2000' });
     assert.equal(existsSync(join(l.data, CARRY_FILE)), false);
-    // Read from scratch copies only, all removed again; nothing kept for a cut restore.
+    // Read from scratch copies in the one scratch folder only, removed again; nothing kept for a cut restore.
     assert.ok(opened.length >= 2, String(opened));
-    for (const file of opened) assert.match(file, new RegExp(`^${l.backups}/[^/]+/\\.carry/inventory\\.db$`));
+    for (const file of opened) assert.equal(file, join(l.carryScratch, 'inventory.db'));
+    assert.equal(l.carryScratch, join(l.backups, '.carry'));
+    assert.equal(existsSync(l.carryScratch), false);
     for (const set of readdirSync(l.backups)) assert.ok(!readdirSync(join(l.backups, set)).includes('.carry'), set);
     assert.equal(existsSync(l.carryFile), false);
 }
@@ -153,8 +161,6 @@ test('rollback --yes: the sign-ins of the current data go along, read from the f
     const from = Date.now();
     assert.equal(await t.run('rollback', '--yes'), 0, t.err.join('\n'));
     assertCarried(t, from, opened);
-    // The copies lie in the folder of the set that is restored (root 0700).
-    for (const file of opened) assert.ok(file.includes(`/${OLD}-to-${NEW}-`), file);
     assert.match(t.out.join('\n'), /carried the sign-ins of the replaced data into the restored data \(the backup set .* of that data: 9 row\(s\), 4 of them ended now/);
 });
 
@@ -186,16 +192,54 @@ test('a target without Sessions (before step 5a) gets no carry file; an old carr
     assert.deepEqual(t.err.filter((line) => !line.includes('TEST BUILD')), []);
 });
 
-test('newer data that cannot be read: nothing is written, the restored data keeps its own sign-ins, the log says so', async () => {
+test('newer data that cannot be read: the restored data\'s own sign-ins are carried with every live one ended (fails closed)', async () => {
     const t = setup();
     assert.equal(await t.run('apply', good.path), 0);
     writeFileSync(join(t.l.data, 'inventory.db'), 'not a database');
     rmSync(join(t.l.data, 'inventory.db-wal'));
+    const from = Date.now();
     assert.equal(await t.run('rollback', '--yes'), 0, t.err.join('\n'));
-    assert.match(t.err.join('\n'), /the sign-ins of the replaced data were not carried \(they could not be read: .*\); the restored data keeps its own sign-ins/);
-    assert.equal(t.seen, null);
-    assert.equal(signInsOf(join(t.l.data, 'inventory.db')).sessions.filter((s) => s.EndedAt === null).length, 6);
-    for (const set of readdirSync(t.l.backups)) assert.ok(!readdirSync(join(t.l.backups, set)).includes('.carry'), set);
+    assert.match(t.err.join('\n'), /the sign-ins of the replaced data could not be read \(they could not be read: .*\); so that no sign-in ended since .* every live sign-in of the restored data ends at the next start \(6 of 7 row\(s\)\): everybody signs in again/);
+    assert.ok(t.seen, 'a carry file was written');
+    assert.deepEqual(ends(parseCarry(t.seen.text).sessions, from, Date.now()), {
+        live: 'now', 'signed-out-later': 'now', 'new-stamp-later': 'now', 'inactive-later': 'now', 'deleted-later': 'now',
+        'recreated-later': 'now', 'ended-before': 5_000,
+    });
+    assert.equal(signInsOf(join(t.l.data, 'inventory.db')).sessions.filter((s) => s.EndedAt === null).length, 0);
+    assert.equal(existsSync(t.l.carryScratch), false);
+});
+
+test('only the columns of Users that the check of an account needs are read: one dropped elsewhere breaks nothing', async () => {
+    const { l, set, log, out } = await restoredRoot();
+    onDb(join(l.data, 'inventory.db'), (db) => {
+        for (const column of ['FirstName', 'LastName']) db.prepare(`ALTER TABLE Users DROP COLUMN ${column}`).run();
+    });
+    await restoreCarrying(l, set, 'live', log);
+    assert.match(out.join('\n'), /carried the sign-ins of the replaced data .*: 9 row\(s\), 4 of them ended now/);
+});
+
+test('a target from before step 4 (MetadataSource in its data) gets no carry file, and an earlier one goes', async () => {
+    const t = setup();
+    const db = join(t.l.data, 'inventory.db');
+    // The data of the older release: it keeps the Sessions table of a later one and adds MetadataSource again.
+    onDb(db, (d) => d.prepare('ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL').run());
+    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
+    writeFileSync(join(t.l.data, CARRY_APPLYING), 'cut short');
+    writeFileSync(join(t.l.data, CARRY_FILE), carryText(ONE));
+    t.fake.onStart = (version) => {
+        if (version === NEW) return;
+        // The older release ignores the file; record whether one waits for a later start.
+        if (existsSync(join(t.l.data, CARRY_FILE))) t.seen = { text: readFileSync(join(t.l.data, CARRY_FILE), 'utf8'), mode: 0, uid: 0 };
+    };
+    assert.equal(await t.run('rollback', '--yes'), 0, t.err.join('\n'));
+    assert.equal(t.seen, null, 'no carry file waits for a later start');
+    for (const name of [CARRY_FILE, CARRY_APPLYING, CARRY_TEMP]) assert.equal(existsSync(join(t.l.data, name)), false, name);
+    assert.match(t.out.join('\n'), /the restored data is of a release from before step 4 \(InventoryItems has MetadataSource\).*no sign-ins carried/);
+    // A later start of this release deletes the live sign-ins of that data, and nothing brings them back.
+    const lines: Record<string, unknown>[] = [];
+    assert.equal(migrate(db, { mode: 'start', log: (level, event, fields = {}) => lines.push({ level, event, ...fields }) }), 0);
+    assert.ok(lines.some((l) => l.event === 'sessions-cleared'));
+    assert.equal(signInsOf(db).sessions.filter((s) => s.EndedAt === null).length, 0);
 });
 
 /** A root with the data of AT_UPDATE, its backup set, then the data as SERVED left it; and a log. */
@@ -234,11 +278,24 @@ test('a carry file no start has used yet is what that data\'s sign-ins are; a br
     const states = Object.values(ends(carried.sessions, from, Date.now()));
     assert.deepEqual([states.filter((s) => s === 'now').length, states.filter((s) => s === null).length], [7, 0]);
     assert.match(second.out.join('\n'), /all live ones: its waiting carry file was not valid/);
+
+    // A start cut short while it applied one: the live data may still hold rows the carry had ended
+    const third = await restoredRoot();
+    writeFileSync(join(third.l.data, CARRY_APPLYING), carryText(ONE));
+    const since = Date.now();
+    await restoreCarrying(third.l, third.set, 'live', third.log);
+    const cut = parseCarry(readFileSync(join(third.l.data, CARRY_FILE), 'utf8'));
+    assert.ok(cut.sessions.length > 0);
+    assert.ok(cut.sessions.every((s) => s.EndedAt !== null), 'every live one is ended');
+    assert.ok(cut.sessions.some((s) => s.EndedAt! >= since), 'ended now, not only before');
+    assert.equal(existsSync(join(third.l.data, CARRY_APPLYING)), false);
+    assert.match(third.out.join('\n'), /a start was cut short applying one/);
 });
 
-test('the carry file and its temporary name are never part of a backup set', () => {
+test('the carry file and its other names are never part of a backup set', () => {
     assert.equal(notData(CARRY_FILE), true);
     assert.equal(notData(CARRY_TEMP), true);
+    assert.equal(notData(CARRY_APPLYING), true);
     assert.equal(notData(`keys/${CARRY_FILE}`), false);
 });
 
@@ -248,4 +305,73 @@ test('as root the carry file belongs to the owner of the data folder', { skip: p
     await restoreCarrying(l, set, 'live', log);
     const s = statSync(join(l.data, CARRY_FILE));
     assert.deepEqual([s.uid, s.gid, s.mode & 0o777], [65534, 65534, 0o600]);
+});
+
+/** A leftover of a read a power cut ended: a copy of a database in the scratch folder. */
+function leaveScratch(l: Layout): void {
+    mkdirSync(l.carryScratch, { mode: 0o700 });
+    writeFileSync(join(l.carryScratch, 'inventory.db'), 'a copy a power cut left behind');
+}
+
+test('one fixed scratch folder: restoreCarrying removes a leftover first, resume removes it whatever the step', async () => {
+    const { l, set, log } = await restoredRoot();
+    leaveScratch(l);
+    const opened = probe();
+    await restoreCarrying(l, set, 'live', log);
+    assert.deepEqual(opened, [join(l.carryScratch, 'inventory.db'), join(l.carryScratch, 'inventory.db')]);
+    assert.equal(existsSync(l.carryScratch), false);
+
+    const t = setup();
+    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
+    leaveScratch(t.l);
+    writeFileSync(t.l.stateFile, stateText({ format: 1, command: 'rollback', step: 'stop', from: NEW, to: OLD, set: null }));
+    assert.equal(await t.run('resume'), 0, t.err.join('\n'));
+    assert.equal(existsSync(t.l.carryScratch), false);
+    assert.equal(readdirSync(t.l.backups).some((n) => n.startsWith('.')), false);
+});
+
+test('the sign-ins are kept in the state folder before the restore begins, and resume carries those', async () => {
+    const t = setup();
+    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
+    const set = (await listBackups(t.l)).find((e) => e.set?.info.to === NEW)!.set!;
+    // A rollback that took its fresh set and then stopped in the middle of the restore.
+    const fresh = await takeBackup(t.l, NEW, OLD);
+    writeFileSync(t.l.stateFile, stateText({ format: 1, command: 'rollback', step: 'restore', from: NEW, to: OLD, set: fresh.name }));
+    const db = join(set.dir, 'inventory.db');
+    const bytes = readFileSync(db);
+    appendFileSync(db, 'damaged');
+    const out: string[] = [];
+    const log = new Log({ out: (line) => out.push(line), err: (line) => out.push(line) });
+    await assert.rejects(restoreCarrying(t.l, set, fresh, log), /is damaged/);
+    // Kept before restoreData: the sign-ins of the newer data, with the sign-out the target does not have.
+    assert.ok(existsSync(t.l.carryFile), 'the sign-ins were kept before the restore began');
+    const kept = parseCarry(readFileSync(t.l.carryFile, 'utf8'));
+    assert.equal(kept.sessions.find((s) => s.Id === sid('signed-out-later'))?.EndedAt, 7_000);
+    assert.ok(kept.sessions.some((s) => s.Id === sid('of-lee')));
+    // The restore had already put the target's database in when the cut came.
+    writeFileSync(db, bytes);
+    copyFileSync(db, join(t.l.data, 'inventory.db'));
+    rmSync(join(t.l.data, 'inventory.db-wal'), { force: true });
+    assert.equal(await t.run('resume'), 0, t.err.join('\n'));
+    const carried = parseCarry(readFileSync(join(t.l.data, CARRY_FILE), 'utf8'));
+    assert.deepEqual(carried, kept);
+    assert.equal(existsSync(t.l.carryFile), false);
+});
+
+test('sign-ins kept by an earlier run whose record was removed are not carried: a new run reads its own fresh set', async () => {
+    const t = setup();
+    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
+    writeFileSync(t.l.carryFile, carryText(ONE), { mode: 0o600 });
+    const opened = probe();
+    const from = Date.now();
+    assert.equal(await t.run('rollback', '--yes'), 0, t.err.join('\n'));
+    assert.ok(t.seen && !t.seen.text.includes(sid('kept-for-the-cut')), 'the stale file was not carried');
+    assertCarried(t, from, opened);
+});
+
+test('the end of a run removes the sign-ins it kept', async () => {
+    const { l } = makeRoot(dir);
+    writeFileSync(l.carryFile, carryText(ONE), { mode: 0o600 });
+    await clearState(l);
+    assert.equal(existsSync(l.carryFile), false);
 });

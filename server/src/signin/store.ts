@@ -3,9 +3,11 @@
 // opens its own connection, so a sign-out, a new stamp or a deleted account counts at the very next request.
 //
 // Node opens the file with foreign keys off (db/sqlite.ts), so every insert checks in its own BEGIN IMMEDIATE that the
-// account exists and is active. The writes that must happen (start, keep, bridge, end) wait up to 2 s for the lock; the
-// renewal inside check waits 50 ms and is left out when another program holds the lock (the request still counts, the
-// next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or expired.
+// account exists and is active. The writes that must happen (start, keep, bridge, end) wait up to 2 s for the lock,
+// once, and then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node and outlast the .NET app's
+// 3 s timeout. The renewal inside check waits 50 ms and is left out when another program holds the lock (the request
+// still counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or
+// expired.
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
 import { existsSync } from 'node:fs';
@@ -80,7 +82,8 @@ const ENDED_KEEP_MS = 24 * 3_600_000;
 const SQLITE_BUSY = 5;
 const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
 const errcode = (error: unknown): number | undefined => (error as { errcode?: number }).errcode;
-const isBusy = (error: unknown): boolean => ((errcode(error) ?? 0) & 0xff) === SQLITE_BUSY;
+/** Whether an error is SQLITE_BUSY: another program held the lock longer than the busy timeout. */
+export const isBusy = (error: unknown): boolean => ((errcode(error) ?? 0) & 0xff) === SQLITE_BUSY;
 
 const USER_COLUMNS = 'Id, Username, FirstName, LastName, Role, IsActive, CreatedAt, SecurityStamp';
 const userById = (db: Db, id: number): UserRow | undefined =>
@@ -141,13 +144,18 @@ function endIds(db: Db, ids: readonly string[], now: number): number {
         int(now), ...unique);
 }
 
-// The first bridge under this release, or null before it. A value that is not a time (changed by hand) closes the
-// bridge rather than leave it open for ever.
+// When the bridge's window started: the first sign-in or bridge under a release with the session service, or null
+// before either. A value that is not a time (changed by hand) closes the bridge rather than leave it open for ever.
 function bridgeUntil(db: Db): number | null {
     const value = scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', BRIDGE_UNTIL_KEY);
     if (value === undefined) return null;
     const ms = typeof value === 'string' && /^[0-9]{1,16}$/.test(value) ? Number(value) : 0;
     return Number.isSafeInteger(ms) ? ms : 0;
+}
+
+// Written once, by the first sign-in or bridge (INSERT OR IGNORE): later ones never move it.
+function startBridgeWindow(db: Db, now: number): void {
+    run(db, 'INSERT OR IGNORE INTO NodeState (Key, Value) VALUES (?, ?)', BRIDGE_UNTIL_KEY, String(now));
 }
 
 // Deleted by the clean-up: rows that cannot be derived again once they ended a day ago or expired 31 days ago, and
@@ -187,8 +195,12 @@ export function createSessionStore(file: string, options: { now?: () => number }
                 endIds(db, replaces.map(sessionId), now);
                 insert(db, id, user, persistent, { created: now, expires: now + lifeMs(persistent), renewed: now }, false);
                 cap(db, user.Id, id, now);
+                // Once sign-ins are made here no old cookie is issued any more, so every genuine one was issued before
+                // now. Without this an install where no old cookie is ever bridged would keep the bridge open for ever.
+                // start is first called in step 5c; in 5b, while the .NET app still issues old cookies, nothing calls it.
+                startBridgeWindow(db, now);
                 return true;
-            }));
+            }, 0));
             return made ? token : null;
         },
 
@@ -201,7 +213,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
                 if (!isSameAccount({ UserCreatedAt: row.UserCreatedAt, Stamp: stamp }, userById(db, row.UserId))) return false;
                 run(db, 'UPDATE Sessions SET Stamp = ? WHERE Id = ?', stamp, row.Id);
                 return true;
-            }));
+            }, 0));
         },
 
         bridge: (input) => {
@@ -225,10 +237,10 @@ export function createSessionStore(file: string, options: { now?: () => number }
                         if (errcode(error) === SQLITE_CONSTRAINT_PRIMARYKEY) return true;
                         throw error;
                     }
-                    run(db, 'INSERT OR IGNORE INTO NodeState (Key, Value) VALUES (?, ?)', BRIDGE_UNTIL_KEY, String(now));
+                    startBridgeWindow(db, now);
                     cap(db, user.Id, id, now);
                     return true;
-                });
+                }, 0);
                 return settled ? checkOn(db, input.token, now) : null;
             });
         },
@@ -236,7 +248,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
         end: (tokens) => {
             if (tokens.length === 0) return 0;
             const now = clock();
-            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => endIds(db, tokens.map(sessionId), now)));
+            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => endIds(db, tokens.map(sessionId), now), 0));
         },
 
         cleanUp: () => {

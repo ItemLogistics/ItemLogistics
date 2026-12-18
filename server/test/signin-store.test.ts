@@ -5,7 +5,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BRIDGE_UNTIL_KEY, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
-import { createSessionStore, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
+import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import { addSession, ALEX, clock, DAY, HOUR, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
@@ -213,6 +213,34 @@ test('the bridge refuses another account, another stamp and a ticket beyond its 
     assert.notEqual(store.bridge(ticket({ token: 'p'.repeat(43), persistent: true, issued: NOW + MIN, expires: NOW + 20 * DAY })), null);
 });
 
+test('the window of the bridge starts at the first sign-in under this release, so a ticket issued later is refused', (t) => {
+    const { file, store, time } = setUp(t);
+    // Nothing signed in or bridged yet (step 5b, while the .NET app still issues old cookies): the window stays open
+    assert.equal(store.check(newToken()), null);
+    assert.equal(store.keep(newToken(), 'S1'), false);
+    assert.equal(store.end([newToken()]), 0);
+    assert.equal(store.start({ userId: 1, username: 'Alex', persistent: false, replaces: [] }), null);
+    store.cleanUp();
+    assert.deepEqual(nodeState(file), {});
+
+    assert.notEqual(store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] }), null);
+    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
+    time.set(NOW + DAY);
+    assert.notEqual(store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] }), null);
+    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) }, 'a later sign-in does not move it');
+
+    // An old cookie issued before the first sign-in is still swapped; one issued after it is refused
+    time.set(NOW + 2 * DAY);
+    assert.notEqual(store.bridge(ticket({ persistent: true, issued: NOW - HOUR, expires: NOW + 29 * DAY })), null);
+    assert.equal(store.bridge(ticket({ token: 'c'.repeat(43), persistent: true, issued: NOW + 2 * DAY, expires: NOW + 32 * DAY })), null);
+    // A ticket forged with stolen keys a month later, issued "now": refused, and no row is made for it
+    time.set(NOW + 31 * DAY);
+    const forged = ticket({ token: 'f'.repeat(43), persistent: true, issued: NOW + 31 * DAY, expires: NOW + 61 * DAY });
+    assert.equal(store.bridge(forged), null);
+    assert.equal(row(file, 'f'.repeat(43)), undefined);
+    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
+});
+
 test(`the cap ends the least recently renewed of more than ${MAX_LIVE_PER_USER} live sign-ins`, (t) => {
     const { file, store } = setUp(t);
     for (let i = 1; i <= MAX_LIVE_PER_USER; i++)
@@ -308,6 +336,31 @@ test('while another program holds the write lock, a check counts without renewin
     }
     assert.equal(row(file, token)!.RenewedAt, NOW);
     assert.equal(sessions(file, "Id = 'old'").length, 1);
+});
+
+test('while another program holds the write lock, start, end, keep and bridge give up after the 2 s busy timeout and write nothing', (t) => {
+    const { file, store } = setUp(t);
+    const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
+    const other = open(file);
+    other.prepare('BEGIN IMMEDIATE').run();
+    try {
+        const writes: [string, () => unknown][] = [
+            ['start', () => store.start({ userId: 1, username: 'alex', persistent: false, replaces: [token] })],
+            ['end', () => store.end([token])],
+            ['keep', () => store.keep(token, 'S1')],
+            ['bridge', () => store.bridge(ticket({ token: 'k'.repeat(43) }))],
+        ];
+        for (const [name, write] of writes) {
+            const began = performance.now();
+            assert.throws(write, (error) => isBusy(error), name);
+            const took = performance.now() - began;
+            assert.ok(took >= 1_500 && took < 3_000, `${name} took ${took} ms`);
+        }
+    } finally {
+        other.prepare('ROLLBACK').run();
+        other.close();
+    }
+    assert.deepEqual(sessions(file).map((r) => [r.Id, r.EndedAt]), [[sessionId(token), null]]);
 });
 
 test('the store opens only a database with the Sessions table, and warns unless it is in WAL mode', (t) => {

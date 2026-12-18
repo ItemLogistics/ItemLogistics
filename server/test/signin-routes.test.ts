@@ -1,13 +1,13 @@
 // The session routes and POST /Auth/Logout of the in-process app (src/signin/internal-routes.ts, logout.ts) on a
-// database file of this release: the key, the checked bodies, every answer, 503 without a database, and the sign-out
-// with the redirects the Razor page recorded in the contract test.
+// database file of this release: the key, the checked bodies, every answer, 503 without a database or with the database
+// locked, and the sign-out with the redirects the Razor page recorded in the contract test.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { isLocalUrl, urlEncode } from '../src/signin/local-url.ts';
 import { bridgeToken, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, type SessionStore } from '../src/signin/store.ts';
-import { ALEX, clock, DAY, HOUR, NOW, sessions, signinDb } from './signin-helpers.ts';
+import { ALEX, clock, DAY, HOUR, NOW, open, sessions, signinDb } from './signin-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'session-routes-key-'.padEnd(43, 'k');
@@ -203,11 +203,46 @@ test('the sign-out reads the cookies as ASP.NET does', async (t) => {
     await logout('.AspNetCore.Cookies=v w; .AspNetCore.Cookies=');
     assert.notEqual(store!.check(kept), null, 'a value with a space is no value; an empty one is left out');
 
+    // "chunks-2" followed by NUL characters is a count, as int.TryParse(NumberStyles.None) reads it; a leading one is not
+    const nul = bridged('ab');
+    res = await logout('.AspNetCore.Cookies=chunks-2%00; .AspNetCore.CookiesC1=a; .AspNetCore.CookiesC2=b');
+    assert.equal(store!.check(nul), null);
+    const nuls = bridged('cd');
+    await logout('.AspNetCore.Cookies=chunks-2%00%00; .AspNetCore.CookiesC1=c; .AspNetCore.CookiesC2=d');
+    assert.equal(store!.check(nuls), null);
+    const leading = bridged('chunks-\u00002');
+    await logout('.AspNetCore.Cookies=chunks-%002; .AspNetCore.CookiesC1=e; .AspNetCore.CookiesC2=f');
+    assert.equal(store!.check(leading), null, 'a NUL before the digits: the value itself');
+
     // A malformed inv_session costs nothing and is still deleted
     res = await logout(`inv_session=${'a'.repeat(42)}`);
     assert.deepEqual(res.headers.getSetCookie(), ['inv_session', '.AspNetCore.Cookies'].map((name) => name + DELETED));
     res = await logout();
     assert.deepEqual([res.status, res.headers.getSetCookie().length], [302, 2]);
+});
+
+test('while another program holds the write lock, a write answers 503 without a body, and the sign-out touches no cookie', async (t) => {
+    const { file, store, post, logout, lines } = setUp(t);
+    const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
+    const other = open(file);
+    other.prepare('BEGIN IMMEDIATE').run();
+    try {
+        let began = performance.now();
+        const res = await post('start', startBody({ replaces: [token] }));
+        assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text()], [503, '0', '']);
+        assert.ok(performance.now() - began < 3_000, `start took ${performance.now() - began} ms`);
+        began = performance.now();
+        const out = await logout(`inv_session=${token}`, 'returnUrl=%2FTerminal');
+        assert.deepEqual([out.status, await out.text(), out.headers.getSetCookie(), out.headers.get('Location')], [503, '', [], null]);
+        assert.ok(performance.now() - began < 3_000, `the sign-out took ${performance.now() - began} ms`);
+    } finally {
+        other.prepare('ROLLBACK').run();
+        other.close();
+    }
+    assert.deepEqual(sessions(file).map((r) => [r.Id, r.EndedAt]), [[sessionId(token), null]]);
+    assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
+        [['warn', 'sessions-busy', '/internal/session/start'], ['warn', 'sessions-busy', '/Auth/Logout']]);
+    assert.ok(lines.every((line) => !line.includes(token) && !line.includes(sessionId(token))), 'no token or id in the log');
 });
 
 // The forms of tests/contract/cases/unsafe-pages-auth.mjs and writes/page-auth.mjs, against what the Razor page answered
@@ -244,7 +279,11 @@ test('the return address: form before query, the first value, Url.IsLocalUrl, en
         ['returnUrl=&returnUrl=/b', '/Auth/Logout?returnUrl=/q', login],
         ['other=1', '/Auth/Logout?returnUrl=/q', `${login}?returnUrl=%2Fq`],
         ['', '/Auth/Logout?ReturnUrl=/q&returnUrl=/r', `${login}?returnUrl=%2Fq`],
-        ['x&returnUrl=/a', '/Auth/Logout', login],
+        // Pairs split at '&' first, then at the first '=' (FormPipeReader): a segment without '=' is a name with the value ''
+        ['x&returnUrl=/a', '/Auth/Logout', `${login}?returnUrl=%2Fa`],
+        ['returnUrl&x=1', '/Auth/Logout?returnUrl=/q', login],
+        ['&&returnUrl=/a', '/Auth/Logout', `${login}?returnUrl=%2Fa`],
+        ['returnUrl=/a=b&', '/Auth/Logout', `${login}?returnUrl=%2Fa%3Db`],
         ['returnUrl=/a', '/Auth/Logout?returnUrl=/q', `${login}?returnUrl=%2Fq`, 'text/plain'],
         ['returnUrl=/a', '/Auth/Logout', `${login}?returnUrl=%2Fa`, 'Application/X-WWW-Form-UrlEncoded; charset=utf-8'],
         ['returnUrl=//evil.test', '/Auth/Logout', login],

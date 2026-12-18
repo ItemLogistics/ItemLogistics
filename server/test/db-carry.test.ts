@@ -1,14 +1,17 @@
 // The sign-ins the updater carries over a data rollback (#65 step 5b), as the migrator puts them in at a start
 // (src/db/sessions-carry-file.ts): the file is the truth for Sessions and the carried NodeState keys; a file that is
-// not exactly what the updater writes ends every live sign-in instead; only a start on a database of this release
-// touches it.
+// not exactly what the updater writes ends every live sign-in instead, and so does one a start was cut short applying;
+// after an older release ran, only its ended rows go in; only a start on a database of this release touches it.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import type { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import test from 'node:test';
 import { migrate, type Log } from '../src/db/migrator.ts';
-import { CARRY_FILE, CARRY_HEADER, carryText, parseCarry, type Carry } from '../src/db/sessions-carry-file.ts';
-import { run } from '../src/db/sqlite.ts';
+import {
+    applyCarry, CARRY_APPLYING, CARRY_FILE, CARRY_HEADER, carryText, parseCarry, type Carry,
+} from '../src/db/sessions-carry-file.ts';
+import { openDb, run } from '../src/db/sqlite.ts';
 import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
 import { tempFolder } from './db-helpers.ts';
 
@@ -132,4 +135,85 @@ test('the file\'s text: a header line, one JSON line per row in the columns\' or
     assert.equal(lines[4], '{"NodeState":{"Key":"signin.bridge-until","Value":"2000"}}');
     assert.deepEqual(parseCarry(text), NEWER);
     assert.deepEqual(parseCarry(`${CARRY_HEADER}\n`), { sessions: [], facts: [] });
+});
+
+test('after an older release ran, a carry file brings back no live sign-in: only its ended rows go in', (t) => {
+    const { file, carry } = restored(t);
+    // The older release ran on this data (it adds MetadataSource again) and never read the file left for it.
+    onDb(file, (db) => run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL'));
+    writeFileSync(carry, carryText(NEWER), { mode: 0o600 });
+    const { code, lines } = start(file);
+    assert.equal(code, 0, JSON.stringify(lines.at(-1)));
+    const { sessions, facts } = signInsOf(file);
+    assert.deepEqual(sessions.filter((s) => s.EndedAt === null), [], 'no live sign-in came back');
+    assert.deepEqual(sessions, [NEWER.sessions[1]]);
+    // The bridge date restarts with this release, as after every run of an older one.
+    assert.deepEqual(facts, { 'other.fact': 'stays' });
+    assert.equal(existsSync(carry), false);
+    assert.ok(lines.some((l) => l.event === 'sessions-cleared'));
+    const only = lines.find((l) => l.event === 'sessions-carry-ended-only');
+    assert.deepEqual([only?.level, only?.live], ['warn', 2]);
+    const carried = lines.find((l) => l.event === 'sessions-carried');
+    assert.deepEqual([carried?.count, carried?.skipped], [1, 0]);
+});
+
+test('a carry file a start was cut short applying ends every live sign-in at the next start, and goes', (t) => {
+    for (const waiting of [false, true]) {
+        const { file, carry } = restored(t);
+        writeFileSync(join(file, '..', CARRY_APPLYING), carryText(NEWER), { mode: 0o600 });
+        if (waiting) writeFileSync(carry, carryText({ sessions: [NEWER.sessions[1]!], facts: [] }), { mode: 0o600 });
+        const before = Date.now();
+        const { code, lines } = start(file);
+        assert.equal(code, 0, JSON.stringify(lines.at(-1)));
+        const { sessions } = signInsOf(file);
+        if (waiting) {
+            // A carry file written after it is still the truth.
+            assert.deepEqual(sessions, [NEWER.sessions[1]]);
+        } else {
+            const byId = Object.fromEntries(sessions.map((s) => [s.Id, s.EndedAt]));
+            assert.ok(Number(byId[sid('restored-live')]) >= before, 'the live sign-in ended now');
+            assert.equal(byId[sid('restored-ended')], 4_000);
+            assert.equal(sessions.length, 2);
+        }
+        assert.equal(existsSync(join(file, '..', CARRY_APPLYING)), false);
+        assert.equal(existsSync(carry), false);
+        const cut = lines.find((l) => l.event === 'sessions-carry-cut-short');
+        assert.deepEqual([cut?.level, cut?.ended], ['error', 1]);
+    }
+});
+
+/** The connection with every statement `fails` names failing as on a full disk. */
+function failing(db: DatabaseSync, fails: (sql: string) => boolean): DatabaseSync {
+    return new Proxy(db, {
+        get(target, name) {
+            if (name === 'prepare') {
+                return (sql: string) => {
+                    if (fails(sql)) throw Object.assign(new Error('database or disk is full'), { errcode: 13 });
+                    return target.prepare(sql);
+                };
+            }
+            const value: unknown = Reflect.get(target, name, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+    });
+}
+
+test('when COMMIT and the fallback both fail, the file is still there and the next start ends every live sign-in', (t) => {
+    const { file, carry } = restored(t);
+    writeFileSync(carry, carryText(NEWER), { mode: 0o600 });
+    const lines: Record<string, unknown>[] = [];
+    const log: Log = (level, event, fields = {}) => lines.push({ level, event, ...fields });
+    const db = openDb(file);
+    try {
+        const full = failing(db, (sql) => sql === 'COMMIT' || sql.startsWith('UPDATE Sessions SET EndedAt'));
+        assert.throws(() => applyCarry(full, join(file, '..'), log), /disk is full/);
+    } finally {
+        db.close();
+    }
+    assert.equal(signInsOf(file).sessions.find((s) => s.Id === sid('restored-live'))?.EndedAt, null, 'nothing was committed');
+    assert.ok(existsSync(join(file, '..', CARRY_APPLYING)) || existsSync(carry), 'the file was not lost before its rows went in');
+    const next = start(file);
+    assert.equal(next.code, 0, JSON.stringify(next.lines.at(-1)));
+    assert.deepEqual(signInsOf(file).sessions.filter((s) => s.EndedAt === null), [], 'no sign-in of the restored data counts again');
+    assert.equal(existsSync(join(file, '..', CARRY_APPLYING)), false);
 });

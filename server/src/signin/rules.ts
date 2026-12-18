@@ -29,7 +29,7 @@ export const SKEW_MS = 60_000;
 /** UserRole of the C# domain, by its stored number. */
 export const ROLES = ['Admin', 'Manager', 'Viewer', 'Staff'] as const;
 
-/** NodeState: the moment of the first bridge of an old cookie under a release that has the session service. */
+/** NodeState: the moment of the first sign-in or bridge under a release that has the session service. */
 export const BRIDGE_UNTIL_KEY = 'signin.bridge-until';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -92,7 +92,9 @@ export function canonDate(text: string): string {
 }
 
 /** Whether the row stands for the account as it is now: active, the same account (made at the same moment), same stamp. */
-export function isSameAccount(row: Pick<SessionRow, 'UserCreatedAt' | 'Stamp'>, user: UserRow | undefined): user is UserRow {
+export function isSameAccount<U extends Pick<UserRow, 'IsActive' | 'CreatedAt' | 'SecurityStamp'>>(
+    row: Pick<SessionRow, 'UserCreatedAt' | 'Stamp'>, user: U | undefined,
+): user is U {
     return user !== undefined && user.IsActive === 1 && canonDate(user.CreatedAt) === canonDate(row.UserCreatedAt)
         && row.Stamp === (user.SecurityStamp ?? '');
 }
@@ -119,8 +121,9 @@ export interface Ticket {
 
 /**
  * Whether an old cookie's ticket may be swapped for a session: not expired, not issued in the future, no longer than
- * the lifetime it claims, and issued before the first bridge under this release (`bridgeUntil`, null before it), so the
- * bridge closes itself once every genuine old cookie has expired, and a ticket forged later with stolen keys is refused.
+ * the lifetime it claims, and issued before the first sign-in or bridge under a release with the session service
+ * (`bridgeUntil`, null before either), so the bridge closes itself once every genuine old cookie has expired, and a
+ * ticket forged later with stolen keys is refused.
  */
 export function ticketAllowed(ticket: Ticket, bridgeUntil: number | null, now: number): boolean {
     const { issued, expires, persistent } = ticket;
