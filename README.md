@@ -474,8 +474,8 @@ Details: `tests/e2e/README.md`, `tests/contract/README.md`, `server/README.md`.
 **CI and the merge rule.** Forgejo runs `.forgejo/workflows/`. `ci.yml` checks the TypeScript server, the C# line
 limit, the .NET and Node tests, builds the package and checks its routes. `e2e.yml` runs two jobs on every push:
 "Browser tests" and "Contract and Node host". A pull request is merged only when CI and both e2e jobs are green.
-Each green commit on `master` is installed on the project's test server. The files in `.github/workflows/` come from
-the original project and do not run here.
+Each green commit on `master` is installed on the project's test server; CI deletes all its packages but the newest
+10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`). `.github/workflows/` is upstream's, unused.
 
 ## Moving to TypeScript
 
