@@ -1,15 +1,17 @@
 // What apply, rollback and resume share: the run's environment, the named steps (logged, and written to state.json
 // for the resume unit through Env.record, state.ts), starting a release and checking it, going back to a release with
-// a backup set (docs/offline-updates.md, section 4.4, steps 6 and 8) and finishing step 7.
+// a backup set (docs/offline-updates.md, section 4.4, steps 6 and 8; the sign-ins of the data it replaces are carried
+// into it, sessions-carry.ts) and finishing step 7.
 import type { TrustedKey } from './keys.ts';
 import type { Log } from './log.ts';
 import type { Layout } from './paths.ts';
-import { restoreData, restoreUnits, type BackupSet } from './backup.ts';
+import { restoreUnits, type BackupSet } from './backup.ts';
 import { prune } from './prune.ts';
 import { ensureRelease, pointAt, putWrappers } from './release.ts';
 import {
     daemonReload, mainProcessIn, servicePort, startTimeout, startWatched, stopService, waitHealthy, type Systemctl,
 } from './service.ts';
+import { restoreCarrying } from './sessions-carry.ts';
 import type { FileSystems } from './staging.ts';
 import { restoreByHand, type Step } from './state.ts';
 
@@ -127,7 +129,7 @@ export async function putBack(env: Env, back: Back): Promise<void> {
         await daemonReload(sc);
     }
     if (back.restoreData && back.set) {
-        await restoreData(l, back.set);
+        await restoreCarrying(l, back.set, 'live', log);
         log.info(`restored the data of ${back.set.name} (sha256 checked)`);
     }
 }

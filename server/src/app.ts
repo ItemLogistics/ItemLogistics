@@ -1,6 +1,7 @@
 // The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (NodeHostRules.Routes:
 // the translation files, the language switch and the two app manifests, #65 step 3c), and the test route the process
-// tests reach through the .NET app (tests/node-host).
+// tests reach through the .NET app (tests/node-host). The session service (#65 step 5, signin/) answers the internal
+// session routes and POST /Auth/Logout; nothing in the .NET app calls or forwards them before step 5c.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -8,6 +9,9 @@ import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
+import { registerSessionRoutes } from './signin/internal-routes.ts';
+import { registerLogout } from './signin/logout.ts';
+import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
@@ -15,8 +19,8 @@ export const KEY_HEADER = 'X-Internal-Key';
 // The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
 export const TEST_PATH = '/test/node-echo';
 
-// log is replaceable for the in-process tests.
-export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog): Hono {
+// log is replaceable for the in-process tests. sessions is null without a database: the session routes answer 503.
+export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, sessions: SessionStore | null = null): Hono {
     const hasKey = keyCheck(key);
     const app = new Hono();
 
@@ -32,6 +36,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     app.get('/internal/health', (c) => c.text('ok'));
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
+    registerSessionRoutes(app, sessions);
+    registerLogout(app, sessions);
 
     // What reached Node: the language, and the names (never the values) of the internal and proxy headers. Its
     // X-Internal-Echo header must not reach the client.

@@ -14,7 +14,9 @@
 // Modes: start (the app's start), restore (an uploaded backup, before it replaces the data: no backup copy, always the
 // integrity check, refuses a database of a newer release and views or triggers this app never makes; at the end every
 // account gets a new stamp and every sign-in in the copy ends, signin-data.ts) and check (the
-// whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing).
+// whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing). At a start
+// with the database ready (not one of a newer release), the sign-ins the updater carried over a data rollback are put
+// in (sessions-carry-file.ts); restore and check never touch that file.
 import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -23,6 +25,7 @@ import { MIGRATIONS } from './migrations/index.ts';
 import { MAY_DROP, ORPHANS_TO_NULL } from './migrations/m0002-normalize.ts';
 import type { Migration, MigrationContext, RowChanges } from './migrations/types.ts';
 import { converge, RefusedError } from './rebuild.ts';
+import { applyCarry } from './sessions-carry-file.ts';
 import { clearLiveSessions, endSignIns, olderReleaseRan } from './signin-data.ts';
 import {
     compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
@@ -176,6 +179,8 @@ function damage(db: Db): string | null {
 interface State {
     backup: string | null;
     committed: boolean;
+    /** The database was made by a newer release: nothing is changed. */
+    newer: boolean;
 }
 
 /** Removes the backup this run made: the file is as it was (refused), or another program changed it meanwhile. */
@@ -202,6 +207,7 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
             throw new RefusedError(`the backup comes from a newer release (it has ${p.unknown.join(', ')}): restore it with that release`);
         }
         log('warn', 'newer', { unknown: p.unknown.join(','), note: 'made by a newer release: nothing is changed' });
+        state.newer = true;
         if (mode === 'start') useWal(db, log);
         return EXIT.ready;
     }
@@ -318,7 +324,7 @@ export function migrate(file: string, options: MigrateOptions): number {
         log('error', 'usage', { reason: error.message });
         return EXIT.usage;
     }
-    const state: State = { backup: null, committed: false };
+    const state: State = { backup: null, committed: false, newer: false };
     let db: Db | undefined;
     try {
         db = options.mode === 'check'
@@ -329,6 +335,7 @@ export function migrate(file: string, options: MigrateOptions): number {
             const open = db;
             log('info', 'signins-ended', withImmediate(open, () => endSignIns(open)));
         }
+        if (code === EXIT.ready && options.mode === 'start' && !state.newer) applyCarry(db, dirname(file), log);
         return code;
     } catch (error) {
         const message = (error as Error).message;

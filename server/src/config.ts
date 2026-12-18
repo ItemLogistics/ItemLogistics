@@ -28,3 +28,16 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
     }
     return { hostname: HOSTNAME, port };
 }
+
+/**
+ * How often the session clean-up runs (signin/store.ts): a minute after the start, then hourly. The process tests set
+ * ITEMLOGISTICS_NODE_CLEANUP_MS (1 ms to a day) to run it at that interval instead; the .NET app never sets it.
+ */
+export function cleanUpTimes(env: Readonly<Record<string, string | undefined>>): { firstMs: number; everyMs: number } | undefined {
+    const raw = env['ITEMLOGISTICS_NODE_CLEANUP_MS'];
+    if (raw === undefined || raw === '') return undefined;
+    const ms = /^\d{1,8}$/.test(raw) ? Number(raw) : 0;
+    if (ms < 1 || ms > 86_400_000)
+        throw new ConfigError(`ITEMLOGISTICS_NODE_CLEANUP_MS must be a number of milliseconds from 1 to 86400000, not '${raw.slice(0, 20)}'`);
+    return { firstMs: ms, everyMs: ms };
+}

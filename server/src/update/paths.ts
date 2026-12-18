@@ -27,6 +27,8 @@ export interface Layout {
     readonly lockFile: string;
     /** The open run of apply or rollback (state.ts), for the resume unit. */
     readonly stateFile: string;
+    /** The sign-ins to carry into restored data, kept while a restore of the open run may be cut (sessions-carry.ts). */
+    readonly carryFile: string;
     /** The versions whose apply ended rolled back or failed (failed.ts). */
     readonly failedFile: string;
     /** The certificate tool's folder (CA key and state, root 0700; section 7.2): part of every backup set. */
@@ -68,6 +70,7 @@ export function layout(root: string): Layout {
         statusFile: join(updateDir, 'status.json'),
         lockFile: join(updateDir, 'state', 'apply.lock'),
         stateFile: join(updateDir, 'state', 'state.json'),
+        carryFile: join(updateDir, 'state', 'sessions-carry.json'),
         failedFile: join(updateDir, 'state', 'failed-versions.json'),
         ca: join(updateDir, 'ca'),
         unitFile: join(units, `${SERVICE}.service`),

@@ -1,0 +1,97 @@
+// The session routes the .NET app calls (#65 step 5): POST /internal/session/{check,start,keep,bridge,end}, behind the
+// internal key like every route of app.ts. The .NET app never forwards /internal* from a client (NodeHostRules), so
+// only it reaches them. Every body is checked by hand: exactly the fields named, each of its type; a token must have
+// the shape of one (rules.ts isToken). Anything else is 400 and touches nothing. Without a database the routes answer
+// 503 (the reason was logged once at the start, store.ts openSessionStore).
+//
+// The .NET app tells Node whether the site is HTTPS ("secure" in start and bridge): Node sits behind it on the loopback
+// address and cannot see the scheme, and the cookie gets its Secure attribute only then.
+import type { Context, Hono } from 'hono';
+import { empty } from '../lib/empty.ts';
+import { deletion, OLD_COOKIE_NAME, sessionCookie } from './cookies.ts';
+import { isToken } from './rules.ts';
+import type { SessionStore } from './store.ts';
+
+/** The largest body taken, and the most tokens or cookie names in one list. */
+const MAX_BODY_CHARS = 16_384;
+const MAX_LIST = 32;
+const MAX_TEXT = 1_024;
+
+type Field = (value: unknown) => boolean;
+const token: Field = isToken;
+const flag: Field = (v) => typeof v === 'boolean';
+const id: Field = (v) => Number.isSafeInteger(v) && (v as number) > 0;
+const time: Field = (v) => Number.isSafeInteger(v) && (v as number) >= 0;
+const text: Field = (v) => typeof v === 'string' && v.length <= MAX_TEXT;
+const textOrNull: Field = (v) => v === null || text(v);
+const listOf = (item: Field): Field => (v) => Array.isArray(v) && v.length <= MAX_LIST && v.every(item);
+const cookieName: Field = (v) => typeof v === 'string' && OLD_COOKIE_NAME.test(v);
+
+// The body as JSON, if it is an object with exactly these fields, each passing its check.
+async function body<T>(c: Context, fields: Record<keyof T & string, Field>): Promise<T | undefined> {
+    const raw = await c.req.text();
+    if (raw.length > MAX_BODY_CHARS) return undefined;
+    let value: unknown;
+    try {
+        value = JSON.parse(raw);
+    } catch {
+        return undefined;
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const record = value as Record<string, unknown>;
+    const names = Object.keys(fields);
+    const given = Object.keys(record);
+    if (given.length !== names.length || !given.every((name) => Object.hasOwn(fields, name))) return undefined;
+    return names.every((name) => fields[name as keyof T & string](record[name])) ? (value as T) : undefined;
+}
+
+const none = (c: Context): Response => c.body(null, 204);
+
+export function registerSessionRoutes(app: Hono, store: SessionStore | null): void {
+    const route = <T>(name: string, fields: Record<keyof T & string, Field>, handle: (c: Context, store: SessionStore, input: T) => Response): void => {
+        app.post(`/internal/session/${name}`, async (c) => {
+            if (store === null) return empty(c, 503);
+            const input = await body<T>(c, fields);
+            return input === undefined ? empty(c, 400) : handle(c, store, input);
+        });
+    };
+
+    // The sign-in of a token, renewed when due; 204 when it does not count (unknown, ended, expired, another account).
+    route<{ token: string }>('check', { token }, (c, s, { token }) => {
+        const signedIn = s.check(token);
+        return signedIn === null ? none(c) : c.json(signedIn);
+    });
+
+    // A new sign-in (Login, Setup, a restore): the new cookie, then the deletion of every old cookie the browser sent.
+    // 409 when the account is gone, suspended or has another username: nothing was written.
+    route<{ userId: number; username: string; persistent: boolean; secure: boolean; replaces: string[]; oldCookies: string[] }>('start',
+        { userId: id, username: text, persistent: flag, secure: flag, replaces: listOf(token), oldCookies: listOf(cookieName) },
+        (c, s, input) => {
+            const made = s.start(input);
+            if (made === null) return empty(c, 409);
+            const deletions = [...new Set(input.oldCookies)].map(deletion);
+            return c.json({ setCookie: [sessionCookie(made, input.persistent, input.secure, s.now()), ...deletions] });
+        });
+
+    // After the user changed their own password or role: the sign-in follows the account's new stamp. 204 when the
+    // stamp is no longer the account's (somebody else changed it since) or the sign-in no longer counts.
+    route<{ token: string; stamp: string }>('keep', { token, stamp: text }, (c, s, { token, stamp }) =>
+        (s.keep(token, stamp) ? empty(c, 200) : none(c)));
+
+    // An old .AspNetCore.Cookies sign-in swapped for a session; the same token comes back in the cookie, so parallel
+    // first requests and a lost answer all end at the same sign-in.
+    route<{ token: string; userId: number; username: string; stamp: string | null; persistent: boolean; secure: boolean; issued: number; expires: number }>(
+        'bridge',
+        { token, userId: id, username: text, stamp: textOrNull, persistent: flag, secure: flag, issued: time, expires: time },
+        (c, s, input) => {
+            const signedIn = s.bridge(input);
+            if (signedIn === null) return none(c);
+            return c.json({ ...signedIn, setCookie: [sessionCookie(input.token, signedIn.persistent, input.secure, s.now())] });
+        });
+
+    // Sign-out and the end of whatever a new sign-in replaces. Idempotent.
+    route<{ tokens: string[] }>('end', { tokens: listOf(token) }, (c, s, { tokens }) => {
+        s.end(tokens);
+        return empty(c, 200);
+    });
+}

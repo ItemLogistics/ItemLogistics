@@ -1,0 +1,85 @@
+// Helpers of the sign-in tests (signin-*.test.ts, server-suite.ts): a database file of this release (current.sql) in
+// WAL mode with synthetic accounts, direct reads and writes of its rows, and a clock the tests move.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { int, runScript } from '../src/db/sqlite.ts';
+import type { SessionRow } from '../src/signin/rules.ts';
+import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
+
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;
+/** The tests' "now": 2026-12-15 12:00 UTC. */
+export const NOW = Date.UTC(2026, 11, 15, 12);
+
+/** alex: an admin with a stamp; sam: staff without a stamp (made before stamps); kim: a suspended viewer. */
+export const ALEX = { id: 1, username: 'alex', stamp: 'S1', createdAt: '2026-01-02 03:04:05' };
+export const SAM = { id: 2, username: 'sam', stamp: null, createdAt: '2026-01-03T03:04:05.1234567Z' };
+export const KIM = { id: 3, username: 'kim', stamp: 'K1', createdAt: '2026-01-04 03:04:05.5' };
+
+export const open = (file: string, foreignKeys = false): DatabaseSync => new DatabaseSync(file, { enableForeignKeyConstraints: foreignKeys });
+
+/** Runs statements on the file and closes it again. */
+export function write(file: string, ...statements: [string, ...(string | number | bigint | null)[]][]): void {
+    const db = open(file);
+    try {
+        for (const [sql, ...params] of statements) db.prepare(sql).run(...params.map((p) => (typeof p === 'number' ? int(p) : p)));
+    } finally {
+        db.close();
+    }
+}
+
+export function sessions(file: string, where = '1 = 1'): SessionRow[] {
+    const db = open(file);
+    try {
+        return db.prepare(`SELECT * FROM Sessions WHERE ${where} ORDER BY CreatedAt, Id`).all() as unknown as SessionRow[];
+    } finally {
+        db.close();
+    }
+}
+
+export function nodeState(file: string): Record<string, string> {
+    const db = open(file);
+    try {
+        return Object.fromEntries((db.prepare('SELECT Key, Value FROM NodeState').all() as { Key: string; Value: string }[]).map((r) => [r.Key, r.Value]));
+    } finally {
+        db.close();
+    }
+}
+
+/** A database file of this release with the three accounts; WAL as the .NET app keeps it. */
+export function signinDb(t: { after(fn: () => void): void }, options: { wal?: boolean; sessions?: boolean } = {}): string {
+    const file = join(tempFolder(t), 'inventory.db');
+    const db = open(file);
+    try {
+        if (options.wal ?? true) db.prepare('PRAGMA journal_mode = WAL').get();
+        runScript(db, readFileSync(CURRENT_SQL, 'utf8'));
+        if (options.sessions === false) runScript(db, 'DROP TABLE Sessions;\nDROP TABLE NodeState;');
+        const add = db.prepare('INSERT INTO Users (Id, Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp) '
+            + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        add.run(int(ALEX.id), ALEX.username, 'Alex', 'Admin', 'x', int(0), int(1), ALEX.createdAt, ALEX.stamp);
+        add.run(int(SAM.id), SAM.username, null, ' ', 'y', int(3), int(1), SAM.createdAt, SAM.stamp);
+        add.run(int(KIM.id), KIM.username, 'Kim', null, 'z', int(2), int(0), KIM.createdAt, KIM.stamp);
+    } finally {
+        db.close();
+    }
+    return file;
+}
+
+/** A row of Sessions written directly (for states the service never makes itself, or makes only over time). */
+export function addSession(file: string, row: Partial<SessionRow> & Pick<SessionRow, 'Id' | 'UserId'>): void {
+    const account = [ALEX, SAM, KIM].find((a) => a.id === row.UserId);
+    const full: SessionRow = {
+        UserCreatedAt: account?.createdAt ?? '2026-01-01 00:00:00', Stamp: account?.stamp ?? '', Persistent: 0, CreatedAt: NOW,
+        ExpiresAt: NOW + 8 * HOUR, RenewedAt: NOW, EndedAt: null, Bridged: 0, ...row,
+    };
+    write(file, ['INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', full.Id, full.UserId, full.UserCreatedAt, full.Stamp, full.Persistent, full.CreatedAt,
+    full.ExpiresAt, full.RenewedAt, full.EndedAt, full.Bridged]);
+}
+
+/** A clock the test sets and moves. */
+export function clock(start = NOW): { now: () => number; set(ms: number): void; add(ms: number): void } {
+    let at = start;
+    return { now: () => at, set: (ms) => (at = ms), add: (ms) => (at += ms) };
+}

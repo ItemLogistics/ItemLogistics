@@ -124,8 +124,10 @@ export async function refuseOpen(l: Layout): Promise<void> {
     }
 }
 
+/** Ends the record of a run, and the sign-ins it kept for a restore that might be cut (sessions-carry.ts). */
 export async function clearState(l: Layout): Promise<void> {
     await rm(l.stateFile, { force: true });
+    await rm(l.carryFile, { force: true });
     await syncDir(l.state);
 }
 
@@ -156,6 +158,8 @@ export class RunState {
         if (!from || !to) throw new Error(`the step ${step} was recorded before the versions were known`);
         const next: RunRecord = { format: 1, command: this.command, step, from, to, set: detail.set ?? this.current?.set ?? null };
         parseState(this.l, stateText(next));
+        // A new run: sign-ins kept by an earlier run (its record removed by hand) are not this run's.
+        if (this.current === null) await rm(this.l.carryFile, { force: true });
         await writeAtomic(this.l.stateFile, stateText(next), 0o600);
         this.current = next;
     }

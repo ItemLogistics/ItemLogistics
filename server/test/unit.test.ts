@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { createApp, CULTURE_HEADER, KEY_HEADER, TEST_PATH } from '../src/app.ts';
-import { ConfigError, HOSTNAME, loadConfig } from '../src/config.ts';
+import { cleanUpTimes, ConfigError, HOSTNAME, loadConfig } from '../src/config.ts';
 import { KeyError, keyCheck, watchStdin } from '../src/key.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
@@ -17,6 +17,15 @@ test('the port is 0 unless ITEMLOGISTICS_NODE_PORT is set', () => {
     assert.equal(loadConfig({ ITEMLOGISTICS_NODE_PORT: '0' }).port, 0);
     for (const bad of ['x', '1.5', '-1', '65536', '123456', ' 80', '5050', '5051'])
         assert.throws(() => loadConfig({ ITEMLOGISTICS_NODE_PORT: bad }), ConfigError, bad);
+});
+
+test('the session clean-up keeps its times unless ITEMLOGISTICS_NODE_CLEANUP_MS is set', () => {
+    assert.equal(cleanUpTimes({}), undefined);
+    assert.equal(cleanUpTimes({ ITEMLOGISTICS_NODE_CLEANUP_MS: '' }), undefined);
+    assert.deepEqual(cleanUpTimes({ ITEMLOGISTICS_NODE_CLEANUP_MS: '50' }), { firstMs: 50, everyMs: 50 });
+    assert.deepEqual(cleanUpTimes({ ITEMLOGISTICS_NODE_CLEANUP_MS: '86400000' }), { firstMs: 86_400_000, everyMs: 86_400_000 });
+    for (const bad of ['0', '-1', '1.5', 'x', ' 5', '86400001', '123456789'])
+        assert.throws(() => cleanUpTimes({ ITEMLOGISTICS_NODE_CLEANUP_MS: bad }), ConfigError, bad);
 });
 
 test('the key check accepts only the exact key, whatever the length of the guess', () => {

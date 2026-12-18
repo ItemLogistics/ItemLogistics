@@ -1,25 +1,30 @@
-// Entry point: node src/main.ts serve (development) or node server.mjs serve (the bundle). `server.mjs https ...` sets
-// the app's HTTPS settings for the certificate tool instead and exits (https-cli.ts); `server.mjs migrate ...` sets up
-// or updates the tables of the database file and exits (migrate-cli.ts, src/db).
+// Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> (the bundle, as the .NET app
+// starts it). `server.mjs https ...` sets the app's HTTPS settings for the certificate tool instead and exits
+// (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
+// src/db).
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
-// 2. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
-// 3. Prints one JSON line with "event":"ready" and the port.
-// 4. Stops when stdin closes (the parent is gone), on SIGTERM and on SIGINT.
+// 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
+//    without the Sessions table, the session routes answer 503.
+// 3. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
+// 4. Prints one JSON line with "event":"ready" and the port.
+// 5. Stops when stdin closes (the parent is gone), on SIGTERM and on SIGINT.
 //
-// Exit codes: 0 stopped, 1 could not listen or stop in time, 2 wrong use (command, key, port, translations).
+// Exit codes: 0 stopped, 1 could not listen or stop in time, 2 wrong use (command, key, port, translations, clean-up
+// interval).
 
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
-import { ConfigError, loadConfig } from './config.ts';
+import { cleanUpTimes, ConfigError, loadConfig } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
+import { openSessionStore, scheduleCleanUp } from './signin/store.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
@@ -27,8 +32,11 @@ const STOP_GRACE_MS = 500;
 
 if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
-if (process.argv[2] !== 'serve' || process.argv.length !== 3) {
-    process.stderr.write('usage: node server.mjs serve   (the internal key is the first line on stdin)\n'
+// serve, or serve --db <absolute database file>
+const serveArgs = process.argv.slice(3);
+const serveOk = serveArgs.length === 0 || (serveArgs.length === 2 && serveArgs[0] === '--db' && isAbsolute(serveArgs[1]!));
+if (process.argv[2] !== 'serve' || !serveOk) {
+    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore] --db <file>   (the app runs it before it starts)\n');
     process.exit(2);
@@ -44,9 +52,9 @@ function usageError(error: unknown): never {
     process.exit(2);
 }
 
-const config = (() => {
+const [config, cleanUp] = (() => {
     try {
-        return loadConfig(process.env);
+        return [loadConfig(process.env), cleanUpTimes(process.env)] as const;
     } catch (error) {
         return usageError(error);
     }
@@ -64,8 +72,11 @@ const versions = Object.fromEntries(LANGUAGES.map((code) => [`version_${code}`, 
 log('info', 'texts loaded', { folder: texts.folder, ...versions });
 const key = await stdin.key.catch(usageError);
 
+const sessions = openSessionStore(serveArgs[1], log);
+if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
+
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
-const server = serve({ fetch: createApp(key, texts).fetch, hostname: config.hostname, port: config.port }, (info) => {
+const server = serve({ fetch: createApp(key, texts, log, sessions).fetch, hostname: config.hostname, port: config.port }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 
