@@ -1,0 +1,87 @@
+# Container tests of the Linux server
+
+The scripts in `tests/linux-update/` install, update, roll back and resume ItemLogistics in a real systemd, one
+container per scenario, on Debian 13, Debian 12 and Ubuntu 24.04 (the plan's section 8.2 in
+[offline-updates.md](offline-updates.md)). They cover what the script tests with stand-ins cannot: the unit's sandbox,
+the air-gap drop-in, `Requires=` on the resume unit, the crash loop of a broken release, a killed updater and a power
+cut, the local CA with `openssl`, and HTTPS on port 443 as the service user.
+
+**Not in CI.** They need docker and containers with `CAP_SYS_ADMIN` and `CAP_SYS_PTRACE`, build two packages (a few
+minutes) and run for about five minutes per distribution; no workflow calls them. Run them by hand before a release
+and after changes to `linux/system/`, `server/src/update/` or `server/src/tls/`.
+
+## Running them
+
+From the repository's top folder, with what `package-linux.sh` needs (the .NET SDK, the npm registry for `npm ci` in
+`server/`, the pinned Node in its cache) and a Node 24 or newer in `PATH`:
+
+```bash
+sh tests/linux-update/run.sh all                          # every scenario on the three distributions
+sh tests/linux-update/run.sh debian12 apply kill          # some scenarios on one
+PKGS=/tmp/il-pkgs sh tests/linux-update/run.sh all        # with packages built before (below)
+sh tests/linux-update/packages.sh /tmp/il-pkgs            # build them once; delete the folder afterwards
+```
+
+Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
+the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
+`run.sh` exits 1 when a scenario failed. `KEEP=1` keeps the container of a failed scenario
+(`docker exec -it il-ctest-<distro>-<scenario> bash`). `packages.sh` deletes its folder before the build, so it takes
+only a new or empty folder or one it made before (with `versions.env`).
+
+## What they build and run
+
+- **Images** `il-ctest-debian13`, `il-ctest-debian12`, `il-ctest-ubuntu2404` (`tests/linux-update/Dockerfile`): the
+  base image, the packages of the README's table, systemd, and `openssl`, `sqlite3` and `procps` to check with. Built
+  once, with network; `REBUILD=1` builds them again.
+- **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
+  `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their
+  version: v2 is `HEAD`, v1 the newest earlier commit with another version (or `V1_COMMIT`, `V2_COMMIT`). So v1 is
+  older by the release-version rule and the two differ only in `VERSION`, `COMMIT` and the version stamped into the
+  app. A third package, `broken/`, is v2 with an `appsettings.json` that does not parse: the app ends at once. Each is
+  signed by `sign.mjs sign` with the same `manifestText` as the release tools. Without `PKGS`, `run.sh` builds them in
+  a temporary folder and deletes it, key included, at the end. Test builds only: `release.yml` refuses them.
+- **Containers** `il-ctest-<distro>-<scenario>`, always fresh, with `--network none`; the packages are mounted
+  read-only, as from a USB stick. systemd is PID 1 with `--cap-add SYS_ADMIN --cap-add SYS_PTRACE` and its own cgroup
+  namespace, which the entry remounts writable (`mount -o remount,rw /sys/fs/cgroup`); no `--privileged`, no host
+  cgroup tree. `SYS_PTRACE` is what root has on a real server to read `/proc/<pid>/exe` of the app (the updater's
+  health check) and to enter its namespaces; without it every `apply` fails there and the way back is reported as
+  failed too, although v1 runs healthy (seen in a container without it). A single `docker exec --privileged` adds a
+  dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it.
+  Only containers and images named `il-ctest-*` are created and removed.
+
+## Scenarios (`tests/linux-update/scenarios.sh`)
+
+| Scenario | What it checks |
+|---|---|
+| `install` | `install.sh --lan`: healthy; the app runs as `itemlogistics` from its release; the service user cannot write `/opt/itemlogistics`, the release or the links; inside the app's mount namespace `/opt` and `/etc` are read-only even for root, `/root` is hidden, `/tmp` is its own; the resume unit ended before the app's process started; the process has `NoNewPrivs`, seccomp and only `CAP_NET_BIND_SERVICE`; the unit's properties; from inside the app's cgroup the LAN and localhost answer and 192.0.2.1 is blocked, from outside it answers; the app's port answers a client from the LAN, not one from 192.0.2.1 |
+| `reinstall` | `install.sh` again, also from the installed release without `--lan`: no file changed, same main process |
+| `apply` | `itemlogistics-update apply` of v2: healthy on v2, `updater` moved, a row written before is kept, `status`, the resume unit ran again after v1's start and ended before v2's process started, the same package again refused |
+| `broken` | the broken package: the crash is found, v1 runs again; the database is the backup set's (the same `.dump`, and byte for byte right after the files are back, paused there with `IL_TEST_PAUSE_AT=back-done`, then killed and finished by `systemctl start`); a failure injected after v2 ran healthy (`IL_TEST_FAIL_AFTER=healthy`) goes back the same way |
+| `rollback` | `rollback` without `--yes` changes nothing; `rollback --yes` goes back to v1 and its data, a fresh set first |
+| `kill` | the updater killed (`SIGKILL`) after `unpack`, `stop`, `backup`, `switch`, `start`, while v2 starts (the health wait: `status` warns, v2 runs on) and after `healthy`; then `systemctl start itemlogistics` (`restart` where the app still ran) runs the resume unit first: v1 up to the health wait (v2 then counts as failed), v2 after `healthy`; the data kept every time, and a row written after the kill at `start` or while v2 ran in the health wait is gone again (the set's data is back). A `rollback --yes` killed after `restore` ends on v2 with its data |
+| `power-cut` | the updater killed after `backup`, `start` or `healthy`, then the container's PID 1 killed and the container started again, or after `switch` an orderly `docker restart`: at boot the resume unit runs before the app and ends on v1, v1, v2, v1 |
+| `resume-fails` | a `state.json` that is not valid: the app does not start (`Dependency failed`), `Restart=always` does not bring it back, `install.sh` refuses; after removing it the app starts |
+| `ca` | `itemlogistics-cert init`, `issue`, `status`, `export-ca`; `openssl verify -x509_strict -purpose sslserver`, the SAN, the `.pfx` without a password and without `-legacy`, the fingerprint file; a second `init` and a name outside the constraints refused |
+| `https` | until PH1b's `use`: the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2 |
+| `move-old` | an install by the README's old steps (`/opt/inventorystore`, `inventorystore.service` with a drop-in, data in `/var/lib/inventorystore`): `install.sh` without `--move-old` refuses, with it the row moves over, the old unit is stopped and disabled, its drop-in taken over |
+
+## Last run
+
+2026-12-18, packages of commit d9df03d (v1 `26.1218.0428-plus`, v2 `26.1218.0444-plus`): all eleven scenarios pass on
+each distribution. Again on Debian 13 after step 3g, the signing key and the `-il` suffix (v1 `26.1218.0606-il`, v2
+`26.1218.0633-il`): all pass.
+
+| Distribution | systemd | OpenSSL | ICU |
+|---|---|---|---|
+| Debian 13 | 257.13 | 3.5.10 | libicu76 76.1 |
+| Debian 12 | 252.39 | 3.0.22 | libicu72 72.1 |
+| Ubuntu 24.04.5 | 255.4 | 3.0.13 | libicu74 74.2 |
+
+## Limits
+
+- A container is not a machine: a power cut kills the container's processes, but the host's page cache survives, so
+  unsynced writes are not lost as on real hardware. The QEMU tests of section 8.2 (power off, no NIC, the client
+  devices) stay open.
+- The air gap is checked for the app's cgroup with addresses on a dummy interface; the container has no route
+  anywhere, so the internet itself is not tried.
+- The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.

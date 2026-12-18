@@ -1,0 +1,79 @@
+#!/bin/sh
+# Builds the packages for the container tests (docs/linux-tests.md): two test builds of the working tree with
+# package-linux.sh, whose updater trusts a throwaway test key, and one broken copy of the newer one; signs all three
+# with that key. Never a release: release.yml refuses a build that trusts a test key.
+#
+#   sh tests/linux-update/packages.sh <outDir>          from the repository's top folder
+#
+# <outDir> gets key/ (the throwaway key, deleted by run.sh's cleanup or by hand), v1/ and v2/ (the product package,
+# its .manifest.json and .sig.json), broken/ (v2 whose appsettings.json is not JSON, so InventoryStore.App exits at
+# once) and versions.env (V1=, V2=).
+#
+# Two versions from one tree: package-linux.sh takes the version, app/COMMIT and the archive times from GIT_SHA but
+# builds the working tree. v2 is HEAD (or V2_COMMIT), v1 the newest earlier commit with another version (or V1_COMMIT),
+# so v1 is older by the release-version rule. Both packages hold the same code; only VERSION, COMMIT and the version
+# stamped into the app differ. Needs what package-linux.sh needs (dotnet, the npm registry for npm ci in server/, the
+# pinned Node in its cache) and a Node 24 or newer in PATH for sign.mjs. SMOKE_PORT (default 7800) picks the three
+# ports of the smoke starts.
+set -eu
+
+out=${1:?usage: packages.sh <outDir>}
+fail() { echo "[packages] $*" >&2; exit 1; }
+[ -f .forgejo/scripts/package-linux.sh ] || fail "run it from the repository's top folder"
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' || fail "sign.mjs needs Node 24 or newer in PATH"
+
+v2_sha=$(git rev-parse "${V2_COMMIT:-HEAD}^{commit}")
+v2=$(sh .forgejo/scripts/release-version.sh "$v2_sha")
+if [ -n "${V1_COMMIT:-}" ]; then
+  v1_sha=$(git rev-parse "$V1_COMMIT^{commit}")
+else
+  v1_sha=
+  for c in $(git rev-list --max-count=50 "$v2_sha"); do
+    if [ "$(sh .forgejo/scripts/release-version.sh "$c")" != "$v2" ]; then v1_sha=$c; break; fi
+  done
+  [ -n "$v1_sha" ] || fail "no earlier commit with another version than $v2"
+fi
+v1=$(sh .forgejo/scripts/release-version.sh "$v1_sha")
+# Fixed-width versions: text order is release order.
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | LC_ALL=C sort | head -n 1)" = "$1" ]; }
+older "$v1" "$v2" || fail "v1 ($v1) is not older than v2 ($v2)"
+min_from=$(cat .forgejo/min-from-version)
+! older "$v1" "$min_from" || fail "v1 ($v1) is older than .forgejo/min-from-version ($min_from)"
+
+# It deletes $out before the build: only an empty or missing folder, or one an earlier packages.sh made.
+[ ! -e "$out" ] || [ -d "$out" ] || fail "$out is not a folder"
+if [ -d "$out" ] && [ -n "$(ls -A "$out")" ] && [ ! -f "$out/versions.env" ]; then
+  fail "$out is not empty and holds no versions.env: give an empty or new folder"
+fi
+rm -rf "$out"
+mkdir -p "$out/key"
+chmod 0700 "$out/key"
+out=$(cd "$out" && pwd -P)
+TEST_UPDATE_KEYS=$(node tests/linux-update/sign.mjs keygen "$out/key")
+export TEST_UPDATE_KEYS
+export SMOKE_PORT=${SMOKE_PORT:-7800}
+
+for v in v1 v2; do
+  eval "sha=\$${v}_sha; version=\$$v"
+  echo "[packages] $v: $version (GIT_SHA=$sha)" >&2
+  GIT_SHA=$sha sh .forgejo/scripts/package-linux.sh "$out/$v" >&2
+  rm -f "$out/$v/app-$sha.tar.gz" "$out/$v/app-$sha.tar.gz.sha256"
+  node tests/linux-update/sign.mjs sign "$out/key" "$out/$v/itemlogistics-$version-linux-x64.tar.gz" >/dev/null
+done
+
+# broken/: v2 again, but its appsettings.json does not parse, so the app ends at once on every start (systemd restarts
+# it again and again). Packed as package-linux.sh packs, its manifest written by release-manifest.mjs, signed.
+name=itemlogistics-$v2-linux-x64.tar.gz
+mkdir -p "$out/broken/unpacked"
+tar -xzf "$out/v2/$name" -C "$out/broken/unpacked"
+app=$out/broken/unpacked/app
+printf '{ this is not JSON\n' >>"$app/appsettings.json"
+tar -C "$out/broken/unpacked" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+  --mtime="@$(git show -s --format=%ct "$v2_sha")" --owner=0 --group=0 --numeric-owner -cf - app | gzip -n >"$out/broken/$name"
+unpacked=$(find "$app" -type f -printf '%s\n' | awk '{ s += $1 } END { printf "%d", s }')
+node .forgejo/scripts/release-manifest.mjs "$out/broken/$name" "$v2" "$v2_sha" "$unpacked" "$min_from" >/dev/null
+node tests/linux-update/sign.mjs sign "$out/key" "$out/broken/$name" >/dev/null
+rm -rf "$out/broken/unpacked"
+
+printf 'V1=%s\nV2=%s\n' "$v1" "$v2" >"$out/versions.env"
+echo "[packages] done: $out (v1 $v1, v2 $v2, broken $v2; test key test-ctest)" >&2
