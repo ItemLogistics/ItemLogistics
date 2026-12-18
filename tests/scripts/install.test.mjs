@@ -164,9 +164,10 @@ test('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and d
     assert.match(calls, /^systemctl restart itemlogistics$/m);
     assert.match(calls, /^url http:\/\/127\.0\.0\.1:5050\/health\?node=1$/m);
 
-    // The unit and the drop-in as systemd reads them, where systemd-analyze is installed.
+    // The unit and the drop-in as systemd reads them, where systemd-analyze is installed and new enough for --root
+    // with verify (older ones say "--root is only supported for cat-config").
     const verify = spawnSync('systemd-analyze', ['verify', `--root=${t.root}`, 'itemlogistics.service'], { encoding: 'utf8' });
-    if (!verify.error && !/unrecognized option|unknown option/i.test(verify.stderr)) {
+    if (!verify.error && !/unrecognized option|unknown option|only supported for/i.test(verify.stderr)) {
         assert.equal(`${verify.status} ${verify.stderr}`, '0 ', 'systemd-analyze verify');
     }
 }));
