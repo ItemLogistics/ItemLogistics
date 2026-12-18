@@ -64,7 +64,8 @@ jobs:
   test:
     name: Test and package
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 20 minutes for the tests and the package, 5 more for pruning old releases.
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v7
@@ -101,22 +102,21 @@ jobs:
           SHA: ${{ github.sha }}
         run: sh .forgejo/scripts/dump-routes.sh --check "release/app-${SHA}.tar.gz"
 
-      # Last on purpose: a green commit means its release is there. The test instance (.forgejo/deploy) polls for it.
+      # After all checks on purpose: a green commit means its release is there. .forgejo/deploy polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
-      # Nothing removes old releases from the registry: each is about 100 MB with Node (55 MB before), one per master
-      # commit. Delete old versions of the generic package inventory-store-plus by hand when it grows too big; the test
-      # instance only ever downloads the newest one and keeps its own copies for going back.
+      # PACKAGE is the generic package of the test instance; it keeps the repository's old name for now (#100).
       - name: Publish for the test instance
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           SHA: ${{ github.sha }}
+          PACKAGE: inventory-store-plus
         run: |
           if [ -z "$RELEASE_TOKEN" ]; then
             echo "::warning::RELEASE_TOKEN is not set, release not published"
             exit 0
           fi
-          base="${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY%%/*}/generic/inventory-store-plus/${SHA}"
+          base="${GITHUB_SERVER_URL}/api/packages/${GITHUB_REPOSITORY%%/*}/generic/${PACKAGE}/${SHA}"
           upload() {
             curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: token ${RELEASE_TOKEN}" --upload-file "release/$1" "$base/$1"
           }
@@ -129,3 +129,20 @@ jobs:
             fi
             [ "$code" = 201 ] || { echo "upload of $f failed: HTTP $code"; exit 1; }
           done
+
+      # Each release is about 100 MB, one per master commit (#100): keep the newest 10, the one just published and all
+      # from the last two days; the reasons are in the script. It only warns: a failed or slow prune (the API takes about
+      # 30 s a request, the script stops after 4 minutes and the next run goes on) never turns the commit red, which
+      # would hold back the deploy. Like every step here, it runs only when all before it passed, the publish too.
+      - name: Prune old releases of the test instance
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SHA: ${{ github.sha }}
+          PACKAGE: inventory-store-plus
+          KEEP: "10"
+        run: |
+          FORGEJO_API="${GITHUB_SERVER_URL}/api/v1" OWNER="${GITHUB_REPOSITORY%%/*}" \
+            node .forgejo/scripts/prune-packages.mjs || echo "::warning::pruning old releases failed"
