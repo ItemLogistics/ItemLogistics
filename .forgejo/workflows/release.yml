@@ -53,10 +53,11 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           commit=$(git rev-parse "refs/tags/${tag}^{commit}")
           [ "$commit" = "$(git rev-parse HEAD)" ] || { echo "::error::the checkout is not the commit of ${tag}"; exit 1; }
-          git fetch -q origin master
+          git fetch -q origin +refs/heads/master:refs/remotes/origin/master
           # A commit of master itself, not one inside a merged branch: such a commit can be newer than a merge yet
-          # lack its changes.
-          git rev-list --first-parent origin/master | grep -qx "$commit" \
+          # lack its changes. List first: under pipefail, grep -q ending the pipe early fails rev-list (SIGPIPE).
+          git rev-list --first-parent origin/master > ../master-commits.txt
+          grep -qx "$commit" ../master-commits.txt \
             || { echo "::error::${tag} names ${commit}, which is not a commit of master itself"; exit 1; }
           version=$(sh .forgejo/scripts/release-version.sh "$commit")
           [ "v${version}" = "$tag" ] \
