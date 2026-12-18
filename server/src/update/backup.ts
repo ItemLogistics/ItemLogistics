@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { checkDatabaseCopy } from './dbcheck.ts';
 import { copyHashed, hashFile, lstatOrNull, readSmall, stamp, syncDir, writeAtomic } from './files.ts';
 import { RESUME_UNIT, type Layout } from './paths.ts';
-import { isVersion } from './rules.ts';
+import { isOtherVersion, isVersion } from './rules.ts';
 import { copyTree, isTreeEntry, restoreTree, treeBytes, type TreeEntry } from './tree.ts';
 import { UpdateRefused } from './verify.ts';
 
@@ -142,6 +142,12 @@ const isSaved = (value: unknown, names: readonly string[]): value is SavedFile =
     const f = value as SavedFile;
     return typeof f === 'object' && f !== null && names.includes(f.name) && /^[0-9a-f]{64}$/.test(f.sha256)
         && [f.size, f.mode, f.uid, f.gid].every((n) => Number.isSafeInteger(n) && n >= 0) && f.mode <= 0o777;
+};
+
+/** A set made by an updater of another version suffix (D8): never used, never removed. */
+export const isOtherSet = (name: string): boolean => {
+    const m = name.match(SET_NAME);
+    return m !== null && (isOtherVersion(m[1]) || isOtherVersion(m[2]));
 };
 
 /** A backup set by its folder name, if it is complete and its backup.json fits its name; else null. */

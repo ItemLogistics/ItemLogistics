@@ -4,7 +4,7 @@
 #   sh tools/tag-release.sh            makes the signed tag v<version> for the newest master commit, locally
 #   git push origin v<version>         starts this workflow; nothing is published before a tag is pushed
 #
-# It runs for tags of the shape vYY.MMDD.HHMM-plus only, never for a branch, a pull request or by hand. The tag must
+# It runs for tags of the shape vYY.MMDD.HHMM-il only, never for a branch, a pull request or by hand. The tag must
 # name a commit on master and be exactly that commit's version (.forgejo/scripts/release-version.sh), or the run fails
 # before it builds anything. The draft release gets:
 #   itemlogistics-<version>-linux-x64.tar.gz                 the package (app/ with VERSION, COMMIT, system/; no deploy/)
@@ -21,7 +21,7 @@ on:
   push:
     tags:
       # Keep the suffix in step with SUFFIX in .forgejo/scripts/release-version.sh.
-      - "v[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-plus"
+      - "v[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-il"
 
 env:
   # Same exact version as ci.yml.

@@ -150,11 +150,11 @@ test('the bundle runs with an empty environment; a test build trusts its test ke
 
     const good = runBundle(testBuild, ['verify', path], { IL_ROOT: installed(INSTALLED) });
     assert.equal(good.status, 0, good.stderr);
-    assert.match(good.stdout, /^verified: itemlogistics 27\.0115\.0930-plus/);
+    assert.match(good.stdout, /^verified: itemlogistics 27\.0115\.0930-il/);
     assert.match(good.stdout, new RegExp(`installed ${INSTALLED}`));
-    const older = runBundle(testBuild, ['verify', path], { IL_ROOT: installed('27.0201.0000-plus') });
+    const older = runBundle(testBuild, ['verify', path], { IL_ROOT: installed('27.0201.0000-il') });
     assert.equal(older.status, 1);
-    assert.match(older.stderr, /check 4 of 6\): 27\.0115\.0930-plus is older than the installed 27\.0201\.0000-plus/);
+    assert.match(older.stderr, /check 4 of 6\): 27\.0115\.0930-il is older than the installed 27\.0201\.0000-il/);
     // The key of the first tests is not trusted by this build.
     const foreign = runBundle(testBuild, ['verify', tarball], { IL_ROOT: installed(INSTALLED) });
     assert.equal(foreign.status, 1);

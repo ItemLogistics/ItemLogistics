@@ -17,15 +17,15 @@ test('apply, status and rollback: the update runs, keeps the old data in a set, 
     const applied = await s.run(['apply', good.path]);
     ok(applied);
     assert.match(applied.stderr, /THIS IS A TEST BUILD/);
-    assert.match(applied.stdout, /done: updated from 27\.0101\.1200-plus to 27\.0115\.0930-plus/);
+    assert.match(applied.stdout, /done: updated from 27\.0101\.1200-il to 27\.0115\.0930-il/);
     assert.equal(s.current(), `releases/${V2}`);
     assert.equal(readlinkSync(s.at('opt/itemlogistics/updater')), `releases/${V2}`, 'the new updater passed its self test');
     assert.deepEqual(s.db(), [migrated(V2), null]);
-    assert.match(readFileSync(s.at('etc/systemd/system/itemlogistics.service'), 'utf8'), /# 27\.0115\.0930-plus\n$/);
+    assert.match(readFileSync(s.at('etc/systemd/system/itemlogistics.service'), 'utf8'), /# 27\.0115\.0930-il\n$/);
     assert.match(s.calls(), /^stop itemlogistics\nis-active --quiet itemlogistics\ndaemon-reload\nshow -p Environment --value itemlogistics\nstart itemlogistics\n/m);
     // The start ran the resume unit's command first (Requires=); it saw this update running at its start and let it go on.
     assert.match(s.resumeLog(), /nothing to resume now: the apply that runs is at the step start and starts the app itself/);
-    assert.match(readFileSync(s.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'), /# 27\.0115\.0930-plus\n$/);
+    assert.match(readFileSync(s.at('etc/systemd/system/itemlogistics-update-resume.service'), 'utf8'), /# 27\.0115\.0930-il\n$/);
     assert.equal(existsSync(s.at('var/lib/itemlogistics-update/state/state.json')), false);
     const release = s.at(`opt/itemlogistics/releases/${V2}`);
     assert.equal((readFileSync(join(release, 'VERSION'), 'utf8')), `${V2}\n`);
@@ -33,9 +33,9 @@ test('apply, status and rollback: the update runs, keeps the old data in a set, 
 
     const status = await s.run(['status']);
     ok(status);
-    assert.match(status.stdout, /installed: 27\.0115\.0930-plus/);
-    assert.match(status.stdout, /previous:  27\.0101\.1200-plus \(rollback with backup set 27\.0101\.1200-plus-to-27\.0115\.0930-plus-\d{8}T\d{6}Z\)/);
-    assert.match(status.stdout, /last run:  apply 27\.0101\.1200-plus -> 27\.0115\.0930-plus: updated/);
+    assert.match(status.stdout, /installed: 27\.0115\.0930-il/);
+    assert.match(status.stdout, /previous:  27\.0101\.1200-il \(rollback with backup set 27\.0101\.1200-il-to-27\.0115\.0930-il-\d{8}T\d{6}Z\)/);
+    assert.match(status.stdout, /last run:  apply 27\.0101\.1200-il -> 27\.0115\.0930-il: updated/);
 
     // Without --yes rollback only tells; the apply stays the last run.
     const dry = await s.run(['rollback']);
@@ -56,7 +56,7 @@ test('health failing: rolled back to the old release with identical database byt
     s.mark(`unhealthy-${V2}`);
     const r = await s.run(['apply', good.path]);
     assert.equal(r.status, 1);
-    assert.match(r.stderr, /the update to 27\.0115\.0930-plus failed: \/health\?node=1 on port \d+ was not Healthy within 2 s/);
+    assert.match(r.stderr, /the update to 27\.0115\.0930-il failed: \/health\?node=1 on port \d+ was not Healthy within 2 s/);
     assert.equal(s.current(), `releases/${V1}`);
     assert.equal(readlinkSync(s.at('opt/itemlogistics/updater')), `releases/${V1}`);
     assert.deepEqual(s.db(), [DB, WAL]);
@@ -114,10 +114,10 @@ test('refused before anything stops: a second apply, a symlinked package, an old
     symlinkSync(good.path, join(stick, assetName(V2)));
     await refused(['apply', join(stick, assetName(V2)), good.sig], /check 5 of 6\): .* is a symbolic link/);
 
-    const older = pack('26.1230.1000-plus');
-    await refused(['apply', older.path], /check 4 of 6\): 26\.1230\.1000-plus is older than the installed 27\.0101\.1200-plus/);
-    const far = pack(V2, { minFrom: '27.0110.0000-plus' });
-    await refused(['apply', far.path], /check 4 of 6\): 27\.0115\.0930-plus updates only from 27\.0110\.0000-plus or newer/);
+    const older = pack('26.1230.1000-il');
+    await refused(['apply', older.path], /check 4 of 6\): 26\.1230\.1000-il is older than the installed 27\.0101\.1200-il/);
+    const far = pack(V2, { minFrom: '27.0110.0000-il' });
+    await refused(['apply', far.path], /check 4 of 6\): 27\.0115\.0930-il updates only from 27\.0110\.0000-il or newer/);
     assert.equal(existsSync(s.at('var/lib/itemlogistics-update/status.json')), true);
     assert.equal(s.status().result, 'refused');
 });
@@ -142,7 +142,7 @@ test('a strict umask, and Ctrl-C and a hangup at the terminal while the app star
     assert.equal(await exited, 0, `${stdout}\n${stderr}`);
     assert.match(stderr, /SIGINT ignored/);
     assert.match(stderr, /SIGHUP ignored/);
-    assert.match(stdout, /done: updated from 27\.0101\.1200-plus to 27\.0115\.0930-plus/);
+    assert.match(stdout, /done: updated from 27\.0101\.1200-il to 27\.0115\.0930-il/);
     assert.equal(s.current(), `releases/${V2}`);
     assert.equal(readlinkSync(s.at('opt/itemlogistics/updater')), `releases/${V2}`, 'the self test was not ended by the signals');
     // Every folder of the release can be read by the app's user, every file too.

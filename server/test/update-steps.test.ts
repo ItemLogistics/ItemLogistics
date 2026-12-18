@@ -169,8 +169,8 @@ test('switch and switch back: current and its units move together, the drop-in s
     assert.equal(readlinkSync(l.current), `releases/${NEW}`);
     assert.equal(await installedRelease(l), NEW);
     assert.equal(await linkedVersion(l, 'updater'), OLD);
-    assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-plus/);
-    assert.match(readFileSync(l.resumeUnitFile, 'utf8'), /resume unit of 27\.0115\.0930-plus/);
+    assert.match(readFileSync(l.unitFile, 'utf8'), /unit of 27\.0115\.0930-il/);
+    assert.match(readFileSync(l.resumeUnitFile, 'utf8'), /resume unit of 27\.0115\.0930-il/);
 
     // Back: the link, and the units and air-gap drop-in as the set holds them (also when the drop-in was changed).
     writeFileSync(l.airgapDropIn, 'changed');

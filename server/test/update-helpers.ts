@@ -21,9 +21,9 @@ export function newKey(keyId: string): TestKey {
 export const trust = (...entries: [TestKey, Slot][]): TrustedKey[] =>
     makeKeys(entries.map(([k, slot]) => ({ keyId: k.keyId, slot, publicKey: k.publicKey })));
 
-export const INSTALLED = '27.0101.1200-plus';
-export const VERSION = '27.0115.0930-plus';
-export const MIN_FROM = '26.1218.0014-plus';
+export const INSTALLED = '27.0101.1200-il';
+export const VERSION = '27.0115.0930-il';
+export const MIN_FROM = '26.1218.0014-il';
 export const COMMIT = 'c'.repeat(40);
 
 /** A folder for this test file, removed at the end. */

@@ -182,10 +182,10 @@ test('a linked, open or missing CA folder, an unfinished init and an open update
 
     const updating = server();
     writeFileSync(join(updating, 'var/lib/itemlogistics-update/state/state.json'),
-        JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '27.0101.1200-plus', to: '27.0115.0930-plus', set: null }));
+        JSON.stringify({ format: 1, command: 'apply', step: 'unpack', from: '27.0101.1200-il', to: '27.0115.0930-il', set: null }));
     const r = await cert(updating, ['init']);
     assert.equal(r.code, 1);
-    assert.match(r.err, /an update run is open \(apply 27\.0101\.1200-plus -> 27\.0115\.0930-plus\); run sudo itemlogistics-update resume first/);
+    assert.match(r.err, /an update run is open \(apply 27\.0101\.1200-il -> 27\.0115\.0930-il\); run sudo itemlogistics-update resume first/);
     assert.deepEqual(readdirSync(caDir(updating)), []);
 });
 
