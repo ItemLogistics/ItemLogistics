@@ -33,7 +33,9 @@ export const FIXTURES = {
     vendor: 1,
     tag: 1,
     kitCheckout: 1,
+    // A conversation saved before conversations had an owner (shown to nobody), and one of c-admin's
     chat: 1,
+    chatOwn: 2,
     missing: 999,
     // A cached online lookup (ProductMetadata), so that /api/barcode-lookup answers from the cache and never goes out.
     barcode: '4006381333931',

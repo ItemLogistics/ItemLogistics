@@ -8,6 +8,7 @@ import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { EF_SCHEMA } from '../src/db/migrations/m0001-ef-schema.ts';
 import * as m0001Tables from '../src/db/migrations/m0001-tables.ts';
 import { EXTRA_INDEXES, m0002 } from '../src/db/migrations/m0002-normalize.ts';
+import { CONVERSATION_OWNER, SIGNIN_TABLES } from '../src/db/migrations/m0003-signin.ts';
 import { headSchema } from '../src/db/migrator.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
@@ -27,6 +28,8 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(JSON.stringify(EXTRA_INDEXES)), 'a541d8729ab38d3b5e5eadbc606be7dec50b1641f4537e3c7c60948b036373e8');
     const shape = headSchema([m0001, m0002]).map((o) => o.sql).join(';\n');
     assert.equal(sha256(shape), 'd08e930773493c1f4a8709fb357c6ec89bc53ef30e773b039b5989b770f4ed38');
+    assert.equal(sha256(SIGNIN_TABLES), 'b2efeff2c3131f6821c997563a1f5256f96d21f79de6d59a67c95bb94e5bcf07');
+    assert.equal(sha256(CONVERSATION_OWNER), '41c6d761432d1119c097530e27978fd0ee71a87a577f725bd65bdaa5befe3528');
 });
 
 // So the same code can run anywhere Node runs, also later in a check of the updater, without the server's packages.

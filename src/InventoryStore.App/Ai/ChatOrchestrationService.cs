@@ -283,17 +283,17 @@ public sealed class ChatOrchestrationService(
     private static readonly string FallbackUnavailable = N("The AI assistant hit a problem answering that -- please try again.");
     private static readonly string ScopeRefusalText = N("I can only help with questions about your inventory system.");
 
-    public async Task<(ChatAnswer Answer, int ConversationId)> AskAsync(int? conversationId, string userMessage, CancellationToken cancellationToken)
+    public async Task<(ChatAnswer Answer, int ConversationId)> AskAsync(int userId, int? conversationId, string userMessage, CancellationToken cancellationToken)
     {
         try
         {
             ChatConversation? conversation = conversationId is { } id
-                ? await db.ChatConversations.Include(c => c.Messages).FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
+                ? await db.ChatConversations.Include(c => c.Messages).FirstOrDefaultAsync(c => c.Id == id && c.UserId == userId, cancellationToken)
                 : null;
 
             if (conversation is null)
             {
-                conversation = new ChatConversation();
+                conversation = new ChatConversation { UserId = userId };
                 db.ChatConversations.Add(conversation);
                 await db.SaveChangesAsync(cancellationToken); // assigns conversation.Id before it's used as a FK below
             }

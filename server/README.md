@@ -126,7 +126,9 @@ the app does not start, and a restore is refused.
   whose text differs from what EF Core 11 would create (`m0001-ef-schema.ts`), keeping every row, rowid and
   `sqlite_sequence` value. Four orphaned references become NULL (they point at rows that are gone, and the rebuilt
   tables have the foreign key EF declares); `InventoryItems.MetadataSource`, which no release reads, is dropped if
-  empty. A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
+  empty. `m0003_signin` (#65 step 5) adds `Sessions` and `NodeState`, the sign-ins Node keeps (not in EF's model), and
+  `ChatConversations.UserId`, the user who started a conversation (NULL in every older one, which nobody sees then; a
+  deleted user's conversations go with them). A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
   migration at the end of `index.ts`, then `npm run schema` and a new migration test.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB), then a copy with `VACUUM
@@ -138,9 +140,14 @@ the app does not start, and a restore is refused.
   with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from
   their text after it.
+- **`--for-restore`** ends with every account's `SecurityStamp` new and every sign-in in the copy ended (event
+  `signins-ended`): a backup brings back old stamps and sign-ins ended since. Everybody signs in again; the device that
+  restores gets a new sign-in from the restored account.
 - **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
   this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
-  backup first. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
+  backup first, also when a migration is pending. When the older release's mark is back (`InventoryItems.MetadataSource`)
+  the live rows of `Sessions` are deleted (event `sessions-cleared`): a sign-out under that release deleted only its own
+  cookie. Ended rows stay, so a sign-out under this release still counts. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
   refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
   would lose a column of unknown origin is refused.

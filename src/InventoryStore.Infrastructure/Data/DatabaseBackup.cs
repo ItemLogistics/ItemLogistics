@@ -43,12 +43,9 @@ public class DatabaseBackup
         var hadLocations = await HasLocationsAsync(file);
 
         // An older backup lacks newer tables and columns. Adding them first means a failure cannot hurt the live data.
-        // Throws DatabaseSetupException then, which the page shows as the reason.
+        // Throws DatabaseSetupException then, which the page shows as the reason. It also gives every account a new
+        // stamp and ends the sign-ins kept in the copy: everybody signs in again, the device that restores keeps its own.
         await _setup.SetUpAsync(file, forRestore: true);
-        // The backup brings back old stamps, and with them sign-ins that a new password had ended since. After a
-        // restore everybody signs in again; the device that restores keeps its sign-in (see SignInCookie).
-        await using (var copy = await OpenAsync(file))
-            await QueryAsync(copy, "UPDATE Users SET SecurityStamp = upper(hex(randomblob(16)))");
 
         await StockTransaction.PauseAsync(async () =>
         {

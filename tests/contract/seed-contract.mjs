@@ -10,7 +10,8 @@
 //     the zone of the machine.
 //   - for the GET cases (FIXTURES in lib/fixtures.mjs): a kit, a client with one returned and one open checkout, a kit
 //     checkout waiting for reconciliation, a stock movement with a job number, a vendor, a tag, costs, a safety data
-//     sheet, a webhook (off), a chat conversation, number templates and the public view with one public item
+//     sheet, a webhook (off), two chat conversations (one without an owner, one of c-admin's), number templates and the
+//     public view with one public item
 //   - for the unsafe cases: a cached online lookup of a barcode, and a booked and a discarded "Scan several" list of
 //     c-admin, c-mgr and c-staff, so that reading them changes nothing
 //   - local-api.key, the key of the local API, which the server keeps when it exists
@@ -133,6 +134,10 @@ add('WebhookEndpoints', {
 const chat = add('ChatConversations', { CreatedAt: T, LastMessageAt: T });
 add('ChatMessages', { ConversationId: chat, Role: 0, Content: 'How many cable ties are left?', CreatedAt: T });
 add('ChatMessages', { ConversationId: chat, Role: 1, Content: 'There are 900 cable ties on Shelf A.', CreatedAt: T });
+const own = add('ChatConversations', { CreatedAt: T, LastMessageAt: T, UserId: admin.Id });
+add('ChatMessages', { ConversationId: own, Role: 0, Content: 'Where is the cable tester?', CreatedAt: T });
+add('ChatMessages', { ConversationId: own, Role: 1, Content: 'The cable tester is on Shelf A.', CreatedAt: T });
+if (Number(chat) !== FIXTURES.chat || Number(own) !== FIXTURES.chatOwn) throw new Error('ChatConversations: the ids of lib/fixtures.mjs');
 const CLIENT_NUMBER = 0, ITEM_NUMBER = 1;
 add('NumberTemplates', { Kind: ITEM_NUMBER, Prefix: 'IT-', NextNumber: 1, Digits: 4 });
 add('NumberTemplates', { Kind: CLIENT_NUMBER, Prefix: 'C-', NextNumber: 2, Digits: 4 });

@@ -1056,11 +1056,12 @@ internal class Program
 
             endpoints.MapPost("/api/ai/chat/ask", [Authorize] async (
                 InventoryStore.App.Ai.ChatAskRequest request, IModuleRegistry modules,
-                InventoryStore.App.Ai.ChatOrchestrationService orchestrator) =>
+                InventoryStore.App.Ai.ChatOrchestrationService orchestrator, ClaimsPrincipal user, AppDbContext db) =>
             {
                 if (!await modules.IsEnabledAsync("ai")) return Results.NotFound();
                 var message = (request.Message ?? "").Trim();
                 if (string.IsNullOrWhiteSpace(message)) return Results.BadRequest(new { error = "message required" });
+                if (request.ConversationId is { } asked && !await db.ChatConversations.AnyAsync(c => c.Id == asked && c.UserId == user.GetIdentity().userId)) return Results.NotFound();
                 if (message.Length > 2000) message = message[..2000];
 
                 // Deliberately NOT the request's own CancellationToken: navigating to a new page
@@ -1069,14 +1070,15 @@ internal class Program
                 // silently dropped with no reply, ever, the moment they click away while it's
                 // still "thinking". ChatModel's HttpClient has its own timeout (ChatOptions.
                 // RequestTimeoutSeconds) so a genuinely hung call still can't run forever.
-                var (answer, conversationId) = await orchestrator.AskAsync(request.ConversationId, message, CancellationToken.None);
+                var (answer, conversationId) = await orchestrator.AskAsync(user.GetIdentity().userId, request.ConversationId, message, CancellationToken.None);
                 return Results.Ok(new InventoryStore.App.Ai.ChatAskResponse(T(answer.Text), answer.Succeeded, conversationId, answer.OpenUrl));
             });
 
             endpoints.MapGet("/api/ai/chat/history/{conversationId:int}", [Authorize] async (
-                int conversationId, IModuleRegistry modules, AppDbContext db) =>
+                int conversationId, IModuleRegistry modules, AppDbContext db, ClaimsPrincipal user) =>
             {
                 if (!await modules.IsEnabledAsync("ai")) return Results.NotFound();
+                if (!await db.ChatConversations.AnyAsync(c => c.Id == conversationId && c.UserId == user.GetIdentity().userId)) return Results.NotFound();
 
                 var messages = await db.ChatMessages
                     .Where(m => m.ConversationId == conversationId)

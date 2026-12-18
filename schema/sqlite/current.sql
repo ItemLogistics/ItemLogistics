@@ -43,7 +43,9 @@ CREATE TABLE "Categories" (
 CREATE TABLE "ChatConversations" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_ChatConversations" PRIMARY KEY AUTOINCREMENT,
     "CreatedAt" TEXT NOT NULL,
-    "LastMessageAt" TEXT NOT NULL
+    "LastMessageAt" TEXT NOT NULL,
+    "UserId" INTEGER NULL,
+    CONSTRAINT "FK_ChatConversations_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
 
 CREATE TABLE "ChatMessages" (
@@ -194,6 +196,11 @@ CREATE TABLE "MaintenanceVisits" (
     CONSTRAINT "FK_MaintenanceVisits_Vendors_VendorId" FOREIGN KEY ("VendorId") REFERENCES "Vendors" ("Id") ON DELETE SET NULL
 );
 
+CREATE TABLE "NodeState" (
+    "Key" TEXT NOT NULL CONSTRAINT "PK_NodeState" PRIMARY KEY,
+    "Value" TEXT NOT NULL
+);
+
 CREATE TABLE "NumberTemplates" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_NumberTemplates" PRIMARY KEY AUTOINCREMENT,
     "Kind" INTEGER NOT NULL,
@@ -254,6 +261,20 @@ CREATE TABLE "ScanRequests" (
 CREATE TABLE "SchemaMigrations" (
     "Id" TEXT NOT NULL CONSTRAINT "PK_SchemaMigrations" PRIMARY KEY,
     "AppliedAt" TEXT NOT NULL
+);
+
+CREATE TABLE "Sessions" (
+    "Id" TEXT NOT NULL CONSTRAINT "PK_Sessions" PRIMARY KEY,
+    "UserId" INTEGER NOT NULL,
+    "UserCreatedAt" TEXT NOT NULL,
+    "Stamp" TEXT NOT NULL,
+    "Persistent" INTEGER NOT NULL,
+    "CreatedAt" INTEGER NOT NULL,
+    "ExpiresAt" INTEGER NOT NULL,
+    "RenewedAt" INTEGER NOT NULL,
+    "EndedAt" INTEGER NULL,
+    "Bridged" INTEGER NOT NULL DEFAULT 0,
+    CONSTRAINT "FK_Sessions_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
 );
 
 CREATE TABLE "StockMovements" (
@@ -319,6 +340,8 @@ CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key");
 
 CREATE UNIQUE INDEX "IX_Categories_Name" ON "Categories" ("Name");
 
+CREATE INDEX "IX_ChatConversations_UserId" ON "ChatConversations" ("UserId");
+
 CREATE INDEX "IX_ChatMessages_ConversationId" ON "ChatMessages" ("ConversationId");
 
 CREATE INDEX "IX_CheckoutRecords_InventoryItemId" ON "CheckoutRecords" ("InventoryItemId");
@@ -367,6 +390,12 @@ CREATE INDEX "IX_ScanRequests_CreatedAt" ON "ScanRequests" ("CreatedAt");
 
 CREATE UNIQUE INDEX "IX_ScanRequests_UserId_RequestId" ON "ScanRequests" ("UserId", "RequestId");
 
+CREATE INDEX "IX_Sessions_EndedAt" ON "Sessions" ("EndedAt");
+
+CREATE INDEX "IX_Sessions_ExpiresAt" ON "Sessions" ("ExpiresAt");
+
+CREATE INDEX "IX_Sessions_UserId" ON "Sessions" ("UserId");
+
 CREATE INDEX "IX_StockMovements_InventoryItemId" ON "StockMovements" ("InventoryItemId");
 
 CREATE INDEX "IX_StockMovements_Timestamp" ON "StockMovements" ("Timestamp");
@@ -377,3 +406,4 @@ CREATE UNIQUE INDEX "IX_Users_Username" ON "Users" ("Username");
 
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0001_adopt', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0002_normalize', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0003_signin', '2000-01-01 00:00:00');
