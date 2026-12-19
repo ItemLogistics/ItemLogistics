@@ -1,0 +1,24 @@
+// A push to ntfy (#65 step 6), as NtfyService.cs sent it: POST <ntfy.server>/<ntfy.topic> (the topic as it is
+// written), the text as text/plain in UTF-8, the headers Title, Priority and Tags, and "Authorization: Bearer <token>"
+// when a token is set. The server, topic and token are read at each send.
+import { hostOf, type Post } from '../http.ts';
+import { isBlank, type Push } from '../render.ts';
+import { fingerprint, ms, TIMEOUT_S } from '../rules.ts';
+import type { NtfySettings } from '../settings.ts';
+
+/** The one ntfy target. */
+export const NTFY_TARGET = 'ntfy';
+
+export function ntfyPost(s: NtfySettings, push: Push, second: number): Post {
+    const headers: Record<string, string> = {
+        'Content-Type': 'text/plain; charset=utf-8', Title: push.title, Priority: push.priority, Tags: push.tags,
+    };
+    if (!isBlank(s.token)) headers['Authorization'] = `Bearer ${s.token}`;
+    return { url: `${s.server}/${s.topic ?? ''}`, headers, body: push.body, timeoutMs: ms(TIMEOUT_S.ntfy, second) };
+}
+
+/** The target in a log line: the server's host, never the topic (on a public server it is the access control). */
+export const ntfyName = (s: NtfySettings): string => `ntfy (${hostOf(`${s.server}/`)})`;
+
+/** A target paused by a rejected token opens again when the server, topic or token changes. */
+export const ntfyFingerprint = (s: NtfySettings): string => fingerprint([s.server], [s.topic, s.token]);

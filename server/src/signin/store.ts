@@ -11,7 +11,9 @@
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
 import { existsSync } from 'node:fs';
+import { enqueue } from '../db/notify-queue.ts';
 import { get, int, openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
+import { toJson } from '../lib/dotnet-json.ts';
 import { errorText, type Fields, type Level } from '../log.ts';
 import {
     BRIDGE_UNTIL_KEY, counts, csrfToken, displayName, isSameAccount, KEEP_ROWS_MS, lifeMs, MAX_LIVE_PER_USER, newToken,
@@ -36,6 +38,8 @@ export interface StartInput {
     readonly persistent: boolean;
     /** The tokens this browser carried (inv_session, the derived one of its old cookie): they end with the new sign-in. */
     readonly replaces: readonly string[];
+    /** A sign-in on the login page: the "User Login" notice (#65 step 6) is queued in the same transaction. */
+    readonly login?: boolean;
 }
 
 /** An old .AspNetCore.Cookies sign-in the .NET app decrypted, with its derived token (rules.ts bridgeToken). */
@@ -185,7 +189,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
             return using(WRITE_TIMEOUT_MS, (db) => checkOn(db, token, now));
         },
 
-        start: ({ userId, username, persistent, replaces }) => {
+        start: ({ userId, username, persistent, replaces, login }) => {
             const now = clock();
             const token = newToken();
             const id = sessionId(token);
@@ -199,6 +203,8 @@ export function createSessionStore(file: string, options: { now?: () => number }
                 // now. Without this an install where no old cookie is ever bridged would keep the bridge open for ever.
                 // start is first called in step 5c; in 5b, while the .NET app still issues old cookies, nothing calls it.
                 startBridgeWindow(db, now);
+                // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
+                if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
                 return true;
             }, 0));
             return made ? token : null;

@@ -1,12 +1,15 @@
 // The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (NodeHostRules.Routes:
 // the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
-// signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls.
+// signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
+// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons and the internal mail routes.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerNotifyRoutes } from './notify/routes.ts';
+import type { NotifyContext } from './notify/sender.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
@@ -19,8 +22,9 @@ export const KEY_HEADER = 'X-Internal-Key';
 // The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
 export const TEST_PATH = '/test/node-echo';
 
-// log is replaceable for the in-process tests. sessions is null without a database: the session routes answer 503.
-export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, sessions: SessionStore | null = null): Hono {
+// log is replaceable for the in-process tests. sessions and notify are null without a database: their routes answer 503.
+export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, sessions: SessionStore | null = null,
+    notify: NotifyContext | null = null): Hono {
     const hasKey = keyCheck(key);
     const app = new Hono();
 
@@ -38,9 +42,10 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerManifestRoutes(app, texts);
     registerSessionRoutes(app, sessions, log);
     registerLogout(app, sessions, log);
+    registerNotifyRoutes(app, notify, texts, log);
 
-    // What reached Node: the language, and the names (never the values) of the internal and proxy headers. Its
-    // X-Internal-Echo header must not reach the client.
+    // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
+    // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.
     app.get(TEST_PATH, (c) => {
         const names = Object.keys(c.req.header()).sort();
         c.header('X-Internal-Echo', 'node');
@@ -49,6 +54,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
             culture: c.req.header(CULTURE_HEADER) ?? null,
             internal: names.filter((n) => n.startsWith('x-internal-')),
             proxy: names.filter((n) => /^(x-forwarded-|x-original-|forwarded$)/.test(n)),
+            execArgv: process.execArgv,
         });
     });
 

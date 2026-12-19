@@ -9,7 +9,7 @@ namespace InventoryStore.App.Node;
 
 /// <summary>
 /// Starts the Node server beside the app (#65 step 3) and keeps it running:
-/// node --disable-sigusr1 &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt;, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
+/// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt;, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
 /// from the app's folder. Each start gets a new random key as the first line on stdin; Node listens on 127.0.0.1 on a
 /// free port and names it in its ready line. A crash is followed by a restart after 1, 2, 4 … 60 s. On shutdown stdin
 /// is closed, which stops Node; after 5 s it is killed. While Node is not ready, the routes it answers give 503.
@@ -104,8 +104,8 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = Path.GetDirectoryName(server)!,
         };
-        // --disable-sigusr1: no other program can open the inspector of the server. --db: absolute, Node runs in its own folder.
-        foreach (var argument in new[] { "--disable-sigusr1", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile) }) start.ArgumentList.Add(argument);
+        // No other program opens the inspector; notifications trust the system's CAs, as HttpClient (#65 step 6); --db absolute.
+        foreach (var argument in new[] { "--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile) }) start.ArgumentList.Add(argument);
         NodeHostRules.CleanEnvironment(start.Environment);
 
         var ready = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -17,7 +17,10 @@ export const ALEX = { id: 1, username: 'alex', stamp: 'S1', createdAt: '2026-01-
 export const SAM = { id: 2, username: 'sam', stamp: null, createdAt: '2026-01-03T03:04:05.1234567Z' };
 export const KIM = { id: 3, username: 'kim', stamp: 'K1', createdAt: '2026-01-04 03:04:05.5' };
 
-export const open = (file: string, foreignKeys = false): DatabaseSync => new DatabaseSync(file, { enableForeignKeyConstraints: foreignKeys });
+// The tests' own connections wait for a lock as the app's do: a server under test with --db also runs the notification
+// sender, which writes on every tick and on the clean-up timer.
+export const open = (file: string, foreignKeys = false): DatabaseSync =>
+    new DatabaseSync(file, { enableForeignKeyConstraints: foreignKeys, timeout: 5_000 });
 
 /** Runs statements on the file and closes it again. */
 export function write(file: string, ...statements: [string, ...(string | number | bigint | null)[]][]): void {

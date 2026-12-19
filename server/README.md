@@ -43,12 +43,28 @@ The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no
 ## How the .NET app runs it
 
 ```bash
-node --disable-sigusr1 src/main.ts serve --db <file>     # development
-node --disable-sigusr1 server.mjs serve --db <file>      # the bundle
+node --disable-sigusr1 --use-system-ca src/main.ts serve --db <file>     # development
+node --disable-sigusr1 --use-system-ca server.mjs serve --db <file>      # the bundle
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
-opening the inspector.
+opening the inspector. `--use-system-ca` makes Node's outbound requests (the notifications, below) trust the CAs of the
+system store, as .NET's `HttpClient` did. The proxy variables are read as `HttpClient` read them (`src/notify/proxy.ts`):
+`http_proxy` or `HTTP_PROXY` (under CGI only `http_proxy`), `https_proxy` or `HTTPS_PROXY`, `all_proxy` or `ALL_PROXY`
+for a missing one, `no_proxy` or `NO_PROXY`, the lower-case name first; a value without a scheme counts as `http://`.
+An https request goes direct when no https proxy is set, as with `HttpClient` (not through the http proxy). `NO_PROXY`
+is matched as `HttpClient` matched it: entries split at `,` and trimmed; `.example.com` matches that domain and every
+name below it; `10.0.0.0/8` or `fd00::/8` match an address in the range; any other entry matches only the same host,
+in any case, on any port; an entry with a port (`host:8080`) or a wildcard (`*`, `*.example.com`) matches nothing. A
+value that does not parse is left out with one warning (`notify-proxy`, the variable's name only) and the next
+variable is read; a SOCKS value (`socks4://`, `socks5://` ...) is left out with the same warning and, when
+`HttpClient` could read it (a host, a port of at most 65535 if any), ends the search for its protocol, which then goes
+direct: Node cannot use SOCKS. A SOCKS value `HttpClient` could not read either (`socks5://host:99999`) is passed over
+like any other. Under .NET a SOCKS proxy worked, so this is a change to announce in the release notes of #65 step 6c.
+The server starts all the same. `fetch` uses the proxy through a dispatcher taken from Node's undici; should a later
+Node not give one, the proxied requests go through `node:http(s)` and its proxy agents instead (one warning,
+`notify-proxy`), never direct. Node's own `--use-env-proxy` is not used: it stops the server before its first line on
+a value such as `proxy:3128`, which `HttpClient` accepted.
 
 - **Key:** the first line on stdin is the internal key, 32 to 256 visible ASCII characters, new at every start. It is
   never in a file, the environment or the command line, and never in a log line. Every request must send it in the
@@ -76,7 +92,9 @@ opening the inspector.
   the lock and then answers 503. Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
   at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
   hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
-- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port or translation files.
+- **Notifications:** with `--db` and the queue tables, the sender runs (see "Notifications" below).
+- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port, translation files or
+  notification setting of the tests.
 
 To try it by hand, keep stdin open after the key with `cat`, and stop it with Ctrl+C:
 
@@ -165,6 +183,93 @@ is compared in fixed time.
 this worktree and on another build with the same data (p50, p95). The p95 of either may grow by less than 2 ms. At
 step 5c, against master `ee3cf7a` (Debug builds as `tests/e2e/app.sh` makes them, four runs on one machine), the p95 of
 the API calls grew by 0.04 to 0.29 ms and that of the pages fell by 0.7 to 1.1 ms.
+
+## Notifications (`src/notify`, #65 step 6)
+
+Pushes to ntfy, webhooks and (from #13) mail go through a queue in the shared database (`src/db/notify-queue.ts`, tables
+of m0004). A change writes a row of `Notifications` (`Kind` `notice` or `event`, `Name`, the JSON `Payload`) in its own
+transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. Until #65
+step 6c no program writes `Notifications` but the sign-in below, which nothing asks for yet, so the sender finds
+nothing to do: an idle tick only reads and takes no write lock.
+
+- **Tick:** every second, on the main thread, with a connection of its own. It writes the results that waited, fans out
+  up to 200 notifications above the mark (`NodeState` `notify.expanded-to`) in one `BEGIN IMMEDIATE` with the mark,
+  and claims the oldest due delivery of up to 3 targets, one per target, with a lease (timeout + 60 s) and a new
+  `ClaimToken`. Mail to one domain is one target. It first looks at the oldest due row of each target (one index seek
+  finds each target; its rows are then read in order up to the first due one, so rows waiting for a later retry ahead
+  of it add to the cost) and takes the write lock only when there is something to claim, expire, fail or drop: rows
+  that wait for their time or for a target that is down or paused cost no lock. The sends run outside any transaction; a result is written where
+  the token still holds. Every write waits at most 50 ms for the lock and is otherwise left for the next tick. So a
+  target gets at most one send a second and the sender at most 3: a backlog of 1,000 webhook rows on 3 endpoints takes
+  about 6 minutes. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may
+  still hold one of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
+- **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `batch`) become one ntfy push with the texts
+  of `NtfyService` and `BatchPush`, when a topic is set and that push is switched on; events become one webhook
+  delivery per enabled endpoint that subscribes, when the webhooks module is on, with the body
+  `{"event":..,"timestamp":..,"data":<Payload as written>}`. A notification older than 24 h gets none (`too-old`); a
+  target with 10,000 open deliveries gets new ones as dropped (`overflow`).
+- **Sends:** ntfy as before (`POST <server>/<topic>`, `Title`, `Priority`, `Tags`, Bearer token), 10 s; webhooks as
+  before (JSON, `User-Agent: InventoryStore/1.0 (webhooks)`, `X-InventoryStore-Event`, `X-InventoryStore-Signature`),
+  plus `X-ItemLogistics-Delivery`, the same key on every attempt, 10 s; Mailjet's Send API v3.1, 15 s. Redirects are
+  followed as `HttpClient` follows them. Settings, endpoints and secrets are read at each send. User information in a
+  URL (`https://user:pw@host/`) is left out, as `HttpClient` left it out. A port on `fetch`'s block list (for example
+  6000, 6666-6669, 10080), which `fetch` refuses, is reached through `node:http` or `node:https` for that hop, with the
+  same proxy, CAs, headers and time limit, as `HttpClient` has no such list. `fetch` also adds
+  headers .NET did not send: `User-Agent: node` on ntfy pushes (which had none), `Accept: */*`, `Accept-Language: *`,
+  `Sec-Fetch-Mode: cors` and `Accept-Encoding: gzip, deflate` on every request.
+- **Outcomes:** 2xx sent. 408, 425, 429 and 5xx retry after 1, 5, 15 and 60 minutes (later if `Retry-After` asks for
+  more, at most an hour; never sooner) and fail after the 5th attempt; any other answer fails at once. No answer (refused, DNS, timeout, TLS) gives the
+  attempt back and the target backs off as a whole: 1, 5, 15, 60, 60 … minutes, one probe per window. 401 or 403 from
+  ntfy or Mailjet pause the target until its settings change; from a webhook they fail the row. A row past its maximum
+  age (ntfy 6 h, webhook and mail 24 h) is dropped (`expired`) when it is next due, at most 500 a tick (with the rows
+  Node cannot read, `bad-row`). When a due row finds its module off (`module-off`), its settings cleared
+  (`not-configured`) or its endpoint deleted or disabled (`endpoint-gone`), the due rows of its target are dropped
+  with it, at most 2,000 a tick, so a large backlog goes in a few ticks; its rows past their maximum age among them
+  are left to the expiry above and recorded as `expired`. A row whose
+  lease ran out (a stop or crash during its send) is sent again with the same key; when that happens after more than 5
+  claims it fails (`crashed`), so a cut 5th attempt is still sent once more. A time further ahead than any wait (a
+  clock set back) counts as now, also for the intervals of the log lines below.
+- **Retention:** on the clean-up timer of the sign-ins: sent deliveries after 7 days, failed and dropped after 30,
+  notifications at and below the mark after 7 days (or whose `CreatedAt` is no number), at most 500 deliveries and 500
+  notifications a batch, each delete one range of the `DoneAt` or `CreatedAt` index, at most 20 batches in one go; the
+  next go follows at once, after the server had its turn.
+- **Stop:** the stop claims no more and writes the results that came; a send in flight is cut and sent again, with the
+  same key, after its lease. So a stop during a send can give a duplicate, which the key lets a receiver drop.
+- **Log lines:** `notify-failed` (warn on the first and the final failure of a row, debug between), `notify-target-down`
+  (warn), `-up` (info), `-paused` (error), `notify-dropped` (info, counts per reason, at most once a minute),
+  `notify-backlog` (warn, at most every 10 minutes, when a row of a target that is up has waited for the sender more
+  than 10 minutes, counted from when it became due: its `NextAt`, the end of its lease, or when its target came up;
+  rows of a down or paused target do not count, nor a row retried on its own schedule), `notify-busy` (warn after 60 s without the lock),
+  `notify-lease-lost` and `notify-bad-row` (warn; a bad row is one Node cannot read, for example a `CreatedAt` that
+  is no integer: it gets no delivery and the mark moves past it), `notify-proxy` (warn, above), `notify-error` (error; the same error again at most once a minute,
+  with `repeated`, the count of the lines left out). A target is named `ntfy (<host>)`, `endpoint <id> (<host>)` or
+  `mail (<domain>)`. No topic, token, secret, password, URL path or query, body or recipient address is logged or kept
+  in `LastResult`. Mailjet's own error message, cut to 200 characters, is the one text of a receiver that is logged
+  (`mail-failed`, error); it often quotes the rejected address, so the recipient is replaced by `<recipient>` in the
+  log line (the answer to the .NET app keeps Mailjet's text as it came).
+
+The brake, run as the service user like `migrate` (`runuser -u <service user> -- ...`):
+
+```bash
+node server.mjs notify pause --db <file>     # stop sending at the next tick; rows wait until their maximum age
+node server.mjs notify resume --db <file>
+node server.mjs notify status --db <file>    # JSON: the pause, the mark, per target {state, reason, since, open, failed24h}, the oldest open row
+```
+
+Exit codes 0 done, 1 the database cannot be used, 2 wrong use. Without code: the webhooks module off, the ntfy topic
+cleared or the email module off stop that channel at the next fan-out or send.
+
+Node answers, once the .NET app forwards them (step 6c), the Test buttons `POST /api/ntfy/test` and
+`POST /api/webhooks/{id}/test` (Admin; JSON as .NET's handlers; a test send ignores a pause or back-off and opens the
+target when it gets through), and the internal `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB,
+one address of at most 320 characters, not blank, without CR, LF, `,` or `;`, else 400; any other address goes to
+Mailjet, whose error comes back as today; answers `{reason, status, message, field}`) and `POST /internal/mail/ready`
+(`{}`; answers `{ready}`). `POST /internal/session/start` takes an optional `login: true`, which queues the
+`login` notice with the session.
+
+For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is the length of one second of the sender,
+and every time above but retention scales with it; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1
+before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets it for every app it starts.
 
 ## Translations
 

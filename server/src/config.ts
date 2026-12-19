@@ -41,3 +41,28 @@ export function cleanUpTimes(env: Readonly<Record<string, string | undefined>>):
         throw new ConfigError(`ITEMLOGISTICS_NODE_CLEANUP_MS must be a number of milliseconds from 1 to 86400000, not '${raw.slice(0, 20)}'`);
     return { firstMs: ms, everyMs: ms };
 }
+
+/**
+ * The length of one second for the notification sender (notify/rules.ts): every duration of the sender is multiplied
+ * by value / 1000, so the process tests can run its timers fast. ITEMLOGISTICS_NODE_NOTIFY_MS, 1 to 60000; the .NET
+ * app never sets it.
+ */
+export function notifySecond(env: Readonly<Record<string, string | undefined>>): number {
+    const raw = env['ITEMLOGISTICS_NODE_NOTIFY_MS'];
+    if (raw === undefined || raw === '') return 1_000;
+    const ms = /^\d{1,5}$/.test(raw) ? Number(raw) : 0;
+    if (ms < 1 || ms > 60_000)
+        throw new ConfigError(`ITEMLOGISTICS_NODE_NOTIFY_MS must be a number of milliseconds from 1 to 60000, not '${raw.slice(0, 20)}'`);
+    return ms;
+}
+
+/**
+ * Where notifications may go: anywhere, or with ITEMLOGISTICS_NODE_OUTBOUND=loopback (tests only) to 127.0.0.0/8 and
+ * ::1 alone, so a test can never reach ntfy.sh or Mailjet, whatever the proxy settings do.
+ */
+export function outbound(env: Readonly<Record<string, string | undefined>>): 'any' | 'loopback' {
+    const raw = env['ITEMLOGISTICS_NODE_OUTBOUND'];
+    if (raw === undefined || raw === '') return 'any';
+    if (raw === 'loopback') return 'loopback';
+    throw new ConfigError(`ITEMLOGISTICS_NODE_OUTBOUND must be loopback or empty, not '${raw.slice(0, 20)}'`);
+}

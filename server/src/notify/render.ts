@@ -1,0 +1,174 @@
+// What a notification becomes (#65 step 6), byte for byte as the .NET senders made it before: the ntfy pushes
+// (NtfyService.cs, BatchPush.cs: fixed English texts) and the webhook body (WebhookService.cs: {event, timestamp, data}
+// through System.Text.Json without options). Pure functions; the payloads are the JSON the producers wrote
+// (db/notify-queue.ts, the 'notice' and 'event' rows of Notifications).
+import { jsonString } from '../lib/dotnet-json.ts';
+import { isBlank, trimNet } from '../signin/rules.ts';
+
+/** string.IsNullOrWhiteSpace and string.Trim() (signin/rules.ts), for the adapters and settings. */
+export { isBlank, trimNet };
+
+/** A push as ntfy gets it: the body, and the headers Title, Tags and Priority. */
+export interface Push {
+    readonly title: string;
+    readonly body: string;
+    readonly tags: string;
+    readonly priority: string;
+}
+
+/** The switches ntfy.notify.* that are "true". */
+export interface NoticeSwitches {
+    readonly checkout: boolean;
+    readonly checkin: boolean;
+    readonly lost: boolean;
+    readonly lowstock: boolean;
+    readonly login: boolean;
+}
+
+/** A row that cannot be rendered: unknown name, wrong shape. It gets no delivery and one log line with its id. */
+export class BadRow extends Error {}
+
+/** WebhookEndpoint.Subscribes: "all" (any case, not trimmed) is everything, else one entry of the comma list. */
+export function subscribes(events: string, name: string): boolean {
+    const same = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
+    return same(events, 'all') || events.split(',').map(trimNet).filter((e) => e !== '').some((e) => same(e, name));
+}
+
+/**
+ * The text of a DateTime as System.Text.Json writes a UTC one: yyyy-MM-ddTHH:mm:ss, the fraction of the second with
+ * its trailing zeros cut (none when it is 0), Z. `ticks` are the 100 ns steps within the millisecond (0 to 9999),
+ * which a time in ms does not have.
+ */
+export function stjTimestamp(ms: number, ticks = 0): string {
+    const iso = new Date(ms).toISOString();
+    const fraction = `${iso.slice(20, 23)}${String(ticks).padStart(4, '0')}`.replace(/0+$/, '');
+    return `${iso.slice(0, 19)}${fraction === '' ? '' : `.${fraction}`}Z`;
+}
+
+/** The webhook body: the event name, the time of the change, and the producer's payload text as it was written. */
+export const envelope = (name: string, createdAt: number, payloadText: string): string =>
+    `{"event":${jsonString(name, 'default')},"timestamp":"${stjTimestamp(createdAt)}","data":${payloadText}}`;
+
+/** The body of the webhook test (WebhookService.SendTestAsync). */
+export const TEST_DATA = '{"message":"Test delivery from Inventory Store."}';
+/** The ntfy test push (NtfyService.SendTestAsync). */
+export const TEST_PUSH: Push = { title: 'Test Notification', body: 'This is a test notification from Inventory Store.', tags: 'bell', priority: 'default' };
+
+// A C# string in an interpolation: null is ''. Anything else is not what a producer writes.
+function text(record: Record<string, unknown>, name: string): string {
+    const value = record[name];
+    if (value === null) return '';
+    if (typeof value !== 'string') throw new BadRow(`${name} is not a string`);
+    return value;
+}
+
+function count(record: Record<string, unknown>, name: string): number {
+    const value = record[name];
+    if (!Number.isSafeInteger(value)) throw new BadRow(`${name} is not an integer`);
+    return value as number;
+}
+
+function object(value: unknown): Record<string, unknown> {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new BadRow('not an object');
+    return value as Record<string, unknown>;
+}
+
+/** One booking of a list (ItemPush): out = checked out, else returned. */
+export interface ItemPush {
+    readonly out: boolean;
+    readonly item: string;
+    readonly who: string;
+    readonly quantity: number;
+}
+
+const checkedOut = (who: string, item: string): Push => ({ title: 'Item Checked Out', body: `${who} checked out ${item}`, tags: 'arrow_up', priority: 'default' });
+const returned = (who: string, item: string): Push => ({ title: 'Item Returned', body: `${who} returned ${item}`, tags: 'white_check_mark', priority: 'low' });
+
+/** BatchPush.MaxBytes: a little room below ntfy's 4096, above which a message arrives as a file. */
+export const BATCH_MAX_BYTES = 4000;
+const bytes = (s: string): number => Buffer.byteLength(s, 'utf8');
+const more = (n: number): string => `…and ${n} more`;
+
+/** BatchPush.Title: the pieces counted, and the tags for out, back or both. */
+export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: string } {
+    const pieces = pushes.reduce((sum, p) => sum + p.quantity, 0);
+    const outs = pushes.filter((p) => p.out).length;
+    return outs === pushes.length ? { title: `${pieces} Items Checked Out`, tags: 'arrow_up' }
+        : outs === 0 ? { title: `${pieces} Items Returned`, tags: 'white_check_mark' }
+            : { title: `${pieces} Items Checked Out or Returned`, tags: 'arrows_counterclockwise' };
+}
+
+/** BatchPush.Body: one line per kind, item and person in the order first seen, cut below maxBytes with "…and N more". */
+export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES): string {
+    const groups = new Map<string, { out: boolean; item: string; who: string; quantity: number }>();
+    for (const p of pushes) {
+        const key = JSON.stringify([p.out, p.item, p.who]);
+        const group = groups.get(key);
+        if (group) group.quantity += p.quantity;
+        else groups.set(key, { ...p });
+    }
+    const lines = [...groups.values()].map((g) => `${g.who} ${g.out ? 'checked out' : 'returned'} ${g.quantity}x ${g.item}`);
+    let body = '';
+    for (let i = 0; i < lines.length; i++) {
+        const rest = lines.length - i - 1;
+        // The last line may use the room the note about the rest would need
+        const room = maxBytes - bytes(body) - (rest > 0 ? bytes(more(rest + 1)) + 1 : 0);
+        const line = (i > 0 ? '\n' : '') + lines[i];
+        if (bytes(line) > room) return body + (i > 0 ? '\n' : '') + more(lines.length - i);
+        body += line;
+    }
+    return body;
+}
+
+function batch(record: Record<string, unknown>, on: NoticeSwitches): Push | null {
+    const list = record['pushes'];
+    if (!Array.isArray(list)) throw new BadRow('pushes is not a list');
+    const pushes: ItemPush[] = list.map((value) => {
+        const p = object(value);
+        if (typeof p['out'] !== 'boolean') throw new BadRow('out is not a boolean');
+        return { out: p['out'], item: text(p, 'item'), who: text(p, 'who'), quantity: count(p, 'quantity') };
+    });
+    const wanted = pushes.filter((p) => (p.out ? on.checkout : on.checkin));
+    if (wanted.length === 0) return null;
+    if (wanted.length === 1) {
+        const [p] = wanted as [ItemPush];
+        return p.out ? checkedOut(p.who, p.item) : returned(p.who, p.item);
+    }
+    const { title, tags } = batchTitle(wanted);
+    return { title, body: batchBody(wanted), tags, priority: wanted.some((p) => p.out) ? 'default' : 'low' };
+}
+
+/** The names of the notices; anything else is a bad row. */
+export const NOTICES = ['checkout', 'checkin', 'batch', 'lost', 'lowstock', 'login'] as const;
+
+/**
+ * The push of a notice, or null when its switch is off (a list: when none of its kinds is on). Throws BadRow for an
+ * unknown name or a payload of the wrong shape.
+ */
+export function noticePush(name: string, payload: unknown, on: NoticeSwitches): Push | null {
+    const p = object(payload);
+    switch (name) {
+        case 'checkout': {
+            if (!on.checkout) return null;
+            const client = p['client'] ?? null;
+            if (client !== null && typeof client !== 'string') throw new BadRow('client is not a string');
+            const by = text(p, 'by');
+            return client === null ? checkedOut(by, text(p, 'item'))
+                : { ...checkedOut(by, text(p, 'item')), body: `${by} (${client}) checked out ${text(p, 'item')}` };
+        }
+        case 'checkin':
+            return on.checkin ? returned(text(p, 'by'), text(p, 'item')) : null;
+        case 'batch':
+            return batch(p, on);
+        case 'lost':
+            return on.lost ? { title: 'Item Marked Lost', body: `${text(p, 'item')} (last with ${text(p, 'by')}) marked as lost`, tags: 'x', priority: 'high' } : null;
+        case 'lowstock': {
+            const body = `${text(p, 'item')} is low: ${count(p, 'available')} available (min ${count(p, 'minimum')})`;
+            return on.lowstock ? { title: 'Low Stock Alert', body, tags: 'warning', priority: 'high' } : null;
+        }
+        case 'login':
+            return on.login ? { title: 'User Login', body: `${text(p, 'user')} logged in`, tags: 'key', priority: 'low' } : null;
+        default:
+            throw new BadRow('unknown notice');
+    }
+}

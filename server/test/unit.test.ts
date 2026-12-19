@@ -94,7 +94,7 @@ test('the test route names what reached it, never a header value, and needs the 
     assert.equal(res.headers.get('X-Internal-Echo'), 'node');
     const body = await res.text();
     assert.deepEqual(JSON.parse(body), {
-        server: 'node', culture: 'de', internal: ['x-internal-culture', 'x-internal-key'], proxy: ['x-forwarded-for'],
+        server: 'node', culture: 'de', internal: ['x-internal-culture', 'x-internal-key'], proxy: ['x-forwarded-for'], execArgv: process.execArgv,
     });
     assert.ok(!body.includes(KEY));
     assert.equal((await app.request(TEST_PATH, { method: 'POST', headers: { [KEY_HEADER]: KEY } })).status, 404);

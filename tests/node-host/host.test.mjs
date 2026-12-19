@@ -119,8 +119,12 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     });
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const node = await theNode();
-    assert.deepEqual(cmdline(node), [nodeExe, '--disable-sigusr1', nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
+    // The notifications trust the system's CAs, as HttpClient (#65 step 6; the proxy variables are read in
+    // notify/proxy.ts); app.sh sets the loopback guard, which passes the app.
+    const flags = ['--disable-sigusr1', '--use-system-ca'];
+    assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
+    assert.ok(environ(node).includes('ITEMLOGISTICS_NODE_OUTBOUND=loopback'));
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '200 Healthy');
     const addresses = listening(node);
@@ -134,8 +138,10 @@ test('Node starts clean, listens on loopback only and answers through the app', 
         [{ 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }, 'de']]) {
         const res = await get('/test/node-echo', { ...spoof, ...headers });
         assert.equal(res.status, 200, res.text);
+        // execArgv: the flags reached the Node the app started, and this Node took them (a flag it did not know would
+        // have stopped it)
         assert.deepEqual(JSON.parse(res.text),
-            { server: 'node', culture, internal: ['x-internal-culture', 'x-internal-key'], proxy: [] });
+            { server: 'node', culture, internal: ['x-internal-culture', 'x-internal-key'], proxy: [], execArgv: flags });
         assert.deepEqual([...res.headers.keys()].filter(h => h.startsWith('x-internal-')), [], 'Node\'s internal header');
     }
     assert.equal((await get('/internal/health')).status, 404, 'Node\'s own routes are not forwarded');
