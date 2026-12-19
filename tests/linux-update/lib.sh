@@ -1,6 +1,6 @@
 # Helpers for the scenarios, sourced inside the test container (docs/linux-tests.md). run.sh mounts the packages
-# read-only at /root/pkgs (v1/, v2/, broken/, refuses/, versions.env; never the key) and copies this folder to
-# /root/ctest.
+# read-only at /root/pkgs (v1/, v2/, broken/, refuses/, n1/ when built, versions.env; never the key) and copies this
+# folder to /root/ctest.
 # Every check prints one line, "  ok   <what>" or "  FAIL <what>: <evidence>"; a scenario fails when one check did.
 # shellcheck shell=sh
 

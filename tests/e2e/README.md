@@ -45,6 +45,14 @@ otherwise a browser-session cookie, 8 hours on the server). Every changing reque
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
 rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-bridge` covers the
 old `.AspNetCore.Cookies` sign-ins from before the update, swapped once for a session on their first use.
+`t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
+Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
+window and the scan window, then a sample of the changing actions the role may do: the language switch, a check-out
+and check-in in the item window, a booking in the Terminal's list (checked in again afterwards), saving the time zone,
+a new tag, a password change with a wrong current password, and signing out. It fails on any script error and on any
+answer 400 of the app from the sign-in form on, which is what a changing request without the token of its sign-in (or
+the anonymous token of the sign-in page), or with a wrong one, gets; each 400 is listed with its method, address, role
+and step. The names it books and tags under carry the time of the run, so it can run again on the same data.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

@@ -119,16 +119,11 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   runs the C# limit, `dotnet test`, the script tests, the server tests, `package-linux.sh` (with its smoke starts)
   and the route check, then attaches the tar.gz, `.sha256` and the **unsigned** manifest to a **draft** release
   (`.forgejo/scripts/publish-release.mjs`). A published release is never changed; a draft from a failed run is reused.
-- `tools/sign-update.mjs` (built in P2) on the maintainer's machine, key offline and passphrase-encrypted (scrypt,
-  AES-256-GCM), with an offline backup: `git verify-tag`; `manifest.commit` == tag commit; `version` per 3.3;
-  `minFromVersion` == the commit's file; takes the asset files the maintainer copied from the draft (no download) and
-  checks sha256 and size; a ledger refuses a version not newer than the last one signed; the tagged commit must
-  trust the key too (override `--release-drops-signing-key` for an emergency rotation), and so must the signed
-  releases from `minFromVersion` on; fills in the notes. Writes the ledger line (synced), then `.sig.json`, which is
-  attached to the draft before it is published. Commands, ledger and backup: `docs/update-signing.md`.
-- Two trusted key slots per build (`current` + `next`, `server/src/update/trusted-keys.ts`) for rotation. Test keys
-  only in test builds (`TEST_UPDATE_KEYS`); `release.yml` fails while no real key is committed and when the packed
-  `update.mjs` trusts any other key than the committed ones (`.forgejo/scripts/check-trusted-keys.mjs`).
+- `tools/sign-update.mjs` (built in P2), on the maintainer's machine with the key offline and passphrase-encrypted,
+  signs the asset files copied from the draft after its checks (tag, commit, version, `minFromVersion`, sha256 and
+  size, a ledger of signed versions, the keys the releases trust); the `.sig.json` is attached to the draft before it
+  is published. Two trusted key slots per build (`current` + `next`, `server/src/update/trusted-keys.ts`) for
+  rotation; test keys only in test builds. Checks, ledger, backup, `release.yml`'s key check: `docs/update-signing.md`.
 
 ## 4. Applying an update: two entry points, one root updater
 
@@ -146,11 +141,10 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
 
 - `itemlogistics.service` (app): `User=itemlogistics`, `ExecStart=/opt/itemlogistics/current/InventoryStore.App`,
   `NoNewPrivileges=true`, `ProtectSystem=strict` and the test instance's other sandbox settings
-  (`linux/system/itemlogistics.service`),
-  `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable besides `ReadWritePaths=<inbox>` only),
-  `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE` (HTTPS binds 80 and 443, the Kestrel setup
-  in `src/InventoryStore.App/Program.cs`; the test instance's empty set fits only its proxy mode),
-  `TimeoutStartSec=15min` (READY comes after `server.mjs migrate`), `Requires=` +
+  (`linux/system/itemlogistics.service`), `StateDirectory=itemlogistics` + `StateDirectoryMode=0750` (writable
+  besides `ReadWritePaths=<inbox>` only), `AmbientCapabilities=` + `CapabilityBoundingSet=CAP_NET_BIND_SERVICE`
+  (HTTPS binds 80 and 443, the Kestrel setup in `src/InventoryStore.App/Program.cs`; the test instance's empty set
+  fits only its proxy mode), `TimeoutStartSec=15min` (READY comes after `server.mjs migrate`), `Requires=` +
   `After=itemlogistics-update-resume.service`.
 - `itemlogistics-update.service`: root oneshot, fixed `ExecStart=/opt/itemlogistics/updater/node/node
   /opt/itemlogistics/updater/node/update.mjs run`, no arguments from anyone, empty environment, `IPAddressDeny=any`
@@ -167,15 +161,15 @@ those bytes. `app/VERSION` holds the version followed by a newline; every check 
   <updater>/node/update.mjs [cert] "$@"`; root only.
 - The service user cannot write `releases/`, `current`, `updater`, the units or `ca/`, has no sudo rule, and cannot
   pass arguments to root: it can only offer a file or request, which root verifies itself.
-- Built in P1: the layout above (without `inbox/`), `itemlogistics.service` and the wrappers. The app unit has no
-  `Requires=`/`After=` on the resume unit and no `ReadWritePaths=<inbox>` yet, and the update, path and resume units
-  are not shipped: their program `update.mjs` comes with P2 (`verify` and `keys` only) and P3, the inbox with P5.
-  Before P3a, `install.sh` of a newer package was the only way to update (switch back, no data rollback). P3a: the
-  CLI runs 4.4 under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a
-  stale lock is renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater
-  refuse while the other runs (also `sh install.sh` started in its folder, found through the process's folder).
-  P3b: the resume unit (installed by `install.sh` and the unit refresh; the app unit `Requires=`/`After=` it);
-  `install.sh` moves `updater` with `current` (an older updater has no `resume`) and refuses while a run is open.
+- Built in P1: the layout above (without `inbox/`), `itemlogistics.service` (then without `Requires=`/`After=` on
+  the resume unit) and the wrappers; `update.mjs` came with P2 (`verify` and `keys` only) and P3. Before P3a,
+  `install.sh` of a newer package was the only way to update (switch back, no data rollback). P3a: the CLI runs 4.4
+  under `state/apply.lock` (written whole, then hard-linked into place: atomic, never seen empty; a stale lock is
+  renamed aside and removed only if it is still the one judged stale); `install.sh` and the updater refuse while the
+  other runs (also `sh install.sh` started in its folder, found through the process's folder). P3b: the resume unit
+  (installed by `install.sh` and the unit refresh; the app unit `Requires=`/`After=` it); `install.sh` moves
+  `updater` with `current` (an older updater has no `resume`) and refuses while a run is open. Not shipped yet: the
+  update and path units and `ReadWritePaths=<inbox>` (the inbox comes with P5).
 
 ### 4.2 Entry (a): CLI at the server
 `sudo itemlogistics-update verify|apply|status|rollback [file]`, flags `--reinstall`, `--allow-downgrade`,
@@ -255,14 +249,19 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
   is undone (it is kept in the fresh set). The `updater` link moves to the previous release only if its updater
   passes its self test. Sets are ordered by a sequence number in `backup.json`, not by the clock, which may step
   back on a server without a time source.
-- A data rollback (manual or the put-back after a failed update) carries the sign-ins of the data it replaces into
-  the restored data (#65 step 5b, server/README.md): a sign-out or a new stamp since the set was taken still counts.
-  They are kept in `state/sessions-carry.json` before the restore begins, so `resume` after a power cut carries the
-  same rows; scratch copies live in `backups/.carry` (0700) and are removed by every run. `--keep-data` carries
-  nothing.
-- **Sign-ins over the update to #65 step 5c** (server/README.md, "Sign-in"): nobody signs in again; an old cookie is
-  swapped once, at its first request, and stays for an updater rollback. Node not up gives 503, never a sign-out. Pages
-  left open must be reloaded once (no CSRF grace); scripts with a copied cookie must use `/api/v1` with a key.
+- **Sign-ins** are rows of the database and follow the data (#65 step 5; server/README.md, "Sign-in"; for the
+  operator `docs/updating.md`). N-1 is `v26.1218.0849-il`, the last release before step 5:
+
+| Situation | Sign-ins afterwards |
+|---|---|
+| Update N-1 -> N | Nobody signs in again: an old cookie is swapped once, at its first request, and stays in the browser for a rollback (the bridge closes about 30 days after the update). Node not up gives 503, never a sign-out. Pages left open must be reloaded once (no CSRF grace); scripts with a copied cookie must use `/api/v1` with a key. |
+| Data rollback or put-back N -> N-1 | The set's database has no `Sessions`, so nothing is carried. A browser stays signed in only while its old cookie counts (8 h, or 30 days after N-1 last renewed a "stay" cookie); one that signed in or out under N signs in again. |
+| `--keep-data` rollback to N-1 | N-1 ignores `Sessions` and checks old cookies against the current stamps; a sign-in made under N does not count there. A copy of an old cookie that was signed out under N counts there again (its stamp did not change). |
+| Forward again after either (`apply`, or `apply --reinstall` after a failed update) | A data rollback left no `Sessions` (m0001-m0003 run again); after `--keep-data` the marker repair deletes the live rows and restarts `signin.bridge-until`, ended rows stay (`server/src/db/signin-data.ts`). Old cookies bridge again; a browser that signed out under N-1 or N stays out (it holds no old cookie). A copy of an old cookie signed out under N: after `--keep-data` its tombstone keeps it out only if N-1 has not renewed it (a renewal, on a request 1 h after the last one with "stay", 4 h without, writes a new value that bridges again: the copied-cookie limit of N-1, #63); after a data rollback the tombstones of N went with N's data, so the copy bridges again until it expires. |
+| Undoing a data rollback to N-1 (`rollback --yes` back to N) | N's data as the fresh set holds it, its sign-ins included; nothing is carried (N-1's data has no `Sessions`), so a sign-out under N-1 in between does not count. N's restored `signin.bridge-until` (the first sign-in or bridge after the first update) refuses old cookies issued or renewed under N-1 in between (`issued <= bridge-until + 1 min`, `server/src/signin/rules.ts`), so a device signed in only under N-1 signs in again. |
+| Data rollback or put-back between two releases after step 5 | Carried (5b): the updater reads the replaced data's sign-ins from a scratch copy in `backups/.carry` (0700, removed by every run), ends those that no longer counted there, keeps them in `state/sessions-carry.json` before the restore begins (so `resume` carries the same rows) and leaves `<data>/.sessions-carry.json` for the next start. Sign-outs and new stamps since the set stick, later sign-ins stay where the restored account still matches; old passwords and stamps come back by design. `--keep-data` carries nothing. |
+| A set or an archive put back by hand | Its `Sessions` rows come back as they were. `server.mjs migrate --for-restore --db <file>` as the service user before the start gives every account a new stamp and ends every sign-in (`docs/updating.md`, "When resume fails"). |
+
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
@@ -357,20 +356,16 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 ### 7.3 Client devices and platform limits (from knowledge, mid 2026; the PH1 device test confirms each line)
 - **Why:** camera, service worker and PWA install need a secure context
   (`src/InventoryStore.App/Pages/Shared/_InstallApp.cshtml`); Chrome refuses a service worker on a certificate error
-  even after a click-through, so the CA must be trusted.
+  even after a click-through, so the CA must be trusted. The install steps per platform (Apple's second step, full
+  trust, is easy to miss; Android since 11 not from the download prompt), the stores and which browser uses which
+  (Windows also by GPO, Firefox's enterprise roots, Linux NSS): `docs/https-local-ca.md`.
 - **Apple (iOS/iPadOS 13+, macOS 10.15+):** SAN required (CN ignored), EKU serverAuth, P-256 or RSA >= 2048, SHA-2,
   **at most 825 days**, also under user-installed roots. The 398-day rule (since Sept 2020) covers Apple's built-in
-  public roots only (fairly sure). Install: Safari downloads `ca.crt` -> Settings > Profile Downloaded > Install ->
-  General > About > Certificate Trust Settings > full trust (easy to miss). Other iOS browsers may not hand it over.
+  public roots only (fairly sure). Other iOS browsers may not hand it over.
 - **Shorter public lifetimes:** CA/Browser Forum ballot SC-081: 200 days from March 2026, 100 in 2027, 47 in 2029,
   for publicly trusted CAs; not announced for private roots (uncertain; watch). 397 days stays under 398 and 825.
 - **Android:** apps ignore user CAs since Android 7 unless they opt in; Chrome opts in and an installed PWA (WebAPK)
-  uses Chrome (fairly sure). Install via Settings > Security > Encryption & credentials > Install a certificate >
-  CA certificate (since Android 11 not from the download prompt); may require a screen lock; shows "network may be
-  monitored". Firefox for Android needs its third-party-CA option (uncertain where). Chrome: no cap for user roots.
-- **Desktop:** Windows "Trusted Root Certification Authorities" (by hand or GPO), used by Chrome/Edge, by Firefox
-  through enterprise roots (default on Windows in recent versions, uncertain since when). macOS Keychain "Always
-  Trust". Linux: Chrome uses the NSS database, Firefox its own store.
+  uses Chrome (fairly sure). Chrome: no cap for user roots.
 - **Name constraints:** honoured by current Chrome, Firefox, Windows and Apple (fairly sure); older Android uncertain.
 - **Downloads:** `ca.crt` (DER), `ca.pem` and the SHA-256 fingerprint to compare on the device, since the first fetch
   is plain HTTP. Before PH2 from a USB stick (`cert export-ca`); after PH2 `http://<server>:5050/ca.crt` or a QR code.
@@ -400,9 +395,8 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 - **P1 (M) Product layout and first install. Built (#110).** `linux/system/` becomes `app/system/`: `install.sh`
   (all checks before any change, layout of 4.1, unit, air-gap drop-in, wrappers, switch-back; moves the README's
   earlier install with `--move-old`), `itemlogistics.service`, `lan-check.mjs`, the moved helper scripts. Tests:
-  `install.test.mjs`, `lan-check.test.mjs`. Container tests (`docs/linux-tests.md`, pass on the three OS, 2026-12-18):
-  fresh install without network; 443 bound as the service user; the service user cannot write `/opt/itemlogistics`;
-  the sandbox and the air-gap drop-in in a real systemd; `--move-old`.
+  `install.test.mjs`, `lan-check.test.mjs`. Container tests pass on the three OS (2026-12-18; `docs/linux-tests.md`:
+  `install` without network and its sandbox and air-gap checks, `https` on 443 as the service user, `move-old`).
 - **P2 (M) Signature. Built.** `server/src/update/`: `rules.ts` (the one copy of the version rules and `manifestText`),
   `verify.ts` (3.2 checks 1-5: strict shape incl. the exact manifest bytes, Ed25519 by key id, product/platform/file
   name, version order and `minFromVersion`, size and sha256 read with `O_NOFOLLOW`), `keys.ts` + `trusted-keys.ts`
@@ -430,9 +424,8 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `apply --reinstall`, step 4 in full (rest of the data, `ca/`, `integrity_check`); prune keeps what `state.json` names;
   test builds read `IL_TEST_PAUSE_AT=<step>`. Tests: `server/test/update-{state,resume,resume-rollback}.test.ts`,
   `tests/scripts/update-resume.test.mjs` (SIGKILL at each step of apply and rollback). Guide: `docs/updating.md`.
-  Container tests pass on the three OS (2026-12-18): apply, crash-looping release, rollback, SIGKILL at each step, power
-  cut and reboot, `Requires=` on the resume unit. **Open:** `--allow-downgrade`, the library check, the VM tests above,
-  signals at a real terminal.
+  Container tests pass on the three OS ([linux-tests.md](linux-tests.md), "Last run"). **Open:** `--allow-downgrade`,
+  the library check, the VM tests above, signals at a real terminal.
 - **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
@@ -465,14 +458,12 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
 
 ## 9. Open decisions (each with a recommendation)
 
-- **D0 (answered, 2026-12-17, #65):** Linux server only; Windows removed; one air-gapped server; browser clients;
-  internet only for the first setup; updates offline from USB; Node on by default since #102.
+- **D0 (answered, 2026-12-17, #65):** the owner decisions of section 1 (Linux server only, one air-gapped server).
 - **D1 Delivery:** the maintainer sends tar.gz + `.sig.json` per release (recommended) / Forgejo read access for the site.
 - **D2 Signing key:** offline on the maintainer's machine (recommended) / Forgejo secret / hardware key later.
 - **D3 Names:** `/opt/itemlogistics`, `itemlogistics.service`, user and `/var/lib/itemlogistics` now; binary and
   `INVENTORYSTORE_*` until #65 step 14. **D4 Updater language:** TypeScript, dependency-free (8.1). Recommend both.
-- **D5 (decided, 2026-12-17):** the web upload by an Admin is planned for sure, after #65 step 5 (P5/P6), so no new
-  C#; the CLI at the server (P3) comes first.
+- **D5 (decided, 2026-12-17):** web upload by an Admin for sure, after #65 step 5 (P5/P6, no new C#); CLI (P3) first.
 - **D6 (decided, 2026-12-17):** HTTPS at the site uses a local, self-made certificate built into the app (section 7,
   PH1/PH2); company CA import stays. Open detail: the CA key sits in `/var/lib/itemlogistics-update/ca/` beside the
   data folder, not in it (7.2). Recommend accepting that.

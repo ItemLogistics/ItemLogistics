@@ -27,9 +27,41 @@ file it unpacks; a refusal leaves the app untouched and says which check failed.
 3. starts the app and waits for `Healthy` on `/health?node=1` (up to 15 minutes while a large database is upgraded).
 
 If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for
-byte; what was entered in between is lost. Once the app is stopped, Ctrl-C or a dropped SSH session does not interrupt
-the run. After a good update, the new release's updater becomes the one that runs the next update (after its self
-test), and old releases and sets are pruned (three releases, five sets are kept).
+byte; what was entered in between is lost (sign-ins: "Going back by hand" below). Once the app is stopped, Ctrl-C or
+a dropped SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that
+runs the next update (after its self test), and old releases and sets are pruned (three releases, five sets are
+kept).
+
+## Sign-ins after the update to #65 step 5
+
+From the release with #65 step 5 on, every sign-in is kept in the database (table `Sessions`; server/README.md,
+"Sign-in"), not in the browser's cookie alone. For a site that updates from `v26.1218.0849-il`, the release before:
+
+- **Nobody signs in again.** At its first request after the update, a browser's old sign-in cookie is taken over once
+  into a sign-in kept in the database. The old cookie stays in the browser, unused and never renewed, for a rollback.
+  An old cookie counts at most 8 hours, or 30 days with "Stay signed in", after it was last renewed, so the takeover
+  ends about 30 days after the update; a device first used again after that signs in again.
+- **Reload pages left open over the update, once.** Every changing request now needs the token of its sign-in, with
+  no grace period. A page loaded from the release before fails every save with 400 ("Something went wrong (400)." or
+  the browser's error page), and its sign-out button answers 400, until it is reloaded. A sign-in page left open says "Login failed. Please try again."
+  on every try until it is reloaded; the password is not the problem. This includes the front desk tablet
+  (`/terminal`) and the app installed on a phone (close it fully and open it again).
+- **Scripts** that send a sign-in cookie copied from a browser get 400 on every changing request (they have no token).
+  Use the Public API under `/api/v1` with a key instead (README, "API"; it covers consumables).
+- **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for
+  2 s), pages that need a sign-in answer 503 "Signing in is not possible just now. Try again in a minute." Nobody is
+  signed out: a sign-out answers 503 too and keeps the cookies.
+- **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
+  in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
+  cookies), until they are gone: use one address, or delete the site's cookies in that browser.
+- **Behind a reverse proxy** (proxy mode, README "HTTPS and reverse proxy"), the scheme comes from the proxy's
+  `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is
+  empty, the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set
+  the scheme, host and address the app sees for its own requests. Block the port in the firewall or set the proxy's
+  address there, as this server sees it: single addresses separated by commas. A range such as `10.0.0.0/24` is not
+  understood and is left out without a message, and with no valid entry every sender counts again. A request from an
+  address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing in through the proxy
+  works and that the browser marks `inv_session` as Secure.
 
 ## What a backup set holds
 
@@ -63,6 +95,19 @@ goes through the same backup set and health check. A version installed healthy i
 update's backup set; the current data is kept in a new set first, so the rollback can be undone the same way. Without
 `--yes` it only tells what it would do; `--keep-data` keeps the current data. It also puts back the units and the
 air-gap drop-in of that time: check `itemlogistics.service.d/airgap.conf` afterwards.
+
+**Sign-ins.** Since #65 step 5 they are rows of the database and go back with the data. `v26.1218.0849-il`, the
+release before, keeps none there: it reads only its own cookie, which the browser keeps until a sign-out or a new
+sign-in deletes it.
+
+| Going | Sign-ins afterwards |
+|---|---|
+| back to `v26.1218.0849-il` with the data (`rollback --yes`, or the way back after a failed update) | The data of before the update, and nothing carried. A browser stays signed in while its old cookie counts: 8 hours, or 30 days with "Stay signed in", after that release last renewed it. A browser that signed in or out under the newer release has no old cookie left and signs in again. |
+| back to `v26.1218.0849-il` with `--keep-data` | That release ignores the sign-ins in the database and checks old cookies against the accounts as they are now (a password changed since ends them). A sign-in made under the newer release needs a new one there. A copy of an old cookie (taken from a browser before the update) that was signed out under the newer release counts there again, as it did before the update. |
+| forward again (`apply`, or `apply --reinstall` after a failed update) after either | Old cookies that still count are taken over again (for at most another 30 days). After `--keep-data` the first start finds the older release's mark and drops the database's live sign-ins; after a data rollback there are none. A browser without an old cookie that counts (it signed out under either release, or signed in only under the newer one) signs in again. A copy of an old cookie signed out under the newer release: after `--keep-data` it stays out, unless `v26.1218.0849-il` renewed it meanwhile (on a request 1 hour after its last renewal with "Stay signed in", 4 hours without), which gives it a new value that is taken over again; after a data rollback the newer release's record of that sign-out went with its data, so the copy is taken over again until it expires. |
+| back to the newer release with `rollback --yes` again (undoing a data rollback to `v26.1218.0849-il`) | The newer release's data as the first rollback left it, its sign-ins included. Nothing is carried (the older data has no sign-ins), so a sign-out made in between under `v26.1218.0849-il` does not count; to end every sign-in, stop the app and run the `migrate --for-restore` line below, then start it. Old cookies issued or renewed under `v26.1218.0849-il` in between are not taken over (the restored data takes over only old cookies issued before the first sign-in after the first update), so a device signed in only there signs in again. |
+| back between two releases that both have step 5, with the data (also the way back after a failed update) | The sign-ins of the data that is replaced are carried into the restored data: a sign-out, a suspended account or a new password since still ends them, and a sign-in made since stays if its account is the same in the restored data. Passwords come back with the data, so a password changed since is the old one again. |
+| back between two such releases with `--keep-data` | Nothing changes. |
 
 ## After a power cut
 
@@ -107,8 +152,26 @@ app again, or put the server in order by hand:
 2. Point `current` at the release that ran before: `sudo ln -sfn releases/<old version> /opt/itemlogistics/current`.
 3. If the new version had started (or a restore had begun), put the run's backup set back. First delete
    `inventory.db`, `inventory.db-wal`, `inventory.db-shm` and `inventory.db-journal` in `/var/lib/itemlogistics`: a
-   `-wal` file of the newer version left beside the restored database would be replayed onto it. Then copy the set's
-   `inventory.db*` files in, the files of its `data/` folder into `/var/lib/itemlogistics` (owner `itemlogistics`)
-   and of its `ca/` folder into `/var/lib/itemlogistics-update/ca/` (owner root); `backup.json` names each file's
-   owner and mode. The set's `units/` hold the units of that time.
-4. Remove `state.json`, then `sudo systemctl start itemlogistics`.
+   `-wal` file of the newer version left beside the restored database would be replayed onto it. Delete there too
+   `.sessions-carry.json`, `.sessions-carry.json.new` and `.sessions-carry.json.applying`, the sign-ins carried for
+   the data being replaced. Then copy the set's `inventory.db*` files in, the files of its `data/` folder into
+   `/var/lib/itemlogistics` (owner `itemlogistics`) and of its `ca/` folder into `/var/lib/itemlogistics-update/ca/`
+   (owner root); `backup.json` names each file's owner and mode. The set's `units/` hold the units of that time.
+4. If you put a set back in step 3 and `current` points at a release newer than `v26.1218.0849-il` (one with #65
+   step 5), end the sign-ins the set brought back (below).
+5. Remove `state.json`, then `sudo systemctl start itemlogistics`.
+
+**A database put back by hand** (a backup set as above, or an archive of the nightly backup, README "Restore an
+archive") brings back the sign-ins as they were then: one ended since (a sign-out, a suspended account, a new
+password) counts again, as do the old passwords. While the app is stopped, end them all before it starts; every
+account gets a new stamp, so old cookies count no more either, and everybody signs in again:
+
+```bash
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db
+```
+
+It runs as the service user (never as root), brings an older database up to date as a start would (without the
+start's copy in `backups/`), and refuses a database of a newer release. `v26.1218.0849-il` and older releases have no
+such command and keep no sign-ins in the database: skip it for them. The app's own Restore from Backup does this by
+itself.
