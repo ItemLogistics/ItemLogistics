@@ -183,7 +183,7 @@ export interface Window {
 const LIVE = 'LeaseUntil IS NOT NULL AND LeaseUntil >= :now AND LeaseUntil <= :now + :leaseMax';
 const STALE = `(State = 'sending' AND NOT (${LIVE}))`;
 // node:sqlite refuses a named parameter the statement does not use: the lease times, and the NextAt time where it is used.
-const lease = (w: Window) => ({ now: int(w.now), leaseMax: int(w.leaseMaxMs) });
+const lease = (w: Pick<Window, 'now' | 'leaseMaxMs'>) => ({ now: int(w.now), leaseMax: int(w.leaseMaxMs) });
 const MAIL_BODY = "Body = CASE WHEN Channel = 'mail' THEN NULL ELSE Body END";
 
 /**
@@ -275,6 +275,17 @@ export function dropDue(db: Db, w: Window, channel: string, target: string, reas
         .run({ ...lease(w), nextMax: int(w.nextMaxMs), channel, target, reason, limit: int(limit) }).changes);
 }
 
+/**
+ * Drops the open rows of one target, due or not, for a reason that ends the target ('endpoint-gone' when an endpoint is
+ * deleted); the rows dropped. A row being sent (its lease holds) is left to the sender: it writes the result of that
+ * send, and drops the row for the same reason when it is to be sent again.
+ */
+export function dropTarget(db: Db, w: Pick<Window, 'now' | 'leaseMaxMs'>, channel: string, target: string, reason: string): number {
+    return Number(db.prepare(`UPDATE NotificationDeliveries SET State = 'dropped', LastResult = :reason, DoneAt = :now, ClaimToken = NULL,
+        LeaseUntil = NULL, ${MAIL_BODY} WHERE Channel = :channel AND Target = :target AND (State = 'pending' OR ${STALE})`)
+        .run({ ...lease(w), channel, target, reason }).changes);
+}
+
 /** The result of a send, kept in memory until it is written. */
 export interface Result {
     readonly id: number;
@@ -295,9 +306,12 @@ export function finish(db: Db, r: Result): boolean {
     r.state, int(r.attempts), int(r.nextAt), r.lastResult, done ? int(r.at) : null, int(r.id), r.token) === 1;
 }
 
-/** WebhookEndpoints.LastStatus and LastSentAt after an attempt (the status as text, or "error"), in EF's formats. */
-export function webhookStatus(db: Db, endpointId: number, status: string, sentAt: string): void {
-    run(db, 'UPDATE WebhookEndpoints SET LastStatus = ?, LastSentAt = ? WHERE Id = ?', status, sentAt, int(endpointId));
+/**
+ * WebhookEndpoints.LastStatus and LastSentAt after an attempt (the status as text, or "error"), in EF's formats; false
+ * when the endpoint is gone (deleted while it was being sent to).
+ */
+export function webhookStatus(db: Db, endpointId: number, status: string, sentAt: string): boolean {
+    return run(db, 'UPDATE WebhookEndpoints SET LastStatus = ?, LastSentAt = ? WHERE Id = ?', status, sentAt, int(endpointId)) === 1;
 }
 
 /**

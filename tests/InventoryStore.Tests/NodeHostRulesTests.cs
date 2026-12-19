@@ -47,10 +47,10 @@ public class NodeHostRulesTests
     }
 
     [Fact]
-    public void TheTranslationsTheLanguageSwitchTheManifestsTheSignOutAndTheTestButtonsAreForwarded()
+    public void TheTranslationsTheLanguageSwitchTheManifestsTheSignOutTheTestButtonsAndTheWebhookListAreForwarded()
     {
         string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest", "POST /Auth/Logout",
-            "POST /api/ntfy/test", "POST /api/webhooks/{id:int}/test"];
+            "POST /api/ntfy/test", "POST /api/webhooks/{id:int}/test", "GET /api/webhooks", "POST /api/webhooks", "POST /api/webhooks/{id:int}/delete"];
         Assert.Equal(moved, NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern}"));
         Assert.Equal([.. moved, "GET " + NodeHostRules.TestPath], NodeHostRules.Routes(true).Select(r => $"{r.Method} {r.Pattern}"));
     }

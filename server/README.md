@@ -291,6 +291,23 @@ while the answer is read, email counts as not set up (the forgot-password link i
 /internal/session/start` takes an optional `login: true`, which the sign-in form sends and which queues the `login`
 notice with the session.
 
+Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
+`WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the
+module off, else `[{id, url, events, enabled, lastStatus, lastSentAt, signed}]` by id, `lastSentAt` as
+`yyyy-MM-ddTHH:mm:ss.fffZ`, never the secret. `POST /api/webhooks`: the body is bound as the .NET minimal API bound it,
+before the module check (400, empty, without a body, which the app forwards as `Content-Length: 0`; 415, empty, for a
+content type that is not JSON; the body read in the charset of the content type as .NET read it, 500 for one .NET does
+not have; 400, empty, for a body that does not bind, the field names matched ignoring ASCII case only and only the bytes
+of the three fields checked for UTF-8); a body over Kestrel's 30 MB is refused by the app while it is forwarded (413,
+empty, not the 503 of a Node that does not answer); then 404 with the module off; an address that is not an absolute http or https address answers 400 `{error}` in the
+visitor's language, by the rules of .NET's `Uri` that `src/notify/webhook-url.ts` restates; else the row is inserted as
+EF inserted it (trimmed, `all` for blank events, no secret for a blank one) and the answer is `{success, id}`.
+`POST /api/webhooks/{id}/delete`: 404 with the module off; the row, its open deliveries (dropped as `endpoint-gone`) and
+its target state go in one transaction; `{success: true}`, also for an id that does not exist. A delivery being sent at
+that moment is left to the sender, which writes how it went (a retry of it is dropped as `endpoint-gone` later). A create
+or delete waits up to 12 s for the write lock (a restore holds it), within the 15 s the app gives Node, then 500. The
+table keeps its shape, so the release before reads and writes it as before.
+
 For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is the length of one second of the sender,
 and every time above but retention scales with it; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1
 before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets both for every app it starts, the

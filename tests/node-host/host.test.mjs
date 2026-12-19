@@ -8,8 +8,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { request } from 'node:http';
+import { connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
-import { Jar } from '../contract/lib/http.mjs';
+import { afToken, Jar, send } from '../contract/lib/http.mjs';
 import { sendWithToken, signIn } from '../contract/lib/identities.mjs';
 import { USERS } from '../contract/lib/fixtures.mjs';
 
@@ -389,9 +391,10 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
 });
 
 // While Node takes the notification and mail routes and never answers (#65 step 6c): the Test buttons of ntfy and
-// webhooks get the 503 of a forwarded route (after 15 s), the test mail says Mailjet cannot be reached, the
-// forgot-password link is hidden and its page sends back to the sign-in (EmailSender waits 3 s for /internal/mail/ready),
-// and a stock change still saves and queues its messages, which wait in the database until Node sends them.
+// webhooks and the webhook endpoints (step 6d) get the 503 of a forwarded route (after 15 s), the test mail says
+// Mailjet cannot be reached, the forgot-password link is hidden and its page sends back to the sign-in (EmailSender
+// waits 3 s for /internal/mail/ready), and a stock change still saves and queues its messages, which wait in the
+// database until Node sends them.
 test('a hung Node: the notification tests get 503, the test mail cannot reach Mailjet, a stock change still queues', async () => {
     const flag = join(spyDir, 'hang-notify');
     app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
@@ -411,14 +414,44 @@ test('a hung Node: the notification tests get 503, the test mail cannot reach Ma
         const id = JSON.parse(hook.text).id;
         assert.match((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link shows while Node answers');
 
+        const endpoints = () => sql('SELECT Id FROM WebhookEndpoints ORDER BY Id').map(r => r.Id);
+        const hooksBefore = endpoints();
+        // The body as Kestrel framed it (step 6d): none skips the JSON check (400), an empty chunked one does not (415);
+        // more than Kestrel's 30 MB is refused while it is forwarded: 413, as the body binding answered, not the 503; so is a
+        // chunked body Kestrel cannot read (a chunk size that is no number): 400, empty
+        const token = afToken((await send(base, { path: '/Settings', jar })).text);
+        const raw = (headers, body) => new Promise((resolve, reject) => {
+            const req = request(`${base}/api/webhooks`, { method: 'POST', headers: { Cookie: jar.header, RequestVerificationToken: token, ...headers } },
+                res => resolve(res.statusCode) || res.resume());
+            req.on('error', reject);
+            req.end(body);
+        });
+        assert.equal((await as({ method: 'POST', path: '/api/webhooks' })).status, 400, 'no body');
+        assert.equal(await raw({ 'Transfer-Encoding': 'chunked' }, ''), 415, 'an empty chunked body');
+        assert.equal(await raw({ 'Content-Type': 'application/json', 'Content-Length': 31_000_000 }, '{'), 413, 'too large');
+        const framed = await new Promise((resolve, reject) => {
+            const socket = connect(Number(port), '127.0.0.1', () => socket.write(`POST /api/webhooks HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n`
+                + `Cookie: ${jar.header}\r\nRequestVerificationToken: ${token}\r\nContent-Type: application/json\r\n`
+                + 'Transfer-Encoding: chunked\r\nConnection: close\r\n\r\nzz\r\n{}\r\n0\r\n\r\n'));
+            let text = '';
+            socket.on('data', chunk => { text += chunk; }).on('end', () => resolve(text)).on('error', reject);
+        });
+        assert.match(framed, /^HTTP\/1\.1 400 /, 'badly framed');
+        assert.match(framed, /\r\nContent-Length: 0\r\n/i, 'empty');
+        assert.deepEqual(endpoints(), hooksBefore, 'nothing created');
         writeFileSync(flag, '');
-        for (const path of ['/api/ntfy/test', `/api/webhooks/${id}/test`]) {
+        // At once: each waits the 15 s of a Node that does not answer
+        const hung = [{ method: 'POST', path: '/api/ntfy/test' }, { method: 'POST', path: `/api/webhooks/${id}/test` },
+            { method: 'GET', path: '/api/webhooks' }, { method: 'POST', path: '/api/webhooks', json: { url: 'http://127.0.0.1:9/other' } },
+            { method: 'POST', path: `/api/webhooks/${id}/delete` }];
+        await Promise.all(hung.map(async request => {
             const started = Date.now();
-            const res = await as({ method: 'POST', path });
+            const res = await as(request);
             const seconds = (Date.now() - started) / 1000;
-            assert.equal(`${res.status} ${res.text}`, '503 Node server unavailable', path);
-            assert.ok(seconds >= 14 && seconds < 30, `${path} answered after ${seconds} s`);
-        }
+            assert.equal(`${res.status} ${res.text}`, '503 Node server unavailable', `${request.method} ${request.path}`);
+            assert.ok(seconds >= 14 && seconds < 30, `${request.method} ${request.path} answered after ${seconds} s`);
+        }));
+        assert.deepEqual(endpoints(), hooksBefore, 'nothing created or deleted');
         let started = Date.now();
         const mail = await as({ method: 'POST', path: '/Settings?handler=SendTestEmail', form: { testAddress: 'admin@example.test' } });
         assert.equal(mail.status, 302);

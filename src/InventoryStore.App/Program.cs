@@ -44,7 +44,6 @@ internal record KitConsumableUsageInput(int ConsumableItemId, int UsedQuantity);
 internal record KitCheckinRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput>? Usage = null);
 internal record KitReconcileRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput> Usage);
 internal record CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths);
-internal record WebhookInput(string Url, string? Events, string? Secret);
 internal record UsageReportRequest(string? HowHeard, bool OptOut);
 
 // Fetches product metadata from the three public APIs. Shared by the barcode-lookup
@@ -1142,44 +1141,6 @@ internal class Program
                 }
 
                 return Results.Ok(rows.OrderBy(r => r.Sort).Select(r => r.Row));
-            });
-
-            // ── Webhooks module ───────────────────────────────────────────
-            endpoints.MapGet("/api/webhooks", [Authorize(Roles = "Admin")] async (
-                IModuleRegistry modules, IWebhookEndpointRepository repo) =>
-            {
-                if (!await modules.IsEnabledAsync("webhooks")) return Results.NotFound();
-                var rows = await repo.GetAllAsync();
-                return Results.Ok(rows.Select(w => new
-                {
-                    w.Id, w.Url, w.Events, w.Enabled, w.LastStatus, w.LastSentAt,
-                    signed = !string.IsNullOrWhiteSpace(w.Secret)
-                }));
-            });
-
-            endpoints.MapPost("/api/webhooks", [Authorize(Roles = "Admin")] async (
-                WebhookInput body, IModuleRegistry modules, IWebhookEndpointRepository repo) =>
-            {
-                if (!await modules.IsEnabledAsync("webhooks")) return Results.NotFound();
-                if (Application.Services.WebhookUrl.Refusal(body.Url) is { } refusal)
-                    return Results.BadRequest(new { error = refusal });
-                var created = await repo.CreateAsync(new WebhookEndpoint
-                {
-                    Url = body.Url.Trim(),
-                    Events = string.IsNullOrWhiteSpace(body.Events) ? "all" : body.Events.Trim(),
-                    Secret = string.IsNullOrWhiteSpace(body.Secret) ? null : body.Secret.Trim(),
-                    Enabled = true,
-                    CreatedAt = DateTime.UtcNow
-                });
-                return Results.Ok(new { success = true, created.Id });
-            });
-
-            endpoints.MapPost("/api/webhooks/{id:int}/delete", [Authorize(Roles = "Admin")] async (
-                int id, IModuleRegistry modules, IWebhookEndpointRepository repo) =>
-            {
-                if (!await modules.IsEnabledAsync("webhooks")) return Results.NotFound();
-                await repo.DeleteAsync(id);
-                return Results.Ok(new { success = true });
             });
 
             // ── Inventory API ─────────────────────────────────────────────

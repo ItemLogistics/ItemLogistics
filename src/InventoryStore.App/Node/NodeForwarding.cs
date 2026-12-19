@@ -27,10 +27,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     private readonly IReadOnlyList<NodeRoute> _routes = NodeHostRules.Routes(environment.IsDevelopment());
 
     /// <summary>
-    /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it (roles
-    /// as [Authorize]) before InvokeAsync forwards it, and Node's path is rebuilt from the route. It answers only while
-    /// Node cannot, with a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The pages and the rest of
-    /// the app still work then; the texts of the scripts, the language switch, the manifests and the Test buttons do not.
+    /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it (roles as
+    /// [Authorize]) before InvokeAsync forwards it, and Node's path is rebuilt from the route. While Node cannot answer, it
+    /// answers a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The rest of the app still works; the texts
+    /// of the scripts, the language switch, the manifests, sign-out, the Test buttons and the webhook list, add and delete do not.
     /// </summary>
     public static void MapRoutes(IEndpointRouteBuilder endpoints, bool development)
     {
@@ -51,9 +51,24 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             // Nothing sent yet: what Node may have set is cleared, and the stand-in answers 503.
             if (error == ForwarderError.None || context.Response.HasStarted) return;
             context.Response.Clear();
+            // Unless the client's body was refused (over MaxRequestBodySize: 413, or badly framed): its status, empty, as
+            // the body binding of a .NET handler answered it. That is the client's fault, not Node's.
+            if (error == ForwarderError.RequestBodyClient && BadRequest(context.Features.Get<IForwarderErrorFeature>()?.Exception) is { } bad)
+            {
+                context.Response.StatusCode = bad.StatusCode;
+                return;
+            }
         }
         await next(context);
     }
+
+    private static BadHttpRequestException? BadRequest(Exception? error) => error switch
+    {
+        null => null,
+        BadHttpRequestException bad => bad,
+        AggregateException all => all.InnerExceptions.Select(BadRequest).FirstOrDefault(e => e is not null),
+        _ => BadRequest(error.InnerException),
+    };
 
     // Copies the request and the answer as they are (HttpTransformer.Empty), except: the path is rebuilt from the route
     // (NodeHostRules.CanonicalPath); the client's internal and proxy headers never reach Node, which gets the key, the

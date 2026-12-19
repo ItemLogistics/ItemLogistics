@@ -148,8 +148,8 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
   page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
   methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`), the
-  middleware of `/api/docs` and the webhook Test button, which Node answers (its check is in `server/src`, which the
-  scan does not read). Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
+  middleware of `/api/docs`, and the webhook Test button and the webhook endpoints (list, create, delete), which Node
+  answers (its check is in `server/src`, which the scan does not read). Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
   sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
   numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
@@ -329,6 +329,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer, and for the queue
   to drain, for a delivery that must not come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's
   `timestamp` has the form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits of fraction, `Z`).
+  Since #65 step 6d Node answers the list, the create and the delete of the endpoints and is the only writer of
+  `WebhookEndpoints` (the .NET app forwards them); their records, and those of `cases/unsafe-modules.mjs`, were made
+  from the .NET handlers and are the reference Node is held to.
   `writes/notify.mjs` records which endpoints a change goes to: an endpoint subscribed to `item.checkout` only gets
   one delivery for a checkout, none for a consume below the minimum and one per row of a "Scan several" list of
   three; the base seed's endpoint, which is off, gets none (`pointHook` points it at the receiver for that case only).
