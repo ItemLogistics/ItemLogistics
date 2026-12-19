@@ -4,6 +4,8 @@
 # (power-cut-a, then power-cut-b).
 set -u
 . /root/ctest/lib.sh
+# The scenarios with the release before (n1-update, n1-keep-data), in their own file.
+. /root/ctest/n1.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -461,6 +463,8 @@ case ${1:-} in
   https) s_https ;;
   move-old) s_move_old ;;
   sessions-carry) s_sessions_carry ;;
+  n1-update) s_n1_update ;;
+  n1-keep-data) s_n1_keep_data ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

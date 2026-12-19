@@ -41,10 +41,13 @@ export function out(port) {
   const d = new URL(`./.data/out-${+port}/`, import.meta.url).pathname; mkdirSync(d, { recursive: true }); return d;
 }
 
-export async function open(port, { browser: name = 'chromium', ...ctx } = {}) {
+// onContext(context), if given, is called with the new browser context before the sign-in page is loaded, for example to
+// watch every request of the sign-in too.
+export async function open(port, { browser: name = 'chromium', onContext, ...ctx } = {}) {
   const base = `http://localhost:${port}`;
   const browser = await launch(name);
   const context = await browser.newContext({ baseURL: base, ...ctx });
+  if (onContext) await onContext(context);
   const page = await context.newPage();
   await page.goto('/Auth/Login');
   if (page.url().includes('/Auth/Setup')) {

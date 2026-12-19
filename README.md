@@ -342,9 +342,12 @@ systemctl list-timers itemlogistics-backup.timer        # next run
 ```bash
 sudo systemctl stop itemlogistics
 sudo tar -xzf ~/backups/autobackups/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs migrate --for-restore --db /var/lib/itemlogistics/inventory.db
 sudo systemctl start itemlogistics
 ```
 
+The `migrate` line ends every sign-in the archive brings back (docs/updating.md, "A database put back by hand").
 Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal` file would be missing.
 
 ## Updating
@@ -359,13 +362,11 @@ sudo itemlogistics-update apply /media/usb/itemlogistics-<version>-linux-x64.tar
 sudo itemlogistics-update status            # installed and previous version, the last run, the backup sets
 ```
 
-Before it stops anything, `apply` checks the signature, the version order, the package's sha256, free space and every
-file it unpacks; a failure leaves the app untouched. Then it stops the app, keeps the database, the rest of the data
-folder and the units in a backup set, switches `current` and waits for `Healthy`. If that fails, the old version and
-all of that come back byte for byte; after a power cut, the resume unit does the same before the app starts. A version
-that failed is refused until `apply --reinstall`. `rollback --yes` goes back to the previous version and its data.
-Details, power cuts and the manual way back: [docs/updating.md](docs/updating.md). An install whose `apply` says
-installing comes later updates once with `install.sh` below.
+`apply` checks the signature, the version order, the sha256, free space and every file before it stops anything. Then it
+keeps the database, the rest of the data folder and the units in a backup set, switches `current` and waits for
+`Healthy`; if that fails, or the power goes before then, all of it comes back byte for byte. A failed version is refused until
+`apply --reinstall`; `rollback --yes` goes back to the previous version and its data. More, and the way back by hand:
+[docs/updating.md](docs/updating.md). If `apply` says installing comes later, use `install.sh` once.
 
 ### With install.sh
 
@@ -380,18 +381,17 @@ tar -xzf itemlogistics-<version>-linux-x64.tar.gz -C itemlogistics-<version>
 sudo sh itemlogistics-<version>/app/system/install.sh
 ```
 
-`install.sh` puts the new version beside the old one in `/opt/itemlogistics/releases/`, points `current` at it,
-refreshes the unit and restarts the app (the data folder and your drop-ins stay). The restart waits until the app
-reports ready, which can take up to 15 minutes while it upgrades a large database; then `install.sh` waits up to two
-minutes for `Healthy`. If the new version fails either, it points `current` and `updater` back, puts back the units
-and the air-gap drop-in it replaced, and starts the old version again. It refuses a package older than the installed
-version, while `itemlogistics-update` runs and while an update is open. It does not restore data. To go back by hand, stop
-the app, point `current` at the old version and restore the backup as in [Restore an archive](#data-backup-and-restore):
+`install.sh` puts the new version beside the old one in `/opt/itemlogistics/releases/`, points `current` at it and
+restarts the app with the refreshed unit (the data folder and drop-ins stay). It waits until the app is ready (up to 15
+minutes for a large database), then up to two minutes for `Healthy`; if either fails, it puts `current`, `updater`, the
+units and the air-gap drop-in back and starts the old version. It refuses an older package, an open update and a running
+`itemlogistics-update`. It does not restore data; by hand, as in [Restore an archive](#data-backup-and-restore):
 
 ```bash
 sudo systemctl stop itemlogistics
 sudo ln -sfn releases/<old version> /opt/itemlogistics/current
 sudo tar -xzf ~/backups/before-update/itemlogistics-autobackup-<date>.tar.gz -C /var/lib
+# here the migrate line of Restore an archive, unless <old version> is v26.1218.0849-il or older (it has none)
 sudo systemctl start itemlogistics
 ```
 

@@ -5,9 +5,10 @@
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
 # Scenarios (default: all): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
-# move-old sessions-carry.
+# move-old sessions-carry n1-update n1-keep-data.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
-# which is removed at the end with its throwaway key. KEEP=1 keeps the container of a failed scenario.
+# which is removed at the end with its throwaway key (with N1=1, n1/ for the n1-* scenarios, when one of them is asked
+# for). KEEP=1 keeps the container of a failed scenario.
 # Results: one line per distribution and scenario on stdout and in $RESULTS/summary.txt (default
 # ${TMPDIR:-/tmp}/il-ctest-results), the full output of each beside it. Exits 1 when a scenario failed.
 #
@@ -22,7 +23,8 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
-ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry"
+ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry
+n1-update n1-keep-data"
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
 
@@ -34,8 +36,10 @@ case $distro in
   debian13 | debian12 | ubuntu2404) distros=$distro ;;
   *) fail "unknown distribution: $distro" ;;
 esac
+n1=
 for s in $scenarios; do
-  case " $ALL " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
+  case " $(echo $ALL) " in *" $s "*) ;; *) fail "unknown scenario: $s" ;; esac
+  case $s in n1-*) n1=1 ;; esac
 done
 command -v "$DOCKER" >/dev/null 2>&1 || fail "docker is missing"
 
@@ -53,10 +57,11 @@ trap 'exit 130' INT TERM
 if [ -z "${PKGS:-}" ]; then
   PKGS=$(mktemp -d)
   own_pkgs=$PKGS
-  (cd "$repo" && sh tests/linux-update/packages.sh "$PKGS")
+  (cd "$repo" && N1=${N1:-$n1} sh tests/linux-update/packages.sh "$PKGS")
 fi
 PKGS=$(cd "$PKGS" && pwd -P)
 [ -f "$PKGS/versions.env" ] || fail "$PKGS has no versions.env: build it with packages.sh"
+[ -z "$n1" ] || [ -d "$PKGS/n1" ] || fail "$PKGS has no n1/ for the n1-* scenarios: build it with N1=1 packages.sh"
 
 image() {
   case $1 in
@@ -73,20 +78,23 @@ build_image() {
   "$DOCKER" build -q -t "$name" --build-arg BASE="${spec%%|*}" --build-arg PACKAGES="${spec#*|}" "$here" >/dev/null
 }
 
-# Starts a fresh container $1 of image $2 and waits until systemd is up.
+# Starts a fresh container $1 of image $2 and waits until systemd is up. n1/ (the release before) is mounted when built.
 start() {
-  "$DOCKER" rm -f "$1" >/dev/null 2>&1 || true
-  running=$1
-  "$DOCKER" run -d --name "$1" --hostname il-ctest --network none --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
+  c=$1 img=$2
+  set --
+  [ ! -d "$PKGS/n1" ] || set -- -v "$PKGS/n1:/root/pkgs/n1:ro"
+  "$DOCKER" rm -f "$c" >/dev/null 2>&1 || true
+  running=$c
+  "$DOCKER" run -d --name "$c" --hostname il-ctest --network none --cap-add SYS_ADMIN --cap-add SYS_PTRACE \
     --tmpfs /run --tmpfs /run/lock \
     -v "$PKGS/v1:/root/pkgs/v1:ro" -v "$PKGS/v2:/root/pkgs/v2:ro" -v "$PKGS/broken:/root/pkgs/broken:ro" \
-    -v "$PKGS/refuses:/root/pkgs/refuses:ro" \
+    -v "$PKGS/refuses:/root/pkgs/refuses:ro" "$@" \
     -v "$PKGS/versions.env:/root/pkgs/versions.env:ro" \
-    "$2" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
-  booted "$1"
-  "$DOCKER" exec "$1" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh; do "$DOCKER" cp "$here/$f" "$1:/root/ctest/$f"; done
-  "$DOCKER" cp "$repo/linux/inventorystore.service" "$1:/root/ctest/inventorystore.service"
+    "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
+  booted "$c"
+  "$DOCKER" exec "$c" mkdir -p /root/ctest
+  for f in lib.sh scenarios.sh n1.sh; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  "$DOCKER" cp "$repo/linux/inventorystore.service" "$c:/root/ctest/inventorystore.service"
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
 booted() {

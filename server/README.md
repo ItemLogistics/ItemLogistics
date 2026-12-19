@@ -157,7 +157,8 @@ is compared in fixed time.
   `/internal/*`, which .NET never forwards; `POST /api/scan/move` for a user whose role may not book, whom its handler
   refuses before it reads anything.
 - **No grace:** from the update to this release on, every changing request needs the token. A page left open over the
-  update answers 400 once ("This page is out of date. Reload it and try again."); a reload fixes it. A script outside
+  update fails every save with 400 until it is reloaded (its own "Something went wrong (400)." or the browser's error
+  page; a sign-in page says "Login failed. Please try again."). A script outside
   the app that reuses a copied sign-in cookie gets 400 too: it should use `/api/v1` with a key.
 
 `tests/bench/run.sh <baseline worktree>` measures what the check costs: 200 signed-in API calls and 200 page loads on

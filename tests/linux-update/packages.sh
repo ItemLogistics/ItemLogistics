@@ -1,13 +1,21 @@
 #!/bin/sh
 # Builds the packages for the container tests (docs/linux-tests.md): two test builds of the working tree with
-# package-linux.sh, whose updater trusts a throwaway test key, and two broken copies of the newer one; signs all four
-# with that key. Never a release: release.yml refuses a build that trusts a test key.
+# package-linux.sh, whose updater trusts a throwaway test key, and two broken copies of the newer one; with N1=1 also
+# the release before (N-1); signs all of them (four, or five with N1=1) with that key. Never a release: release.yml
+# refuses a build that trusts a test key.
 #
 #   sh tests/linux-update/packages.sh <outDir>          from the repository's top folder
+#   N1=1 sh tests/linux-update/packages.sh <outDir>     the same and n1/, for the n1-* scenarios
 #
 # <outDir> gets key/ (the throwaway key, deleted by run.sh's cleanup or by hand), v1/ and v2/ (the product package,
 # its .manifest.json and .sig.json), broken/ (v2 whose appsettings.json is not JSON, so InventoryStore.App exits at
-# once), refuses/ (v2 whose migrate refuses every database, so the app does not start) and versions.env (V1=, V2=).
+# once), refuses/ (v2 whose migrate refuses every database, so the app does not start) and versions.env (V1=, V2=,
+# and N1= with N1=1).
+#
+# N1=1: n1/ is the release before, the commit of the tag v<.forgejo/min-from-version> (or N1_COMMIT), built by that
+# commit's own package-linux.sh (its own .NET and Node pins) with the same TEST_UPDATE_KEYS, so its updater installs
+# v2. Its tree is checked out in a temporary git worktree, <outDir>/n1-tree, which is removed after the build (also
+# when the build fails or is interrupted). It takes a few minutes more.
 #
 # Two versions from one tree: package-linux.sh takes the version, app/COMMIT and the archive times from GIT_SHA but
 # builds the working tree. v2 is HEAD (or V2_COMMIT), v1 the newest earlier commit with another version (or V1_COMMIT),
@@ -45,6 +53,14 @@ min_from=$(cat .forgejo/min-from-version)
 if [ -d "$out" ] && [ -n "$(ls -A "$out")" ] && [ ! -f "$out/versions.env" ]; then
   fail "$out is not empty and holds no versions.env: give an empty or new folder"
 fi
+n1_sha= n1=
+if [ -n "${N1:-}" ]; then
+  n1_sha=$(git rev-parse --verify --quiet "${N1_COMMIT:-v$min_from}^{commit}") \
+    || fail "no commit ${N1_COMMIT:-v$min_from} for N-1 (fetch the tag or set N1_COMMIT)"
+  n1=$(sh .forgejo/scripts/release-version.sh "$n1_sha")
+  older "$n1" "$v2" || fail "N-1 ($n1) is not older than v2 ($v2)"
+  ! older "$n1" "$min_from" || fail "N-1 ($n1) is older than .forgejo/min-from-version ($min_from): v2 refuses it"
+fi
 rm -rf "$out"
 mkdir -p "$out/key"
 chmod 0700 "$out/key"
@@ -60,6 +76,23 @@ for v in v1 v2; do
   rm -f "$out/$v/app-$sha.tar.gz" "$out/$v/app-$sha.tar.gz.sha256"
   node tests/linux-update/sign.mjs sign "$out/key" "$out/$v/itemlogistics-$version-linux-x64.tar.gz" >/dev/null
 done
+
+# n1/: the release before, built from its own tree (its own scripts, .NET and Node pins) in a temporary worktree.
+if [ -n "$n1_sha" ]; then
+  tree=$out/n1-tree
+  remove_tree() { git worktree remove --force "$tree" 2>/dev/null || true; rm -rf "$tree"; git worktree prune; }
+  # The EXIT trap runs on an interrupt too: dash runs no EXIT trap for a signal without its own trap.
+  trap remove_tree EXIT
+  trap 'exit 130' INT TERM
+  echo "[packages] n1: $n1 (GIT_SHA=$n1_sha, its own tree)" >&2
+  git worktree prune
+  git worktree add --detach "$tree" "$n1_sha" >&2
+  (cd "$tree" && GIT_SHA=$n1_sha sh .forgejo/scripts/package-linux.sh "$out/n1") >&2
+  remove_tree
+  trap - EXIT INT TERM
+  rm -f "$out/n1/app-$n1_sha.tar.gz" "$out/n1/app-$n1_sha.tar.gz.sha256"
+  node tests/linux-update/sign.mjs sign "$out/key" "$out/n1/itemlogistics-$n1-linux-x64.tar.gz" >/dev/null
+fi
 
 # A copy of v2 with one change ($2, run on the unpacked app folder $app), in $out/$1: packed as package-linux.sh packs,
 # its manifest written by release-manifest.mjs, signed.
@@ -91,4 +124,5 @@ variant broken not_json
 variant refuses refuse_migrate
 
 printf 'V1=%s\nV2=%s\n' "$v1" "$v2" >"$out/versions.env"
-echo "[packages] done: $out (v1 $v1, v2 $v2, broken and refuses $v2; test key test-ctest)" >&2
+[ -z "$n1" ] || printf 'N1=%s\n' "$n1" >>"$out/versions.env"
+echo "[packages] done: $out (${n1:+n1 $n1, }v1 $v1, v2 $v2, broken and refuses $v2; test key test-ctest)" >&2

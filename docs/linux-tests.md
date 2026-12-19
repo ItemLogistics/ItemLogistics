@@ -6,9 +6,9 @@ container per scenario, on Debian 13, Debian 12 and Ubuntu 24.04 (the plan's sec
 the air-gap drop-in, `Requires=` on the resume unit, the crash loop of a broken release, a killed updater and a power
 cut, the local CA with `openssl`, and HTTPS on port 443 as the service user.
 
-**Not in CI.** They need docker and containers with `CAP_SYS_ADMIN` and `CAP_SYS_PTRACE`, build two packages (a few
-minutes) and run for about five minutes per distribution; no workflow calls them. Run them by hand before a release
-and after changes to `linux/system/`, `server/src/update/` or `server/src/tls/`.
+**Not in CI.** They need docker and containers with `CAP_SYS_ADMIN` and `CAP_SYS_PTRACE`, build the packages (a few
+minutes, a few more for the release before) and run for about five minutes per distribution; no workflow calls them.
+Run them by hand before a release and after changes to `linux/system/`, `server/src/update/` or `server/src/tls/`.
 
 ## Running them
 
@@ -19,8 +19,12 @@ From the repository's top folder, with what `package-linux.sh` needs (the .NET S
 sh tests/linux-update/run.sh all                          # every scenario on the three distributions
 sh tests/linux-update/run.sh debian12 apply kill          # some scenarios on one
 PKGS=/tmp/il-pkgs sh tests/linux-update/run.sh all        # with packages built before (below)
-sh tests/linux-update/packages.sh /tmp/il-pkgs            # build them once; delete the folder afterwards
+N1=1 sh tests/linux-update/packages.sh /tmp/il-pkgs       # build them once; delete the folder afterwards
+sh tests/linux-update/packages.sh /tmp/il-pkgs            # the same without n1/: not for the n1-* scenarios
 ```
+
+The default scenario list includes `n1-update` and `n1-keep-data`, so a run of all scenarios without `PKGS` also
+builds the release before (a few minutes more), and `PKGS` must hold `n1/` for them.
 
 Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
 the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
@@ -39,8 +43,13 @@ only a new or empty folder or one it made before (with `versions.env`).
   older by the release-version rule and the two differ only in `VERSION`, `COMMIT` and the version stamped into the
   app. A third package, `broken/`, is v2 with an `appsettings.json` that does not parse: the app ends at once; a fourth,
   `refuses/`, is v2 whose `server.mjs migrate` refuses every database, so the app does not start. Each is
-  signed by `sign.mjs sign` with the same `manifestText` as the release tools. Without `PKGS`, `run.sh` builds them in
-  a temporary folder and deletes it, key included, at the end. Test builds only: `release.yml` refuses them.
+  signed by `sign.mjs sign` with the same `manifestText` as the release tools. With `N1=1` a fifth, `n1/` (`N1=` in
+  `versions.env`), is the release before, N-1: the tree of the tag `v<.forgejo/min-from-version>` (or `N1_COMMIT`),
+  checked out in a temporary `git worktree` beside the packages and built by that commit's own `package-linux.sh` with
+  the same `TEST_UPDATE_KEYS`, so its updater trusts the key and installs v2; the worktree is removed after the build,
+  which takes a few minutes more. Only the `n1-*` scenarios need it; `run.sh` mounts it when it is there, and builds
+  it when one of them is asked for without `PKGS`. Without `PKGS`, `run.sh` builds the packages in a temporary folder
+  and deletes it, key included, at the end. Test builds only: `release.yml` refuses them.
 - **Containers** `il-ctest-<distro>-<scenario>`, always fresh, with `--network none`; the packages are mounted
   read-only, as from a USB stick. systemd is PID 1 with `--cap-add SYS_ADMIN --cap-add SYS_PTRACE` and its own cgroup
   namespace, which the entry remounts writable (`mount -o remount,rw /sys/fs/cgroup`); no `--privileged`, no host
@@ -50,7 +59,7 @@ only a new or empty folder or one it made before (with `versions.env`).
   dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it.
   Only containers and images named `il-ctest-*` are created and removed.
 
-## Scenarios (`tests/linux-update/scenarios.sh`)
+## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`)
 
 | Scenario | What it checks |
 |---|---|
@@ -67,6 +76,8 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `https` | until PH1b's `use`: the issued `https.pfx` put in by hand (manual mode, port 443, no password, as `https-local-ca.md` says); `curl --cacert` by name and by address, refused without the CA; the app's own process listens on 443 and 80 as `itemlogistics` with only `CAP_NET_BIND_SERVICE`; the served certificate is the issued one; HTTPS still answers after `apply` of v2 |
 | `move-old` | an install by the README's old steps (`/opt/inventorystore`, `inventorystore.service` with a drop-in, data in `/var/lib/inventorystore`): `install.sh` without `--move-old` refuses, with it the row moves over, the old unit is stopped and disabled, its drop-in taken over |
 | `sessions-carry` | the sign-ins kept in the database over a data rollback (#65 step 5b): rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |
+| `n1-update` | #65 step 5d, from the release before (`n1/`): N-1 installed, the first admin made through its setup page and two accounts through its settings page, sign-ins through its login page with and without "Stay signed in" (curl cookie jars, N-1's antiforgery token); `apply` of v2: every jar still gets `/Inventory` (200), keeps its old `.AspNetCore.Cookies` unchanged and gets `inv_session` = the token derived from it, a live bridged row (persistent as the old cookie was); a sign-in made under v2; `rollback --yes` with data: N-1 on its own data (no `Sessions`, no carry file), every jar with its old cookie signed in, the one made under v2 not; `apply` again: every jar signed in with the same derived token, the one made under v2 still out. Device G, a copy of its jar taken first, signs out under v2: its token sent alone and the copy are out; G stays out under N-1 and after `apply` again, while the copy of its old cookie (sent as copied, never renewed) counts under N-1 (200) and, after `apply` again, bridges to its old token as a live row (200): the data rollback took v2's tombstone with v2's data, so a copy taken before a sign-out under v2 counts again until its old cookie expires. Both results are asserted and printed as notes |
+| `n1-keep-data` | the same start with four devices; under v2 device D signs out (forwarded to Node) after a copy of its jar was taken: D's session token sent alone and the copy are out; `rollback --keep-data --yes`: N-1 healthy on v2's database, `MetadataSource` back, the copy of D's old cookie counts again under N-1 (it ignores `Sessions`); device E signs out through N-1's form; an account with a `Sessions` row deleted through N-1's settings page (no foreign key error, its rows go with it); `apply` again: `sessions-cleared` in the journal, D's token sent alone and the copy of D's old cookie stay out (its derived row is an ended tombstone), E and the deleted account are out, the two other jars are signed in again with the same derived token, the marker is gone |
 
 ## Last run
 
@@ -75,6 +86,12 @@ each distribution. Again on Debian 13 after step 3g, the signing key and the `-i
 `26.1218.0633-il`): all pass. `sessions-carry` (step 5b, packages of commit 52d23d5: v1 `26.1218.2024-il`, v2 `26.1218.2045-il`)
 passes on each distribution; `rollback`, `broken`, `kill`, `power-cut`, `apply` and `migrate-refuses` pass again on
 Debian 13 with those packages.
+
+2026-12-19, #65 step 5d, packages of commit f7629ab (v1 `26.1218.2338-il`, v2 `26.1219.0006-il`) and N-1
+`26.1218.0849-il` (commit 98ccc00, its own tree): `n1-update` (83 checks) and `n1-keep-data` (85) pass on each
+distribution; `apply` (19), `rollback` (17) and `sessions-carry` (19) pass again on Debian 13 with those packages.
+`n1-update` with one more check (a live session token sent alone, the control of the "sent alone" checks): 84 on
+Debian 13.
 
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|
@@ -90,3 +107,11 @@ Debian 13 with those packages.
 - The air gap is checked for the app's cgroup with addresses on a dummy interface; the container has no route
   anywhere, so the internet itself is not tried.
 - The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.
+- The `n1-*` scenarios are browsers made of curl cookie jars: they send what a browser sends, but run no page script.
+  A cookie that an answer deletes is taken out of the jar by the scenario itself, as a browser does: curl 7.88.1 of
+  Debian 12 kept `inv_session` in the jar after a sign-out whose answer deleted it.
+- The copy of D's old cookie in `n1-keep-data` stays out after `apply` again only because N-1 never renewed it: the
+  scenario sends it as copied. A copy that N-1 renews (after 1 h with "Stay signed in", 4 h without, on a later
+  request) holds a new old-cookie value, which derives another session and bridges again after the update until it
+  expires, the account's stamp changes or the bridge closes (the residual limit of the design's section 5, #63 as it
+  is in N-1). After a rollback with data the tombstones of v2 are gone too (`n1-update`, device G).
