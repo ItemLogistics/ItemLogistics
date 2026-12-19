@@ -204,8 +204,9 @@ test('a normal build ignores a global __TEST_UPDATE_KEYS__ set before it runs, a
     assert.match(refused.stderr, /check 2 of 6\): signed with the key test-evil, which this updater does not trust \(it trusts il-2027-1\)/);
 });
 
-// src/db and src/signin only for the sign-ins carried over a data rollback (update/sessions-carry.ts): src/db imports
-// nothing but node: and its own files (db-schema-file.test.ts), src/signin/rules.ts nothing but node:.
+// src/db and src/signin only for the sign-ins carried over a data rollback (update/sessions-carry.ts; the carry file's
+// code drops open notifications, db/notify-data.ts): src/db imports nothing but node: and its own files
+// (db-schema-file.test.ts), src/signin/rules.ts nothing but node:.
 test('the updater imports only Node\'s modules, its own folder, src/tls and the sign-in rules and carry file', () => {
     const src = join(serverDir, 'src');
     const folders = [join(src, 'update'), join(src, 'tls')];
@@ -230,6 +231,7 @@ test('the updater imports only Node\'s modules, its own folder, src/tls and the 
         folders.flatMap((f) => readdirSync(f).map((name) => `${f.slice(src.length + 1)}/${name}`)).sort(),
         'every file of src/update and src/tls is part of the updater');
     assert.deepEqual([...seen].filter((f) => !inside(f)).map((f) => f.slice(src.length + 1)).sort(), [
-        'db/migrations/types.ts', 'db/schema.ts', 'db/sessions-carry-file.ts', 'db/signin-data.ts', 'db/sqlite.ts', 'signin/rules.ts',
+        'db/migrations/types.ts', 'db/notify-data.ts', 'db/schema.ts', 'db/sessions-carry-file.ts', 'db/signin-data.ts', 'db/sqlite.ts',
+        'signin/rules.ts',
     ]);
 });

@@ -2,6 +2,7 @@
 // DatabaseInitializer did (the golden digests were recorded from it, see fixtures/db/README.md), and migrate gives each
 // the shape of schema/sqlite/current.sql with every row kept.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -12,6 +13,8 @@ import { currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProc
 
 const quiet = { note: () => {} };
 const EMPTY = { rows: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' };
+/** NodeState with the one row m0004 seeds: the mark of the notifications, 0. */
+const MARK_ONLY = { rows: 1, sha256: createHash('sha256').update("text:'notify.expanded-to'|text:'0'").digest('hex') };
 const golden = (name: string): unknown => JSON.parse(readFileSync(join(FIXTURES, 'history', `${name}.after-m0001.json`), 'utf8'));
 
 function adopt(file: string): DatabaseSync {
@@ -65,9 +68,12 @@ for (const name of [...HISTORY, 'empty']) {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
             assert.equal(shapeOf(db), currentShape());
-            // m0003 adds the owner of a conversation (NULL in every old row) and the empty tables of the sign-ins
+            // m0003 adds the owner of a conversation (NULL in every old row) and the empty tables of the sign-ins;
+            // m0004 the empty tables of the notifications and their mark
             const got = digest(db, { ignoreColumns: ['ChatConversations.UserId'] });
-            assert.deepEqual(got.tables, { ...want.tables, Sessions: EMPTY, NodeState: EMPTY });
+            assert.deepEqual(got.tables, {
+                ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY,
+            });
             assert.equal(db.prepare('SELECT count(*) AS n FROM ChatConversations WHERE UserId IS NOT NULL').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');

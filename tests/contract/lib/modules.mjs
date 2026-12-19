@@ -46,27 +46,80 @@ export function offPlan(areas, modules = readModules()) {
 
 const open = dataDir => new DatabaseSync(join(dataDir, 'inventory-dev.db'), { timeout: 5000 });
 
+// inTransaction(dataDir, work): runs work(db) in one write transaction, so that it writes all or nothing.
+function inTransaction(dataDir, work) {
+    const db = open(dataDir);
+    try {
+        db.prepare('BEGIN IMMEDIATE').run();
+        const result = work(db);
+        db.prepare('COMMIT').run();
+        return result;
+    } catch (error) {
+        if (db.isTransaction) db.prepare('ROLLBACK').run();
+        throw error;
+    } finally {
+        db.close();
+    }
+}
+
+// putSettings(dataDir, values): writes each { key: value } into AppSettings (an existing row gets the value, a missing
+// one is added with the seed's time) and returns a function that puts the rows back as they were: the old value, or no
+// row, and the id counter of the table as before, so that no gap in the ids is left. Both write all keys or none.
+function putSettings(dataDir, values) {
+    const before = new Map();
+    const sequence = inTransaction(dataDir, db => {
+        const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'AppSettings'").get()?.seq;
+        for (const [key, value] of Object.entries(values)) {
+            const row = db.prepare('SELECT Value FROM AppSettings WHERE Key = ?').get(key);
+            before.set(key, row);
+            if (row) db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run(value, key);
+            else db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)').run(key, value, SEED_TIME);
+        }
+        return seq;
+    });
+    return function restore() {
+        inTransaction(dataDir, db => {
+            for (const [key, row] of before) {
+                if (row) db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run(row.Value, key);
+                else db.prepare('DELETE FROM AppSettings WHERE Key = ?').run(key);
+            }
+            if (sequence !== undefined && [...before.values()].some(row => !row))
+                db.prepare("UPDATE sqlite_sequence SET seq = max(?, (SELECT coalesce(max(Id), 0) FROM AppSettings)) WHERE name = 'AppSettings'")
+                    .run(sequence);
+        });
+    };
+}
+
 // switchOff(dataDir, module): sets module.<module>.enabled to "false" and returns a function that puts the row back as
 // it was.
 export function switchOff(dataDir, module) {
     if (!MODULES.includes(module)) throw new Error(`unknown module ${module}`);
-    const key = `module.${module}.enabled`;
-    const db = open(dataDir);
-    let before;
-    try {
-        before = db.prepare('SELECT Value FROM AppSettings WHERE Key = ?').get(key);
-        if (before) db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run('false', key);
-        else db.prepare('INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)').run(key, 'false', SEED_TIME);
-    } finally {
-        db.close();
-    }
+    return putSettings(dataDir, { [`module.${module}.enabled`]: 'false' });
+}
+
+// The ntfy settings of the Settings page (NtfyService.cs): the server, topic and token, and a switch per kind of push.
+export const NTFY_KINDS = ['checkout', 'checkin', 'lost', 'lowstock', 'login'];
+
+// ntfyOn(dataDir, { server, topic, token }): sets up ntfy push notifications with every kind switched on, the same way
+// as switchOff (the server reads the settings from the database for every push), and returns a function that puts the
+// rows back. The seed sets none, so ntfy is off in every other case.
+export function ntfyOn(dataDir, { server, topic, token }) {
+    return putSettings(dataDir, {
+        'ntfy.server': server, 'ntfy.topic': topic, 'ntfy.token': token,
+        ...Object.fromEntries(NTFY_KINDS.map(kind => [`ntfy.notify.${kind}`, 'true'])),
+    });
+}
+
+// pointHook(dataDir, id, url): points the webhook endpoint id at url and returns a function that puts its address back.
+// For a seeded endpoint that is off: a delivery to it would reach the receiver and show.
+export function pointHook(dataDir, id, url) {
+    const before = inTransaction(dataDir, db => {
+        const row = db.prepare('SELECT Url FROM WebhookEndpoints WHERE Id = ?').get(id);
+        if (!row) throw new Error(`no webhook endpoint ${id}`);
+        db.prepare('UPDATE WebhookEndpoints SET Url = ? WHERE Id = ?').run(url, id);
+        return row;
+    });
     return function restore() {
-        const db = open(dataDir);
-        try {
-            if (before) db.prepare('UPDATE AppSettings SET Value = ? WHERE Key = ?').run(before.Value, key);
-            else db.prepare('DELETE FROM AppSettings WHERE Key = ?').run(key);
-        } finally {
-            db.close();
-        }
+        inTransaction(dataDir, db => db.prepare('UPDATE WebhookEndpoints SET Url = ? WHERE Id = ?').run(before.Url, id));
     };
 }

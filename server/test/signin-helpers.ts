@@ -38,10 +38,12 @@ export function sessions(file: string, where = '1 = 1'): SessionRow[] {
     }
 }
 
+/** The NodeState facts of the sign-ins: without the mark of the notifications (notify.*, m0004, also in current.sql). */
 export function nodeState(file: string): Record<string, string> {
     const db = open(file);
     try {
-        return Object.fromEntries((db.prepare('SELECT Key, Value FROM NodeState').all() as { Key: string; Value: string }[]).map((r) => [r.Key, r.Value]));
+        const rows = db.prepare("SELECT Key, Value FROM NodeState WHERE Key NOT LIKE 'notify.%'").all() as { Key: string; Value: string }[];
+        return Object.fromEntries(rows.map((r) => [r.Key, r.Value]));
     } finally {
         db.close();
     }

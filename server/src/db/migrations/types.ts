@@ -7,6 +7,11 @@ export type RowChanges = Map<string, number>;
 
 export interface Migration {
     readonly id: string;
+    /**
+     * INSERTs of the rows every database has from this migration on, also an empty one (run() writes them too).
+     * schema-file.ts puts them into current.sql, so a database made from that file has them as a migrated one does.
+     */
+    readonly seed?: string;
     run(db: Db, context: MigrationContext): RowChanges;
 }
 

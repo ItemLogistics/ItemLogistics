@@ -80,7 +80,8 @@ test('m0003 on a database of step 4: conversations and messages kept with their 
         assert.deepEqual(rows(db, 'SELECT ConversationId, Content FROM ChatMessages ORDER BY Id'), ['1 How many?', '1 Seven.', '2 Where?']);
         assert.deepEqual(rows(db, "SELECT seq FROM sqlite_sequence WHERE name = 'ChatConversations'"), ['3']);
         assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
-        assert.deepEqual(rows(db, 'SELECT count(*) FROM Sessions UNION ALL SELECT count(*) FROM NodeState'), ['0', '0']);
+        // NodeState holds only the mark of the notifications (m0004)
+        assert.deepEqual(rows(db, 'SELECT count(*) FROM Sessions UNION ALL SELECT Key FROM NodeState'), ['0', 'notify.expanded-to']);
     } finally {
         db.close();
     }
@@ -145,7 +146,7 @@ test('after an older release ran (MetadataSource is back): live sign-ins deleted
     assert.equal(shapeOf(db), currentShape());
     db.close();
     assert.deepEqual(read(file, 'SELECT Id FROM Sessions ORDER BY Id'), ['a-ended', 'b-ended-bridged']);
-    assert.deepEqual(read(file, 'SELECT Key FROM NodeState'), ['other.fact']);
+    assert.deepEqual(read(file, 'SELECT Key FROM NodeState ORDER BY Key'), ['notify.expanded-to', 'other.fact']);
     // The next start has nothing to do and deletes nothing
     write(file, session('c-live', 1, null));
     assert.deepEqual(events(migrateProcess(['--db', file])), ['migrate-start', 'up-to-date']);
@@ -163,7 +164,8 @@ test('another repair (a lost index) touches no sign-in', (t) => {
     const db = new DatabaseSync(file, { readOnly: true });
     assert.equal(shapeOf(db), currentShape());
     db.close();
-    assert.deepEqual(read(file, 'SELECT count(*) FROM Sessions UNION ALL SELECT count(*) FROM NodeState'), ['4', '2']);
+    // Two facts of the test's and the mark of the notifications (m0004)
+    assert.deepEqual(read(file, 'SELECT count(*) FROM Sessions UNION ALL SELECT count(*) FROM NodeState'), ['4', '3']);
 });
 
 test('m0003 pending on a database an older release ran on since step 4: migrated and repaired in one go', (t) => {

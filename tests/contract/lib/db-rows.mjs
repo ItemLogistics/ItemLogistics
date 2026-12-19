@@ -8,6 +8,10 @@
 //   - the tables Sessions and NodeState (the server-side sign-ins of step 5 of #65, empty until step 5c): every sign-in
 //     of the harness adds a row and every sign-out ends one, so the checks of the cases (signs in, sign-in ended) stand
 //     for them; NodeState holds Node's own facts about them
+//   - the table NotificationDeliveries (step 6 of #65): the send state of each push and webhook delivery, which changes
+//     with timing; what was sent is recorded from the receiver instead (deliveries, pushes in lib/writes.mjs)
+//   - Notifications.CreatedAt: the time a message was queued
+// Tables that do not exist (an older database) are simply not read.
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
 //   - Users.LastLoginAt and the ActivityLogs rows with the action "Login"
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
@@ -19,8 +23,8 @@ import { maskText } from './mask.mjs';
 import { API_KEY, SEED_TIME, SEED_TIME_LATER } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
 
-export const IGNORED = { ApiKeys: ['LastUsedAt'] };
-export const IGNORED_TABLES = ['Sessions', 'NodeState'];
+export const IGNORED = { ApiKeys: ['LastUsedAt'], Notifications: ['CreatedAt'] };
+export const IGNORED_TABLES = ['Sessions', 'NodeState', 'NotificationDeliveries'];
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
 export const signInRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
 

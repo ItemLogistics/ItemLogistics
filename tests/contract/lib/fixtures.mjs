@@ -33,6 +33,8 @@ export const FIXTURES = {
     vendor: 1,
     tag: 1,
     kitCheckout: 1,
+    // The webhook endpoint, which is off
+    webhook: 1,
     // A conversation saved before conversations had an owner (shown to nobody), and one of c-admin's
     chat: 1,
     chatOwn: 2,

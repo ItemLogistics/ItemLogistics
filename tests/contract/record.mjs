@@ -7,7 +7,7 @@
 import { identities } from './lib/identities.mjs';
 import { expand, loadCases, runCase, writeExpected } from './lib/cases.mjs';
 import { offPlan, switchOff } from './lib/modules.mjs';
-import { loadWrites, newRun, runWrite, writeKey, writesArea } from './lib/writes.mjs';
+import { leftAfterRun, loadWrites, newRun, runWrite, writeKey, writesArea } from './lib/writes.mjs';
 import { startReceiver } from './lib/receiver.mjs';
 import { headerCase, headerRuns } from './lib/headers.mjs';
 
@@ -33,6 +33,9 @@ if (phase === 'writes') {
             for (const c of cases) records[writeKey(c)] = await runWrite(who, c, { dataDir, receiver, run, baseUrl });
             save(writesArea(area), records);
         }
+        // A push or delivery after the last case would be in no record
+        const left = await leftAfterRun(receiver);
+        if (left) throw new Error(`sent after the last write: ${JSON.stringify(left)}`);
     } finally {
         await receiver.close();
     }

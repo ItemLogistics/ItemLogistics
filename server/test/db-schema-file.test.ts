@@ -3,15 +3,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { EF_SCHEMA } from '../src/db/migrations/m0001-ef-schema.ts';
 import * as m0001Tables from '../src/db/migrations/m0001-tables.ts';
 import { EXTRA_INDEXES, m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { CONVERSATION_OWNER, SIGNIN_TABLES } from '../src/db/migrations/m0003-signin.ts';
-import { headSchema } from '../src/db/migrator.ts';
+import { NOTIFY_SEED, NOTIFY_TABLES } from '../src/db/migrations/m0004-notify.ts';
+import { headSchema, migrate } from '../src/db/migrator.ts';
+import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
-import { CURRENT_SQL } from './db-helpers.ts';
+import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
@@ -30,6 +33,35 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(shape), 'd08e930773493c1f4a8709fb357c6ec89bc53ef30e773b039b5989b770f4ed38');
     assert.equal(sha256(SIGNIN_TABLES), 'b2efeff2c3131f6821c997563a1f5256f96d21f79de6d59a67c95bb94e5bcf07');
     assert.equal(sha256(CONVERSATION_OWNER), '41c6d761432d1119c097530e27978fd0ee71a87a577f725bd65bdaa5befe3528');
+    assert.equal(sha256(NOTIFY_TABLES), '81fc19f4713601e9842ae0fb8c139e7875fbb3bc56fc4a1df949f07874259e95');
+    assert.equal(sha256(NOTIFY_SEED), '387b0057b27f8ea08552cb4b9c750fc9db3c7bf6375623dc4dc396238a488688');
+});
+
+/** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */
+function rowsOf(db: DatabaseSync): string {
+    const tables = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'
+        AND name NOT IN ('AppSettings', 'sqlite_sequence') ORDER BY name`).all().map((r) => String(r.name));
+    return JSON.stringify(tables.map((table) => [table, db.prepare(table === 'SchemaMigrations'
+        ? 'SELECT Id FROM SchemaMigrations ORDER BY Id' : `SELECT * FROM "${table}" ORDER BY rowid`).all()]));
+}
+
+// The xUnit databases and those of the sign-in tests come from current.sql and count as fully migrated, so they must
+// have the rows a migration seeds (the m0004 mark), not only the tables. AppSettings is left out: m0001 writes the
+// markers of its one-time repairs there with the time of the run, and only m0001 reads them, which never runs again.
+test('a database made from current.sql has the rows of an empty database the migrator brought to head', (t) => {
+    const file = join(tempFolder(t), 'inventory.db');
+    assert.equal(migrate(file, { mode: 'start', log: () => {} }), 0);
+    const migrated = new DatabaseSync(file, { readOnly: true });
+    const made = new DatabaseSync(':memory:');
+    try {
+        runScript(made, readFileSync(CURRENT_SQL, 'utf8'));
+        assert.equal(rowsOf(made), rowsOf(migrated));
+        assert.deepEqual(made.prepare('SELECT Key, Value FROM NodeState').all().map((r) => ({ ...r })),
+            [{ Key: 'notify.expanded-to', Value: '0' }]);
+    } finally {
+        made.close();
+        migrated.close();
+    }
 });
 
 // So the same code can run anywhere Node runs, also later in a check of the updater, without the server's packages.

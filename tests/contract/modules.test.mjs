@@ -14,9 +14,12 @@
 // page in `pages`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
-import { MODULES, offArea, offPlan, readModules } from './lib/modules.mjs';
+import { MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
 import { routeOf, scanChecks } from './lib/module-checks.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -97,4 +100,67 @@ test('expected/modules-off-*.json: one file per module, one record per line, exa
         assert.ok(all.length < 500, `${name}: ${all.length} lines, split the module's cases`);
         assert.deepEqual(Object.keys(recorded), runs.map(r => r.key), `${name} has the keys of the run in order (run.sh record)`);
     }
+});
+
+// A data folder with the AppSettings and WebhookEndpoints of the app (m0001), for the settings the harness writes
+function withSettings(work) {
+    const dir = mkdtempSync(join(tmpdir(), 'modules-'));
+    const db = new DatabaseSync(join(dir, 'inventory-dev.db'));
+    try {
+        db.exec(`CREATE TABLE "AppSettings" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "Key" TEXT NOT NULL,
+            "Value" TEXT NULL, "UpdatedAt" TEXT NOT NULL);
+            CREATE TABLE "WebhookEndpoints" ("Id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "Url" TEXT NOT NULL);
+            INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.kits.enabled', 'true', 'seed'), ('site', 'x', 'seed');
+            INSERT INTO WebhookEndpoints (Url) VALUES ('http://dead.invalid/hook');`);
+        const state = () => ({
+            rows: db.prepare('SELECT * FROM AppSettings ORDER BY Id').all().map(r => ({ ...r })),
+            seq: db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'AppSettings'").get().seq,
+        });
+        work({ dir, db, state });
+    } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+test('ntfyOn: the server, topic, token and every kind on; the restore removes them and puts the id counter back', () => {
+    withSettings(({ dir, db, state }) => {
+        const seeded = state();
+        const restore = ntfyOn(dir, { server: 'http://127.0.0.1:1', topic: 't', token: 'k' });
+        const on = Object.fromEntries(db.prepare("SELECT Key, Value FROM AppSettings WHERE Key LIKE 'ntfy.%'").all().map(r => [r.Key, r.Value]));
+        assert.deepEqual(on, {
+            'ntfy.server': 'http://127.0.0.1:1', 'ntfy.topic': 't', 'ntfy.token': 'k',
+            ...Object.fromEntries(NTFY_KINDS.map(kind => [`ntfy.notify.${kind}`, 'true'])),
+        });
+        assert.equal(state().seq, seeded.seq + 3 + NTFY_KINDS.length);
+        restore();
+        assert.deepEqual(state(), seeded);
+        db.exec("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('later', 'y', 'seed')");
+        assert.equal(db.prepare("SELECT Id FROM AppSettings WHERE Key = 'later'").get().Id, seeded.seq + 1, 'no gap in the ids');
+    });
+});
+
+test('switchOff and ntfyOn: an existing row gets its old value back; a failing write leaves no row of the call', () => {
+    withSettings(({ dir, db, state }) => {
+        const seeded = state();
+        const restore = switchOff(dir, 'kits');
+        assert.equal(db.prepare("SELECT Value FROM AppSettings WHERE Key = 'module.kits.enabled'").get().Value, 'false');
+        restore();
+        assert.deepEqual(state(), seeded);
+        db.exec(`CREATE TRIGGER refuse BEFORE INSERT ON AppSettings WHEN NEW.Key = 'ntfy.notify.lost'
+            BEGIN SELECT RAISE(ABORT, 'refused'); END`);
+        assert.throws(() => ntfyOn(dir, { server: 's', topic: 't', token: 'k' }), /refused/);
+        assert.deepEqual(state(), seeded, 'all keys or none');
+    });
+});
+
+test('pointHook: the endpoint gets the address and its own back; an unknown endpoint throws', () => {
+    withSettings(({ dir, db }) => {
+        const url = () => db.prepare('SELECT Url FROM WebhookEndpoints WHERE Id = 1').get().Url;
+        const restore = pointHook(dir, 1, 'http://127.0.0.1:1/hook');
+        assert.equal(url(), 'http://127.0.0.1:1/hook');
+        restore();
+        assert.equal(url(), 'http://dead.invalid/hook');
+        assert.throws(() => pointHook(dir, 2, 'x'), /no webhook endpoint 2/);
+    });
 });

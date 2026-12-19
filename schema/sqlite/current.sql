@@ -201,6 +201,35 @@ CREATE TABLE "NodeState" (
     "Value" TEXT NOT NULL
 );
 
+CREATE TABLE "NotificationDeliveries" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_NotificationDeliveries" PRIMARY KEY AUTOINCREMENT,
+    "NotificationId" INTEGER NOT NULL,
+    "Key" TEXT NOT NULL,
+    "Channel" TEXT NOT NULL,
+    "Target" TEXT NOT NULL,
+    "Recipient" INTEGER NULL,
+    "GroupKey" TEXT NULL,
+    "Body" TEXT NULL,
+    "State" TEXT NOT NULL,
+    "Attempts" INTEGER NOT NULL DEFAULT 0,
+    "NextAt" INTEGER NOT NULL,
+    "NotAfter" INTEGER NOT NULL,
+    "ClaimToken" TEXT NULL,
+    "LeaseUntil" INTEGER NULL,
+    "CreatedAt" INTEGER NOT NULL,
+    "DoneAt" INTEGER NULL,
+    "LastResult" TEXT NULL
+);
+
+CREATE TABLE "Notifications" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Notifications" PRIMARY KEY AUTOINCREMENT,
+    "Kind" TEXT NOT NULL,
+    "Name" TEXT NOT NULL,
+    "Payload" TEXT NOT NULL,
+    "Source" TEXT NOT NULL,
+    "CreatedAt" INTEGER NOT NULL
+);
+
 CREATE TABLE "NumberTemplates" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_NumberTemplates" PRIMARY KEY AUTOINCREMENT,
     "Kind" INTEGER NOT NULL,
@@ -378,6 +407,16 @@ CREATE INDEX "IX_MaintenanceVisits_InventoryItemId" ON "MaintenanceVisits" ("Inv
 
 CREATE INDEX "IX_MaintenanceVisits_VendorId" ON "MaintenanceVisits" ("VendorId");
 
+CREATE INDEX "IX_NotificationDeliveries_DoneAt" ON "NotificationDeliveries" ("DoneAt");
+
+CREATE UNIQUE INDEX "IX_NotificationDeliveries_NotificationId_Channel_Target"
+    ON "NotificationDeliveries" ("NotificationId", "Channel", "Target");
+
+CREATE INDEX "IX_NotificationDeliveries_State_Channel_Target_Id"
+    ON "NotificationDeliveries" ("State", "Channel", "Target", "Id");
+
+CREATE INDEX "IX_Notifications_CreatedAt" ON "Notifications" ("CreatedAt");
+
 CREATE UNIQUE INDEX "IX_PasswordResetTokens_TokenHash" ON "PasswordResetTokens" ("TokenHash");
 
 CREATE INDEX "IX_PasswordResetTokens_UserId" ON "PasswordResetTokens" ("UserId");
@@ -404,6 +443,9 @@ CREATE UNIQUE INDEX "IX_Tags_Name" ON "Tags" ("Name");
 
 CREATE UNIQUE INDEX "IX_Users_Username" ON "Users" ("Username");
 
+INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
+
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0001_adopt', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0002_normalize', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0003_signin', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0004_notify', '2000-01-01 00:00:00');

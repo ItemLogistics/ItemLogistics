@@ -189,7 +189,8 @@ effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs
 - only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
   `/api/updates/check`, `/api/usage/report`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key
   routes, which act outside the database on any request that gets through. Without the token they go to every
-  signed-in identity, the allowed ones too: those get 400 and nothing runs
+  signed-in identity, the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the
+  admin, with the harness's receiver as the ntfy server (`writes/ntfy.mjs`)
 - stopped before the effect: the other tunnel starts (no token or subdomain)
 - covered by phase B only where nothing leaves the machine: `/api/ai/chat/ask` (no AI key is set),
   `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
@@ -245,7 +246,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   items, and for a kit case the kit and its component items, so the values a case finds come from the seed and not
   from the cases before it. The page writes have theirs in `lib/page-fixtures.mjs`, added after those
   (`lib/seed-page-writes.mjs`): items, checkout records, categories, tags, locations, item number templates, users and
-  reset codes. All timestamps are fixed.
+  reset codes. The notification writes (`writes/ntfy.mjs`, `writes/notify.mjs`) have theirs in
+  `lib/notify-fixtures.mjs`, added last. All timestamps are fixed.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
   name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`) and the ids in the answer (`id`, or the
@@ -259,7 +261,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   delete is marked `cleanup` and is sent also when skipped, so that the endpoint never stays on. Every saved "Scan
   several" list removes all lists older than 30 days, so `scan-ask-unknown` runs first and removes the six of the base
   seed, and the cases that save a list after it name it (booking the discarded id needs the ask anyway, and sending a
-  list again needs the list). The quick client takes the next number of the one client template after
+  list again needs the list). `after` names cases of the same area only, so the lists of `writes/ntfy.mjs` and
+  `writes/notify.mjs` rely on the order of the areas instead (both run after `scan`, `lib/writes.mjs`): without
+  `scan-ask-unknown` the first of them would remove the six lists and fail. The quick client takes the next number of the one client template after
   `client-create-numbered` took one (a second client template would mean no number); for the same reason the client
   import with numbers takes them from a client template that `add-client-template` makes first. The settings forms of
   `writes/page-config.mjs` save one row for the whole app: each saves fixed values in English, then the same form in
@@ -272,8 +276,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
   hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new
   API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
-  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; the id counters are not
-  compared. Unlike phase A,
+  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; also the send state of the
+  notification queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is
+  recorded from the receiver; the id counters are not compared. Unlike phase A,
   `Users.LastLoginAt` (masked as `<ts>`) and the `Login` rows of `ActivityLogs` are kept, as a write may sign in (the
   sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it
   reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
@@ -312,9 +317,28 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   two deliveries of a consume below the minimum (`deliveries`: event, whether the signature is the HMAC of the body
   with the endpoint's secret, the masked body; the run waits for them and the status the server writes after each),
   the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer for a delivery that
-  must not come), and deletes the endpoint again.
-- **Outside effects.** The routes that act outside the database on any request that gets through (restart, ntfy test,
-  update check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
+  must not come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's
+  `timestamp` has the form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits of fraction, `Z`).
+  `writes/notify.mjs` records which endpoints a change goes to: an endpoint subscribed to `item.checkout` only gets
+  one delivery for a checkout, none for a consume below the minimum and one per row of a "Scan several" list of
+  three; the base seed's endpoint, which is off, gets none (`pointHook` points it at the receiver for that case only).
+- **Pushes.** The seed sets up no ntfy, so every write runs with it off. The cases of `writes/ntfy.mjs` set it up for
+  their own request only (`ntfy: true`: the receiver as the server, a topic, a token and every kind of push on,
+  written into `AppSettings` the way a module is switched off and put back after the pushes came, `lib/modules.mjs`)
+  and record each push the server sends (`pushes`: method, path `/<topic>`, content type, the headers `Title`,
+  `Priority` and `Tags`, whether `Authorization` is `Bearer <the token>`, and the text): a checkout, a check-in (in
+  German, the text stays English), a loss, a consume below the minimum, a kit checkout and check-in, a "Scan several"
+  list of three items (one push for the list) and of one item, a sign-in, and the Test button. The receiver tells the
+  two apart by path: `/hook` is a webhook delivery, any other path a push, and a case waits for each count on its own
+  (`webhook`, `push`). Every case takes what reached the receiver right after its answer (and after the wait of a
+  case that counts), so a push or delivery that comes where none is counted is recorded too (`deliveries`, `pushes`)
+  and the record differs. One that comes later, after the case was recorded, is kept in the record of the next case
+  as `late`, and one after the last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint
+  left on after its case shows in the records. The sign-in push of .NET is sent without being awaited, from a service
+  of the request (`Login.cshtml.cs`): it came in every run so far, but it can be lost when the request ends first,
+  and then `ntfy-login` fails without a push. Node sends it as part of the sign-in (#65 step 6c).
+- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update
+  check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
   gives the reason for each. So do the page posts that do: the test mail (Mailjet, it writes no row), and the
   HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
   forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
