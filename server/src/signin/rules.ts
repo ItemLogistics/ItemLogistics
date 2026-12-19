@@ -106,10 +106,25 @@ export const counts = (row: SessionRow, user: UserRow | undefined, now: number):
 /** Whether a sign-in that counts is due for renewal at `now`. */
 export const renewDue = (row: SessionRow, now: number): boolean => now - row.RenewedAt >= renewAfterMs(row.Persistent === 1);
 
-/** User.DisplayName of the C# domain: first and last name, or the username when both are blank. */
+// .NET's white space: string.IsNullOrWhiteSpace and string.Trim() count what char.IsWhiteSpace counts, which is not
+// what JavaScript's trim() counts (U+0085 is white space in .NET only, U+FEFF in JavaScript only): the Unicode spaces
+// (Zs, Zl, Zp), \t to \r, U+0085 and U+00A0. Here, as the updater imports this file and nothing else of src outside
+// its folders; the notifications use them too (notify/render.ts).
+const NET_SPACE = '\\t-\\r \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+const BLANK = new RegExp(`^[${NET_SPACE}]*$`);
+const EDGES = new RegExp(`^[${NET_SPACE}]+|[${NET_SPACE}]+$`, 'g');
+
+/** string.IsNullOrWhiteSpace. */
+export const isBlank = (text: string | null | undefined): boolean => text === null || text === undefined || BLANK.test(text);
+/** string.Trim(). */
+export const trimNet = (text: string): string => text.replace(EDGES, '');
+
+/**
+ * User.DisplayName of the C# domain: first and last name, or the username when both are blank, with .NET's white space
+ * (string.IsNullOrWhiteSpace, string.Trim()), so the "User Login" push reads as .NET wrote it.
+ */
 export function displayName(user: Pick<UserRow, 'Username' | 'FirstName' | 'LastName'>): string {
-    const blank = (s: string | null): boolean => s === null || s.trim() === '';
-    return !blank(user.FirstName) || !blank(user.LastName) ? `${user.FirstName ?? ''} ${user.LastName ?? ''}`.trim() : user.Username;
+    return !isBlank(user.FirstName) || !isBlank(user.LastName) ? trimNet(`${user.FirstName ?? ''} ${user.LastName ?? ''}`) : user.Username;
 }
 
 /** The times of an old cookie's ticket, unix ms. */

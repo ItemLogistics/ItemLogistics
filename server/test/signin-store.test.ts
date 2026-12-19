@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { BRIDGE_UNTIL_KEY, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
+import { BRIDGE_UNTIL_KEY, displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import { addSession, ALEX, clock, DAY, HOUR, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
@@ -53,6 +53,32 @@ test('start refuses another username, a missing and a suspended account, and wri
     for (const [userId, username] of [[1, 'Alex'], [1, 'alex '], [1, 'sam'], [99, 'alex'], [KIM.id, 'kim']] as const)
         assert.equal(store.start({ userId, username, persistent: false, replaces: [] }), null, `${userId} ${username}`);
     assert.deepEqual(sessions(file), []);
+});
+
+// #65 step 6: a sign-in on the login page queues the "User Login" push in the same transaction as the session.
+test('start with login writes exactly one notice/login with the display name; without it, or refused, none', (t) => {
+    const { file, store } = setUp(t);
+    const notices = () => open(file).prepare('SELECT Kind, Name, Payload, Source, CreatedAt FROM Notifications ORDER BY Id').all().map((r) => ({ ...r }));
+    store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
+    store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: false });
+    assert.deepEqual(notices(), []);
+    store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: true });
+    store.start({ userId: 2, username: 'sam', persistent: false, replaces: [], login: true });
+    for (const [userId, username] of [[1, 'Alex'], [99, 'alex'], [KIM.id, 'kim']] as const)
+        assert.equal(store.start({ userId, username, persistent: false, replaces: [], login: true }), null);
+    assert.deepEqual(notices(), [
+        { Kind: 'notice', Name: 'login', Payload: '{"user":"Alex Admin"}', Source: 'node', CreatedAt: NOW },
+        { Kind: 'notice', Name: 'login', Payload: '{"user":"sam"}', Source: 'node', CreatedAt: NOW },
+    ]);
+    assert.equal(sessions(file).length, 4);
+});
+
+test('the display name of the login push uses .NET\'s white space: U+0085 is blank, U+FEFF is not', () => {
+    const user = (FirstName: string | null, LastName: string | null) => ({ Username: 'anna', FirstName, LastName });
+    assert.equal(displayName(user('\u0085', null)), 'anna', 'string.IsNullOrWhiteSpace counts U+0085');
+    assert.equal(displayName(user('\ufeffAnna', '\u0085')), '\ufeffAnna', 'string.Trim() takes U+0085, keeps U+FEFF');
+    assert.equal(displayName(user('\ufeff', null)), '\ufeff');
+    assert.equal(displayName(user(' Anna ', ' Berg\u00a0')), 'Anna   Berg');
 });
 
 test('start ends the sign-ins it replaces, and nothing else', (t) => {

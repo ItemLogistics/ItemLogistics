@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # app.sh start <worktree> <port> [fresh] | app.sh stop <port>
-# No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent. The browsers the
-# tests start get a dead proxy of their own (lib.mjs noNet).
+# No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent; Node's notifications
+# reach 127.0.0.1 and ::1 only (ITEMLOGISTICS_NODE_OUTBOUND, server/README.md). The browsers the tests start get a dead
+# proxy of their own (lib.mjs noNet).
 # Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
 # Node server (#65 step 3): the app starts ITEMLOGISTICS_NODE_EXE (default: node from PATH) with
 # ITEMLOGISTICS_NODE_SERVER (default: the bundle server/dist/server.mjs of the worktree, built with
@@ -62,7 +63,7 @@ start)
     flock -o "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false) || exit 1
   cd "$wt/src/InventoryStore.App"
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
-  INVENTORYSTORE_DATA="$D/$port" INVENTORYSTORE_PROXY_PORT=$pp ASPNETCORE_ENVIRONMENT=Development \
+  INVENTORYSTORE_DATA="$D/$port" INVENTORYSTORE_PROXY_PORT=$pp ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"

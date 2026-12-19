@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
+import { addEndpoint, deliveries, notify, receiver } from './notify-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 export function serverTests(entry: string, texts: string): void {
@@ -256,6 +257,67 @@ export function serverTests(entry: string, texts: string): void {
         for (const value of ['0', 'x', '86400001', '1.5']) {
             const server = run(t, { env: { ITEMLOGISTICS_NODE_CLEANUP_MS: value } });
             assert.equal((await exitWithin(server, 5000)).code, 2, value);
+        }
+    });
+
+    // The notification sender (#65 step 6): only in serve with a database; its timers never keep the process alive.
+    const LOOPBACK = { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_NODE_NOTIFY_MS: '20' };
+    const waitFor = async (done: () => boolean): Promise<void> => {
+        for (let i = 0; i < 250 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+    };
+
+    test('serve --db sends what is queued, and a stop during a send that hangs exits at once', async (t) => {
+        const file = signinDb(t);
+        const r = await receiver(t, [{ status: 200 }, { hang: true }]);
+        addEndpoint(file, `${r.base}/hook`);
+        notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
+        const server = run(t, { args: ['serve', '--db', file], env: LOOPBACK });
+        await server.ready;
+        await waitFor(() => deliveries(file)[0]?.['State'] === 'sent');
+        assert.equal(r.got.length, 1);
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['debug', 20, 'loopback']]);
+        notify(file, 'event', 'item.checkin', { item: { id: 1 } }, Date.now());
+        await waitFor(() => r.got.length === 2);
+        const began = Date.now();
+        server.child.stdin!.end();
+        assert.equal((await exitWithin(server, 5000)).code, 0);
+        assert.ok(Date.now() - began < 2_000, `stopped after ${Date.now() - began} ms`);
+        assert.deepEqual(deliveries(file).map((d) => d['State']), ['sent', 'sending'], 'the cut send keeps its lease');
+        assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
+    });
+
+    // Node's --use-env-proxy would stop the server before its first line on both values; HttpClient took the first one.
+    test('a proxy variable without a scheme is used, one that cannot be used is said once, and the server starts', async (t) => {
+        const server = run(t, { env: { ...LOOPBACK, HTTPS_PROXY: 'proxy.local:3128', HTTP_PROXY: 'http://' } });
+        await server.ready;
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-proxy').map((l) => [l['level'], l['variable']]), [['warn', 'HTTP_PROXY']]);
+        assert.ok(!server.stdout().includes('proxy.local'), 'never the value');
+        server.child.stdin!.end();
+        assert.equal((await exitWithin(server, 5000)).code, 0);
+    });
+
+    test('no sender without --db; migrate never sends', async (t) => {
+        const plain = run(t, { args: ['serve'], env: LOOPBACK });
+        await plain.ready;
+        plain.child.stdin!.end();
+        assert.equal((await exitWithin(plain, 5000)).code, 0);
+        assert.ok(!plain.stdout().includes('notify'));
+
+        const file = signinDb(t);
+        const r = await receiver(t);
+        addEndpoint(file, `${r.base}/hook`);
+        notify(file, 'event', 'item.checkout', {}, Date.now());
+        const migrate = run(t, { key: null, args: ['migrate', '--db', file], env: LOOPBACK });
+        assert.equal((await exitWithin(migrate, 10_000)).code, 0, migrate.stdout() + migrate.stderr());
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        assert.deepEqual([r.got.length, deliveries(file).length], [0, 0]);
+    });
+
+    test('exits 2 on a bad notification setting of the tests', async (t) => {
+        for (const env of [{ ITEMLOGISTICS_NODE_NOTIFY_MS: '0' } as Record<string, string>, { ITEMLOGISTICS_NODE_NOTIFY_MS: 'x' }, { ITEMLOGISTICS_NODE_NOTIFY_MS: '60001' },
+            { ITEMLOGISTICS_NODE_OUTBOUND: 'none' }, { ITEMLOGISTICS_NODE_OUTBOUND: 'Loopback' }]) {
+            const server = run(t, { env });
+            assert.equal((await exitWithin(server, 5000)).code, 2, JSON.stringify(env));
         }
     });
 }

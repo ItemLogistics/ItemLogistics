@@ -1,17 +1,19 @@
 // Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> (the bundle, as the .NET app
 // starts it). `server.mjs https ...` sets the app's HTTPS settings for the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
-// src/db).
+// src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts).
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
-//    without the Sessions table, the session routes answer 503.
+//    without the Sessions table, the session routes answer 503. Sets the proxy of the environment (notify/proxy.ts).
+//    With the queue tables there, starts the notification sender (notify/sender.ts); it stops first when the server
+//    stops, writing the results that came.
 // 3. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
 // 4. Prints one JSON line with "event":"ready" and the port.
 // 5. Stops when stdin closes (the parent is gone), on SIGTERM and on SIGINT.
 //
 // Exit codes: 0 stopped, 1 could not listen or stop in time, 2 wrong use (command, key, port, translations, clean-up
-// interval).
+// interval, notification settings of the tests).
 
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
@@ -20,11 +22,14 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
-import { cleanUpTimes, ConfigError, loadConfig } from './config.ts';
+import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
-import { openSessionStore, scheduleCleanUp } from './signin/store.ts';
+import { notifyCommand } from './notify/cli.ts';
+import { useProxy } from './notify/proxy.ts';
+import { openNotify, startSender } from './notify/sender.ts';
+import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
@@ -32,13 +37,15 @@ const STOP_GRACE_MS = 500;
 
 if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
+if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
 // serve, or serve --db <absolute database file>
 const serveArgs = process.argv.slice(3);
 const serveOk = serveArgs.length === 0 || (serveArgs.length === 2 && serveArgs[0] === '--db' && isAbsolute(serveArgs[1]!));
 if (process.argv[2] !== 'serve' || !serveOk) {
     process.stderr.write('usage: node server.mjs serve [--db <absolute database file>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
-        + '       node server.mjs migrate [--check | --for-restore] --db <file>   (the app runs it before it starts)\n');
+        + '       node server.mjs migrate [--check | --for-restore] --db <file>   (the app runs it before it starts)\n'
+        + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
     process.exit(2);
 }
 
@@ -52,9 +59,9 @@ function usageError(error: unknown): never {
     process.exit(2);
 }
 
-const [config, cleanUp] = (() => {
+const [config, cleanUp, notifyTimes] = (() => {
     try {
-        return [loadConfig(process.env), cleanUpTimes(process.env)] as const;
+        return [loadConfig(process.env), cleanUpTimes(process.env), { second: notifySecond(process.env), outbound: outbound(process.env) }] as const;
     } catch (error) {
         return usageError(error);
     }
@@ -74,9 +81,13 @@ const key = await stdin.key.catch(usageError);
 
 const sessions = openSessionStore(serveArgs[1], log);
 if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
+// The proxy variables as HttpClient read them (notify/proxy.ts), for every hop of the notifications (notify/http.ts)
+useProxy(process.env, log);
+const notify = sessions === null ? null : openNotify(serveArgs[1], log, notifyTimes);
+const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_TIMES);
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
-const server = serve({ fetch: createApp(key, texts, log, sessions).fetch, hostname: config.hostname, port: config.port }, (info) => {
+const server = serve({ fetch: createApp(key, texts, log, sessions, notify).fetch, hostname: config.hostname, port: config.port }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 
@@ -90,6 +101,8 @@ function stop(reason: string): void {
     if (stopping) return;
     stopping = true;
     log('info', 'stopping', { reason });
+    // Claims no more and writes the results that came; a send still in flight is cut and sent again after its lease.
+    sender?.stop();
     setTimeout(() => {
         log('error', `not stopped within ${STOP_TIMEOUT_MS} ms`);
         process.exit(1);

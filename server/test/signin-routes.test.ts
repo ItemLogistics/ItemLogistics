@@ -97,6 +97,18 @@ test('start answers the new cookie and the deletions of the old ones, or 409', a
     assert.equal(await refused.text(), '');
 });
 
+// #65 step 6: login is the one optional field of a body (4.3): absent, false and true are taken, anything else is 400.
+test('start takes an optional login flag; a non-boolean or another extra field is 400', async (t) => {
+    const { file, post } = setUp(t);
+    for (const over of [{}, { login: false }, { login: true }]) assert.equal((await post('start', startBody(over))).status, 200, JSON.stringify(over));
+    for (const over of [{ login: 'true' }, { login: 1 }, { login: null }, { login: true, other: true }, { Login: true }])
+        assert.equal((await post('start', startBody(over))).status, 400, JSON.stringify(over));
+    assert.equal((await post('start', { ...startBody({ login: true }), persistent: undefined })).status, 400, 'a required field stays required');
+    assert.equal(sessions(file).length, 3);
+    const names = open(file).prepare('SELECT Name, Payload FROM Notifications').all().map((r) => ({ ...r }));
+    assert.deepEqual(names, [{ Name: 'login', Payload: '{"user":"Alex Admin"}' }]);
+});
+
 test('check answers the sign-in or 204, keep 200 or 204, end 200', async (t) => {
     const { post, lines } = setUp(t);
     const token = tokenOf(((await (await post('start', startBody())).json()) as { setCookie: string[] }).setCookie[0]!);

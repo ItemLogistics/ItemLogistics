@@ -1,7 +1,8 @@
 // The session routes the .NET app calls (#65 step 5): POST /internal/session/{check,start,keep,bridge,end}, behind the
 // internal key like every route of app.ts. The .NET app never forwards /internal* from a client (NodeHostRules), so
-// only it reaches them. Every body is checked by hand: exactly the fields named, each of its type; a token must have
-// the shape of one (rules.ts isToken). Anything else is 400 and touches nothing. Without a database the routes answer
+// only it reaches them. Every body is checked by hand: exactly the fields named, each of its type (a field marked
+// optional may be left out, and must pass its check when given); a token must have the shape of one (rules.ts
+// isToken). Anything else is 400 and touches nothing. Without a database the routes answer
 // 503 (the reason was logged once at the start, store.ts openSessionStore), and so does a write that found the database
 // locked for its 2 s (store.ts): the .NET app then answers 503 itself, and the user can try again.
 //
@@ -18,7 +19,9 @@ const MAX_BODY_CHARS = 16_384;
 const MAX_LIST = 32;
 const MAX_TEXT = 1_024;
 
-type Field = (value: unknown) => boolean;
+type Field = ((value: unknown) => boolean) & { readonly optional?: true };
+/** A field the body may leave out. */
+const optional = (check: Field): Field => Object.assign((v: unknown) => check(v), { optional: true as const });
 const token: Field = isToken;
 const flag: Field = (v) => typeof v === 'boolean';
 const id: Field = (v) => Number.isSafeInteger(v) && (v as number) > 0;
@@ -28,7 +31,7 @@ const textOrNull: Field = (v) => v === null || text(v);
 const listOf = (item: Field): Field => (v) => Array.isArray(v) && v.length <= MAX_LIST && v.every(item);
 const cookieName: Field = (v) => typeof v === 'string' && OLD_COOKIE_NAME.test(v);
 
-// The body as JSON, if it is an object with exactly these fields, each passing its check.
+// The body as JSON, if it is an object with exactly these fields (optional ones may be missing), each passing its check.
 async function body<T>(c: Context, fields: Record<keyof T & string, Field>): Promise<T | undefined> {
     const raw = await c.req.text();
     if (raw.length > MAX_BODY_CHARS) return undefined;
@@ -40,10 +43,10 @@ async function body<T>(c: Context, fields: Record<keyof T & string, Field>): Pro
     }
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
     const record = value as Record<string, unknown>;
-    const names = Object.keys(fields);
-    const given = Object.keys(record);
-    if (given.length !== names.length || !given.every((name) => Object.hasOwn(fields, name))) return undefined;
-    return names.every((name) => fields[name as keyof T & string](record[name])) ? (value as T) : undefined;
+    const names = Object.keys(fields) as (keyof T & string)[];
+    if (!Object.keys(record).every((name) => Object.hasOwn(fields, name))) return undefined;
+    if (!names.every((name) => Object.hasOwn(record, name) ? fields[name](record[name]) : fields[name].optional === true)) return undefined;
+    return value as T;
 }
 
 const none = (c: Context): Response => c.body(null, 204);
@@ -79,9 +82,10 @@ export function registerSessionRoutes(app: Hono, store: SessionStore | null, log
     });
 
     // A new sign-in (Login, Setup, a restore): the new cookie, then the deletion of every old cookie the browser sent.
-    // 409 when the account is gone, suspended or has another username: nothing was written.
-    route<{ userId: number; username: string; persistent: boolean; secure: boolean; replaces: string[]; oldCookies: string[] }>('start',
-        { userId: id, username: text, persistent: flag, secure: flag, replaces: listOf(token), oldCookies: listOf(cookieName) },
+    // 409 when the account is gone, suspended or has another username: nothing was written. login (optional, absent is
+    // false): a sign-in on the login page, which queues the "User Login" push with the session (#65 step 6).
+    route<{ userId: number; username: string; persistent: boolean; secure: boolean; replaces: string[]; oldCookies: string[]; login?: boolean }>('start',
+        { userId: id, username: text, persistent: flag, secure: flag, replaces: listOf(token), oldCookies: listOf(cookieName), login: optional(flag) },
         (c, s, input) => {
             const made = s.start(input);
             if (made === null) return empty(c, 409);

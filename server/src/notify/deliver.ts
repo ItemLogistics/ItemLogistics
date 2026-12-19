@@ -1,0 +1,117 @@
+// The two halves of the sender's work on one notification (#65 step 6), between the database and the adapters:
+//   - plan: what a new row of Notifications becomes at fan-out (render.ts with the settings as they are then): one ntfy
+//     delivery for a notice that is switched on, one webhook delivery per enabled endpoint that subscribes to an event.
+//   - resolve and send: a claimed delivery with what it needs at send time (the server, topic and token of ntfy, the
+//     endpoint and its secret), or the reason it is dropped (endpoint deleted or disabled, module off, topic cleared);
+//     then the send itself and what its answer means (rules.ts).
+// Secrets are read here, at each send, and kept only for that send.
+import { mailDomain, type Delivery, type NotificationRow, type Plan } from '../db/notify-queue.ts';
+import type { Db } from '../db/sqlite.ts';
+import { mailReady, sendMail, type Message } from './adapters/mail/index.ts';
+import { mailjetFingerprint } from './adapters/mail/mailjet.ts';
+import { NTFY_TARGET, ntfyFingerprint, ntfyName, ntfyPost } from './adapters/ntfy.ts';
+import { webhookName, webhookPost } from './adapters/webhook.ts';
+import { post, type Outbound } from './http.ts';
+import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
+import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Answer, type Channel, type Outcome } from './rules.ts';
+import {
+    enabledEndpoints, endpoint, mailSettings, moduleOn, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
+} from './settings.ts';
+
+/** The plan of the fan-out, with the settings read once per batch on the fan-out's connection. */
+export function planner(db: Db, now: number, second: number): (row: NotificationRow) => Plan {
+    let ntfy: NtfySettings | undefined;
+    let hooks: { on: boolean; endpoints: Endpoint[] } | undefined;
+    return (row) => {
+        if (row.CreatedAt < now - ms(TOO_OLD_S, second)) return { skipped: 'too-old' };
+        if (typeof row.Payload !== 'string' || row.Payload.length > MAX_PAYLOAD_CHARS) throw new BadRow('payload too large');
+        let payload: unknown;
+        try {
+            payload = JSON.parse(row.Payload);
+        } catch {
+            throw new BadRow('payload is not JSON');
+        }
+        if (row.Kind === 'notice') {
+            ntfy ??= ntfySettings(db);
+            if (!ntfyConfigured(ntfy)) return { deliveries: [] };
+            const push = noticePush(row.Name, payload, ntfy.on);
+            const notAfter = row.CreatedAt + ms(MAX_AGE_S.ntfy, second);
+            return { deliveries: push === null ? [] : [{ channel: 'ntfy', target: NTFY_TARGET, body: JSON.stringify(push), notAfter }] };
+        }
+        if (row.Kind === 'event') {
+            hooks ??= moduleOn(db, 'webhooks') ? { on: true, endpoints: enabledEndpoints(db) } : { on: false, endpoints: [] };
+            const body = envelope(row.Name, row.CreatedAt, row.Payload);
+            const notAfter = row.CreatedAt + ms(MAX_AGE_S.webhook, second);
+            return { deliveries: hooks.endpoints.filter((e) => subscribes(e.events, row.Name)).map((e) => ({ channel: 'webhook', target: String(e.id), body, notAfter })) };
+        }
+        throw new BadRow('unknown kind');
+    };
+}
+
+/** A claimed delivery with what its send needs, or the reason it is dropped instead. */
+export type Resolved =
+    | { readonly channel: 'ntfy'; readonly name: string; readonly fingerprint: string; readonly settings: NtfySettings; readonly push: Push }
+    | { readonly channel: 'webhook'; readonly name: string; readonly fingerprint: null; readonly endpoint: Endpoint; readonly event: string; readonly body: string }
+    | { readonly channel: 'mail'; readonly name: string; readonly fingerprint: string; readonly settings: MailSettings; readonly message: Message }
+    | { readonly drop: string };
+
+function parsed<T>(body: string | null): T | undefined {
+    try {
+        return body === null ? undefined : (JSON.parse(body) as T);
+    } catch {
+        return undefined;
+    }
+}
+
+/** What a delivery needs at send time, read on the claim's connection. */
+export function resolve(db: Db, row: Delivery): Resolved {
+    switch (row.Channel) {
+        case 'ntfy': {
+            const settings = ntfySettings(db);
+            if (!ntfyConfigured(settings)) return { drop: 'not-configured' };
+            const push = parsed<Push>(row.Body);
+            if (push === undefined) return { drop: 'bad-row' };
+            return { channel: 'ntfy', name: ntfyName(settings), fingerprint: ntfyFingerprint(settings), settings, push };
+        }
+        case 'webhook': {
+            if (!moduleOn(db, 'webhooks')) return { drop: 'module-off' };
+            const target = /^[0-9]{1,10}$/.test(row.Target) ? endpoint(db, Number(row.Target)) : undefined;
+            if (target === undefined || !target.enabled) return { drop: 'endpoint-gone' };
+            const event = parsed<{ event?: unknown }>(row.Body)?.event;
+            if (typeof event !== 'string' || row.Body === null) return { drop: 'bad-row' };
+            return { channel: 'webhook', name: webhookName(target), fingerprint: null, endpoint: target, event, body: row.Body };
+        }
+        case 'mail': {
+            if (!moduleOn(db, 'email')) return { drop: 'module-off' };
+            const settings = mailSettings(db);
+            if (!mailReady(settings)) return { drop: 'not-configured' };
+            const message = parsed<Message>(row.Body);
+            if (message === undefined) return { drop: 'bad-row' };
+            const domain = mailDomain(row.Target);
+            return { channel: 'mail', name: domain === '' ? 'mail (no domain)' : `mail (${domain})`, fingerprint: mailjetFingerprint(settings), settings, message };
+        }
+        default:
+            return { drop: 'unknown-channel' };
+    }
+}
+
+/** What a send gave: the outcome for the row and target, and the status for WebhookEndpoints ("error" without one). */
+export interface Sent {
+    readonly outcome: Outcome;
+    readonly status: string;
+}
+
+/** Sends a resolved delivery once. */
+export async function send(r: Exclude<Resolved, { drop: string }>, key: string, options: { second: number; outbound: Outbound; mailUrl?: string }): Promise<Sent> {
+    let answer: Answer;
+    if (r.channel === 'mail') {
+        const result = await sendMail(r.settings, r.message, options);
+        answer = result.status > 0 ? { status: result.status, retryAfter: null, body: '' }
+            : { error: result.reason === 'timeout' ? 'timeout' : result.reason === 'not-configured' ? 'error' : 'unreachable' };
+    } else {
+        const request = r.channel === 'ntfy' ? ntfyPost(r.settings, r.push, options.second)
+            : webhookPost(r.endpoint, r.event, r.body, key, options.second);
+        answer = await post(request, options.outbound);
+    }
+    return { outcome: classify(r.channel as Channel, answer), status: 'status' in answer ? String(answer.status) : 'error' };
+}
