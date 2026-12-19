@@ -191,18 +191,20 @@ test('a send that timed out keeps its place among the 3 a minute longer (its loo
     for (let i = 0; i < 3; i++) addEndpoint(file, `${hung.base}/hook${i}`);
     addEndpoint(file, `${ok.base}/hook`);
     event(file);
-    const h = harness(t, file, { second: 10 }); // 10 s are 100 ms, a minute 600 ms
+    // 10 s are 200 ms, a minute 1.2 s: the hold is long enough to tick within it, also on a loaded machine
+    const h = harness(t, file, { second: 20 });
+    const began = performance.now();
     await h.run();
-    const timedOut = performance.now();
     assert.deepEqual(deliveries(file).map((d) => d['LastResult']), ['timeout', 'timeout', 'timeout', null]);
     h.sender.tick();
-    assert.equal(ok.got.length, 0, 'three places held');
-    for (let i = 0; i < 200 && ok.got.length === 0; i++) {
+    assert.equal(deliveries(file)[3]!['State'], 'pending', 'three places held');
+    for (let i = 0; i < 400 && ok.got.length === 0; i++) {
         await pause(25);
         await h.run();
     }
     assert.equal(ok.got.length, 1);
-    assert.ok(performance.now() - timedOut >= 500, `held ${performance.now() - timedOut} ms`);
+    // Each hold began after its send's time limit: no sooner than 200 ms + 1.2 s after the first tick
+    assert.ok(performance.now() - began >= 1_390, `held ${performance.now() - began} ms`);
 });
 
 test('busy, lost and stop: notify-busy after 60 s without the lock; a result whose claim was taken is lease-lost; stop() writes what came', async (t) => {

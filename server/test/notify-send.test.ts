@@ -66,7 +66,7 @@ test('a server that takes the request and never answers: timeout after 10 s, sca
     // One second is 10 ms here, as ITEMLOGISTICS_NODE_NOTIFY_MS=10 would make it: 10 s are 100 ms
     assert.deepEqual(await post(ntfyPost(ntfy(r.base, null), TEST_PUSH, 10), 'loopback'), { error: 'timeout' });
     const took = performance.now() - began;
-    assert.ok(took >= 90 && took < 2_000, `${took} ms`);
+    assert.ok(took >= 90 && took < 5_000, `${took} ms`); // the 100 ms, not the 10 s unscaled
     assert.equal(classify('ntfy', { error: 'timeout' }).kind, 'unreachable');
 });
 

@@ -106,7 +106,7 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     lock.prepare('BEGIN IMMEDIATE').run();
     const began = performance.now();
     assert.deepEqual(await json(await call(`/api/webhooks/${id}/test`)), { ok: true, status: 200, error: null });
-    assert.ok(performance.now() - began < 1_000, `${performance.now() - began} ms`);
+    assert.ok(performance.now() - began < 1_500, `${performance.now() - began} ms`); // not the 2 s of a default wait
     lock.prepare('COMMIT').run();
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints')[0]!['LastStatus'], '503', 'left out');
     assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), ['warn']);

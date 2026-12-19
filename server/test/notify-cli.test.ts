@@ -2,7 +2,8 @@
 // in process and once through the bundle's entry (src/main.ts).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { chownSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { PAUSED, TARGETS } from '../src/db/notify-queue.ts';
@@ -72,6 +73,8 @@ test('wrong use is 2; no file or no queue is 1; root on a folder it does not own
     const a = io();
     assert.equal(notifyCommand(['pause', '--db', old], a), 1);
     assert.match(a.err_.join(''), /no notification tables/);
+    // The folder belongs to whoever runs the tests; when that is root (CI in a container), it is given to nobody first
+    if (process.getuid?.() === 0) chownSync(dirname(file), 65534, 65534);
     const root = io(0);
     assert.equal(notifyCommand(['pause', '--db', file], root), 2);
     assert.match(root.err_.join(''), /never as root/);

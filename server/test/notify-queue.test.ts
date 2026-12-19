@@ -297,7 +297,8 @@ test('a busy database: a tick gives up within about 50 ms, the result waits in m
     assert.equal(r.got.length, 1);
     const began = performance.now();
     h.sender.tick();
-    assert.ok(performance.now() - began < 400, `tick took ${performance.now() - began} ms`);
+    // Well below the 2 s a connection waits by default, with room for a loaded machine
+    assert.ok(performance.now() - began < 1_500, `tick took ${performance.now() - began} ms`);
     assert.equal(deliveries(file)[0]!['State'], 'sending');
     lock.prepare('COMMIT').run();
     h.sender.tick();

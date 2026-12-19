@@ -18,6 +18,12 @@ const SECRETS = {
     subject: 'Subject-S3CR3T-k1', reply: 'Reply-S3CR3T-l2',
 };
 
+// One second of the sender in ms in this test (the default is SECOND): 10 s of a send's time limit are 2 s
+const SCALE = 200;
+const HOUR = 60 * MINUTE;
+/** A duration of the sender (in real ms) on the harness's clock. */
+const scaled = (ms: number): number => ms * SCALE / SECOND;
+
 test('every log line, LastResult, target state and status line is free of secrets', async (t) => {
     const file = notifyDb(t);
     const KEY = newKey();
@@ -48,19 +54,20 @@ test('every log line, LastResult, target state and status line is free of secret
     notify(file, 'event', 'item.lost', `{"broken": ${JSON.stringify(SECRETS.item)}`);
     notify(file, 'event', 'item.old', payload, NOW - 2 * 24 * 3_600_000);
 
-    // One second is 10 ms: the timeouts and waits pass quickly, the clock is the harness's
-    const h = harness(t, file, { second: 10, mailUrl: `${mailer.base}/mail` });
+    // The clock is the harness's, but the time limit of a send is real: one second is SCALE ms, so a webhook or a push
+    // that hangs times out after 2 s and one that answers has that long to be heard, also on a loaded machine
+    const h = harness(t, file, { second: SCALE, mailUrl: `${mailer.base}/mail` });
     sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt)
         VALUES (999, ?, 'mail', ?, ?, 'pending', 0, 0, ?, 0)`, 'm'.repeat(32), `${SECRETS.recipient}@example.test`,
-    JSON.stringify({ to: `${SECRETS.recipient}@example.test`, subject: SECRETS.subject, html: SECRETS.item, text: SECRETS.item }), h.clock.now() + 3_600_000);
+    JSON.stringify({ to: `${SECRETS.recipient}@example.test`, subject: SECRETS.subject, html: SECRETS.item, text: SECRETS.item }), h.clock.now() + scaled(100 * HOUR));
     for (let i = 0; i < 12; i++) {
         await h.run();
-        h.clock.add(61 * MINUTE * 10 / SECOND);
+        h.clock.add(scaled(61 * MINUTE));
     }
     // A stale lease after more than 5 claims: crashed
     sql(file, "UPDATE NotificationDeliveries SET State = 'sending', Attempts = 6, LeaseUntil = 1 WHERE Id = (SELECT min(Id) FROM NotificationDeliveries)");
     await h.run();
-    h.clock.add(2 * 60 * 10);
+    h.clock.add(scaled(2 * MINUTE));
     h.sender.tick();
     h.sender.cleanUp();
 
@@ -71,9 +78,11 @@ test('every log line, LastResult, target state and status line is free of secret
         headers: { 'X-Internal-Key': KEY, 'X-Internal-Roles': 'Admin', 'X-Internal-Culture': 'en', 'Content-Type': 'application/json' } });
     push.replies = [{ hang: true }];
     mailer.replies = [{ hang: true }];
-    for (const path of ['/api/ntfy/test', `/api/webhooks/${good + 2}/test`, `/api/webhooks/${good + 3}/test`])
-        assert.equal((await call(path)).status, 200, path);
-    const mail = await call('/internal/mail/send', JSON.stringify({ to: `${SECRETS.recipient}@example.test`, subject: SECRETS.subject, html: SECRETS.item, text: SECRETS.item }));
+    // Together: the two that hang wait for their time limits at the same time
+    const paths = ['/api/ntfy/test', `/api/webhooks/${good + 2}/test`, `/api/webhooks/${good + 3}/test`];
+    const [buttons, mail] = await Promise.all([Promise.all(paths.map((path) => call(path))),
+        call('/internal/mail/send', JSON.stringify({ to: `${SECRETS.recipient}@example.test`, subject: SECRETS.subject, html: SECRETS.item, text: SECRETS.item }))]);
+    buttons.forEach((res, i) => assert.equal(res.status, 200, paths[i]));
     assert.equal((await mail.json() as { reason: string }).reason, 'timeout');
 
     const status: string[] = [];

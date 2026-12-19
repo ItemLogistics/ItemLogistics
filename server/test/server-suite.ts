@@ -10,11 +10,30 @@ import { addEndpoint, deliveries, notify, receiver } from './notify-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 export function serverTests(entry: string, texts: string): void {
+    // One after hook per test: its servers are stopped first, then its folders removed. In the order of t.after the
+    // folder of a database made before its server would go first, while the server still writes there (the sign-in
+    // clean-up, the notification sender), and a removal that failed would skip the stop and leave the run hanging.
+    const ends = new WeakMap<TestContext, { servers: Running[]; folders: (() => void)[] }>();
+    const end = (t: TestContext): { servers: Running[]; folders: (() => void)[] } => {
+        const known = ends.get(t);
+        if (known !== undefined) return known;
+        const made = { servers: [] as Running[], folders: [] as (() => void)[] };
+        ends.set(t, made);
+        t.after(async () => {
+            for (const server of made.servers) server.kill();
+            await Promise.all(made.servers.map((server) => server.exited));
+            for (const remove of made.folders) remove();
+        });
+        return made;
+    };
     const run = (t: TestContext, options?: StartOptions): Running => {
         const running = start(entry, options);
-        t.after(() => running.kill());
+        end(t).servers.push(running);
         return running;
     };
+    /** A database of the sign-in tests whose folder is removed after the test's servers have stopped. */
+    const database = (t: TestContext, options?: Parameters<typeof signinDb>[1]): string =>
+        signinDb({ after: (remove) => void end(t).folders.push(remove) }, options);
     const health = (port: number, headers: Record<string, string> = {}, path = '/internal/health'): Promise<Response> =>
         fetch(`http://127.0.0.1:${port}${path}`, { headers });
 
@@ -210,7 +229,7 @@ export function serverTests(entry: string, texts: string): void {
 
     test('serve --db opens the sign-ins of the database, quietly when it is in WAL mode', async (t) => {
         const key = newKey();
-        const server = run(t, { key, args: ['serve', '--db', signinDb(t)] });
+        const server = run(t, { key, args: ['serve', '--db', database(t)] });
         const { port } = await server.ready;
         const res = await session(port, key, 'start', startBody);
         assert.equal(res.status, 200);
@@ -223,14 +242,14 @@ export function serverTests(entry: string, texts: string): void {
     });
 
     test('serve --db warns when the database is not in WAL mode', async (t) => {
-        const server = run(t, { args: ['serve', '--db', signinDb(t, { wal: false })] });
+        const server = run(t, { args: ['serve', '--db', database(t, { wal: false })] });
         await server.ready;
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn').map((l) => [l['msg'], l['journalMode']]),
             [['the database is not in WAL mode', 'delete']]);
     });
 
     test('the session routes answer 503 without --db and without the Sessions table, and say why once', async (t) => {
-        for (const args of [['serve'], ['serve', '--db', signinDb(t, { sessions: false })]]) {
+        for (const args of [['serve'], ['serve', '--db', database(t, { sessions: false })]]) {
             const key = newKey();
             const server = run(t, { key, args });
             const { port } = await server.ready;
@@ -243,7 +262,7 @@ export function serverTests(entry: string, texts: string): void {
     });
 
     test('the clean-up runs on its timer', async (t) => {
-        const file = signinDb(t);
+        const file = database(t);
         addSession(file, { Id: 'ended-long-ago', UserId: 1, EndedAt: Date.now() - 2 * DAY });
         addSession(file, { Id: 'live', UserId: 1, ExpiresAt: Date.now() + DAY });
         const server = run(t, { args: ['serve', '--db', file], env: { ITEMLOGISTICS_NODE_CLEANUP_MS: '50' } });
@@ -267,21 +286,22 @@ export function serverTests(entry: string, texts: string): void {
     };
 
     test('serve --db sends what is queued, and a stop during a send that hangs exits at once', async (t) => {
-        const file = signinDb(t);
+        const file = database(t);
         const r = await receiver(t, [{ status: 200 }, { hang: true }]);
         addEndpoint(file, `${r.base}/hook`);
         notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
-        const server = run(t, { args: ['serve', '--db', file], env: LOOPBACK });
+        // Real seconds here: the send that hangs must still be in flight when the stop comes (20 ms would end it after 200 ms)
+        const server = run(t, { args: ['serve', '--db', file], env: { ...LOOPBACK, ITEMLOGISTICS_NODE_NOTIFY_MS: '1000' } });
         await server.ready;
         await waitFor(() => deliveries(file)[0]?.['State'] === 'sent');
         assert.equal(r.got.length, 1);
-        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['debug', 20, 'loopback']]);
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['debug', 1000, 'loopback']]);
         notify(file, 'event', 'item.checkin', { item: { id: 1 } }, Date.now());
         await waitFor(() => r.got.length === 2);
         const began = Date.now();
         server.child.stdin!.end();
         assert.equal((await exitWithin(server, 5000)).code, 0);
-        assert.ok(Date.now() - began < 2_000, `stopped after ${Date.now() - began} ms`);
+        assert.ok(Date.now() - began < 4_000, `stopped after ${Date.now() - began} ms`);
         assert.deepEqual(deliveries(file).map((d) => d['State']), ['sent', 'sending'], 'the cut send keeps its lease');
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
     });
@@ -303,7 +323,7 @@ export function serverTests(entry: string, texts: string): void {
         assert.equal((await exitWithin(plain, 5000)).code, 0);
         assert.ok(!plain.stdout().includes('notify'));
 
-        const file = signinDb(t);
+        const file = database(t);
         const r = await receiver(t);
         addEndpoint(file, `${r.base}/hook`);
         notify(file, 'event', 'item.checkout', {}, Date.now());

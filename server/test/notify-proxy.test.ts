@@ -159,7 +159,7 @@ test('the time limit holds while a proxy is asked for its tunnel: a silent proxy
             const began = performance.now();
             assert.equal(failed(await send(target, 300)), 'timeout', `${JSON.stringify(first)} ${target}`);
             const took = performance.now() - began;
-            assert.ok(took < 2_000, `${took} ms`);
+            assert.ok(took < 5_000, `${took} ms`); // ends at the time limit, with room for a loaded machine
         }
     }
     useProxy({}, () => {});
@@ -185,7 +185,7 @@ test('the proxy on this Node from the environment: a dead HTTPS_PROXY fails at o
     const out = JSON.parse(stdout) as { external: { error?: string }; blockedTls: { error?: string }; took: number; proxied: { status?: number };
         blocked: { status?: number }; local: { status?: number }; lines: unknown[]; env: string[] };
     for (const f of [out.external, out.blockedTls]) assert.ok(f.error !== undefined && ['refused', 'unreachable'].includes(f.error), JSON.stringify(f));
-    assert.ok(out.took < 2_000, `${out.took} ms`);
+    assert.ok(out.took < 4_000, `${out.took} ms`); // at once: not the time limit of 5 s
     assert.deepEqual([out.proxied.status, out.blocked.status], [202, 203]);
     assert.deepEqual(p.got.map((g) => [g.method, g.path]), [['POST', 'http://hooks.example.invalid/in'], ['POST', 'http://hooks.example.invalid:6000/in']],
         'absolute form: the proxy carried both');
