@@ -89,7 +89,8 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
 - **Database:** `--db` names the shared database file, an absolute path (#65 step 5b). Node keeps the sign-ins there
   (`src/signin`, see "Sign-in" below): the routes `POST /internal/session/{check,start,keep,bridge,end}`, which .NET
   calls, and the sign-out `POST /Auth/Logout`, which .NET forwards. A connection per call; a write waits at most 2 s for
-  the lock and then answers 503. Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
+  the lock and then answers 503, and a `start` not done 2.5 s after its request came answers 503 and writes nothing
+  (.NET waits 3 s, so a sign-in it reports as failed never happens, nor does its `login` push). Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
   at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
   hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
 - **Notifications:** with `--db` and the queue tables, the sender runs (see "Notifications" below).
@@ -188,9 +189,11 @@ the API calls grew by 0.04 to 0.29 ms and that of the pages fell by 0.7 to 1.1 m
 
 Pushes to ntfy, webhooks and (from #13) mail go through a queue in the shared database (`src/db/notify-queue.ts`, tables
 of m0004). A change writes a row of `Notifications` (`Kind` `notice` or `event`, `Name`, the JSON `Payload`) in its own
-transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. Until #65
-step 6c no program writes `Notifications` but the sign-in below, which nothing asks for yet, so the sender finds
-nothing to do: an idle tick only reads and takes no write lock.
+transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. Since #65
+step 6c the .NET app sends nothing itself: `QueuedMessages` (Infrastructure) writes the rows of a stock change inside
+its transaction, right before the commit (`StockTransaction`), so a message that cannot be written fails the change and
+a failed change leaves no message; a sign-in writes its `login` notice through `/internal/session/start` below. An idle
+tick only reads and takes no write lock.
 
 - **Tick:** every second, on the main thread, with a connection of its own. It writes the results that waited, fans out
   up to 200 notifications above the mark (`NodeState` `notify.expanded-to`) in one `BEGIN IMMEDIATE` with the mark,
@@ -199,12 +202,27 @@ nothing to do: an idle tick only reads and takes no write lock.
   finds each target; its rows are then read in order up to the first due one, so rows waiting for a later retry ahead
   of it add to the cost) and takes the write lock only when there is something to claim, expire, fail or drop: rows
   that wait for their time or for a target that is down or paused cost no lock. The sends run outside any transaction; a result is written where
-  the token still holds. Every write waits at most 50 ms for the lock and is otherwise left for the next tick. So a
-  target gets at most one send a second and the sender at most 3: a backlog of 1,000 webhook rows on 3 endpoints takes
-  about 6 minutes. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may
+  the token still holds. node:sqlite is synchronous, so one try for the write lock waits at most 5 ms; a tick that found
+  the database busy is tried again every 5 ms, with the event loop free in between, for up to 50 ms, and is otherwise
+  left for the next tick (a send's result is then kept in memory). When a send ends, its result is written and the
+  free place claimed at once, in the same tries (the sends that ended in the same turn of the event loop together; no
+  fan-out there): a target that stays up (its row sent, or failed for good) sends its next due row right after it,
+  still one at a time, so 20 webhooks to one endpoint take about as long as 20 answers, not 20 seconds. A target that
+  answered 408, 425, 429 or 5xx (busy, rows due for a retry) waits for the next tick, so a receiver that limits or is
+  overloaded keeps the pace of one try a second. The free places go to the target that waited longest
+  (`src/notify/turns.ts`): a target whose send ended goes behind every target that waits, so with any number of busy
+  targets the places go round, one send each per round; a slow target holds only its own place; a target that goes
+  down or is paused stops at once. That claim does not walk the whole queue: it reads the heads of the targets the
+  last tick found with a due row and of those whose send ended since, and only of targets it may claim, so targets
+  that wait for a later retry or are down cost it nothing (rows that came due after the tick wait for the next one).
+  There is one chain of tries at a time; a tick or a send's end that comes meanwhile is done by its next try. That
+  claim commits without waiting for the disk (`synchronous = NORMAL`, which WAL keeps consistent; a flush per send
+  blocked the event loop for about 10 ms each while the app wrote too): a power cut can lose its last results and
+  claims, and those rows are then sent again with the same key. The tick, which fans out and so writes the keys, and
+  the stop still flush each commit. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may
   still hold one of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
 - **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `batch`) become one ntfy push with the texts
-  of `NtfyService` and `BatchPush`, when a topic is set and that push is switched on; events become one webhook
+  the .NET app sent before step 6c (`render.ts`), when a topic is set and that push is switched on; events become one webhook
   delivery per enabled endpoint that subscribes, when the webhooks module is on, with the body
   `{"event":..,"timestamp":..,"data":<Payload as written>}`. A notification older than 24 h gets none (`too-old`); a
   target with 10,000 open deliveries gets new ones as dropped (`overflow`).
@@ -259,17 +277,24 @@ node server.mjs notify status --db <file>    # JSON: the pause, the mark, per ta
 Exit codes 0 done, 1 the database cannot be used, 2 wrong use. Without code: the webhooks module off, the ntfy topic
 cleared or the email module off stop that channel at the next fan-out or send.
 
-Node answers, once the .NET app forwards them (step 6c), the Test buttons `POST /api/ntfy/test` and
-`POST /api/webhooks/{id}/test` (Admin; JSON as .NET's handlers; a test send ignores a pause or back-off and opens the
-target when it gets through), and the internal `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB,
-one address of at most 320 characters, not blank, without CR, LF, `,` or `;`, else 400; any other address goes to
-Mailjet, whose error comes back as today; answers `{reason, status, message, field}`) and `POST /internal/mail/ready`
-(`{}`; answers `{ready}`). `POST /internal/session/start` takes an optional `login: true`, which queues the
-`login` notice with the session.
+Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}/test`, which the .NET app forwards
+(`NodeHostRules.Routes`; it checks the Admin role first and answers 503 while Node does not answer; JSON as .NET's
+handlers gave; a test send ignores a pause or back-off and opens the target when it gets through; the status of a
+webhook test is tried for up to 2 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's), and the internal routes of the .NET app's
+`EmailSender`: `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB, else 400; answers `{reason,
+status, message, field}`: `not-configured` first, then `refused` for an address Node does not send to, one that is
+blank, longer than 320 characters or has CR, LF, `,` or `;`, which the page shows as "Enter a valid email address.";
+any other address goes to Mailjet, whose error comes back as today) and `POST /internal/mail/ready` (`{}`; answers
+`{ready}`). `EmailSender` waits 3 s for `ready` and 20 s for `send`; without an answer, also a connection that breaks
+while the answer is read, email counts as not set up (the forgot-password link is hidden) and a send fails with
+"Could not reach Mailjet". `POST
+/internal/session/start` takes an optional `login: true`, which the sign-in form sends and which queues the `login`
+notice with the session.
 
 For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is the length of one second of the sender,
 and every time above but retention scales with it; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1
-before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets it for every app it starts.
+before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets both for every app it starts, the
+sender ten times as fast (100).
 
 ## Translations
 

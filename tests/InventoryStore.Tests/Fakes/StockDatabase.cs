@@ -20,16 +20,16 @@ public sealed class StockDatabase : IAsyncLifetime
     public FailureSwitch Failure { get; } = new();
     public MovableClock Clock { get; } = new();
 
-    // file: the database of another StockDatabase, as the app finds it after a restart. That one deletes it.
-    public StockDatabase(string? file = null)
+    // file: the database of another StockDatabase, as the app finds it after a restart. That one deletes it. queue: the
+    // messages go into the app's queue table (QueuedMessages, #65 step 6) instead of to Messages.
+    public StockDatabase(string? file = null, bool queue = false)
     {
         _ownsFile = file is null;
         File = file ?? Path.Combine(Path.GetTempPath(), $"stock-{Guid.NewGuid():N}.db");
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddInfrastructure($"Data Source={File}");
-        services.AddSingleton<IWebhookService>(Messages);
-        services.AddSingleton<INtfyService>(Messages);
+        if (!queue) services.AddSingleton<IWebhookService>(Messages).AddSingleton<INtfyService>(Messages);
         services.AddSingleton<IAppTimeZone>(new FixedZoneClock("UTC"));
         services.AddSingleton<IHostingMode, SelfHosted>();
         services.AddSingleton(Failure);

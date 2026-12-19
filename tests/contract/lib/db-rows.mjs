@@ -13,7 +13,8 @@
 //   - Notifications.CreatedAt: the time a message was queued
 // Tables that do not exist (an older database) are simply not read.
 // Left out by db-writes.mjs only (phase A), as the sign-in of the four users at the start of a run sets and writes them:
-//   - Users.LastLoginAt and the ActivityLogs rows with the action "Login"
+//   - Users.LastLoginAt, the ActivityLogs rows with the action "Login" and the Notifications rows of the login push
+//     (notice/login, queued with the sign-in from #65 step 6c), and the id counters of both tables (db-writes.mjs)
 // Phase B reads them too (signIns), as a write may sign in (the sign-in page, the own new password); its harness signs
 // in only before it reads the rows of a case or after it read them again (lib/writes.mjs).
 import { DatabaseSync } from 'node:sqlite';
@@ -26,7 +27,8 @@ import { W } from './write-fixtures.mjs';
 export const IGNORED = { ApiKeys: ['LastUsedAt'], Notifications: ['CreatedAt'] };
 export const IGNORED_TABLES = ['Sessions', 'NodeState', 'NotificationDeliveries'];
 const SIGN_IN_COLUMNS = { Users: ['LastLoginAt'] };
-export const signInRow = (table, row) => table === 'ActivityLogs' && row.Action === 'Login';
+export const signInRow = (table, row) => (table === 'ActivityLogs' && row.Action === 'Login')
+    || (table === 'Notifications' && row.Kind === 'notice' && row.Name === 'login');
 
 export const dbFile = dir => join(dir, 'inventory-dev.db');
 

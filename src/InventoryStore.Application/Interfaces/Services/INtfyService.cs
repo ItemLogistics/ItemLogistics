@@ -9,7 +9,5 @@ public interface INtfyService
     // Checkouts and returns booked together, as one message.
     Task NotifyBatchAsync(IReadOnlyList<ItemPush> pushes);
     Task NotifyLostAsync(string itemName, string checkedOutBy);
-    Task NotifyLowStockAsync(string itemName, int available, int minimum);
-    Task NotifyLoginAsync(string username);
-    Task<(bool ok, int statusCode)> SendTestAsync();
+    Task NotifyLowStockAsync(int itemId, string itemName, int available, int minimum);
 }

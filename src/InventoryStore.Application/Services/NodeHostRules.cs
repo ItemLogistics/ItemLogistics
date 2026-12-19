@@ -51,18 +51,20 @@ public static partial class NodeHostRules
     /// <summary>An internal header: never taken from a client, never passed on from Node's answers.</summary>
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5), and in
-    /// Development the test route. Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and
-    /// forwards it; it answers 503 while Node cannot.</summary>
+    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5, the Test buttons
+    /// of the notifications since step 6), and in Development the test route. Each has a .NET stand-in
+    /// (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and forwards it; it
+    /// answers 503 while Node cannot.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
-        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"),
+        new("POST", "/api/ntfy/test", "Admin"), new("POST", "/api/webhooks/{id:int}/test", "Admin"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>
     public static string CanonicalPath(string pattern, IReadOnlyDictionary<string, object?> values) =>
         Parameter().Replace(pattern, m => Uri.EscapeDataString(values.GetValueOrDefault(m.Groups[1].Value)?.ToString() ?? ""));
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"\{([A-Za-z_][A-Za-z0-9_]*)\}")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}")]
     internal static partial System.Text.RegularExpressions.Regex Parameter();
 
     public static bool IsForwarded(IReadOnlyList<NodeRoute> routes, string method, string? pattern) =>
@@ -78,18 +80,20 @@ public sealed record NodeTarget(string Prefix, string Key, int ProcessId)
     public override string ToString() => $"NodeTarget {{ Prefix = {Prefix}, Key = <key>, ProcessId = {ProcessId} }}";
 }
 
-/// <summary>A route Node answers. Node's own /internal/ routes are only for the app and are never forwarded.</summary>
+/// <summary>A route Node answers. Node's own /internal/ routes are only for the app and are never forwarded. Roles: the
+/// roles the app requires before it forwards (as [Authorize(Roles = ...)]), null for none.</summary>
 public sealed record NodeRoute
 {
     public string Method { get; }
     public string Pattern { get; }
+    public string? Roles { get; }
 
-    public NodeRoute(string method, string pattern)
+    public NodeRoute(string method, string pattern, string? roles = null)
     {
         if (!pattern.StartsWith('/') || pattern.StartsWith("/internal", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"Node cannot answer {pattern} for clients", nameof(pattern));
         if (pattern.Count(c => c is '{' or '}') != 2 * NodeHostRules.Parameter().Count(pattern)) // CanonicalPath rebuilds no other
-            throw new ArgumentException($"Node cannot answer {pattern}: only plain {{name}} parameters", nameof(pattern));
-        (Method, Pattern) = (method, pattern);
+            throw new ArgumentException($"Node cannot answer {pattern}: only plain {{name}} and {{name:int}} parameters", nameof(pattern));
+        (Method, Pattern, Roles) = (method, pattern, roles);
     }
 }

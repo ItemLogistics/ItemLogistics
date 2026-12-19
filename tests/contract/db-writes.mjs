@@ -15,13 +15,13 @@ if (!dir || !file || (mode && mode !== 'compare')) {
 
 // Every row as "table<TAB>json", the ignored rows and columns removed, sorted so that the order of the rows does not
 // matter. The id counters of AUTOINCREMENT tables too: a row added and deleted again leaves no row, but moves the
-// counter. ActivityLogs counts the sign-ins of every run.
+// counter. ActivityLogs and Notifications count the sign-ins of every run (lib/db-rows.mjs, signInRow).
 function snapshot() {
     const { tables, sequence } = readRows(dbFile(dir));
     const rows = [];
     for (const [table, list] of Object.entries(tables)) for (const row of list) rows.push(`${table}\t${JSON.stringify(row)}`);
     for (const [name, seq] of Object.entries(sequence))
-        if (name !== 'ActivityLogs') rows.push(`sqlite_sequence\t${JSON.stringify({ name, seq })}`);
+        if (name !== 'ActivityLogs' && name !== 'Notifications') rows.push(`sqlite_sequence\t${JSON.stringify({ name, seq })}`);
     return rows.sort();
 }
 

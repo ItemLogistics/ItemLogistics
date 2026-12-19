@@ -56,11 +56,11 @@
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
       "InventoryStore.App/Program.cs: GET /api/webhooks",
       "InventoryStore.App/Program.cs: POST /api/webhooks",
-      "InventoryStore.App/Program.cs: POST /api/webhooks/{id:int}/delete",
-      "InventoryStore.App/Program.cs: POST /api/webhooks/{id:int}/test",
-      "InventoryStore.App/Services/WebhookService.cs: DispatchAsync"
+      "InventoryStore.App/Program.cs: POST /api/webhooks/{id:int}/delete"
     ],
-    "routes": [],
+    "routes": [
+      "POST /api/webhooks/{id:int}/test"
+    ],
     "pages": [
       "settings/settings-modules",
       "settings/settings-modules-webhooks"

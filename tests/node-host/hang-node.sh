@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stands in for node in tests/node-host: the real node ($REAL_NODE) with the same arguments and stdin, but with
 # hang-route.mjs loaded first, so Node takes requests to the test route (and, while the file HANG_CHECK names exists,
-# to the sign-in check) and never answers them.
+# to the sign-in check; while HANG_NOTIFY names one, to the notification tests and the mail routes) and never answers
+# them.
 set -eu
 exec "$REAL_NODE" --import "$(dirname "$0")/hang-route.mjs" "$@"

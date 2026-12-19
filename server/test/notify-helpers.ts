@@ -14,8 +14,8 @@ export const MINUTE = 60 * SECOND;
 type Value = string | number | bigint | null;
 const bind = (values: Value[]): (string | bigint | null)[] => values.map((v) => (typeof v === 'number' ? int(v) : v));
 
-/** A database file of this release (current.sql, WAL, the accounts of the sign-in tests). */
-export const notifyDb = (t: { after(fn: () => void): void }): string => signinDb(t);
+/** A database file of this release (current.sql, WAL unless told otherwise, the accounts of the sign-in tests). */
+export const notifyDb = (t: { after(fn: () => void): void }, options: { wal?: boolean } = {}): string => signinDb(t, options);
 
 // The tests' own connections wait for a lock as the app's do: a server under test writes every few milliseconds.
 const open = (file: string): DatabaseSync => new DatabaseSync(file, { timeout: 5_000 });

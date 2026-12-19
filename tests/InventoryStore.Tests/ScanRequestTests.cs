@@ -66,7 +66,7 @@ public class ScanRequestTests : IAsyncLifetime
             Assert.Equal(kitBack.KitsBack, kitAgain.KitsBack);
             Assert.Equal(2, Assert.Single(await _db.Read(db => db.CheckoutRecords.Where(r => r.InventoryItemId == drill).ToListAsync())).Quantity);
             Assert.Equal(2, await Out(restarted, drill));
-            Assert.Empty(restarted.Messages.Sent);    // no push, no webhook: nothing happened
+            Assert.Empty(restarted.Messages.Queued);    // no push, no webhook: nothing happened
 
             // Asking gives the saved answer, but only to the same user
             Assert.Equal(kitBack.KitsBack, (await Find(restarted, "lost-2"))!.KitsBack);
@@ -276,15 +276,5 @@ public class ScanRequestTests : IAsyncLifetime
         await Move(_db, drill, "second");
         Assert.Equal(["second"], await Saved());
         Assert.Equal(2, await Out(_db, drill));
-    }
-
-    [Fact]
-    public void TheTitleOfABatchPush_CountsPieces_LikeItsLines()
-    {
-        var pushes = new[] { new ItemPush(PushKind.CheckOut, "Cable tester", "Grp", 2), new ItemPush(PushKind.CheckOut, "Laptop", "Grp", 2) };
-        Assert.Equal(("4 Items Checked Out", "arrow_up"), BatchPush.Title(pushes));
-        Assert.Equal("3 Items Checked Out or Returned",
-            BatchPush.Title([new ItemPush(PushKind.CheckOut, "Drill", "Anna", 1), new ItemPush(PushKind.CheckIn, "Saw", "Ben", 2)]).Title);
-        Assert.Equal("5 Items Returned", BatchPush.Title([new ItemPush(PushKind.CheckIn, "Saw", "Ben", 5), new ItemPush(PushKind.CheckIn, "Saw", "Cem", 0)]).Title);
     }
 }

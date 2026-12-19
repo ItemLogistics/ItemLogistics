@@ -6,8 +6,15 @@
 // its own connection, the way a Node server will write: BEGIN IMMEDIATE, read the quantity, write it and a
 // StockMovements row, COMMIT, with a short busy timeout and retries. The different amounts show which side lost a
 // change. With UNSAFE=1 Node reads before BEGIN, so the check must find lost changes (to see that it can).
+// Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
+// here. Each booking of .NET queues one notification (item.consumed) with its change; per round the check wants as many
+// new rows as bookings, one webhook per row with a delivery key of its own, each within 10 s after the last booking,
+// and no push (the item never runs low, and a consume pushes nothing else). The 10 s hold at app.sh's pace (the sender
+// ten times as fast) and at the installed one (ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
+// rows one after the other, so the last webhook follows the last booking within about a tick and the 60 answers.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
+import http from 'node:http';
 import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 
@@ -85,14 +92,35 @@ function seed(dir) {
 const quantile = (list, q) => list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))] : 0;
 const ms = list => `median ${quantile(list, 0.5).toFixed(0)} ms, max ${Math.max(0, ...list).toFixed(0)} ms`;
 
-async function round(file, baseUrl, id, n, bookings, workers) {
+// The receiver of the pushes (/ntfy/race) and the webhook (/hook), and the settings and endpoint that send to it.
+async function receiver(file) {
+    const got = [];
+    const server = http.createServer((q, s) => {
+        q.resume();
+        q.on('end', () => { got.push({ path: q.url, key: q.headers['x-itemlogistics-delivery'], at: performance.now() }); s.end('{}'); });
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`, now = efDate();
+    const db = new DatabaseSync(file, { timeout: 5000 });
+    for (const [key, value] of [['ntfy.server', `${base}/ntfy`], ['ntfy.topic', 'race'], ['ntfy.notify.checkout', 'true'],
+        ['ntfy.notify.checkin', 'true'], ['ntfy.notify.lowstock', 'true'], ['module.webhooks.enabled', 'true']])
+        db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value`)
+            .run(key, value, now);
+    db.prepare(`INSERT INTO WebhookEndpoints (Url, Events, Enabled, CreatedAt) VALUES (?, 'all', 1, ?)`).run(`${base}/hook`, now);
+    db.close();
+    return { got, close: () => server.close() };
+}
+const lastId = db => db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function round(file, baseUrl, id, n, bookings, workers, got) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const state = () => ({
         quantity: db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?').get(id).Quantity,
         consumes: db.prepare(`SELECT count(*) AS n FROM StockMovements WHERE InventoryItemId = ? AND ChangeType = 'Consume'`).get(id).n,
         restocks: db.prepare(`SELECT count(*) AS n FROM StockMovements WHERE InventoryItemId = ? AND ChangeType = 'Restock'`).get(id).n,
     });
-    const before = state();
+    const before = state(), mark = lastId(db), seen = got.length;
 
     // The workers open their connections first and wait; then both sides start at the same moment.
     const start = new Int32Array(new SharedArrayBuffer(4));
@@ -120,9 +148,16 @@ async function round(file, baseUrl, id, n, bookings, workers) {
             return { ok: res.status === 200, error: res.status === 200 ? null : `${res.status} ${text.slice(0, 200)}`, ms: performance.now() - s };
         } catch (e) { return { ok: false, error: e.message, ms: performance.now() - s }; }
     }));
+    const lastBooking = performance.now();
     const node = (await Promise.all(done)).flat();
     const took = performance.now() - t0;
     const after = state();
+    const rows = db.prepare('SELECT Name FROM Notifications WHERE Id > ?').all(mark).map(r => r.Name);
+    const hooks = () => got.slice(seen).filter(r => r.path === '/hook');
+    while (new Set(hooks().map(r => r.key)).size < rows.length && performance.now() - lastBooking < 10_000) await sleep(50);
+    await sleep(300); // a delivery sent twice would come now
+    const delivered = hooks(), keys = new Set(delivered.map(r => r.key));
+    const latest = Math.max(0, ...delivered.map(r => r.at - lastBooking));
     // How often the order of the bookings changes from one side to the other: 1 would mean they did not overlap.
     const sides = db.prepare('SELECT ChangeType AS t FROM StockMovements WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT ?')
         .all(id, 2 * bookings).map(r => r.t);
@@ -139,10 +174,16 @@ async function round(file, baseUrl, id, n, bookings, workers) {
     if (after.consumes - before.consumes !== okNet) problems.push(`${after.consumes - before.consumes} Consume movements for ${okNet} bookings`);
     if (after.restocks - before.restocks !== okNode) problems.push(`${after.restocks - before.restocks} Restock movements for ${okNode} bookings`);
     if (errors.some(e => /locked|busy/i.test(e))) problems.push('"database is locked" seen');
+    if (rows.length !== okNet || rows.some(r => r !== 'item.consumed')) problems.push(`${rows.length} notifications queued for ${okNet} bookings`);
+    if (keys.size !== rows.length || delivered.length !== rows.length || delivered.some(r => !/^[0-9a-f]{32}$/.test(r.key ?? '')))
+        problems.push(`${delivered.length} webhooks with ${keys.size} delivery keys for ${rows.length} notifications`);
+    if (latest > 10_000) problems.push(`the last webhook ${latest.toFixed(0)} ms after the last booking`);
+    if (got.slice(seen).some(r => r.path !== '/hook')) problems.push('a push was sent');
     for (const e of [...new Set(errors)].slice(0, 5)) problems.push(`error: ${e}`);
     const retries = node.reduce((s, r) => s + r.tries, 0);
     console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; .NET ${ms(dotnet.map(r => r.ms))}; ` +
-        `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}` +
+        `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}; ` +
+        `${keys.size} webhooks, the last ${latest.toFixed(0)} ms after the last booking` +
         (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, turns };
 }
@@ -156,22 +197,29 @@ async function race(dir, baseUrl) {
     db.close();
     if (!item) { console.error(`no item "${ITEM}" in ${file}: run "race.mjs seed" first`); return 1; }
     console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`);
+    const deliveries = await receiver(file);
     // The first bookings of a fresh app are slow; without these, Node would be done before .NET starts. They are
     // counted in the quantity a round starts with.
     for (let i = 0; i < 5; i++) await fetch(`${baseUrl}/api/v1/consumables/${item.Id}/consume`, {
         method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' }, body: '{"quantity":1}',
     }).then(r => r.text());
+    // and their webhooks, before the first round counts
+    const warm = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const warmed = warm.prepare(`SELECT count(*) AS n FROM Notifications WHERE Name = 'item.consumed'`).get().n;
+    warm.close();
+    for (let i = 0; i < 100 && deliveries.got.filter(r => r.path === '/hook').length < warmed; i++) await sleep(100);
     let failed = mode !== 'wal';
     if (failed) console.log('FAIL the database is not in WAL mode');
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
     // busy runner that can happen. The run fails when the sides never really took turns.
     let mostTurns = 0;
     for (let n = 1; n <= rounds; n++) {
-        const r = await round(file, baseUrl, item.Id, n, bookings, workers);
+        const r = await round(file, baseUrl, item.Id, n, bookings, workers, deliveries.got);
         if (!r.ok) failed = true;
         mostTurns = Math.max(mostTurns, r.turns);
     }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
+    deliveries.close();
     return failed ? 1 : 0;
 }
 

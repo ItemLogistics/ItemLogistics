@@ -97,7 +97,8 @@ export function switchOff(dataDir, module) {
     return putSettings(dataDir, { [`module.${module}.enabled`]: 'false' });
 }
 
-// The ntfy settings of the Settings page (NtfyService.cs): the server, topic and token, and a switch per kind of push.
+// The ntfy settings of the Settings page (read by Node, server/src/notify/settings.ts): the server, topic and token,
+// and a switch per kind of push.
 export const NTFY_KINDS = ['checkout', 'checkin', 'lost', 'lowstock', 'login'];
 
 // ntfyOn(dataDir, { server, topic, token }): sets up ntfy push notifications with every kind switched on, the same way

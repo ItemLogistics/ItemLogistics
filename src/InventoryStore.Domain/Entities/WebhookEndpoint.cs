@@ -1,7 +1,7 @@
 namespace InventoryStore.Domain.Entities;
 
 // A configured outbound webhook target for the Webhooks & Integrations module. Global config
-// (not item-owned). When Secret is set, deliveries are signed with HMAC-SHA256.
+// (not item-owned). When Secret is set, deliveries are signed with HMAC-SHA256. Node sends them (server/src/notify).
 public class WebhookEndpoint
 {
     public int Id { get; set; }
@@ -12,9 +12,4 @@ public class WebhookEndpoint
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public string? LastStatus { get; set; }
     public DateTime? LastSentAt { get; set; }
-
-    public bool Subscribes(string eventName) =>
-        string.Equals(Events, "all", StringComparison.OrdinalIgnoreCase)
-        || Events.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                 .Any(e => string.Equals(e, eventName, StringComparison.OrdinalIgnoreCase));
 }

@@ -49,6 +49,15 @@ export function runScript(db: Db, sql: string): void {
     }
 }
 
+/**
+ * synchronous NORMAL on this connection when its file is in WAL mode, which keeps a commit without a flush consistent;
+ * in any other journal mode the connection stays at FULL. wal: the mode, when it is known already. Whether it is WAL.
+ */
+export function walNormal(db: Db, wal = String(scalar(db, 'PRAGMA journal_mode')) === 'wal'): boolean {
+    if (wal) run(db, 'PRAGMA synchronous = NORMAL');
+    return wal;
+}
+
 /** An identifier in double quotes, as EF writes them. */
 export const ident = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 

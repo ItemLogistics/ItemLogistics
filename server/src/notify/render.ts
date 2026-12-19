@@ -1,6 +1,6 @@
-// What a notification becomes (#65 step 6), byte for byte as the .NET senders made it before: the ntfy pushes
-// (NtfyService.cs, BatchPush.cs: fixed English texts) and the webhook body (WebhookService.cs: {event, timestamp, data}
-// through System.Text.Json without options). Pure functions; the payloads are the JSON the producers wrote
+// What a notification becomes (#65 step 6), byte for byte as the .NET senders made it until step 6c removed them: the
+// ntfy pushes (NtfyService.cs, BatchPush.cs: fixed English texts) and the webhook body (WebhookService.cs: {event,
+// timestamp, data} through System.Text.Json without options); the C# is in the history before 6c. Pure functions; the payloads are the JSON the producers wrote
 // (db/notify-queue.ts, the 'notice' and 'event' rows of Notifications).
 import { jsonString } from '../lib/dotnet-json.ts';
 import { isBlank, trimNet } from '../signin/rules.ts';
@@ -28,7 +28,7 @@ export interface NoticeSwitches {
 /** A row that cannot be rendered: unknown name, wrong shape. It gets no delivery and one log line with its id. */
 export class BadRow extends Error {}
 
-/** WebhookEndpoint.Subscribes: "all" (any case, not trimmed) is everything, else one entry of the comma list. */
+/** As WebhookEndpoint.Subscribes did (before 6c): "all" (any case, not trimmed) is everything, else one entry of the comma list. */
 export function subscribes(events: string, name: string): boolean {
     const same = (a: string, b: string): boolean => a.toUpperCase() === b.toUpperCase();
     return same(events, 'all') || events.split(',').map(trimNet).filter((e) => e !== '').some((e) => same(e, name));
@@ -49,9 +49,9 @@ export function stjTimestamp(ms: number, ticks = 0): string {
 export const envelope = (name: string, createdAt: number, payloadText: string): string =>
     `{"event":${jsonString(name, 'default')},"timestamp":"${stjTimestamp(createdAt)}","data":${payloadText}}`;
 
-/** The body of the webhook test (WebhookService.SendTestAsync). */
+/** The body of the webhook test (WebhookService.SendTestAsync before 6c). */
 export const TEST_DATA = '{"message":"Test delivery from Inventory Store."}';
-/** The ntfy test push (NtfyService.SendTestAsync). */
+/** The ntfy test push (NtfyService.SendTestAsync before 6c). */
 export const TEST_PUSH: Push = { title: 'Test Notification', body: 'This is a test notification from Inventory Store.', tags: 'bell', priority: 'default' };
 
 // A C# string in an interpolation: null is ''. Anything else is not what a producer writes.
@@ -84,12 +84,12 @@ export interface ItemPush {
 const checkedOut = (who: string, item: string): Push => ({ title: 'Item Checked Out', body: `${who} checked out ${item}`, tags: 'arrow_up', priority: 'default' });
 const returned = (who: string, item: string): Push => ({ title: 'Item Returned', body: `${who} returned ${item}`, tags: 'white_check_mark', priority: 'low' });
 
-/** BatchPush.MaxBytes: a little room below ntfy's 4096, above which a message arrives as a file. */
+/** BatchPush.MaxBytes (before 6c): a little room below ntfy's 4096, above which a message arrives as a file. */
 export const BATCH_MAX_BYTES = 4000;
 const bytes = (s: string): number => Buffer.byteLength(s, 'utf8');
 const more = (n: number): string => `…and ${n} more`;
 
-/** BatchPush.Title: the pieces counted, and the tags for out, back or both. */
+/** BatchPush.Title (before 6c): the pieces counted, and the tags for out, back or both. */
 export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: string } {
     const pieces = pushes.reduce((sum, p) => sum + p.quantity, 0);
     const outs = pushes.filter((p) => p.out).length;
@@ -98,7 +98,7 @@ export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: 
             : { title: `${pieces} Items Checked Out or Returned`, tags: 'arrows_counterclockwise' };
 }
 
-/** BatchPush.Body: one line per kind, item and person in the order first seen, cut below maxBytes with "…and N more". */
+/** BatchPush.Body (before 6c): one line per kind, item and person in the order first seen, cut below maxBytes with "…and N more". */
 export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES): string {
     const groups = new Map<string, { out: boolean; item: string; who: string; quantity: number }>();
     for (const p of pushes) {

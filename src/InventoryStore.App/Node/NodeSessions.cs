@@ -18,11 +18,12 @@ public sealed class NodeSessions(Func<NodeTarget?> target, HttpMessageInvoker cl
         long issued, long expires) => CallAsync("bridge", new { token, userId, username, stamp, persistent, secure, issued, expires });
 
     /// <summary>Signs in anew (true), ending what the request's cookies stood for (Items); false: account gone or changed.
-    /// Between stock changes, which otherwise keep Node from the database under load (never called within one).</summary>
-    public async Task<bool?> StartAsync(int userId, string username, bool stay, HttpContext http)
+    /// Between stock changes, which otherwise keep Node from the database under load (never called within one). login: the
+    /// sign-in page's, which queues the login push in the same transaction (#65 step 6).</summary>
+    public async Task<bool?> StartAsync(int userId, string username, bool stay, HttpContext http, bool login = false)
     {
-        var reply = await StockTransaction.PauseAsync(() => CallAsync("start", new { userId, username, persistent = stay,
-            secure = http.Request.IsHttps, replaces = http.Items[NodeSessionHandler.TokensKey], oldCookies = http.Items[NodeSessionHandler.OldKey] }));
+        var reply = await StockTransaction.PauseAsync(() => CallAsync("start", new { userId, username, persistent = stay, secure = http.Request.IsHttps,
+            replaces = http.Items[NodeSessionHandler.TokensKey], oldCookies = http.Items[NodeSessionHandler.OldKey], login }));
         foreach (var line in reply?.Body?.SetCookie ?? []) http.Response.Headers.Append("Set-Cookie", line);
         return reply is null ? null : !reply.Refused;
     }

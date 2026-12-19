@@ -46,7 +46,7 @@ public class WriteOffTests : IAsyncLifetime
         Assert.Equal((3, 0, 3), ((await Drill()).Quantity, (await Drill()).LostCount, (await Drill()).AvailableQuantity));
         Assert.Empty(await _db.DifferencesAsync());
         Assert.Empty((await _db.Use<IReportService, LostItemsReportDto>(s => s.GetLostItemsReportAsync())).Items);
-        Assert.Contains("item.writtenoff", _db.Messages.Sent);
+        Assert.Contains("item.writtenoff", _db.Messages.Queued);
     }
 
     [Fact]

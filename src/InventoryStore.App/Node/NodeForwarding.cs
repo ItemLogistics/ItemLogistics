@@ -27,10 +27,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     private readonly IReadOnlyList<NodeRoute> _routes = NodeHostRules.Routes(environment.IsDevelopment());
 
     /// <summary>
-    /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it
-    /// before InvokeAsync forwards it, and Node's path is rebuilt from the route. It answers only while Node cannot,
-    /// with a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The pages and the rest of the app
-    /// still work then; only the texts of the scripts, the language switch and the app manifests are missing.
+    /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it (roles
+    /// as [Authorize]) before InvokeAsync forwards it, and Node's path is rebuilt from the route. It answers only while
+    /// Node cannot, with a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The pages and the rest of
+    /// the app still work then; the texts of the scripts, the language switch, the manifests and the Test buttons do not.
     /// </summary>
     public static void MapRoutes(IEndpointRouteBuilder endpoints, bool development)
     {
@@ -39,7 +39,7 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             {
                 response.Headers.CacheControl = "no-store";
                 return Results.Text("Node server unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
-            });
+            }).WithMetadata(route.Roles is { } roles ? [new Microsoft.AspNetCore.Authorization.AuthorizeAttribute { Roles = roles }] : []);
     }
 
     public async Task InvokeAsync(HttpContext context)

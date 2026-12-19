@@ -453,7 +453,6 @@ internal class Program
         services.ConfigureHttpJsonOptions(o =>
             o.SerializerOptions.Converters.Add(new InventoryStore.App.Infrastructure.UtcDateTimeConverter()));
         services.AddHttpContextAccessor();
-        services.AddHttpClient("ntfy");
         services.AddHttpClient("barcode", c =>
         {
             c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (barcode-lookup)");
@@ -464,20 +463,11 @@ internal class Program
             c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (sds-lookup)");
             c.Timeout = TimeSpan.FromSeconds(15);
         });
-        services.AddScoped<InventoryStore.Application.Interfaces.Services.INtfyService,
-                           InventoryStore.App.Services.NtfyService>();
-        services.AddHttpClient("webhook", c =>
-        {
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (webhooks)");
-            c.Timeout = TimeSpan.FromSeconds(10);
-        });
         services.AddHttpClient("posthog", c =>
         {
             c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (usage)");
             c.Timeout = TimeSpan.FromSeconds(8);
         });
-        services.AddScoped<InventoryStore.Application.Interfaces.Services.IWebhookService,
-                           InventoryStore.App.Services.WebhookService>();
 
         services.AddScoped<InventoryStore.App.Modules.IModuleRegistry, InventoryStore.App.Modules.ModuleRegistry>();
 
@@ -491,18 +481,8 @@ internal class Program
         services.AddScoped<InventoryStore.App.Ai.ChatTools>();
         services.AddScoped<InventoryStore.App.Ai.ChatOrchestrationService>();
 
-        // Email module: outbound mail via Mailjet's REST API for password-reset links.
-        services.AddHttpClient(InventoryStore.App.Email.EmailSender.HttpClientName, c =>
-        {
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (email)");
-            c.Timeout = TimeSpan.FromSeconds(15);
-        });
-        services.AddScoped<InventoryStore.App.Email.EmailSender>();
-        // Same instance behind the Application-layer interface, mirroring the AppTimeZone pattern:
-        // Settings page needs the concrete type's "send test email" overload; AuthenticationService
-        // only needs the interface.
-        services.AddScoped<InventoryStore.Application.Interfaces.Services.IEmailSender>(
-            sp => sp.GetRequiredService<InventoryStore.App.Email.EmailSender>());
+        // Email module: mail goes out through Node (#65 step 6, server/src/notify/routes.ts).
+        services.AddScoped<InventoryStore.Application.Interfaces.Services.IEmailSender, InventoryStore.App.Email.EmailSender>();
 
         // Deployment flags read from environment variables (e.g. PROFESSIONAL_SERVICES_HOSTED).
         services.AddSingleton<InventoryStore.Application.Interfaces.Services.IHostingMode,
@@ -1202,14 +1182,6 @@ internal class Program
                 return Results.Ok(new { success = true });
             });
 
-            endpoints.MapPost("/api/webhooks/{id:int}/test", [Authorize(Roles = "Admin")] async (
-                int id, IModuleRegistry modules, IWebhookService webhooks) =>
-            {
-                if (!await modules.IsEnabledAsync("webhooks")) return Results.NotFound();
-                var (ok, status, error) = await webhooks.SendTestAsync(id);
-                return Results.Ok(new { ok, status, error });
-            });
-
             // ── Inventory API ─────────────────────────────────────────────
             endpoints.MapGet("/api/inventory/status", [Authorize] async (string sku, ICheckoutService svc) =>
             {
@@ -1685,12 +1657,6 @@ internal class Program
                 {
                     return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
                 }
-            });
-
-            endpoints.MapPost("/api/ntfy/test", [Authorize(Roles = "Admin")] async (INtfyService ntfy) =>
-            {
-                var (ok, code) = await ntfy.SendTestAsync();
-                return Results.Ok(new { ok, code });
             });
 
             endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime) =>

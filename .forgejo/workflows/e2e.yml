@@ -144,8 +144,9 @@ jobs:
           PORT=7155 tests/node-host/run.sh
 
       # .NET and Node book one item at the same time on one database file (#65, step 2): no change may be lost and no
-      # side may see "database is locked". The app runs with the Node server beside it, as always. Port 7154; also
-      # after a failed contract test.
+      # side may see "database is locked"; with ntfy and a webhook on, every booking's webhook arrives once, within 10 s
+      # (#65 step 6c). The app runs with the Node server beside it, as always. Port 7154; also after a failed contract
+      # test.
       - name: Shared database
         if: ${{ !cancelled() }}
         run: |

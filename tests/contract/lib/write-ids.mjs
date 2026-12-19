@@ -15,8 +15,9 @@ const POINTS_TO = {
     SelectedMetadataId: 'ProductMetadata', CreatedByUserId: 'Users', ConversationId: 'ChatConversations',
     CategoryId: 'Categories',
 };
-// Tables that log what a case did: their rows are never the subject of an answer's "id"
-const LOG_TABLES = new Set(['ActivityLogs', 'StockMovements']);
+// Tables that log what a case did: their rows are never the subject of an answer's "id". Notifications holds the
+// messages a change queued (#65 step 6).
+const LOG_TABLES = new Set(['ActivityLogs', 'StockMovements', 'Notifications']);
 const LABEL = /<([a-z0-9-]+):([A-Za-z]+):(\d+)>/g;
 
 const last = v => (Array.isArray(v) ? v[1] : v);
@@ -89,10 +90,24 @@ export class RunIds {
 // labelCases(text): the cases a text names in labels <case:Table:n>
 export const labelCases = text => [...String(text).matchAll(LABEL)].map(m => m[1]);
 
+// The ids of items inside the JSON text of a queued message (Notifications.Payload, #65 step 6), as .NET writes them:
+// "item":{"id":n, "kit":{"id":n (a kit is an item too) and "itemId":n. Only the numbers change, the rest of the text
+// stays byte for byte (.NET's escapes included): a label becomes a JSON string.
+const PAYLOAD_IDS = /("(?:item|kit)":\{"id":|"itemId":)(\d+)/g;
+export function relabelPayload(text, label) {
+    if (typeof text !== 'string') return text;
+    return text.replace(PAYLOAD_IDS, (all, key, id) => {
+        const to = label('InventoryItems', Number(id));
+        return typeof to === 'string' ? `${key}${JSON.stringify(to)}` : all;
+    });
+}
+
 // relabelDiff(diff, label, tables): a (masked) diff with the ids of every row and of every column that points to a row
-// replaced by label(table, id). In a changed row each [before, after] pair is relabeled as a pair.
+// replaced by label(table, id), and the item ids inside a queued message (relabelPayload). In a changed row each
+// [before, after] pair is relabeled as a pair.
 export function relabelDiff(diff, label, tables) {
-    const one = (table, row, column, v) => label(column === 'Id' ? table : pointsTo(column, row, tables), v);
+    const one = (table, row, column, v) => table === 'Notifications' && column === 'Payload' ? relabelPayload(v, label)
+        : label(column === 'Id' ? table : pointsTo(column, row, tables), v);
     const value = (table, row, column, v) => (Array.isArray(v) ? v.map(x => one(table, row, column, x)) : one(table, row, column, v));
     const rows = (table, list) => list.map(row => Object.fromEntries(Object.entries(row).map(([c, v]) => [c, value(table, row, c, v)])));
     const out = {};

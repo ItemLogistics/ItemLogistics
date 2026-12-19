@@ -1,16 +1,17 @@
 // The sender's rules over time (src/notify/sender.ts with src/db/notify-queue.ts): one send per target (a mail domain
 // is one target), the limit of 3 with the hold after a timeout, the operator's pause, the clock rule for leases and log
 // intervals, the lease lengths, the whole back-off of a target, a TLS error, the backlog rule, no write lock for a tick
-// with nothing to do, stop() writing what came, and the rate of the log lines.
+// with nothing to do, the timer's tries while the database is busy, stop() writing what came, and the rate of the log lines.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { dueRows, PAUSED, queueStatus, TARGETS, targetKey } from '../src/db/notify-queue.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { TEST_PUSH } from '../src/notify/render.ts';
+import { createSender, LOCK_TRY_MS } from '../src/notify/sender.ts';
 import { ntfySettings } from '../src/notify/settings.ts';
 import { pem } from '../src/tls/x509.ts';
 import { freePort } from './helpers.ts';
@@ -242,6 +243,67 @@ test('busy, lost and stop: notify-busy after 60 s without the lock; a result who
     assert.deepEqual(deliveries(file).slice(3).map((d) => d['State']), ['pending', 'sending', 'sending']);
     h.sender.stop();
     assert.deepEqual(deliveries(file).slice(3).map((d) => d['State']), ['pending', 'sent', 'sent'], 'written by stop()');
+});
+
+// One round of a tick that finds the database locked. The lock goes right after the tick's first try, in a microtask,
+// so before any timer or answer runs. When the first two tries began (the first call of the sender's clock in a
+// synchronous run is a try), how long the first blocked, and the deliveries after each.
+async function busyTick(t: TestContext): Promise<{ began: number[]; blocked: number; seen: number[]; got: () => number }> {
+    const file = notifyDb(t);
+    const r = await receiver(t);
+    addEndpoint(file, `${r.base}/hook`);
+    event(file, Date.now()); // on the real clock: the timer's sender has no test clock
+    const lock = new DatabaseSync(file);
+    t.after(() => lock.close());
+    lock.prepare('BEGIN IMMEDIATE').run();
+    const began: number[] = [];
+    const seen: number[] = [];
+    let blocked = NaN;
+    let inTry = false;
+    let armed = false;
+    let done = (): void => {};
+    const twoTries = new Promise<void>((resolve) => (done = resolve));
+    const now = (): number => {
+        if (armed && !inTry && began.length < 2) {
+            inTry = true;
+            const at = performance.now();
+            began.push(at);
+            queueMicrotask(() => {
+                inTry = false;
+                if (began.length === 1) blocked = performance.now() - at;
+                seen.push(deliveries(file).length);
+                if (began.length === 1) lock.prepare('COMMIT').run();
+                else done();
+            });
+        }
+        return Date.now();
+    };
+    // The first tick comes after one "second" (500 ms), the next one 500 ms later
+    const sender = createSender({ file, second: 500, outbound: 'loopback', now, log: () => {} }, { tick: true });
+    armed = true;
+    t.after(() => sender.stop());
+    await Promise.race([twoTries, pause(5_000)]);
+    return { began, blocked, seen, got: () => r.got.length };
+}
+
+// A try waits LOCK_TRY_MS for the lock: had it waited the whole LOCK_WAIT_MS, the tick's tries would be over after it
+// and the next try would be the next tick, 500 ms later. A round counts when the second try came well before that
+// tick and fanned out; a slow machine can stall one round for the 50 ms, so up to 3 rounds are tried.
+test('the timer\'s tick tries a busy database again after 5 ms within its 50 ms of tries, each try blocking the event loop only briefly', async (t) => {
+    const said: string[] = [];
+    for (let round = 0; round < 3; round++) {
+        const { began, blocked, seen, got } = await busyTick(t);
+        const gap = (began[1] ?? Infinity) - began[0]!;
+        said.push(`round ${round}: second try after ${gap} ms, the first blocked ${blocked} ms, deliveries after each ${JSON.stringify(seen)}`);
+        assert.equal(seen[0], 0, 'the first try found the database locked');
+        if (began.length === 2 && gap >= LOCK_TRY_MS - 1 && gap < 250 && seen[1] === 1) {
+            t.diagnostic(said.join('; '));
+            await until(() => got() === 1);
+            assert.equal(got(), 1);
+            return;
+        }
+    }
+    assert.fail(`no round fanned out in a later try of the same tick: ${said.join('; ')}`);
 });
 
 test('rates: notify-dropped at most once a minute; the same notify-error at most once a minute, with the count', async (t) => {

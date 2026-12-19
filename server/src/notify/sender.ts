@@ -1,30 +1,39 @@
 // The notification sender (#65 step 6) on Node's main thread. Every second (rules.ts: one second is
 // ITEMLOGISTICS_NODE_NOTIFY_MS in the tests) a tick opens its own connection and, unless an operator paused it:
-//   1. writes the results kept in memory (a send's result is written at once if the lock is free, else here);
+//   1. writes the results kept in memory (those a send could not write at once, below);
 //   2. fans out the notifications above the mark (at most 200), in one BEGIN IMMEDIATE with the mark;
 //   3. looks at the oldest due delivery of each target (db/notify-queue.ts dueRows: the index finds each target, then
 //      walks that target's pending rows in order until one is due, so a target with many rows waiting for a later
 //      retry costs more) and, only when there is something to write, claims up to 3 targets, one row each, in one
 //      BEGIN IMMEDIATE; the rows it drops instead (expired, or a reason of their whole target) are bounded per tick;
 //   4. starts their sends outside any transaction, and never waits for them.
-// Every write waits at most 50 ms for the lock and is otherwise left for the next tick, so a busy database never
-// blocks the event loop for long. A tick with nothing to do (no rows, or rows that wait for their time or for a target
-// that is down or paused) only reads and takes no write lock. Retention runs on the clean-up timer of the sign-ins
-// (first after a minute, then hourly), in runs of at most 20 batches. Log lines: server/README.md, "Notifications".
+// When a send ends, steps 1, 3 and 4 run again at once (the sends that ended in the same turn of the event loop
+// together), on the heads of turns.ts only: a target that stays up sends its rows one after the other, the free places
+// go round all busy targets (turns.ts), and a target that went down or was paused is not claimed. One that answered
+// 'busy' (408, 425, 429, 5xx) waits for the next tick, so it keeps the pace of one try a second.
+// node:sqlite is synchronous, so a wait for the write lock blocks the event loop: one try waits at most 5 ms. A tick (or
+// the claim after a send) that found the database busy is tried again every 5 ms, with the event loop free in between,
+// for up to 50 ms; then it is left for the next tick (a send's result too, which is kept in memory until then). There is
+// one such chain of tries at a time: a tick or a send's end that comes meanwhile is done by its next try. A tick
+// with nothing to do (no rows, or rows that wait for their time or for a target that is down or paused) only reads and
+// takes no write lock. Retention runs on the clean-up timer of the sign-ins (first after a minute, then hourly), in
+// runs of at most 20 batches. Log lines: server/README.md, "Notifications".
 import { existsSync } from 'node:fs';
 import {
     claim, crashed, dropDue, dropRow, dueRow, dueRows, fanOut, finish, glance, hasQueue, liveTargets, newKey, openCount, readTargets,
-    targetKey, webhookStatus, writeTargets, type Delivery, type Result, type TargetState, type Window,
+    targetKey, webhookStatus, writeTargets, type Delivery, type TargetState, type Window,
 } from '../db/notify-queue.ts';
-import { efDate, openDb, withImmediate, type Db } from '../db/sqlite.ts';
-import { errorText, type Fields } from '../log.ts';
+import { efDate, openDb, walNormal, withImmediate, type Db } from '../db/sqlite.ts';
+import { errorText } from '../log.ts';
 import { CLEANUP_TIMES, isBusy, type CleanUpTimes, type Log } from '../signin/store.ts';
-import { planner, resolve, send, type Resolved, type Sent } from './deliver.ts';
+import { planner, resolve, send, type Resolved } from './deliver.ts';
+import { outcome, type InFlight, type Pending } from './outcome.ts';
 import { cleaned, cleanUpRun } from './retention.ts';
+import { Heads, Turns, type Head } from './turns.ts';
 import type { Outbound } from './http.ts';
 import {
-    BACKLOG_S, BUSY_S, DROP_BATCH, due, DROPPED_LOG_S, ERROR_LOG_S, EXPIRE_BATCH, FAN_OUT_BATCH, IN_FLIGHT, leaseMs, LOOKUP_HOLD_S, MAX_ATTEMPTS, maxLeaseMs, ms, OPEN_CAP, RESULTS_KEPT, retryAt, ROW_RETRY_S,
-    shortResult, since, TARGET_RETRY_S, targetRetryMs, type Channel,
+    BACKLOG_S, BUSY_S, DROP_BATCH, due, DROPPED_LOG_S, ERROR_LOG_S, EXPIRE_BATCH, FAN_OUT_BATCH, IN_FLIGHT, leaseMs, LOOKUP_HOLD_S, MAX_ATTEMPTS, maxLeaseMs, ms, OPEN_CAP, RESULTS_KEPT, ROW_RETRY_S,
+    since, TARGET_RETRY_S, targetRetryMs, type Channel,
 } from './rules.ts';
 
 /** What the sender, the test routes and the mail routes share: the database file, the clock and the outbound rule. */
@@ -60,27 +69,9 @@ export function openNotify(file: string | undefined, log: Log, options: { second
     return { file, log, second: options.second, outbound: options.outbound, now: options.now ?? Date.now };
 }
 
-const CLAIM_TIMEOUT_MS = 50;
-
-/** A send of the queue, with what its result needs. */
-interface InFlight {
-    readonly row: Delivery;
-    readonly token: string;
-    readonly key: string;
-    readonly resolved: Exclude<Resolved, { drop: string }>;
-}
-
-/**
- * A result with the change it makes to its target ('down': the back-off step follows from the stored state when it is
- * written, and the row waits as long as its target) and to its endpoint, and its log line.
- */
-interface Pending {
-    readonly result: Result;
-    readonly key: string;
-    readonly target: TargetState | 'up' | 'down' | null;
-    readonly webhook: { readonly id: number; readonly status: string } | null;
-    readonly log: { readonly level: 'warn' | 'debug'; readonly fields: Fields } | null;
-}
+/** One try for the write lock (the busy timeout of the sender's connections); the tries of one tick, at most LOCK_WAIT_MS. */
+export const LOCK_TRY_MS = 5;
+export const LOCK_WAIT_MS = 50;
 
 /** What one look at the due rows found, and (in BEGIN IMMEDIATE) did. */
 interface Scan {
@@ -94,13 +85,13 @@ interface Scan {
 }
 
 export interface Sender {
-    /** One tick now (the timer calls it; the tests too). */
+    /** One try of a tick now (the tests; the timer tries a busy tick again, for up to LOCK_WAIT_MS). */
     tick(): void;
     /** One run of retention now (retention.ts, at most 20 batches); the rows deleted, or -1 when the database was busy. */
     cleanUp(): number;
     /** Stops claiming and writes the results that came, at once; sends in flight are not waited for. */
     stop(): void;
-    /** Resolves when no send is in flight (tests). */
+    /** Resolves when no send is in flight and no claim after a send is due (tests). */
     idle(): Promise<void>;
 }
 
@@ -111,6 +102,10 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     const inFlight = new Map<string, Promise<void>>();
     const held = new Map<string, NodeJS.Timeout>();
     const busyCount = (): number => inFlight.size + held.size;
+    // The free places' order, the heads (turns.ts), and the targets that answered 'busy' since the tick (it claims them)
+    const turns = new Turns();
+    const heads = new Heads();
+    const rest = new Set<string>();
     let errorSaid: { text: string; at: number; left: number } | null = null;
     let results: Pending[] = [];
     let stopped = false;
@@ -125,9 +120,15 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     const totals = cleaned(); // retention runs that go on (retention.ts)
 
     const count = (reason: string, n = 1): void => void (n > 0 && dropped.set(reason, (dropped.get(reason) ?? 0) + n));
-    const using = <T>(body: (db: Db) => T): T => {
-        const db = openDb(file, { timeoutMs: CLAIM_TIMEOUT_MS });
+    // The claim after a send commits without waiting for the disk (synchronous NORMAL, which WAL keeps consistent; the
+    // file's mode is read once, and in another mode it stays FULL): a flush per send would block the event loop for
+    // milliseconds each, many times a second. What it writes (results, claims, drops) is at worst lost with a power cut
+    // with what followed it, and sent again with the same Key. The tick (it fans out, the Keys) and stop() keep FULL.
+    let wal: boolean | undefined;
+    const using = <T>(body: (db: Db) => T, timeoutMs = LOCK_TRY_MS, flush = true): T => {
+        const db = openDb(file, { timeoutMs });
         try {
+            if (!flush) wal = walNormal(db, wal);
             return body(db);
         } finally {
             db.close();
@@ -216,18 +217,20 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     }
 
     // Step 3: a look at the due rows that only reads; then, only when it found something to write, the same in one
-    // BEGIN IMMEDIATE, which claims. The sends start after the commit.
-    function claimStep(db: Db): InFlight[] {
+    // BEGIN IMMEDIATE, which claims. The sends start after the commit. After a send (chained) only the heads of turns.ts
+    // are looked at; cut sends and the backlog are left to the tick.
+    function claimStep(db: Db, chained: boolean): InFlight[] {
         const now = ctx.now();
         const window = { now, nextMaxMs: ms(Math.max(...ROW_RETRY_S), second), leaseMaxMs: maxLeaseMs(second) };
-        const looked = scan(db, window, false);
-        const done = looked.act ? withImmediate(db, () => scan(db, window, true), 0) : looked;
+        if (!chained) rest.clear();
+        const looked = scan(db, window, false, chained);
+        const done = looked.act ? withImmediate(db, () => scan(db, window, true, chained), 0) : looked;
         count('expired', done.expired);
         for (const r of done.crashed) {
             log('warn', 'notify-failed', { event: 'notify-failed', channel: r.Channel, target: names.get(targetKey(r.Channel, r.Target)) ?? r.Channel,
                 kind: '', delivery: r.Id, attempt: r.Attempts, result: 'crashed', final: true });
         }
-        if (now - done.oldest > ms(BACKLOG_S, second) && since(backlogLogAt, now) >= ms(BACKLOG_S, second)) {
+        if (!chained && now - done.oldest > ms(BACKLOG_S, second) && since(backlogLogAt, now) >= ms(BACKLOG_S, second)) {
             backlogLogAt = now;
             log('warn', 'notify-backlog', { event: 'notify-backlog', open: openCount(db), oldestS: Math.round((now - done.oldest) / second) });
         }
@@ -235,28 +238,43 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     }
 
     // With write false the first thing to write ends the look (act); with write true it is written.
-    function scan(db: Db, window: Window, write: boolean): Scan {
+    function scan(db: Db, window: Window, write: boolean, chained: boolean): Scan {
         const { now } = window;
         const out: Scan = { act: false, claimed: [], expired: 0, crashed: [], oldest: Infinity };
         const act = (): boolean => (out.act = true) && write;
-        if (crashed(db, window, MAX_ATTEMPTS, false).length > 0) {
+        if (!chained && crashed(db, window, MAX_ATTEMPTS, false).length > 0) {
             if (!act()) return out;
             out.crashed = crashed(db, window, MAX_ATTEMPTS, true);
         }
         const targets = readTargets(db);
         // One send per target: a mail domain is one target, though dueRows gives one row per address
         const taken = new Set([...inFlight.keys(), ...held.keys(), ...liveTargets(db, window)]);
-        const full = (key: string): boolean => out.claimed.length + busyCount() >= IN_FLIGHT || taken.has(key);
+        const places = (): boolean => out.claimed.length + busyCount() < IN_FLIGHT;
+        const full = (key: string): boolean => !places() || taken.has(key);
+        const waits = (s: TargetState | undefined): boolean =>
+            s?.state === 'paused' || (s?.state === 'down' && due(s.retryAt, now, ms(Math.max(...TARGET_RETRY_S), second)) > now);
         // A row is due since its NextAt or since its lease ran out (the clock rule applies), or since its target came up
         const dueSince = (row: Delivery, key: string): number => Math.max(upSince.get(key) ?? -Infinity, row.State === 'sending'
             ? due(row.LeaseUntil ?? now, now, window.leaseMaxMs) : due(row.NextAt, now, window.nextMaxMs));
         let changed = false;
-        let heads = EXPIRE_BATCH; // rows dropped one at a time at the heads of their targets ('expired', 'bad-row')
+        let atHeads = EXPIRE_BATCH; // rows dropped one at a time at the heads of their targets ('expired', 'bad-row')
         let drops = DROP_BATCH; // rows dropped together for a reason of their whole target
         // The next due row of a target once its head is dropped; none when this tick's share is used up
-        const next = (row: Delivery): Delivery | undefined => (--heads > 0 ? dueRow(db, window, row.Channel, row.Target) : undefined);
-        each: for (const head of dueRows(db, window)) {
-            const key = targetKey(head.Channel, head.Target);
+        const next = (row: Delivery): Delivery | undefined => (--atHeads > 0 ? dueRow(db, window, row.Channel, row.Target) : undefined);
+        // The target that waited longest first (turns.ts); the chained reads a head only for a target it may claim
+        const found: readonly (Delivery | Head)[] = chained ? heads.open(db, window, (key) => !taken.has(key) && !rest.has(key) && !waits(targets[key]), turns) : dueRows(db, window);
+        if (!chained) heads.reset(found as Delivery[]);
+        each: for (const c of chained ? found : turns.order(found)) {
+            if (chained && !places()) break;
+            const key = targetKey(c.Channel, c.Target);
+            if (chained && taken.has(key)) continue; // another address of a mail domain claimed in this pass
+            const head = chained ? dueRow(db, window, c.Channel, c.Target) : (c as Delivery);
+            if (head === undefined) {
+                heads.drop(c as Head);
+                continue;
+            }
+            // What is written for this target changes its rows: the chained reads its head again
+            const acts = (): boolean => act() && (heads.touch(c.Channel, c.Target), true);
             const state = targets[key];
             const down = state?.state === 'down';
             let row: Delivery | undefined = head;
@@ -264,18 +282,18 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             for (; row !== undefined; row = next(row)) {
                 // Past its maximum age a row is dropped instead of sent, and the next one of its target takes its place
                 if (row.NotAfter <= now) {
-                    if (!act()) return out;
+                    if (!acts()) return out;
                     if (dropRow(db, row.Id, 'expired', now)) out.expired += 1;
                     continue;
                 }
-                if (down && due(state.retryAt, now, ms(Math.max(...TARGET_RETRY_S), second)) > now) continue each;
+                if (down && waits(state)) continue each;
                 if (state?.state !== 'paused' && full(key)) {
                     if (!down) out.oldest = Math.min(out.oldest, dueSince(row, key));
                     continue each;
                 }
                 resolved = resolve(db, row);
                 if (!('drop' in resolved)) break;
-                if (!act()) return out;
+                if (!acts()) return out;
                 if (resolved.drop !== 'bad-row') {
                     // A reason of the whole target: its due rows go together, up to this tick's share
                     const n = drops > 0 ? dropDue(db, window, row.Channel, row.Target, resolved.drop, drops) : 0;
@@ -289,7 +307,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             names.set(key, resolved.name);
             if (state?.state === 'paused') {
                 if (resolved.fingerprint === null || resolved.fingerprint === state.fingerprint) continue;
-                if (!act()) return out;
+                if (!acts()) return out;
                 delete targets[key];
                 changed = true;
                 upSince.set(key, now);
@@ -297,7 +315,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             }
             if (!down) out.oldest = Math.min(out.oldest, dueSince(row, key)); // a probe of a down target is no backlog
             if (full(key)) continue;
-            if (!act()) return out;
+            if (!acts()) return out;
             const token = newKey();
             if (claim(db, row.Id, token, now + leaseMs(row.Channel as Channel, second))) {
                 out.claimed.push({ row, token, key, resolved });
@@ -308,49 +326,12 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         return out;
     }
 
-    // What a send's answer does to its row and target.
-    function outcome(f: InFlight, sent: Sent): Pending {
-        const now = ctx.now();
-        const { row, token, key, resolved } = f;
-        const attempt = row.Attempts + 1;
-        const base = { id: row.Id, token, at: now, lastResult: shortResult(sent.outcome.result) };
-        const failLog = (final: boolean): Pending['log'] => ({ level: attempt === 1 || final ? 'warn' : 'debug', fields: { event: 'notify-failed',
-            channel: row.Channel, target: resolved.name, kind: row.Name ?? '', delivery: row.Id, attempt, result: base.lastResult, final } });
-        const webhook = resolved.channel === 'webhook' ? { id: resolved.endpoint.id, status: sent.status } : null;
-        const o = sent.outcome;
-        switch (o.kind) {
-            case 'sent':
-                return { result: { ...base, state: 'sent', attempts: 0, nextAt: row.NextAt }, key, target: 'up', webhook, log: null };
-            case 'retry': {
-                const next = retryAt(attempt, o.retryAfter, now, second);
-                return { result: { ...base, state: next === null ? 'failed' : 'pending', attempts: 0, nextAt: next ?? row.NextAt }, key, target: 'up', webhook, log: failLog(next === null) };
-            }
-            case 'failed':
-                return { result: { ...base, state: 'failed', attempts: 0, nextAt: row.NextAt }, key, target: 'up', webhook, log: failLog(true) };
-            case 'auth':
-                return { result: { ...base, state: 'pending', attempts: -1, nextAt: now }, key, webhook,
-                    target: { state: 'paused', reason: 'auth', since: now, retryAt: now, step: 0, fingerprint: resolved.fingerprint }, log: null };
-            case 'unreachable':
-                return { result: { ...base, state: 'pending', attempts: -1, nextAt: now }, key, webhook, target: 'down', log: null };
-        }
-    }
-
     function keep(p: Pending): void {
         if (results.length >= RESULTS_KEPT) {
             log('warn', 'notify-lease-lost', { event: 'notify-lease-lost', id: p.result.id }); // sent again after the lease
             return;
         }
         results.push(p);
-        try {
-            using((db) => writeResults(db));
-            notBusy();
-        } catch (error) {
-            try {
-                busy(error);
-            } catch (other) {
-                sayError(other);
-            }
-        }
     }
 
     function start(f: InFlight): void {
@@ -358,15 +339,21 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         const run = send(f.resolved, f.row.Key, ctx)
             .then((sent) => {
                 timedOut = sent.outcome.result === 'timeout';
-                if (!stopped) keep(outcome(f, sent));
+                if (sent.outcome.kind === 'retry') rest.add(f.key);
+                if (!stopped) keep(outcome(f, sent, ctx.now(), second));
             })
             .catch((error: unknown) => sayError(error))
             .finally(() => {
                 inFlight.delete(f.key);
-                if (!timedOut || stopped) return;
-                const hold = setTimeout(() => held.delete(f.key), ms(LOOKUP_HOLD_S, second));
-                hold.unref();
-                held.set(f.key, hold);
+                if (stopped) return;
+                if (timedOut) {
+                    const hold = setTimeout(() => held.delete(f.key), ms(LOOKUP_HOLD_S, second));
+                    hold.unref();
+                    held.set(f.key, hold);
+                }
+                turns.ended(f.key);
+                heads.touch(f.row.Channel, f.row.Target);
+                afterSend();
             });
         inFlight.set(f.key, run);
     }
@@ -390,27 +377,66 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         dropped.clear();
     }
 
-    const sender: Sender = {
-        tick: () => {
-            if (stopped) return;
+    // One try of a tick (with the fan-out) or of the claim after a send (without); false when the database was busy.
+    function attempt(fanOutToo: boolean): boolean {
+        if (stopped) return true;
+        let free = true;
+        try {
+            using((db) => {
+                writeResults(db);
+                const g = glance(db);
+                if (g.paused) return;
+                const inserted = fanOutToo && g.top > g.mark ? fanOutStep(db) : 0;
+                if (g.open || inserted > 0) for (const f of claimStep(db, !fanOutToo)) start(f); // also when full: stale rows, backlog
+            }, LOCK_TRY_MS, fanOutToo);
+            notBusy();
+        } catch (error) {
             try {
-                using((db) => {
-                    writeResults(db);
-                    const g = glance(db);
-                    if (g.paused) return;
-                    const inserted = g.top > g.mark ? fanOutStep(db) : 0;
-                    if (g.open || inserted > 0) for (const f of claimStep(db)) start(f); // also when full: stale rows, backlog
-                });
-                notBusy();
-            } catch (error) {
-                try {
-                    busy(error);
-                } catch (other) {
-                    sayError(other);
-                }
+                busy(error);
+                free = false;
+            } catch (other) {
+                sayError(other);
             }
-            flushDropped();
-        },
+        }
+        flushDropped();
+        return free;
+    }
+    // One chain of tries at a time, every LOCK_TRY_MS while busy for up to LOCK_WAIT_MS, then left to the next tick. A tick
+    // that comes meanwhile makes the next try a tick (LOCK_WAIT_MS from then); a send that ends meanwhile is in it anyway.
+    let trying: { until: number; tick: boolean } | null = null;
+    function tries(tick: boolean): void {
+        const until = performance.now() + LOCK_WAIT_MS;
+        if (trying !== null) {
+            if (tick) Object.assign(trying, { until, tick });
+            return;
+        }
+        trying = { until, tick };
+        again();
+    }
+    function again(): void {
+        const t = trying!;
+        const tick = t.tick;
+        t.tick = false;
+        if (attempt(tick) || stopped || performance.now() >= t.until) {
+            trying = null;
+            return;
+        }
+        t.tick ||= tick;
+        setTimeout(again, LOCK_TRY_MS).unref();
+    }
+    // After a send: its result and the claim of the free place, once the sends that ended in this turn are in too.
+    let soon = false;
+    function afterSend(): void {
+        if (soon || trying !== null) return;
+        soon = true;
+        setImmediate(() => {
+            soon = false;
+            tries(false);
+        }).unref();
+    }
+
+    const sender: Sender = {
+        tick: () => void attempt(true),
         cleanUp: () => {
             try {
                 return cleanUpRun(file, ctx.now(), log, totals);
@@ -425,18 +451,21 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             for (const timer of [...timers, ...held.values()]) clearTimeout(timer);
             held.clear();
             try {
-                using((db) => writeResults(db));
+                using((db) => writeResults(db), LOCK_WAIT_MS);
             } catch (error) {
                 if (!isBusy(error)) log('error', 'notify-error', { event: 'notify-error', error: errorText(error) });
             }
         },
         idle: async () => {
-            while (inFlight.size > 0) await Promise.allSettled([...inFlight.values()]);
+            while (inFlight.size > 0 || soon || trying !== null) {
+                if (inFlight.size > 0) await Promise.allSettled([...inFlight.values()]);
+                else await new Promise((r) => setTimeout(r, LOCK_TRY_MS));
+            }
         },
     };
 
     if (times.tick) {
-        const every = setInterval(() => sender.tick(), second);
+        const every = setInterval(() => tries(true), second);
         every.unref();
         timers.push(every);
     }

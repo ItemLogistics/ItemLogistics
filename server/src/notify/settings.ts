@@ -51,7 +51,7 @@ const endpointOf = (row: Record<string, unknown>): Endpoint => ({
     secret: (row['Secret'] as string | null) ?? null, enabled: Number(row['Enabled']) !== 0,
 });
 
-/** The enabled endpoints, as GetEnabledAsync read them. */
+/** The enabled endpoints, as GetEnabledAsync read them (before 6c). */
 export const enabledEndpoints = (db: Db): Endpoint[] =>
     all(db, 'SELECT Id, Url, Events, Secret, Enabled FROM WebhookEndpoints WHERE Enabled <> 0 ORDER BY Id').map(endpointOf);
 

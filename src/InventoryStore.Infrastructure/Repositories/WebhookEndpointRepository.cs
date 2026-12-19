@@ -14,23 +14,11 @@ public class WebhookEndpointRepository : IWebhookEndpointRepository
     public async Task<IEnumerable<WebhookEndpoint>> GetAllAsync() =>
         await _context.WebhookEndpoints.OrderBy(w => w.Id).ToListAsync();
 
-    public async Task<IEnumerable<WebhookEndpoint>> GetEnabledAsync() =>
-        await _context.WebhookEndpoints.Where(w => w.Enabled).ToListAsync();
-
-    public async Task<WebhookEndpoint?> GetByIdAsync(int id) =>
-        await _context.WebhookEndpoints.FindAsync(id);
-
     public async Task<WebhookEndpoint> CreateAsync(WebhookEndpoint endpoint)
     {
         _context.WebhookEndpoints.Add(endpoint);
         await _context.SaveChangesAsync();
         return endpoint;
-    }
-
-    public async Task UpdateAsync(WebhookEndpoint endpoint)
-    {
-        _context.WebhookEndpoints.Update(endpoint);
-        await _context.SaveChangesAsync();
     }
 
     public async Task DeleteAsync(int id)

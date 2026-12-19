@@ -1,4 +1,4 @@
-// A webhook delivery (#65 step 6), as WebhookService.cs sent it: POST to the endpoint's URL, the body as
+// A webhook delivery (#65 step 6), as WebhookService.cs sent it until step 6c: POST to the endpoint's URL, the body as
 // application/json in UTF-8, User-Agent "InventoryStore/1.0 (webhooks)", X-InventoryStore-Event, and
 // X-InventoryStore-Signature "sha256=<lower-case hex HMAC-SHA256 of the body>" when the endpoint has a secret. New:
 // X-ItemLogistics-Delivery, the delivery's Key, the same on every attempt, so a receiver can drop a duplicate. The

@@ -22,9 +22,10 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
+on the worktree that holds it: `t-n7` and `t-notify` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
 t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
-`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 5.5 minutes, as long as `t-n7`. Left out:
+`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 6.5 minutes, as long as `t-n7` and
+`t-notify`. Left out:
 `rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
 
 ```bash
@@ -63,7 +64,9 @@ and step. The names it books and tags under carry the time of the run, so it can
   `ITEMLOGISTICS_NODE_SERVER` (default the bundle `server/dist/server.mjs`, else `server/src/main.ts`; relative paths
   count from the worktree), and `start` waits for `/health?node=1`, which needs Node to answer too. So before the first
   run: `cd server && npm ci && npm run build`, and `npm run build` again after a change in `server/`, as the bundle is
-  preferred.
+  preferred. Node's notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
+  default 100 here, 1000 in production: a tick every 0.1 s, a send timeout of 1 s, retries after 6 and 30 s), so that
+  a test of a push or a webhook waits seconds; set it to 1000 to see the real times.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox
@@ -79,6 +82,13 @@ and step. The names it books and tags under carry the time of the run, so it can
   the page's token), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in cookies from before
   #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
+- `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
+  `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
+  webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a
+  target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
+  while a later change waits for its fan-out (written into the queue directly, as the kill has to come within the
+  send's 1 s timeout; both sent after the restart, the first with the same key), a restore
+  that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
   `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
   script), `t-mail.sh` (password reset links only for this computer's own address; it turns mail on with a dummy

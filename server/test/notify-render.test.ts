@@ -1,6 +1,7 @@
 // What a notification becomes (src/notify/render.ts): every push text against the pushes .NET sent in the contract
 // recordings (tests/contract/expected/writes-ntfy.json, #65 step 6a), the list texts restated from the xUnit tests of
-// BatchPush (ScanMoveTests, ScanRequestTests), WebhookEndpoint.Subscribes, and the webhook body byte for byte.
+// BatchPush that step 6c removed (ScanMoveTests, ScanRequestTests), WebhookEndpoint.Subscribes, and the webhook body
+// byte for byte.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
