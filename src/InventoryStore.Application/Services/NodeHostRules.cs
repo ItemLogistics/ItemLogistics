@@ -52,12 +52,13 @@ public static partial class NodeHostRules
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5, the Test buttons
-    /// of the notifications since step 6), and in Development the test route. Each has a .NET stand-in
+    /// of the notifications and the webhook endpoints since step 6), and in Development the test route. Each has a .NET stand-in
     /// (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and forwards it; it
     /// answers 503 while Node cannot.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
         new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"),
-        new("POST", "/api/ntfy/test", "Admin"), new("POST", "/api/webhooks/{id:int}/test", "Admin"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+        new("POST", "/api/ntfy/test", "Admin"), new("POST", "/api/webhooks/{id:int}/test", "Admin"), new("GET", "/api/webhooks", "Admin"),
+        new("POST", "/api/webhooks", "Admin"), new("POST", "/api/webhooks/{id:int}/delete", "Admin"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>

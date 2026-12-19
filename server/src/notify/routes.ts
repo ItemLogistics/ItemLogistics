@@ -1,4 +1,5 @@
-// The routes of the notifications (#65 step 6), behind the internal key like every route of app.ts:
+// The routes of the notifications (#65 step 6), behind the internal key like every route of app.ts (the webhook endpoints
+// of the Settings page are in endpoints.ts):
 //   - POST /api/ntfy/test and POST /api/webhooks/{id}/test, the Test buttons of the Settings page. Node answers them as
 //     the .NET handlers did (Program.cs before step 6c). The .NET app forwards them (NodeHostRules) and checks
 //     the sign-in, the Admin role and the CSRF token first, and Node checks the role again (403). Test sends are
@@ -30,9 +31,9 @@ import { endpoint, mailSettings, moduleOn, ntfyConfigured, ntfySettings } from '
 const MAX_MAIL_CHARS = 1024 * 1024;
 const MAX_ADDRESS = 320;
 
-/** An answer as Results.Ok writes it: System.Text.Json's default encoder, application/json; charset=utf-8. */
-const ok = (c: Context, value: Json): Response =>
-    c.body(toJson(value, 'default'), 200, { 'Content-Type': 'application/json; charset=utf-8' });
+/** An answer as Results.Ok (or Results.BadRequest) writes it: System.Text.Json's default encoder, application/json; charset=utf-8. */
+export const ok = (c: Context, value: Json, status: 200 | 400 = 200): Response =>
+    c.body(toJson(value, 'default'), status, { 'Content-Type': 'application/json; charset=utf-8' });
 
 /** An {id:int} route value as ASP.NET reads it (int.TryParse with NumberStyles.Integer): null when it is no int. */
 export function routeInt(text: string): number | null {

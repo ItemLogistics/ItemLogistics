@@ -150,7 +150,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         busyLogged = false;
     };
 
-    // Step 1: the results in memory, with their targets and endpoints, in one transaction.
+    // Step 1: the results in memory, with their targets and endpoints, in one transaction; an endpoint deleted during its send gets no target state.
     function writeResults(db: Db): void {
         if (results.length === 0) return;
         const taken = results;
@@ -173,7 +173,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
                     lost.push(result.id);
                     continue;
                 }
-                if (p.webhook) webhookStatus(db, p.webhook.id, p.webhook.status, efDate(new Date(result.at)));
+                if (p.webhook && !webhookStatus(db, p.webhook.id, p.webhook.status, efDate(new Date(result.at)))) continue;
                 if (target === null || (target === 'up' && before === undefined)) continue;
                 changes.push([p.key, target, before]);
                 if (target === 'up') delete targets[p.key];

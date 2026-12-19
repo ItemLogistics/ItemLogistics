@@ -2,12 +2,14 @@
 // the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
 // signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
-// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons and the internal mail routes.
+// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons and the internal mail routes, and
+// notify/endpoints.ts the list, create and delete of the webhook endpoints (step 6d).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
 import type { Texts } from './modules/texts/catalog.ts';
@@ -43,6 +45,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerSessionRoutes(app, sessions, log);
     registerLogout(app, sessions, log);
     registerNotifyRoutes(app, notify, texts, log);
+    registerEndpointRoutes(app, notify, texts, log);
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.
@@ -59,8 +62,15 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     });
 
     app.notFound((c) => c.body(null, 404));
+    // A request the client cut off, as a body read it ends (the client hung up, or the .NET app ended the forward on a
+    // body too large or badly framed), is the client's doing, not a failure of Node: debug, and 400, which nobody reads.
     app.onError((error, c) => {
-        log('error', 'request failed', { method: c.req.method, path: c.req.path, error: errorText(error) });
+        const fields = { method: c.req.method, path: c.req.path, error: errorText(error) };
+        if (c.req.raw.signal.aborted || ((error as { code?: unknown }).code === 'ECONNRESET' && error.message === 'aborted')) {
+            log('debug', 'request aborted', fields);
+            return c.body(null, 400);
+        }
+        log('error', 'request failed', fields);
         return c.body(null, 500);
     });
     return app;

@@ -7,7 +7,7 @@
 //           here until it is listed, which is the moment to give its route a case
 //   routes  routes the module changes whose check the scan cannot tie to them: a helper method, the Public API's
 //           filter, the middleware of /api/docs, a route Node answers (its check is in server/src, which the scan
-//           does not read: the webhook test of #65 step 6c)
+//           does not read: the webhook test of #65 step 6c, the webhook endpoints of step 6d)
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
 // The route of a check is found by routeOf (a minimal API route, or a page handler such as OnGetExportJobsCsvAsync);
