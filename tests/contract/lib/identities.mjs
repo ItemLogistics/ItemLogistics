@@ -34,31 +34,37 @@ export async function signIn(baseUrl, username, password = PASSWORD) {
 //
 // For an unsafe method (anything but GET and HEAD) a fresh antiforgery token is taken from the page `owner` (default
 // "/"), as the identity sees it, and sent both as the form field and as the RequestVerificationToken header, the way
-// the app's own scripts do. csrf: false leaves both out.
+// the app's own scripts do. csrf: false leaves both out; tokenOf: '<identity>' sends the token that identity's page
+// carries instead, the token of another sign-in (since #65 step 5 a token is bound to its sign-in).
 export async function identities({ baseUrl, dataDir }) {
     const jars = {};
     for (const id of SIGNED_IN) jars[id] = await signIn(baseUrl, USERS[id].username);
     const traySecret = readFileSync(join(dataDir, 'local-api.key'), 'utf8').trim();
     const extra = { apikey: { 'X-Api-Key': API_KEY }, tray: { 'X-Local-Secret': traySecret } };
 
-    async function request(identity, options) {
-        if (!IDENTITIES.includes(identity)) throw new Error(`unknown identity ${identity}`);
-        return sendWithToken(baseUrl, jars[identity] ?? new Jar(), extra[identity] ?? {}, options);
+    async function request(identity, { tokenOf, ...options }) {
+        for (const id of [identity, tokenOf ?? identity])
+            if (!IDENTITIES.includes(id)) throw new Error(`unknown identity ${id}`);
+        const from = tokenOf && { jar: jars[tokenOf] ?? new Jar(), extra: extra[tokenOf] ?? {} };
+        return sendWithToken(baseUrl, jars[identity] ?? new Jar(), extra[identity] ?? {}, options, from);
     }
 
     return { request };
 }
 
-// sendWithToken(baseUrl, jar, extra, request): one request with the cookies of jar and the headers extra, with a fresh
-// antiforgery token from the page owner for an unsafe method (see identities above). Phase B also sends with jars of
-// its own: a user of its own signed in for one case, or a new jar whose sign-in it checks afterwards.
+// sendWithToken(baseUrl, jar, extra, request[, from]): one request with the cookies of jar and the headers extra, with
+// a fresh antiforgery token from the page owner for an unsafe method (see identities above), as the identity sees it,
+// or as from ({ jar, extra }) sees it. Phase B also sends with jars of its own: a user of its own signed in for one
+// case, or a new jar whose sign-in it checks afterwards.
 export async function sendWithToken(baseUrl, jar, extra,
-    { method = 'GET', path, lang = 'en', form, json, files, headers = {}, owner = '/', csrf = true }) {
+    { method = 'GET', path, lang = 'en', form, json, files, headers = {}, owner = '/', csrf = true }, from) {
     const h = { ...extra, ...headers };
     let body = form;
     if (!SAFE.has(method) && csrf) {
-        const page = await send(baseUrl, { path: owner, lang, jar, headers: extra });
+        const page = await send(baseUrl, { path: owner, lang, jar: from?.jar ?? jar, headers: from?.extra ?? extra });
         const token = afToken(page.text);
+        // Without it the request would only show the refusal of a missing token
+        if (from && !token) throw new Error(`no antiforgery token on ${owner} for the token of another sign-in`);
         if (token) {
             h.RequestVerificationToken = token;
             if (form || files) body = { ...form, __RequestVerificationToken: token };

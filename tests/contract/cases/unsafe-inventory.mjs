@@ -2,16 +2,20 @@
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
-// handlers in Program.cs). withoutCsrf adds each request once more without the antiforgery token.
+// handlers in Program.cs). withoutCsrf adds each request once more without the antiforgery token; one checkout is sent
+// once more with the token of another sign-in (wrongCsrf), which is refused the same way.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
-import { withoutCsrf } from '../lib/cases.mjs';
+import { withoutCsrf, wrongCsrf } from '../lib/cases.mjs';
 
 const { item, missing } = F;
 const MANAGERS = ['admin', 'manager'];
 const BOOKERS = ['admin', 'manager', 'staff'];
 const post = (name, path, json, more = {}) => ({ name, method: 'POST', path, json, ...more });
 
-export default withoutCsrf([
+const checkoutMissing = post('checkout-item-missing', '/api/inventory/checkout', { itemId: missing, checkedOutBy: 'Ada Example', quantity: 1 },
+    { identities: BOOKERS });
+
+export default [...withoutCsrf([
     post('move-empty', '/api/inventory/move', {}),
     post('move-null', '/api/inventory/move', null, { identities: BOOKERS }),
     post('move-item-missing', '/api/inventory/move', { itemId: missing, locationId: 1 }, { identities: BOOKERS }),
@@ -21,8 +25,7 @@ export default withoutCsrf([
     post('quick-add-empty', '/api/inventory/quick-add', {}),
 
     post('checkout-empty', '/api/inventory/checkout', {}),
-    post('checkout-item-missing', '/api/inventory/checkout', { itemId: missing, checkedOutBy: 'Ada Example', quantity: 1 },
-        { identities: BOOKERS }),
+    checkoutMissing,
     post('checkout-consumable', '/api/inventory/checkout', { itemId: item.ties, checkedOutBy: 'Ada Example', quantity: 1 },
         { identities: BOOKERS }),
     post('checkout-too-many', '/api/inventory/checkout', { itemId: item.tester, checkedOutBy: 'Ada Example', quantity: 5 },
@@ -43,4 +46,4 @@ export default withoutCsrf([
 
     post('restock-empty', '/api/inventory/restock', {}),
     post('restock-reusable', '/api/inventory/restock', { itemId: item.tester, quantity: 1 }, { identities: MANAGERS }),
-]);
+]), wrongCsrf(checkoutMissing, 'viewer')];

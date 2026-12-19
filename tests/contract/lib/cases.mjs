@@ -9,7 +9,7 @@
 //               page handler stays part of it (/Inventory?handler=ItemStatus), see matchCase
 //   identities  default all seven (see identities.mjs)
 //   langs       default ['de', 'en']; /api/v1 is English only
-//   form, json  the body; owner, csrf: see identities.mjs
+//   form, json  the body; owner, csrf, tokenOf: see identities.mjs (tokenOf: the -wrong-csrf cases of wrongCsrf)
 //   statusOnly  true: record status, content type and Location, but not the body (a database backup, a file that
 //               changes with every build or is too large for one line); see answerDigest in digest.mjs
 //   noCsrfAs    the identities withoutCsrf sends the request as without the token, when they are not the signed-in
@@ -48,6 +48,15 @@ export function withoutCsrf(cases) {
             : (c.identities ?? IDENTITIES).filter(i => SIGNED_IN.includes(i));
         return identities.length ? [rest, { ...rest, name: `${c.name}-no-csrf`, identities, csrf: false }] : [rest];
     });
+}
+
+// wrongCsrf(c, tokenOf): the request of c once more ("<name>-wrong-csrf") with the antiforgery token of another
+// sign-in, the one of the signed-in identity tokenOf, which is none of the case's: a token is bound to the sign-in it
+// was made for (#65 step 5).
+export function wrongCsrf(c, tokenOf) {
+    if (!SIGNED_IN.includes(tokenOf) || (c.identities ?? IDENTITIES).includes(tokenOf))
+        throw new Error(`${c.name}: the token of ${tokenOf} is not that of another sign-in`);
+    return { ...c, name: `${c.name}-wrong-csrf`, tokenOf };
 }
 
 // A path with its query split into the path and the page handler: "/Settings?handler=AddUser&tab=users" is
@@ -126,8 +135,8 @@ export function expand(c, off = false) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, form, json, owner, csrf, statusOnly } = c;
-    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf });
+    const { method, path, form, json, owner, csrf, tokenOf, statusOnly } = c;
+    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf });
     return answerDigest(res, statusOnly ? { ...options, statusOnly } : options);
 }
 

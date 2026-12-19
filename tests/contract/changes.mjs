@@ -6,16 +6,6 @@
 // stays out, or is at most a 'may' entry that pins only what is decided.
 import { ANY, prefix, whole } from './lib/changes.mjs';
 
-// The unsafe /api areas (cases/unsafe-*.mjs without the page posts)
-const API = '{unsafe-admin,unsafe-inventory,unsafe-kits,unsafe-modules,unsafe-people}';
-// The same, as module-off references, with only the areas that have module cases without the token: unsafe-admin's
-// are /api/v1, which has no token check and whose module-off answers are the entry v1-key-before-module, and
-// unsafe-inventory has none
-const API_OFF = '{unsafe-kits,unsafe-modules,unsafe-people}';
-// What a page handler answers to a post without the antiforgery token (cases/unsafe-pages-*.mjs, the -no-csrf cases),
-// and the same for a statusOnly case (recorded without a body)
-const NO_TOKEN = { status: 400, type: '', body: '' };
-const NO_TOKEN_STATUS_ONLY = { status: 400, type: '' };
 const MISSING_API_KEY = {
     status: 401, type: 'application/json',
     body: { error: { code: 'MISSING_API_KEY', message: 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.' } },
@@ -34,55 +24,8 @@ const userRow = (id, username, action, details) => ({
     Id: '<new:ActivityLogs:1>', UserId: id, Username: username, Action: action, EntityType: 'User', EntityId: id, Details: details,
     Timestamp: '<ts>',
 });
-const CSRF_NOTE = 'The refusal is the one of the page handlers: 400 with an empty body and no content type (decided in #65). ';
 
 export default [
-    // Step 5: sign-in kept in the database, the token check on /api (the owner of a conversation is in expected/)
-    {
-        id: 'csrf-api',
-        issue: 65,
-        summary: 'The unsafe /api routes refuse a request without the antiforgery token, like the page handlers: 400, empty',
-        level: 'must',
-        step: 5,
-        answers: {
-            'unsafe-modules|cost-wrong-type-no-csrf|*|*': NO_TOKEN_STATUS_ONLY,
-            [`${API}|*-no-csrf|*|*`]: NO_TOKEN,
-        },
-        recordedStatus: [200, 400, 404, 500],
-        // A JSON null already gets 400 with an empty body today
-        except: ['unsafe-inventory|move-null-no-csrf|*|*'],
-        note: `${CSRF_NOTE}The sign-in and the role are checked first, so the recorded 401 and 403 stay; /api/v1 (API key) `
-            + 'and /api/local (tray secret) are exempt and answer a cookie with 401 as before. The token comes before the '
-            + 'body, so a body of the wrong type is refused for the missing token: inferred from "like the page handlers", '
-            + 'which check the token before the handler runs.',
-    },
-    {
-        id: 'csrf-api-module-off',
-        issue: 65,
-        summary: 'With a module off, the /api routes refuse a request without the token with 400, empty, instead of 404',
-        level: 'must',
-        step: 5,
-        answers: {
-            'modules-off-cost|unsafe-modules/cost-wrong-type-no-csrf|*|*|off:cost': NO_TOKEN_STATUS_ONLY,
-            [`modules-off-*|${API_OFF}/*-no-csrf|*|*|off:*`]: NO_TOKEN,
-        },
-        recordedStatus: [400, 404],
-        note: `${CSRF_NOTE}Decided in #65: the token is checked before the module, so a missing token answers 400 also `
-            + 'while the module is off; the role check (401, 403) still comes first, and those records stay. The recorded '
-            + '400 are kit check-in, which stays open with kits off (#85), and the cost settings, which fail on the body.',
-    },
-    {
-        id: 'logout-ends-session',
-        issue: 89,
-        summary: 'Logout ends the sign-in on the server: the cookie it had no longer signs in',
-        level: 'must',
-        step: 5,
-        keys: ['writes-page-auth|logout|p-logout|en'],
-        expect: { checks: { oldCookieStillSignsIn: false } },
-        note: '#89 item 1, with the Sessions table of step 5 (EndedAt). db stays as recorded ({}): the harness leaves the '
-            + 'Sessions rows out of every db diff, like Users.LastLoginAt in phase A (lib/db-rows.mjs).',
-    },
-
     // Step 7: simple APIs (public API, lookups, safety data sheets, cost, AI chat)
     {
         id: 'v1-form-body',
@@ -167,7 +110,7 @@ export default [
         keys: ['unsafe-inventory|{move-form,checkout-wrong-type}|*|*'],
         expect: { status: 400, type: 'application/json', body: { error: ANY } },
         note: '#80 item 2, decided: 400 with a short, translated JSON error {"error": "..."}; the text is not pinned. The '
-            + 'variants without the token are csrf-api.',
+            + 'variants without the token answer 400, empty, as recorded: the token is checked before the body.',
     },
     {
         id: 'client-delete-unlinks-records',
@@ -241,31 +184,6 @@ export default [
         },
         note: '#83 item 3, decided. The text is not pinned (EditCategory and EditTag already say "Category 999 not found." '
             + 'and "Tag 999 not found.").',
-    },
-    {
-        id: 'change-password-no-login',
-        issue: 89,
-        summary: 'Changing the own password checks the current one without logging a sign-in',
-        level: 'must',
-        step: 11,
-        answers: {
-            'writes-page-users|change-password-en|p-self-en|en': {
-                db: {
-                    ActivityLogs: { added: [{ Id: '<new:ActivityLogs:1>', UserId: 12, Username: 'p-self-en', Action: 'PasswordReset',
-                        EntityType: null, EntityId: null, Details: "Password reset for user 'p-self-en'", Timestamp: '<ts>' }] },
-                    Users: { changed: [{ Id: 12, PasswordHash: ['<hash>', '<hash>'], SecurityStamp: [null, '<hex>'] }] },
-                },
-            },
-            'writes-page-users|change-password-de|p-self-de|de': {
-                db: {
-                    ActivityLogs: { added: [{ Id: '<new:ActivityLogs:1>', UserId: 13, Username: 'p-self-de', Action: 'PasswordReset',
-                        EntityType: null, EntityId: null, Details: "Password reset for user 'p-self-de'", Timestamp: '<ts>' }] },
-                    Users: { changed: [{ Id: 13, PasswordHash: ['<hash>', '<hash>'], SecurityStamp: [null, '<hex>'] }] },
-                },
-            },
-        },
-        note: '#89 item 2 (and #83 item 3): no "Login" row and no new LastLoginAt, only the PasswordReset row, the new hash '
-            + 'and the new stamp.',
     },
     {
         id: 'delete-user-audit',

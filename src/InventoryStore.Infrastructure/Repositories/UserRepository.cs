@@ -34,6 +34,10 @@ public class UserRepository : IUserRepository
         return user;
     }
 
+    // This column only: the account read before may have changed meanwhile (suspended, new password or stamp)
+    public Task SetLastLoginAsync(int id, DateTime at) =>
+        _context.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.LastLoginAt, at));
+
     public async Task UpdateAsync(User user)
     {
         _context.Users.Update(user);

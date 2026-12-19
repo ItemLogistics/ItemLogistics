@@ -71,3 +71,17 @@ test('routes-extra.json: what the dump cannot see, each with the place in the co
         assert.ok(Number(line) <= readFileSync(new URL(file, root), 'utf8').split('\n').length, `${at}: source ${r.source}`);
     }
 });
+
+// The static gate of the token check (#65 step 5): every unsafe route a sign-in reaches checks the antiforgery token,
+// a page by its filter, every other route by SessionCsrf.CheckApi. A route without it fails here unless it is named in
+// UNCHECKED, as 'METHOD /path': why. None today. scan/move is not one: its row is checked; only a user without the
+// booking roles (MoveService.Roles) passes without the token, as its handler refuses them (409, 403) before anything.
+const UNCHECKED = {};
+
+test('routes.json: every unsafe route that needs a sign-in checks the antiforgery token', () => {
+    const list = rows('routes.json');
+    const missing = list.filter(r => r.auth === 'cookie' && !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(r.method) && !r.antiforgery)
+        .map(r => `${r.method} ${r.path}`);
+    assert.deepEqual(missing.filter(at => !Object.hasOwn(UNCHECKED, at)), [], 'without the token check');
+    assert.deepEqual(Object.keys(UNCHECKED).filter(at => !missing.includes(at)), [], 'UNCHECKED names a route that is checked or gone');
+});

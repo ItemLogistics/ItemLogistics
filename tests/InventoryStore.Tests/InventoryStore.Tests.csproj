@@ -23,10 +23,15 @@
   <!-- The tables Node's migrations make (#65 step 4), for Fakes/StockDatabase.cs: the tests need no Node. -->
   <ItemGroup>
     <None Include="..\..\schema\sqlite\current.sql" Link="current.sql" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The sign-in cases Node is tested on too (#65 step 5, NodeSessionHandlerTests). -->
+    <None Include="..\fixtures\signin-rules.json" Link="signin-rules.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- InventoryStore.App is not referenced here. Logic worth testing belongs in Application. -->
+  <!-- Logic worth testing belongs in Application. InventoryStore.App only for what has to live there: the sign-in
+       handler and the session token (#65 step 5, NodeSessionHandlerTests, SessionCsrfTests). Linux only, as the app. -->
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute"><_Parameter1>linux</_Parameter1></AssemblyAttribute>
+    <ProjectReference Include="..\..\src\InventoryStore.App\InventoryStore.App.csproj" />
     <ProjectReference Include="..\..\src\InventoryStore.Domain\InventoryStore.Domain.csproj" />
     <ProjectReference Include="..\..\src\InventoryStore.Application\InventoryStore.Application.csproj" />
     <ProjectReference Include="..\..\src\InventoryStore.Infrastructure\InventoryStore.Infrastructure.csproj" />

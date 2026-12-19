@@ -1,7 +1,8 @@
-// t-stale.mjs <port>: a sign-in cookie that no longer counts (#61). After a new password, a suspension or a deleted
-// account, the old cookie is sent to the sign-in on every request and the API answers 401; it never counts again (also
-// not after a reactivation), and a new sign-in in the same browser replaces it. Signing out by hand deletes the cookie,
-// and the admin is untouched by all of it.
+// t-stale.mjs <port>: a sign-in cookie (inv_session) that no longer counts (#61). After a new password, a suspension or a
+// deleted account, the old cookie is sent to the sign-in on every request and the API answers 401; it never counts again
+// (also not after a reactivation), and a new sign-in in the same browser replaces it. Signing out by hand deletes the
+// cookie and ends the sign-in, so a copy of the cookie kept from before is out too (#63, fixed by #65 step 5), and the
+// admin is untouched by all of it.
 // #61: a request that the check rejects must not delete the cookie of the whole browser, which may be one that a
 // restore has just given it ("#61: ... not deleted").
 import { open, ok, summary, launch, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
@@ -18,8 +19,8 @@ async function login(name, stay, password = PASS) {
   await page.goto('/Auth/Login'); await page.fill('#username', name); await page.fill('#password', password); if (stay) await page.check('#stay');
   await Promise.all([page.waitForURL(u => !u.pathname.startsWith('/Auth/')), page.click('#login-btn')]); return { ctx, page };
 }
-const jar = async ctx => (await ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies');
-const deletes = r => /\.AspNetCore\.Cookies=;/.test(r.headers()['set-cookie'] || '');
+const jar = async ctx => (await ctx.cookies()).find(c => c.name === 'inv_session');
+const deletes = r => /(^|\n)inv_session=;/.test(r.headers()['set-cookie'] || '');
 // One request with the cookie: sent to the sign-in? did the answer delete the cookie?
 async function probe(ctx, path = '/') {
   const r = await ctx.request.get(path, { maxRedirects: 0 });
@@ -59,12 +60,12 @@ for (const [what, stay, change, undo] of [
   await s.page.goto('/');
   const [r] = await Promise.all([s.page.waitForResponse(r => r.url().includes('/Auth/Logout')), s.page.evaluate(() => document.querySelector('form[action*="Logout"]').submit())]);
   const sc = (await r.allHeaders())['set-cookie'] || '';
-  ok(/\.AspNetCore\.Cookies=;/.test(sc) && !(await jar(s.ctx)), 'signing out by hand deletes the cookie', sc.slice(0, 60));
+  ok(/(^|\n)inv_session=;/.test(sc) && !(await jar(s.ctx)), 'signing out by hand deletes the cookie', sc.slice(0, 60));
   ok((await probe(s.ctx)).toLogin, 'signed out after it');
-  // A copy of the cookie kept from before (as another tab would send it) still counts: signing out ends this browser's
-  // cookie, not the account's other sign-ins; this was so before #61 as well.
+  // A copy of the cookie kept from before (as another tab or another browser would send it) is the same sign-in, which
+  // the sign-out ended (#63).
   const copy = await browser.newContext({ baseURL: base }); await copy.addCookies(old);
-  console.log('     a copy of the cookie from before signing out:', (await probe(copy)).status); await copy.close();
+  const p = await probe(copy); ok(p.toLogin, '#63: a copy of the cookie from before signing out is signed out too', p.status); await copy.close();
 }
 
 // A deleted account.

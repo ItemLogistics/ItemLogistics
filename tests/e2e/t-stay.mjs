@@ -1,9 +1,11 @@
 // t-stay.mjs <port> <phase>: "Stay signed in" (#52 part A). Phases share state in stay-<port>.json:
 //   setup   users, sign-ins with and without "stay", checks a), b)
+// The sign-in is the cookie inv_session and its row in the table Sessions (#65 step 5): the cookie of a lasting sign-in
+// is set once for 400 days, the server alone keeps the 30 days (renewed on use) and the 8 hours without "stay".
 //   after   (after a restart of the app) both sign-ins still count, c)
 //   revoke  new password / suspension / role change / admin reset on the server end sign-ins, d)
 //   roles   all four roles reach their pages without script errors, e)
-import { open, ticketforge, launch } from './lib.mjs';
+import { open, launch, session, ageSession } from './lib.mjs';
 import { execFileSync } from 'child_process';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 const H = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
@@ -24,13 +26,12 @@ const data = dataArg || `${H}/.data/${port}`;
 const base = `http://localhost:${port}`, PASS = 'Local-Test-Only-42!';
 const stateFile = `${H}/.data/stay-${port}.json`;
 const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile)) : {};
-const forge = (...a) => execFileSync(process.env.HOME + '/.dotnet/dotnet',
-  [ticketforge(), `${data}/keys`, ...a]).toString().trim();
+const dbf = `${data}/${existsSync(`${data}/inventory-dev.db`) ? 'inventory-dev.db' : 'inventory.db'}`;
 let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
 const browser = await launch();
 
-const cookieOf = async ctx => (await ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies');
+const cookieOf = async ctx => (await ctx.cookies()).find(c => c.name === 'inv_session');
 async function login(name, stay, password = PASS) {
   const ctx = await browser.newContext({ baseURL: base });
   const page = await ctx.newPage();
@@ -71,7 +72,7 @@ if (phase === 'setup') {
     await settingsPost(page, 'AddUser', { 'Add.Username': u, 'Add.Password': PASS, 'Add.Role': String(role), 'Add.FirstName': u.toUpperCase() });
   await b0.close();
   const { DatabaseSync } = await import('node:sqlite');
-  const d = new DatabaseSync(`${data}/${existsSync(`${data}/inventory-dev.db`) ? 'inventory-dev.db' : 'inventory.db'}`, { readOnly: true });
+  const d = new DatabaseSync(dbf, { readOnly: true });
   state.ids = Object.fromEntries(d.prepare('select Username u, Id i from Users').all().map(r => [r.u, r.i])); d.close();
   check(Object.keys(state.ids).length >= 6, 'users created', JSON.stringify(state.ids));
 
@@ -79,37 +80,36 @@ if (phase === 'setup') {
   const plain = await login('vic', false);
   const c1 = await cookieOf(plain.ctx);
   check(c1 && c1.expires === -1, 'a) unchecked: session cookie', `expires=${c1?.expires}`);
-  const t1 = forge('show', c1.value);
-  check(/persistent=False/.test(t1), 'a) ticket not persistent', t1.split('\n')[0]);
-  const m1 = t1.match(/issued=(\S+) expires=(\S+)/);
-  const hours = (Date.parse(m1[2]) - Date.parse(m1[1])) / 3.6e6;
-  check(Math.abs(hours - 8) < 0.01, 'a) ticket lifetime 8 h sliding', `${hours} h`);
+  const r1 = session(dbf, c1.value);
+  check(r1?.Persistent === 0, 'a) the sign-in is not lasting on the server either');
+  const hours = (r1.ExpiresAt - r1.RenewedAt) / 3.6e6;
+  check(Math.abs(hours - 8) < 0.01, 'a) the sign-in lasts 8 h, sliding', `${hours} h`);
   check(await page_has_checkbox(plain.page), 'login page shows the checkbox, unticked by default');
 
-  // b) with "stay": a cookie of 30 days
+  // b) with "stay": a cookie of 400 days, a sign-in of 30 days on the server
   const stay = await login('pat', true);
   const c2 = await cookieOf(stay.ctx);
   const days = (c2.expires - now()) / 86400;
-  check(c2.expires > 0 && Math.abs(days - 30) < 0.01, 'b) checked: persistent cookie of 30 days', `${days.toFixed(4)} days`);
-  const t2 = forge('show', c2.value);
-  check(/persistent=True/.test(t2) && /\nstamp=/.test(t2), 'b) ticket persistent and carries the stamp', t2.split('\n')[0]);
+  check(c2.expires > 0 && Math.abs(days - 400) < 0.01, 'b) checked: persistent cookie of 400 days', `${days.toFixed(4)} days`);
+  const r2 = session(dbf, c2.value), sd = new DatabaseSync(dbf, { readOnly: true }), patStamp = sd.prepare("select SecurityStamp s from Users where Username='pat'").get().s; sd.close();
+  check(r2?.Persistent === 1 && Math.abs(r2.ExpiresAt - Date.now() - 30 * 864e5) < 60e3 && r2.Stamp === patStamp, 'b) the sign-in lasts 30 days on the server and carries the stamp',
+    r2 && `${((r2.ExpiresAt - Date.now()) / 864e5).toFixed(4)} days`);
   // a fresh cookie is not renewed on every request
   const r0 = await stay.ctx.request.get('/', { maxRedirects: 0 });
-  check(!(r0.headers()['set-cookie'] || '').includes('.AspNetCore.Cookies='), 'b) a fresh lasting sign-in is not rewritten on each request');
-  // renewed on use: the same sign-in made 3 days ago is renewed to 30 days from now
-  const aged = forge('age', c2.value, '72');
-  const old = await withCookies([{ ...c2, value: aged, expires: Math.round(now() + 27 * 86400) }]);
-  const r = await old.request.get('/', { maxRedirects: 0 });
-  const set = r.headers()['set-cookie'] || '';
-  const renewed = await cookieOf(old);
-  const rdays = (renewed.expires - now()) / 86400;
-  check(!toLogin(r) && set.includes('.AspNetCore.Cookies=') && Math.abs(rdays - 30) < 0.01,
-    'b) used after 3 days: renewed to 30 days from now', `status ${r.status()}, ${rdays.toFixed(4)} days, was 27`);
-  const t3 = forge('show', renewed.value);
-  check(/persistent=True/.test(t3), 'b) the renewed sign-in still lasts', t3.split('\n')[0]);
-  // an expired lasting sign-in (31 days old) is not accepted
-  const dead = await withCookies([{ ...c2, value: forge('age', c2.value, String(31 * 24)), expires: Math.round(now() + 86400) }]);
-  check(!(await signedIn(dead)), 'b) a sign-in unused for 31 days has ended');
+  check(!(r0.headers()['set-cookie'] || '').includes('inv_session='), 'b) a fresh lasting sign-in is not rewritten on each request');
+  // renewed on use: the same sign-in last used 3 days ago is renewed to 30 days from now, on the server only
+  ageSession(dbf, c2.value, 72 * 3600e3);
+  const r = await stay.ctx.request.get('/', { maxRedirects: 0 });
+  const set = r.headers()['set-cookie'] || '', renewed = session(dbf, c2.value);
+  const rdays = (renewed.ExpiresAt - Date.now()) / 864e5;
+  check(!toLogin(r) && !set.includes('inv_session=') && Math.abs(rdays - 30) < 0.01,
+    'b) used after 3 days: renewed to 30 days from now, the cookie not written again', `status ${r.status()}, ${rdays.toFixed(4)} days, was 27`);
+  check(renewed.Persistent === 1 && (await cookieOf(stay.ctx)).expires === c2.expires, 'b) the renewed sign-in still lasts, its cookie unchanged');
+  // an expired lasting sign-in (unused for 31 days) is not accepted
+  const deadLogin = await login('pat', true);
+  ageSession(dbf, (await cookieOf(deadLogin.ctx)).value, 31 * 864e5);
+  check(!(await signedIn(deadLogin.ctx)), 'b) a sign-in unused for 31 days has ended');
+  await deadLogin.ctx.close();
   state.plain = await plain.ctx.cookies(); state.stay = await stay.ctx.cookies();
   writeFileSync(stateFile, JSON.stringify(state));
 }
@@ -147,7 +147,9 @@ if (phase === 'revoke') {
   const olaA = await login('ola', true), olaB = await login('ola', true);
   await settingsPost(olaB.page, 'ChangePassword', { CurrentPassword: PASS, NewPassword: PASS + 'y', ConfirmPassword: PASS + 'y' }, 'account');
   const oc = await cookieOf(olaB.ctx);
-  check(await signedIn(olaB.ctx) && Math.abs((oc.expires - now()) / 86400 - 30) < 0.01, 'd) own new password with "stay": stays signed in for 30 days');
+  const orow = session(dbf, oc.value);
+  check(await signedIn(olaB.ctx) && Math.abs((oc.expires - now()) / 86400 - 400) < 0.01 && orow?.Persistent === 1 && Math.abs(orow.ExpiresAt - Date.now() - 30 * 864e5) < 60e3,
+    'd) own new password with "stay": stays signed in, lasting (cookie of 400 days, 30 days on the server)');
   check(!(await signedIn(olaA.ctx)), 'd) ... other lasting device signed out');
 
   // a password set by an admin

@@ -304,7 +304,7 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | Path | Content |
 |---|---|
 | `inventory.db` (+ `-wal`, `-shm`) | the SQLite database |
-| `keys/` | the keys of the sign-in cookies |
+| `keys/` | the app's Data Protection keys: they read the sign-in cookies of releases before #65 step 5, which are swapped once for a sign-in kept in the database (accepted for about 30 days after the update; server/README.md, "Sign-in") |
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
@@ -318,8 +318,8 @@ The folder and its files are readable only by the service account (and root). Th
 the database to `backups/` in the data folder before a change (server/README.md); there are no manual steps.
 
 **Backup in the browser.** Settings > Database > Download Backup gives a `.db` file. The app keeps running. Restore from
-Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. The
-file does not contain the sign-in keys, so after a restore on another server everyone signs in again.
+Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. It
+ends every sign-in but the restoring device's (if its account is in the backup); the file holds no usable sign-in.
 
 **Nightly backup on the server:**
 

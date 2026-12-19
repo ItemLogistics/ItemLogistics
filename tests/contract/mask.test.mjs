@@ -45,6 +45,18 @@ test('mask: antiforgery tokens, API keys, hex, GUIDs', () => cases([
     ['cafe 1234 stays', 'cafe 1234 stays'],
 ]));
 
+// The token and cookies of #65 step 5 (SessionCsrf.cs, server/src/signin): a token as a page carries it is 86
+// characters of base64url, the cookies hold 43
+const MASKED = 'Ab9_-'.repeat(17) + 'z';
+const RAW = 'Q'.repeat(42) + '_';
+test('mask: the sign-in token, the token cookie and the dates of their cookies', () => cases([
+    [`<input id="af-token" type="hidden" value="${MASKED}">`, '<input id="af-token" type="hidden" value="<af>">'],
+    [`value="${MASKED}x" stays`, `value="${MASKED}x" stays`],
+    [`inv_session=${RAW}; expires=Sat, 22 Jan 2028 10:00:00 GMT; path=/`, 'inv_session=<af>; expires=<ts>; path=/'],
+    [`inv_csrf=${RAW}; path=/; httponly`, 'inv_csrf=<af>; path=/; httponly'],
+    ['inv_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT', 'inv_session=; expires=<ts>'],
+]));
+
 test('mask: hosts, file hashes and versions', () => cases([
     ['http://127.0.0.1:7190/Auth/Login?ReturnUrl=%2F', 'http://<host>/Auth/Login?ReturnUrl=%2F'],
     ['http://192.168.0.111:7190', 'http://<host>'],
@@ -173,10 +185,18 @@ test('http: the jar keeps cookies, drops removed ones and never keeps the cultur
     assert.equal(jar.header, '.AspNetCore.Cookies=def');
     set('.AspNetCore.Cookies=ghi; max-age=0');
     assert.equal(jar.header, '');
+    // The cookies of #65 step 5: the sign-in, a "stay" sign-in (400 days) and the token cookie of the sign-in pages
+    set(`inv_csrf=${RAW}; path=/; samesite=lax; httponly`, `inv_session=${RAW}; path=/; samesite=lax; httponly`);
+    assert.equal(jar.header, `inv_csrf=${RAW}; inv_session=${RAW}`);
+    set(`inv_session=${MASKED.slice(0, 43)}; expires=${new Date(Date.now() + 400 * 86400000).toUTCString()}; path=/`);
+    assert.equal(jar.header, `inv_csrf=${RAW}; inv_session=${MASKED.slice(0, 43)}`);
+    set('inv_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/');
+    assert.equal(jar.header, `inv_csrf=${RAW}`);
 });
 
 test('http: the antiforgery token of a page', () => {
     assert.equal(afToken(PAGE), 'CfDJ8token');
     assert.equal(afToken('<input name="__RequestVerificationToken" type="hidden" value="CfDJ8x">'), 'CfDJ8x');
     assert.equal(afToken('<p>none</p>'), null);
+    assert.equal(afToken(`<input type="hidden" id="af-token" value="${MASKED}" />`), MASKED);
 });

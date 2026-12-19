@@ -1,4 +1,5 @@
 using InventoryStore.App.Extensions;
+using InventoryStore.App.Node;
 using InventoryStore.App.Infrastructure;
 using InventoryStore.App.Services;
 using InventoryStore.App.Utilities;
@@ -7,8 +8,6 @@ using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Services;
 using InventoryStore.Domain.Enums;
 using InventoryStore.Infrastructure.Data;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -444,7 +443,7 @@ public partial class IndexModel : PageModel
         return RedirectWithMessage("network", success: T("Tunnel settings saved."));
     }
 
-    public async Task<IActionResult> OnPostChangePasswordAsync(string currentPassword, string newPassword, string confirmPassword)
+    public async Task<IActionResult> OnPostChangePasswordAsync(string currentPassword, string newPassword, string confirmPassword, [FromServices] NodeSessions sessions)
     {
         var (userId, username) = User.GetIdentity();
         var valid = await _authService.ValidateCredentialsAsync(username, currentPassword);
@@ -457,10 +456,10 @@ public partial class IndexModel : PageModel
         if (newPassword != confirmPassword)
             return RedirectWithMessage("account", error: T("Passwords do not match."));
 
-        await _authService.ResetUserPasswordAsync(userId, newPassword);
         // The new password signs out all other devices; this one stays signed in
-        await InventoryStore.App.Infrastructure.SignInCookie.RenewAsync(HttpContext, _authService, userId);
-        return RedirectWithMessage("account", success: T("Password updated successfully."));
+        return await sessions.KeepAsync(HttpContext, await _authService.ResetUserPasswordAsync(userId, newPassword))
+            ? RedirectWithMessage("account", success: T("Password updated successfully."))
+            : SignInAgain(T("Password changed. Sign in again with the new password."));
     }
 
     public async Task<IActionResult> OnPostAddUserAsync(AddUserInput add)
@@ -479,32 +478,28 @@ public partial class IndexModel : PageModel
         catch (Exception) { return RedirectWithMessage("users", error: T("Could not create the user.")); }
     }
 
-    public async Task<IActionResult> OnPostEditUserAsync(EditUserInput edit)
+    public async Task<IActionResult> OnPostEditUserAsync(EditUserInput edit, [FromServices] NodeSessions sessions)
     {
         if (!User.IsInRole("Admin")) return Forbid();
         try
         {
-            await _authService.UpdateUserAsync(edit.UserId,
+            var stamp = await _authService.UpdateUserAsync(edit.UserId,
                 new UpdateUserDto(edit.FirstName, edit.LastName, edit.Email, edit.Role, edit.IsActive));
 
             if (!string.IsNullOrWhiteSpace(edit.NewPassword))
             {
                 if (edit.NewPassword.Length < 8)
-                    return await KeepOwnSignInAsync(RedirectWithMessage("users", error: T("New password must be at least 8 characters.")));
-                await _authService.ResetUserPasswordAsync(edit.UserId, edit.NewPassword);
+                    return await KeepOwnSignInAsync(stamp, RedirectWithMessage("users", error: T("New password must be at least 8 characters.")));
+                stamp = await _authService.ResetUserPasswordAsync(edit.UserId, edit.NewPassword);
             }
-            return await KeepOwnSignInAsync(RedirectWithMessage("users", success: T("User updated.")));
+            return await KeepOwnSignInAsync(stamp, RedirectWithMessage("users", success: T("User updated.")));
         }
         catch (Exception ex) { return RedirectWithMessage("users", error: ex.Message); }
 
-        // An admin who changes the own role or password stays signed in on this device, with the new role.
-        // Changes to other accounts sign those out on all their devices.
-        async Task<IActionResult> KeepOwnSignInAsync(IActionResult result)
-        {
-            if (edit.UserId == User.GetIdentity().userId)
-                await InventoryStore.App.Infrastructure.SignInCookie.RenewAsync(HttpContext, _authService, edit.UserId);
-            return result;
-        }
+        // An admin who changes the own role or password stays signed in on this device, with the new role (the stamp
+        // just written; null when it stayed). Changes to other accounts sign those out on all their devices.
+        async Task<IActionResult> KeepOwnSignInAsync(string? stamp, IActionResult result) =>
+            edit.UserId != User.GetIdentity().userId || await sessions.KeepAsync(HttpContext, stamp) ? result : SignInAgain(T("User updated. Sign in again."));
     }
 
     public async Task<IActionResult> OnPostToggleSuspendAsync(int userId, bool suspend)
@@ -755,7 +750,7 @@ public partial class IndexModel : PageModel
         }
     }
 
-    public async Task<IActionResult> OnPostRestoreBackupAsync(IFormFile? backupFile)
+    public async Task<IActionResult> OnPostRestoreBackupAsync(IFormFile? backupFile, [FromServices] NodeSessions sessions)
     {
         if (!User.IsInRole("Admin")) return Forbid();
 
@@ -787,11 +782,17 @@ public partial class IndexModel : PageModel
             try { System.IO.File.Delete(tempPath); } catch { /* temp file, best-effort */ }
         }
 
-        // The restored data has its own accounts and passwords: this device stays signed in only if its account is in it
-        if (!await InventoryStore.App.Infrastructure.SignInCookie.KeepAfterRestoreAsync(HttpContext, _authService))
-            return RedirectToPage("/Auth/Login", new { success = T("The data was restored. Sign in with the password of the restored data.") });
+        // The restored data has its own accounts and no live sign-in: this device signs in anew if its account is in it.
+        return await sessions.StartAsync(User.GetIdentity().userId, User.GetIdentity().username, User.FindFirstValue("stay") == "true", HttpContext) == true
+            ? RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."))
+            : SignInAgain(T("The data was restored. Sign in with the password of the restored data."));
+    }
 
-        return RedirectWithMessage("database", success: T("Database restored successfully. A backup of the previous database was saved alongside it."));
+    // This device's sign-in ended or is about to (Node did not keep or start it): its cookies go, the login page says why
+    private IActionResult SignInAgain(string message)
+    {
+        foreach (var name in ((string[])HttpContext.Items[NodeSessionHandler.OldKey]!).Append(NodeSessionHandler.SchemeName)) Response.Cookies.Delete(name);
+        return RedirectToPage("/Auth/Login", new { success = message });
     }
 
     public async Task<IActionResult> OnPostToggleModuleAsync(string key, bool enabled)

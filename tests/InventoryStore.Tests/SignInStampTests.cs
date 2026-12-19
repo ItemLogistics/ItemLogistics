@@ -8,7 +8,6 @@ using InventoryStore.Domain.Enums;
 using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Tests.Fakes;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,77 +42,25 @@ public class SignInStampTests : IAsyncLifetime
 
     private async Task<string?> Stamp(int id) => (await Account(id))!.SecurityStamp;
 
-    // Signs in "on another device" before the change and checks that this sign-in no longer counts after it.
-    private async Task AssertEndsSignIns(int id, Func<AuthenticationService, Task> change)
+    // The change gives the account a new stamp, which ends the sign-ins made before (Node compares the stamps).
+    // Returns the new stamp.
+    private async Task<string?> AssertEndsSignIns(int id, Func<AuthenticationService, Task> change)
     {
         var before = await Stamp(id);
-        Assert.True(SignInRules.Allows(await Account(id), before));
-
         await Auth(change);
-
-        var after = await Account(id);
-        Assert.NotEqual(before, after!.SecurityStamp);
-        Assert.False(SignInRules.Allows(after, before));
+        var after = await Stamp(id);
+        Assert.False(string.IsNullOrEmpty(after));
+        Assert.NotEqual(before, after);
+        return after;
     }
 
+    // A change made in Settings returns the stamp it wrote: this device's sign-in takes it (NodeSessions.KeepAsync)
     [Fact]
-    public void ASignIn_CountsOnlyWithTheStampOfTheAccount()
+    public async Task ANewPassword_FromSettingsOrByAnAdmin_EndsSignIns()
     {
-        var user = new User { IsActive = true, SecurityStamp = "A1" };
-        Assert.True(SignInRules.Allows(user, "A1"));
-        Assert.False(SignInRules.Allows(user, "B2"));
-        Assert.False(SignInRules.Allows(user, ""));
-        Assert.False(SignInRules.Allows(user, null));
-        Assert.False(SignInRules.Allows(user, "a1"));
+        string? written = null;
+        Assert.Equal(await AssertEndsSignIns(_staff, async a => written = await a.ResetUserPasswordAsync(_staff, "new password")), written);
     }
-
-    [Fact]
-    public void AnAccountWithoutStamp_KeepsSignInsMadeBeforeStampsExisted()
-    {
-        var user = new User { IsActive = true };
-        Assert.True(SignInRules.Allows(user, null));
-        Assert.True(SignInRules.Allows(user, ""));
-        Assert.False(SignInRules.Allows(user, "A1"));
-    }
-
-    [Fact]
-    public void ASuspendedOrMissingAccount_HasNoSignIn()
-    {
-        Assert.False(SignInRules.Allows(new User { IsActive = false, SecurityStamp = "A1" }, "A1"));
-        Assert.False(SignInRules.Allows(null, null));
-    }
-
-    [Fact]
-    public void NewStamps_AreUnguessableAndDifferent()
-    {
-        var stamps = Enumerable.Range(0, 100).Select(_ => SignInRules.NewStamp()).ToHashSet();
-        Assert.Equal(100, stamps.Count);
-        Assert.All(stamps, s => Assert.Equal(32, s.Length));
-    }
-
-    [Theory]
-    [InlineData(false, 120, false)] // a session cookie keeps the usual renewal after half of its 8 hours
-    [InlineData(true, 10, false)]
-    [InlineData(true, 59, false)]
-    [InlineData(true, 60, true)]
-    [InlineData(true, 60 * 24 * 20, true)]
-    public void AStayingSignIn_IsRenewedOnUseOnceItIsAnHourOld(bool stay, int minutesOld, bool renew)
-    {
-        var now = new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
-        Assert.Equal(renew, SignInRules.ShouldRenew(stay, now.AddMinutes(-minutesOld), now));
-        Assert.False(SignInRules.ShouldRenew(stay, null, now));
-    }
-
-    [Fact]
-    public void TheLifetimes_AreThirtyDaysAndEightHours()
-    {
-        Assert.Equal(TimeSpan.FromDays(30), SignInRules.StayLifetime);
-        Assert.Equal(TimeSpan.FromHours(8), SignInRules.SessionLifetime);
-    }
-
-    [Fact]
-    public async Task ANewPassword_FromSettingsOrByAnAdmin_EndsSignIns() =>
-        await AssertEndsSignIns(_staff, a => a.ResetUserPasswordAsync(_staff, "new password"));
 
     [Fact]
     public async Task TheServerAdminReset_EndsTheAdminsSignIns() =>
@@ -138,24 +85,24 @@ public class SignInStampTests : IAsyncLifetime
     public async Task Suspending_EndsSignIns_AndReactivatingDoesNotBringThemBack()
     {
         var before = await Stamp(_staff);
-        await AssertEndsSignIns(_staff, a => a.SetUserSuspendedAsync(_staff, true));
-        Assert.Null(await Auth(a => a.GetActiveUserAsync(_staff)));
+        var whileSuspended = await AssertEndsSignIns(_staff, a => a.SetUserSuspendedAsync(_staff, true));
+        Assert.False((await Account(_staff))!.IsActive);
 
-        var whileSuspended = await Stamp(_staff);
         await Auth(a => a.SetUserSuspendedAsync(_staff, false));
         var reactivated = await Account(_staff);
         Assert.True(reactivated!.IsActive);
-        Assert.False(SignInRules.Allows(reactivated, before));
-        Assert.False(SignInRules.Allows(reactivated, whileSuspended));
+        Assert.NotEqual(before, reactivated.SecurityStamp);
+        Assert.NotEqual(whileSuspended, reactivated.SecurityStamp);
     }
 
-    [Fact]
-    public async Task ANewRole_EndsSignIns() =>
-        await AssertEndsSignIns(_staff, a => a.UpdateUserAsync(_staff, new UpdateUserDto("Sam", null, null, UserRole.Viewer, true)));
-
-    [Fact]
-    public async Task SuspendingInTheEditForm_EndsSignIns() =>
-        await AssertEndsSignIns(_staff, a => a.UpdateUserAsync(_staff, new UpdateUserDto("Sam", null, null, UserRole.Staff, false)));
+    [Theory]
+    [InlineData(UserRole.Viewer, true)] // a new role
+    [InlineData(UserRole.Staff, false)] // suspended in the edit form
+    public async Task ANewRoleOrASuspension_EndsSignIns(UserRole role, bool active)
+    {
+        string? written = null;
+        Assert.Equal(await AssertEndsSignIns(_staff, async a => written = await a.UpdateUserAsync(_staff, new UpdateUserDto("Sam", null, null, role, active))), written);
+    }
 
     [Fact]
     public async Task ANewNameOrEmail_KeepsSignIns()
@@ -163,10 +110,10 @@ public class SignInStampTests : IAsyncLifetime
         await Auth(a => a.ResetUserPasswordAsync(_staff, "new password"));
         var before = await Stamp(_staff);
 
-        await Auth(a => a.UpdateUserAsync(_staff, new UpdateUserDto("Samuel", "Smith", "sam@example.test", UserRole.Staff, true)));
+        Assert.Null(await Auth(a => a.UpdateUserAsync(_staff, new UpdateUserDto("Samuel", "Smith", "sam@example.test", UserRole.Staff, true))));
 
         Assert.Equal(before, await Stamp(_staff));
-        Assert.Equal("Samuel Smith", (await Auth(a => a.GetActiveUserAsync(_staff)))!.DisplayName);
+        Assert.Equal("Samuel Smith", (await Account(_staff))!.DisplayName);
     }
 
     [Fact]
@@ -185,7 +132,7 @@ public class SignInStampTests : IAsyncLifetime
     public async Task ADeletedAccount_HasNoSignIn()
     {
         await Auth(a => a.DeleteUserAsync(_staff));
-        Assert.Null(await Auth(a => a.GetActiveUserAsync(_staff)));
+        Assert.Null(await Account(_staff));
     }
 
     [Fact]
@@ -196,107 +143,5 @@ public class SignInStampTests : IAsyncLifetime
         Assert.Equal(32, admin.Length);
         Assert.Equal(32, staff.Length);
         Assert.NotEqual(admin, staff);
-    }
-
-    // A restore brings back the ids given out at the time of the backup, so a new account can get the id of one that
-    // the restore removed. That account's cookie must not count for the new one, even though it would carry its role.
-    [Fact]
-    public async Task ACookieOfAnAccountRemovedByARestore_DoesNotCountForANewAccountWithTheSameId()
-    {
-        var backup = Path.Combine(Path.GetTempPath(), $"signin-backup-{Guid.NewGuid():N}.db");
-        try
-        {
-            await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
-            var intern = await Auth(a => a.CreateUserAsync(new CreateUserDto("intern", null, null, null, "intern password", UserRole.Staff)));
-            var account = (await Account(intern.Id))!;
-            var cookie = new SignInClaims("intern", account.SecurityStamp, account.DisplayName, "Staff", SignInRules.AccountKey(account));
-            var now = DateTimeOffset.UtcNow;
-            Assert.Equal(SignInCheck.Keep, SignInRules.Check(account, cookie, true, now, now));
-
-            await _db.Use<DatabaseBackup>(b => b.RestoreAsync(backup));
-            var boss = await Auth(a => a.CreateUserAsync(new CreateUserDto("boss", null, null, null, "boss password", UserRole.Admin)));
-
-            Assert.Equal(intern.Id, boss.Id);
-            var reused = await Auth(a => a.GetActiveUserAsync(boss.Id));
-            Assert.Equal(SignInCheck.Reject, SignInRules.Check(reused, cookie, true, now, now));
-            // A cookie from before stamps existed, and one that only takes the new name
-            Assert.Equal(SignInCheck.Reject, SignInRules.Check(reused, cookie with { Stamp = null }, true, now, now));
-            Assert.Equal(SignInCheck.Reject, SignInRules.Check(reused, cookie with { Username = "boss" }, true, now, now));
-            Assert.False(SignInRules.IsSameAccount(reused, "intern"));
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(backup) + "*")) File.Delete(file);
-        }
-    }
-
-    // "Scan several" keeps a list under the account and refuses it from a page of another account. A new account that a
-    // restore gives the id of a removed one, even under the same name, is another account.
-    [Fact]
-    public async Task ANewAccountWithTheIdAndNameOfARemovedOne_HasAnotherAccountKey()
-    {
-        var backup = Path.Combine(Path.GetTempPath(), $"signin-backup-{Guid.NewGuid():N}.db");
-        try
-        {
-            await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
-            var first = await Auth(a => a.CreateUserAsync(new CreateUserDto("lee", null, null, null, "lee password", UserRole.Staff)));
-            var firstKey = SignInRules.AccountKey((await Account(first.Id))!);
-            // Stable: read again, the same account has the same key
-            Assert.Equal(firstKey, SignInRules.AccountKey((await Account(first.Id))!));
-
-            await _db.Use<DatabaseBackup>(b => b.RestoreAsync(backup));
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-            var second = await Auth(a => a.CreateUserAsync(new CreateUserDto("lee", null, null, null, "lee password", UserRole.Staff)));
-            var account = (await Account(second.Id))!;
-
-            Assert.Equal(first.Id, second.Id);
-            Assert.NotEqual(firstKey, SignInRules.AccountKey(account));
-            Assert.True(MoveService.IsOtherAccount(firstKey, SignInRules.AccountKey(account)));
-            // The cookie of the first one carries its key: it is replaced by the current account's, so the page and the
-            // server see the account that is in the database now
-            var cookie = new SignInClaims("lee", account.SecurityStamp, account.DisplayName, "Staff", firstKey);
-            var now = DateTimeOffset.UtcNow;
-            Assert.Equal(SignInCheck.Replace, SignInRules.Check(account, cookie, true, now, now));
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(backup) + "*")) File.Delete(file);
-        }
-    }
-
-    // The restore page signs this device in again from the restored account. What the request read before the
-    // restore must not be handed out again.
-    [Fact]
-    public async Task AfterARestore_TheAccountIsReadFromTheRestoredData()
-    {
-        var backup = Path.Combine(Path.GetTempPath(), $"signin-backup-{Guid.NewGuid():N}.db");
-        try
-        {
-            var inBackup = await Stamp(_admin);
-            await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
-            await Auth(a => a.ResetUserPasswordAsync(_admin, "a newer password"));
-
-            var (before, after) = await _db.Use<IServiceProvider, (string?, User?)>(async sp =>
-            {
-                var auth = NewAuth(sp);
-                var before = (await auth.GetActiveUserAsync(_admin))!.SecurityStamp;
-                await sp.GetRequiredService<DatabaseBackup>().RestoreAsync(backup);
-                return (before, await auth.GetActiveUserAsync(_admin));
-            });
-
-            // Read again, not the old tracked account. (The new stamp of every account comes from Node's migrate
-            // --for-restore, server/test/db-m0003.test.ts; the stand-in here leaves the backup's.)
-            Assert.NotEqual(inBackup, before);
-            Assert.False(string.IsNullOrEmpty(after!.SecurityStamp));
-            Assert.NotEqual(before, after.SecurityStamp);
-            Assert.True(SignInRules.IsSameAccount(after, "admin"));
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            foreach (var file in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(backup) + "*")) File.Delete(file);
-        }
     }
 }

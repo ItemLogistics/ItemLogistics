@@ -64,6 +64,7 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(c.show === undefined || /^\//.test(c.show), `${at}: show is a path`);
             assert.ok(c.user === undefined || /^p-[a-z0-9-]+$/.test(c.user), `${at}: user`);
             assert.ok(c.watch === undefined || (c.watch === true && PAGE_USERS.includes(c.user)), `${at}: watch needs a seeded user`);
+            assert.ok(c.renew === undefined || (c.renew === true && PAGE_USERS.includes(c.identity)), `${at}: renew needs a jar of its own`);
             assert.ok(c.password === undefined || (typeof c.password === 'string' && c.user), `${at}: password needs user`);
             assert.ok(c.ignore === undefined || (isObject(c.ignore) && Object.values(c.ignore).every(Array.isArray)), `${at}: ignore`);
             assert.ok(c.secrets === undefined || (isObject(c.secrets) && Object.values(c.secrets).every(v => typeof v === 'string')),

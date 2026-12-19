@@ -2,7 +2,7 @@
 //   1. id reuse: a removed account's lasting cookie must not count for a new admin that gets the same id
 //   2. the admin who restores stays signed in with the same kind of cookie
 //   3. a backup without the restoring admin: sent to the login page with a message
-import { launch } from './lib.mjs';
+import { launch, session } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { writeFileSync, readFileSync } from 'fs';
 const port = +process.argv[2];
@@ -14,7 +14,7 @@ let failures = 0;
 const check = (ok, what, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${extra ? ' — ' + extra : ''}`); if (!ok) { failures++; process.exitCode = 1; } };
 const browser = await launch();
 const idOf = n => { const d = new DatabaseSync(dbFile, { readOnly: true }); const r = d.prepare('select Id from Users where Username=?').get(n); d.close(); return r?.Id; };
-const cookieOf = async ctx => (await ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies');
+const cookieOf = async ctx => (await ctx.cookies()).find(c => c.name === 'inv_session');
 const toLogin = r => r.status() === 302 && /\/Auth\/Login/.test(r.headers().location || '');
 const signedIn = async ctx => { const r = await ctx.request.get('/', { maxRedirects: 0 }); return r.status() < 400 && !toLogin(r); };
 
@@ -64,7 +64,9 @@ check(r1.startsWith('/Settings?tab=database&success='), '2. restore by the admin
 check(await signedIn(admin.ctx), '2. the admin stays signed in after the restore');
 const ac = await cookieOf(admin.ctx);
 const acDays = (ac.expires - Date.now() / 1000) / 86400;
-check(ac.expires > 0 && Math.abs(acDays - 30) < 0.01, '2. ... and keeps the lasting cookie (30 days)', `${acDays.toFixed(4)} days`);
+const acRow = session(dbFile, ac.value);
+check(ac.expires > 0 && Math.abs(acDays - 400) < 0.01 && acRow?.Persistent === 1 && Math.abs(acRow.ExpiresAt - Date.now() - 30 * 864e5) < 5 * 60e3,
+  '2. ... and keeps a lasting sign-in (a new cookie of 400 days, 30 days on the server)', `${acDays.toFixed(4)} days`);
 check(!(await signedIn(intern.ctx)), '1. the removed intern is signed out');
 
 await post(admin.page, 'AddUser', { 'Add.Username': 'boss', 'Add.Password': PASS, 'Add.Role': '0', 'Add.FirstName': 'Boss' });

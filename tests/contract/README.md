@@ -35,12 +35,17 @@ request sends `Accept-Language: de` or `en`; the culture cookie is never kept. R
 method except GET and HEAD a fresh antiforgery token is taken from the case's `owner` page and sent as the form field
 and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 
-The minimal APIs under `/api` do not check the antiforgery token today: the records of `-no-csrf` cases are the same as
-those with the token. This is recorded as it is; the check comes in step 5 of #65, and then those records change (the
-intended changes `csrf-api` and `csrf-api-module-off`, see "Intended changes": 400 with an empty body, before the
-module check). The
-Razor pages do check it, after the sign-in and the page's own role check but before the handler: a post without the
-token is answered 400 with an empty body.
+Since step 5c of #65 every unsafe request of a sign-in needs the token, which is bound to that sign-in
+(`SessionCsrf.cs`; a page carries it masked anew on every render, 86 characters). The Razor pages check it after the
+sign-in and the page's own role check but before the handler; every other route (the minimal APIs under `/api` and
+`POST /Auth/Logout`, which Node answers) is checked by `SessionCsrf.CheckApi` in the same place: after the sign-in (401)
+and the role (403), before the handler, its module check and its body. A request without the token (`-no-csrf`), or with
+the token of another sign-in (`-wrong-csrf`, `wrongCsrf` in `lib/cases.mjs`), is answered 400 with an empty body and no
+content type, also while the route's module is off. Exempt are `/api/v1` (API key), `/api/local` (local secret) and
+`/api/scan/move` for a user who may not book, whom its handler refuses first (403). Without a sign-in the token is
+checked against the cookie `inv_csrf` that the sign-in pages set, and only on a route without `[Authorize]`: an
+anonymous `POST /Auth/Logout` without it gets 400 too, so a sibling site's form cannot delete the cookie. The harness needs nothing new for it: a jar keeps every cookie
+(`inv_session`, `inv_csrf`) but the culture cookie, and the token is the value of `#af-token` of the owner page.
 
 ## Adding a case
 
@@ -76,7 +81,8 @@ Per key `case|identity|lang`: status, content type without charset, `Location`, 
 
 Masking (`lib/mask.mjs`, tested in `mask.test.mjs`) replaces what changes between runs: ISO, German and English dates
 and times (`<ts>`, `<date>`, `<time>`), ages such as "vor 3 Tagen" or "3 days ago" (`<ago>`, `<in>`), antiforgery
-tokens (`<af>`), API keys (`<apikey>`), long hex strings and GUIDs (`<hex>`, `<guid>`), the server's address
+tokens and the sign-in and token cookies of step 5 (`<af>`), the dates of HTTP headers such as a cookie's Expires
+(`<ts>`), API keys (`<apikey>`), long hex strings and GUIDs (`<hex>`, `<guid>`), the server's address
 (`http://<host>`), `?v=` file hashes, versions (`<ver>`), the data folder (`<data>`), JSON fields named `...At`,
 `...Date` or `version`, and those counting days from or to today (`daysOut`, `daysRemaining`: `<days>`). IDs are not
 masked: the seed and the case order are fixed. Records are one per line, so `expected/*.json` may grow past 500 lines.
@@ -92,6 +98,12 @@ Last-Modified, every Set-Cookie with its attributes (sorted; only the culture co
 masked), the names of all headers except Date, Content-Length, Transfer-Encoding, Connection and Keep-Alive, and the
 status of the same request sent again with `If-None-Match`. Today none of them sends an ETag, so that status is never
 304. `coverage.test.mjs` checks that the file holds exactly the keys of `lib/headers.mjs`, one per line.
+
+Since step 5c the file also holds two pages whose headers the token check sets (`SessionCsrf.cs`), with
+X-Frame-Options: the sign-in page (`SAMEORIGIN`, never cached, the token cookie `inv_csrf`) and the public view, which
+keeps its own `ALLOWALL`. After the records `live/headers.test.mjs` checks the token of a page: two renders give two
+tokens and both are accepted, signed in (a client that does not exist is deleted, 200) and on the sign-in page (a user
+that does not exist, refused with its message); neither writes anything.
 
 ## The Node server
 
@@ -176,7 +188,8 @@ effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs
 
 - only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
   `/api/updates/check`, `/api/usage/report`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key
-  routes, which act outside the database on any request that gets through
+  routes, which act outside the database on any request that gets through. Without the token they go to every
+  signed-in identity, the allowed ones too: those get 400 and nothing runs
 - stopped before the effect: the other tunnel starts (no token or subdomain)
 - covered by phase B only where nothing leaves the machine: `/api/ai/chat/ask` (no AI key is set),
   `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
@@ -205,15 +218,17 @@ reason in `NO_WRITE_CASE`):
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie,
   so that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing
   written), a token that does not exist and no sign-in to end; the signed-in roles and anonymous send them without the
-  token. `/Auth/Setup` (the first admin exists) and `/Auth/ForgotPassword` (email delivery is not set up) only redirect,
-  for all seven identities
+  token (Logout only anonymous, so that no shared sign-in is ended).
+  `/Auth/Setup` (the first admin exists) and `/Auth/ForgotPassword` (email delivery is not set up) only redirect, for
+  all seven identities
 
 `CHECK_WRITES=1` proves that phase A writes nothing: `db-writes.mjs` saves every row before the cases and compares after
 them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
 `Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users). A failed sign-in
 writes nothing, so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is
-left out of every read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and the checks
-of the write cases (signs in, sign-in ended) already stand for it.
+left out of every read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and so does the
+renewal before the sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for
+it.
 The compare runs only after a green phase A: a failed case stops run.sh first, and with `CONTRACT_TARGET=next`, where
 phase B still runs, the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=1`.
 
@@ -276,8 +291,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   jar of the user is signed in before the request. The checks (`lib/page-writes.mjs`) then record whether that sign-in
   ended or stayed (a sign-in counts while its jar opens `/Inventory`), whether the old and the new password sign in,
   whether the device that set its own password stays signed in, and after a sign-out whether the jar is signed out and
-  whether the cookie it held before still counts when sent again. A name change keeps the sign-in, and so does every
-  write of the other areas.
+  whether the cookie it held before still counts when sent again, also a copy taken before the server renewed the
+  sign-in (`renew`: the harness moves the last renewal of the user's one live row of `Sessions` 5 hours back and opens
+  a page, so the server renews it as it would after 4 hours; `renewedCopyStillSignsIn`, #63). A name change keeps the
+  sign-in, and so does every write of the other areas.
 - **Pages.** A page post is sent with the antiforgery token of its `owner` page like in phase A, an upload (the CSV
   imports, the backup) as multipart with `files`. A redirect carries its message in the `Location` query, so where the
   rows a write changes do not depend on the language it is sent in English and in German, each on rows of its own;
@@ -326,8 +343,8 @@ move, which is a plain change of the records), then `tests/contract/run.sh recor
 
 ## Intended changes
 
-Some recorded answers are known bugs (#80, #83, #85, #87, #89, the missing token check of the minimal APIs). The
-new server (#65) fixes them, so it must not copy those answers, and it must not fail the contract for them either.
+Some recorded answers are known bugs (#80, #83, #85, #87, #89). The new server (#65) fixes them, so it must not copy
+those answers, and it must not fail the contract for them either.
 `changes.mjs` lists each such change with the answer the new server gives instead; `lib/changes.mjs` reads it.
 
 - **Format.** An entry has an `id`, the `issue` that decided it, a one-line `summary`, a `level`, for `must` the `step`

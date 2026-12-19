@@ -22,8 +22,8 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep` on `BASE_PORT`+1;
-the `rv-regression*` and `t-restore*` tests on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
+on the worktree that holds it: `t-n7` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
+t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
 `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 5.5 minutes, as long as `t-n7`. Left out:
 `rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
 
@@ -33,9 +33,18 @@ BASE_PORT=7150 ./ci.sh
 
 Every test prints `ok` or `FAIL` per check (some older ones `PASS`), indented lines are information, and the exit code
 is 1 on any `FAIL` or error. The checks named `#61` cover restoring a backup while other tabs are busy: in `t-restore`,
-`t-stale` (a rejected cookie is not deleted), `t-stale-refresh` (nor set again, at any age) and `t-restore-aged` (the
-other tab's cookie aged up to past half its lifetime), and `t-renew-late` (a renewal checked before the restore and
-answered after it). Its sign-out part is issue #63 and only printed.
+`t-stale` (a rejected cookie is not deleted), `t-stale-refresh` (nor set again, nor its sign-in renewed, at any age) and
+`t-restore-aged` (the other tab's sign-in aged up to past half its lifetime), and `t-renew-late` (renewals checked
+before the restore and answered after it, in another tab and on another device). The checks named `#63` cover a
+sign-out that ends every copy of the sign-in: `t-renew-late` (20 requests of another tab around the sign-out), `t-stale`
+and `t-copied-cookie`.
+
+Since #65 step 5 the sign-in is the cookie `inv_session` and a row of the table `Sessions` behind it, kept by Node: a
+renewal moves the row's expiry and never writes the cookie ("stay": a cookie of 400 days, 30 days on the server;
+otherwise a browser-session cookie, 8 hours on the server). Every changing request of a signed-in browser carries the
+token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
+rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-bridge` covers the
+old `.AspNetCore.Cookies` sign-ins from before the update, swapped once for a session on their first use.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and
@@ -56,8 +65,11 @@ answered after it). Its sign-out part is issue #63 and only printed.
 - `demo.sh <worktree> <port>`: fresh start, the test admin (`testadmin`, `Local-Test-Only-42!`, a local throwaway
   account), then `seed.py` (50 items, loans, kits, jobs, clients, locations).
 - `lib.mjs`: `open(port, options)` gives a browser page signed in as the test admin; `launch()` a browser without a
-  sign-in; `ok()`, `summary()`, `addUsers()`, `signIn()` (the sign-in form without a browser), `out(port)`, and
-  `ticketforge()`, a small tool that reads the sign-in cookie and moves its time back.
+  sign-in; `ok()`, `summary()`, `addUsers()`, `signIn()` (the sign-in form without a browser: the `inv_session` token),
+  `out(port)`, `session(dbFile(port), token)` (the sign-in's row), `ageSession(dbFile(port), token, ms)` (moves its last
+  renewal and expiry back, as if it had been made that long ago), `apiPost(page, url, data)` (`page.request.post` with
+  the page's token), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in cookies from before
+  #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
   `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the

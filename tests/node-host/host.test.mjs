@@ -348,3 +348,34 @@ test('the moved routes: Node gives the answers recorded from the .NET handlers (
     assert.ok(JSON.parse(spoofed.text).shortcuts.some(s => s.url === '/Terminal'), 'not signed in: the Terminal is there');
     app('stop');
 });
+
+// While Node does not answer the sign-in check (#65 step 5c) nobody is signed out: what needs a sign-in answers 503 with
+// Retry-After once NodeSessions gives up (3 s), no cookie is touched, and the same cookie counts again when Node answers.
+test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-After, not a sign-out', async () => {
+    const flag = join(spyDir, 'hang-check');
+    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_CHECK: flag });
+    const jar = await signIn(base, USERS.admin.username);
+    assert.match(jar.header, /(^|; )inv_session=[A-Za-z0-9_-]{43}(;|$)/);
+    const asAdmin = path => get(path, { Cookie: jar.header, 'Accept-Language': 'en' });
+    assert.equal((await asAdmin('/Inventory')).status, 200);
+
+    writeFileSync(flag, '');
+    // The sign-out's token is not what matters: without an answer from Node nothing is signed in to check it against
+    const signOut = () => fetch(base + '/Auth/Logout', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ __RequestVerificationToken: 'x' }),
+        headers: { Cookie: jar.header, 'Accept-Language': 'en' } }).then(async r => ({ status: r.status, headers: r.headers, text: await r.text() }));
+    for (const path of ['/Inventory', '/api/inventory/status', 'POST /Auth/Logout']) {
+        const started = Date.now();
+        const res = path.startsWith('POST') ? await signOut() : await asAdmin(path);
+        const seconds = (Date.now() - started) / 1000;
+        assert.equal(`${res.status} ${res.text}`, '503 Signing in is not possible just now. Try again in a minute.', path);
+        assert.equal(res.headers.get('retry-after'), '5', path);
+        assert.equal(res.headers.get('cache-control'), 'no-store', path);
+        assert.deepEqual(res.headers.getSetCookie(), [], `${path}: no cookie is set or deleted`);
+        assert.ok(seconds >= 2.5 && seconds < 10, `${path} answered after ${seconds} s`);
+    }
+    assert.equal((await get('/Auth/Login')).status, 200, 'what needs no sign-in still answers');
+
+    rmSync(flag);
+    assert.equal((await asAdmin('/Inventory')).status, 200, 'still signed in once Node answers');
+    app('stop');
+});

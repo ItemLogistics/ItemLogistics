@@ -4,7 +4,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using InventoryStore.App.Utilities;
-using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Http.Metadata;
@@ -64,12 +63,11 @@ internal static class RouteDump
         {
             var md = e.Metadata;
             var (auth, roles) = Auth(md);
-            var antiforgery = md.GetMetadata<IAntiforgeryMetadata>()?.RequiresValidation ?? false;
             var group = md.GetMetadata<IEndpointGroupNameMetadata>()?.EndpointGroupName;
             var mi = md.GetMetadata<MethodInfo>();
             var handler = mi is null ? e.DisplayName ?? "" : Handler(mi);
             foreach (var m in md.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? ["ANY"])
-                rows.Add(new Row(m, PathOf(e), "minimal", handler, auth, roles, antiforgery, group, []));
+                rows.Add(new Row(m, PathOf(e), "minimal", handler, auth, roles, Infrastructure.SessionCsrf.Requires(m, PathOf(e), e), group, []));
         }
 
         // Each page answers at one or more routes (an Index page also at /X/Index): one row per handler, the shortest

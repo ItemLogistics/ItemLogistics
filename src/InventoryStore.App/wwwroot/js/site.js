@@ -45,6 +45,22 @@ window.escHtml = function(s) {
 };
 
 // ── Requests to our own server ───────────────────────────────────────────────
+// Changing requests carry the page's antiforgery token (#65 step 5): only to this site's own origin, so it never leaves
+// for another host or scheme; never to /api/v1 (API key) or /api/local (local secret); never over the caller's own header.
+(function () {
+    var send = window.fetch;
+    window.fetch = function (input, init) {
+        var request = input instanceof Request ? input : null, target = new URL(request ? request.url : input, location.href);
+        var method = ((init && init.method) || (request ? request.method : 'GET')).toUpperCase();
+        var field = document.getElementById('af-token') || document.querySelector('input[name="__RequestVerificationToken"]');
+        var headers = new Headers((init && init.headers) || (request ? request.headers : undefined)); // init's replace a Request's, as in fetch
+        if (!field || target.origin !== location.origin || method === 'GET' || method === 'HEAD' || headers.has('RequestVerificationToken')
+            || /^\/api\/(v1|local)(\/|$)/i.test(target.pathname)) return send.call(this, input, init);
+        headers.set('RequestVerificationToken', field.value);
+        return send.call(this, input, Object.assign({}, init, { headers: headers }));
+    };
+}());
+
 // Messages for a request without an answer. A request that failed on the way may still have reached the
 // server, so only a request that was never sent says so. Nothing is kept to be sent later; the form keeps
 // what was typed.
@@ -76,6 +92,7 @@ function throwIfFailed(r) {
     if (r.status === 403) throw t('You do not have permission to do that.');
     return r.text().then(function (text) {
         text = (text || '').trim();
+        if (r.status === 400 && !text) throw t('This page is out of date. Reload it and try again.'); // the token check (#65 step 5)
         // An error page is not a message for the user
         throw text && text.charAt(0) !== '<' ? text : t('Something went wrong ({0}).', r.status);
     });

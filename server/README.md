@@ -1,9 +1,10 @@
 # TypeScript server
 
 The server that runs beside the .NET app and takes over one area after another (issue #65, step 3 on). It answers
-`/internal/health` for the .NET app, the routes the .NET app forwards to it (`NodeHostRules.Routes`: the translation
-files `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests `/manifest.webmanifest` and
-`/terminal.webmanifest`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
+`/internal/health` and the sign-in checks (`/internal/session/*`, step 5) for the .NET app, the routes the .NET app
+forwards to it (`NodeHostRules.Routes`: the translation files `/i18n/{code}.js`, the language switch
+`/language/{code}`, the app manifests `/manifest.webmanifest` and `/terminal.webmanifest`, the sign-out
+`POST /Auth/Logout`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
 The .NET app always starts it (see the main README, "Configuration" and "Moving to TypeScript"); since step 3g the
 .NET app has no handlers of its own for these routes, only a stand-in that answers 503 while Node cannot. The Linux
 package carries the bundle in `node/`. A run of the app from the repository starts it only with
@@ -70,10 +71,10 @@ opening the inspector.
   {"time":"2026-12-17T12:00:00.000Z","level":"info","msg":"ready","event":"ready","hostname":"127.0.0.1","port":40123,"pid":4711}
   ```
 - **Database:** `--db` names the shared database file, an absolute path (#65 step 5b). Node keeps the sign-ins there
-  (`src/signin`): the routes `POST /internal/session/{check,start,keep,bridge,end}` and the sign-out `POST
-  /Auth/Logout`, which .NET calls and forwards from step 5c on. A connection per call; a write waits at most 2 s for the
-  lock and then answers 503. Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once at
-  the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
+  (`src/signin`, see "Sign-in" below): the routes `POST /internal/session/{check,start,keep,bridge,end}`, which .NET
+  calls, and the sign-out `POST /Auth/Logout`, which .NET forwards. A connection per call; a write waits at most 2 s for
+  the lock and then answers 503. Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
+  at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
   hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
 - **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port or translation files.
 
@@ -86,6 +87,83 @@ curl -H "X-Internal-Key: $KEY" http://127.0.0.1:<port>/internal/health     # ok
 ```
 
 `echo "$KEY" | node src/main.ts serve` stops at once: the end of stdin means the parent is gone.
+
+## Sign-in (`src/signin`, #65 step 5)
+
+A sign-in is a row of `Sessions` in the shared database, and only Node reads or writes it. The .NET app keeps nothing:
+its default authentication scheme `inv_session` (`src/InventoryStore.App/Node/NodeSessionHandler.cs`) asks Node on
+every request, through `NodeSessions.cs` (`POST /internal/session/<call>`, JSON, the internal key, at most 3 s). Node
+caches nothing either, so a sign-out, a new password or a suspended account counts at the very next request.
+
+| Call | When .NET makes it | What Node does |
+|---|---|---|
+| `check` | every request with an `inv_session` cookie of 43 base64url characters (any other value counts as no cookie and costs no call) | 200 with the account as it is now (id, username, display name, role), "stay", the session id and the CSRF token; 204 when the sign-in no longer counts (ended, expired, the account suspended, deleted or made anew, its stamp changed). Renews it when due (below). |
+| `bridge` | no `inv_session` that counts, but an old `.AspNetCore.Cookies` sign-in | swaps it for a session (the bridge, below) |
+| `start` | a sign-in on the login page, the first admin (Setup), the restoring device after Restore from Backup | ends the sessions the browser's cookies stood for, adds a new one and answers its cookie and the deletions of the old cookie and its chunks; 409 for an account that is gone, suspended or renamed |
+| `keep` | the user changed their own password or account in Settings, which writes a new stamp | the request's session takes the new stamp, so it stays while every other sign-in of the account ends |
+| `end` | the bridge met a ticket of another account (below) | ends the sessions; idempotent |
+
+- **The cookie `inv_session`:** a random token of 32 bytes (43 base64url characters), HttpOnly, SameSite=Lax, path
+  `/`, Secure when the site is HTTPS (.NET says so in `start` and `bridge`; Node cannot see the scheme). Without "Stay
+  signed in" it ends with the browser session; with it, it lasts 400 days, the most browsers allow. The database holds
+  only the token's SHA-256, so a backup or a copied database signs nobody in. A browser that got the Secure cookies
+  over HTTPS cannot sign in over plain HTTP on the same host (browsers keep a Secure cookie from being replaced over
+  HTTP) until they end: use one host name with one scheme.
+- **Lifetimes** (`rules.ts`, those of the releases before): without "stay" 8 hours after the last renewal, renewed on a
+  request once 4 hours have passed; with "stay" 30 days, renewed after an hour. **Renewal is on the server only:**
+  `check` moves the row's expiry, and the cookie is never sent again. When another program holds the database lock
+  longer than 50 ms the renewal is left out; the request still counts and the next one renews. A new sign-in beyond
+  100 live ones of an account ends the least recently renewed.
+- **The bridge** (`store.ts`, `bridge`): a sign-in cookie of a release before step 5 is read by .NET's cookie scheme
+  with the keys in `<data>/keys` (its MAC and its own expiry), then Node takes it only within bounds: issue and expiry
+  set, not issued in the future, no longer than the lifetime it claims, issued before the first sign-in or bridge
+  under this release (`NodeState` `signin.bridge-until`, plus a minute of clock skew), the account active with the same
+  username and stamp. The session's token is derived from the whole old value (SHA-256 of `inv_session from <value>`),
+  so one old cookie is swapped once: copies, parallel first requests and a lost answer all reach the same row, and a
+  row that ended stays ended (it is kept 31 days past its expiry). The row starts with the ticket's issue time as its
+  last renewal and the ticket's expiry (at most one lifetime from now), and the same request then renews it by the usual
+  rules: a ticket older than 1 h (stay) or 4 h gets a full lifetime from the swap. .NET adds the new cookie at the end of the answer, unless the answer sets `inv_session` itself (a sign-in,
+  a restore, a sign-out). A ticket whose `account` claim differs from the account of today (a restore gave its id to
+  another account) is ended and not signed in. The old cookie stays in the browser, never renewed, until a sign-out or
+  a new sign-in deletes it, so a rollback to the release before still finds it. **The bridge closes itself:** an old
+  cookie lasts at most 30 days after it was issued, and none is issued any more, so about 30 days after the update
+  every old cookie is refused. The bridge's C# goes in a later release (#65 step 5x).
+- **Sign-out** (`logout.ts`): .NET checks the CSRF token of `POST /Auth/Logout` and forwards it with its body; Node ends
+  the session of `inv_session` and the one derived from an old cookie, deletes `inv_session`, the old cookie and its
+  chunks, and redirects to `/Auth/Login` (with a local `returnUrl`). The session ends for every tab and every copy of
+  the cookie at once.
+- **Node away:** while Node does not answer (starting, stopped, no answer within 3 s, a write that found the database
+  locked for 2 s) nobody is signed out and no cookie is touched: what needs a sign-in answers 503 with `Retry-After: 5`
+  and "Signing in is not possible just now. Try again in a minute.", a sign-in on the login page answers 503 with the
+  same text, and a sign-out answers 503 and keeps the cookies (the token check gives way to it). Pages without a sign-in
+  still answer (`tests/node-host`). Only a change of the own password or role is different: it is saved, and when Node
+  does not answer when it should take the new stamp into this device's sign-in, the device goes to the login page with a message.
+
+**The CSRF token** (`src/InventoryStore.App/Infrastructure/SessionCsrf.cs`, in place of ASP.NET's antiforgery): signed
+in, it is derived from the session's token (SHA-256 of `inv_session csrf <token>`, which `check` answers), constant for
+the sign-in and gone with it; nothing usable is stored. Not signed in, it is the cookie `inv_csrf` (32 random bytes,
+HttpOnly, SameSite=Lax, Secure under HTTPS), set when a page without `[Authorize]` shows a form to a visitor who is not
+signed in, and taken only on an endpoint without `[Authorize]` (Login, Setup, Forgot and Reset Password), so a cookie
+set by a sibling site never passes a signed-in route. A page gets it masked anew at every render (86 characters: a
+random pad, then the pad XOR the token), in the form field `__RequestVerificationToken` and the hidden `#af-token`;
+`wwwroot/js/site.js` adds it as the `RequestVerificationToken` header to every changing `fetch` to the site itself. It
+is compared in fixed time.
+
+- **Checked:** every page POST (the page filter, 400); every other changing request to a route of the app, signed in
+  or not (`SessionCsrf.CheckApi`, right after the authorization, 400 with no body, before the handler reads anything):
+  the cookie routes under `/api`, the forwarded `POST /Auth/Logout` (also anonymous, so a sibling site's form cannot
+  delete the cookie) and any such route added later.
+- **Exempt:** GET, HEAD, OPTIONS and TRACE; `/api/v1/*` (API key) and `/api/local/*` (local secret); Node's
+  `/internal/*`, which .NET never forwards; `POST /api/scan/move` for a user whose role may not book, whom its handler
+  refuses before it reads anything.
+- **No grace:** from the update to this release on, every changing request needs the token. A page left open over the
+  update answers 400 once ("This page is out of date. Reload it and try again."); a reload fixes it. A script outside
+  the app that reuses a copied sign-in cookie gets 400 too: it should use `/api/v1` with a key.
+
+`tests/bench/run.sh <baseline worktree>` measures what the check costs: 200 signed-in API calls and 200 page loads on
+this worktree and on another build with the same data (p50, p95). The p95 of either may grow by less than 2 ms. At
+step 5c, against master `ee3cf7a` (Debug builds as `tests/e2e/app.sh` makes them, four runs on one machine), the p95 of
+the API calls grew by 0.04 to 0.29 ms and that of the pages fell by 0.7 to 1.1 ms.
 
 ## Translations
 

@@ -1,6 +1,6 @@
 // n7/common.mjs: what the parts of t-n7.mjs share: the database, the settings, the ntfy stub that collects the pushes,
 // a signed-in session per role and the helpers of the Terminal's list.
-import { open, ok, out } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
+import { open, ok, out, PASS } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
 import { execFileSync } from 'node:child_process'; import { readlinkSync, readFileSync } from 'node:fs';
 export { ok };
 export const port=+process.argv[2], H=new URL('..',import.meta.url).pathname, dir=H+`.data/${port}/`, O=out(port);
@@ -23,6 +23,10 @@ setting('ntfy.server','http://127.0.0.1:'+ntfy.address().port); setting('ntfy.to
 db("update Clients set Number='K-100' where Id=1");
 
 export async function session(role,ctx){ db(`update Users set Role=${role} where Username='testadmin'`); const s=await open(port,ctx); const errs=[]; s.page.on('pageerror',e=>errs.push(e.message)); s.page.on('console',m=>{if(m.type()==='error'&&!/ERR_(PROXY|TUNNEL|INTERNET|CONNECTION)|Failed to load resource/.test(m.text()))errs.push(m.text())}); s.errs=errs; return s; }
+// The test admin signs in anew in another tab of the page's browser (#65 step 5: a new sign-in, whose token the page's
+// own form tokens are not; reload the page before it changes anything)
+export async function signInAgain(page){ const p=await page.context().newPage(); await p.goto('/Auth/Login'); await p.fill('#username','testadmin'); await p.fill('#password',PASS);
+  await Promise.all([p.waitForURL(u=>!u.pathname.startsWith('/Auth/')),p.click('#login-btn')]); await p.close(); }
 // A scanner's keys carry the time the scanner sent them, 4 ms apart, as the page reads them (event.timeStamp). Typed
 // one by one through the browser's remote protocol, a busy test machine could put more than 50 ms between them, and
 // the page would rightly take the first keys as typed by a person (#68). So the keys go out with fixed time stamps.

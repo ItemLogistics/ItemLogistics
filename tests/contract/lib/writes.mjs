@@ -40,6 +40,8 @@
 //   user        the user of lib/page-fixtures.mjs the case is about (the checks sign in as it)
 //   watch       true: a second jar of user is signed in before the request, so the checks can tell whether the write
 //               ended its sign-in
+//   renew       true: the server renews the sign-in of the case's own jar right before the request (renewSignIn in
+//               lib/page-writes.mjs); the checks get a copy of the jar from before that (jarUnrenewed)
 //   password    the new password the case sets, for the checks
 //   show        a page sent right after with the same jar, whose alerts are kept as `shown`: the message the page
 //               keeps in TempData for the next view
@@ -57,7 +59,7 @@ import { PASSWORD, USERS } from './fixtures.mjs';
 import { RunIds, answerTable, newIds, relabelAnswer, relabelDiff } from './write-ids.mjs';
 import { W } from './write-fixtures.mjs';
 import { PAGE_USERS } from './page-fixtures.mjs';
-import { PAGE_CHECKS, copyJar } from './page-writes.mjs';
+import { PAGE_CHECKS, copyJar, renewSignIn } from './page-writes.mjs';
 
 // The run order. The page writes follow the /api writes; the writes that end a sign-in come last, in a fixed order:
 // those of page-users (each on a user of its own), the reset of the admin password through the local API (admin), and the
@@ -201,6 +203,8 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     const watch = c.watch ? await signIn(baseUrl, c.user) : null;
     // After the sign-ins, so that a backup made here has the database as the request finds it
     const files = typeof c.files === 'function' ? c.files({ dataDir }) : c.files;
+    const jarUnrenewed = c.renew ? copyJar(jar) : null;
+    if (c.renew) await renewSignIn(baseUrl, dataDir, jar, c.identity);
     const jarBefore = jar && copyJar(jar);
     receiver?.take();
     const before = readRows(dbFile(dataDir), { signIns: true });
@@ -233,7 +237,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     if (shown) record.shown = shown;
     if (c.webhook !== undefined) record.deliveries = receiver.take().map(d => recordDelivery(d, W.webhookSecret)).sort(byJson);
     if (c.verify || c.secrets) {
-        record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, watch, c }) : {};
+        record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c }) : {};
         if (c.secrets)
             record.checks.secretsSaved = Object.fromEntries(Object.entries(c.secrets).map(([key, v]) => [key, settingOf(after, key) === v]));
     }

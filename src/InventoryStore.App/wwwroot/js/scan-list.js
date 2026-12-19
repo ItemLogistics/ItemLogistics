@@ -387,8 +387,8 @@
                 .then(function (r) {
                     if (r.ok) return r.json();
                     if (r.status !== 400) return throwIfFailed(r).then(function () { throw t('Action failed.'); });
-                    return r.json().catch(function () { return { error: t('Something went wrong ({0}).', r.status) }; })
-                        .then(function (answer) { throw answer; });
+                    return r.text().then(function (text) { throw text.trim() ? JSON.parse(text) : t('This page is out of date. Reload it and try again.'); })
+                        .catch(function (e) { throw e instanceof SyntaxError ? { error: t('Something went wrong ({0}).', r.status) } : e; });
                 })
                 .then(function (result) {
                     sending = false;

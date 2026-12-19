@@ -99,11 +99,13 @@ public class AuthenticationService : IUserAuthService
     public async Task<User?> ValidateCredentialsAsync(string username, string password)
     {
         var user = await _userRepository.GetByUsernameAsync(username);
-        if (user is null || !user.IsActive || !_passwordHasher.Verify(password, user.PasswordHash))
-            return null;
+        return user is null || !user.IsActive || !_passwordHasher.Verify(password, user.PasswordHash) ? null : user;
+    }
 
-        user.LastLoginAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+    // Only once the sign-in exists: since #65 step 5 Node may still refuse to start it after the password matched
+    public async Task RecordLoginAsync(User user)
+    {
+        await _userRepository.SetLastLoginAsync(user.Id, DateTime.UtcNow);
 
         await _activityLogRepository.CreateAsync(new ActivityLog
         {
@@ -112,8 +114,6 @@ public class AuthenticationService : IUserAuthService
             Action = "Login",
             Details = "User logged in"
         });
-
-        return user;
     }
 
     public async Task<string> ResetAdminPasswordAsync(string newPassword)
@@ -141,9 +141,6 @@ public class AuthenticationService : IUserAuthService
         var user = await _userRepository.GetByIdAsync(id);
         return user is null ? null : MapToDto(user, await GetLockedAdminIdAsync());
     }
-
-    public async Task<User?> GetActiveUserAsync(int id) =>
-        await _userRepository.GetByIdAsync(id) is { IsActive: true } user ? user : null;
 
     public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
     {
@@ -189,7 +186,7 @@ public class AuthenticationService : IUserAuthService
         return MapToDto(created);
     }
 
-    public async Task UpdateUserAsync(int id, UpdateUserDto dto)
+    public async Task<string?> UpdateUserAsync(int id, UpdateUserDto dto)
     {
         await GuardLockedAccountAsync(id, T("This is a protected system account and cannot be modified."));
         var user = await _userRepository.GetByIdAsync(id)
@@ -199,14 +196,15 @@ public class AuthenticationService : IUserAuthService
         user.LastName = dto.LastName?.Trim();
         user.Email = dto.Email?.Trim();
         // A new name only changes what is shown; a new role or suspension ends the sign-ins of the account
-        if (user.Role != dto.Role || user.IsActive != dto.IsActive)
-            user.SecurityStamp = SignInRules.NewStamp();
+        var stamp = user.Role != dto.Role || user.IsActive != dto.IsActive ? SignInRules.NewStamp() : null;
+        user.SecurityStamp = stamp ?? user.SecurityStamp;
         user.Role = dto.Role;
         user.IsActive = dto.IsActive;
         await _userRepository.UpdateAsync(user);
+        return stamp;
     }
 
-    public async Task ResetUserPasswordAsync(int id, string newPassword)
+    public async Task<string> ResetUserPasswordAsync(int id, string newPassword)
     {
         var user = await _userRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException(T("User {0} not found.", id));
@@ -222,6 +220,7 @@ public class AuthenticationService : IUserAuthService
             Action = "PasswordReset",
             Details = $"Password reset for user '{user.Username}'"
         });
+        return user.SecurityStamp;
     }
 
     public async Task SetUserSuspendedAsync(int id, bool suspended)

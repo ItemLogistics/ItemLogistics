@@ -11,7 +11,7 @@ using InventoryStore.Application.Services;
 using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Infrastructure.Extensions;
-using Microsoft.AspNetCore.Authentication.Cookies;
+using InventoryStore.App.Node;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using InventoryStore.App.Middleware;
@@ -523,56 +523,17 @@ internal class Program
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());
         services.AddSingleton<IDatabaseSetup, InventoryStore.App.Node.NodeMigrate>();
 
-        services.AddAntiforgery(options =>
-        {
-            options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.None;
-        });
+        // The token bound to the sign-in (#65 step 5); after AddRazorPages, so it replaces ASP.NET's.
+        services.AddSingleton<Microsoft.AspNetCore.Antiforgery.IAntiforgery, SessionCsrf>();
 
-        // The keys of the sign-in cookies live in the data folder, so sign-ins survive restarts and updates.
+        // The keys of the old sign-in cookies live in the data folder; the bridge (NodeSessionHandler) still reads them.
         services.AddSignInKeys(InventoryStore.App.Utilities.AppPaths.DataDir);
 
-        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-            .AddCookie(options =>
-            {
-                options.LoginPath = "/Auth/Login";
-                options.LogoutPath = "/Auth/Logout";
-                options.AccessDeniedPath = "/Auth/Login";
-                // "Stay signed in" gives the cookie its own lifetime of 30 days, see SignInCookie
-                options.ExpireTimeSpan = SignInRules.SessionLifetime;
-                // Renewal is decided in SignInCookie.ValidateAsync (SignInRules.ShouldRenew). The built-in one runs
-                // before that check and would also renew a cookie that no longer counts.
-                options.SlidingExpiration = false;
-                options.CookieManager = new SignInCookie.Manager();
-                options.Cookie.SameSite = SameSiteMode.Lax;
-                options.Cookie.SecurePolicy = CookieSecurePolicy.None;
-                options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
-                {
-                    // A new password, a suspension, a new role or a deleted account ends the sign-in at once
-                    OnValidatePrincipal = SignInCookie.ValidateAsync,
-                    OnRedirectToLogin = ctx =>
-                    {
-                        // A script cannot do anything with the login page; it needs to know that nothing was done.
-                        if (ctx.Request.Path.StartsWithSegments("/api"))
-                        {
-                            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                            return Task.CompletedTask;
-                        }
-                        // Preserve the originally requested page (e.g. /Terminal) as ReturnUrl so
-                        // login sends the user back where they were headed.
-                        ctx.Response.Redirect(ctx.RedirectUri);
-                        return Task.CompletedTask;
-                    },
-                    OnRedirectToAccessDenied = ctx =>
-                    {
-                        if (ctx.Request.Path.StartsWithSegments("/api"))
-                            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        else
-                            ctx.Response.Redirect("/Auth/Login");
-                        return Task.CompletedTask;
-                    }
-                };
-            });
+        // The sign-in is a session in the database kept by Node (#65 step 5); the cookie scheme only reads old ones (bridge).
+        services.AddSingleton(sp => new NodeSessions(() => sp.GetRequiredService<NodeServer>().Target, NodeServer.Client));
+        services.AddAuthentication(NodeSessionHandler.SchemeName)
+            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, NodeSessionHandler>(NodeSessionHandler.SchemeName, null)
+            .AddCookie(o => o.SlidingExpiration = false);
 
         services.AddAuthorization();
 
@@ -701,6 +662,7 @@ internal class Program
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
+        app.Use(SessionCsrf.CheckApi);
 
         // API documentation lives at /api/docs and follows the Public API module: 404 while it is off.
         app.Use(async (ctx, next) =>

@@ -1,5 +1,5 @@
-// rv-regression.mjs <port>: sign-in per role (#56): where each role lands and which pages it may open, the cookie with and
-// without "Stay signed in", no script or console errors, the label of the checkbox in English and German.
+// rv-regression.mjs <port>: sign-in per role (#56): where each role lands and which pages it may open, the cookie inv_session
+// with and without "Stay signed in" (#65 step 5: a browser-session cookie, or 400 days), no script or console errors, the label of the checkbox in English and German.
 import { open, ok, summary, addUsers, PASS } from './lib.mjs';
 const port = +process.argv[2];
 const { browser, page: admin } = await open(port);
@@ -31,7 +31,7 @@ const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports
 const elsewhere = { 'rv-view': { '/Terminal': '/' }, 'rv-staff': { '/Reports': '/Terminal', '/Settings': '/Terminal' } };
 for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', false], ['rv-staff', false], ['rv-staff', true]]) {
   const s = await login(n, { stay }), who = `${n}${stay ? ' (stay)' : ''}`;
-  const cookie = (await s.ctx.cookies()).find(c => c.name === '.AspNetCore.Cookies');
+  const cookie = (await s.ctx.cookies()).find(c => c.name === 'inv_session');
   const wrong = [];
   for (const u of pages) {
     const r = await s.page.goto(u); await s.page.waitForTimeout(300);
@@ -42,7 +42,7 @@ for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', fa
   ok(s.checked === false && s.label === 'Stay signed in on this device', who + ': "Stay signed in" is offered and off at first', s.label);
   ok(!wrong.length, who + ': every page opens, or sends to where the role belongs', wrong.join(' | '));
   const days = cookie ? (cookie.expires - Date.now() / 1000) / 86400 : null;
-  ok(stay ? days > 29 && days < 31 : cookie?.expires === -1, who + (stay ? ': lasting cookie for 30 days' : ': session cookie'), cookie?.expires);
+  ok(stay ? days > 399 && days < 401 : cookie?.expires === -1, who + (stay ? ': lasting cookie for 400 days' : ': session cookie'), cookie?.expires);
   ok(/httponly/i.test(s.setCookie) && /samesite=lax/i.test(s.setCookie), who + ': cookie httponly, samesite=lax', s.setCookie.replace(/=[^;]{20,}/, '=<…>'));
   ok(!s.errors.length, who + ': no script or console errors', s.errors.slice(0, 6).join(' | '));
   await s.ctx.close();
