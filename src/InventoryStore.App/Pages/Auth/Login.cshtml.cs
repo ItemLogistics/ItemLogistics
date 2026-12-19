@@ -8,7 +8,6 @@ namespace InventoryStore.App.Pages.Auth;
 public class LoginModel : PageModel
 {
     private readonly IUserAuthService _authService;
-    private readonly INtfyService _ntfy;
     private readonly IEmailSender _emailSender;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
 
@@ -20,11 +19,10 @@ public class LoginModel : PageModel
     public string? ReturnUrl { get; set; }
     public bool ShowForgotPasswordLink { get; set; }
 
-    public LoginModel(IUserAuthService authService, INtfyService ntfy, IEmailSender emailSender,
+    public LoginModel(IUserAuthService authService, IEmailSender emailSender,
         InventoryStore.App.Modules.IModuleRegistry modules)
     {
         _authService  = authService;
-        _ntfy         = ntfy;
         _emailSender  = emailSender;
         _modules      = modules;
     }
@@ -51,12 +49,12 @@ public class LoginModel : PageModel
         if (user is null)
             return BadRequest(T("Invalid username or password."));
 
-        // "Stay signed in on this device" is off unless ticked. Node keeps the sign-in; while it cannot, nobody signs in.
-        if (await sessions.StartAsync(user.Id, user.Username, Request.Form["stay"] == "true", HttpContext) is var started && started != true)
+        // "Stay signed in on this device" is off unless ticked. Node keeps the sign-in, and queues the login push with it
+        // (#65 step 6); while it cannot, nobody signs in.
+        if (await sessions.StartAsync(user.Id, user.Username, Request.Form["stay"] == "true", HttpContext, login: true) is var started && started != true)
             return started is null ? new ObjectResult(T("Signing in is not possible just now. Try again in a minute.")) { StatusCode = 503 } : BadRequest(T("Invalid username or password."));
 
         await _authService.RecordLoginAsync(user);
-        _ = _ntfy.NotifyLoginAsync(user.DisplayName);
 
         // Respect where they came from (e.g. /Terminal); otherwise Staff land on the Terminal
         // and everyone else on the main app.

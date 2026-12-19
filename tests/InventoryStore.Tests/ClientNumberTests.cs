@@ -5,7 +5,6 @@ using InventoryStore.Domain.Entities;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Infrastructure.Repositories;
 using InventoryStore.Tests.Fakes;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace InventoryStore.Tests;
 
@@ -129,7 +128,7 @@ public class ClientNumberTests : IAsyncLifetime
 
     private static Task<ClientImportResultDto> Import(AppDbContext db, string csv)
     {
-        var transaction = new StockTransaction(db, NullLogger<StockTransaction>.Instance);
+        var transaction = new StockTransaction(db);
         var numbers = new NumberTemplateService(new NumberTemplateRepository(db), new SettingsService(new AppSettingRepository(db)), transaction);
         return new ClientImportService(new ClientRepository(db), transaction, numbers).ImportAsync(new StringReader(csv));
     }

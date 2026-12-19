@@ -1,4 +1,4 @@
-// A push to ntfy (#65 step 6), as NtfyService.cs sent it: POST <ntfy.server>/<ntfy.topic> (the topic as it is
+// A push to ntfy (#65 step 6), as NtfyService.cs sent it until step 6c: POST <ntfy.server>/<ntfy.topic> (the topic as it is
 // written), the text as text/plain in UTF-8, the headers Title, Priority and Tags, and "Authorization: Bearer <token>"
 // when a token is set. The server, topic and token are read at each send.
 import { hostOf, type Post } from '../http.ts';

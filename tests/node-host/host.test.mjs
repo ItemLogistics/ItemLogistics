@@ -8,7 +8,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { signIn } from '../contract/lib/identities.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { Jar } from '../contract/lib/http.mjs';
+import { sendWithToken, signIn } from '../contract/lib/identities.mjs';
 import { USERS } from '../contract/lib/fixtures.mjs';
 
 const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
@@ -384,4 +386,66 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
     rmSync(flag);
     assert.equal((await asAdmin('/Inventory')).status, 200, 'still signed in once Node answers');
     app('stop');
+});
+
+// While Node takes the notification and mail routes and never answers (#65 step 6c): the Test buttons of ntfy and
+// webhooks get the 503 of a forwarded route (after 15 s), the test mail says Mailjet cannot be reached, the
+// forgot-password link is hidden and its page sends back to the sign-in (EmailSender waits 3 s for /internal/mail/ready),
+// and a stock change still saves and queues its messages, which wait in the database until Node sends them.
+test('a hung Node: the notification tests get 503, the test mail cannot reach Mailjet, a stock change still queues', async () => {
+    const flag = join(spyDir, 'hang-notify');
+    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
+    const db = new DatabaseSync(join(data, port, 'inventory-dev.db'), { timeout: 5000 });
+    const sql = (text, ...values) => db.prepare(text).all(...values);
+    try {
+        for (const [key, value] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'node-host-key'],
+            ['module.email.mailjetSecretKey', 'node-host-secret'], ['module.email.fromAddress', 'inventory@example.test'],
+            ['module.webhooks.enabled', 'true'], ['ntfy.notify.lowstock', 'true']]) {
+            sql('DELETE FROM AppSettings WHERE Key = ?', key);
+            sql("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')", key, value);
+        }
+        const jar = await signIn(base, USERS.admin.username);
+        const as = (request, owner = '/Settings') => sendWithToken(base, jar, {}, { owner, ...request });
+        const hook = await as({ method: 'POST', path: '/api/webhooks', json: { url: 'http://127.0.0.1:9/hook', events: 'all' } });
+        assert.equal(hook.status, 200, hook.text);
+        const id = JSON.parse(hook.text).id;
+        assert.match((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link shows while Node answers');
+
+        writeFileSync(flag, '');
+        for (const path of ['/api/ntfy/test', `/api/webhooks/${id}/test`]) {
+            const started = Date.now();
+            const res = await as({ method: 'POST', path });
+            const seconds = (Date.now() - started) / 1000;
+            assert.equal(`${res.status} ${res.text}`, '503 Node server unavailable', path);
+            assert.ok(seconds >= 14 && seconds < 30, `${path} answered after ${seconds} s`);
+        }
+        let started = Date.now();
+        const mail = await as({ method: 'POST', path: '/Settings?handler=SendTestEmail', form: { testAddress: 'admin@example.test' } });
+        assert.equal(mail.status, 302);
+        assert.match(decodeURIComponent(mail.headers.get('location').replace(/\+/g, ' ')), /error=Could not reach Mailjet: Node server unavailable/);
+        assert.ok((Date.now() - started) / 1000 < 25, 'the test mail waits at most 20 s');
+        started = Date.now();
+        assert.doesNotMatch((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link is hidden');
+        const forgot = await get('/Auth/ForgotPassword');
+        assert.equal(`${forgot.status} ${forgot.headers.get('location')}`, '302 /Auth/Login', 'GET');
+        const post = await sendWithToken(base, new Jar(), {}, { method: 'POST', path: '/Auth/ForgotPassword', owner: '/Auth/Login',
+            form: { 'Input.UsernameOrEmail': USERS.admin.username } });
+        assert.equal(`${post.status} ${post.headers.get('location')}`, '302 /Auth/Login', 'POST');
+        assert.ok((Date.now() - started) / 1000 < 15, 'each within the 3 s of /internal/mail/ready');
+
+        sql(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched, CreatedAt,
+            UpdatedAt, CreatedByUserId, ItemType) VALUES ('node-host glue', 5, 4, 0, 0, 0, '2026-01-01 00:00:00',
+            '2026-01-01 00:00:00', 1, 0)`);
+        const item = sql("SELECT Id FROM InventoryItems WHERE Name = 'node-host glue'")[0].Id;
+        const before = sql('SELECT coalesce(max(Id), 0) AS id FROM Notifications')[0].id;
+        const consume = await as({ method: 'POST', path: '/api/inventory/consume', json: { itemId: item, quantity: 2 } }, '/');
+        assert.equal(consume.status, 200, consume.text);
+        assert.equal(sql('SELECT Quantity FROM InventoryItems WHERE Id = ?', item)[0].Quantity, 3, 'the change is saved');
+        assert.deepEqual(sql('SELECT Kind, Name FROM Notifications WHERE Id > ? ORDER BY Id', before).map(r => `${r.Kind} ${r.Name}`),
+            ['event item.consumed', 'notice lowstock', 'event item.lowstock'], 'and its messages are queued with it');
+    } finally {
+        db.close();
+        rmSync(flag, { force: true });
+        app('stop');
+    }
 });

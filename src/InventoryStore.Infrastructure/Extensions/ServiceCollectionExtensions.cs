@@ -41,6 +41,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
         services.AddScoped<IStockTransaction, StockTransaction>();
+        services.AddScoped<INtfyService, QueuedMessages>();
+        services.AddScoped<IWebhookService, QueuedMessages>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<INumberTemplateService, NumberTemplateService>();

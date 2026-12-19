@@ -11,13 +11,13 @@ public interface IStockTransaction
 
     Task RunAsync(Func<Task> work) => RunAsync(async () => { await work(); return true; });
 
-    // Webhooks and push messages go out once the change is saved, and not at all if it fails.
+    // Webhooks and push messages are queued with the change, before it is saved: none if it fails (#65 step 6).
     void AfterCommit(Func<Task> message);
 
-    // A push message about a checkout or a return: `alone` is sent after the change, but within a batch the push
+    // A push message about a checkout or a return: `alone` is queued with the change, but within a batch the push
     // becomes a line of the one message for the whole batch.
     void Push(ItemPush push, Func<Task> alone);
 
-    // Like RunAsync, but the pushes of all the work go out together through `combined`.
+    // Like RunAsync, but the pushes of all the work are queued together through `combined`.
     Task<T> RunBatchAsync<T>(Func<Task<T>> work, Func<IReadOnlyList<ItemPush>, Task> combined);
 }

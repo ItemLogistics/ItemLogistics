@@ -4,7 +4,8 @@
 // optional may be left out, and must pass its check when given); a token must have the shape of one (rules.ts
 // isToken). Anything else is 400 and touches nothing. Without a database the routes answer
 // 503 (the reason was logged once at the start, store.ts openSessionStore), and so does a write that found the database
-// locked for its 2 s (store.ts): the .NET app then answers 503 itself, and the user can try again.
+// locked for its 2 s (store.ts), and a start not done within START_LIMIT_MS of its request: the .NET app then answers
+// 503 itself, and the user can try again.
 //
 // The .NET app tells Node whether the site is HTTPS ("secure" in start and bridge): Node sits behind it on the loopback
 // address and cannot see the scheme, and the cookie gets its Secure attribute only then.
@@ -12,7 +13,7 @@ import type { Context, Hono } from 'hono';
 import { empty } from '../lib/empty.ts';
 import { deletion, OLD_COOKIE_NAME, sessionCookie } from './cookies.ts';
 import { isToken } from './rules.ts';
-import { isBusy, type Log, type SessionStore } from './store.ts';
+import { isBusy, LateStart, START_LIMIT_MS, type Log, type SessionStore } from './store.ts';
 
 /** The largest body taken, and the most tokens or cookie names in one list. */
 const MAX_BODY_CHARS = 16_384;
@@ -52,23 +53,30 @@ async function body<T>(c: Context, fields: Record<keyof T & string, Field>): Pro
 const none = (c: Context): Response => c.body(null, 204);
 
 /**
- * The answer of a session call that threw: 503 without a body when another program held the database lock (logged
- * with the path alone, never a token), else the error goes on to the app's error handler (500).
+ * The answer of a session call that threw: 503 without a body when another program held the database lock or a start
+ * came too late (logged with the path alone, never a token), else the error goes on to the app's error handler (500).
  */
 export function busyAnswer(c: Context, log: Log, error: unknown): Response {
+    if (error instanceof LateStart) {
+        log('warn', 'the sign-in was not done in time: start answers 503 and wrote nothing', { event: 'sessions-late', path: c.req.path });
+        return empty(c, 503);
+    }
     if (!isBusy(error)) throw error;
     log('warn', 'the database is busy: the session route answers 503', { event: 'sessions-busy', path: c.req.path });
     return empty(c, 503);
 }
 
 export function registerSessionRoutes(app: Hono, store: SessionStore | null, log: Log): void {
-    const route = <T>(name: string, fields: Record<keyof T & string, Field>, handle: (c: Context, store: SessionStore, input: T) => Response): void => {
+    // arrived: when the request came (performance.now()), before its body was read
+    const route = <T>(name: string, fields: Record<keyof T & string, Field>,
+        handle: (c: Context, store: SessionStore, input: T, arrived: number) => Response): void => {
         app.post(`/internal/session/${name}`, async (c) => {
+            const arrived = performance.now();
             if (store === null) return empty(c, 503);
             const input = await body<T>(c, fields);
             if (input === undefined) return empty(c, 400);
             try {
-                return handle(c, store, input);
+                return handle(c, store, input, arrived);
             } catch (error) {
                 return busyAnswer(c, log, error);
             }
@@ -83,11 +91,12 @@ export function registerSessionRoutes(app: Hono, store: SessionStore | null, log
 
     // A new sign-in (Login, Setup, a restore): the new cookie, then the deletion of every old cookie the browser sent.
     // 409 when the account is gone, suspended or has another username: nothing was written. login (optional, absent is
-    // false): a sign-in on the login page, which queues the "User Login" push with the session (#65 step 6).
+    // false): a sign-in on the login page, which queues the "User Login" push with the session (#65 step 6). Not done
+    // within START_LIMIT_MS of the request: 503, nothing written (the .NET app gives up after 3 s).
     route<{ userId: number; username: string; persistent: boolean; secure: boolean; replaces: string[]; oldCookies: string[]; login?: boolean }>('start',
         { userId: id, username: text, persistent: flag, secure: flag, replaces: listOf(token), oldCookies: listOf(cookieName), login: optional(flag) },
-        (c, s, input) => {
-            const made = s.start(input);
+        (c, s, input, arrived) => {
+            const made = s.start(input, arrived + START_LIMIT_MS);
             if (made === null) return empty(c, 409);
             const deletions = [...new Set(input.oldCookies)].map(deletion);
             return c.json({ setCookie: [sessionCookie(made, input.persistent, input.secure, s.now()), ...deletions] });

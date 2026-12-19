@@ -1,4 +1,4 @@
-// Mail through Mailjet's Send API v3.1 (#65 step 6), as EmailSender.cs sent it: POST https://api.mailjet.com/v3.1/send
+// Mail through Mailjet's Send API v3.1 (#65 step 6), as EmailSender.cs sent it until step 6c: POST https://api.mailjet.com/v3.1/send
 // with Basic authentication (API key and secret key), User-Agent "InventoryStore/1.0 (email)", and the message
 // {From {Email, Name}, To [{Email}], Subject, TextPart, HTMLPart} as System.Text.Json writes it; the sender's name is
 // the address when it is blank.
@@ -18,7 +18,7 @@ export interface Message {
     readonly text: string;
 }
 
-/** EmailSender.IsConfiguredAsync: key, secret key and sender address set. */
+/** EmailSender.IsConfiguredAsync before 6c: key, secret key and sender address set. */
 export const mailjetReady = (s: MailSettings): boolean => !isBlank(s.apiKey) && !isBlank(s.secretKey) && !isBlank(s.fromAddress);
 
 export function mailjetPost(s: MailSettings, m: Message, second: number): Post {
@@ -42,7 +42,7 @@ export function mailjetPost(s: MailSettings, m: Message, second: number): Post {
 export const mailjetFingerprint = (s: MailSettings): string => fingerprint([s.transport], [s.apiKey, s.secretKey]);
 
 /**
- * EmailSender.ExtractError: Mailjet's error message at the root, else the first error of the first message with the
+ * EmailSender.ExtractError before 6c: Mailjet's error message at the root, else the first error of the first message with the
  * field it names. message null: nothing usable (not JSON, another shape), for which .NET gives its general hint.
  */
 export function mailjetError(body: string): { message: string | null; field: string | null } {

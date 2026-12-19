@@ -405,7 +405,7 @@ public class KitService : IKitService
         Webhook("item.consumed",
             new { item = new { id = consumable.Id, name = consumable.Name }, actor = username, quantity = amount, notes = note });
         if (consumable.IsLowStock)
-            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(consumable.Name, consumable.Quantity, consumable.MinimumQuantity));
+            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(consumable.Id, consumable.Name, consumable.Quantity, consumable.MinimumQuantity));
     }
 
     private Task LogAsync(int userId, string username, string action, int kitId, string details) =>

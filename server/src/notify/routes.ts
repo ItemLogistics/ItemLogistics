@@ -1,12 +1,13 @@
 // The routes of the notifications (#65 step 6), behind the internal key like every route of app.ts:
 //   - POST /api/ntfy/test and POST /api/webhooks/{id}/test, the Test buttons of the Settings page. Node answers them as
-//     the .NET handlers did (Program.cs), once the .NET app forwards them (NodeHostRules, step 6c); the .NET app checks
+//     the .NET handlers did (Program.cs before step 6c). The .NET app forwards them (NodeHostRules) and checks
 //     the sign-in, the Admin role and the CSRF token first, and Node checks the role again (403). Test sends are
 //     synchronous, never queued, and ignore a target's pause or back-off; one that gets through opens the target again.
-//   - POST /internal/mail/send and /internal/mail/ready, which the .NET app's EmailSender calls (from step 6c): one mail
+//   - POST /internal/mail/send and /internal/mail/ready, which the .NET app's EmailSender calls: one mail
 //     sent at once, and whether mail is configured. Nothing of a mail is stored; a failure is logged with its reason and
 //     Mailjet's message, in which the recipient is replaced by <recipient> (Mailjet's messages quote it).
 // Without the queue tables (no --db) every route answers 503.
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Context, Hono } from 'hono';
 import { newKey, targetUp } from '../db/notify-queue.ts';
 import { efDate, int, openDb, run, withImmediate, type Db } from '../db/sqlite.ts';
@@ -16,13 +17,13 @@ import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy, type Log } from '../signin/store.ts';
 import { language, roles } from '../visitor.ts';
-import { mailReady, sendMail } from './adapters/mail/index.ts';
+import { mailReady, sendMail, type MailResult } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
 import { post } from './http.ts';
 import { envelope, isBlank, TEST_DATA, TEST_PUSH } from './render.ts';
 import { shortResult } from './rules.ts';
-import type { NotifyContext } from './sender.ts';
+import { LOCK_TRY_MS, LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
 import { endpoint, mailSettings, moduleOn, ntfyConfigured, ntfySettings } from './settings.ts';
 
 /** A mail's body: at most 1 MiB; the address at most 320 characters, one address only. */
@@ -58,7 +59,9 @@ async function fields(c: Context, names: readonly string[], maxChars: number): P
 }
 
 // One recipient (brief 6.2): not blank, no second address, no line break. Anything else goes to Mailjet, as EmailSender
-// sent it, and Mailjet's error comes back.
+// sent it, and Mailjet's error comes back. A refused address is answered after the check that mail is set up, which
+// EmailSender made first.
+const REFUSED: MailResult = { reason: 'refused', status: 0, message: null, field: null };
 const isAddress = (to: string): boolean => to.length <= MAX_ADDRESS && !isBlank(to) && !/[\r\n,;]/.test(to);
 
 export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
@@ -70,23 +73,34 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             db.close();
         }
     };
-    // After a test that got through, and after the status of a webhook test: a write that waits at most 50 ms for the
-    // lock, as the sender's, so a busy database never holds the event loop; when busy it is left out and logged.
-    const write = (what: string, body: (db: Db) => void): void => {
-        try {
-            const db = openDb(ctx!.file, { timeoutMs: 50 });
+    // After a test that got through: a write tried as the sender's (sender.ts LOCK_TRY_MS): each try blocks the event
+    // loop at most 5 ms, and the tries go on with the event loop free in between, for up to waitMs: the opening of a
+    // target 50 ms, the status of a webhook test, which the page shows next, 2 s (a sign-in's wait, as .NET's save waited
+    // for it; nothing holds the stock changes' Gate for this route). When still busy it is left out and logged.
+    const write = async (what: string, body: (db: Db) => void, waitMs = LOCK_WAIT_MS): Promise<void> => {
+        const until = performance.now() + waitMs;
+        for (;;) {
             try {
-                withImmediate(db, () => body(db), 0);
-            } finally {
-                db.close();
+                const db = openDb(ctx!.file, { timeoutMs: LOCK_TRY_MS });
+                try {
+                    withImmediate(db, () => body(db), 0);
+                } finally {
+                    db.close();
+                }
+                return;
+            } catch (error) {
+                if (isBusy(error) && performance.now() < until) {
+                    await sleep(LOCK_TRY_MS);
+                    continue;
+                }
+                log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
+                return;
             }
-        } catch (error) {
-            log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
         }
     };
     const admin = (c: Context): boolean => roles(c)?.includes('Admin') ?? false;
 
-    // Program.cs: Results.Ok(new { ok, code }), code 0 without a topic or without an answer.
+    // As Program.cs answered before 6c: Results.Ok(new { ok, code }), code 0 without a topic or without an answer.
     app.post('/api/ntfy/test', async (c) => {
         if (ctx === null) return empty(c, 503);
         if (!admin(c)) return empty(c, 403);
@@ -97,11 +111,11 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             log('warn', 'ntfy test failed', { event: 'notify-test', target: ntfyName(settings), result: answer.error });
             return ok(c, { ok: false, code: 0 });
         }
-        if (answer.status < 300) write('target state', (db) => void targetUp(db, `ntfy:${NTFY_TARGET}`));
+        if (answer.status < 300) await write('target state', (db) => void targetUp(db, `ntfy:${NTFY_TARGET}`));
         return ok(c, { ok: answer.status < 300, code: answer.status });
     });
 
-    // Program.cs and WebhookService.SendTestAsync: 404 with the module off; the event "test" to the endpoint, enabled
+    // As Program.cs and WebhookService.SendTestAsync did before 6c: 404 with the module off; the event "test" to the endpoint, enabled
     // or not; LastStatus and LastSentAt written when it answered; { ok, status, error }.
     app.post('/api/webhooks/:id/test', async (c) => {
         if (ctx === null) return empty(c, 503);
@@ -119,10 +133,10 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             return ok(c, { ok: false, status: 0, error: answer.error });
         }
         const sentAt = efDate(new Date(ctx.now()));
-        write('webhook status', (db) => {
+        await write('webhook status', (db) => {
             run(db, 'UPDATE WebhookEndpoints SET LastStatus = ?, LastSentAt = ? WHERE Id = ?', String(answer.status), sentAt, int(id));
             if (answer.status < 300) targetUp(db, `webhook:${id}`);
-        });
+        }, 2_000);
         return ok(c, { ok: answer.status < 300, status: answer.status, error: null });
     });
 
@@ -138,9 +152,10 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
     app.post('/internal/mail/send', async (c) => {
         if (ctx === null) return empty(c, 503);
         const input = await fields(c, ['to', 'subject', 'html', 'text'], MAX_MAIL_CHARS);
-        if (input === undefined || !isAddress(input['to']!)) return empty(c, 400);
+        if (input === undefined) return empty(c, 400);
         const settings = read(mailSettings);
-        const result = await sendMail(settings, { to: input['to']!, subject: input['subject']!, html: input['html']!, text: input['text']! }, ctx);
+        const result = !isAddress(input['to']!) && mailReady(settings) ? REFUSED
+            : await sendMail(settings, { to: input['to']!, subject: input['subject']!, html: input['html']!, text: input['text']! }, ctx);
         if (result.reason !== 'sent') {
             const message = result.message === null ? null : shortResult(result.message.replaceAll(input['to']!, '<recipient>'));
             log('error', 'mail-failed', { event: 'mail-failed', reason: result.reason, status: result.status, message, field: result.field });

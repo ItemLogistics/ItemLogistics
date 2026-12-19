@@ -178,9 +178,9 @@ test('through the sender: 500 then 200 is sent on the 2nd attempt with the same 
     r.replies = [{ status: 404 }, { status: 503, headers: { 'Retry-After': '120' } }];
     notify(file, 'event', 'item.lost', {});
     notify(file, 'event', 'item.lost', {});
+    // A failed row leaves its target up: the next row is sent right after it, in the same tick
     await h.run();
-    assert.deepEqual(deliveries(file).slice(1).map((d) => [d['State'], d['Attempts'], d['LastResult']]), [['failed', 1, '404'], ['pending', 0, null]]);
-    await h.run();
+    assert.deepEqual(deliveries(file).slice(1).map((d) => [d['State'], d['Attempts'], d['LastResult']]), [['failed', 1, '404'], ['pending', 1, '503']]);
     const third = deliveries(file)[2]!;
     assert.deepEqual([third['State'], third['LastResult'], third['NextAt']], ['pending', '503', h.clock.now() + 120 * SECOND]);
 });
@@ -200,16 +200,19 @@ test('Mailjet: the request as EmailSender sent it', async (t) => {
     assert.equal(JSON.parse(mailjetPost({ ...MAIL, fromName: 'Store' }, MESSAGE, SECOND).body).Messages[0].From.Name, 'Store');
 });
 
-test('Mailjet errors: 401, the root ErrorMessage, Messages[0].Errors[0] with its field, a body that is no JSON', async (t) => {
+test('Mailjet errors: 401, the root ErrorMessage, Messages[0].Errors[0] with its field, a body that is no JSON, one over 4 KiB', async (t) => {
     const r = await receiver(t, [
         { status: 401, body: '{"ErrorIdentifier":"x","StatusCode":401,"ErrorMessage":"API key authentication/authorization failure"}' },
         { status: 400, body: '{"Messages":[{"Status":"error","Errors":[{"ErrorCode":"mj-0013","ErrorMessage":"\\"anna@\\" is an invalid email address.","ErrorRelatedTo":["To[0].Email"]}]}]}' },
         { status: 502, body: '<html>Bad gateway</html>' },
+        { status: 400, body: JSON.stringify({ Messages: [{ Errors: Array.from({ length: 40 }, (_, i) => ({ ErrorMessage: `e${i} ${'x'.repeat(200)}`, ErrorRelatedTo: [`To[${i}].Email`] })) }] }) },
     ]);
     const send = () => sendMail(MAIL, MESSAGE, { second: SECOND, outbound: 'loopback', mailUrl: `${r.base}/v3.1/send` });
     assert.deepEqual(await send(), { reason: 'auth', status: 401, message: 'API key authentication/authorization failure', field: null });
     assert.deepEqual(await send(), { reason: 'rejected', status: 400, message: '"anna@" is an invalid email address.', field: 'To[0].Email' });
     assert.deepEqual(await send(), { reason: 'rejected', status: 502, message: null, field: null });
+    // an error body over 4 KiB is read whole (EmailSender read it whole), so its first entry still comes back
+    assert.deepEqual(await send(), { reason: 'rejected', status: 400, message: `e0 ${'x'.repeat(200)}`, field: 'To[0].Email' });
     assert.deepEqual(await sendMail({ ...MAIL, secretKey: ' ' }, MESSAGE, { second: SECOND, outbound: 'loopback' }),
         { reason: 'not-configured', status: 0, message: null, field: null });
     assert.deepEqual(await sendMail({ ...MAIL, transport: 'smtp' }, MESSAGE, { second: SECOND, outbound: 'loopback' }).then((m) => m.reason), 'not-configured');

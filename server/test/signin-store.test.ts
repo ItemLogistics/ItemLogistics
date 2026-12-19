@@ -5,9 +5,9 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BRIDGE_UNTIL_KEY, displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
-import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
+import { createSessionStore, isBusy, LateStart, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
-import { addSession, ALEX, clock, DAY, HOUR, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
+import { addSession, ALEX, clock, DAY, HOUR, holdLock, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
 const MIN = 60_000;
 
@@ -387,6 +387,23 @@ test('while another program holds the write lock, start, end, keep and bridge gi
         other.close();
     }
     assert.deepEqual(sessions(file).map((r) => [r.Id, r.EndedAt]), [[sessionId(token), null]]);
+});
+
+// The .NET app waits 3 s for start (NodeSessions.cs): a sign-in that commits later would go unseen, its login push not
+test('a start that got the lock only after its deadline commits nothing and queues no login notice', async (t) => {
+    const { file, store } = setUp(t);
+    const notices = (): number => Number(open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n']);
+    // The lock is held 1 s (the busy timeout is 2 s): the start gets it, but after the deadline 200 ms from now
+    const { gone } = await holdLock(file, 1_000);
+    const began = performance.now();
+    assert.throws(() => store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: true }, began + 200),
+        (error) => error instanceof LateStart);
+    assert.ok(performance.now() - began >= 200, `the start gave up after ${performance.now() - began} ms`);
+    await gone;
+    assert.deepEqual([sessions(file).length, notices()], [0, 0]);
+    // Within its deadline the same start commits, with its notice
+    assert.notEqual(store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: true }, performance.now() + 60_000), null);
+    assert.deepEqual([sessions(file).length, notices()], [1, 1]);
 });
 
 test('the store opens only a database with the Sessions table, and warns unless it is in WAL mode', (t) => {

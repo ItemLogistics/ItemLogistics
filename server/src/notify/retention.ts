@@ -1,7 +1,7 @@
 // Retention of the notification queue (#65 step 6): sent deliveries after 7 days, failed and dropped ones after 30,
 // notifications after 7 days once they are fanned out. A batch deletes at most 500 deliveries and 500 notifications,
 // each delete one range of the DoneAt or CreatedAt index (db/notify-queue.ts cleanUpBatch), in its own BEGIN IMMEDIATE
-// with the sender's 50 ms wait; one run does at most 20 batches, so it blocks the event loop only briefly, and says
+// with a 50 ms wait (the sender tries for as long); one run does at most 20 batches, so it blocks the event loop only briefly, and says
 // whether more is left for the next run. A run that goes on is logged once, with the totals, when the last one ends.
 import { cleanUpBatch } from '../db/notify-queue.ts';
 import { openDb, withImmediate } from '../db/sqlite.ts';

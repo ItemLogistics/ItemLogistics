@@ -314,7 +314,7 @@ public class CheckoutService : ICheckoutService
 
         if (consumable.IsLowStock)
         {
-            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(item.Name, consumable.Quantity, consumable.MinimumQuantity));
+            _stock.AfterCommit(() => _ntfy.NotifyLowStockAsync(item.Id, item.Name, consumable.Quantity, consumable.MinimumQuantity));
             Webhook("item.lowstock",
                 new { item = ItemPayload(item), available = consumable.Quantity, minimum = consumable.MinimumQuantity });
         }

@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { Worker } from 'node:worker_threads';
 import { int, runScript } from '../src/db/sqlite.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
@@ -87,4 +88,27 @@ export function addSession(file: string, row: Partial<SessionRow> & Pick<Session
 export function clock(start = NOW): { now: () => number; set(ms: number): void; add(ms: number): void } {
     let at = start;
     return { now: () => at, set: (ms) => (at = ms), add: (ms) => (at += ms) };
+}
+
+// The holder of holdLock: its own thread, so that a wait for the lock here (node:sqlite blocks) does not keep it held.
+const HOLDER = `const { parentPort, workerData } = require('node:worker_threads');
+const db = new (require('node:sqlite').DatabaseSync)(workerData.file);
+db.prepare('BEGIN IMMEDIATE').run();
+parentPort.postMessage('held');
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.ms);
+db.prepare('COMMIT').run();
+db.close();`;
+
+/** Another program's write lock on the file for `ms`; resolves once it is held, with `gone`, which resolves once it ended. */
+export async function holdLock(file: string, ms: number): Promise<{ gone: Promise<void> }> {
+    const worker = new Worker(HOLDER, { eval: true, workerData: { file, ms } });
+    const gone = new Promise<void>((resolve, reject) => {
+        worker.once('error', reject);
+        worker.once('exit', () => resolve());
+    });
+    await new Promise<void>((resolve, reject) => {
+        worker.once('message', () => resolve());
+        gone.then(() => reject(new Error('the lock holder ended before it held the lock')), reject);
+    });
+    return { gone };
 }

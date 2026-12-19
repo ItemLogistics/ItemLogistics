@@ -32,7 +32,7 @@ public partial class IndexModel : PageModel
     private readonly INumberTemplateService _numbers;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
-    private readonly InventoryStore.App.Email.EmailSender _emailSender;
+    private readonly IEmailSender _emailSender;
     private readonly InventoryStore.Application.Interfaces.Services.IHostingMode _hostingMode;
     private readonly InventoryStore.Domain.Interfaces.Repositories.IUserRepository _userRepository;
     private readonly DatabaseBackup _backup;
@@ -138,7 +138,7 @@ public partial class IndexModel : PageModel
         TunnelService tunnel,
         ICategoryService categoryService, ITagService tagService, IInventoryService inventoryService, ILocationService locations,
         INumberTemplateService numbers, IHttpContextAccessor httpContextAccessor, InventoryStore.App.Modules.IModuleRegistry modules,
-        InventoryStore.App.Email.EmailSender emailSender,
+        IEmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
         InventoryStore.Domain.Interfaces.Repositories.IUserRepository userRepository,
         DatabaseBackup backup, InternetSwitches switches, UpdateCheckService updates,

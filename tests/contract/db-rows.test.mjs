@@ -6,8 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { diffRows, keyHash, maskDbValue, maskDiff, readRows, todays } from './lib/db-rows.mjs';
-import { RunIds, answerTable, labelCases, newIds, pointsTo, relabelAnswer, relabelDiff } from './lib/write-ids.mjs';
+import { diffRows, keyHash, maskDbValue, maskDiff, readRows, signInRow, todays } from './lib/db-rows.mjs';
+import { RunIds, answerTable, labelCases, newIds, pointsTo, relabelAnswer, relabelDiff, relabelPayload } from './lib/write-ids.mjs';
 import { API_KEY, SEED_TIME } from './lib/fixtures.mjs';
 
 const state = (tables, keys) => ({ tables, keys, sequence: {}, top: {} });
@@ -200,4 +200,22 @@ test('relabelAnswer: "id" as a row of the answer table, "xxxId" by its name, nes
     assert.equal(relabelAnswer(answer, label, TABLES, null).body.id, 9);
     const text = { status: 400, type: 'text/plain', body: 'Item 9 not found' };
     assert.deepEqual(relabelAnswer(text, label, TABLES, 'Clients'), text);
+});
+
+// #65 step 6c: a queued message names its item inside the JSON text of Payload
+test('relabelPayload: the item ids of a queued message, added ones as labels, seeded ones and other numbers as they are', () => {
+    const label = new RunIds().labeler({ InventoryItems: new Map([[9, 1]]) });
+    assert.equal(relabelPayload('{"item":{"id":9,"name":"N"},"quantity":9,"kit":{"id":2}}', label),
+        '{"item":{"id":"<new:InventoryItems:1>","name":"N"},"quantity":9,"kit":{"id":2}}');
+    assert.equal(relabelPayload('{"itemId":9,"item":"N","available":3,"minimum":4}', label),
+        '{"itemId":"<new:InventoryItems:1>","item":"N","available":3,"minimum":4}');
+    assert.equal(relabelPayload(null, label), null);
+});
+
+test('signInRow: the Login rows of ActivityLogs and the login notices, nothing else', () => {
+    assert.ok(signInRow('ActivityLogs', { Action: 'Login' }));
+    assert.ok(signInRow('Notifications', { Kind: 'notice', Name: 'login' }));
+    assert.ok(!signInRow('Notifications', { Kind: 'notice', Name: 'checkout' }));
+    assert.ok(!signInRow('Notifications', { Kind: 'event', Name: 'login' }));
+    assert.ok(!signInRow('ActivityLogs', { Action: 'Checkout' }));
 });

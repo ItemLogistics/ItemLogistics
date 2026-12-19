@@ -47,9 +47,10 @@ public class NodeHostRulesTests
     }
 
     [Fact]
-    public void TheTranslationsTheLanguageSwitchTheManifestsAndTheSignOutAreForwarded()
+    public void TheTranslationsTheLanguageSwitchTheManifestsTheSignOutAndTheTestButtonsAreForwarded()
     {
-        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest", "POST /Auth/Logout"];
+        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest", "POST /Auth/Logout",
+            "POST /api/ntfy/test", "POST /api/webhooks/{id:int}/test"];
         Assert.Equal(moved, NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern}"));
         Assert.Equal([.. moved, "GET " + NodeHostRules.TestPath], NodeHostRules.Routes(true).Select(r => $"{r.Method} {r.Pattern}"));
     }
@@ -96,7 +97,8 @@ public class NodeHostRulesTests
     {
         foreach (var pattern in new[] { "/internal/health", "/Internal/x", "/internal", "relative" })
             Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
-        foreach (var pattern in new[] { "/a/{code?}", "/a/{*rest}", "/a/{id:int}", "/a/{x=1}", "/a/{{x}}" })
+        foreach (var pattern in new[] { "/a/{code?}", "/a/{*rest}", "/a/{id:long}", "/a/{id:int?}", "/a/{x=1}", "/a/{{x}}" })
             Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
+        Assert.Equal("/a/5/test", NodeHostRules.CanonicalPath(new NodeRoute("POST", "/a/{id:int}/test", "Admin").Pattern, new Dictionary<string, object?> { ["id"] = 5 }));
     }
 }

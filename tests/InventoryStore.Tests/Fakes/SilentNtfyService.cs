@@ -9,7 +9,5 @@ public class SilentNtfyService : INtfyService
     public Task NotifyCheckinAsync(string itemName, string checkedInBy) => Task.CompletedTask;
     public Task NotifyBatchAsync(IReadOnlyList<ItemPush> pushes) => Task.CompletedTask;
     public Task NotifyLostAsync(string itemName, string checkedOutBy) => Task.CompletedTask;
-    public Task NotifyLowStockAsync(string itemName, int available, int minimum) => Task.CompletedTask;
-    public Task NotifyLoginAsync(string username) => Task.CompletedTask;
-    public Task<(bool ok, int statusCode)> SendTestAsync() => throw new NotSupportedException();
+    public Task NotifyLowStockAsync(int itemId, string itemName, int available, int minimum) => Task.CompletedTask;
 }

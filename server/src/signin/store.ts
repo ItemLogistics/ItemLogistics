@@ -5,9 +5,10 @@
 // Node opens the file with foreign keys off (db/sqlite.ts), so every insert checks in its own BEGIN IMMEDIATE that the
 // account exists and is active. The writes that must happen (start, keep, bridge, end) wait up to 2 s for the lock,
 // once, and then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node and outlast the .NET app's
-// 3 s timeout. The renewal inside check waits 50 ms and is left out when another program holds the lock (the request
-// still counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or
-// expired.
+// 3 s timeout. A start that would commit more than START_LIMIT_MS after its request came throws LateStart instead
+// (503, nothing written): the .NET app may have given up by then, and the sign-in, with its login push, must not
+// happen. The renewal inside check waits 50 ms and is left out when another program holds the lock (the request still
+// counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or expired.
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
 import { existsSync } from 'node:fs';
@@ -64,8 +65,11 @@ export interface SessionStore {
     /** The clock of the store, unix ms (the tests set it). */
     now(): number;
     check(token: string): SignedIn | null;
-    /** A new sign-in for the account, if it exists, is active and has exactly this username; its token. */
-    start(input: StartInput): string | null;
+    /**
+     * A new sign-in for the account, if it exists, is active and has exactly this username; its token. Throws LateStart
+     * (nothing committed) when the transaction is done only after `deadline` (performance.now()).
+     */
+    start(input: StartInput, deadline?: number): string | null;
     /** Moves the sign-in to the account's current stamp, if that is `stamp` (after the user changed their own password). */
     keep(token: string, stamp: string): boolean;
     bridge(input: BridgeInput): SignedIn | null;
@@ -77,6 +81,10 @@ export interface SessionStore {
 export type Log = (level: Level, msg: string, fields?: Fields) => void;
 
 const WRITE_TIMEOUT_MS = 2_000;
+/** How long after its request a sign-in may still commit: the .NET app waits 3 s for the answer (NodeSessions.cs). */
+export const START_LIMIT_MS = 2_500;
+/** A sign-in that was ready only after its deadline: rolled back, the route answers 503. */
+export class LateStart extends Error {}
 const RENEW_TIMEOUT_MS = 50;
 const CLEANUP_TIMEOUT_MS = 50;
 const CLEANUP_BATCH = 500;
@@ -189,7 +197,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
             return using(WRITE_TIMEOUT_MS, (db) => checkOn(db, token, now));
         },
 
-        start: ({ userId, username, persistent, replaces, login }) => {
+        start: ({ userId, username, persistent, replaces, login }, deadline = Infinity) => {
             const now = clock();
             const token = newToken();
             const id = sessionId(token);
@@ -205,6 +213,7 @@ export function createSessionStore(file: string, options: { now?: () => number }
                 startBridgeWindow(db, now);
                 // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
                 if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
+                if (performance.now() > deadline) throw new LateStart('the sign-in was ready after its deadline');
                 return true;
             }, 0));
             return made ? token : null;

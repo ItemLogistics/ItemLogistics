@@ -7,8 +7,9 @@ import { mailjetError, mailjetPost, mailjetReady, type Message } from './mailjet
 
 export type { Message } from './mailjet.ts';
 
-/** sent; not-configured (unknown transport or a field missing); auth (401/403); rejected (other answer); no answer. */
-export type MailReason = 'sent' | 'not-configured' | 'auth' | 'rejected' | 'unreachable' | 'timeout';
+/** sent; not-configured (unknown transport or a field missing); refused (an address not sent to, routes.ts); auth
+ * (401/403); rejected (other answer); no answer. */
+export type MailReason = 'sent' | 'not-configured' | 'refused' | 'auth' | 'rejected' | 'unreachable' | 'timeout';
 
 export interface MailResult {
     readonly reason: MailReason;

@@ -147,11 +147,12 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
 - The route of an owner (a minimal API route, or a page handler such as `OnGetExportJobsCsvAsync`, which is
   `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
   page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
-  methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`) and the
-  middleware of `/api/docs`. Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
+  methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`), the
+  middleware of `/api/docs` and the webhook Test button, which Node answers (its check is in `server/src`, which the
+  scan does not read). Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
   sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
-  numbers module on and off) and WebhookService.DispatchAsync (a consume with the webhooks module on and off). The page
+  numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
   writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with
   it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import with it on and off, EditItem and the
   item import with it on).
@@ -225,7 +226,8 @@ reason in `NO_WRITE_CASE`):
 
 `CHECK_WRITES=1` proves that phase A writes nothing: `db-writes.mjs` saves every row before the cases and compares after
 them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
-`Users.LastLoginAt` and the `ActivityLogs` rows of the action `Login` (the sign-in of the four users). A failed sign-in
+`Users.LastLoginAt`, the `ActivityLogs` rows of the action `Login` and the `login` notices in `Notifications` (the
+sign-in of the four users; `signInRow` in `lib/db-rows.mjs`). A failed sign-in
 writes nothing, so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is
 left out of every read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and so does the
 renewal before the sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for
@@ -250,9 +252,11 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `lib/notify-fixtures.mjs`, added last. All timestamps are fixed.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
-  name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`) and the ids in the answer (`id`, or the
-  table named by `idTable`, and `xxxId`). Ids the seed gave stay as they are. So neither the sign-ins of the run (the
-  `Login` rows of `ActivityLogs`) nor the rows earlier cases added move the ids of a record.
+  name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`), the item ids in a `Payload` of
+  `Notifications` (`"item":{"id":..}`, `"kit":{"id":..}`, `"itemId":..`, `relabelPayload`) and the ids in the answer
+  (`id`, or the table named by `idTable`, and `xxxId`). Ids the seed gave stay as they are. So neither the sign-ins of
+  the run (the `Login` rows of `ActivityLogs`, the `login` notices) nor the rows earlier cases added move the ids of a
+  record.
 - **What a case depends on.** Leaving out a case, or one that fails or writes something else, changes no other record,
   except those of the cases that name it in `after`: the runner skips them (reported as skipped, not failed) when a
   case they need did not pass. These chains are inherent: the webhook endpoint points at the receiver, whose address
@@ -278,7 +282,13 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
   fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; also the send state of the
   notification queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is
-  recorded from the receiver; the id counters are not compared. Unlike phase A,
+  recorded from the receiver; the id counters are not compared. The rows of `Notifications` are recorded like those of
+  `ActivityLogs` (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name`, `Payload` and `Source` show what a change
+  queued with it (#65 step 6c). Before it takes what reached the receiver, and again after the settle wait, a case
+  waits until Node's queue is drained (`queueDrained` in `lib/writes.mjs`: every notification fanned out, none being
+  sent, and none due as the sender sees it: a row of a paused target, or of a target that is down until a later retry,
+  waits for its target), so that no row of a case is sent while a later case has ntfy or the webhooks module switched. Unlike
+  phase A,
   `Users.LastLoginAt` (masked as `<ts>`) and the `Login` rows of `ActivityLogs` are kept, as a write may sign in (the
   sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it
   reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
@@ -316,8 +326,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   127.0.0.1 (`lib/receiver.mjs`; `app.sh` leaves 127.0.0.1 out of its dead proxy), records the test delivery and the
   two deliveries of a consume below the minimum (`deliveries`: event, whether the signature is the HMAC of the body
   with the endpoint's secret, the masked body; the run waits for them and the status the server writes after each),
-  the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer for a delivery that
-  must not come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's
+  the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer, and for the queue
+  to drain, for a delivery that must not come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's
   `timestamp` has the form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits of fraction, `Z`).
   `writes/notify.mjs` records which endpoints a change goes to: an endpoint subscribed to `item.checkout` only gets
   one delivery for a checkout, none for a consume below the minimum and one per row of a "Scan several" list of
@@ -334,12 +344,16 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   case that counts), so a push or delivery that comes where none is counted is recorded too (`deliveries`, `pushes`)
   and the record differs. One that comes later, after the case was recorded, is kept in the record of the next case
   as `late`, and one after the last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint
-  left on after its case shows in the records. The sign-in push of .NET is sent without being awaited, from a service
-  of the request (`Login.cshtml.cs`): it came in every run so far, but it can be lost when the request ends first,
-  and then `ntfy-login` fails without a push. Node sends it as part of the sign-in (#65 step 6c).
+  left on after its case shows in the records. The sign-in push is queued by Node with the sign-in
+  (`/internal/session/start` with `login: true`, #65 step 6c), so it can no longer be lost when the request ends
+  first.
+- **Re-record of #65 step 6c.** Since the .NET app queues its messages, the records gained the rows of
+  `Notifications` and nothing else: `node tests/contract/only-notifications.mjs <git ref>` compares `expected/` with
+  the files of that commit as text and fails on any other difference: a file, the number of lines, or a changed line
+  that is not the line of that commit byte for byte once its one `"Notifications":{"added":[...]}` part is cut out.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update
   check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
-  gives the reason for each. So do the page posts that do: the test mail (Mailjet, it writes no row), and the
+  gives the reason for each. So do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the
   HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
   forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
   no tunnel runs, and ntfy and the AI provider are asked only by other routes. The forgotten password is sent while

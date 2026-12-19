@@ -98,15 +98,26 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints')[0]!['LastStatus'], '503');
     assert.deepEqual([routeInt(' 7'), routeInt('-3'), routeInt('2147483648'), routeInt('')], [7, -3, null, null]);
 
-    // A database another program holds: the status waits 50 ms at most and is left out, the answer is not held up
+    // A database another program holds: the status is tried for 2 s, as a sign-in's write waits, with the event loop
+    // free between the tries, and is then left out
     r.replies = [{ status: 200 }];
     sql(file, 'UPDATE WebhookEndpoints SET Url = ?', `${r.base}/hook`);
     const lock = new DatabaseSync(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
     const began = performance.now();
+    let last = began;
+    let gap = 0;
+    const beat = setInterval(() => {
+        gap = Math.max(gap, performance.now() - last);
+        last = performance.now();
+    }, 10);
     assert.deepEqual(await json(await call(`/api/webhooks/${id}/test`)), { ok: true, status: 200, error: null });
-    assert.ok(performance.now() - began < 1_500, `${performance.now() - began} ms`); // not the 2 s of a default wait
+    clearInterval(beat);
+    assert.ok(performance.now() - began > 1_500 && performance.now() - began < 5_000, `${performance.now() - began} ms`);
+    // A blocked loop would show a gap of the whole 2 s wait; a slow machine with one CPU shared by several tests gives
+    // a few hundred ms
+    assert.ok(gap < 1_000, `the event loop stays free while the status waits: longest gap ${gap} ms`);
     lock.prepare('COMMIT').run();
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints')[0]!['LastStatus'], '503', 'left out');
     assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), ['warn']);
@@ -133,15 +144,16 @@ test('mail send: the checks of the body, the reasons, and a log line without the
     const { call, lines } = app(t, file, `${r.base}/v3.1/send`);
     const mail = { to: 'anna@example.test', subject: 'S', html: '<p>H</p>', text: 'H' };
     const send = (body: unknown) => call('/internal/mail/send', { body: typeof body === 'string' ? body : JSON.stringify(body) });
-    for (const bad of [{ ...mail, to: 'a@b.test\r\nBcc: x@y.test' }, { ...mail, to: 'a@b.test\n' }, { ...mail, to: 'a@b.test,c@d.test' },
-        { ...mail, to: 'a@b.test;c@d.test' }, { ...mail, to: '' }, { ...mail, to: ' \u0085' }, { ...mail, to: `${'a'.repeat(314)}@b.test` }, { ...mail, extra: 'x' },
-        { to: 'a@b.test', subject: 'S', html: 'H' }, { ...mail, text: 5 }, { ...mail, subject: null }, 'not json', [mail],
-        { ...mail, html: 'x'.repeat(1024 * 1024) }])
+    for (const bad of [{ ...mail, extra: 'x' }, { to: 'a@b.test', subject: 'S', html: 'H' }, { ...mail, text: 5 }, { ...mail, subject: null }, 'not json',
+        [mail], { ...mail, html: 'x'.repeat(1024 * 1024) }])
         assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 80));
-    assert.equal(r.got.length, 0);
-    assert.deepEqual(await (await send(mail)).json(), { reason: 'not-configured', status: 0, message: null, field: null });
+    const addresses = ['a@b.test\r\nBcc: x@y.test', 'a@b.test\n', 'a@b.test,c@d.test', 'a@b.test;c@d.test', '', ' \u0085', `${'a'.repeat(314)}@b.test`];
+    // Not set up comes first, as EmailSender checked it before it sent; then an address Node does not send to is refused
+    for (const to of [mail.to, addresses[0]!]) assert.deepEqual(await (await send({ ...mail, to })).json(), { reason: 'not-configured', status: 0, message: null, field: null });
     for (const [key, value] of [['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'], ['module.email.fromAddress', 'a@b.test']] as const)
         setting(file, key, value);
+    for (const to of addresses) assert.deepEqual(await (await send({ ...mail, to })).json(), { reason: 'refused', status: 0, message: null, field: null }, JSON.stringify(to));
+    assert.equal(r.got.length, 0);
     assert.deepEqual(await (await send(mail)).json(), { reason: 'sent', status: 200, message: null, field: null });
     assert.equal(JSON.parse(r.got[0]!.body).Messages[0].To[0].Email, 'anna@example.test');
     assert.deepEqual(await (await send({ ...mail, to: `${'a'.repeat(300)}@b.test` })).json(), { reason: 'rejected', status: 400, message: 'Invalid sender', field: null });
@@ -154,7 +166,8 @@ test('mail send: the checks of the body, the reasons, and a log line without the
     lines.push(...dead.lines);
     const failed = lines.filter((l) => l.msg === 'mail-failed');
     assert.deepEqual(failed.map((l) => [l.level, l['reason'], l['status'], l['message']]),
-        [['error', 'not-configured', 0, null], ['error', 'rejected', 400, 'Invalid sender'], ['error', 'rejected', 400, '"<recipient>" is an invalid email address.'],
+        [['error', 'not-configured', 0, null], ['error', 'not-configured', 0, null], ...addresses.map(() => ['error', 'refused', 0, null]),
+            ['error', 'rejected', 400, 'Invalid sender'], ['error', 'rejected', 400, '"<recipient>" is an invalid email address.'],
             ['error', 'unreachable', 0, 'refused']]);
     assert.ok(!/anna@|aaaa@|anna\.mueller/.test(JSON.stringify(lines)), 'no address in the log');
 });

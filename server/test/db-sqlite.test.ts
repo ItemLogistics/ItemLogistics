@@ -1,10 +1,10 @@
 // The node:sqlite rules of src/db/sqlite.ts: integers as BigInt, EF's and .NET's date formats, writes that wait for
-// another program's lock and try again.
+// another program's lock and try again, synchronous NORMAL only in WAL mode.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { efDate, int, openDb, roundTripDate, run, runScript, scalar, withImmediate } from '../src/db/sqlite.ts';
+import { efDate, int, openDb, roundTripDate, run, runScript, scalar, walNormal, withImmediate } from '../src/db/sqlite.ts';
 import { tempFolder } from './db-helpers.ts';
 
 test('a whole number bound as BigInt stays an integer; a JS number would be stored as REAL', () => {
@@ -47,5 +47,27 @@ test('withImmediate waits for the lock of another program and tries again; an er
     assert.equal(db.isTransaction, false);
     assert.equal(scalar(db, 'SELECT count(*) FROM t'), 1);
     other.close();
+    db.close();
+});
+
+test('walNormal sets synchronous NORMAL in WAL mode only; another journal mode keeps FULL', (t) => {
+    const dir = tempFolder(t);
+    const FULL = 2;
+    const NORMAL = 1;
+    for (const [mode, wal, synchronous] of [['wal', true, NORMAL], ['delete', false, FULL], ['truncate', false, FULL]] as const) {
+        const file = join(dir, `${mode}.db`);
+        const setUp = openDb(file);
+        run(setUp, `PRAGMA journal_mode = ${mode}`);
+        setUp.close();
+        const db = openDb(file);
+        assert.equal(scalar(db, 'PRAGMA synchronous'), FULL, `${mode}: FULL before`);
+        assert.equal(walNormal(db), wal, mode);
+        assert.equal(scalar(db, 'PRAGMA synchronous'), synchronous, mode);
+        db.close();
+    }
+    // The mode known already (the sender reads it once): not read again, false keeps FULL also on a WAL file
+    const db = openDb(join(dir, 'wal.db'));
+    assert.equal(walNormal(db, false), false);
+    assert.equal(scalar(db, 'PRAGMA synchronous'), FULL);
     db.close();
 });

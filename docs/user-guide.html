@@ -863,6 +863,8 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <li>Click <strong>Add</strong>. Use the <strong>Test</strong> button on a row to send a sample message and confirm it arrives</li>
       </ol>
       <p>Each message is sent as JSON and includes the event name, a timestamp, and details of the item. When you set a shared secret, the app adds a signature header (<code>X-InventoryStore-Signature</code>) so the receiving system can confirm the message really came from your app and was not changed in transit.</p>
+      <p>Messages are sent one at a time per endpoint, oldest first, each as soon as the receiver answered the one before. A single change usually arrives within a second or two; a long list (for example 200 rows booked with Scan several) takes as long as the receiver needs to answer them, and changes made meanwhile arrive after it. While the receiver cannot be reached, the messages wait and the app tries again after 1, 5, 15 and then every 60 minutes; once the receiver is back, they arrive in the order of the changes. A message the receiver answers with HTTP 408, 425, 429 or a 5xx status (for example 500) is tried again after 1, 5, 15 and 60 minutes, or later when the receiver asks for it with a <code>Retry-After</code> header (at most an hour), and newer messages can arrive before it. After such an answer the next message to that endpoint waits about a second. Any other error answer (for example 400, 401, 403 or 404) is not tried again. Messages older than 24 hours are no longer sent. Turning the webhooks module off, or disabling or deleting an endpoint, also drops the messages still waiting for it.</p>
+      <p>A message can arrive twice, for example when the app is restarted while it is being sent. Every message has an <code>X-ItemLogistics-Delivery</code> header with a key that stays the same when the message is sent again, so the receiving system can skip a message it already has.</p>
     </section>
 
     <section id="public-api">
@@ -1254,6 +1256,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <tr><td><strong>Low stock alert</strong></td><td>After a consumable item is used and the quantity falls to or below the minimum level</td></tr>
         <tr><td><strong>User login</strong></td><td>Any time any user logs into the app</td></tr>
       </table>
+      <p>Notifications are sent one at a time, each as soon as ntfy answered the one before, so a single change usually arrives within a second or two. When ntfy answers that it is busy (HTTP 429 or a 5xx status), the next one waits about a second. While ntfy cannot be reached, they wait and are sent once it is back; notifications older than 6 hours are no longer sent. If ntfy refuses the auth token (HTTP 401 or 403), notifications stop until the server, topic or token is changed or <strong>Send Test</strong> gets through. Clearing the topic drops the notifications still waiting.</p>
 
       <h3>Testing your setup</h3>
       <p>After filling in the Server URL and Topic, click <strong>Save</strong>, then click <strong>Send Test</strong>. A test notification is sent immediately. If you see it on your phone, everything is working. The result (HTTP status) is shown next to the button so you can diagnose any issues.</p>

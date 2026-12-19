@@ -1,125 +1,63 @@
-using System.Net.Http.Headers;
-using System.Text;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using InventoryStore.App.Node;
 using InventoryStore.Application.Interfaces.Services;
+using InventoryStore.Application.Services;
 
 namespace InventoryStore.App.Email;
 
-// Credentials that override the saved settings for a single send -- used by the admin
-// "send test email" button so an operator can validate keys before saving them.
-public sealed record EmailCredentials(string ApiKey, string SecretKey, string FromAddress, string? FromName);
-
-// Sends transactional email through Mailjet's Send API v3.1 using the operator's own
-// API key + secret (bring-your-own-key). Credentials and the sender identity are read from
-// ISettingsService -- same "module.<key>" flat-value convention the AI module uses
-// (see ChatModel.cs), no separate secret store.
-public sealed class EmailSender(IHttpClientFactory httpFactory, ISettingsService settings, ILogger<EmailSender> logger)
-    : IEmailSender
+// Mail goes out through Node (#65 step 6: /internal/mail/send and /internal/mail/ready, server/src/notify/routes.ts),
+// which reads the settings below and sends through Mailjet's Send API v3.1 with the operator's own keys. Nothing of a
+// mail is stored. The texts the visitor sees are made here, from the reason Node gives.
+internal sealed class EmailSender(NodeServer node) : IEmailSender
 {
-    public const string HttpClientName = "mailjet";
-    private const string SendUrl = "https://api.mailjet.com/v3.1/send";
-
     public const string ApiKeySettingKey = "module.email.mailjetApiKey";
     public const string SecretKeySettingKey = "module.email.mailjetSecretKey";
     public const string FromAddressSettingKey = "module.email.fromAddress";
     public const string FromNameSettingKey = "module.email.fromName";
 
-    public async Task<bool> IsConfiguredAsync()
-    {
-        var apiKey = await settings.GetAsync(ApiKeySettingKey);
-        var secretKey = await settings.GetAsync(SecretKeySettingKey);
-        var fromAddress = await settings.GetAsync(FromAddressSettingKey);
-        return !string.IsNullOrWhiteSpace(apiKey) && !string.IsNullOrWhiteSpace(secretKey)
-            && !string.IsNullOrWhiteSpace(fromAddress);
-    }
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public Task<EmailResult> SendAsync(
-        string toEmail, string subject, string htmlBody, string? textBody = null, CancellationToken ct = default) =>
-        SendAsync(toEmail, subject, htmlBody, overrides: null, textBody, ct);
+    // False also while Node does not answer within 3 s: no reset is started that could not be mailed.
+    public async Task<bool> IsConfiguredAsync() =>
+        (await CallAsync<MailReady>("ready", new { }, TimeSpan.FromSeconds(3), default))?.Ready == true;
 
-    // overrides lets the admin "send test" UI supply credentials that haven't been saved yet.
     public async Task<EmailResult> SendAsync(
-        string toEmail, string subject, string htmlBody,
-        EmailCredentials? overrides, string? textBody = null, CancellationToken ct = default)
+        string toEmail, string subject, string htmlBody, string? textBody = null, CancellationToken ct = default)
     {
-        var apiKey = overrides?.ApiKey ?? await settings.GetAsync(ApiKeySettingKey);
-        var secretKey = overrides?.SecretKey ?? await settings.GetAsync(SecretKeySettingKey);
-        var fromEmail = overrides?.FromAddress ?? await settings.GetAsync(FromAddressSettingKey);
-        var fromName = overrides?.FromName ?? await settings.GetAsync(FromNameSettingKey);
-
-        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(secretKey) || string.IsNullOrWhiteSpace(fromEmail))
-            return EmailResult.Fail(T("Email is not configured. Set the Mailjet API key, secret key, and sender address."));
-
-        var payload = new
+        var text = string.IsNullOrWhiteSpace(textBody) ? StripHtml(htmlBody) : textBody;
+        var reply = await CallAsync<MailReply>("send", new { to = toEmail, subject, html = htmlBody, text }, TimeSpan.FromSeconds(20), ct);
+        var general = T("Check the API key, secret key, and that the sender address is a verified Mailjet sender.");
+        return reply?.Reason switch
         {
-            Messages = new[]
-            {
-                new
-                {
-                    From = new { Email = fromEmail, Name = string.IsNullOrWhiteSpace(fromName) ? fromEmail : fromName },
-                    To = new[] { new { Email = toEmail } },
-                    Subject = subject,
-                    TextPart = string.IsNullOrWhiteSpace(textBody) ? StripHtml(htmlBody) : textBody,
-                    HTMLPart = htmlBody,
-                },
-            },
+            "sent" => EmailResult.Ok,
+            "not-configured" => EmailResult.Fail(T("Email is not configured. Set the Mailjet API key, secret key, and sender address.")),
+            "rejected" or "auth" => EmailResult.Fail(T("Mailjet rejected the request (HTTP {0}).", reply.Status) + " " + (reply.Status == 401
+                ? T("Check the API key and secret key.") : reply.Message is null ? general : reply.Field is null ? reply.Message : T("{0} (field: {1})", reply.Message, reply.Field))),
+            "refused" => EmailResult.Fail(T("Enter a valid email address.")),   // a list or a line break: not sent
+            _ => EmailResult.Fail(T("Could not reach Mailjet: {0}", reply?.Message ?? "Node server unavailable")),
         };
-
-        try
-        {
-            using var client = httpFactory.CreateClient(HttpClientName);
-            using var request = new HttpRequestMessage(HttpMethod.Post, SendUrl);
-            var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{apiKey}:{secretKey}"));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
-            request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-
-            using var response = await client.SendAsync(request, ct);
-            if (response.IsSuccessStatusCode)
-                return EmailResult.Ok;
-
-            var body = await response.Content.ReadAsStringAsync(ct);
-            // Error, not Warning: a rejected send means the recipient never got the email
-            // (e.g. a password-reset link), which is worth surfacing in the log.
-            logger.LogError("Mailjet send failed ({Status}): {Body}", (int)response.StatusCode, body);
-            var status = (int)response.StatusCode;
-            var hint = status == 401 ? T("Check the API key and secret key.") : ExtractError(body);
-            return EmailResult.Fail(T("Mailjet rejected the request (HTTP {0}).", status) + " " + hint);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Mailjet send threw for {To}", toEmail);
-            return EmailResult.Fail(T("Could not reach Mailjet: {0}", ex.Message));
-        }
     }
 
-    // Pull a human-readable message out of Mailjet's error JSON, best-effort. Mailjet returns
-    // request-level errors at the root and per-message errors under Messages[].Errors[].
-    private static string ExtractError(string body)
+    // Null: Node did not answer in time or not at all, also when the connection broke while the answer was read.
+    private async Task<T?> CallAsync<T>(string route, object body, TimeSpan limit, CancellationToken ct) where T : class
     {
+        if (node.Target is not { } target) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(limit);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{target.Prefix}internal/mail/{route}") { Content = JsonContent.Create(body, options: Json) };
+        request.Headers.Add(NodeHostRules.KeyHeader, target.Key);
         try
         {
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
-
-            if (root.TryGetProperty("ErrorMessage", out var rootMsg))
-                return rootMsg.GetString() ?? "";
-
-            if (root.TryGetProperty("Messages", out var msgs) && msgs.ValueKind == JsonValueKind.Array
-                && msgs.GetArrayLength() > 0
-                && msgs[0].TryGetProperty("Errors", out var errs) && errs.ValueKind == JsonValueKind.Array
-                && errs.GetArrayLength() > 0)
-            {
-                var err = errs[0];
-                var message = err.TryGetProperty("ErrorMessage", out var em) ? em.GetString() : null;
-                var relatedTo = err.TryGetProperty("ErrorRelatedTo", out var rel) && rel.ValueKind == JsonValueKind.Array
-                    && rel.GetArrayLength() > 0 ? rel[0].GetString() : null;
-                if (!string.IsNullOrEmpty(message))
-                    return relatedTo is null ? message : T("{0} (field: {1})", message, relatedTo);
-            }
+            using var response = await NodeServer.Client.SendAsync(request, timeout.Token);
+            return response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadFromJsonAsync<T>(Json, timeout.Token) : null;
         }
-        catch { /* not JSON -- fall through */ }
-        return T("Check the API key, secret key, and that the sender address is a verified Mailjet sender.");
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException) { return null; }
     }
+
+    private sealed record MailReady(bool Ready);
+    private sealed record MailReply(string Reason, int Status, string? Message, string? Field);
 
     // Crude HTML-to-text fallback for the plain-text alternative part.
     private static string StripHtml(string html)

@@ -6,16 +6,16 @@ import test from 'node:test';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { isLocalUrl, urlEncode } from '../src/signin/local-url.ts';
 import { bridgeToken, newToken, sessionId } from '../src/signin/rules.ts';
-import { createSessionStore, type SessionStore } from '../src/signin/store.ts';
-import { ALEX, clock, DAY, HOUR, NOW, open, sessions, signinDb } from './signin-helpers.ts';
+import { createSessionStore, START_LIMIT_MS, type SessionStore } from '../src/signin/store.ts';
+import { ALEX, clock, DAY, HOUR, holdLock, NOW, open, sessions, signinDb } from './signin-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'session-routes-key-'.padEnd(43, 'k');
 const DELETED = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 
-function setUp(t: { after(fn: () => void): void }, withDb = true) {
+function setUp(t: { after(fn: () => void): void }, withDb = true, wrap = (store: SessionStore): SessionStore => store) {
     const file = signinDb(t);
-    const store: SessionStore | null = withDb ? createSessionStore(file, { now: clock().now }) : null;
+    const store: SessionStore | null = withDb ? wrap(createSessionStore(file, { now: clock().now })) : null;
     const lines: string[] = [];
     const app = createApp(KEY, repositoryTexts(), (level, msg, fields) => lines.push(JSON.stringify({ level, msg, ...fields })), store);
     const post = (route: string, body: unknown, headers: Record<string, string> = {}) => app.request(`/internal/session/${route}`, {
@@ -255,6 +255,19 @@ test('while another program holds the write lock, a write answers 503 without a 
     assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
         [['warn', 'sessions-busy', '/internal/session/start'], ['warn', 'sessions-busy', '/Auth/Logout']]);
     assert.ok(lines.every((line) => !line.includes(token) && !line.includes(sessionId(token))), 'no token or id in the log');
+});
+
+test('a start not done within its limit of the request answers 503 without a body and writes neither the sign-in nor its notice', async (t) => {
+    // The limit (2.5 s) shortened to 200 ms; the lock is held 1 s, within the 2 s the start waits for it
+    const { file, post, lines } = setUp(t, true, (store) => ({ ...store, start: (input, deadline) => store.start(input, deadline! - START_LIMIT_MS + 200) }));
+    const { gone } = await holdLock(file, 1_000);
+    const res = await post('start', startBody({ login: true }));
+    assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text(), res.headers.getSetCookie()], [503, '0', '', []]);
+    await gone;
+    assert.deepEqual([sessions(file).length, open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n']], [0, 0]);
+    assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
+        [['warn', 'sessions-late', '/internal/session/start']]);
+    assert.equal((await post('start', startBody({ login: true }))).status, 200, 'without the lock it is in time');
 });
 
 // The forms of tests/contract/cases/unsafe-pages-auth.mjs and writes/page-auth.mjs, against what the Razor page answered

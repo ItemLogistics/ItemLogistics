@@ -54,6 +54,7 @@
 //   secrets     { setting key: value }: whether each was stored as sent, checked before masking (<secret>), recorded
 //               in checks.secretsSaved
 import { readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { answerDigest, htmlDigest } from './digest.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
 import { recordDelivery, recordPush } from './receiver.mjs';
@@ -226,6 +227,36 @@ export function keepSent(record, c, sent, late) {
     return record;
 }
 
+// queueDrained(dataDir, timeout): waits until Node's sender (#65 step 6) has fanned out every queued message (its mark
+// notify.expanded-to has reached the newest Notifications row) and no delivery is due or being sent, so that whatever
+// a case made the server send has reached the receiver and its status is written (the sender writes the status of a
+// webhook delivery with its result). Due as the sender sees it: a row of a target that is paused, or down until a
+// later retryAt (NodeState notify.targets), waits for its target. Throws after timeout ms. Without the queue tables
+// (an older server) it returns.
+export async function queueDrained(dataDir, timeout = 8000) {
+    const end = Date.now() + timeout;
+    for (;;) {
+        const db = new DatabaseSync(dbFile(dataDir), { readOnly: true, timeout: 5000 });
+        let left;
+        try {
+            if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'NotificationDeliveries'").get()) return;
+            const now = Date.now();
+            const targets = JSON.parse(db.prepare("SELECT Value FROM NodeState WHERE Key = 'notify.targets'").get()?.Value ?? '{}');
+            const waits = (t) => t?.state === 'paused' || (t?.state === 'down' && t.retryAt > now);
+            left = db.prepare(`SELECT (SELECT coalesce(max(Id), 0) FROM Notifications)
+                    > coalesce((SELECT CAST(Value AS INTEGER) FROM NodeState WHERE Key = 'notify.expanded-to'), 0) AS behind,
+                (SELECT count(*) FROM NotificationDeliveries WHERE State = 'sending') AS sending`).get();
+            left.due = db.prepare("SELECT Channel, Target FROM NotificationDeliveries WHERE State = 'pending' AND NextAt <= ?").all(now)
+                .filter((r) => !waits(targets[`${r.Channel}:${r.Target}`])).length;
+        } finally {
+            db.close();
+        }
+        if (!left.behind && !left.sending && !left.due) return;
+        if (Date.now() > end) throw new Error(`the notification queue did not drain within ${timeout} ms: ${JSON.stringify(left)}`);
+        await sleep(50);
+    }
+}
+
 // leftAfterRun(receiver): what reaches the receiver after the last case of a run, after a quiet time of 1.5 seconds:
 // { deliveries, pushes } as recorded, or null when nothing came. The runners fail on anything.
 export async function leftAfterRun(receiver) {
@@ -253,6 +284,8 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     const jarUnrenewed = c.renew ? copyJar(jar) : null;
     if (c.renew) await renewSignIn(baseUrl, dataDir, jar, c.identity);
     const jarBefore = jar && copyJar(jar);
+    // The sign-ins above queue the login push: sent (or not) before this case switches anything on
+    await queueDrained(dataDir);
     // What reached the receiver after the case before was recorded (a late push or delivery of it): kept as `late`
     const late = receiver?.take();
     const before = readRows(dbFile(dataDir), { signIns: true });
@@ -269,9 +302,10 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
             const webhook = c.webhook ?? 0, push = c.push ?? 0;
             receiver.mark();
             await receiver.settle({ webhook, push, quiet: webhook || push ? 500 : 1500, timeout: 8000 });
-            // The status of each delivery is written after the receiver answered
-            await sleep(500);
         }
+        // Every case: what it queued is sent (and the status of a delivery written) before its module, ntfy or endpoint
+        // is put back, and before the next case can switch one on
+        await queueDrained(dataDir);
         // Taken in every case: what a case does not count is kept too (keepSent), so that it shows
         sent = receiver?.take();
     } finally {

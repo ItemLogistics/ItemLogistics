@@ -6,7 +6,8 @@
 // - Redirects are followed as HttpClient follows them: at most 50; 301, 302 and 300 turn a POST into a GET without a
 //   body, 303 always; 307 and 308 send the request again; never from https to http (the redirect is the answer then);
 //   the Authorization header is left out after the first hop.
-// - An answer is its status, its Retry-After and at most 4 KiB of its body (only when asked: the Mailjet errors).
+// - An answer is its status, its Retry-After and at most 64 KiB of its body (only when asked: the Mailjet errors,
+//   which EmailSender read whole before 6c; a Mailjet error with several entries can pass 4 KiB).
 // - An error before any answer is reduced to a class (rules.ts ErrorCode). No message of an error is kept: it could
 //   carry the address.
 // - User information in a URL (https://user:pw@host/) is left out, as HttpClient left it out; fetch would refuse it.
@@ -31,12 +32,12 @@ export interface Post {
     readonly headers: Readonly<Record<string, string>>;
     readonly body: string;
     readonly timeoutMs: number;
-    /** Read up to 4 KiB of the answer's body (else it is thrown away unread). */
+    /** Read up to 64 KiB of the answer's body (else it is thrown away unread). */
     readonly readBody?: boolean;
 }
 
 const MAX_REDIRECTS = 50;
-const MAX_BODY_BYTES = 4096;
+const MAX_BODY_BYTES = 64 * 1024;
 const REDIRECTS = new Set([300, 301, 302, 303, 307, 308]);
 
 /** The URL to send to, without user information, or null for one HttpClient would refuse (not absolute, not http or https). */
@@ -103,7 +104,7 @@ export function errorCode(error: unknown): ErrorCode {
 interface Hop {
     readonly status: number;
     header(name: string): string | null;
-    /** Up to 4 KiB of the body; the rest is thrown away. */
+    /** Up to 64 KiB of the body; the rest is thrown away. */
     text(): Promise<string>;
     discard(): void;
 }

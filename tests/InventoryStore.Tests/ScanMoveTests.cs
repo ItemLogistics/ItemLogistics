@@ -84,7 +84,7 @@ public class ScanMoveTests : IAsyncLifetime
         for (var i = 0; i < 4; i++) drills.Add(await Drill(name: $"Drill {i}"));
         var short_ = await Drill(quantity: 2, name: "Saw");
         var screws = await Screws();
-        _db.Messages.Sent.Clear();
+        _db.Messages.Queued.Clear();
 
         var rows = drills.Select(d => Row(d)).Append(Row(screws, 3)).Append(Row(short_, 5)).ToList();
         var error = await Assert.ThrowsAsync<ScanRowException>(() => Move(rows, to: "Anna"));
@@ -94,7 +94,7 @@ public class ScanMoveTests : IAsyncLifetime
         Assert.Equal(0, await _db.Read(db => db.CheckoutRecords.CountAsync()));
         Assert.Equal(20, (await _db.ItemAsync<ConsumableItem>(screws)).Quantity);
         Assert.Equal(0, await _db.Read(db => db.StockMovements.CountAsync()));
-        Assert.Empty(_db.Messages.Sent);
+        Assert.Empty(_db.Messages.Queued);
         Assert.Empty(await _db.DifferencesAsync());
     }
 
@@ -232,7 +232,7 @@ public class ScanMoveTests : IAsyncLifetime
     {
         var drill = await Drill(5);
         var saw = await Drill(5, name: "Saw");
-        var screws = await Screws(20);
+        var screws = await Screws(20, minimum: 15);
         var kit = new KitItem { Name = "Install kit" };
         kit.Components.Add(new KitComponent { ComponentItemId = drill, Quantity = 1 });
         kit.Components.Add(new KitComponent { ComponentItemId = saw, Quantity = 1 });
@@ -240,6 +240,7 @@ public class ScanMoveTests : IAsyncLifetime
         var kitId = await _db.AddAsync(kit);
         await _db.Use<IKitService, KitActionResultDto>(s => s.CheckOutKitAsync(new KitActionDto(kitId, 2, "Anna", JobNumber: "J-5"), 1, "alex"));
         var kitCheckout = await _db.Read(db => db.KitCheckouts.SingleAsync());
+        Assert.Equal([$"push.lowstock:{screws}"], _db.Messages.Queued.Where(m => m.StartsWith("push.lowstock")));   // the item's id (#13)
 
         Assert.Empty((await Move([Row(drill)])).KitsBack);
         Assert.Empty((await Move([Row(drill)])).KitsBack);
@@ -308,21 +309,20 @@ public class ScanMoveTests : IAsyncLifetime
         for (var i = 0; i < 4; i++) items.Add(await Drill(name: $"Drill {i}"));
         var screws = await Screws(10, minimum: 9);
         var nails = await _db.AddAsync(new ConsumableItem { Name = "Nails", Quantity = 10, MinimumQuantity = 9 });
-        _db.Messages.Sent.Clear();
+        _db.Messages.Queued.Clear();
 
         await Move(items.Select(i => Row(i)).Append(Row(screws, 2)).Append(Row(nails, 2)), to: "Anna");
 
-        var sent = _db.Messages.Sent.ToList();
-        Assert.Equal(["push.batch:4"], sent.Where(m => m.StartsWith("push.") && m != "push.lowstock"));
-        Assert.Equal(2, sent.Count(m => m == "push.lowstock"));
+        var sent = _db.Messages.Queued.ToList();
+        Assert.Equal(["push.batch:4", $"push.lowstock:{screws}", $"push.lowstock:{nails}"], sent.Where(m => m.StartsWith("push.")).Order());
         Assert.Equal(4, sent.Count(m => m == "item.checkout"));
         Assert.Equal(2, sent.Count(m => m == "item.consumed"));
         Assert.Equal(2, sent.Count(m => m == "item.lowstock"));
 
-        _db.Messages.Sent.Clear();
+        _db.Messages.Queued.Clear();
         await Move(items.Select(i => Row(i)));
-        Assert.Equal(["push.batch:4"], _db.Messages.Sent.Where(m => m.StartsWith("push.")));
-        Assert.Equal(4, _db.Messages.Sent.Count(m => m == "item.checkin"));
+        Assert.Equal(["push.batch:4"], _db.Messages.Queued.Where(m => m.StartsWith("push.")));
+        Assert.Equal(4, _db.Messages.Queued.Count(m => m == "item.checkin"));
     }
 
     [Fact]
@@ -344,27 +344,6 @@ public class ScanMoveTests : IAsyncLifetime
             Assert.Equal((1, message), (error.Row, error.Message));
         }
         Assert.Empty(await Records(drill));
-    }
-
-    [Fact]
-    public void ThePushOfABatch_HasOneLinePerItemAndPerson_AndStaysBelowNtfysLimit()
-    {
-        var pushes = Enumerable.Repeat(new ItemPush(PushKind.CheckOut, "Drill", "Anna", 1), 18)
-            .Append(new ItemPush(PushKind.CheckOut, "Drill", "Ben", 2))
-            .Append(new ItemPush(PushKind.CheckIn, "Drill", "Anna", 3))
-            .ToList();
-        Assert.Equal("Anna checked out 18x Drill\nBen checked out 2x Drill\nAnna returned 3x Drill", BatchPush.Body(pushes));
-
-        var many = Enumerable.Range(1, 200).Select(i => new ItemPush(PushKind.CheckOut, $"Cordless screwdriver set number {i} with case", "Müller Gebäudetechnik GmbH", 1)).ToList();
-        var body = BatchPush.Body(many);
-        var lines = body.Split('\n');
-        Assert.True(System.Text.Encoding.UTF8.GetByteCount(body) <= 4096, $"{System.Text.Encoding.UTF8.GetByteCount(body)} bytes");
-        Assert.Equal($"…and {200 - (lines.Length - 1)} more", lines[^1]);
-        Assert.Equal("Müller Gebäudetechnik GmbH checked out 1x Cordless screwdriver set number 1 with case", lines[0]);
-
-        // Right at the limit, nothing is cut
-        var exact = BatchPush.Body(many.Take(3), maxBytes: BatchPush.Body(many.Take(3), int.MaxValue).Length + 30);
-        Assert.Equal(3, exact.Split('\n').Length);
     }
 
     [Fact]
