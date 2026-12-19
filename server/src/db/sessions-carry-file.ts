@@ -18,9 +18,12 @@
 // power cut, a full disk or a kill ends in between leaves it, and the next start, which cannot know whether the rows
 // went in, ends every live sign-in and removes it. So a file is never applied twice, and never lost before its rows are
 // in. After an older release ran on the database (the migrator deleted the live rows at this start, signin-data.ts),
-// only the file's ended rows go in: its live ones are no fresher than those just deleted.
+// only the file's ended rows go in: its live ones are no fresher than those just deleted. Every transaction that uses
+// the file (the rows put in, or every live sign-in ended instead) also drops the open notifications of the restored data
+// (notify-data.ts, reason rollback): the newer data may have sent them, and the drop commits before the file goes.
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { dropOpen, logDropped, type Dropped } from './notify-data.ts';
 import { NODE_STATE_RESTART } from './signin-data.ts';
 import { all, int, run, scalar, withImmediate, type Db } from './sqlite.ts';
 
@@ -159,8 +162,8 @@ function syncFolder(folder: string): void {
     }
 }
 
-/** Puts the file's rows in, replacing Sessions and the carried keys, in one transaction. */
-function replaceRows(db: Db, carry: Carry): { count: number; skipped: number } {
+/** Puts the file's rows in, replacing Sessions and the carried keys, and drops the open notifications; one transaction. */
+function replaceRows(db: Db, carry: Carry, now: number): { carried: { count: number; skipped: number }; dropped: Dropped | null } {
     return withImmediate(db, () => {
         const users = new Set(all(db, 'SELECT Id FROM Users').map((r) => Number(r.Id)));
         run(db, 'DELETE FROM Sessions');
@@ -175,12 +178,15 @@ function replaceRows(db: Db, carry: Carry): { count: number; skipped: number } {
             count++;
         }
         for (const f of carry.facts) run(db, 'INSERT INTO NodeState (Key, Value) VALUES (?, ?)', f.Key, f.Value);
-        return { count, skipped: carry.sessions.length - count };
+        return { carried: { count, skipped: carry.sessions.length - count }, dropped: dropOpen(db, 'rollback', now) };
     });
 }
 
-const endAll = (db: Db, now: number): number =>
-    withImmediate(db, () => run(db, 'UPDATE Sessions SET EndedAt = ? WHERE EndedAt IS NULL', int(now)));
+/** Ends every live sign-in and drops the open notifications, in one transaction. */
+const endAll = (db: Db, now: number): { ended: number; dropped: Dropped | null } =>
+    withImmediate(db, () => ({
+        ended: run(db, 'UPDATE Sessions SET EndedAt = ? WHERE EndedAt IS NULL', int(now)), dropped: dropOpen(db, 'rollback', now),
+    }));
 
 /** Removes the carry file under the names given; true when none of them is left. */
 function removeCarry(folder: string, names: readonly string[], log: Log): boolean {
@@ -190,7 +196,7 @@ function removeCarry(folder: string, names: readonly string[], log: Log): boolea
         return true;
     } catch (error) {
         log('error', 'sessions-carry-stays', {
-            folder, reason: (error as Error).message, note: 'the next start ends every live sign-in for it',
+            folder, reason: (error as Error).message, note: 'the next start ends every live sign-in and drops the open notifications for it',
         });
         return false;
     }
@@ -210,8 +216,9 @@ export interface ApplyOptions {
 /**
  * At a start (migrator, mode start, the database ready and of this release): applies <folder>/.sessions-carry.json if
  * there is one, after ending every live sign-in if a start before was cut short while it applied one (CARRY_APPLYING).
- * Logs sessions-carried {count, skipped}, or an error and the live sign-ins it ended instead. Throws only when even
- * ending the sign-ins failed: then the app must not start on sign-ins that may have been ended since.
+ * Logs sessions-carried {count, skipped}, or an error and the live sign-ins it ended instead, and notify-dropped after
+ * either. Throws only when even ending the sign-ins failed: then the app must not start on sign-ins that may have been
+ * ended since.
  */
 export function applyCarry(db: Db, folder: string, log: Log, options: ApplyOptions = {}): void {
     const path = join(folder, CARRY_FILE);
@@ -221,12 +228,13 @@ export function applyCarry(db: Db, folder: string, log: Log, options: ApplyOptio
     if (scalar(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'Sessions'") !== 1) return;
     const now = options.now ?? Date.now();
     if (cutShort) {
-        const ended = endAll(db, now);
+        const { ended, dropped } = endAll(db, now);
         log('error', 'sessions-carry-cut-short', {
             file: applying, ended,
             note: 'a start was ended while it put carried sign-ins in, so whether they went in is not known: every live '
                 + 'sign-in was ended (everybody signs in again)',
         });
+        logDropped(log, dropped);
         if (!removeCarry(folder, [CARRY_APPLYING], log) || !exists(path)) return;
     }
     let reason: string;
@@ -242,17 +250,19 @@ export function applyCarry(db: Db, folder: string, log: Log, options: ApplyOptio
             });
             carry = { sessions: ended, facts: [] };
         }
-        const carried = replaceRows(db, carry);
+        const { carried, dropped } = replaceRows(db, carry, now);
         log('info', 'sessions-carried', carried);
+        logDropped(log, dropped);
         removeCarry(folder, [CARRY_APPLYING], log);
         return;
     } catch (error) {
         reason = (error as Error).message;
     }
-    const ended = endAll(db, now);
+    const { ended, dropped } = endAll(db, now);
     log('error', 'sessions-carry-refused', {
         file: path, reason, ended, note: 'the file was not used: every live sign-in was ended instead (everybody signs in again)',
     });
+    logDropped(log, dropped);
     // Under either name: the rename itself may be what failed.
     removeCarry(folder, [CARRY_APPLYING, CARRY_FILE], log);
 }

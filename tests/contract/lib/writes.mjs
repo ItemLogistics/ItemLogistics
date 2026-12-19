@@ -22,9 +22,14 @@
 //   lang        default en
 //   json, form  the body; json may be a function of { hook } (the address of the webhook receiver, lib/receiver.mjs)
 //   moduleOff   a module switched off for this request only (lib/modules.mjs), put back before the rows are read again
+//   ntfy        true: ntfy is set up for this request only, with every kind of push on, the receiver as its server and
+//               the topic and token of lib/notify-fixtures.mjs (ntfyOn in lib/modules.mjs), put back like moduleOff
+//   pointHook   the id of a seeded webhook endpoint (off) pointed at the receiver for this request only, put back the
+//               same way
 //   webhook     the number of webhook deliveries the request makes the server send to the receiver (0 for none): the
 //               run waits for them, and for none after them, and keeps them (deliveries) as well as the status the
 //               server writes after each
+//   push        the same for ntfy pushes (a request to the receiver on any path but /hook), kept as pushes
 //   statusOnly  as in phase A
 //   after       the name (or a list of names) of earlier cases of the same area this one needs
 //   cleanup     sent even when skipped for its after (not compared then), as it removes what the cases before created
@@ -51,8 +56,8 @@
 import { readdirSync } from 'node:fs';
 import { answerDigest, htmlDigest } from './digest.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
-import { recordDelivery } from './receiver.mjs';
-import { switchOff } from './modules.mjs';
+import { recordDelivery, recordPush } from './receiver.mjs';
+import { ntfyOn, pointHook, switchOff } from './modules.mjs';
 import { sendWithToken, signIn } from './identities.mjs';
 import { Jar } from './http.mjs';
 import { PASSWORD, USERS } from './fixtures.mjs';
@@ -60,13 +65,15 @@ import { RunIds, answerTable, newIds, relabelAnswer, relabelDiff } from './write
 import { W } from './write-fixtures.mjs';
 import { PAGE_USERS } from './page-fixtures.mjs';
 import { PAGE_CHECKS, copyJar, renewSignIn } from './page-writes.mjs';
+import { N } from './notify-fixtures.mjs';
 
 // The run order. The page writes follow the /api writes; the writes that end a sign-in come last, in a fixed order:
 // those of page-users (each on a user of its own), the reset of the admin password through the local API (admin), and the
-// restore, which ends every sign-in but its own.
+// restore, which ends every sign-in but its own. The notification writes (ntfy, notify) save "Scan several" lists, so
+// they come after scan, whose first case removes the lists of the base seed.
 export const WRITE_AREAS = ['stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan',
-    'lookups', 'page-items', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth', 'page-users',
-    'admin', 'restore'];
+    'ntfy', 'notify', 'lookups', 'page-items', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth',
+    'page-users', 'admin', 'restore'];
 
 // The checks that mean a write ends a sign-in: such cases must be in one of the last areas (writes.test.mjs).
 export const SESSION_ENDING = new Set(['role-changed', 'password-set', 'own-password', 'locked-out', 'restored', 'password-reset']);
@@ -78,7 +85,6 @@ export const writesArea = area => `writes-${area}`;
 // them only to the identities they refuse, or stops them before the effect (`partial` in cases/unsafe-admin.mjs).
 export const NO_WRITE_CASE = {
     'POST /api/admin/restart': 'restarts the app (stops it under a service manager)',
-    'POST /api/ntfy/test': 'sends a test push to the ntfy server',
     'POST /api/updates/check': 'asks the update server online',
     'POST /api/usage/report': 'sends the usage report',
     'POST /api/tunnel/start-quick': 'starts a tunnel',
@@ -188,12 +194,53 @@ function dropColumns(diff, ignore = {}) {
 
 const settingOf = (rows, key) => rows.tables.AppSettings?.find(r => r.Key === key)?.Value;
 
+// putBack(restores): runs every restore of a case, the last one set first, also when one of them fails, and then
+// throws the first failure, so that one failed restore leaves no other setting of the case in place.
+function putBack(restores) {
+    const failures = [];
+    for (const restore of [...restores].reverse()) {
+        try {
+            restore();
+        } catch (error) {
+            failures.push(error);
+        }
+    }
+    if (failures.length) throw failures[0];
+}
+
+const sentRecord = ({ deliveries, pushes }) => ({
+    deliveries: deliveries.map(d => recordDelivery(d, W.webhookSecret)).sort(byJson),
+    pushes: pushes.map(p => recordPush(p, N.ntfy.token)).sort(byJson),
+});
+const anySent = sent => !!(sent?.deliveries.length || sent?.pushes.length);
+
+// keepSent(record, c, sent, late): adds what the receiver got to the record of case c. The deliveries and pushes taken
+// after the request (sent) are kept where the case counts them (webhook, push), and in any case where one came: a case
+// that counts none has neither field unless something was sent, so a stray one changes its record. What came before
+// the request (late: after the case before was recorded) is kept as late: { deliveries, pushes }.
+export function keepSent(record, c, sent, late) {
+    const got = sent && sentRecord(sent);
+    if (c.webhook !== undefined || sent?.deliveries.length) record.deliveries = got.deliveries;
+    if (c.push !== undefined || sent?.pushes.length) record.pushes = got.pushes;
+    if (anySent(late)) record.late = sentRecord(late);
+    return record;
+}
+
+// leftAfterRun(receiver): what reaches the receiver after the last case of a run, after a quiet time of 1.5 seconds:
+// { deliveries, pushes } as recorded, or null when nothing came. The runners fail on anything.
+export async function leftAfterRun(receiver) {
+    receiver.mark();
+    await receiver.settle({ quiet: 1500, timeout: 8000 });
+    const left = receiver.take();
+    return anySent(left) ? sentRecord(left) : null;
+}
+
 // runWrite(who, c, { dataDir, receiver, run, baseUrl }): sends the write case and returns its record
-// { answer, db[, shown][, deliveries][, checks] }. The rows are read before the request and after it (and after the
-// webhooks it sends, and after a module switched off for it is back on), so the diff holds what the request wrote and
-// nothing else: the harness signs in (the case's own jar, watch, the checks) only before the first read or after the
-// second, so no sign-in of its own is in a record. run (newRun()) collects the rows each case added, for the relative
-// ids and the cases after it.
+// { answer, db[, shown][, deliveries][, pushes][, late][, checks] }. The rows are read before the request and after it (and
+// after the webhooks and pushes it sends, and after a module switched off, ntfy set up or an endpoint pointed for it is
+// put back), so the diff holds what the request wrote and nothing else: the harness signs in (the case's own jar,
+// watch, the checks) only before the first read or after the second, so no sign-in of its own is in a record. run
+// (newRun()) collects the rows each case added, for the relative ids and the cases after it.
 export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     const { method, lang, owner, statusOnly } = c;
     const path = run.resolve(c.path);
@@ -206,22 +253,29 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     const jarUnrenewed = c.renew ? copyJar(jar) : null;
     if (c.renew) await renewSignIn(baseUrl, dataDir, jar, c.identity);
     const jarBefore = jar && copyJar(jar);
-    receiver?.take();
+    // What reached the receiver after the case before was recorded (a late push or delivery of it): kept as `late`
+    const late = receiver?.take();
     const before = readRows(dbFile(dataDir), { signIns: true });
-    const restore = c.moduleOff ? switchOff(dataDir, c.moduleOff) : null;
-    let res, shown;
+    const restores = [];
+    let res, shown, sent;
     try {
+        if (c.moduleOff) restores.push(switchOff(dataDir, c.moduleOff));
+        if (c.ntfy) restores.push(ntfyOn(dataDir, { server: receiver.base, ...N.ntfy }));
+        if (c.pointHook !== undefined) restores.push(pointHook(dataDir, c.pointHook, receiver.url));
         res = await send({ method, path, lang, form, json, files, owner });
         if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
-        if (c.webhook !== undefined) {
-            // Counted from the answer; with no delivery expected a full second, so that a late one is still caught
+        if (c.webhook !== undefined || c.push !== undefined) {
+            // Counted from the answer; with nothing expected a full second, so that a late one is still caught
+            const webhook = c.webhook ?? 0, push = c.push ?? 0;
             receiver.mark();
-            await receiver.settle({ min: c.webhook, quiet: c.webhook ? 500 : 1500, timeout: 8000 });
+            await receiver.settle({ webhook, push, quiet: webhook || push ? 500 : 1500, timeout: 8000 });
             // The status of each delivery is written after the receiver answered
             await sleep(500);
         }
+        // Taken in every case: what a case does not count is kept too (keepSent), so that it shows
+        sent = receiver?.take();
     } finally {
-        restore?.();
+        putBack(restores);
     }
     const after = readRows(dbFile(dataDir), { signIns: true });
     const raw = dropColumns(diffRows(before, after), c.ignore);
@@ -235,7 +289,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     };
     run.remember(c.name, fresh);
     if (shown) record.shown = shown;
-    if (c.webhook !== undefined) record.deliveries = receiver.take().map(d => recordDelivery(d, W.webhookSecret)).sort(byJson);
+    keepSent(record, c, sent, late);
     if (c.verify || c.secrets) {
         record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c }) : {};
         if (c.secrets)

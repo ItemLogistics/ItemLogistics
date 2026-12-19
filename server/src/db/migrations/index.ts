@@ -3,6 +3,7 @@
 import { m0001 } from './m0001-adopt.ts';
 import { m0002 } from './m0002-normalize.ts';
 import { m0003 } from './m0003-signin.ts';
+import { m0004 } from './m0004-notify.ts';
 import type { Migration } from './types.ts';
 
-export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003];
+export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004];

@@ -42,6 +42,9 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
                 ['MaintenanceVisits', 'VendorId', 'Vendors']]) {
                 run(expected, `UPDATE ${table} SET ${column} = NULL WHERE ${column} NOT IN (SELECT Id FROM ${parent})`);
             }
+            // A copy of a release with the sign-ins but without the queue of notifications: m0004 seeds its mark
+            const hasTable = (name: string): boolean => expected.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(name) !== undefined;
+            if (hasTable('NodeState') && !hasTable('Notifications')) run(expected, "INSERT INTO NodeState VALUES ('notify.expanded-to', '0')");
             const want = digest(expected, { ignoreColumns: ['InventoryItems.MetadataSource'] });
             expected.close();
 

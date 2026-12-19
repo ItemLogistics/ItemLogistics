@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';
 import { readExpected } from '../lib/cases.mjs';
-import { loadWrites, newRun, runWrite, writeKey, writesArea } from '../lib/writes.mjs';
+import { leftAfterRun, loadWrites, newRun, runWrite, writeKey, writesArea } from '../lib/writes.mjs';
 import { startReceiver } from '../lib/receiver.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 
@@ -52,5 +52,8 @@ for (const { area, cases } of await loadWrites()) {
         });
     });
 }
+
+// A push or delivery after the last case would be in no record
+test('nothing sent after the last write', async () => assert.equal(await leftAfterRun(receiver), null));
 
 if (changes) test('intended changes (CONTRACT_TARGET=next)', t => changes.report(t));

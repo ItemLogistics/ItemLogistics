@@ -213,7 +213,9 @@ the app does not start, and a restore is refused.
   tables have the foreign key EF declares); `InventoryItems.MetadataSource`, which no release reads, is dropped if
   empty. `m0003_signin` (#65 step 5) adds `Sessions` and `NodeState`, the sign-ins Node keeps (not in EF's model), and
   `ChatConversations.UserId`, the user who started a conversation (NULL in every older one, which nobody sees then; a
-  deleted user's conversations go with them). A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
+  deleted user's conversations go with them). `m0004_notify` (#65 step 6) adds the queue of notifications:
+  `Notifications`, the changes to tell about, and `NotificationDeliveries`, the state of each send, with the `NodeState`
+  row `notify.expanded-to` = `0` (a migration's `seed` rows are in `current.sql` too). A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
   migration at the end of `index.ts`, then `npm run schema` and a new migration test.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB), then a copy with `VACUUM
@@ -227,12 +229,14 @@ the app does not start, and a restore is refused.
   their text after it.
 - **`--for-restore`** ends with every account's `SecurityStamp` new and every sign-in in the copy ended (event
   `signins-ended`): a backup brings back old stamps and sign-ins ended since. Everybody signs in again; the device that
-  restores gets a new sign-in from the restored account.
+  restores gets a new sign-in from the restored account. Open deliveries in the copy are dropped (event
+  `notify-dropped`, reason `restore`): the live data most likely sent them after the backup was made.
 - **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
   this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
   backup first, also when a migration is pending. When the older release's mark is back (`InventoryItems.MetadataSource`)
   the live rows of `Sessions` are deleted (event `sessions-cleared`): a sign-out under that release deleted only its own
-  cookie. Ended rows stay, so a sign-out under this release still counts. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
+  cookie. Ended rows stay, so a sign-out under this release still counts. Open deliveries are dropped
+  (`notify-dropped`, reason `older-release`): that release sent its own messages. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
   refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
   would lose a column of unknown origin is refused.
@@ -246,7 +250,8 @@ the app does not start, and a restore is refused.
   one left by a start cut short, ends every live sign-in instead (`sessions-carry-refused`): a sign-out, never a
   revival. When the older release's mark was found at this start, only the file's ended rows are applied. `--check`,
   `--for-restore` and a newer release's database leave the file alone. A target from before step 4 or without
-  `Sessions` gets no file.
+  `Sessions` gets no file. In the same transaction the open deliveries of the restored data are dropped
+  (`notify-dropped`, reason `rollback`): the newer data may have sent them.
 - **A newer release's database** (it has a migration this release does not know) is left alone at a start, with a
   warning; a restore refuses it.
 - `schema/sqlite/current.sql` is the result, generated (`npm run schema`); the C# tests create their databases from it,

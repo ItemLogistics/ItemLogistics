@@ -22,6 +22,8 @@ const USER_ROLES = {
     resetDe: 'Viewer', resetUsed: 'Viewer', restorer: 'Admin', bystander: 'Viewer', forgot: 'Viewer',
     // Active in the seed, and reactivated all the same
     reactivateActive: 'Viewer',
+    // Signs in while ntfy is set up (writes/ntfy.mjs): the login push
+    ntfyLogin: 'Viewer',
 };
 const kebab = name => name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 

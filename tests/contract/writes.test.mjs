@@ -52,6 +52,10 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
             assert.ok(c.moduleOff === undefined || MODULES.includes(c.moduleOff), `${at}: unknown module ${c.moduleOff}`);
             assert.ok(c.webhook === undefined || (Number.isInteger(c.webhook) && c.webhook >= 0), `${at}: webhook is a count`);
+            assert.ok(c.push === undefined || (Number.isInteger(c.push) && c.push >= 0), `${at}: push is a count`);
+            assert.ok(c.ntfy === undefined || (c.ntfy === true && c.push !== undefined), `${at}: ntfy is true, with push`);
+            assert.ok(c.pointHook === undefined || (Number.isInteger(c.pointHook) && c.webhook !== undefined),
+                `${at}: pointHook is an endpoint id, with webhook`);
             if (typeof c.json === 'function') assert.equal(typeof c.json({ hook: 'http://127.0.0.1:1/hook' }), 'object', at);
             assert.ok(c.verify === undefined || c.verify in CHECKS, `${at}: unknown check ${c.verify}`);
             assert.ok(c.cleanup === undefined || (c.cleanup === true && c.after.length > 0), `${at}: cleanup is true, with after`);
