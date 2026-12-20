@@ -1,14 +1,20 @@
 // The saved answers of the online lookups (#65 step 7f, brief 9.7), the table LookupCache of m0007, written by Node only.
 //   - Barcode sources: misses only (the source answered without the product), for 1 day; a found product is a
-//     ProductMetadata row, answered before any lookup. PubChem's sheets come with 7g.
+//     ProductMetadata row, answered before any lookup.
+//   - PubChem (#65 step 7g, modules/sds): a complete sheet for 30 days, a miss with its suggestions for 1 day, keyed
+//     by the chemical name trimmed and in lower case.
 //   - Never saved: a failure, the down state, 429 and 5xx, an unreadable answer, a result over 16 KiB, a barcode that
-//     is not sent (sources.ts sendable).
+//     is not sent (sources.ts sendable), a chemical name of exactly "." or ".." (sds/routes.ts), a PubChem sheet whose
+//     GHS or CAS view gave no data.
+//   - Deleted with what it answered: the explorer's refresh and delete (explorer.ts), the delete of a safety data sheet
+//     (its name, sds/routes.ts), and the Clear button (every row).
 //   - Read in this order per service: its switch (off: not read), then the cache, then the down state, then the network.
-//     An expired row or one of another Version counts as absent; a read never writes.
-//   - Written in the same BEGIN IMMEDIATE as the ProductMetadata write, inside a savepoint, so a cache error rolls back
-//     the cache's part only.
-//   - At most 5,000 rows and 16 MiB of Result in all: the hourly prune (main.ts) deletes expired rows, rows of another
-//     Version, then the oldest by FetchedAt until both limits hold.
+//     An expired row, one of another Version and one whose FetchedAt or ExpiresAt is no EF date (a copied FetchedAt
+//     would break every reader of SafetyDataSheets) count as absent; a read never writes.
+//   - Written in the same BEGIN IMMEDIATE as the ProductMetadata or SafetyDataSheets write, inside a savepoint, so a
+//     cache error rolls back the cache's part only.
+//   - At most 5,000 rows and 16 MiB of Query and Result in all (a chemical name has no length limit): the hourly prune
+//     (main.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
 //   - A cache error is logged (one line until the cache works again) and never fails a request.
 // Nothing of a query (a barcode or a chemical name) is ever logged.
 import { errorText } from '../../log.ts';
@@ -19,10 +25,23 @@ import type { Service } from '../../lib/outbound/get.ts';
 
 export const CACHE_VERSION = 1;
 export const MISS_DAYS = 1;
+export const SHEET_DAYS = 30;
 export const MAX_ROWS = 5_000;
 export const MAX_RESULT_BYTES = 16 * 1024;
 export const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 const DAY_MS = 24 * 3_600_000;
+const EF_DATE = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)(?:\.\d{1,7})?$/;
+
+/**
+ * A date as EF writes it (efDate: yyyy-MM-dd HH:mm:ss, up to 7 fraction digits) that is a real date and time .NET can
+ * read: its DateTime starts at year 0001, JavaScript's at year 0.
+ */
+function isEfDate(value: unknown): boolean {
+    const m = typeof value === 'string' ? EF_DATE.exec(value) : null;
+    if (m === null || m[1]!.startsWith('0000')) return false;
+    const date = new Date(`${m[1]}T${m[2]}Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(`${m[1]}T${m[2]}`);
+}
 
 export type Outcome = 'found' | 'miss';
 
@@ -30,6 +49,8 @@ export interface Cached {
     readonly outcome: Outcome;
     /** The saved fields, parsed; null for a miss without any. */
     readonly result: unknown;
+    /** When it was saved: EF's date text. */
+    readonly fetchedAt: string;
 }
 
 export interface CacheEntry {
@@ -61,16 +82,17 @@ export class CacheLog {
     }
 }
 
-/** The saved answer of a service for a query, or undefined (none, expired, another Version, or the cache failed). */
+/** The saved answer of a service for a query, or undefined (none, expired, another Version, a date that is no EF date, or the cache failed). */
 export function readCache(db: Db, service: Service, query: string, now: Date, log: CacheLog): Cached | undefined {
     try {
-        const row = get(db, 'SELECT Outcome, Result FROM LookupCache WHERE Service = ? AND Query = ? AND Version = ? AND ExpiresAt > ?',
+        const row = get(db, 'SELECT Outcome, Result, FetchedAt, ExpiresAt FROM LookupCache WHERE Service = ? AND Query = ? AND Version = ? AND ExpiresAt > ?',
             service, query, int(CACHE_VERSION), efDate(now));
         log.worked('read');
         if (row === undefined) return undefined;
         const outcome = row['Outcome'];
         if (outcome !== 'found' && outcome !== 'miss') return undefined;
-        return { outcome, result: row['Result'] === null ? null : JSON.parse(String(row['Result'])) };
+        if (!isEfDate(row['FetchedAt']) || !isEfDate(row['ExpiresAt'])) return undefined;
+        return { outcome, result: row['Result'] === null ? null : JSON.parse(String(row['Result'])), fetchedAt: String(row['FetchedAt']) };
     } catch (error) {
         log.failed('read', error);
         return undefined;
@@ -123,13 +145,13 @@ export function deleteCache(db: Db, service: Service, query: string, log: CacheL
 /** Deletes every saved answer (the Clear button); the number of rows. Errors are the caller's. */
 export const clearCache = (db: Db): number => run(db, 'DELETE FROM LookupCache');
 
-/** The prune of the hour: expired rows, other Versions, then the oldest until both limits hold; the rows deleted. */
+/** The prune of the hour: expired rows, other Versions, then the oldest until both limits (bytes: Query and Result) hold; the rows deleted. */
 export function pruneCache(db: Db, now: Date, limits = { rows: MAX_ROWS, bytes: MAX_TOTAL_BYTES }): number {
     let deleted = run(db, 'DELETE FROM LookupCache WHERE ExpiresAt <= ? OR Version <> ?', efDate(now), int(CACHE_VERSION));
     // Newest first, with the running count and size: every row past a limit goes
     const over = all(db, 'SELECT rid FROM (SELECT rowid AS rid, '
         + 'ROW_NUMBER() OVER (ORDER BY FetchedAt DESC, rowid DESC) AS n, '
-        + 'SUM(COALESCE(length(CAST(Result AS BLOB)), 0)) OVER (ORDER BY FetchedAt DESC, rowid DESC ROWS UNBOUNDED PRECEDING) AS total '
+        + 'SUM(length(CAST(Query AS BLOB)) + COALESCE(length(CAST(Result AS BLOB)), 0)) OVER (ORDER BY FetchedAt DESC, rowid DESC ROWS UNBOUNDED PRECEDING) AS total '
         + 'FROM LookupCache) WHERE n > ? OR total > ?', int(limits.rows), int(limits.bytes));
     for (const row of over) deleted += run(db, 'DELETE FROM LookupCache WHERE rowid = ?', row['rid'] as number | bigint);
     return deleted;

@@ -122,4 +122,10 @@ test('query values as the minimal API binds them', () => {
     assert.deepEqual(q('?id=1&s=%20'), { id: 1, n: null, b: null, s: ' ' });
     assert.deepEqual(q('?id=1&s=&s=b&n=&n=3'), { id: 1, n: 3, b: null, s: 'b' }, 'several values: the empty ones left out');
     assert.deepEqual(q('?id=1&s=a&S=b'), { id: 1, n: null, b: null, s: 'a,b' });
+    // string? (the name of the safety data lookup): missing is null, else as string
+    const named = (query: string) => bindQuery(`http://node/x${query}`, { itemId: 'int', name: 'string?' } as const);
+    assert.deepEqual(named('?itemId=1'), { itemId: 1, name: null });
+    assert.deepEqual(named('?itemId=1&name='), { itemId: 1, name: '' });
+    assert.deepEqual(named('?itemId=1&NAME=a+b&name=c'), { itemId: 1, name: 'a b,c' });
+    assert.equal(named('?name=x'), null);
 });

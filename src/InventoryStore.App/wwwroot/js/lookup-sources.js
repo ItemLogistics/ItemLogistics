@@ -3,7 +3,7 @@
 // named beside it, so the card lists every host a lookup can reach. Save writes all four at once and loads the page
 // again, so the card's badges follow, with its own message at the top as the page's forms show theirs (?success=; an
 // older ?error= or ?success= of the address is dropped); "Clear saved lookups" deletes what the lookups saved (the
-// misses of a day). The server is Node (modules/lookup/switches.ts) behind the .NET app's sign-in and token check
+// misses of a day and the PubChem sheets of 30 days). The server is Node (modules/lookup/switches.ts) behind the .NET app's sign-in and token check
 // (site.js adds the token).
 (function () {
     var box = document.getElementById('lookup-sources');

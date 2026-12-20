@@ -2,6 +2,7 @@
 // aspnet-query.ts queryValue: names ignore case; a name that is there gives its values joined with commas, the empty
 // ones left out ("?a=&a=b" is "b"; "?a=" and "?a" are ""). As .NET 11 answered (a probe of the minimal API):
 // - string (required): a missing name is a binding error; an empty value reaches the handler as "".
+// - string?: a missing name is null; else as string.
 // - int: int.TryParse of the value (sign and white space allowed, nothing else); missing, empty or not an int: an error.
 // - int?: a missing name is null; any value that is not an int, the empty one too, is an error.
 // - bool?: a missing name is null; else bool.TryParse ("true" or "false" in any case, white space around), else an
@@ -16,8 +17,9 @@ import { NET_WHITE } from './dotnet-case.ts';
 import { tryParseInt } from './dotnet-number.ts';
 import { bindingError, inPhase, type Check, type OnError, type Phase } from './json-body.ts';
 
-export type QueryType = 'string' | 'int' | 'int?' | 'bool?';
-type Value<T extends QueryType> = T extends 'string' ? string : T extends 'int' ? number : T extends 'int?' ? number | null : boolean | null;
+export type QueryType = 'string' | 'string?' | 'int' | 'int?' | 'bool?';
+type Value<T extends QueryType> = T extends 'string' ? string : T extends 'string?' ? string | null : T extends 'int' ? number
+    : T extends 'int?' ? number | null : boolean | null;
 export type QueryFields = Readonly<Record<string, QueryType>>;
 export type QueryBound<F extends QueryFields> = { -readonly [K in keyof F]: Value<F[K]> };
 
@@ -39,7 +41,7 @@ export function bindQuery<F extends QueryFields>(url: string, fields: F): QueryB
             bound[name] = null;
             continue;
         }
-        const value = type === 'string' ? given : type === 'bool?' ? tryParseBool(given) : tryParseInt(given);
+        const value = type === 'string' || type === 'string?' ? given : type === 'bool?' ? tryParseBool(given) : tryParseInt(given);
         if (value === null) return null;
         bound[name] = value;
     }

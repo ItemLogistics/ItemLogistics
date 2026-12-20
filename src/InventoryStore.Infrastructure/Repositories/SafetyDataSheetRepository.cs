@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InventoryStore.Infrastructure.Repositories;
 
+// The Inventory page reads every sheet; the SDS routes are answered by Node since #65 step 7g (server/src/modules/sds).
 public class SafetyDataSheetRepository : ISafetyDataSheetRepository
 {
     private readonly AppDbContext _context;
@@ -14,45 +15,8 @@ public class SafetyDataSheetRepository : ISafetyDataSheetRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<SafetyDataSheet>> GetByInventoryItemIdAsync(int inventoryItemId) =>
-        await _context.SafetyDataSheets
-            .Where(s => s.InventoryItemId == inventoryItemId)
-            .OrderBy(s => s.Source)
-            .ToListAsync();
-
     public async Task<IEnumerable<SafetyDataSheet>> GetAllAsync() =>
         await _context.SafetyDataSheets
             .OrderByDescending(s => s.FetchedAt)
             .ToListAsync();
-
-    public async Task<SafetyDataSheet?> GetByIdAsync(int id) =>
-        await _context.SafetyDataSheets.FindAsync(id);
-
-    public async Task AddRangeAsync(IEnumerable<SafetyDataSheet> sheets)
-    {
-        _context.SafetyDataSheets.AddRange(sheets);
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task DeleteByInventoryItemIdAsync(int inventoryItemId)
-    {
-        var existing = await _context.SafetyDataSheets
-            .Where(s => s.InventoryItemId == inventoryItemId)
-            .ToListAsync();
-        if (existing.Count > 0)
-        {
-            _context.SafetyDataSheets.RemoveRange(existing);
-            await _context.SaveChangesAsync();
-        }
-    }
-
-    public async Task DeleteAsync(int id)
-    {
-        var row = await _context.SafetyDataSheets.FindAsync(id);
-        if (row is not null)
-        {
-            _context.SafetyDataSheets.Remove(row);
-            await _context.SaveChangesAsync();
-        }
-    }
 }
