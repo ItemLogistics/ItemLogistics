@@ -8,7 +8,7 @@ const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of O
 const app=(...a)=>execFileSync(H+'app.sh',a,{stdio:['ignore','ignore','inherit']});
 // A stand-in for cloudflared: prints an address and stays.
 fs.mkdirSync(dir+'tools',{recursive:true}); fs.writeFileSync(dir+'tools/cloudflared',`#!/bin/sh\necho started >> ${dir}cf.log\nsleep 1\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 300\n`,{mode:0o755});
-const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','jobs','maintenance','ai','email','lookup'].map(k=>['module.'+k+'.enabled','true']));
+const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','jobs','maintenance','email','lookup'].map(k=>['module.'+k+'.enabled','true']));
 set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};
 const pages=['/','/Inventory','/Inventory?open=1','/Clients','/Terminal','/public','/UserGuide','/guide/index.html','/api/docs','/Auth/Login',

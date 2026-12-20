@@ -12,7 +12,7 @@
 // Columns whose name does not tell the table they point to
 const POINTS_TO = {
     KitItemId: 'InventoryItems', ComponentItemId: 'InventoryItems', ConsumableItemId: 'InventoryItems',
-    SelectedMetadataId: 'ProductMetadata', CreatedByUserId: 'Users', ConversationId: 'ChatConversations',
+    SelectedMetadataId: 'ProductMetadata', CreatedByUserId: 'Users',
     CategoryId: 'Categories',
 };
 // Tables that log what a case did: their rows are never the subject of an answer's "id". Notifications holds the

@@ -4,7 +4,7 @@ import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags',
     'locations', 'numbers', 'vendors', 'info'];
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'ai', 'email', 'webhooks', 'api'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api'];
 
 export default [
     ...TABS.map(tab => ({ name: `settings-${tab}`, path: `/Settings?tab=${tab}` })),

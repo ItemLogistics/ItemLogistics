@@ -3,8 +3,8 @@
 // in German puts back the values of the seed (or the defaults), so that the message is recorded in both languages and
 // the cases after run with the configuration they expect. The German case works on the row the English one wrote, so
 // it names it in after; it is marked cleanup, so it is sent also when the English one failed. Secrets (the ntfy
-// token, the AI and Mailjet keys) are recorded as <secret>; whether each was stored as sent is checked before
-// (secrets). Nothing here reaches outside: no tunnel runs, ntfy and the AI provider are only asked by other routes,
+// token, the Mailjet keys) are recorded as <secret>; whether each was stored as sent is checked before
+// (secrets). Nothing here reaches outside: no tunnel runs, ntfy is only asked by other routes,
 // and the one mail (the forgotten password, while email delivery is set up) dies at the dead proxy of app.sh. The forms
 // with an effect outside the database have a reason in NO_WRITE_CASE (lib/writes.mjs); the refusals are in
 // cases/unsafe-pages-admin.mjs.
@@ -42,9 +42,6 @@ export default [
     ...pair('save-cost-settings', 'SaveCostSettings', { currency: ' € ' }, { currency: '$' }),
     ...pair('save-forecast-settings', 'SaveForecastSettings', { windowDays: '45' }, { windowDays: '30' }),
     ...pair('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false', mode: 'remain' }, { reconcileEnabled: 'true', mode: 'used' }),
-    // A blank key keeps the saved one: the German case cannot remove it, only the model
-    ...pair('save-ai-settings', 'SaveAiSettings', { apiKey: ` ${secret.ai} `, model: 'contract-model' }, { apiKey: '', model: '' },
-        { secrets: { 'module.ai.apiKey': secret.ai } }),
     saveEmailEn,
     // While email delivery is set up, the forgotten password of a user with an address: the user's unused code is
     // marked used and a new one saved (its hash and times masked); the mail to Mailjet then dies at the dead proxy of

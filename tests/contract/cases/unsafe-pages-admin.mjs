@@ -34,7 +34,6 @@ export default withoutCsrf([
     refusalOnly('save-cost-settings', 'SaveCostSettings', { currency: '' }, 'saves the currency on any form (C7)'),
     refusalOnly('save-forecast-settings', 'SaveForecastSettings', { windowDays: '0' }, 'saves the window on any form (C7)'),
     refusalOnly('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false' }, 'saves the settings on any form (C7)'),
-    refusalOnly('save-ai-settings', 'SaveAiSettings', { apiKey: '', model: '' }, 'saves the model on any form (C7)'),
     refusalOnly('save-email-settings', 'SaveEmailSettings', { apiKey: '', fromAddress: '' }, 'saves the sender on any form (C7)'),
     post('send-test-email-empty', 'SendTestEmail', { testAddress: ' ' }, { partial: 'an address sends a mail through Mailjet' }),
 

@@ -14,7 +14,7 @@ import { digest, historyDb, tempFolder, type Digest } from './db-helpers.ts';
 
 /** The migrator of a release of step 6: every migration before m0005. */
 const STEP6: readonly Migration[] = MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.id === 'm0005_no_usage_id'));
-/** The migrations up to m0005, without any that came later. */
+/** The migrations up to m0005, without any that came later (m0006 drops tables, which "nothing else changed" would see). */
 const UPTO5: readonly Migration[] = MIGRATIONS.slice(0, STEP6.length + 1);
 /** What a migrator of step 6 finds newer: m0005 and every migration after it, exactly. */
 function newerThanStep6(lines: Line[]): void {
@@ -92,7 +92,7 @@ test('at a start: usage.installid deleted and counted, usage.prompt.resolved and
     const file = stepSixDb(t);
     const before = { digest: digestOf(file), settings: settingsOf(file) };
     assert.equal(before.settings.filter((s) => s.includes(' usage.')).length, 2);
-    const result = migrateIn(file);
+    const result = migrateIn(file, 'start', UPTO5);
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
     assert.deepEqual(result.lines.filter((l) => l.event === 'usage-id-removed'), [{ level: 'info', event: 'usage-id-removed', rows: 1 }]);
     assert.equal(result.lines.at(-1)?.event, 'migrated');
@@ -103,13 +103,13 @@ test('at a start: usage.installid deleted and counted, usage.prompt.resolved and
     // The value is in no line of the log
     assert.ok(!JSON.stringify(result.lines).includes('0123456789abcdef'));
     // A second start has nothing to do
-    assert.equal(migrateIn(file).lines.at(-1)?.event, 'up-to-date');
+    assert.equal(migrateIn(file, 'start', UPTO5).lines.at(-1)?.event, 'up-to-date');
 });
 
 test('without an install id: nothing deleted, no line, every row kept', (t) => {
     const file = stepSixDb(t, SETTINGS.filter(([key]) => key !== 'usage.installid'));
     const before = { digest: digestOf(file), settings: settingsOf(file) };
-    const result = migrateIn(file);
+    const result = migrateIn(file, 'start', UPTO5);
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
     assert.ok(!result.lines.some((l) => l.event === 'usage-id-removed'));
     assert.deepEqual(digestOf(file), before.digest);
@@ -157,7 +157,7 @@ test('a new database gets the flag: a release with the question does not ask aft
 test('a question never answered: the flag is added and counted, every other row kept', (t) => {
     const file = stepSixDb(t, SETTINGS.filter(([key]) => !key.startsWith('usage.')));
     const before = { digest: digestOf(file), settings: settingsOf(file) };
-    const result = migrateIn(file);
+    const result = migrateIn(file, 'start', UPTO5);
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
     assert.equal(result.lines.at(-1)?.event, 'migrated');
     const after = digestOf(file);

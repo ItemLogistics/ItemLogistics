@@ -138,6 +138,37 @@ rest of what Node does):
 | back between two releases that both have step 6, with the data (also the way back after a failed update) | The open rows of the restored data are dropped at the first start (`notify-dropped`, reason `rollback`): the newer release may have sent them, so rows that were open when the update started are lost. This holds also when the sign-ins of the replaced data cannot be read (the updater logs it, and everybody signs in again). Only when the updater writes no carry file at all (it logs that the sign-ins "were not carried into the restored data", for example when the file cannot be written) is nothing dropped: those rows are sent again within their maximum age, and one the newer release sent arrives twice, with the same key. |
 | Restore from Backup in the app, or a database put back by hand with `migrate --for-restore` (below) | The copy's open rows are dropped (`restore`); those of the replaced data are lost. Without `--for-restore` the copy's rows within their maximum age are sent again, and can arrive twice (same key). |
 
+## The AI assistant's data after the update to #65 step 7b
+
+The release with #65 step 7b removes the AI assistant. Its first start deletes the conversations, the assistant's
+settings and its NVIDIA key from the database (log line `assistant-removed`, with counts only) and then rebuilds the
+database file once (`wiped`), so that no earlier copy of them stays in its free space. The rebuild needs free disk
+space of about twice the database in `/var/lib/itemlogistics` and once the database in SQLite's temporary folder
+(`/var/tmp` for the service, or `SQLITE_TMPDIR` when set). Without it, or when another program reads the file just
+then, the log says `wipe-skipped` with the reason and the folder; the app starts anyway, and every later start says
+`wipe-skipped` again until the rebuild is done. Free some space, stop the app, run the following once (exit code 0
+when it is done, 4 when it was skipped again), then start it again:
+
+```bash
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs migrate --wipe --db /var/lib/itemlogistics/inventory.db
+```
+
+Copies made before the update still hold the conversations and the key: the update's backup sets, migrate's copies in
+`/var/lib/itemlogistics/backups`, `/var/lib/itemlogistics/inventory.db.bak` (the data before the last Restore from
+Backup in the app), the nightly backup and any copy made by hand. The app's log in `/var/lib/itemlogistics/logs` and
+the journal may hold answers of the assistant and of the NVIDIA service, which it logged when it could not use them.
+Revoke the NVIDIA key at build.nvidia.com. Every restore now rebuilds the uploaded copy before it replaces the data.
+The rebuild needs about twice the copy in `/tmp`, where the app keeps the upload, and once in SQLite's temporary
+folder. A backup made before the update is first brought up to date (it loses the assistant's data then), which needs
+three times the copy and 16 MB in `/tmp`. Without that room the restore is refused, the Settings page says which
+folder lacks how much, and the data stays as it was. A Restore from Backup in the app also ends the repeated
+`wipe-skipped` warning: the restored data replaces every page of the file, so the old pages are then only in
+`inventory.db.bak`. A release before this one, started on the same data, finds the module off. Where the assistant is
+switched on there again and a key saved, or `v26.1218.0849-il` makes its tables again, the next start of this release
+deletes them again (`dropped-again`) and rebuilds the file; the copy that start makes in `backups/` first still holds
+them, so delete it once the start went well, and revoke a key saved there too.
+
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
@@ -247,7 +278,14 @@ cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
 ```
 
 It runs as the service user (never as root), brings an older database up to date as a start would (without the
-start's copy in `backups/`), and refuses a database of a newer release. `v26.1218.0849-il` and older releases have no
+start's copy in `backups/`), and refuses a database of a newer release. Bringing it up to date needs free space of
+three times the database and 16 MB in `/var/lib/itemlogistics`; without it the command exits 1 before anything is
+changed, and its `refused` line names the folder and the MB free and needed. Its last step rebuilds the file, so that
+nothing deleted stays in its free space; that needs free space of about twice the database in
+`/var/lib/itemlogistics` and once the database in SQLite's temporary folder (`/var/tmp`, or `SQLITE_TMPDIR` when
+set). Without it the command exits 1, its `refused` line names the folder, and the note says the file was brought up
+to date but not rebuilt. Either way, free some room and run it again before the app starts (exit 0 once it is
+rebuilt). `v26.1218.0849-il` and older releases have no
 such command and keep no sign-ins in the database: skip it for them. It also drops the open notification rows of the
 database (`notify-dropped`, reason `restore`), so its waiting pushes and webhooks are not sent. The app's own Restore
 from Backup does this by itself.

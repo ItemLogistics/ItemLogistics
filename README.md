@@ -42,7 +42,6 @@ settings) until the code is renamed.
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
 | Maintenance | service schedules, due and overdue items, vendors and sending items to them | |
-| AI Assistant | a chat about the inventory, with your own key for NVIDIA's hosted model | yes |
 | Email Delivery | password reset mails through your own Mailjet account | yes |
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 

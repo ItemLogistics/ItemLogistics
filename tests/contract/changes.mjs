@@ -26,7 +26,7 @@ const userRow = (id, username, action, details) => ({
 });
 
 export default [
-    // Step 7: simple APIs (public API, lookups, safety data sheets, cost, AI chat)
+    // Step 7: simple APIs (public API, lookups, safety data sheets, cost)
     {
         id: 'v1-form-body',
         issue: 80,
@@ -77,17 +77,6 @@ export default [
         expect: { status: 400, type: 'application/json' },
         note: '#80 item 2 (the form of the error). Open: whether the body or the module is checked first; today the body '
             + 'fails first. A server that checks the module first (404) needs that decided.',
-    },
-    {
-        id: 'chat-ask-no-key',
-        issue: 87,
-        summary: 'Asking the AI chat without a key writes no conversation and no message and gives the "not configured" reason',
-        level: 'must',
-        step: 7,
-        keys: ['writes-modules|chat-ask|viewer|en'],
-        expect: { answer: { body: { message: ANY, conversationId: ANY } }, db: whole({}) },
-        note: '#87 item 2, decided. The "not configured" text is not recorded anywhere yet, so it is not pinned, nor is '
-            + 'the conversation id of an answer that saved none.',
     },
     {
         id: 'sds-lookup-offline',

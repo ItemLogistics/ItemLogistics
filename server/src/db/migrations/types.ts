@@ -13,6 +13,18 @@ export interface Migration {
      * A time in a seed is a fixed one; run() may write the time of the run instead (m0005's flag).
      */
     readonly seed?: string;
+    /**
+     * Tables this migration drops, rows and all (counted in its RowChanges). The migrator's check accepts them gone if
+     * their rows are declared, and drops them again where an older release made them anew.
+     */
+    readonly drops?: readonly string[];
+    /**
+     * AppSettings keys this migration deletes (counted in its RowChanges). Where an older release wrote them again, the
+     * migrator deletes them again, as it drops the tables again.
+     */
+    readonly settings?: readonly string[];
+    /** After COMMIT the migrator rebuilds the file and empties the -wal file, so freed content leaves the disk (wipe.ts). */
+    readonly wipe?: boolean;
     run(db: Db, context: MigrationContext): RowChanges;
 }
 

@@ -1,10 +1,12 @@
 // m0003_signin (#65 step 5): the tables of the sign-ins, the owner of a conversation, what a restore and a run of an
-// older release do to the sign-ins (src/db/signin-data.ts), and converge()'s new nullable columns.
+// older release do to the sign-ins (src/db/signin-data.ts), and converge()'s new nullable columns. The conversations
+// are checked with the migrations before m0006, which drops them (#65 step 7b).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { migrate, type Log } from '../src/db/migrator.ts';
+import { headSchema, migrate, type Log } from '../src/db/migrator.ts';
+import { MIGRATIONS } from '../src/db/migrations/index.ts';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { converge, RefusedError } from '../src/db/rebuild.ts';
@@ -13,6 +15,15 @@ import { run, runScript } from '../src/db/sqlite.ts';
 import { currentShape, events, historyDb, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
 
 const quiet: Log = () => {};
+/** The migrations of a release of step 7a, before the assistant's tables went (m0006). */
+const BEFORE_M0006 = MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.id === 'm0006_no_assistant'));
+/** migrate as a start with those migrations: the exit code and the log lines. */
+function migrateBefore6(file: string): { status: number; lines: Record<string, unknown>[] } {
+    const lines: Record<string, unknown>[] = [];
+    const status = migrate(file, { mode: 'start', log: (_level, event, fields = {}) => lines.push({ event, ...fields }), migrations: BEFORE_M0006 });
+    return { status, lines };
+}
+const shapeBefore6 = (): string => headSchema(BEFORE_M0006).map((o) => `${o.sql};`).join('\n');
 const open = (file: string): DatabaseSync => new DatabaseSync(file, { enableForeignKeyConstraints: false });
 const rows = (db: DatabaseSync, sql: string): string[] =>
     db.prepare(sql).all().map((r) => Object.values(r).map((v) => String(v)).join(' '));
@@ -68,13 +79,13 @@ function addSessions(file: string): void {
 
 test('m0003 on a database of step 4: conversations and messages kept with their ids, no owner, sequence kept', (t) => {
     const file = stepFourDb(t);
-    const result = migrateProcess(['--db', file]);
+    const result = migrateBefore6(file);
     assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
     assert.ok(result.lines.some((l) => l.event === 'rebuilt' && l.table === 'ChatConversations' && l.rows === 2));
-    assert.ok(!events(result).includes('drift-repaired'));
+    assert.ok(!result.lines.some((l) => l.event === 'drift-repaired'));
     const db = new DatabaseSync(file, { readOnly: true });
     try {
-        assert.equal(shapeOf(db), currentShape());
+        assert.equal(shapeOf(db), shapeBefore6());
         assert.deepEqual(rows(db, 'SELECT Id, CreatedAt, LastMessageAt, UserId FROM ChatConversations ORDER BY Id'),
             ['1 2026-01-01 00:00:00 2026-01-01 00:00:01 null', '2 2026-01-02 00:00:00 2026-01-02 00:00:01 null']);
         assert.deepEqual(rows(db, 'SELECT ConversationId, Content FROM ChatMessages ORDER BY Id'), ['1 How many?', '1 Seven.', '2 Where?']);
@@ -88,7 +99,9 @@ test('m0003 on a database of step 4: conversations and messages kept with their 
 });
 
 test('deleting a user deletes their sign-ins and conversations with their messages (foreign keys on, as EF)', (t) => {
-    const file = headDb(t);
+    const file = join(tempFolder(t), 'inventory.db');
+    historyDb('05923f4', file);
+    assert.equal(migrateBefore6(file).status, 0);
     addSessions(file);
     write(file, "INSERT INTO ChatConversations (Id, CreatedAt, LastMessageAt, UserId) VALUES (1, 'x', 'x', 2), (2, 'x', 'x', 1), (3, 'x', 'x', NULL)",
         "INSERT INTO ChatMessages (ConversationId, Role, Content, CreatedAt) VALUES (1, 0, 'mine', 'x'), (2, 0, 'yours', 'x')",
@@ -171,11 +184,11 @@ test('another repair (a lost index) touches no sign-in', (t) => {
 test('m0003 pending on a database an older release ran on since step 4: migrated and repaired in one go', (t) => {
     const file = stepFourDb(t);
     write(file, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
-    const result = migrateProcess(['--db', file]);
+    const result = migrateBefore6(file);
     assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
-    assert.ok(events(result).includes('drift-repaired'));
+    assert.ok(result.lines.some((l) => l.event === 'drift-repaired'));
     const db = new DatabaseSync(file, { readOnly: true });
-    assert.equal(shapeOf(db), currentShape());
+    assert.equal(shapeOf(db), shapeBefore6());
     db.close();
     assert.deepEqual(read(file, 'SELECT count(*) FROM ChatConversations'), ['2']);
 });

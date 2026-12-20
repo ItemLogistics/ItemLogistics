@@ -38,7 +38,14 @@ export interface ConvergeResult {
     readonly indexes: string[];
 }
 
-export class RefusedError extends Error {}
+/** A refusal; its `fields` go into the "refused" line, e.g. a `code` the .NET app shows in the admin's language. */
+export class RefusedError extends Error {
+    readonly fields: Readonly<Record<string, string | number>>;
+    constructor(message: string, fields: Readonly<Record<string, string | number>> = {}) {
+        super(message);
+        this.fields = fields;
+    }
+}
 
 /** sha256 over every row's rowid and values with their storage class, in rowid order (a rebuild keeps the rowids). */
 function dataHash(db: Db, table: string, columns: readonly string[]): string {

@@ -195,23 +195,6 @@
     ]
   },
   {
-    "module": "ai",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
-      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
-      "InventoryStore.App/Program.cs: GET /api/ai/chat/history/{conversationId:int}",
-      "InventoryStore.App/Program.cs: GET /api/ai/chat/status",
-      "InventoryStore.App/Program.cs: POST /api/ai/chat/ask"
-    ],
-    "routes": [],
-    "pages": [
-      "pages/dashboard",
-      "settings/settings-modules",
-      "settings/settings-modules-ai"
-    ]
-  },
-  {
     "module": "email",
     "checks": [
       "InventoryStore.App/Pages/Auth/ForgotPassword.cshtml.cs: IsAvailableAsync",

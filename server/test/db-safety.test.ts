@@ -129,9 +129,29 @@ test('too little free space: refused before the backup and before any change', (
     assert.match(reason(result.lines), /MB free/);
     assert.equal(fileHash(file), before);
     assert.deepEqual(readdirSync(join(file, '..')), ['inventory.db']);
+    // Only a restore's refusal has a code and its values, for the .NET app's text in the admin's language
+    assert.equal(result.lines.at(-1)?.fields.code, undefined);
 });
 
-test('the backup: an intact copy of the data before the change, 0600 in a 0700 folder, the newest three kept', (t) => {
+test('a copy to restore that needs migrating, with too little room: refused with a code, the folder and its MB', (t) => {
+    const file = oldDb(t);
+    const before = fileHash(file);
+    // Room for twice the copy (the rebuild at the end) is not enough: bringing it up to date needs three times and 16 MB
+    const blocks = Math.ceil((2.5 * statSync(file).size) / 4096);
+    const result = migrateHere(file, { mode: 'restore', statfs: () => ({ bavail: blocks, bsize: 4096 }) });
+    assert.equal(result.code, 1);
+    const last = result.lines.at(-1)!;
+    assert.equal(last.event, 'refused');
+    assert.match(String(last.fields.reason), /, bringing the copy to restore up to date needs \d+ MB: free some space and restore it again$/);
+    const mb = 1024 * 1024;
+    assert.deepEqual([last.fields.code, last.fields.folder, last.fields.free, last.fields.need, last.fields.note], [
+        'restore-room', join(file, '..'), Math.floor((blocks * 4096) / mb), Math.ceil((3 * statSync(file).size + 16 * mb) / mb),
+        'the database was not changed',
+    ]);
+    assert.equal(fileHash(file), before);
+});
+
+test('the backup:an intact copy of the data before the change, 0600 in a 0700 folder, the newest three kept', (t) => {
     const file = oldDb(t);
     const first = migrateHere(file);
     assert.equal(first.code, 0);

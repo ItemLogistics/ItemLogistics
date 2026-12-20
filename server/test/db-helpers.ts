@@ -10,7 +10,7 @@ import { readSchema } from '../src/db/schema.ts';
 import { ident, int, roundTripDate, runScript } from '../src/db/sqlite.ts';
 
 export const FIXTURES = new URL('fixtures/db/', import.meta.url).pathname;
-const MAIN = new URL('../src/main.ts', import.meta.url).pathname;
+export const MAIN = new URL('../src/main.ts', import.meta.url).pathname;
 export const CURRENT_SQL = new URL('../../schema/sqlite/current.sql', import.meta.url).pathname;
 
 /** The shapes of earlier releases in fixtures/db/history (schema only, from the public history; see README.md). */
@@ -170,4 +170,10 @@ export function usageFlag(db: DatabaseSync): void {
     else if (flag.Value !== 'true') {
         db.prepare("UPDATE AppSettings SET Value = 'true', UpdatedAt = ? WHERE Key = ?").run(roundTripDate(), key);
     }
+}
+
+/** What m0006 does, for an expected copy: the assistant's settings deleted, its tables dropped (their sequences go too). */
+export function noAssistant(db: DatabaseSync): void {
+    db.prepare("DELETE FROM AppSettings WHERE Key IN ('module.ai.enabled', 'module.ai.apiKey', 'module.ai.model')").run();
+    for (const table of ['ChatMessages', 'ChatConversations']) db.prepare(`DROP TABLE IF EXISTS "${table}"`).run();
 }

@@ -10,7 +10,7 @@ import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { run } from '../src/db/sqlite.ts';
 import {
-    currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProcess, shapeOf, tempFolder, usageFlag,
+    currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProcess, noAssistant, shapeOf, tempFolder, usageFlag,
 } from './db-helpers.ts';
 
 const quiet = { note: () => {} };
@@ -61,8 +61,9 @@ for (const name of [...HISTORY, 'empty']) {
             const parent = { CategoryId: 'Categories', SelectedMetadataId: 'ProductMetadata', KitCheckoutId: 'KitCheckouts', VendorId: 'Vendors' }[column];
             run(expected, `UPDATE ${table} SET ${column} = NULL WHERE ${column} NOT IN (SELECT Id FROM ${parent})`);
         }
-        // m0005: the flag of the removed usage message
+        // m0005: the flag of the removed usage message; m0006: the assistant's tables and settings gone
         usageFlag(expected);
+        noAssistant(expected);
         const want = digest(expected, { ignoreColumns: ['InventoryItems.MetadataSource'] });
         expected.close();
 
@@ -72,13 +73,11 @@ for (const name of [...HISTORY, 'empty']) {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
             assert.equal(shapeOf(db), currentShape());
-            // m0003 adds the owner of a conversation (NULL in every old row) and the empty tables of the sign-ins;
-            // m0004 the empty tables of the notifications and their mark
-            const got = digest(db, { ignoreColumns: ['ChatConversations.UserId'] });
+            // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark
+            const got = digest(db);
             assert.deepEqual(got.tables, {
                 ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY,
             });
-            assert.equal(db.prepare('SELECT count(*) AS n FROM ChatConversations WHERE UserId IS NOT NULL').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
             assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
