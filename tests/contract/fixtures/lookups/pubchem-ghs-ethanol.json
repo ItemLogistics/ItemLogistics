@@ -1,0 +1,78 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 702,
+  "RecordTitle": "Ethanol",
+  "Section": [
+   {
+    "TOCHeading": "Safety and Hazards",
+    "Description": "Safety and hazards information.",
+    "Section": [
+     {
+      "TOCHeading": "Hazards Identification",
+      "Section": [
+       {
+        "TOCHeading": "GHS Classification",
+        "Information": [
+         {
+          "ReferenceNumber": 1,
+          "Name": "Pictogram(s)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": " ",
+             "Markup": [
+              {
+               "Start": 0,
+               "Length": 1,
+               "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS02.svg",
+               "Type": "Icon",
+               "Extra": "Flammable"
+              }
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "Signal",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Danger"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "GHS Hazard Statements",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "H225 (99%): Highly Flammable liquid and vapor [Danger Flammable liquids]"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "Precautionary Statement Codes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "P210, P233, P240, P241, P242, P243, P280, P303+P361+P353, P370+P378, P403+P235, and P501"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

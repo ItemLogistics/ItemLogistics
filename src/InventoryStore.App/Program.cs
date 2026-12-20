@@ -771,7 +771,7 @@ internal class Program
 
             // ── Online Product Lookup module ──────────────────────────────
             // All endpoints return 404 when the module is disabled in Settings → Modules.
-            endpoints.MapGet("/api/barcode-lookup", [Authorize] async (string barcode, IModuleRegistry modules, IServiceScopeFactory scopeFactory, IHttpClientFactory httpFactory) =>
+            endpoints.MapPost("/api/barcode-lookup", [Authorize] async (string barcode, IModuleRegistry modules, IServiceScopeFactory scopeFactory, IHttpClientFactory httpFactory) =>
             {
                 if (!await modules.IsEnabledAsync("lookup")) return Results.NotFound();
                 barcode = barcode.Trim();
@@ -903,7 +903,7 @@ internal class Program
             });
 
             // Look up safety data from PubChem and (re)attach it to the item.
-            endpoints.MapGet("/api/sds/lookup", [Authorize(Roles = "Admin,Manager")] async (
+            endpoints.MapPost("/api/sds/lookup", [Authorize(Roles = "Admin,Manager")] async (
                 int itemId, string? name, IModuleRegistry modules,
                 ISafetyDataSheetRepository sdsRepo, IHttpClientFactory httpFactory) =>
             {

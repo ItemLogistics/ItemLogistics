@@ -1,0 +1,98 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 887,
+  "RecordTitle": "Methanol",
+  "Section": [
+   {
+    "TOCHeading": "Safety and Hazards",
+    "Description": "Safety and hazards information.",
+    "Section": [
+     {
+      "TOCHeading": "Hazards Identification",
+      "Section": [
+       {
+        "TOCHeading": "GHS Classification",
+        "Information": [
+         {
+          "ReferenceNumber": 1,
+          "Name": "Pictogram(s)",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "   ",
+             "Markup": [
+              {
+               "Start": 0,
+               "Length": 1,
+               "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS02.svg",
+               "Type": "Icon",
+               "Extra": "Flammable"
+              },
+              {
+               "Start": 0,
+               "Length": 1,
+               "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+               "Type": "Icon",
+               "Extra": "Acute Toxic"
+              },
+              {
+               "Start": 0,
+               "Length": 1,
+               "URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+               "Type": "Icon",
+               "Extra": "Health Hazard"
+              }
+             ]
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "Signal",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "Danger"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "GHS Hazard Statements",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "H225 (98%): Highly Flammable liquid and vapor [Danger Flammable liquids]"
+            },
+            {
+             "String": "H301 (90%): Toxic if swallowed [Danger Acute toxicity, oral]"
+            },
+            {
+             "String": "H370 (85%): Causes damage to organs [Danger Specific target organ toxicity, single exposure]"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 1,
+          "Name": "Precautionary Statement Codes",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "P210, P260, P280, P301+P310, P403+P235, and P501"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

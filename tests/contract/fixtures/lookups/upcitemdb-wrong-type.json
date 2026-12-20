@@ -1,0 +1,15 @@
+{
+ "code": "OK",
+ "total": 1,
+ "offset": 0,
+ "items": [
+  {
+   "ean": "4000000000048",
+   "upc": "000000000048",
+   "title": 12345,
+   "description": "A title that is a number.",
+   "brand": "Example Tools",
+   "images": []
+  }
+ ]
+}

@@ -703,7 +703,7 @@ else
 
         bootstrap.Modal.getOrCreateInstance(document.getElementById('upcLookupModal')).show();
 
-        fetch('/api/barcode-lookup?barcode=' + encodeURIComponent(sku))
+        fetch('/api/barcode-lookup?barcode=' + encodeURIComponent(sku), { method: 'POST' })
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 spinner.classList.add('d-none');

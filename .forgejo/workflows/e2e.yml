@@ -106,10 +106,11 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_SDK }}
 
+      # openssl: the test CA of phase L of the contract test (tests/contract/lib/upstream.mjs, #65 step 7c)
       - name: Tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl >/dev/null
+          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl openssl >/dev/null
           nproc; free -m | head -2
 
       # app.sh builds offline, so the packages are restored here first
@@ -124,6 +125,11 @@ jobs:
         run: |
           npm ci --no-audit
           npm run build
+
+      # The pinned Node trusts the test CA of phase L through SSL_CERT_FILE and leaves the system CAs out with an empty
+      # SSL_CERT_DIR (#65 step 7c). In ci.yml the same file runs with the runner's own Node and may skip; here it must not.
+      - name: Node trusts the test CA
+        run: UPSTREAM_TEST_REQUIRED=1 node --test tests/contract/upstream.test.mjs
 
       # The contract test (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
       # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh. app.sh starts the bundle beside the

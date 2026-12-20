@@ -6,9 +6,18 @@
 #   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
 #      the routes that move to Node first and of two pages with expected/headers.json, then checks the token of a page
 #      (live/headers.test.mjs), or with "record" rewrites expected/ (record.mjs)
-#   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), starts it again and
-#      compares each write's answer and database effect with expected/writes-*.json (live/writes.test.mjs), or records
-#      them (record.mjs writes)
+#   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), copies the data
+#      folder for phase L, starts the app again and compares each write's answer and database effect with
+#      expected/writes-*.json (live/writes.test.mjs), or records them (record.mjs writes)
+#   6. phase L (#65 step 7c): stops the app, moves phase B's data folder aside to tests/e2e/.data/<port>-phase-b (kept
+#      for a look after a failed write case, replaced by the next run), puts the copy of the data back (phase B ends
+#      with a restore of another database), makes a test CA (lib/upstream.mjs ca) and starts the app with the fake upstream of lib/upstream.mjs as
+#      its https proxy, trusting only that CA; then the write area lookups-online, the lookups with sources that answer,
+#      as in step 5 (CONTRACT_AREAS=lookups-online, or record.mjs writes lookups-online). UPSTREAM_PORT picks the
+#      upstream's port on 127.0.0.1 (default: a free one). The test CA and the copy are removed at the end of the run.
+# Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
+# log-<port>-phase-a and log-<port>-phase-b (CI keeps log-* of a failed run).
+# The app runs without a locale (LC_ALL=C.UTF-8), as in CI: .NET sorts the /api/v1 list by the process culture.
 # With CHECK_WRITES=1 the database is saved before step 4 and compared after it, before phase B writes (db-writes.mjs):
 # the run fails if a case of phase A changed a row. The app is stopped at the end, also when a step fails or the run is
 # interrupted. The harness itself only gets BASE_URL and DATA_DIR, so it can run against another server the same way.
@@ -22,15 +31,16 @@ E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
 port=${PORT:-7190}
 mode=${1:-test}
-case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CONTRACT_TARGET=next] run.sh [record]" >&2; exit 2 ;; esac
+case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CONTRACT_TARGET=next] [UPSTREAM_PORT=...] run.sh [record]" >&2; exit 2 ;; esac
 target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
 failed=0
-export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port"
+export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8
+copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
 
-trap '"$E/app.sh" stop "$port"' EXIT
+trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
 "$E/app.sh" start "$root" "$port" fresh
@@ -51,10 +61,26 @@ if [ -n "${CHECK_WRITES:-}" ]; then
 fi
 "$E/app.sh" stop "$port"
 node "$H/seed-contract.mjs" "$DATA_DIR" writes
+rm -rf "$copy" && cp -a "$DATA_DIR" "$copy"
+cp "$E/.data/log-$port" "$E/.data/log-$port-phase-a"
 "$E/app.sh" start "$root" "$port"
 if [ "$mode" = record ]; then
   node "$H/record.mjs" writes
 else
   node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
+fi
+"$E/app.sh" stop "$port"
+rm -rf "$phase_b" "$upstream" && mv "$DATA_DIR" "$phase_b" && mv "$copy" "$DATA_DIR"
+cp "$E/.data/log-$port" "$E/.data/log-$port-phase-b"
+node "$H/lib/upstream.mjs" ca "$upstream"
+[ -s "$upstream/ca.pem" ] && [ -s "$upstream/host.pem" ] && [ -s "$upstream/host.key" ] \
+  || { echo "run.sh: no test CA in $upstream (lib/upstream.mjs ca)" >&2; exit 1; }
+up=${UPSTREAM_PORT:-$(node -e "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close(); })")}
+APP_HTTPS_PROXY="http://127.0.0.1:$up" APP_CA_FILE="$upstream/ca.pem" "$E/app.sh" start "$root" "$port"
+export UPSTREAM_PORT=$up UPSTREAM_DIR=$upstream
+if [ "$mode" = record ]; then
+  node "$H/record.mjs" writes lookups-online
+else
+  CONTRACT_AREAS=lookups-online node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
 fi
 exit $failed

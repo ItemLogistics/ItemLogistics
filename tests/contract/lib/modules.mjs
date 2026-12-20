@@ -64,8 +64,9 @@ function inTransaction(dataDir, work) {
 
 // putSettings(dataDir, values): writes each { key: value } into AppSettings (an existing row gets the value, a missing
 // one is added with the seed's time) and returns a function that puts the rows back as they were: the old value, or no
-// row, and the id counter of the table as before, so that no gap in the ids is left. Both write all keys or none.
-function putSettings(dataDir, values) {
+// row, and the id counter of the table as before, so that no gap in the ids is left. Both write all keys or none. Also
+// the `setting` of a write case (lib/writes.mjs).
+export function putSettings(dataDir, values) {
     const before = new Map();
     const sequence = inTransaction(dataDir, db => {
         const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'AppSettings'").get()?.seq;

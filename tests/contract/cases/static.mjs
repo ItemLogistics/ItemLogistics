@@ -11,5 +11,7 @@ export default [
     { name: 'guide', path: '/guide/index.html' },
     { name: 'guide-file', path: '/guide/favicon.svg', route: '/guide/{**path}' },
     { name: 'guide-missing', path: '/guide/nope.css', route: '/guide/{**path}' },
+    // The guide page's own resource (user-guide.html, outside the guide/ prefix since #65 step 7b) is not served raw
+    { name: 'guide-raw', path: '/guide/user-guide.html', route: '/guide/{**path}' },
     { name: 'acme', path: '/.well-known/acme-challenge/contract-token', route: '/.well-known/acme-challenge/{token}' },
 ];

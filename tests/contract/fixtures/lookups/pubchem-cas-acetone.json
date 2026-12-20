@@ -1,0 +1,46 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 180,
+  "RecordTitle": "Acetone",
+  "Section": [
+   {
+    "TOCHeading": "Names and Identifiers",
+    "Section": [
+     {
+      "TOCHeading": "Other Identifiers",
+      "Section": [
+       {
+        "TOCHeading": "CAS",
+        "Information": [
+         {
+          "ReferenceNumber": 7,
+          "Name": "CAS",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "67-64-1"
+            }
+           ]
+          }
+         },
+         {
+          "ReferenceNumber": 8,
+          "Name": "CAS",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "000-00-0"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

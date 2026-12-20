@@ -95,6 +95,13 @@ test('matchers: a patch of the recorded answer, ANY and partial', () => {
     assert.ok(!fits({ location: prefix('/S?tab=tags&error=') }, redirect, redirect));
     assert.ok(fits({ db: whole({}) }, { db }, { db: {} }), 'whole: nothing taken from the record');
     assert.ok(!fits({ db: whole({}) }, { db }, { db }));
+    // The upstream log of a phase L record (lib/upstream.mjs) is a top-level field like db: patched, or kept as recorded
+    const ask = (host, query) => ({ host, path: '/p', query, userAgent: 'ua' });
+    const online = { answer: { status: 200, type: 'application/json', body: [] }, db: {}, upstream: [ask('a.test', '?1'), ask('b.test', '?1')] };
+    const one = { upstream: whole([ask('a.test', '?1')]) };
+    assert.ok(fits(one, online, { ...online, upstream: [ask('a.test', '?1')] }));
+    assert.ok(!fits(one, online, online), 'the request to the other source is gone');
+    assert.ok(!fits({ db: whole({}) }, online, { ...online, db: {}, upstream: [] }), 'a field the entry leaves out stays as recorded');
 });
 
 test('levels: must fails on the recorded answer, may passes with it, a later step counts as may', () => {

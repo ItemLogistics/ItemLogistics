@@ -1,0 +1,40 @@
+{
+ "ISBN:9780000000002": {
+  "url": "https://openlibrary.org/books/OL0000000M/Contract_Handbook",
+  "key": "/books/OL0000000M",
+  "title": "The Contract Handbook",
+  "authors": [
+   {
+    "url": "https://openlibrary.org/authors/OL0000000A/A_Writer",
+    "name": "A. Writer"
+   }
+  ],
+  "description": {
+   "type": "/type/text",
+   "value": "How to record what a server does."
+  },
+  "number_of_pages": 312,
+  "weight": "1.2 pounds",
+  "publishers": [
+   {
+    "name": "Example Press"
+   }
+  ],
+  "publish_date": "2001",
+  "subjects": [
+   {
+    "name": "Software testing",
+    "url": "https://openlibrary.org/subjects/software_testing"
+   },
+   {
+    "name": "Records",
+    "url": "https://openlibrary.org/subjects/records"
+   }
+  ],
+  "cover": {
+   "small": "https://covers.openlibrary.org/b/id/1-S.jpg",
+   "medium": "https://covers.openlibrary.org/b/id/1-M.jpg",
+   "large": "https://covers.openlibrary.org/b/id/1-L.jpg"
+  }
+ }
+}

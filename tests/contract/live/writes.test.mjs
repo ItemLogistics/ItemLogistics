@@ -5,11 +5,14 @@
 // they are skipped, as their record would differ only because of it. A skipped case marked `cleanup` is still sent,
 // without being compared, so that what the cases before it created (an endpoint that would send) does not stay. With
 // CONTRACT_TARGET=next the records covered by an intended change (changes.mjs) are judged by it, see lib/changes.mjs.
+// CONTRACT_AREAS (area names, comma-separated) runs only those areas: run.sh runs phase L so (lookups-online, against the
+// fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, lib/upstream.mjs); without it every area but those of phase L.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';
 import { readExpected } from '../lib/cases.mjs';
-import { leftAfterRun, loadWrites, newRun, runWrite, writeKey, writesArea } from '../lib/writes.mjs';
+import { PHASE_L_AREAS, leftAfterRun, loadWrites, newRun, phaseAreas, runWrite, writeKey, writesArea } from '../lib/writes.mjs';
+import { phaseUpstream } from '../lib/upstream.mjs';
 import { startReceiver } from '../lib/receiver.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 
@@ -19,11 +22,17 @@ const target = contractTarget();
 const changes = target.target === 'next' ? await intendedChanges(target) : null;
 
 const who = await identities({ baseUrl, dataDir });
+const areas = phaseAreas(await loadWrites(), process.env.CONTRACT_AREAS?.split(',').filter(Boolean));
 const receiver = await startReceiver();
+const upstream = areas.some(a => PHASE_L_AREAS.includes(a.area)) ? await phaseUpstream() : null;
 const run = newRun();
-test.after(() => receiver.close());
+test.after(async () => {
+    await receiver.close();
+    await upstream?.close();
+});
 
-for (const { area, cases } of await loadWrites()) {
+for (const { area, cases } of areas) {
+    const options = { dataDir, receiver, run, baseUrl, upstream: PHASE_L_AREAS.includes(area) ? upstream : null };
     const file = writesArea(area);
     test(file, async t => {
         const expected = readExpected(file);
@@ -34,12 +43,12 @@ for (const { area, cases } of await loadWrites()) {
             if (missing) {
                 outcome.set(c.name, 'skipped');
                 await t.test(key, { skip: `needs ${missing}, which ${outcome.get(missing) ?? 'did not run'}` }, () => {});
-                if (c.cleanup) await runWrite(who, c, { dataDir, receiver, run, baseUrl }).catch(() => {});
+                if (c.cleanup) await runWrite(who, c, options).catch(() => {});
                 continue;
             }
             outcome.set(c.name, 'failed');
             await t.test(key, async () => {
-                const got = await runWrite(who, c, { dataDir, receiver, run, baseUrl });
+                const got = await runWrite(who, c, options);
                 assert.ok(key in expected, `${key} is not recorded yet: tests/contract/run.sh record`);
                 if (changes) changes.answer(file, key, expected[key], got);
                 else assert.deepEqual(got, expected[key], `${key} differs from expected/${file}.json`);
@@ -53,7 +62,7 @@ for (const { area, cases } of await loadWrites()) {
     });
 }
 
-// A push or delivery after the last case would be in no record
-test('nothing sent after the last write', async () => assert.equal(await leftAfterRun(receiver), null));
+// A push, delivery or upstream request after the last case would be in no record
+test('nothing sent after the last write', async () => assert.equal(await leftAfterRun(receiver, upstream), null));
 
 if (changes) test('intended changes (CONTRACT_TARGET=next)', t => changes.report(t));

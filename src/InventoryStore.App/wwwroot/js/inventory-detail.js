@@ -1194,7 +1194,7 @@ async function lookupSds() {
     btn.disabled = true;
     status.innerHTML = `<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>${t('Searching PubChem…')}</span>`;
     try {
-        const res = await fetch(`/api/sds/lookup?itemId=${_editItemId}&name=${encodeURIComponent(name)}`);
+        const res = await fetch(`/api/sds/lookup?itemId=${_editItemId}&name=${encodeURIComponent(name)}`, { method: 'POST' });
         if (!res.ok) { status.innerHTML = `<span class="text-danger">${t('Lookup failed.')}</span>`; return; }
         const data = await res.json();
         if (!data.success) {
