@@ -9,7 +9,9 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
+import {
+    currentShape, digest, events, FIXTURES, HISTORY, historyDb, migrateProcess, shapeOf, tempFolder, usageFlag,
+} from './db-helpers.ts';
 
 const quiet = { note: () => {} };
 const EMPTY = { rows: 0, sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' };
@@ -59,6 +61,8 @@ for (const name of [...HISTORY, 'empty']) {
             const parent = { CategoryId: 'Categories', SelectedMetadataId: 'ProductMetadata', KitCheckoutId: 'KitCheckouts', VendorId: 'Vendors' }[column];
             run(expected, `UPDATE ${table} SET ${column} = NULL WHERE ${column} NOT IN (SELECT Id FROM ${parent})`);
         }
+        // m0005: the flag of the removed usage message
+        usageFlag(expected);
         const want = digest(expected, { ignoreColumns: ['InventoryItems.MetadataSource'] });
         expected.close();
 

@@ -1,9 +1,9 @@
 // The unsafe routes of the administration, the local API and the Public API. Many of them act outside the database
 // on any request that gets through (restart the app, send a push, start or stop a tunnel, make an SSH key, ask for
-// updates, send the usage report), so they are sent with the token only to the identities they refuse (refusedBy),
-// and without it to every signed-in identity, the allowed ones too: since #65 step 5 the token is checked right after
-// the role, so an allowed identity without it gets 400 and nothing runs. The others get a body the handler refuses
-// before it acts. withoutCsrf adds each request once more without the antiforgery token.
+// updates), so they are sent with the token only to the identities they refuse (refusedBy), and without it to every
+// signed-in identity, the allowed ones too: since #65 step 5 the token is checked right after the role, so an allowed
+// identity without it gets 400 and nothing runs. The others get a body the handler refuses before it acts. withoutCsrf
+// adds each request once more without the antiforgery token.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { refusedBy, withoutCsrf } from '../lib/cases.mjs';
 
@@ -21,7 +21,6 @@ export default withoutCsrf([
     refusalOnly('restart', '/api/admin/restart', ADMIN, 'an admin restarts the app'),
     refusalOnly('ntfy-test', '/api/ntfy/test', ADMIN, 'an admin sends a test push to the ntfy server'),
     refusalOnly('updates-check', '/api/updates/check', SIGNED_IN, 'a signed-in user makes the app ask for updates online'),
-    refusalOnly('usage-report', '/api/usage/report', ADMIN, 'an admin saves the answer and sends the usage report'),
 
     refusalOnly('tunnel-start-quick', '/api/tunnel/start-quick', ADMIN, 'an admin starts a tunnel'),
     refusalOnly('tunnel-stop', '/api/tunnel/stop', ADMIN, 'an admin stops the tunnel and changes its settings'),

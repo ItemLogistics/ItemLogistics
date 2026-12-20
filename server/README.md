@@ -362,8 +362,14 @@ the app does not start, and a restore is refused.
   `ChatConversations.UserId`, the user who started a conversation (NULL in every older one, which nobody sees then; a
   deleted user's conversations go with them). `m0004_notify` (#65 step 6) adds the queue of notifications:
   `Notifications`, the changes to tell about, and `NotificationDeliveries`, the state of each send, with the `NodeState`
-  row `notify.expanded-to` = `0` (a migration's `seed` rows are in `current.sql` too). A shipped migration never changes (`test/db-schema-file.test.ts` pins them): a change of the tables is a new
-  migration at the end of `index.ts`, then `npm run schema` and a new migration test.
+  row `notify.expanded-to` = `0` (a migration's `seed` rows are in `current.sql` too). `m0005_no_usage_id` (#65 step
+  7a) deletes the `AppSettings` row `usage.installid`, the id the removed usage message sent (event `usage-id-removed`
+  with the count), and sets `usage.prompt.resolved` to `true` where it is missing or different (also its seed): a
+  keep-data rollback to a release with the question then does not ask the first admin, so it sends nothing. Its
+  Settings card shows the usage message as "Not sent" then, even where it was sent, since the id it reads is gone. A
+  later migration deletes the flag once no such release can run on the data. A shipped migration never changes
+  (`test/db-schema-file.test.ts` pins them): a change of the tables is a new migration at the end of `index.ts`, then
+  `npm run schema` and a new migration test.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB), then a copy with `VACUUM
   INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the folder is 0700 when migrate makes it;

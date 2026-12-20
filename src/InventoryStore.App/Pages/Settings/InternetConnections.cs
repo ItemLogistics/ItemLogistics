@@ -11,7 +11,7 @@ namespace InventoryStore.App.Pages.Settings;
 public sealed record InternetConnections(
     bool Maps, bool Updates, bool UpdatesConfigured, bool Tunnels,
     bool Lookup, bool SafetyData, bool Assistant, bool Email, bool Webhooks,
-    bool Ntfy, string NtfyServer, bool LetsEncrypt, bool UsageSent)
+    bool Ntfy, string NtfyServer, bool LetsEncrypt)
 {
     public static async Task<InternetConnections> LoadAsync(
         InternetSwitches switches, IModuleRegistry modules, ISettingsService settings, UpdateCheckService updates)
@@ -28,7 +28,6 @@ public sealed record InternetConnections(
             await HasAsync("ntfy.topic"),
             await settings.GetAsync("ntfy.server") ?? "https://ntfy.sh",
             // Behind a reverse proxy the app leaves certificates to the proxy.
-            !ProxyOptions.Current.Enabled && await settings.GetAsync("https.enabled") == "true" && await settings.GetAsync("https.mode") == "letsencrypt",
-            await HasAsync("usage.installid"));
+            !ProxyOptions.Current.Enabled && await settings.GetAsync("https.enabled") == "true" && await settings.GetAsync("https.mode") == "letsencrypt");
     }
 }

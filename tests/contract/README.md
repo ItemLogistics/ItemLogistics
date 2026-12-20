@@ -188,10 +188,10 @@ below). Where even a refused request is not safe, a case is sent only to the ref
 effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs` lists these routes:
 
 - only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
-  `/api/updates/check`, `/api/usage/report`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key
-  routes, which act outside the database on any request that gets through. Without the token they go to every
-  signed-in identity, the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the
-  admin, with the harness's receiver as the ntfy server (`writes/ntfy.mjs`)
+  `/api/updates/check`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key routes, which act
+  outside the database on any request that gets through. Without the token they go to every signed-in identity,
+  the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the admin, with the
+  harness's receiver as the ntfy server (`writes/ntfy.mjs`)
 - stopped before the effect: the other tunnel starts (no token or subdomain)
 - covered by phase B only where nothing leaves the machine: `/api/ai/chat/ask` (no AI key is set),
   `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
@@ -354,9 +354,14 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `Notifications` and nothing else: `node tests/contract/only-notifications.mjs <git ref>` compares `expected/` with
   the files of that commit as text and fails on any other difference: a file, the number of lines, or a changed line
   that is not the line of that commit byte for byte once its one `"Notifications":{"added":[...]}` part is cut out.
+- **Re-records after a removal (#65 step 7).** A feature that is removed takes its cases, records and route rows along:
+  `node tests/contract/only-removed.mjs <git ref>` compares `expected/` with that commit and accepts only deleted
+  files, deleted records and, in a page record, removed digest entries that contain one of the exact markers of the
+  removed feature (`MARKERS`, case-sensitive, never a bare word). It prints each accepted difference with what allowed
+  it and fails on any other. Step 7a (the usage message): `Usage message`, `PostHog`, `usage-report`.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update
-  check, usage report, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs`
-  gives the reason for each. So do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the
+  check, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason
+  for each. So do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the
   HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
   forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
   no tunnel runs, and ntfy and the AI provider are asked only by other routes. The forgotten password is sent while

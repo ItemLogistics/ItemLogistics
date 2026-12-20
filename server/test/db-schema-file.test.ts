@@ -11,6 +11,7 @@ import * as m0001Tables from '../src/db/migrations/m0001-tables.ts';
 import { EXTRA_INDEXES, m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { CONVERSATION_OWNER, SIGNIN_TABLES } from '../src/db/migrations/m0003-signin.ts';
 import { NOTIFY_SEED, NOTIFY_TABLES } from '../src/db/migrations/m0004-notify.ts';
+import { FLAG_ADD, FLAG_GET, FLAG_SEED, FLAG_SET, USAGE_ID_DELETE } from '../src/db/migrations/m0005-no-usage-id.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -35,6 +36,9 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(CONVERSATION_OWNER), '41c6d761432d1119c097530e27978fd0ee71a87a577f725bd65bdaa5befe3528');
     assert.equal(sha256(NOTIFY_TABLES), '81fc19f4713601e9842ae0fb8c139e7875fbb3bc56fc4a1df949f07874259e95');
     assert.equal(sha256(NOTIFY_SEED), '387b0057b27f8ea08552cb4b9c750fc9db3c7bf6375623dc4dc396238a488688');
+    assert.equal(sha256(USAGE_ID_DELETE), '52f918a551d1c992ede79314766b6dc0917ed5a750f60fcdbd5b28138b45926d');
+    assert.equal(sha256([FLAG_GET, FLAG_ADD, FLAG_SET].join('\n')), '08d674ee49360f50e4c031d859f85d53c31afd8eae1eb185d525848aa1c9a70d');
+    assert.equal(sha256(FLAG_SEED), '817b96011ac09f631732d7214e980d53a8810c013fed56bf8e3a72de3c1e12d9');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */
@@ -46,8 +50,9 @@ function rowsOf(db: DatabaseSync): string {
 }
 
 // The xUnit databases and those of the sign-in tests come from current.sql and count as fully migrated, so they must
-// have the rows a migration seeds (the m0004 mark), not only the tables. AppSettings is left out: m0001 writes the
-// markers of its one-time repairs there with the time of the run, and only m0001 reads them, which never runs again.
+// have the rows a migration seeds (the m0004 mark, the m0005 flag), not only the tables. AppSettings is compared by key
+// and value (the seed has a fixed time, run() the time of the run), without the markers m0001 writes there for its
+// one-time repairs: they are no seed, since only m0001 reads them, which never runs on such a database.
 test('a database made from current.sql has the rows of an empty database the migrator brought to head', (t) => {
     const file = join(tempFolder(t), 'inventory.db');
     assert.equal(migrate(file, { mode: 'start', log: () => {} }), 0);
@@ -58,6 +63,10 @@ test('a database made from current.sql has the rows of an empty database the mig
         assert.equal(rowsOf(made), rowsOf(migrated));
         assert.deepEqual(made.prepare('SELECT Key, Value FROM NodeState').all().map((r) => ({ ...r })),
             [{ Key: 'notify.expanded-to', Value: '0' }]);
+        const settings = (db: DatabaseSync): unknown[] => db.prepare(`SELECT Key, Value FROM AppSettings
+            WHERE Key NOT LIKE 'migration.%' ORDER BY Key`).all().map((r) => ({ ...r }));
+        assert.deepEqual(settings(made), settings(migrated));
+        assert.deepEqual(settings(made), [{ Key: 'usage.prompt.resolved', Value: 'true' }]);
     } finally {
         made.close();
         migrated.close();

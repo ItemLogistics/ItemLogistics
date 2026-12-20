@@ -40,7 +40,8 @@ test('an empty file gets the shape of current.sql; a second start changes nothin
     assert.deepEqual(events(first).slice(-1), ['migrated']);
     const db = new DatabaseSync(file, { readOnly: true });
     assert.equal(shapeOf(db), currentShape());
-    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id), ['m0001_adopt', 'm0002_normalize', 'm0003_signin', 'm0004_notify']);
+    assert.deepEqual(db.prepare('SELECT Id FROM SchemaMigrations ORDER BY Id').all().map((r) => r.Id),
+        ['m0001_adopt', 'm0002_normalize', 'm0003_signin', 'm0004_notify', 'm0005_no_usage_id']);
     db.close();
     const second = migrateProcess(['--db', file]);
     assert.equal(second.status, 0);

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, digest, events, migrateProcess, shapeOf, tempFolder } from './db-helpers.ts';
+import { currentShape, digest, events, migrateProcess, shapeOf, tempFolder, usageFlag } from './db-helpers.ts';
 
 const folder = process.env.ITEMLOGISTICS_REAL_DBS;
 const files = folder ? readdirSync(folder).filter((n) => /\.db(\.bak)?$/.test(n)).sort() : [];
@@ -45,6 +45,10 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             // A copy of a release with the sign-ins but without the queue of notifications: m0004 seeds its mark
             const hasTable = (name: string): boolean => expected.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(name) !== undefined;
             if (hasTable('NodeState') && !hasTable('Notifications')) run(expected, "INSERT INTO NodeState VALUES ('notify.expanded-to', '0')");
+            // m0005 deletes the install id of the removed usage message and sets the flag usage.prompt.resolved to 'true'
+            // where it is missing or has another value (digest leaves out its time)
+            run(expected, "DELETE FROM AppSettings WHERE Key = 'usage.installid'");
+            usageFlag(expected);
             const want = digest(expected, { ignoreColumns: ['InventoryItems.MetadataSource'] });
             expected.close();
 

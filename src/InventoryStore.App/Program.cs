@@ -19,7 +19,6 @@ using InventoryStore.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Text.Json;
-using System.Net.Http.Json;
 
 // The app runs on Linux only (systemd). This also tells the platform analyzer that Unix-only calls are fine here.
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
@@ -44,7 +43,6 @@ internal record KitConsumableUsageInput(int ConsumableItemId, int UsedQuantity);
 internal record KitCheckinRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput>? Usage = null);
 internal record KitReconcileRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput> Usage);
 internal record CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths);
-internal record UsageReportRequest(string? HowHeard, bool OptOut);
 
 // Fetches product metadata from the three public APIs. Shared by the barcode-lookup
 // endpoint and the metadata-explorer refresh action. Pure fetch, no DB access.
@@ -461,11 +459,6 @@ internal class Program
         {
             c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (sds-lookup)");
             c.Timeout = TimeSpan.FromSeconds(15);
-        });
-        services.AddHttpClient("posthog", c =>
-        {
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("InventoryStore/1.0 (usage)");
-            c.Timeout = TimeSpan.FromSeconds(8);
         });
 
         services.AddScoped<InventoryStore.App.Modules.IModuleRegistry, InventoryStore.App.Modules.ModuleRegistry>();
@@ -1625,50 +1618,6 @@ internal class Program
                 if (!Supervised) return Results.Conflict();    // nothing would start it again
                 _ = Task.Run(async () => { await Task.Delay(800); lifetime.StopApplication(); });
                 return Results.Ok();
-            });
-
-            // ── One-time usage check-in ───────────────────────────────────
-            // Shown once per install to the first admin. "OK" sends a single anonymous
-            // "someone is using the app" event to PostHog; opting out (or OK) marks it
-            // resolved app-wide so no admin is ever asked again.
-            endpoints.MapPost("/api/usage/report", [Authorize(Roles = "Admin")] async (
-                UsageReportRequest body, ISettingsService settings, IHttpClientFactory httpFactory, UpdateInfo updateInfo) =>
-            {
-                await settings.SetAsync("usage.prompt.resolved", "true");
-
-                if (body is { OptOut: true }) return Results.Ok(new { success = true });
-
-                // Stable anonymous id so one install counts as one user, with nothing identifying.
-                var installId = await settings.GetAsync("usage.installid");
-                if (string.IsNullOrWhiteSpace(installId))
-                {
-                    installId = Guid.NewGuid().ToString("N");
-                    await settings.SetAsync("usage.installid", installId);
-                }
-
-                var payload = new
-                {
-                    api_key     = "phc_u3KvbsAKsLL7jghUPb9i59NpcW5uHrS7wNn9TELwCTrN",
-                    @event      = "Device usage",
-                    distinct_id = installId,
-                    properties  = new
-                    {
-                        how_heard   = string.IsNullOrWhiteSpace(body?.HowHeard) ? null : body!.HowHeard!.Trim(),
-                        app_version = updateInfo.CurrentVersion
-                    }
-                };
-
-                // Best effort: never let a telemetry hiccup affect the user.
-                try
-                {
-                    var http = httpFactory.CreateClient("posthog");
-                    await http.PostAsJsonAsync("https://us.i.posthog.com/capture/", payload);
-                }
-                // No connection, so nothing was sent. The card under Settings > General says so.
-                catch (HttpRequestException) { await settings.SetAsync("usage.installid", null); }
-                catch { }
-
-                return Results.Ok(new { success = true });
             });
         });
 

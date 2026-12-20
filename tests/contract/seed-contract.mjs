@@ -3,7 +3,9 @@
 // timestamp fixed, so that two runs give the same ids and the same answers.
 //   - users c-mgr, c-view, c-staff with the admin's password hash (as t-roles.mjs does)
 //   - a Public API key (only its SHA-256 is stored, as the app does), the api module on
-//   - the usage prompt answered, so that it does not show up on pages
+//   - the usage prompt answered, so that a build from before #65 step 7a (which removed it) does not show it on pages.
+//     A build from 7a on writes that row when it sets up the database (m0005); the seed takes it out first and writes
+//     it at its old place, so that every setting has the same id with every build
 //   - base fixtures for the cases: 2 categories, 2 locations, 2 consumables (one low on stock) and 1 reusable item
 //   - every module on (lookup is on by default), so that the module routes answer; the module-off part of the run
 //     switches each one off for a while (lib/modules.mjs). The app's time zone is fixed, so that no answer depends on
@@ -53,6 +55,10 @@ if (!admin || one('SELECT count(*) AS n FROM Users').n !== 1 || one('SELECT coun
 }
 
 run('BEGIN');
+if (one("SELECT 1 AS x FROM AppSettings WHERE Key = 'usage.prompt.resolved'")) {
+    run("DELETE FROM AppSettings WHERE Key = 'usage.prompt.resolved'");
+    run("UPDATE sqlite_sequence SET seq = (SELECT coalesce(max(Id), 0) FROM AppSettings) WHERE name = 'AppSettings'");
+}
 for (const id of ['manager', 'viewer', 'staff']) {
     const { username, role } = USERS[id];
     add('Users', {

@@ -19,7 +19,6 @@ public partial class InternetConnectionTests
         "integrate.api.nvidia.com",     // AI Assistant
         "api.mailjet.com",              // Email Delivery
         "ntfy.sh",                      // Notifications
-        "us.i.posthog.com",             // Usage message
         "maps.google.com",              // Map links
         "api.github.com",               // Update check
         "github.com", "localtunnel.me", "serveo.net" // Tunnels

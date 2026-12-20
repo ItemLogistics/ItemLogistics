@@ -7,8 +7,6 @@ const counts=file=>{const d=new DatabaseSync(file,{readOnly:true,timeout:20000})
 let s=await open(p9,{locale:'de-DE',acceptDownloads:true}); await s.page.goto('/Settings?tab=database');
 const [dl]=await Promise.all([s.page.waitForEvent('download'),s.page.click('a[href*="DownloadBackup"]')]); await dl.saveAs(f); await s.browser.close();
 const before=counts(f); ok(before.InventoryItems>10,'backup from the old version',before.InventoryItems+' items');
-// The new version is a fresh start: answer its question about usage data first, as demo.sh does, so that the dialog does not cover the page.
-{const d=new DatabaseSync(live,{timeout:20000}); d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values('usage.prompt.resolved','true','2026-01-01 00:00:00')").run(); d.close();}
 s=await open(p11,{locale:'de-DE'}); const errs=[]; s.page.on('pageerror',e=>errs.push(e.message)); s.page.on('dialog',d=>d.accept());
 await s.page.goto('/Settings?tab=database'); await s.page.setInputFiles('[name=backupFile]',f);
 await Promise.all([s.page.waitForNavigation({timeout:150000}),s.page.click('form[action*="RestoreBackup"] button[type=submit]')]);

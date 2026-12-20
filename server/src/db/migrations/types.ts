@@ -10,6 +10,7 @@ export interface Migration {
     /**
      * INSERTs of the rows every database has from this migration on, also an empty one (run() writes them too).
      * schema-file.ts puts them into current.sql, so a database made from that file has them as a migrated one does.
+     * A time in a seed is a fixed one; run() may write the time of the run instead (m0005's flag).
      */
     readonly seed?: string;
     run(db: Db, context: MigrationContext): RowChanges;
