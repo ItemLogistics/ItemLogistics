@@ -7,7 +7,8 @@
 // the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
 // forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
-// of options.outbound.
+// of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
+// stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -15,6 +16,10 @@ import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
+import { KeyCheck, registerCheckRoute } from './modules/public-api/check.ts';
+import { registerKeyRoutes } from './modules/public-api/keys.ts';
+import { registerOpenApiRoute } from './modules/public-api/openapi.ts';
+import { registerV1Routes } from './modules/public-api/v1.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
@@ -81,6 +86,12 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };
     registerLookupRoutes(app, lookupOptions);
     registerSdsRoutes(app, lookupOptions);
+    // One key check, so a key's rate counts its v1 reads and its stock POSTs together
+    const keys = db === null ? null : new KeyCheck(db, now, log);
+    registerKeyRoutes(app, db, texts, now);
+    registerCheckRoute(app, keys);
+    registerV1Routes(app, db, keys, log);
+    registerOpenApiRoute(app);
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.

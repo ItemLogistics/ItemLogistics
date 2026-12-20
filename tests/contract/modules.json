@@ -72,22 +72,21 @@
   {
     "module": "api",
     "checks": [
-      "InventoryStore.App/Api/ApiKeyEndpoints.cs: GET /api/apikeys",
-      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys",
-      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/delete",
-      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/enabled",
-      "InventoryStore.App/Api/ApiKeyEndpoints.cs: POST /api/apikeys/{id:int}/rotate",
-      "InventoryStore.App/Api/PublicApiFilter.cs: InvokeAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Program.cs: ConfigureApp"
     ],
     "routes": [
+      "GET /api/apikeys",
       "GET /api/docs",
       "GET /api/docs/v1/openapi.json",
       "GET /api/docs/{**file}",
       "GET /api/v1/consumables",
       "GET /api/v1/consumables/by-sku/{sku}",
       "GET /api/v1/consumables/{id:int}",
+      "POST /api/apikeys",
+      "POST /api/apikeys/{id:int}/delete",
+      "POST /api/apikeys/{id:int}/enabled",
+      "POST /api/apikeys/{id:int}/rotate",
       "POST /api/v1/consumables/{id:int}/consume",
       "POST /api/v1/consumables/{id:int}/restock"
     ],

@@ -224,33 +224,6 @@ internal class Program
             .AddCookie(o => o.SlidingExpiration = false);
 
         services.AddAuthorization();
-
-        // Public API docs: only the /api/v1 group (WithGroupName("v1")) is documented, so the
-        // app's internal endpoints never appear in Swagger.
-        services.AddEndpointsApiExplorer();
-        services.AddSwaggerGen(c =>
-        {
-            c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
-            {
-                Title = "Inventory Store API",
-                Version = "v1",
-                Description = "Read consumable stock and record usage. Create a key under Settings > Modules > Public API, "
-                            + "then send it in the X-Api-Key header (or as a Bearer token). "
-                            + "Every error uses the same shape: { \"error\": { \"code\": \"...\", \"message\": \"...\" } }."
-            });
-            c.DocInclusionPredicate((doc, api) => api.GroupName == doc);
-            c.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.OpenApiSecurityScheme
-            {
-                Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
-                In = Microsoft.OpenApi.ParameterLocation.Header,
-                Name = "X-Api-Key",
-                Description = "API key created in Settings > Modules > Public API."
-            });
-            c.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
-            {
-                [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("ApiKey", document)] = []
-            });
-        });
     }
 
     static void ConfigureApp(IApplicationBuilder app, HttpsSettings https, InventoryStore.App.Utilities.ProxyOptions proxy)
@@ -352,7 +325,8 @@ internal class Program
         app.UseAuthorization();
         app.Use(SessionCsrf.CheckApi);
 
-        // API documentation lives at /api/docs and follows the Public API module: 404 while it is off.
+        // API documentation lives at /api/docs and follows the Public API module: 404 while it is off. The UI is served
+        // here; its document (v1/openapi.json) by Node, which gets it forwarded (#65 step 7h).
         app.Use(async (ctx, next) =>
         {
             if (ctx.Request.Path.StartsWithSegments("/api/docs")
@@ -363,7 +337,6 @@ internal class Program
             }
             await next();
         });
-        app.UseSwagger(o => o.RouteTemplate = "api/docs/{documentName}/openapi.json");
         app.UseSwaggerUI(o =>
         {
             o.RoutePrefix = "api/docs";
@@ -387,9 +360,8 @@ internal class Program
             endpoints.MapRazorPages();
             endpoints.MapGuide();
 
-            // ── Public API (API-key auth) + its key management ────────────
+            // ── Public API: its two stock POSTs (the key check, the reads and the keys are Node's) ────────────
             endpoints.MapPublicApi();
-            endpoints.MapApiKeyManagement();
 
             // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder) ────────
             endpoints.MapGet("/api/local/status", (HttpContext ctx, LocalApiSecret secret, TunnelService tunnel) =>

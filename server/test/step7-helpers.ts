@@ -21,6 +21,10 @@ export interface Call {
     readonly body?: unknown;
     readonly type?: string | null;
     readonly key?: string | null;
+    /** More request headers (the Public API's key) */
+    readonly headers?: Record<string, string>;
+    /** The request's signal (a client that leaves) */
+    readonly signal?: AbortSignal;
 }
 
 /** A database with the schema and three users, the module's switch on unless `on` is false. */
@@ -42,13 +46,13 @@ export function stepApp(file: string | null, start = NOW, wrap: (db: DbAccess) =
         { db: file === null ? null : wrap(dbAccess(file)), now: time.now, outbound: more.outbound ?? null });
     const call = (path: string, options: Call = {}): Promise<Response> => {
         const method = options.method ?? 'GET';
-        const headers: Record<string, string> = { 'X-Internal-Culture': options.culture ?? 'en' };
+        const headers: Record<string, string> = { 'X-Internal-Culture': options.culture ?? 'en', ...options.headers };
         if (options.roles !== null) headers['X-Internal-Roles'] = options.roles ?? 'Admin';
         if (options.key !== null) headers['X-Internal-Key'] = options.key ?? key;
         const hasBody = method !== 'GET';
         if (hasBody && options.type !== null) headers['Content-Type'] = options.type ?? 'application/json';
         const body = options.body === undefined ? '' : typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
-        return Promise.resolve(hono.request(path, { method, headers, body: hasBody ? body : undefined }));
+        return Promise.resolve(hono.request(path, { method, headers, body: hasBody ? body : undefined, signal: options.signal }));
     };
     return { call, time };
 }

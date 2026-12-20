@@ -89,6 +89,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
                 request.Headers.Remove(name);
             request.RequestUri = new Uri(destinationPrefix.TrimEnd('/')
                 + NodeHostRules.CanonicalPath(pattern, context.Request.RouteValues) + context.Request.QueryString);
+            // A repeated key header as .NET and PublicApiFilter read it (StringValues.ToString(): no empties, joined by ',')
+            foreach (var name in (string[])["X-Api-Key", "Authorization"])
+                if (context.Request.Headers[name] is { Count: > 1 } value && request.Headers.Remove(name))
+                    request.Headers.TryAddWithoutValidation(name, value.ToString());
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
             if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole

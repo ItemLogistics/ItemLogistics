@@ -45,8 +45,10 @@ const mapChars = (text: string, map: (cp: number) => number): string => {
     return out;
 };
 
-/** string.ToUpperInvariant as OrdinalIgnoreCase sees it. */
-export const upperOrdinal = (text: string): string => mapChars(text, upperChar);
+const ASCII = /^[\x00-\x7f]*$/;
+
+/** string.ToUpperInvariant as OrdinalIgnoreCase sees it (ASCII text as JavaScript maps it: only a-z change). */
+export const upperOrdinal = (text: string): string => (ASCII.test(text) ? text.toUpperCase() : mapChars(text, upperChar));
 
 /** string.ToLower() on a server without a locale (the invariant culture). */
 export const toLowerNet = (text: string): string => mapChars(text, lowerChar);

@@ -276,7 +276,7 @@
 "v1-consume-zero-no-csrf|staff|en": {"status":401,"type":"application/json","body":{"error":{"code":"MISSING_API_KEY","message":"No API key supplied. Send it in the X-Api-Key header or as a Bearer token."}}},
 "v1-consume-missing|apikey|en": {"status":404,"type":"application/json","body":{"error":{"code":"ITEM_NOT_FOUND","message":"No item with that id or SKU exists."}}},
 "v1-consume-reusable|apikey|en": {"status":409,"type":"application/json","body":{"error":{"code":"NOT_CONSUMABLE","message":"'Cable Tester' is a reusable item. The API only handles consumables."}}},
-"v1-consume-form|apikey|en": {"status":415,"type":"","body":""},
+"v1-consume-form|apikey|en": {"status":400,"type":"application/json","body":{"error":{"code":"INVALID_REQUEST","message":"Content-Type must be application/json."}}},
 "v1-consume-long-notes|apikey|en": {"status":400,"type":"application/json","body":{"error":{"code":"INVALID_REQUEST","message":"notes must be 500 characters or fewer."}}},
 "v1-restock-negative|anonymous|en": {"status":401,"type":"application/json","body":{"error":{"code":"MISSING_API_KEY","message":"No API key supplied. Send it in the X-Api-Key header or as a Bearer token."}}},
 "v1-restock-negative|admin|en": {"status":401,"type":"application/json","body":{"error":{"code":"MISSING_API_KEY","message":"No API key supplied. Send it in the X-Api-Key header or as a Bearer token."}}},

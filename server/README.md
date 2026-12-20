@@ -15,7 +15,8 @@ One folder per module: `src/modules/texts` (translations, language switch), `src
 step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/cost` (item costs, the valuation) and
 `src/modules/forecast` (the stock forecast), which read and write the shared database; since step 7f
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
-`LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem).
+`LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
+`src/modules/public-api` (the API keys, the Public API's reads and its document, see "Public API" below).
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -316,6 +317,27 @@ For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is
 and every time above but retention scales with it; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1
 before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets both for every app it starts, the
 sender ten times as fast (100).
+
+## Public API (`src/modules/public-api`, #65 step 7h)
+
+- **Keys** (`keys.ts`, `GET/POST /api/apikeys`, `POST /api/apikeys/{id}/{rotate,enabled,delete}`, Admin): `inv_` and
+  32 random bytes in base64url; only the SHA-256 (hex) and the first 8 characters are stored. A rotation keeps the old
+  key valid for its grace (0 to 720 hours).
+- **The check** (`check.ts`), in this order: no key or an unknown one 401, a disabled key 403, over the key's rate 429
+  `RATE_LIMITED` with `Retry-After` (`rate.ts`: 600 at once, then 20 a second per key, in memory), the api module off
+  404 `API_DISABLED`. Then `LastUsedAt` is written, at most once a minute and never with the module off; a busy
+  database does not fail the request. Answers in English, as `{"error": {"code", "message"}}`.
+- **Reads** (`v1.ts`): `GET /api/v1/consumables`, `/{id}` and `/by-sku/{sku}`, as the .NET handlers answered; a route
+  that fails answers 500 `INTERNAL_ERROR`. The list is read in pages, then filtered and sorted by name (ICU's root
+  collation) in slices, so 20,000 items keep the event loop free; two lists run at once, the others wait their turn.
+- **The stock POSTs** (consume, restock) stay in .NET until step 10. Before their handler, `PublicApiFilter` asks
+  `POST /internal/apikey/check` with the client's `X-Api-Key` and `Authorization`; it runs the handler only on
+  `200 {"ok": true, "name": ...}`, passes a refusal (401, 403, 404, 429) on as it is, and answers 503 "Node server
+  unavailable" to anything else, also when Node does not answer within 2 s. No stock is booked without Node's yes.
+- **The document** (`openapi.ts`, `GET /api/docs/v1/openapi.json`): `openapi.json`, edited by hand with the API; the
+  .NET app keeps the Swagger UI under `/api/docs`.
+- **Secrets:** no log line holds a key, its hash or its prefix; a key that is not valid gives one warning a minute,
+  with the count (`public-api-secrets.test.ts`).
 
 ## Translations
 

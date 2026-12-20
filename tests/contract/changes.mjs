@@ -4,17 +4,8 @@
 // changes"). An entry is added or changed only in a reviewed pull request that names its issue and, for a change a
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
-import { ANY, partial, prefix, whole } from './lib/changes.mjs';
+import { ANY, prefix, whole } from './lib/changes.mjs';
 
-const MISSING_API_KEY = {
-    status: 401, type: 'application/json',
-    body: { error: { code: 'MISSING_API_KEY', message: 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.' } },
-};
-const apiError = (status, code, message) => ({ answer: { status, type: 'application/json', body: { error: { code, message } } } });
-const API_DISABLED = {
-    status: 404, type: 'application/json',
-    body: { error: { code: 'API_DISABLED', message: 'The Public API is turned off. An administrator can enable it under Settings > Modules.' } },
-};
 // The refusal of a role by the item handlers of the Settings page (set-item-category-missing records it)
 const ITEM_FORBIDDEN = {
     en: { status: 403, type: 'application/json', body: { success: false, error: 'Insufficient permissions.' } },
@@ -27,79 +18,6 @@ const userRow = (id, username, action, details) => ({
 });
 
 export default [
-    // Step 7: simple APIs (public API, lookups, safety data sheets)
-    {
-        id: 'v1-form-body',
-        issue: 80,
-        summary: '/api/v1 with a body that is not JSON reaches the key and module checks and the documented 400 INVALID_REQUEST',
-        level: 'must',
-        step: 7,
-        answers: {
-            'unsafe-admin|v1-consume-form|apikey|en': {
-                status: 400, type: 'application/json',
-                body: { error: { code: 'INVALID_REQUEST', message: 'Content-Type must be application/json.' } },
-            },
-            'modules-off-api|unsafe-admin/v1-consume-form|apikey|en|off:api': API_DISABLED,
-        },
-        note: '#80 item 3: today a content-type rule answers 415 before anything else. The message is decided: it stays '
-            + 'the C# handler\'s text.',
-    },
-    {
-        id: 'v1-key-before-module',
-        issue: 85,
-        summary: '/api/v1 with the api module off asks for a key first: 401 MISSING_API_KEY without one, not 404 API_DISABLED',
-        level: 'must',
-        step: 7,
-        keys: [
-            'modules-off-api|{api-v1/by-sku*,api-v1/consumable*,smoke/v1-consumables,unsafe-admin/v1-*}|{anonymous,admin,manager,viewer,staff,tray}|*|off:api',
-        ],
-        expect: MISSING_API_KEY,
-        note: '#85 item 4: the module state is shown only to a valid key, as the cookie APIs check the role before their '
-            + 'module. The new answer is the expected answer of #85 item 4: the one of the same request with the module on '
-            + '(byte for byte, for every record it covers).',
-    },
-    {
-        id: 'v1-key-state-before-module',
-        issue: 85,
-        summary: 'With the api module off, a key that is not valid gets its key answer (401 or 403) instead of 404',
-        level: 'must',
-        step: 7,
-        answers: {
-            'writes-v1|{key-unknown,key-grace-past,key-two-headers}{-off,-consume-off,-restock-off}|anonymous|en':
-                apiError(401, 'INVALID_API_KEY', 'The API key is not valid. It may have been rotated or deleted.'),
-            'writes-v1|key-disabled{-off,-consume-off,-restock-off}|anonymous|en':
-                apiError(403, 'API_KEY_DISABLED', 'This API key has been disabled by an administrator.'),
-            'writes-v1|key-bearer-blank{-off,-consume-off,-restock-off}|anonymous|en':
-                apiError(401, 'MISSING_API_KEY', 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.'),
-        },
-        note: '#85 item 4 (7h): the answer of the same case with the module on, for the GET and both stock POSTs. A valid '
-            + 'key (key-bearer, key-bearer-lower, key-spaces) and a previous key inside its grace (key-grace-inside) keep '
-            + '404 API_DISABLED with the module off. Two X-Api-Key lines are joined with "," into a key that never matches.',
-    },
-    {
-        id: 'openapi-429',
-        issue: 65,
-        summary: 'The Public API document names the 429 RATE_LIMITED answer of every operation',
-        level: 'must',
-        step: 7,
-        keys: ['api-v1|openapi|*|*'],
-        expect: {
-            body: {
-                info: {
-                    description: 'Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then '
-                        + 'send it in the X-Api-Key header (or as a Bearer token). Every error uses the same shape: { "error": { '
-                        + '"code": "...", "message": "..." } }. A key that sends too many requests gets 429 RATE_LIMITED; wait '
-                        + 'for Retry-After seconds.',
-                },
-                paths: Object.fromEntries([
-                    ['/api/v1/consumables', 'get'], ['/api/v1/consumables/{id}', 'get'], ['/api/v1/consumables/by-sku/{sku}', 'get'],
-                    ['/api/v1/consumables/{id}/consume', 'post'], ['/api/v1/consumables/{id}/restock', 'post'],
-                ].map(([path, method]) => [path, { [method]: { responses: { 429: partial({ description: ANY }) } } }])),
-            },
-        },
-        note: '#65 decision 57 (7h, 11.6): a 429 response on each of the five operations and one sentence in the description.',
-    },
-
     // Step 10: stock (checkout, kits, scanning, clients)
     {
         id: 'bad-json-400',

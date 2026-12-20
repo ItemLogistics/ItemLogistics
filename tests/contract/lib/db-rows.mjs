@@ -4,7 +4,8 @@
 // The database is always opened read-only, so the server can keep running.
 //
 // Left out everywhere, as it changes on every run without any case writing data:
-//   - ApiKeys.LastUsedAt: every request with the API key sets it (PublicApiFilter)
+//   - ApiKeys.LastUsedAt: a request with the API key sets it once it passed the module check, at most once a minute
+//     (Node's key check, server/src/modules/public-api/check.ts)
 //   - the tables Sessions and NodeState (the server-side sign-ins of step 5 of #65, empty until step 5c): every sign-in
 //     of the harness adds a row and every sign-out ends one, so the checks of the cases (signs in, sign-in ended) stand
 //     for them; NodeState holds Node's own facts about them

@@ -1,0 +1,426 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "Inventory Store API",
+    "description": "Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then send it in the X-Api-Key header (or as a Bearer token). Every error uses the same shape: { \"error\": { \"code\": \"...\", \"message\": \"...\" } }. A key that sends too many requests gets 429 RATE_LIMITED; wait for Retry-After seconds.",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/consumables": {
+      "get": {
+        "tags": [
+          "Consumables"
+        ],
+        "summary": "List consumables",
+        "description": "Returns every consumable item. Use q to filter by name, SKU or location, and lowStock=true to return only items at or below their minimum quantity.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {"type":"string"}
+          },
+          {
+            "name": "lowStock",
+            "in": "query",
+            "schema": {"type":"boolean"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConsumableListResponse"}}}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consumables/{id}": {
+      "get": {
+        "tags": [
+          "Consumables"
+        ],
+        "summary": "Get a consumable by id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type":"integer","format":"int32"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConsumableDto"}}}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consumables/by-sku/{sku}": {
+      "get": {
+        "tags": [
+          "Consumables"
+        ],
+        "summary": "Get a consumable by SKU",
+        "description": "SKU match is exact and case-insensitive.",
+        "parameters": [
+          {
+            "name": "sku",
+            "in": "path",
+            "required": true,
+            "schema": {"type":"string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ConsumableDto"}}}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consumables/{id}/consume": {
+      "post": {
+        "tags": [
+          "Consumables"
+        ],
+        "summary": "Record usage",
+        "description": "Deducts quantity from stock. Fails with INSUFFICIENT_QUANTITY (409) when the amount requested is more than what is in stock, and the response includes both requested and available.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type":"integer","format":"int32"}
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/ConsumeItemRequest"}}
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/StockChangeResponse"}}}
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/consumables/{id}/restock": {
+      "post": {
+        "tags": [
+          "Consumables"
+        ],
+        "summary": "Add stock",
+        "description": "Adds quantity to stock, for example to correct an over-reported usage.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type":"integer","format":"int32"}
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {"schema":{"$ref":"#/components/schemas/RestockItemRequest"}}
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/StockChangeResponse"}}}
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "headers": {"Retry-After":{"description":"The seconds to wait before the key may send again.","schema":{"type":"integer","format":"int32"}}},
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ApiErrorResponse"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "available": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConsumableDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "minimumQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLowStock": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiryDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConsumableListResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {"$ref":"#/components/schemas/ConsumableDto"},
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ConsumeItemRequest": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "RestockItemRequest": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "StockChangeResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "change": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousQuantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isLowStock": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "description": "API key created in Settings > Modules > Public API.",
+        "name": "X-Api-Key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "ApiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Consumables"
+    }
+  ]
+}

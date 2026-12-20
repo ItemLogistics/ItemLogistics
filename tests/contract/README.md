@@ -152,10 +152,11 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
 - The route of an owner (a minimal API route, or a page handler such as `OnGetExportJobsCsvAsync`, which is
   `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
   page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
-  methods (the number template handlers, `/Auth/ForgotPassword`), the Public API's filter (`/api/v1`), the
-  middleware of `/api/docs`, and the routes Node answers (its check is in `server/src`, which the scan does not
-  read): the webhook Test button and endpoints (step 6), the vendors, costs and forecast (step 7e). Views (the layout, the Terminal) have no route of their own; the pages that show them are listed where the digest
-  sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
+  methods (the number template handlers, `/Auth/ForgotPassword`), the middleware of `/api/docs`, and the routes Node
+  answers or checks (its check is in `server/src`, which the scan does not read): the webhook Test button and
+  endpoints (step 6), the vendors, costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the
+  API keys and the Public API, whose two stock POSTs ask Node's key check (7h). Views (the layout, the Terminal) have
+  no route of their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
   numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
   writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with
@@ -320,8 +321,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
   own is in a record.
 - **Checks.** What masking hides is checked before it (`verify`, recorded as `checks`): for a new and a rotated API key,
-  that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`ApiKeyCrypto.Hash`), and for
-  the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
+  that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`hashKey` in
+  `server/src/modules/public-api/keys.ts`), and for the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
   admin signs in with the new password and no longer with the old one. The secrets a settings form saves (the ntfy
   token, the Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
   `checks.secretsSaved` says whether each was stored as sent. A changed setting keeps its `Key` in the record.
