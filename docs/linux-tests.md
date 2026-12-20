@@ -23,8 +23,11 @@ N1=1 sh tests/linux-update/packages.sh /tmp/il-pkgs       # build them once; del
 sh tests/linux-update/packages.sh /tmp/il-pkgs            # the same without n1/: not for the n1-* scenarios
 ```
 
-The default scenario list includes `n1-update` and `n1-keep-data`, so a run of all scenarios without `PKGS` also
-builds the release before (a few minutes more), and `PKGS` must hold `n1/` for them.
+The default scenario list includes `n1-update`, `n1-keep-data`, `n1-notify-update` and `n1-notify-keep-data`, so a
+run of all scenarios without `PKGS` also builds the release before (a few minutes more), and `PKGS` must hold `n1/`
+for them. `n1-notify-keep-data` checks either N-1: the tag (the older-release marker drops the open rows) or, with
+`N1_COMMIT=<commit with step 5, before step 6>`, a release that keeps sign-ins but has no queue (rows within their
+maximum age are sent, older ones expire). The default list checks expiry too, in `notify-rollback`.
 
 Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
 the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
@@ -59,7 +62,7 @@ only a new or empty folder or one it made before (with `versions.env`).
   dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it.
   Only containers and images named `il-ctest-*` are created and removed.
 
-## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`)
+## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`)
 
 | Scenario | What it checks |
 |---|---|
@@ -78,6 +81,16 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `sessions-carry` | the sign-ins kept in the database over a data rollback (#65 step 5b): rows put into `Sessions` on v1, then on v2 one signed out, one account's stamp changed and a sign-in made; `rollback --yes` with data: the signed-out one stays ended, the one of the changed account is ended, the one made on v2 and the one of before are live; the carry file is used and gone after the start, nothing left in the update state or the backup sets |
 | `n1-update` | #65 step 5d, from the release before (`n1/`): N-1 installed, the first admin made through its setup page and two accounts through its settings page, sign-ins through its login page with and without "Stay signed in" (curl cookie jars, N-1's antiforgery token); `apply` of v2: every jar still gets `/Inventory` (200), keeps its old `.AspNetCore.Cookies` unchanged and gets `inv_session` = the token derived from it, a live bridged row (persistent as the old cookie was); a sign-in made under v2; `rollback --yes` with data: N-1 on its own data (no `Sessions`, no carry file), every jar with its old cookie signed in, the one made under v2 not; `apply` again: every jar signed in with the same derived token, the one made under v2 still out. Device G, a copy of its jar taken first, signs out under v2: its token sent alone and the copy are out; G stays out under N-1 and after `apply` again, while the copy of its old cookie (sent as copied, never renewed) counts under N-1 (200) and, after `apply` again, bridges to its old token as a live row (200): the data rollback took v2's tombstone with v2's data, so a copy taken before a sign-out under v2 counts again until its old cookie expires. Both results are asserted and printed as notes |
 | `n1-keep-data` | the same start with four devices; under v2 device D signs out (forwarded to Node) after a copy of its jar was taken: D's session token sent alone and the copy are out; `rollback --keep-data --yes`: N-1 healthy on v2's database, `MetadataSource` back, the copy of D's old cookie counts again under N-1 (it ignores `Sessions`); device E signs out through N-1's form; an account with a `Sessions` row deleted through N-1's settings page (no foreign key error, its rows go with it); `apply` again: `sessions-cleared` in the journal, D's token sent alone and the copy of D's old cookie stay out (its derived row is an ended tombstone), E and the deleted account are out, the two other jars are signed in again with the same derived token, the marker is gone |
+| `n1-notify-update` | #65 step 6e, from N-1: webhooks and ntfy to the loopback receiver (`receiver.py` on 127.0.0.1:7901, below); a checkout under N-1 arrives without `X-ItemLogistics-Delivery` (sent by C#); after `apply` of v2 the queue tables exist, empty, with the mark 0 (also in `notify status`, run as the service user), Node has the loopback guard in its environment; the first checkout under v2 arrives as webhook and push, with the key of its delivery row, both rows `sent 200`; N-1's checkout is not sent again |
+| `n1-notify-keep-data` | under v2 six checkouts whose webhooks the receiver answers 503 (open rows, each tried once), then `notify pause` (it exits 0 and says the new state; the brake holds their retries however long the rollback takes); `rollback --keep-data --yes`: N-1 keeps the six rows untouched and sends its own checkout from C# (no key, no queue row); with the app stopped, N's shipped Node (`node:sqlite`) moves two of the rows and their notifications back by 25 h (no clock is changed), finds the pause still set and lets it off (`notify resume`), so `apply` again starts unpaused with the receiver at 200; with the tag as N-1 the start drops the six (`notify-dropped`, `older-release`), which were due, and none arrives; with a step-5 N-1 the four within their maximum age arrive once each, and every try of each (503 under N, 200 now) carried one and the same key, the key of its row; the two older ones are `dropped expired`; no key twice |
+| `notify-rollback` | v1 with an endpoint answering 503: five open rows; `apply` of v2 with no brake (the receiver answers 503 until v2 runs); with v2 stopped two of the rows are moved back by 25 h, then the receiver answers 200: v2 sends the other three, each with the one key it had at its first try (the receiver's log of every try against the row), the two old ones are `dropped expired` and never arrive; two checkouts of its own; `rollback --yes` with data: the carry file is used, v1 is not paused, the start logs `notify-dropped` with reason `rollback` and the five restored rows, which were due when the rollback began, so a sender running before the drop would have sent them; 20 s later five keys answered 200, none twice, none for the two expired rows |
+| `notify-power-cut` | 500 checkouts one after the other, the receiver taking 20 ms an answer; after 200 of them `systemctl kill -s KILL itemlogistics` (.NET and Node); with the app down the cut must have left open deliveries (counted, more than 0); then `systemctl start`, and the rest of the checkouts must end within 300 s: every checkout answered 200 is in the database, one notification per booking, every delivery `sent 200` once the leases of the cut sends ran out, every booking's webhook arrived, none of a booking that is not in the database, duplicates (counted) carry equal keys |
+| `notify-airgap` | with the air-gap drop-in and no loopback guard: no default route, `ntfy.sh` named in `/etc/hosts` to the dummy 192.0.2.1 with a web server there, which answers from outside the app and is blocked from the app's cgroup (the proof comes first; without it the topic is not set); a random throwaway topic on the default server `https://ntfy.sh`: the target goes down after the 10 s time limit of the first send with one warning (`notify-target-down`, `timeout`), whose time is at most 13 s after the checkout began; the probe a minute later fails (the target's second step); while each of the two sends is in flight, checkouts with the topic set are timed without a break (at least 8 of its 10 s covered), and 10 s of the same batches with ntfy off right before the first and right after the probe are their control; 1000 checkouts with the topic set and 1000 with ntfy off in 200 alternating blocks of 10, each block waiting for its fan-out (10 ntfy rows after a set block, none after an off block); since the topic was set Node logged exactly one warn or error line, the `notify-target-down` (any `notify-busy`, `notify-error`, `notify-lease-lost`, `notify-failed` or other warning fails it), no line with the topic, nothing sent; two mixed halves (odd set blocks with even off blocks against the rest, 1000 each) are within 5 ms of each other (else the measurement is too noisy to judge), the p95 with the topic is at most 5 ms above the p95 without, no checkout during a send in flight took over 1 s, and their p95 is at most 5 ms above their control (all numbers printed) |
+
+The notification scenarios send only to `receiver.py`, a Python HTTP server on 127.0.0.1:7901 inside the container
+that logs each request (path, status, delivery key, event, `checkedOutBy`) and answers the status and delay the
+scenario writes into its folder; every scenario but `notify-airgap` also sets `ITEMLOGISTICS_NODE_OUTBOUND=loopback`
+in a drop-in. The bookings are checkouts through `/api/inventory/checkout` with the sign-in's token from a page.
 
 ## Last run
 
@@ -93,6 +106,34 @@ distribution; `apply` (19), `rollback` (17) and `sessions-carry` (19) pass again
 `n1-update` with one more check (a live session token sent alone, the control of the "sent alone" checks): 84 on
 Debian 13.
 
+2026-12-20, #65 step 6e, packages of commit f162df5 with the working tree of 6e, built twice by `packages.sh` (N1=1:
+v1 `26.1219.1934-il`, v2 `26.1219.1954-il`, N-1 the tag `26.1218.0849-il`, 98ccc00; and with `N1_COMMIT=c94be07`,
+master before step 6: N-1 `26.1219.0136-il`), all from the scenario files as they are in this change. On each
+distribution: `n1-notify-update` 36 checks with either N-1; `n1-notify-keep-data` 53 with 98ccc00 (the six open rows,
+all due, dropped as `older-release` by an unpaused start, none arrived) and 61 with c94be07 (four sent once, each try
+with one key, the key of its row; two `dropped expired`); `notify-rollback` 47 (three sent with their first keys, two
+`dropped expired`, the five restored rows due and dropped as `rollback` by an unpaused start, none twice);
+`notify-power-cut` 20; `notify-airgap` 32; all pass. `notify-power-cut` killed the app after 251, 255 and 269
+checkouts (Debian 13, Debian 12, Ubuntu), with 103, 107 and 112 deliveries open; 493, 486 and 485 bookings in the
+database, each with its webhook, one delivery received twice on each (same key). `systemctl kill` of systemd 252
+(Debian 12) may exit 1 ("auxiliary processes: Input/output error") although both processes are gone, so the check
+asks whether they are gone. In `notify-airgap` the first send to the blocked ntfy.sh ends at its 10 s time limit
+(`timeout`: the drop-in drops packets, no error at connect); its log line came 10.88 to 10.94 s after the first
+checkout began, the probe a minute later failed, timed checkouts covered 9.43 to 9.49 s of each send's 10 s, and Node
+logged one warn line in all (.NET none). The same scenario with a check before the timed part forced to fail (no route
+out) ends `FAIL (1)` on Debian 13: a failed check there is no longer reset.
+
+The p95 threshold: a first version timed 200 checkouts per condition in 8 blocks of 50, then 40 blocks of 10; the
+p95 of two halves of one condition differed by up to 9 ms on a quiet host (18 ms while packages were being built),
+above the 5 ms of the design. The scenario times 1000 per condition in 200 alternating blocks of 10 and checks the
+noise at the same size (two mixed halves, 1000 each). Checkout p95, topic set / ntfy off / mixed halves: Debian 13
+14.83 / 12.76 / 11.79 and 15.45 ms, Debian 12 16.45 / 14.31 / 15.40 and 15.23, Ubuntu 24.04 19.08 / 16.25 / 18.03 and
+17.50; p50 4.3 ms everywhere (the p95 of the blocks moves between runs, 7 to 23 ms on the same distribution). While a
+send was in flight, p95 / largest, against the control with ntfy off: Debian 13 5.00 / 126 ms (6.27 / 29), Debian 12
+4.98 / 140 (6.22 / 27), Ubuntu 5.87 / 137 (6.24 / 27), 2340 to 2540 checkouts against 1910 to 2140. Over the runs
+with this layout, in flight minus control was -2.6 to +3.3 ms. An earlier run of the same packages passed `apply`
+(19), `sessions-carry` (19) and `n1-keep-data` (85) again on Debian 13.
+
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|
 | Debian 13 | 257.13 | 3.5.10 | libicu76 76.1 |
@@ -106,6 +147,13 @@ Debian 13.
   devices) stay open.
 - The air gap is checked for the app's cgroup with addresses on a dummy interface; the container has no route
   anywhere, so the internet itself is not tried.
+- `notify-airgap` names `ntfy.sh` to the dummy 192.0.2.1 in `/etc/hosts`, so the push meets the drop-in and never a
+  resolver; on a site without DNS the first send should fail at once (`dns`) instead of at its time limit (not tried
+  here). Its p95 comes from a container on a shared host; the blocks alternate so that both conditions see the same
+  load, and a run whose two mixed halves differ by more than 5 ms fails as too noisy, not as a regression. The
+  in-flight checkouts and their control are timed one after the other, not alternating (the topic must stay set while
+  a send is in flight), so their p95 can differ by host load alone; the 1 s limit on each is what a checkout that
+  waits for a send would break.
 - The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.
 - The `n1-*` scenarios are browsers made of curl cookie jars: they send what a browser sends, but run no page script.
   A cookie that an answer deletes is taken out of the jar by the scenario itself, as a browser does: curl 7.88.1 of

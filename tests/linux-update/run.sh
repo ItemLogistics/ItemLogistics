@@ -5,7 +5,8 @@
 #   sh tests/linux-update/run.sh <debian13|debian12|ubuntu2404|all> [<scenario>...]     from the repository's top folder
 #
 # Scenarios (default: all): install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https
-# move-old sessions-carry n1-update n1-keep-data.
+# move-old sessions-carry n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut
+# notify-airgap.
 # PKGS=<folder of packages.sh> uses packages built before; without it packages.sh builds them into a temporary folder,
 # which is removed at the end with its throwaway key (with N1=1, n1/ for the n1-* scenarios, when one of them is asked
 # for). KEEP=1 keeps the container of a failed scenario.
@@ -24,7 +25,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 repo=$(cd "$here/../.." && pwd -P)
 ALL="install reinstall apply broken migrate-refuses rollback kill power-cut resume-fails ca https move-old sessions-carry
-n1-update n1-keep-data"
+n1-update n1-keep-data n1-notify-update n1-notify-keep-data notify-rollback notify-power-cut notify-airgap"
 DOCKER=${DOCKER:-docker}
 fail() { echo "[ctest] $*" >&2; exit 1; }
 
@@ -93,7 +94,7 @@ start() {
     "$img" sh -c 'mount -o remount,rw /sys/fs/cgroup && exec /sbin/init' >/dev/null
   booted "$c"
   "$DOCKER" exec "$c" mkdir -p /root/ctest
-  for f in lib.sh scenarios.sh n1.sh; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
+  for f in lib.sh scenarios.sh n1.sh notify.sh notify-airgap.sh receiver.py; do "$DOCKER" cp "$here/$f" "$c:/root/ctest/$f"; done
   "$DOCKER" cp "$repo/linux/inventorystore.service" "$c:/root/ctest/inventorystore.service"
 }
 # Waits for systemd in $1, then adds the dummy LAN interface (again after a restart: the network namespace is new).
