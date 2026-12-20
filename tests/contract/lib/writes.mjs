@@ -108,7 +108,7 @@ Object.assign(NO_WRITE_CASE, {
 });
 
 // The GET routes that write, which phase B must cover too.
-export const WRITING_GETS = ['GET /api/barcode-lookup', 'GET /api/sds/lookup', 'GET /api/scan/move/{requestId}'];
+export const WRITING_GETS = ['GET /api/scan/move/{requestId}'];
 
 const dir = new URL('../', import.meta.url);
 

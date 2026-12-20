@@ -5,7 +5,7 @@
 import { W } from '../lib/write-fixtures.mjs';
 
 export default [
-    { name: 'barcode-lookup-miss', method: 'GET', path: `/api/barcode-lookup?barcode=${W.barcodeMiss}`, identity: 'staff' },
-    { name: 'sds-lookup', method: 'GET', path: `/api/sds/lookup?itemId=${W.item.solvent}&name=Acetone`, identity: 'manager' },
+    { name: 'barcode-lookup-miss', path: `/api/barcode-lookup?barcode=${W.barcodeMiss}`, identity: 'staff' },
+    { name: 'sds-lookup', path: `/api/sds/lookup?itemId=${W.item.solvent}&name=Acetone`, identity: 'manager' },
     { name: 'metadata-refresh', path: `/api/metadata/${W.metadata.cached}/refresh`, route: '/api/metadata/{id:int}/refresh', identity: 'manager' },
 ];

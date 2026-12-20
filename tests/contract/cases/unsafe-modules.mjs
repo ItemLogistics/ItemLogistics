@@ -1,7 +1,8 @@
 // The unsafe routes of the modules (all on in a contract run) and of the API key management, sent so that nothing is
 // changed and no other server is asked: a body the handler refuses, or an id that does not exist (deleting one, or
-// switching an API key that does not exist, is a no-op that still answers 200). Also the two GET routes that would
-// write or go online for a new value (barcode-lookup, sds/lookup), asked only in ways that do neither. The first case
+// switching an API key that does not exist, is a no-op that still answers 200). Also the two lookup routes that would
+// write or go online for a new value (barcode-lookup, sds/lookup; POST since #65 step 7c, GET before), asked only in
+// ways that do neither. The first case
 // of a route goes to all seven identities, the further ones only to the roles that are let through. withoutCsrf adds
 // each unsafe request once more without the antiforgery token. The cases carry their module's name (`module`) and are
 // sent once more with it off (modules.json).
@@ -35,19 +36,19 @@ export default withoutCsrf([
     // A cached barcode is answered from the database; an unknown one is looked up online and saved (phase B:
     // writes-lookups, with the network blocked).
     {
-        name: 'barcode-lookup-cached', module: 'lookup', path: `/api/barcode-lookup?barcode=${F.barcode}`,
+        name: 'barcode-lookup-cached', module: 'lookup', method: 'POST', path: `/api/barcode-lookup?barcode=${F.barcode}`,
         partial: 'a barcode that is not cached is looked up online and saved; phase B covers it only with the network blocked (nothing found, nothing saved)',
     },
-    { name: 'barcode-lookup-blank', module: 'lookup', path: '/api/barcode-lookup?barcode=%20', identities: ['admin', 'manager', 'viewer', 'staff'] },
+    { name: 'barcode-lookup-blank', module: 'lookup', method: 'POST', path: '/api/barcode-lookup?barcode=%20', identities: ['admin', 'manager', 'viewer', 'staff'] },
 
     { name: 'sds-delete-missing', module: 'sds', method: 'POST', path: `/api/sds/${missing}/delete`, route: '/api/sds/{id:int}/delete' },
     // Without a name nothing is looked up; with one, PubChem is asked and the item's sheets replaced (phase B:
     // writes-lookups, with the network blocked).
     {
-        name: 'sds-lookup-no-name', module: 'sds', path: `/api/sds/lookup?itemId=${missing}&name=`,
+        name: 'sds-lookup-no-name', module: 'sds', method: 'POST', path: `/api/sds/lookup?itemId=${missing}&name=`,
         partial: 'a name is looked up at PubChem and replaces the sheets of the item; phase B covers it only with the network blocked (no match, nothing written)',
     },
-    { name: 'sds-lookup-blank', module: 'sds', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
+    { name: 'sds-lookup-blank', module: 'sds', method: 'POST', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
 
     { name: 'webhook-create-empty', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: {} },
     { name: 'webhook-create-no-scheme', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'hooks.example.test/inventory' }, identities: ADMIN },

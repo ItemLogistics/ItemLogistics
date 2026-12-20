@@ -598,7 +598,7 @@ async function lookupAddSds() {
     btn.disabled = true;
     status.innerHTML = '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>' + t('Searching PubChem…') + '</span>';
     try {
-        var res = await fetch('/api/sds/lookup?itemId=0&name=' + encodeURIComponent(name));
+        var res = await fetch('/api/sds/lookup?itemId=0&name=' + encodeURIComponent(name), { method: 'POST' });
         if (!res.ok) { status.innerHTML = '<span class="text-danger">' + t('Lookup failed.') + '</span>'; return; }
         var data = await res.json();
         if (!data.success) {
@@ -818,7 +818,7 @@ async function saveAddItem() {
             // Attach the previewed SDS data to the freshly created item (SDS module).
             if (window.modules && window.modules.sds && _addSdsName && data.id) {
                 try {
-                    await fetch('/api/sds/lookup?itemId=' + data.id + '&name=' + encodeURIComponent(_addSdsName));
+                    await fetch('/api/sds/lookup?itemId=' + data.id + '&name=' + encodeURIComponent(_addSdsName), { method: 'POST' });
                 } catch {}
             }
             _addItemModal.hide();
