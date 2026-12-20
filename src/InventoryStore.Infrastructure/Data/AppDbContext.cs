@@ -22,7 +22,6 @@ public class AppDbContext : DbContext
     public DbSet<ProductMetadata> ProductMetadata => Set<ProductMetadata>();
     public DbSet<SafetyDataSheet> SafetyDataSheets => Set<SafetyDataSheet>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
-    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<KitComponent> KitComponents => Set<KitComponent>();
     public DbSet<KitCheckout> KitCheckouts => Set<KitCheckout>();
     public DbSet<KitConsumableAllocation> KitConsumableAllocations => Set<KitConsumableAllocation>();
@@ -216,16 +215,6 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(m => m.InventoryItemId)
              .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ApiKey>(e =>
-        {
-            e.HasKey(k => k.Id);
-            e.Property(k => k.Name).IsRequired().HasMaxLength(100);
-            e.Property(k => k.KeyHash).IsRequired().HasMaxLength(64);
-            e.Property(k => k.Prefix).IsRequired().HasMaxLength(16);
-            e.Property(k => k.PreviousKeyHash).HasMaxLength(64);
-            e.HasIndex(k => k.KeyHash).IsUnique();
         });
 
         modelBuilder.Entity<Client>(e =>

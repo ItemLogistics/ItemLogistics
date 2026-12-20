@@ -1,7 +1,6 @@
 [
 {"method":"GET","path":"/.well-known/acme-challenge/{token}","kind":"middleware","source":"src/InventoryStore.App/Services/LetsEncrypt.cs:22","notes":"Only while Let's Encrypt is on (startup filter, before the pipeline). The HTTP-01 answer for a running order, else 404."},
-{"method":"GET","path":"/api/docs","kind":"middleware","source":"src/InventoryStore.App/Program.cs:748","notes":"Swagger UI, redirects to /api/docs/index.html. 404 while the api module is off (Program.cs:737-746)."},
-{"method":"GET","path":"/api/docs/v1/openapi.json","kind":"middleware","source":"src/InventoryStore.App/Program.cs:747","notes":"The OpenAPI document of the Public API. 404 while the api module is off (Program.cs:737-746)."},
-{"method":"GET","path":"/api/docs/{**file}","kind":"middleware","source":"src/InventoryStore.App/Program.cs:748","notes":"Swagger UI: index.html and its scripts and styles. 404 while the api module is off (Program.cs:737-746)."},
-{"method":"GET","path":"/{**file}","kind":"static","source":"src/InventoryStore.App/Program.cs:717","notes":"Static files from src/InventoryStore.App/wwwroot, no sign-in needed."}
+{"method":"GET","path":"/api/docs","kind":"middleware","source":"src/InventoryStore.App/Program.cs:340","notes":"Swagger UI, redirects to /api/docs/index.html. 404 while the api module is off (Program.cs:330-339)."},
+{"method":"GET","path":"/api/docs/{**file}","kind":"middleware","source":"src/InventoryStore.App/Program.cs:340","notes":"Swagger UI: index.html and its scripts and styles; the document it shows, v1/openapi.json, is a route Node answers (routes.json). 404 while the api module is off (Program.cs:330-339)."},
+{"method":"GET","path":"/{**file}","kind":"static","source":"src/InventoryStore.App/Program.cs:308","notes":"Static files from src/InventoryStore.App/wwwroot, no sign-in needed."}
 ]

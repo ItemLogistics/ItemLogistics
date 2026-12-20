@@ -17,21 +17,7 @@ public sealed record ApiError(
 public sealed record ConsumeItemRequest(int Quantity, string? Notes = null);
 public sealed record RestockItemRequest(int Quantity, string? Notes = null);
 
-// ── Responses ─────────────────────────────────────────────────────────────
-public sealed record ConsumableDto(
-    int Id,
-    string Name,
-    string? Sku,
-    int Quantity,
-    int MinimumQuantity,
-    bool IsLowStock,
-    string? Location,
-    string? Category,
-    DateOnly? ExpiryDate,
-    DateTime UpdatedAt);
-
-public sealed record ConsumableListResponse(int Count, IReadOnlyList<ConsumableDto> Items);
-
+// ── Responses (the reads' DTOs are Node's since #65 step 7h, server/src/modules/public-api/v1.ts) ──
 // Result of a consume / restock: the change applied and the stock level afterwards.
 public sealed record StockChangeResponse(
     int Id,

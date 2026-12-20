@@ -29,7 +29,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IClientRepository, ClientRepository>();
         services.AddScoped<ISafetyDataSheetRepository, SafetyDataSheetRepository>();
         services.AddScoped<IStockMovementRepository, StockMovementRepository>();
-        services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IKitRepository, KitRepository>();
         services.AddScoped<IVendorRepository, VendorRepository>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();

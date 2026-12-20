@@ -28,22 +28,22 @@ https://github.com/dotnet/efcore/blob/main/LICENSE.txt
 
 ---
 
-## Swashbuckle.AspNetCore
+## Swashbuckle.AspNetCore.SwaggerUI
 
 **Copyright** (c) 2016 Richard Morris  
 **License:** MIT  
 https://github.com/domaindrivendev/Swashbuckle.AspNetCore/blob/master/LICENSE
 
-Generates the OpenAPI document for the Public API and bundles the Swagger UI, which is
+Bundles the Swagger UI that shows the Public API's OpenAPI document, which is
 licensed under Apache License 2.0 (https://github.com/swagger-api/swagger-ui/blob/master/LICENSE).
 
 ---
 
-## Microsoft.OpenApi and Microsoft.Extensions.Hosting.Systemd
+## Microsoft.Extensions.Hosting.Systemd
 
 **Copyright** (c) Microsoft Corporation and .NET Foundation and Contributors  
 **License:** MIT  
-https://github.com/microsoft/OpenAPI.NET/blob/main/LICENSE and https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
 
 ---
 

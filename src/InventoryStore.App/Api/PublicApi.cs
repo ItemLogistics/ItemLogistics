@@ -5,8 +5,9 @@ using InventoryStore.Domain.Enums;
 
 namespace InventoryStore.App.Api;
 
-// The Public API: keyed, consumables-only access to stock levels and usage. Mounted under
-// /api/v1 and documented by Swagger (see the "v1" document in Program.cs).
+// The Public API's two stock changes under /api/v1, which book stock and stay here until stock moves (#65 step 10). The
+// reads, the keys and the document are Node's since step 7h (server/src/modules/public-api); PublicApiFilter asks Node
+// for the key check.
 internal static class PublicApi
 {
     private const int MaxNotesLength = 500;
@@ -16,89 +17,14 @@ internal static class PublicApi
 
     internal static IEndpointRouteBuilder MapPublicApi(this IEndpointRouteBuilder endpoints)
     {
-        var api = endpoints.MapGroup("/api/v1")
-            .WithGroupName("v1")
-            .WithTags("Consumables")
-            .AddEndpointFilter<PublicApiFilter>();
-
-        api.MapGet("/consumables", ListAsync)
-            .WithSummary("List consumables")
-            .WithDescription("Returns every consumable item. Use q to filter by name, SKU or location, and lowStock=true to return only items at or below their minimum quantity.")
-            .Produces<ConsumableListResponse>()
-            .ProducesApiErrors(401, 403, 404);
-
-        api.MapGet("/consumables/{id:int}", GetByIdAsync)
-            .WithSummary("Get a consumable by id")
-            .Produces<ConsumableDto>()
-            .ProducesApiErrors(401, 403, 404, 409);
-
-        api.MapGet("/consumables/by-sku/{sku}", GetBySkuAsync)
-            .WithSummary("Get a consumable by SKU")
-            .WithDescription("SKU match is exact and case-insensitive.")
-            .Produces<ConsumableDto>()
-            .ProducesApiErrors(401, 403, 404);
-
-        api.MapPost("/consumables/{id:int}/consume", ConsumeAsync)
-            .WithSummary("Record usage")
-            .WithDescription("Deducts quantity from stock. Fails with INSUFFICIENT_QUANTITY (409) when the amount requested is more than what is in stock, and the response includes both requested and available.")
-            .Accepts<ConsumeItemRequest>("application/json")
-            .Produces<StockChangeResponse>()
-            .ProducesApiErrors(400, 401, 403, 404, 409);
-
-        api.MapPost("/consumables/{id:int}/restock", RestockAsync)
-            .WithSummary("Add stock")
-            .WithDescription("Adds quantity to stock, for example to correct an over-reported usage.")
-            .Accepts<RestockItemRequest>("application/json")
-            .Produces<StockChangeResponse>()
-            .ProducesApiErrors(400, 401, 403, 404, 409);
-
+        var api = endpoints.MapGroup("/api/v1").AddEndpointFilter<PublicApiFilter>();
+        // No content-type rule: a body that is not JSON reaches the key check, then ReadBodyAsync's 400 (#80)
+        api.MapPost("/consumables/{id:int}/consume", ConsumeAsync);
+        api.MapPost("/consumables/{id:int}/restock", RestockAsync);
         return endpoints;
     }
 
-    private static RouteHandlerBuilder ProducesApiErrors(this RouteHandlerBuilder b, params int[] statuses)
-    {
-        foreach (var s in statuses) b.Produces<ApiErrorResponse>(s);
-        return b;
-    }
-
     // ── Handlers ──────────────────────────────────────────────────────────
-    private static async Task<IResult> ListAsync(string? q, bool? lowStock, IInventoryService inventory)
-    {
-        var items = (await inventory.GetAllItemsAsync()).Where(i => i.ItemType == ItemType.Consumable);
-
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            var term = q.Trim();
-            items = items.Where(i =>
-                i.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || (i.SKU?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
-                || (i.Location?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
-        }
-        if (lowStock == true)
-            items = items.Where(i => i.IsLowStock);
-
-        var list = items.OrderBy(i => i.Name).Select(ToDto).ToList();
-        return Results.Ok(new ConsumableListResponse(list.Count, list));
-    }
-
-    private static async Task<IResult> GetByIdAsync(int id, IInventoryService inventory)
-    {
-        var item = await inventory.GetItemAsync(id);
-        if (item is null) return ItemNotFound();
-        if (item.ItemType != ItemType.Consumable) return NotConsumable(item);
-        return Results.Ok(ToDto(item));
-    }
-
-    private static async Task<IResult> GetBySkuAsync(string sku, IInventoryService inventory)
-    {
-        sku = sku.Trim();
-        var match = (await inventory.SearchItemsAsync(sku))
-            .FirstOrDefault(i => string.Equals(i.SKU, sku, StringComparison.OrdinalIgnoreCase));
-        // A SKU that belongs to a reusable or kit is reported as not found: this API only exposes consumables.
-        if (match is null || match.ItemType != ItemType.Consumable) return ItemNotFound();
-        return Results.Ok(ToDto(match));
-    }
-
     private static async Task<IResult> ConsumeAsync(
         int id, HttpContext http, IInventoryService inventory, ICheckoutService checkout)
     {
@@ -186,8 +112,4 @@ internal static class PublicApi
     private static IResult NotConsumable(InventoryItemDto item) =>
         Error(StatusCodes.Status409Conflict, "NOT_CONSUMABLE",
             $"'{item.Name}' is a {item.ItemType.ToString().ToLowerInvariant()} item. The API only handles consumables.");
-
-    private static ConsumableDto ToDto(InventoryItemDto i) => new(
-        i.Id, i.Name, i.SKU, i.Quantity, i.MinimumQuantity, i.IsLowStock,
-        i.Location, i.CategoryName, i.ExpiryDate, i.UpdatedAt);
 }

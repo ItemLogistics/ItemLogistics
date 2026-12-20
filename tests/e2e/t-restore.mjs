@@ -28,19 +28,21 @@ const restore = async f => {
 const item = q(live, 'select Id from InventoryItems where ItemType=0 order by Quantity desc limit 1')[0].Id;
 const tally = codes => s => { codes[s] = (codes[s] || 0) + 1; };
 
-// Load from another program through an API key. The key is made before the backup, so every restore has it; its requests
-// carry no sign-in of a person, so a restore does not end them.
+// Load from other programs through API keys, one per loop: each key may send 600 requests at once, then 20 a second
+// (#65 step 7h), and a 429 is load that never reaches the database. The keys are made before the backup, so every restore
+// has them; their requests carry no sign-in of a person, so a restore does not end them.
 run(live, "insert or replace into AppSettings(Key,Value,UpdatedAt) values('module.api.enabled','true','2026-01-01 00:00:00')");
 await page.goto('/Inventory');
-const key = (await (await apiPost(page, '/api/apikeys', { name: 'restore load' })).json()).key;
+const keys = [];
+for (let i = 0; i < 4; i++) keys.push((await (await apiPost(page, '/api/apikeys', { name: 'restore load ' + i })).json()).key);
 const b = await backup('b.db'); const n = q(b, 'select count(*) n from InventoryItems')[0].n;
 ok(n > 10, 'backup holds the live data', n + ' items');
 run(b, "update InventoryItems set Name='R-'||Name; insert or replace into AppSettings(Key,Value,UpdatedAt) values('general.timezone','Asia/Tokyo','2026-01-01 00:00:00')");
 let stop = false; const codes = {};
-const apiLoad = async () => {
+const apiLoad = async (_, i) => {
   while (!stop) for (const p of ['restock', 'consume']) {
     const s = await fetch(`http://127.0.0.1:${port}/api/v1/consumables/${item}/${p}`, { method: 'POST',
-      headers: { 'X-Api-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: 1 }) }).then(r => r.status, () => 'err');
+      headers: { 'X-Api-Key': keys[i], 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: 1 }) }).then(r => r.status, () => 'err');
     tally(codes)(s);
   }
 };
@@ -53,7 +55,7 @@ for (let i = 0; i < 15; i++) {
 }
 stop = true; await Promise.all(loops);
 ok(good === 15, '15 restores under load intact', good + ', slowest ' + max + ' ms, changes ' + JSON.stringify(codes));
-ok((codes[200] || 0) > 100 && !codes[401], 'the load went on through every restore', JSON.stringify(codes));
+ok((codes[200] || 0) > 100 && !codes[401] && !codes[429], 'the load went on through every restore', JSON.stringify(codes));
 console.log('     message:', last.text);
 ok(await page.evaluate(() => document.documentElement.outerHTML.includes('Asia/Tokyo')), 'time zone of the backup is used at once');
 ok(q(live + '.bak', 'pragma integrity_check')[0].integrity_check === 'ok', '.bak is intact');

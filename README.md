@@ -411,8 +411,9 @@ like a password. The API covers consumables only.
 | `POST /api/v1/consumables/{id}/consume` | record usage, body `{"quantity": 2, "notes": "..."}` |
 | `POST /api/v1/consumables/{id}/restock` | add stock |
 
-Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409). The interactive documentation is at
-`/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is on.
+Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409). Each key may send 600 requests at once, then 20
+a second; above that every route answers 429 `RATE_LIMITED`, with `Retry-After` in seconds. The interactive documentation
+is at `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is on.
 
 `GET /health` answers `Healthy` (200) when the database answers, else 503. `/health?node=1` also needs the Node
 server. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.

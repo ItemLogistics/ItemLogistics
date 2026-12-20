@@ -893,6 +893,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <li>Add stock back, for example to fix an over-reported use</li>
       </ul>
       <p>Every use or restock done through the API appears in the activity log and the usage history, labelled with the name of the key, for example <em>api:Kitchen scale</em>. Low stock alerts and webhooks fire just as they do for changes made in the app.</p>
+      <p>Each key may send 600 requests at once, then 20 a second. Requests above that are refused with <code>RATE_LIMITED</code> until the key has room again.</p>
 
       <h3>Error messages</h3>
       <p>When something goes wrong, the API answers with a short code and a plain message, so the other system can react properly. For example, asking to use more than is in stock returns <code>INSUFFICIENT_QUANTITY</code> along with how many were requested and how many are available.</p>
@@ -906,6 +907,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
           <tr><td><code>MISSING_API_KEY</code> / <code>INVALID_API_KEY</code></td><td>No key was sent, or the key is not recognised</td></tr>
           <tr><td><code>API_KEY_DISABLED</code></td><td>The key has been disabled</td></tr>
           <tr><td><code>API_DISABLED</code></td><td>The Public API module is switched off</td></tr>
+          <tr><td><code>RATE_LIMITED</code></td><td>Too many requests with this key; wait the seconds given in the <code>Retry-After</code> header</td></tr>
         </tbody>
       </table>
 
