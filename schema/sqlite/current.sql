@@ -40,24 +40,6 @@ CREATE TABLE "Categories" (
     "NumberTemplateId" INTEGER NULL
 );
 
-CREATE TABLE "ChatConversations" (
-    "Id" INTEGER NOT NULL CONSTRAINT "PK_ChatConversations" PRIMARY KEY AUTOINCREMENT,
-    "CreatedAt" TEXT NOT NULL,
-    "LastMessageAt" TEXT NOT NULL,
-    "UserId" INTEGER NULL,
-    CONSTRAINT "FK_ChatConversations_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
-);
-
-CREATE TABLE "ChatMessages" (
-    "Id" INTEGER NOT NULL CONSTRAINT "PK_ChatMessages" PRIMARY KEY AUTOINCREMENT,
-    "ConversationId" INTEGER NOT NULL,
-    "Role" INTEGER NOT NULL,
-    "Content" TEXT NOT NULL,
-    "ToolTrace" TEXT NULL,
-    "CreatedAt" TEXT NOT NULL,
-    CONSTRAINT "FK_ChatMessages_ChatConversations_ConversationId" FOREIGN KEY ("ConversationId") REFERENCES "ChatConversations" ("Id") ON DELETE CASCADE
-);
-
 CREATE TABLE "CheckoutRecords" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_CheckoutRecords" PRIMARY KEY AUTOINCREMENT,
     "InventoryItemId" INTEGER NOT NULL,
@@ -369,10 +351,6 @@ CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key");
 
 CREATE UNIQUE INDEX "IX_Categories_Name" ON "Categories" ("Name");
 
-CREATE INDEX "IX_ChatConversations_UserId" ON "ChatConversations" ("UserId");
-
-CREATE INDEX "IX_ChatMessages_ConversationId" ON "ChatMessages" ("ConversationId");
-
 CREATE INDEX "IX_CheckoutRecords_InventoryItemId" ON "CheckoutRecords" ("InventoryItemId");
 
 CREATE INDEX "IX_CheckoutRecords_KitCheckoutId" ON "CheckoutRecords" ("KitCheckoutId");
@@ -453,3 +431,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0002_normalize', '2
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0003_signin', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0004_notify', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0005_no_usage_id', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0006_no_assistant', '2000-01-01 00:00:00');

@@ -1,3 +1,5 @@
+using System.Globalization;
+using InventoryStore.App.Node;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
@@ -222,5 +224,42 @@ public class DatabaseBackupTests : IAsyncLifetime
         await RestoreAsync(backup);
 
         Assert.Equal(Plenty, await Stock());
+    }
+
+    [Fact]
+    public async Task ARestore_EndsTheReminderOfAWipeStillOwed()
+    {
+        var backup = await BackupAsync();
+        var reminder = _db.File + ".wipe-pending";
+        await File.WriteAllTextAsync(reminder, "the rebuild was stopped before it ended\n", TestContext.Current.CancellationToken);
+
+        await RestoreAsync(backup);
+
+        Assert.False(File.Exists(reminder));
+    }
+
+    [Fact]
+    public void ARestoreRefusedForLackOfRoom_IsShownInTheAdminsLanguage()
+    {
+        const string line = """{"level":"error","event":"refused","reason":"the copy to restore could not be rebuilt","code":"restore-wipe-room","folder":"/var/tmp","free":3,"need":120}""";
+        var room = NodeMigrate.Refusal(line, "the copy to restore could not be rebuilt");
+        var failed = NodeMigrate.Refusal("""{"event":"refused","code":"restore-wipe-failed"}""", "database is locked");
+        // A copy that needs migrating is refused before the rebuild when its folder lacks the room for that
+        var migrate = NodeMigrate.Refusal("""{"event":"refused","reason":"no room","code":"restore-room","folder":"/tmp","free":40,"need":316}""", "no room");
+        var ui = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de");
+            Assert.Equal("Die hochgeladene Sicherung konnte nicht neu aufgebaut werden: in /var/tmp sind 3 MB frei, nötig sind 120 MB. "
+                + "Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.", NodeMigrate.RestoreText(room));
+            Assert.StartsWith("Die hochgeladene Sicherung konnte nicht neu aufgebaut werden. Erneut", NodeMigrate.RestoreText(failed));
+            Assert.Equal("Die hochgeladene Sicherung konnte nicht auf den aktuellen Stand gebracht werden: in /tmp sind 40 MB frei, "
+                + "nötig sind 316 MB. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.",
+                NodeMigrate.RestoreText(migrate));
+        }
+        finally { CultureInfo.CurrentUICulture = ui; }
+        // The English reason for the log; other refusals keep the page's text with the reason
+        Assert.Equal("the copy to restore could not be rebuilt", room.Message);
+        Assert.Null(NodeMigrate.RestoreText(NodeMigrate.Refusal("""{"event":"refused","reason":"newer"}""", "newer")));
     }
 }

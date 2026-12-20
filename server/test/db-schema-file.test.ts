@@ -12,6 +12,7 @@ import { EXTRA_INDEXES, m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { CONVERSATION_OWNER, SIGNIN_TABLES } from '../src/db/migrations/m0003-signin.ts';
 import { NOTIFY_SEED, NOTIFY_TABLES } from '../src/db/migrations/m0004-notify.ts';
 import { FLAG_ADD, FLAG_GET, FLAG_SEED, FLAG_SET, USAGE_ID_DELETE } from '../src/db/migrations/m0005-no-usage-id.ts';
+import { KEY_GET, REMOVED_SETTINGS, REMOVED_TABLES, SECURE_DELETE } from '../src/db/migrations/m0006-no-assistant.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -39,6 +40,8 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(USAGE_ID_DELETE), '52f918a551d1c992ede79314766b6dc0917ed5a750f60fcdbd5b28138b45926d');
     assert.equal(sha256([FLAG_GET, FLAG_ADD, FLAG_SET].join('\n')), '08d674ee49360f50e4c031d859f85d53c31afd8eae1eb185d525848aa1c9a70d');
     assert.equal(sha256(FLAG_SEED), '817b96011ac09f631732d7214e980d53a8810c013fed56bf8e3a72de3c1e12d9');
+    assert.equal(sha256([SECURE_DELETE, REMOVED_SETTINGS.join(','), KEY_GET].join('\n')), '31d1b8fab089b05cf5029bdb51583737484c3fdcbaec8c3952975cae0f71b140');
+    assert.equal(sha256(REMOVED_TABLES.join(',')), 'ca13a2e010e1fd77f0bbc560cee18231f7195ea10e09ebdd9c5946f5f7734d15');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */

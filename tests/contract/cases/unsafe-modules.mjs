@@ -49,14 +49,6 @@ export default withoutCsrf([
     },
     { name: 'sds-lookup-blank', module: 'sds', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
 
-    // Without a message nothing is asked; with one, the AI provider is, once a key is set (phase B: writes-modules, without
-    // a key).
-    {
-        name: 'chat-ask-empty', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: {},
-        partial: 'with an AI key set, a message asks the AI provider; phase B covers it only without a key',
-    },
-    { name: 'chat-ask-blank', module: 'ai', method: 'POST', path: '/api/ai/chat/ask', json: { message: '   ' }, identities: ['admin', 'manager', 'viewer', 'staff'] },
-
     { name: 'webhook-create-empty', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: {} },
     { name: 'webhook-create-no-scheme', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: { url: 'hooks.example.test/inventory' }, identities: ADMIN },
     // Only http and https are saved (#80); on Linux Uri.TryCreate takes a path starting with "/" as an absolute file URL.

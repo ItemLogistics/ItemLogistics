@@ -106,8 +106,6 @@ public partial class IndexModel : PageModel
     public int    ForecastWindowDays { get; private set; } = 30;
     public bool   KitsReconcileEnabled { get; private set; }
     public string KitsReconcileMode    { get; private set; } = "used";
-    public bool   AiApiKeySet { get; private set; }
-    public string? AiModel    { get; private set; }
     public bool    EmailApiKeySet   { get; private set; }
     public bool    EmailSecretKeySet { get; private set; }
     public string? EmailFromAddress { get; private set; }
@@ -236,8 +234,6 @@ public partial class IndexModel : PageModel
             ForecastWindowDays = int.TryParse(await _settingsService.GetAsync("module.forecast.windowdays"), out var w) && w > 0 ? w : 30;
             KitsReconcileEnabled = await _settingsService.GetAsync("module.kits.reconcile") == "true";
             KitsReconcileMode    = await _settingsService.GetAsync("module.kits.reconcile.mode") ?? "used";
-            AiApiKeySet = !string.IsNullOrWhiteSpace(await _settingsService.GetAsync("module.ai.apiKey"));
-            AiModel     = await _settingsService.GetAsync("module.ai.model");
 
             EmailApiKeySet    = !string.IsNullOrWhiteSpace(await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.ApiKeySettingKey));
             EmailSecretKeySet = !string.IsNullOrWhiteSpace(await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.SecretKeySettingKey));
@@ -775,7 +771,7 @@ public partial class IndexModel : PageModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Database restore failed.");
-            return RedirectWithMessage("database", error: T("Restore failed: {0}", ex.Message));
+            return RedirectWithMessage("database", error: NodeMigrate.RestoreText(ex) ?? T("Restore failed: {0}", ex.Message));
         }
         finally
         {
@@ -833,18 +829,8 @@ public partial class IndexModel : PageModel
         return RedirectWithMessage("modules", success: T("Kit settings saved."), section: "kits");
     }
 
-    // Blank apiKey means "keep the existing key" (mirrors the not-shown password input) --
-    // there is no way to clear it back to unconfigured from this form, only replace it.
-    public async Task<IActionResult> OnPostSaveAiSettingsAsync(string? apiKey, string? model)
-    {
-        if (!User.IsInRole("Admin")) return Forbid();
-        if (!string.IsNullOrWhiteSpace(apiKey))
-            await _settingsService.SetAsync("module.ai.apiKey", apiKey.Trim());
-        await _settingsService.SetAsync("module.ai.model", string.IsNullOrWhiteSpace(model) ? null : model.Trim());
-        return RedirectWithMessage("modules", success: T("AI Assistant settings saved."), section: "ai");
-    }
-
-    // Blank apiKey/secretKey means "keep the existing value" -- mirrors OnPostSaveAiSettingsAsync.
+    // Blank apiKey/secretKey means "keep the existing value" (mirrors the not-shown password input) --
+    // there is no way to clear them back to unconfigured from this form, only replace them.
     public async Task<IActionResult> OnPostSaveEmailSettingsAsync(
         string? apiKey, string? secretKey, string? fromAddress, string? fromName)
     {

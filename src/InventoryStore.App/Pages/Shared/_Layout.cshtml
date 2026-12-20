@@ -1062,12 +1062,6 @@ else
         <script src="~/js/scan-several.js" asp-append-version="true"></script>
     }
     <script src="~/js/scanner.js" asp-append-version="true"></script>
-
-    @if (_moduleMap.TryGetValue("ai", out var _aiEnabled) && _aiEnabled)
-    {
-        @await Html.PartialAsync("_ChatWidget")
-        <script src="~/js/chat-widget.js" asp-append-version="true"></script>
-    }
     </text>
 }
 @await RenderSectionAsync("Scripts", required: false)

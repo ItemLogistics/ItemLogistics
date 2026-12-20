@@ -10,7 +10,7 @@ namespace InventoryStore.App.Pages.Settings;
 /// <summary>What the card "Connections to the internet" shows.</summary>
 public sealed record InternetConnections(
     bool Maps, bool Updates, bool UpdatesConfigured, bool Tunnels,
-    bool Lookup, bool SafetyData, bool Assistant, bool Email, bool Webhooks,
+    bool Lookup, bool SafetyData, bool Email, bool Webhooks,
     bool Ntfy, string NtfyServer, bool LetsEncrypt)
 {
     public static async Task<InternetConnections> LoadAsync(
@@ -24,7 +24,7 @@ public sealed record InternetConnections(
             await switches.IsOnAsync(InternetSwitches.Updates),
             updates.IsConfigured,
             await switches.IsOnAsync(InternetSwitches.Tunnels),
-            on["lookup"], on["sds"], on["ai"], on["email"], on["webhooks"],
+            on["lookup"], on["sds"], on["email"], on["webhooks"],
             await HasAsync("ntfy.topic"),
             await settings.GetAsync("ntfy.server") ?? "https://ntfy.sh",
             // Behind a reverse proxy the app leaves certificates to the proxy.

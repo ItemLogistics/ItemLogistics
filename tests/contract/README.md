@@ -120,8 +120,8 @@ what they answer while Node cannot (503) is checked there too. When a manifest t
 
 ## Modules switched off
 
-Each of the twelve modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
-ai, email, lookup) is switched off once, after the cases ran with every module on. While it is off, the run sends the
+Each of the eleven modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
+email, lookup) is switched off once, after the cases ran with every module on. While it is off, the run sends the
 cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
@@ -193,8 +193,7 @@ effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs
   the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the admin, with the
   harness's receiver as the ntfy server (`writes/ntfy.mjs`)
 - stopped before the effect: the other tunnel starts (no token or subdomain)
-- covered by phase B only where nothing leaves the machine: `/api/ai/chat/ask` (no AI key is set),
-  `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
+- covered by phase B only where nothing leaves the machine: `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
   `/api/sds/lookup` (a name), which go online, and save what they find, through the dead proxy of `app.sh`
 
 `/api/scan/move/{requestId}` is read in phase A only for the lists the seed saved, as asking about any other id saves it
@@ -213,8 +212,8 @@ tunnel forms stop at its lock. Partial here (the allowed writes of these routes 
 reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
-  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the five module settings (`SaveCostSettings`,
-  `SaveForecastSettings`, `SaveKitsSettings`, `SaveAiSettings`, `SaveEmailSettings`) and `SavePublicViewSetting`
+  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the four module settings (`SaveCostSettings`,
+  `SaveForecastSettings`, `SaveKitsSettings`, `SaveEmailSettings`) and `SavePublicViewSetting`
 - stopped before the effect: `SendTestEmail` (no address), `RestoreBackup` (no file), the HTTPS and tunnel forms (the
   proxy lock)
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie,
@@ -297,7 +296,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`ApiKeyCrypto.Hash`), and for
   the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
   admin signs in with the new password and no longer with the old one. The secrets a settings form saves (the ntfy
-  token, the AI and Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
+  token, the Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
   `checks.secretsSaved` says whether each was stored as sent. A changed setting keeps its `Key` in the record.
 - **Sign-ins.** The page writes that end a sign-in (a new role, password or suspension, a deleted user, a reset link,
   the restore) and those of the sign-in pages each work on a user of their own (`lib/page-fixtures.mjs`, all with the
@@ -358,19 +357,21 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `node tests/contract/only-removed.mjs <git ref>` compares `expected/` with that commit and accepts only deleted
   files, deleted records and, in a page record, removed digest entries that contain one of the exact markers of the
   removed feature (`MARKERS`, case-sensitive, never a bare word). It prints each accepted difference with what allowed
-  it and fails on any other. Step 7a (the usage message): `Usage message`, `PostHog`, `usage-report`.
+  it and fails on any other. Step 7a (the usage message): `Usage message`, `PostHog`, `usage-report`. Step 7b (the AI
+  assistant): `#ai-chat-`, `section=ai` (only at the end of a link), `AI Assistant`, `KI-Assistent`, `module.ai.`, and
+  two shape rules for entries without a marker (`SHAPES`): the widget's form, beside a lost `#ai-chat-` button, and
+  one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update
   check, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason
   for each. So do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the
   HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
   forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
-  no tunnel runs, and ntfy and the AI provider are asked only by other routes. The forgotten password is sent while
+  no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
   `writes/page-config.mjs` has email delivery set up (`forgot-password`, between the English and the German email
   settings): it saves a new reset code and marks the user's older ones used, and its mail dies at the dead proxy of
   `app.sh`; a mail that goes out stays uncovered (`partial` in `cases/unsafe-pages-auth.mjs`). The routes that go
-  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`), and the
-  AI assistant without a key: their `partial` in `cases/unsafe-modules.mjs` says that the path with an answering
-  source stays uncovered.
+  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`): their
+  `partial` in `cases/unsafe-modules.mjs` says that the path with an answering source stays uncovered.
 - **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
@@ -443,7 +444,7 @@ those answers, and it must not fail the contract for them either.
   the step it has reached.
 - **Open.** Decided, but without a record to carry it (needs a case):
   - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`,
-    `SaveAiSettings`, `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs
+    `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs
     in phase B, with the module off.
   - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not
     part of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its
@@ -454,6 +455,5 @@ those answers, and it must not fail the contract for them either.
   - #87 item 5 in German ("Suche fehlgeschlagen: keine Verbindung."): the lookup case is English only.
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), whether the
-  cost route checks the body or the module first (`cost-wrong-type-module-off`), the "not configured" text of the AI
-  chat, #78 item 2 (the assistant's tools by role), #83 item 3's silent redirect of `ImportCsv` for viewer and staff
+  cost route checks the body or the module first (`cost-wrong-type-module-off`), #83 item 3's silent redirect of `ImportCsv` for viewer and staff
   and its generic texts, and the unified module-off answers of #85's design note.

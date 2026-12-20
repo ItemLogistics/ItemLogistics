@@ -52,6 +52,7 @@ public class DatabaseBackup
             await KeepLocationLabelsAsync(file, hadLocations);
             await KeepNumbersGoingForwardAsync(file);
             await ReplaceAsync(file);
+            await ForgetOwedWipeAsync();
         });
 
         // What this request read before is the old data; reading it again must give the restored data.
@@ -158,6 +159,29 @@ public class DatabaseBackup
         // The file must not be replaced: connections that are still open would write their old pages into the new one.
         // This copies the content in one transaction, waits for a running one and leaves everything as it was on an error.
         backup.BackupDatabase(live);
+    }
+
+    // Node's reminder of a wipe still owed (server/src/db/wipe.ts) goes once the rebuilt copy's pages are all in the file:
+    // the old pages are then only in the .bak. While another connection reads the -wal file, or on an error, it stays.
+    private async Task ForgetOwedWipeAsync()
+    {
+        var reminder = _liveFile + ".wipe-pending";
+        if (!File.Exists(reminder)) return;
+        var log = _loggers.CreateLogger<DatabaseBackup>();
+        try
+        {
+            await using var live = await OpenAsync(_liveFile);
+            await using var command = live.CreateCommand();
+            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+            await using (var reader = await command.ExecuteReaderAsync())
+                if (!await reader.ReadAsync() || reader.GetInt64(0) != 0) return;
+            File.Delete(reminder);
+            log.LogInformation("The restore replaced every page, so no wipe is owed any more; the old pages are only in {File} now.", PreviousFile);
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException)
+        {
+            log.LogWarning(ex, "The reminder {File} of a wipe still owed was kept.", reminder);
+        }
     }
 
     private async Task KeepPreviousAsync(SqliteConnection live)

@@ -16,7 +16,6 @@ public partial class InternetConnectionTests
     [
         "openlibrary.org", "api.upcitemdb.com", "world.openfoodfacts.org", // Online Product Lookup
         "pubchem.ncbi.nlm.nih.gov",     // Safety Data Sheets
-        "integrate.api.nvidia.com",     // AI Assistant
         "api.mailjet.com",              // Email Delivery
         "ntfy.sh",                      // Notifications
         "maps.google.com",              // Map links
@@ -28,7 +27,7 @@ public partial class InternetConnectionTests
     private static readonly string[] OnlyMentioned =
     [
         "learn.microsoft.com", "letsencrypt.org", "console.serveo.net", "yourname.serveousercontent.com",
-        "build.nvidia.com", "www.mailjet.com", "inventory.example.com", "example.com"
+        "www.mailjet.com", "inventory.example.com", "example.com"
     ];
 
     [Fact]

@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { run } from '../src/db/sqlite.ts';
-import { currentShape, digest, events, migrateProcess, shapeOf, tempFolder, usageFlag } from './db-helpers.ts';
+import { currentShape, digest, events, migrateProcess, noAssistant, shapeOf, tempFolder, usageFlag } from './db-helpers.ts';
 
 const folder = process.env.ITEMLOGISTICS_REAL_DBS;
 const files = folder ? readdirSync(folder).filter((n) => /\.db(\.bak)?$/.test(n)).sort() : [];
@@ -49,6 +49,8 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             // where it is missing or has another value (digest leaves out its time)
             run(expected, "DELETE FROM AppSettings WHERE Key = 'usage.installid'");
             usageFlag(expected);
+            // m0006 deletes the assistant's settings and drops its tables
+            noAssistant(expected);
             const want = digest(expected, { ignoreColumns: ['InventoryItems.MetadataSource'] });
             expected.close();
 
@@ -57,8 +59,7 @@ test('real databases', { skip: folder ? false : 'ITEMLOGISTICS_REAL_DBS is not s
             const db = new DatabaseSync(file, { readOnly: true });
             try {
                 assert.equal(shapeOf(db), currentShape());
-                const got = digest(db, { ignoreColumns: ['ChatConversations.UserId'] });
-                assert.equal(db.prepare('SELECT count(*) AS n FROM ChatConversations WHERE UserId IS NOT NULL').get()?.n, 0);
+                const got = digest(db);
                 for (const table of Object.keys(want.tables)) {
                     assert.equal(got.tables[table]?.rows, want.tables[table]!.rows, `${table}: rows`);
                     assert.equal(got.tables[table]?.sha256, want.tables[table]!.sha256, `${table}: data`);

@@ -5,6 +5,7 @@ import { m0002 } from './m0002-normalize.ts';
 import { m0003 } from './m0003-signin.ts';
 import { m0004 } from './m0004-notify.ts';
 import { m0005 } from './m0005-no-usage-id.ts';
+import { m0006 } from './m0006-no-assistant.ts';
 import type { Migration } from './types.ts';
 
-export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005];
+export const MIGRATIONS: readonly Migration[] = [m0001, m0002, m0003, m0004, m0005, m0006];

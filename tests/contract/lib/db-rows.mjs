@@ -150,7 +150,7 @@ export function maskDbValue(table, column, value, { today = todays(), dataDir } 
 
 // The settings that hold a secret (a token, a key, a password): their value is recorded as "<secret>" (null stays).
 // Whether the value the form sent was stored is checked before masking (secrets in lib/writes.mjs).
-export const SECRET_SETTINGS = new Set(['ntfy.token', 'module.ai.apiKey', 'module.email.mailjetApiKey',
+export const SECRET_SETTINGS = new Set(['ntfy.token', 'module.email.mailjetApiKey',
     'module.email.mailjetSecretKey', 'https.cert.password', 'tunnel.token']);
 const secret = (table, r, column) => table === 'AppSettings' && column === 'Value' && SECRET_SETTINGS.has(r.Key);
 

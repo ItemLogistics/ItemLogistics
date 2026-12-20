@@ -345,12 +345,15 @@ data, the app runs
 ```bash
 node --disable-sigusr1 server.mjs migrate --db <file> [--for-restore]   # set up or bring up to date
 node --disable-sigusr1 server.mjs migrate --check --db <file>           # only tell; changes nothing
+node --disable-sigusr1 server.mjs migrate --wipe --db <file>            # as a start, then the wipe (below)
 ```
 
-Exit codes: 0 the database is ready (or, with `--check`, up to date), 1 refused (the file is as it was; the last line,
-event `refused`, says why), 2 wrong use (also: run as root on a data folder root does not own), 3 `--check` found work
-to do. Each line on stdout is a JSON log line; the .NET app logs them at their level. Without a Node that can do this,
-the app does not start, and a restore is refused.
+Exit codes: 0 the database is ready (or, with `--check`, up to date), 1 refused (the last line, event `refused`, says
+why; the file is as it was unless its `note` says it was brought up to date: `--for-restore` whose rebuild could not
+run, below; run it again once the reason is fixed), 2 wrong use (also: run as root on a data folder root does not own), 3 `--check` found work
+to do, 4 `--wipe` left the database ready but skipped the rebuild (`wipe-skipped` says why; always for a database of
+a newer release, which it leaves alone). Each line on stdout is a JSON log line; the .NET app logs them at their
+level. Without a Node that can do this, the app does not start, and a restore is refused.
 
 - **Migrations** are in `src/db/migrations`, run in the order of `index.ts`, each once, all in one `BEGIN IMMEDIATE`
   transaction, recorded in `SchemaMigrations` (id, time). `m0001_adopt` is what the C# set-up of the releases before
@@ -367,12 +370,19 @@ the app does not start, and a restore is refused.
   with the count), and sets `usage.prompt.resolved` to `true` where it is missing or different (also its seed): a
   keep-data rollback to a release with the question then does not ask the first admin, so it sends nothing. Its
   Settings card shows the usage message as "Not sent" then, even where it was sent, since the id it reads is gone. A
-  later migration deletes the flag once no such release can run on the data. A shipped migration never changes
+  later migration deletes the flag once no such release can run on the data. `m0006_no_assistant` (#65 step 7b) drops
+  `ChatConversations` and `ChatMessages` (the removed AI assistant's conversations) and deletes the `AppSettings` rows
+  `module.ai.enabled`, `module.ai.apiKey` and `module.ai.model` (event `assistant-removed` with the counts, never the
+  text), with `secure_delete` on, and asks for the wipe. Without `module.ai.enabled` an older release sees the module
+  off. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
+  declared, and no others. Its `settings` name the `AppSettings` keys it deletes. A shipped migration never changes
   (`test/db-schema-file.test.ts` pins them): a change of the tables is a new migration at the end of `index.ts`, then
   `npm run schema` and a new migration test.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
-  index problem, otherwise a restore), the free space (three times the database, plus 16 MB), then a copy with `VACUUM
-  INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the folder is 0700 when migrate makes it;
+  index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
+  refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore
+  page), then a copy with `VACUUM INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the
+  folder is 0700 when migrate makes it;
   written as `.tmp` and renamed once checked; the newest three are kept; not for `--for-restore`, whose upload is a copy
   already). Before `COMMIT`: the integrity check again, no new foreign key problem, every table's row count as before
   plus what the migrations declare, no `sqlite_sequence` value lower, and the tables exactly as
@@ -383,16 +393,39 @@ the app does not start, and a restore is refused.
 - **`--for-restore`** ends with every account's `SecurityStamp` new and every sign-in in the copy ended (event
   `signins-ended`): a backup brings back old stamps and sign-ins ended since. Everybody signs in again; the device that
   restores gets a new sign-in from the restored account. Open deliveries in the copy are dropped (event
-  `notify-dropped`, reason `restore`): the live data most likely sent them after the backup was made.
+  `notify-dropped`, reason `restore`): the live data most likely sent them after the backup was made. Last, the copy
+  is rebuilt (event `wiped`; the wipe, below).
 - **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
   this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
   backup first, also when a migration is pending. When the older release's mark is back (`InventoryItems.MetadataSource`)
   the live rows of `Sessions` are deleted (event `sessions-cleared`): a sign-out under that release deleted only its own
   cookie. Ended rows stay, so a sign-out under this release still counts. Open deliveries are dropped
-  (`notify-dropped`, reason `older-release`): that release sent its own messages. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
+  (`notify-dropped`, reason `older-release`): that release sent its own messages. A table a migration dropped that is
+  back (`v26.1218.0849-il` makes the assistant's tables at every start) is dropped again with its rows, and a setting a
+  migration deleted that is back (an admin switched the assistant on there and saved a key) is deleted again, both
+  counted (event `dropped-again`), then wiped, also with no migration pending. A column or table nobody here knows of is not touched: tables and indexes of an admin's own are kept
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
   refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
   would lose a column of unknown origin is refused.
+- **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (m0006) or of a table dropped
+  again or a setting deleted again, `VACUUM` writes the file anew and `PRAGMA wal_checkpoint(TRUNCATE)` empties the `-wal` file, so text freed
+  before the update (rows a cascade deleted, a key overwritten in place) leaves the file too (event `wiped`). It needs
+  free space of twice the database in its folder and of once the database in SQLite's temporary folder, where the
+  `VACUUM` builds its copy (the first writable of `SQLITE_TMPDIR`, `TMPDIR`, `/var/tmp`, `/usr/tmp`, `/tmp`). Too
+  little room, another program reading the file, or any error of the two is a warning `wipe-skipped` with the reason;
+  the data is migrated either way and the start goes on. Then free some room and run `migrate --wipe` once. Until a
+  wipe is done, `<database>.wipe-pending` beside the database holds the reason, written before the `VACUUM`, so also a
+  run stopped during it (the .NET app stops migrate after 10 minutes) leaves it; every later start repeats
+  `wipe-skipped` from it, without trying again. `--for-restore` rebuilds every copy as its last step, also one that
+  was up to date (a copy taken while a wipe was owed holds the leftovers in its free pages): the restore copies every
+  page of it, free ones too, into the data in use. It needs the same room and writes no reminder; a copy it cannot
+  rebuild is refused with exit 1, and the `refused` line has `code` `restore-wipe-room` (with `folder`, `free` and
+  `need` in MB) or `restore-wipe-failed`, which the app's restore page shows in the admin's language. A run again
+  rebuilds it. A Restore from Backup in the app removes `<database>.wipe-pending` once a `wal_checkpoint(TRUNCATE)`
+  has put every restored page into the file, as the old pages are then only in `<database>.bak`; while another
+  connection reads the `-wal` file, it stays. Copies keep what they held: migrate's own copies in
+  `backups/` (also the one made at the start that deletes a setting again), the updater's backup sets, the nightly
+  backup and `<database>.bak` of a restore in the app.
 - **Sign-ins carried over a data rollback** (#65 step 5b): the updater's `rollback` with data and its put-back after a
   failed update restore a backup set, whose `Sessions` rows are those of that moment. So it reads the sign-ins of the
   data it replaces (from a scratch copy, never the live file), ends those that no longer counted there, and leaves them

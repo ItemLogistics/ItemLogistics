@@ -4,8 +4,14 @@ namespace InventoryStore.Infrastructure.Data;
 // server/src/db). forRestore: the uploaded copy of a restore, before it replaces the data.
 public interface IDatabaseSetup
 {
-    // Throws DatabaseSetupException when the file was left as it was, with the reason.
+    // Throws DatabaseSetupException with the reason when it refused. The file is as it was then, but with forRestore it
+    // may have been brought up to date and not rebuilt (its last step): the copy must not be used.
     Task SetUpAsync(string file, bool forRestore);
 }
 
-public sealed class DatabaseSetupException(string message) : Exception(message);
+// Code and Details: the refused line's code and values (server/src/db/migrator.ts), for a text in the admin's language.
+public sealed class DatabaseSetupException(string message, string? code = null, params object[] details) : Exception(message)
+{
+    public string? Code { get; } = code;
+    public object[] Details { get; } = details;
+}

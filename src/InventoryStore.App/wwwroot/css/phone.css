@@ -36,11 +36,6 @@
 .position-fixed.bottom-0 { margin-bottom: env(safe-area-inset-bottom); }
 .position-fixed.end-0    { margin-right: env(safe-area-inset-right); }
 
-.ai-chat-widget {
-    right: calc(1.25rem + env(safe-area-inset-right));
-    bottom: calc(1.25rem + env(safe-area-inset-bottom));
-}
-
 .modal {
     padding-top: env(safe-area-inset-top);
     padding-bottom: env(safe-area-inset-bottom);

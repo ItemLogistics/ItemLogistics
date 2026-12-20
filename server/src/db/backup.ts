@@ -15,7 +15,14 @@ export interface SpaceProbe {
     (path: string): { bavail: number | bigint; bsize: number | bigint };
 }
 
-export class SpaceError extends Error {}
+/** Too little room; `room` has the folder and its MB free and needed. */
+export class SpaceError extends Error {
+    readonly room: { readonly folder: string; readonly free: number; readonly need: number };
+    constructor(message: string, room: SpaceError['room']) {
+        super(message);
+        this.room = room;
+    }
+}
 
 const MB = 1024 * 1024;
 
@@ -35,15 +42,18 @@ export function databaseBytes(file: string): number {
 /**
  * Refuses unless the folder has room for the backup copy (the database's size), the rebuilt tables (the file grows by up
  * to their size, as the old pages become free pages) and the journal or -wal of the transaction (as much again): three
- * times its size and 16 MB.
+ * times its size and 16 MB. The copy of a restore (`forRestore`) is checked the same way; its refusal says so.
  */
-export function checkSpace(folder: string, bytes: number, statfs: SpaceProbe = statfsSync): void {
+export function checkSpace(folder: string, bytes: number, statfs: SpaceProbe = statfsSync, forRestore = false): void {
     const s = statfs(folder);
     const free = Number(s.bavail) * Number(s.bsize);
     const need = 3 * bytes + 16 * MB;
     if (free < need) {
-        throw new SpaceError(`${folder} has ${Math.floor(free / MB)} MB free, the database needs ${Math.ceil(need / MB)} MB `
-            + 'for its backup and the rebuild: free some space and start again');
+        const room = { folder, free: Math.floor(free / MB), need: Math.ceil(need / MB) };
+        const has = `${folder} has ${room.free} MB free`;
+        throw new SpaceError(forRestore
+            ? `${has}, bringing the copy to restore up to date needs ${room.need} MB: free some space and restore it again`
+            : `${has}, the database needs ${room.need} MB for its backup and the rebuild: free some space and start again`, room);
     }
 }
 

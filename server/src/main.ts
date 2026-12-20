@@ -44,7 +44,7 @@ const serveOk = serveArgs.length === 0 || (serveArgs.length === 2 && serveArgs[0
 if (process.argv[2] !== 'serve' || !serveOk) {
     process.stderr.write('usage: node server.mjs serve [--db <absolute database file>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
-        + '       node server.mjs migrate [--check | --for-restore] --db <file>   (the app runs it before it starts)\n'
+        + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
     process.exit(2);
 }
