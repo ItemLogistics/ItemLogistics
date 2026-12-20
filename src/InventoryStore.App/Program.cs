@@ -29,7 +29,6 @@ internal record CheckOutRequest(int ItemId, string CheckedOutBy, int Quantity, s
 internal record MoveItemRequest(int ItemId, int LocationId);
 internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
 internal record QuickCreateClientRequest(string Name);
-internal record QuickCreateVendorRequest(string Name);
 internal record MaintenanceOutRequest(int ItemId, int Quantity = 1, int? VendorId = null, string? Notes = null);
 internal record MaintenanceReturnRequest(int ItemId, string? Notes = null);
 internal record MaintenanceScheduleRequest(int ItemId, string? LastMaintainedDate, int IntervalValue, int IntervalUnit, string? Notes);
@@ -42,7 +41,6 @@ internal record KitCheckoutRefRequest(int KitCheckoutId);
 internal record KitConsumableUsageInput(int ConsumableItemId, int UsedQuantity);
 internal record KitCheckinRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput>? Usage = null);
 internal record KitReconcileRequest(int KitCheckoutId, IReadOnlyList<KitConsumableUsageInput> Usage);
-internal record CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths);
 
 // Fetches product metadata from the three public APIs. Shared by the barcode-lookup
 // endpoint and the metadata-explorer refresh action. Pure fetch, no DB access.
@@ -967,119 +965,6 @@ internal class Program
                 return Results.Ok(new { success = true });
             });
 
-            // ── Cost & Valuation module ───────────────────────────────────
-            endpoints.MapGet("/api/cost/item/{itemId:int}", [Authorize] async (
-                int itemId, IModuleRegistry modules, IItemCostRepository costRepo) =>
-            {
-                if (!await modules.IsEnabledAsync("cost")) return Results.NotFound();
-                var row = await costRepo.GetByInventoryItemIdAsync(itemId);
-                return Results.Ok(row is null ? null : new
-                {
-                    row.InventoryItemId, row.UnitCost, row.PurchaseDate, row.UsefulLifeMonths
-                });
-            });
-
-            endpoints.MapPost("/api/cost/item/{itemId:int}", [Authorize(Roles = "Admin,Manager")] async (
-                int itemId, CostInput body, IModuleRegistry modules, IItemCostRepository costRepo) =>
-            {
-                if (!await modules.IsEnabledAsync("cost")) return Results.NotFound();
-                if (body.UnitCost < 0) return Results.BadRequest(new { error = T("Unit cost cannot be negative.") });
-                var purchase = DateInput.Parse(body.PurchaseDate);
-                await costRepo.UpsertAsync(itemId, body.UnitCost, purchase, body.UsefulLifeMonths);
-                return Results.Ok(new { success = true });
-            });
-
-            endpoints.MapGet("/api/cost/valuation", [Authorize(Roles = "Admin,Manager")] async (
-                IModuleRegistry modules, ISettingsService settings, AppDbContext db) =>
-            {
-                if (!await modules.IsEnabledAsync("cost")) return Results.NotFound();
-                var currency = await settings.GetAsync("module.cost.currency") ?? "$";
-
-                var costs = await db.ItemCosts.ToListAsync();
-                var costMap = costs.ToDictionary(c => c.InventoryItemId);
-                var items = await db.InventoryItems
-                    .Include(i => i.Category)
-                    .ToListAsync();
-
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
-                var rows = new List<(decimal LineValue, object Row)>();
-                decimal totalValue = 0m, totalBookValue = 0m;
-                var byCategory = new Dictionary<string, decimal>();
-
-                foreach (var item in items)
-                {
-                    if (!costMap.TryGetValue(item.Id, out var cost)) continue;
-                    var qty       = item.Quantity;
-                    var lineValue = cost.UnitCost * qty;
-                    totalValue   += lineValue;
-
-                    // Straight-line book value (reusables with a useful life and purchase date).
-                    decimal bookValue = lineValue;
-                    if (item is ReusableItem && cost.PurchaseDate is { } pd && cost.UsefulLifeMonths is > 0)
-                    {
-                        var monthsOwned = (today.Year - pd.Year) * 12 + today.Month - pd.Month;
-                        var remaining   = Math.Clamp(1m - (decimal)monthsOwned / cost.UsefulLifeMonths.Value, 0m, 1m);
-                        bookValue       = lineValue * remaining;
-                    }
-                    totalBookValue += bookValue;
-
-                    var catName = item.Category?.Name ?? T("Uncategorized");
-                    byCategory[catName] = byCategory.GetValueOrDefault(catName) + lineValue;
-
-                    rows.Add((lineValue, new
-                    {
-                        item.Id, item.Name, item.Quantity, cost.UnitCost,
-                        LineValue = lineValue, BookValue = bookValue,
-                        cost.PurchaseDate, cost.UsefulLifeMonths, Category = catName
-                    }));
-                }
-
-                return Results.Ok(new
-                {
-                    currency,
-                    totalValue,
-                    totalBookValue,
-                    itemsCosted = rows.Count,
-                    byCategory = byCategory.OrderByDescending(kv => kv.Value).Select(kv => new { Category = kv.Key, Value = kv.Value }),
-                    items = rows.OrderByDescending(r => r.LineValue).Select(r => r.Row)
-                });
-            });
-
-            // ── Consumption Forecasting module ────────────────────────────
-            endpoints.MapGet("/api/forecast", [Authorize(Roles = "Admin,Manager")] async (
-                IModuleRegistry modules, ISettingsService settings,
-                IStockMovementRepository movements, AppDbContext db) =>
-            {
-                if (!await modules.IsEnabledAsync("forecast")) return Results.NotFound();
-
-                var windowDays = int.TryParse(await settings.GetAsync("module.forecast.windowdays"), out var w) && w > 0 ? w : 30;
-                var cutoff     = DateTime.UtcNow.AddDays(-windowDays);
-
-                var consumes = (await movements.GetConsumeSinceAsync(cutoff)).ToList();
-                var usedByItem = consumes.GroupBy(m => m.InventoryItemId)
-                    .ToDictionary(g => g.Key, g => g.Sum(m => m.Quantity));
-
-                // Consumables only: reusables don't deplete the same way.
-                var items = await db.InventoryItems.OfType<ConsumableItem>().ToListAsync();
-
-                var rows = new List<(double Sort, object Row)>();
-                foreach (var item in items)
-                {
-                    if (!usedByItem.TryGetValue(item.Id, out var used) || used <= 0) continue;
-                    var avgDaily = (double)used / windowDays;
-                    double? daysRemaining = avgDaily > 0 ? item.Quantity / avgDaily : null;
-                    DateTime? runOut = daysRemaining.HasValue ? DateTime.UtcNow.AddDays(daysRemaining.Value) : null;
-                    rows.Add((daysRemaining ?? double.MaxValue, new
-                    {
-                        item.Id, item.Name, item.Quantity,
-                        AvgDailyUse = avgDaily, DaysRemaining = daysRemaining,
-                        RunOutDate = runOut
-                    }));
-                }
-
-                return Results.Ok(rows.OrderBy(r => r.Sort).Select(r => r.Row));
-            });
-
             // ── Inventory API ─────────────────────────────────────────────
             endpoints.MapGet("/api/inventory/status", [Authorize] async (string sku, ICheckoutService svc) =>
             {
@@ -1426,66 +1311,6 @@ internal class Program
                     .Where(r => state == CheckoutState.All || r.Standing == CheckoutStanding.Of(state));
                 return Results.File(CsvDownload.Bytes(InventoryStore.Application.Services.CheckoutListCsv.Write(rows)),
                     CsvDownload.ContentType, $"client-{id}-{clock.Today():yyyy-MM-dd}.csv");
-            });
-
-            // ── Vendors API (Maintenance module) ──────────────────────────
-            // Mirrors the Clients API: searchable, case-insensitive, quick-create. 404 while maintenance is off.
-            endpoints.MapGet("/api/vendors/search", [Authorize] async (string? q, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
-                var vendors = await svc.SearchAsync(q);
-                return Results.Ok(vendors.Select(v => new { v.Id, v.Name, v.Phone, v.Email }));
-            });
-
-            endpoints.MapGet("/api/vendors", [Authorize] async (IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                return Results.Ok(await svc.GetAllAsync());
-            });
-
-            endpoints.MapGet("/api/vendors/{id:int}", [Authorize] async (int id, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                var vendor = await svc.GetByIdAsync(id);
-                return vendor is not null ? Results.Ok(vendor) : Results.NotFound();
-            });
-
-            endpoints.MapPost("/api/vendors", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.CreateVendorDto>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
-                    return Results.BadRequest(new { error = T("Name is required.") });
-                var vendor = await svc.CreateAsync(dto);
-                return Results.Ok(vendor);
-            });
-
-            endpoints.MapPut("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.UpdateVendorDto>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
-                    return Results.BadRequest(new { error = T("Name is required.") });
-                try { await svc.UpdateAsync(id, dto); return Results.Ok(); }
-                catch (KeyNotFoundException) { return Results.NotFound(); }
-            });
-
-            endpoints.MapDelete("/api/vendors/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                await svc.DeleteAsync(id);
-                return Results.Ok();
-            });
-
-            endpoints.MapPost("/api/vendors/quick-create", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IVendorService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("maintenance")) return Results.NotFound();
-                var body = await ctx.Request.ReadFromJsonAsync<QuickCreateVendorRequest>();
-                if (body is null || string.IsNullOrWhiteSpace(body.Name))
-                    return Results.BadRequest(new { error = T("Name is required.") });
-                var vendor = await svc.QuickCreateAsync(body.Name);
-                return Results.Ok(vendor);
             });
 
             // ── Maintenance module ────────────────────────────────────────

@@ -28,7 +28,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICheckoutRepository, CheckoutRepository>();
         services.AddScoped<IClientRepository, ClientRepository>();
         services.AddScoped<ISafetyDataSheetRepository, SafetyDataSheetRepository>();
-        services.AddScoped<IItemCostRepository, ItemCostRepository>();
         services.AddScoped<IStockMovementRepository, StockMovementRepository>();
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IKitRepository, KitRepository>();
@@ -60,7 +59,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJobReportService, JobReportService>();
         services.AddScoped<ICheckoutListService, CheckoutListService>();
         services.AddScoped<IKitService, KitService>();
-        services.AddScoped<IVendorService, VendorService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();
 
         // Needs an IDatabaseSetup, which the app registers (NodeMigrate)

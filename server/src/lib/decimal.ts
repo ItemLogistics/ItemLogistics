@@ -64,7 +64,10 @@ export class Decimal {
     mul(other: Decimal): Decimal {
         const negative = this.negative !== other.negative;
         const scale = this.scale + other.scale;
-        if (this.mantissa <= 0xffffffffn && other.mantissa <= 0xffffffffn && scale > MAX_SCALE + 19) return new Decimal(false, 0n, 0);
+        const narrow = this.mantissa <= 0xffffffffn && other.mantissa <= 0xffffffffn;
+        if (narrow && scale > MAX_SCALE + 19) return new Decimal(false, 0n, 0);
+        // .NET multiplies two 32-bit mantissas apart; any wider product that is 0 is the 0 of scale 0
+        if (!narrow && (this.isZero || other.isZero)) return new Decimal(false, 0n, 0);
         return fit(negative, this.mantissa * other.mantissa, scale);
     }
 

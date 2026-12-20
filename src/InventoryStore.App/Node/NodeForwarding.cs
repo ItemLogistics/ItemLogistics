@@ -30,7 +30,8 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it (roles as
     /// [Authorize]) before InvokeAsync forwards it, and Node's path is rebuilt from the route. While Node cannot answer, it
     /// answers a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The rest of the app still works; the texts
-    /// of the scripts, the language switch, the manifests, sign-out, the Test buttons and the webhook list, add and delete do not.
+    /// of the scripts, the language switch, the manifests, sign-out, the Test buttons, the webhook list, add and delete, the
+    /// vendors, costs, valuation and forecast do not. Roles "*": any signed-in visitor, as a plain [Authorize].
     /// </summary>
     public static void MapRoutes(IEndpointRouteBuilder endpoints, bool development)
     {
@@ -39,7 +40,12 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             {
                 response.Headers.CacheControl = "no-store";
                 return Results.Text("Node server unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
-            }).WithMetadata(route.Roles is { } roles ? [new Microsoft.AspNetCore.Authorization.AuthorizeAttribute { Roles = roles }] : []);
+            }).WithMetadata(route.Roles switch
+            {
+                null => [],
+                "*" => [new Microsoft.AspNetCore.Authorization.AuthorizeAttribute()],
+                var roles => [new Microsoft.AspNetCore.Authorization.AuthorizeAttribute { Roles = roles }],
+            });
     }
 
     public async Task InvokeAsync(HttpContext context)

@@ -480,12 +480,13 @@ Each green commit on `master` is installed on the project's test server; CI dele
 The server is moving from C# to TypeScript, one area at a time
 ([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Today the .NET app is in front. It
 starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only, and forwards the routes
-that have moved (so far the translation files, the language switch and the app manifests). One release after Node
-took them over, their C# handlers are deleted, and there is no switching back. While Node is not ready (just after a
-start, or after a crash until it is started again after 1, 2, 4 … 60 s), these routes answer 503 and
-`/health?node=1` says "Node server unavailable"; the pages and everything else keep working. Node sets up the tables
-before the app starts (#65 step 4) but serves nothing from the database yet; when it does, both servers will share
-the same database file (`tests/shared-db` checks that this is safe).
+that have moved (among them the translation files, the language switch, the app manifests, and the vendors, item
+costs, valuation and stock forecast). Their C# handlers are deleted when Node takes them over (the first ones one
+release later), and there is no switching back; the way back is `itemlogistics-update rollback --keep-data` to the
+previous release. While Node is not ready (just after a start, or after a crash until it is started again after
+1, 2, 4 … 60 s), these routes answer 503 and `/health?node=1` says "Node server unavailable"; the pages and
+everything else keep working. Node sets up the tables before the app starts (#65 step 4), and both servers share the
+same database file; Node leaves the stock counts to .NET (`tests/shared-db` checks that this is safe).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

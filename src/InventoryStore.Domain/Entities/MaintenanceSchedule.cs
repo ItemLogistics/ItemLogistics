@@ -2,7 +2,7 @@ using InventoryStore.Domain.Enums;
 
 namespace InventoryStore.Domain.Entities;
 
-// A per-item maintenance schedule (1:1 with an InventoryItem, like ItemCost). Records when the
+// A per-item maintenance schedule (1:1 with an InventoryItem, like its ItemCosts row). Records when the
 // item was last serviced and how often it should be serviced, from which the next-due date follows.
 public class MaintenanceSchedule
 {

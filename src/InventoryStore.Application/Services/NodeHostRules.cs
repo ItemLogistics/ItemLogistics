@@ -52,13 +52,18 @@ public static partial class NodeHostRules
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5, the Test buttons
-    /// of the notifications and the webhook endpoints since step 6), and in Development the test route. Each has a .NET stand-in
-    /// (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and forwards it; it
-    /// answers 503 while Node cannot.</summary>
+    /// of the notifications and the webhook endpoints since step 6, the vendors, costs and forecast since step 7e), and in
+    /// Development the test route. Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and
+    /// checks the roles and the token, and forwards it; it answers 503 while Node cannot.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
         new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"),
         new("POST", "/api/ntfy/test", "Admin"), new("POST", "/api/webhooks/{id:int}/test", "Admin"), new("GET", "/api/webhooks", "Admin"),
-        new("POST", "/api/webhooks", "Admin"), new("POST", "/api/webhooks/{id:int}/delete", "Admin"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+        new("POST", "/api/webhooks", "Admin"), new("POST", "/api/webhooks/{id:int}/delete", "Admin"), new("GET", "/api/vendors", "*"),
+        new("GET", "/api/vendors/search", "*"), new("GET", "/api/vendors/{id:int}", "*"), new("POST", "/api/vendors", "Admin,Manager"),
+        new("PUT", "/api/vendors/{id:int}", "Admin,Manager"), new("DELETE", "/api/vendors/{id:int}", "Admin,Manager"),
+        new("POST", "/api/vendors/quick-create", "Admin,Manager,Staff"), new("GET", "/api/cost/item/{itemId:int}", "*"),
+        new("POST", "/api/cost/item/{itemId:int}", "Admin,Manager"), new("GET", "/api/cost/valuation", "Admin,Manager"),
+        new("GET", "/api/forecast", "Admin,Manager"), .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>
@@ -82,7 +87,7 @@ public sealed record NodeTarget(string Prefix, string Key, int ProcessId)
 }
 
 /// <summary>A route Node answers. Node's own /internal/ routes are only for the app and are never forwarded. Roles: the
-/// roles the app requires before it forwards (as [Authorize(Roles = ...)]), null for none.</summary>
+/// roles the app requires before it forwards (as [Authorize(Roles = ...)]), "*" for any signed-in visitor, null for none.</summary>
 public sealed record NodeRoute
 {
     public string Method { get; }

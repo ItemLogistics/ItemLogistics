@@ -37,7 +37,7 @@ const userRow = (id, username, action, details) => ({
 });
 
 export default [
-    // Step 7: simple APIs (public API, lookups, safety data sheets, cost)
+    // Step 7: simple APIs (public API, lookups, safety data sheets)
     {
         id: 'v1-form-body',
         issue: 80,
@@ -67,28 +67,6 @@ export default [
         note: '#85 item 4: the module state is shown only to a valid key, as the cookie APIs check the role before their '
             + 'module. The new answer is the expected answer of #85 item 4: the one of the same request with the module on '
             + '(byte for byte, for every record it covers).',
-    },
-    {
-        id: 'cost-wrong-type',
-        issue: 80,
-        summary: 'A cost body with a field of the wrong type gets the short JSON error instead of a text/plain stack trace',
-        level: 'must',
-        step: 7,
-        keys: ['unsafe-modules|cost-wrong-type|*|*'],
-        expect: { status: 400, type: 'application/json' },
-        note: '#80 item 2, decided: a broken body or a wrong field type answers 400 with a short, translated JSON error '
-            + '{"error": "..."}. The case is statusOnly, so only the status and the type are recorded.',
-    },
-    {
-        id: 'cost-wrong-type-module-off',
-        issue: 80,
-        summary: 'With cost off, a cost body of the wrong type gets the short JSON error: the body is checked first, as today',
-        level: 'must',
-        step: 7,
-        keys: ['modules-off-cost|unsafe-modules/cost-wrong-type|*|*|off:cost'],
-        expect: { status: 400, type: 'application/json' },
-        note: '#80 item 2 (the form of the error); #65 decision 33 settles that the cost route checks the body before the '
-            + 'module, as the C# server does.',
     },
     {
         id: 'sds-lookup-offline',
@@ -179,27 +157,6 @@ export default [
         },
         note: '#65 decision 31 (7g): offline today "No exact chemical match" (the fetch fails before anything is written), '
             + 'online a 500 (the save fails on the foreign key).',
-    },
-    {
-        id: 'vendor-bad-body',
-        issue: 80,
-        summary: 'A vendor body the server cannot read gets 400 with a short JSON error instead of 500; module off stays 404',
-        level: 'must',
-        step: 7,
-        keys: ['writes-people|vendor-{create,update,quick-create}-{bad-body,wrong-type}|*|en'],
-        expect: { answer: { status: 400, type: 'application/json', body: { error: 'The request is not valid.' } } },
-        note: '#80 item 2 (7e; de "Die Anfrage ist ungültig."). The -off records keep the empty 404: the module is checked '
-            + 'first.',
-    },
-    {
-        id: 'cost-missing-item',
-        issue: 65,
-        summary: 'A unit cost for an item that does not exist answers 404 instead of 500',
-        level: 'must',
-        step: 7,
-        keys: ['writes-*|cost-post-missing-item|*|en'],
-        expect: { ...NOT_FOUND.en, db: whole({}) },
-        note: '#65 decision 31 (7e; de "Artikel nicht gefunden.").',
     },
     {
         id: 'v1-key-state-before-module',

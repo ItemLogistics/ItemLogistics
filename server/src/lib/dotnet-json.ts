@@ -10,8 +10,20 @@
 
 export type Encoder = 'default' | 'relaxed';
 
+/**
+ * A number written as the text given, for a value JavaScript's number cannot hold as .NET writes it: a decimal with its
+ * scale (240.00, lib/decimal.ts toJson) or a double in .NET's form (lib/dotnet-number.ts dotnetDouble).
+ */
+export class JsonNumber {
+    readonly text: string;
+    constructor(text: string) {
+        if (!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/.test(text)) throw new RangeError(`not a JSON number: ${text}`);
+        this.text = text;
+    }
+}
+
 // A JSON value as the .NET app serializes it. undefined leaves a property out (JsonIgnoreCondition.WhenWritingNull).
-export type Json = string | number | boolean | null | undefined | readonly Json[] | { readonly [key: string]: Json };
+export type Json = string | number | boolean | null | undefined | JsonNumber | readonly Json[] | { readonly [key: string]: Json };
 
 const SHORT: Readonly<Record<string, string>> = { '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r', '\\': '\\\\' };
 
@@ -56,6 +68,7 @@ export function toJson(value: Json, encoder: Encoder): string {
     if (value === null || value === undefined) return 'null';
     if (typeof value === 'string') return jsonString(value, encoder);
     if (typeof value === 'number' || typeof value === 'boolean') return JSON.stringify(value);
+    if (value instanceof JsonNumber) return value.text;
     if (Array.isArray(value)) return `[${value.map((v: Json) => toJson(v, encoder)).join(',')}]`;
     const members = Object.entries(value as { readonly [key: string]: Json })
         .filter(([, v]) => v !== undefined)
