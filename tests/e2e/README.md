@@ -22,10 +22,12 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7`, `t-notify` and `t-apikeys` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
-t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
-`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 7 minutes, as long as the first shard
-(`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys`). Left out:
+on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys` and `t-lookup` (last, see below) on `BASE_PORT` (default
+7150); `t-errs t-client t-roles t-sep t-bridge t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*`
+tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
+`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 8 minutes, as long as the first shard
+(`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys` and about 40 seconds of `t-lookup`, with its restart of the app
+and a lookup that waits out the 10 s budget). Left out:
 `rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
 
 ```bash
@@ -86,6 +88,15 @@ and step. The names it books and tags under carry the time of the run, so it can
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
   deleted (401) (#65 step 7c, for the move of the keys to Node in 7h). Its screenshots are taken after a reload, so
   they never show a key.
+- `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f).
+  It stops the app and starts it again with `APP_HTTPS_PROXY` and `APP_CA_FILE` pointing at the fake upstream of the
+  contract's phase L (`tests/contract/lib/upstream.mjs`, on `127.0.0.1`, answers from fixture files, one source made to
+  hang), and closes that upstream near its end to check the offline answers. The hang check takes the budget's time
+  where the upstream sees Node close the connection (10.5 s at most); the browser's time adds the forwarding and the
+  write, which the other shards can stretch on a small runner, so it only has to stay below 12 s (the forwarder gives
+  up at 15 s). The app is left pointing at a closed
+  proxy, so it has to stay the last test of its shard: a lookup in a test after it would fail. It also turns the `sds`
+  module on for a while, and at the end greps .NET's output and log file for the barcodes it looked up.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a

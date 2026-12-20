@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { stepDbAccess } from './lib/db-access.ts';
 import { createLookups } from './lib/outbound/get.ts';
+import { schedulePrune } from './modules/lookup/cache.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
 import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound } from './config.ts';
@@ -92,6 +93,8 @@ const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_T
 // session store, that is without --db, without the file or without its tables.
 const db = stepDbAccess(serveArgs[1], sessions);
 const lookups = createLookups({ log, outbound: notifyTimes.outbound });
+// The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
+if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
 const server = serve({ fetch: createApp(key, texts, log, { sessions, notify, db, outbound: lookups }).fetch, hostname: config.hostname, port: config.port }, (info) => {

@@ -70,7 +70,10 @@ start)
     flock -o "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false) || exit 1
   cd "$wt/src/InventoryStore.App"
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
-  INVENTORYSTORE_DATA="$D/$port" INVENTORYSTORE_PROXY_PORT=$pp ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
+  # The log file goes into the run's folder, as for a user who cannot write /var/log/cozart: as root (CI) it would go
+  # there, outside the run, where t-lookup's log check does not look.
+  INVENTORYSTORE_DATA="$D/$port" COZART_LOG_DIR="$D/$port/logs" INVENTORYSTORE_PROXY_PORT=$pp \
+    ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &

@@ -3,7 +3,9 @@
 // the records show what the server writes then. With sources that answer, phase L records the same routes
 // (writes/lookups-online.mjs). Since #65 step 7c each in German too, on rows of its own, a sheet for an item that does
 // not exist, and the minimal API's 400 for a missing or unreadable query value, with the module on and off (the 400
-// comes first). Those are statusOnly: in Development the 400 is a stack trace as text/plain.
+// comes first). Those are statusOnly: in Development the 400 is a stack trace as text/plain. Since #65 step 7f the
+// switches of the lookup services (all four on, as they are by default, so no later case finds a service off; a broken,
+// an empty or a partial body writes nothing) and the Clear of the saved lookups, on the row the write fixtures add.
 import { W } from '../lib/write-fixtures.mjs';
 import { A } from '../lib/api-fixtures.mjs';
 
@@ -26,4 +28,9 @@ export default [
     binding('sds-lookup-no-item-off', '/api/sds/lookup?name=Acetone', 'sds'),
     binding('sds-lookup-text-item', '/api/sds/lookup?itemId=abc&name=Acetone'),
     binding('sds-lookup-text-item-off', '/api/sds/lookup?itemId=abc&name=Acetone', 'sds'),
+    { name: 'lookup-sources-save', path: '/api/lookup/sources', json: { openlibrary: true, upcitemdb: true, openfoodfacts: true, pubchem: true } },
+    { name: 'lookup-sources-bad-body', path: '/api/lookup/sources', text: '{"openlibrary": true' },
+    { name: 'lookup-sources-empty-body', path: '/api/lookup/sources', json: {} },
+    { name: 'lookup-sources-partial-body', path: '/api/lookup/sources', json: { openlibrary: false } },
+    { name: 'lookup-cache-clear', path: '/api/lookup/cache/clear' },
 ];

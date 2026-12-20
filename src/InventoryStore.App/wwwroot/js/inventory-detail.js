@@ -1198,17 +1198,19 @@ async function lookupSds() {
         if (!res.ok) { status.innerHTML = `<span class="text-danger">${t('Lookup failed.')}</span>`; return; }
         const data = await res.json();
         if (!data.success) {
+            // Switched off or no connection: the name was not the problem, and the item's sheets are still there
+            const unasked = [t('This source is switched off.'), t('Lookup failed: no connection.')].includes(data.error);
             let html = `<span class="text-warning">${esc(data.error || t('No data found.'))}</span>`;
             if (data.suggestions && data.suggestions.length) {
                 html += `<div class="mt-1"><span class="text-muted">${t('Did you mean:')}</span> ` +
                     data.suggestions.map(s =>
                         `<button type="button" class="btn btn-sm btn-outline-secondary me-1 mb-1" data-name="${esc(s)}" onclick="sdsSuggest(this.dataset.name)">${esc(s)}</button>`
                     ).join('') + '</div>';
-            } else {
+            } else if (!unasked) {
                 html += `<div class="text-muted small mt-1">${t('Try a chemical name (e.g. “sodium hypochlorite”) rather than a brand or product name.')}</div>`;
             }
             status.innerHTML = html;
-            renderEditSds([]);
+            if (!unasked) renderEditSds([]);
             return;
         }
         status.innerHTML = `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Safety data attached.')}</span>`;

@@ -49,18 +49,27 @@ export function readFixtures() {
     return index;
 }
 
-// startUpstream({ cert, key, port }): { port, take(), close() } with the proxy listening on 127.0.0.1:port (0: any
-// free port). take() returns the requests logged since the last take ({ host, path, query, userAgent } each, in
-// arrival order) and forgets them.
-export async function startUpstream({ cert, key, port = 0 }) {
+// startUpstream({ cert, key, port, hang }): { port, take(), dropped(), close() } with the proxy listening on
+// 127.0.0.1:port (0: any free port). take() returns the requests logged since the last take ({ host, path, query,
+// userAgent } each, in arrival order) and forgets them. hang lists targets ("<host> <path>?<query>", as in index.json)
+// that are logged but never answered, a source that hangs (tests/e2e/t-lookup.mjs); dropped() returns for each of them
+// that the app gave up so far the milliseconds from its arrival until the app closed the connection, and forgets
+// them; close() ends the rest.
+export async function startUpstream({ cert, key, port = 0, hang = [] }) {
     const fixtures = readFixtures();
     const log = [];
+    const gaveUp = [];
     const context = createSecureContext({ cert: readFileSync(cert), key: readFileSync(key) });
     const sockets = new Set();
     const web = createHttpServer((req, res) => {
         const host = req.socket.upstreamHost;
         const url = new URL(req.url, `https://${host}`);
         log.push({ host, path: url.pathname, query: url.search, userAgent: req.headers['user-agent'] ?? null });
+        if (hang.includes(`${host} ${url.pathname}${url.search}`)) {
+            const since = performance.now();
+            req.socket.once('close', () => gaveUp.push(Math.round(performance.now() - since)));
+            return;
+        }
         const hit = fixtures[`${host} ${url.pathname}${url.search}`];
         const body = hit ? readFileSync(new URL(hit.file, FIXTURES)) : Buffer.from('{}');
         req.resume();
@@ -101,6 +110,7 @@ export async function startUpstream({ cert, key, port = 0 }) {
     return {
         port: bound,
         take: () => log.splice(0),
+        dropped: () => gaveUp.splice(0),
         close: () => new Promise(resolve => {
             for (const s of sockets) s.destroy();
             web.close();

@@ -4,6 +4,7 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { networkInterfaces } from 'node:os';
 import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver } from './notify-helpers.ts';
@@ -261,15 +262,20 @@ export function serverTests(entry: string, texts: string): void {
         }
     });
 
-    test('the clean-up runs on its timer', async (t) => {
+    test('the clean-up and the prune of the saved lookups run on their timer', async (t) => {
         const file = database(t);
         addSession(file, { Id: 'ended-long-ago', UserId: 1, EndedAt: Date.now() - 2 * DAY });
         addSession(file, { Id: 'live', UserId: 1, ExpiresAt: Date.now() + DAY });
+        const db = new DatabaseSync(file);
+        db.prepare("INSERT INTO LookupCache VALUES ('pubchem', 'expired', 1, 'miss', NULL, '2020-01-01 00:00:00', '2020-01-02 00:00:00')").run();
+        db.close();
         const server = run(t, { args: ['serve', '--db', file], env: { ITEMLOGISTICS_NODE_CLEANUP_MS: '50' } });
         await server.ready;
-        for (let i = 0; i < 100 && !server.lines().some((l) => l['event'] === 'sessions-cleaned'); i++) await new Promise((r) => setTimeout(r, 50));
+        const seen = (event: string): boolean => server.lines().some((l) => l['event'] === event);
+        for (let i = 0; i < 100 && !(seen('sessions-cleaned') && seen('lookup-cache-pruned')); i++) await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(server.lines().filter((l) => l['event'] === 'sessions-cleaned').map((l) => [l['deleted'], l['batches']]), [[1, 1]]);
         assert.deepEqual(sessions(file).map((r) => r.Id), ['live']);
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'lookup-cache-pruned').map((l) => l['deleted']), [1]);
     });
 
     test('exits 2 on a bad clean-up interval', async (t) => {

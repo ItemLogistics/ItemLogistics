@@ -13,7 +13,9 @@ it is built.
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
 step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/cost` (item costs, the valuation) and
-`src/modules/forecast` (the stock forecast), which read and write the shared database.
+`src/modules/forecast` (the stock forecast), which read and write the shared database; since step 7f
+`src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
+`LookupCache` of their answers).
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -376,7 +378,8 @@ level. Without a Node that can do this, the app does not start, and a restore is
   `ChatConversations` and `ChatMessages` (the removed AI assistant's conversations) and deletes the `AppSettings` rows
   `module.ai.enabled`, `module.ai.apiKey` and `module.ai.model` (event `assistant-removed` with the counts, never the
   text), with `secure_delete` on, and asks for the wipe. Without `module.ai.enabled` an older release sees the module
-  off. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
+  off. `m0007_lookup_cache` (#65 step 7f) adds `LookupCache` (not in EF's model), the saved answers of the lookup
+  services (the misses of the barcode sources, for a day), which Node prunes every hour; an older release ignores it. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
   declared, and no others. Its `settings` name the `AppSettings` keys it deletes. A shipped migration never changes
   (`test/db-schema-file.test.ts` pins them): a change of the tables is a new migration at the end of `index.ts`, then
   `npm run schema` and a new migration test.

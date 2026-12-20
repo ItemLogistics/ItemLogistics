@@ -166,5 +166,19 @@
 "tunnel-status|apikey|de": {"status":401,"type":"","body":""},
 "tunnel-status|apikey|en": {"status":401,"type":"","body":""},
 "tunnel-status|tray|de": {"status":401,"type":"","body":""},
-"tunnel-status|tray|en": {"status":401,"type":"","body":""}
+"tunnel-status|tray|en": {"status":401,"type":"","body":""},
+"lookup-sources|anonymous|de": {"status":401,"type":"","body":""},
+"lookup-sources|anonymous|en": {"status":401,"type":"","body":""},
+"lookup-sources|admin|de": {"status":200,"type":"application/json","body":{"openlibrary":true,"upcitemdb":true,"openfoodfacts":true,"pubchem":true}},
+"lookup-sources|admin|en": {"status":200,"type":"application/json","body":{"openlibrary":true,"upcitemdb":true,"openfoodfacts":true,"pubchem":true}},
+"lookup-sources|manager|de": {"status":403,"type":"","body":""},
+"lookup-sources|manager|en": {"status":403,"type":"","body":""},
+"lookup-sources|viewer|de": {"status":403,"type":"","body":""},
+"lookup-sources|viewer|en": {"status":403,"type":"","body":""},
+"lookup-sources|staff|de": {"status":403,"type":"","body":""},
+"lookup-sources|staff|en": {"status":403,"type":"","body":""},
+"lookup-sources|apikey|de": {"status":401,"type":"","body":""},
+"lookup-sources|apikey|en": {"status":401,"type":"","body":""},
+"lookup-sources|tray|de": {"status":401,"type":"","body":""},
+"lookup-sources|tray|en": {"status":401,"type":"","body":""}
 }

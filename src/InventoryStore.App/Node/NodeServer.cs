@@ -107,6 +107,7 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         // No other program opens the inspector; notifications trust the system's CAs, as HttpClient (#65 step 6); --db absolute.
         foreach (var argument in new[] { "--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile) }) start.ArgumentList.Add(argument);
         NodeHostRules.CleanEnvironment(start.Environment);
+        start.Environment["UV_THREADPOOL_SIZE"] = "8"; // DNS of the lookups (3) and the notifications (3) leave 2 for files (#65 7f)
 
         var ready = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var process = new Process { StartInfo = start };

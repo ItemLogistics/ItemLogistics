@@ -27,7 +27,7 @@ public partial class InternetConnectionTests
     private static readonly string[] OnlyMentioned =
     [
         "learn.microsoft.com", "letsencrypt.org", "console.serveo.net", "yourname.serveousercontent.com",
-        "www.mailjet.com", "inventory.example.com", "example.com"
+        "www.mailjet.com", "inventory.example.com", "example.com", "sqlite.org"
     ];
 
     [Fact]

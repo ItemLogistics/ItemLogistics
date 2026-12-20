@@ -73,10 +73,11 @@ for (const name of [...HISTORY, 'empty']) {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
             assert.equal(shapeOf(db), currentShape());
-            // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark
+            // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark;
+            // m0007 the empty table of the saved lookups
             const got = digest(db);
             assert.deepEqual(got.tables, {
-                ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY,
+                ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY, LookupCache: EMPTY,
             });
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');

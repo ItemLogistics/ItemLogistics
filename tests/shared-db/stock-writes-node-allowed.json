@@ -4,5 +4,6 @@
   "server/src/db/migrations/m0001-tables.ts :: Locations :: INSERT": "Runs in the migrator (server.mjs migrate), which the app runs before it serves (NodeMigrate): no other writer is there yet.",
   "server/src/db/rebuild.ts :: <dynamic> :: INSERT": "Copies a table into its rebuilt copy inside the migrator, before the app serves (NodeMigrate); nothing else writes then.",
   "server/src/db/rebuild.ts :: <dynamic> :: UPDATE": "Sets orphaned foreign keys to NULL while the migrator rebuilds a table, before the app serves (NodeMigrate).",
+  "server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)": "A delete of stored product data unlinks its items (the two link columns only, no counter), in the same BEGIN IMMEDIATE as the delete. The .NET item writes hold BEGIN IMMEDIATE across their read and write (InventoryService.cs), so Update(item), which writes every column, cannot undo the unlink. The named exception of #65 decision 30 until step 10.",
   "server/src/modules/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)": "A vendor delete unlinks its visits (VendorId set NULL), as the database's ON DELETE SET NULL did, in the same BEGIN IMMEDIATE; no counter is touched. The named exception of #65 decision 30 until step 10."
 }

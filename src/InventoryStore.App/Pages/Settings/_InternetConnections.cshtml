@@ -4,7 +4,8 @@
     // Every connection to another server has to be in this card, see InternetConnectionTests.
     (string Name, string Servers, string Link, string State, bool On)[] others =
     [
-        Row(T("Online Product Lookup"), "Open Library, UPC Item DB, Open Food Facts, " + T("picture servers"), modules, Model.Lookup),
+        Row(T("Online Product Lookup"), "Open Library, UPC Item DB, Open Food Facts", modules, Model.Lookup),
+        Row(T("Product pictures"), T("picture servers"), modules, Model.Pictures),
         Row(T("Safety Data Sheets"), "PubChem", modules, Model.SafetyData),
         Row(T("Email Delivery"), "Mailjet", modules, Model.Email),
         Row(T("Webhooks & Integrations"), T("addresses entered there"), modules, Model.Webhooks),
@@ -42,6 +43,7 @@
             </div>
             <button type="submit" class="btn btn-primary">@T("Save")</button>
         </form>
+        <div id="lookup-sources" class="border-top mt-3 pt-3"></div>
     </div>
     <ul class="list-group list-group-flush border-top small">
         @foreach (var row in others)
@@ -53,3 +55,4 @@
         }
     </ul>
 </div>
+<script src="~/js/lookup-sources.js" asp-append-version="true"></script>
