@@ -8,7 +8,10 @@ import { A } from '../lib/api-fixtures.mjs';
 const B = A.barcode;
 // The ids answered are ProductMetadata's; since #65 step 7f a lookup also saves the misses (LookupCache, no id)
 const barcode = (name, code) => ({ name, path: `/api/barcode-lookup?barcode=${code}`, identity: 'staff', idTable: 'ProductMetadata' });
-const sds = (name, itemId, chemical) => ({ name, path: `/api/sds/lookup?itemId=${itemId}&name=${encodeURIComponent(chemical)}`, identity: 'manager' });
+// The ids answered are SafetyDataSheets'; since #65 step 7g a lookup also saves the sheet or the miss (LookupCache)
+const sds = (name, itemId, chemical) => ({
+    name, path: `/api/sds/lookup?itemId=${itemId}&name=${encodeURIComponent(chemical)}`, identity: 'manager', idTable: 'SafetyDataSheets',
+});
 
 export default [
     // Open Library finds the ISBN; the other two sources answer 404

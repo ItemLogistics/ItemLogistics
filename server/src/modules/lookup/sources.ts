@@ -60,7 +60,7 @@ const PATHS: Readonly<Record<BarcodeService, (code: string) => string>> = {
 };
 
 /** A JSON number with the text it had. */
-class Num {
+export class Num {
     readonly value: number;
     readonly lexeme: string;
     constructor(value: number, lexeme: string) {
@@ -68,22 +68,22 @@ class Num {
         this.lexeme = lexeme;
     }
 }
-const reviver: Reviver = (_key, value, context) => (typeof value === 'number' ? new Num(value, context.source ?? String(value)) : value);
+export const reviver: Reviver = (_key, value, context) => (typeof value === 'number' ? new Num(value, context.source ?? String(value)) : value);
 
 /** What made .NET throw into its catch: the source is dropped. */
-class Drop extends Error {}
+export class Drop extends Error {}
 
 type Obj = Record<string, unknown>;
-const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Num);
+export const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Num);
 
 /** TryGetProperty: the value, or undefined without it; throws on a value that is no object. */
-function prop(element: unknown, name: string): unknown {
+export function prop(element: unknown, name: string): unknown {
     if (!isObject(element)) throw new Drop();
     return Object.hasOwn(element, name) ? element[name] : undefined;
 }
 
 /** GetString: a string or null. */
-function str(value: unknown): string | null {
+export function str(value: unknown): string | null {
     if (value === null) return null;
     if (typeof value === 'string' && value.isWellFormed()) return value;
     throw new Drop();
@@ -115,7 +115,7 @@ function firstName(element: unknown, array: string): string | null {
 }
 
 /** Whether a value nests deeper than JsonDocument's 64 levels (stops looking past the limit). */
-function tooDeep(value: unknown, level = 1): boolean {
+export function tooDeep(value: unknown, level = 1): boolean {
     const inner = Array.isArray(value) ? value : isObject(value) ? Object.values(value) : null;
     if (inner === null) return false;
     return level > MAX_DEPTH || inner.some((v) => tooDeep(v, level + 1));

@@ -15,11 +15,10 @@ import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Failure, Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
 import { moduleOn } from '../../lib/settings.ts';
-import type { Log } from '../../signin/store.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { askAgain, barcodeJson, createBarcodeLookup, writeLeft } from './barcode.ts';
-import { CacheLog } from './cache.ts';
+import type { CacheLog } from './cache.ts';
 import { deleteMetadata, listMetadata, metadataById, saveRefreshMiss, updateMetadata } from './explorer.ts';
 import { serviceOf } from './sources.ts';
 import { registerSwitchRoutes, serviceOn } from './switches.ts';
@@ -33,13 +32,13 @@ export interface LookupOptions {
     readonly db: DbAccess | null;
     readonly lookups: Lookups | null;
     readonly texts: Texts;
-    readonly log: Log;
     readonly now: () => number;
+    /** Shared with the safety data sheets (app.ts): one line for a broken cache. */
+    readonly cacheLog: CacheLog;
 }
 
 export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
-    const { db, texts, now } = o;
-    const cacheLog = new CacheLog(o.log);
+    const { db, texts, now, cacheLog } = o;
     const lookUp = db === null || o.lookups === null ? null : createBarcodeLookup({ db, lookups: o.lookups, cacheLog, now });
     const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'lookup', true)) ? null : empty(c, 404));
     // Without the outbound lookups (a test app) the routes that go online answer 503, as without the database

@@ -4,13 +4,14 @@
     "checks": [
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
-      "InventoryStore.App/Program.cs: GET /api/sds",
-      "InventoryStore.App/Program.cs: GET /api/sds/item/{itemId:int}",
-      "InventoryStore.App/Program.cs: POST /api/sds/lookup",
-      "InventoryStore.App/Program.cs: POST /api/sds/{id:int}/delete"
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/sds",
+      "GET /api/sds/item/{itemId:int}",
+      "POST /api/sds/lookup",
+      "POST /api/sds/{id:int}/delete"
+    ],
     "pages": [
       "pages/inventory",
       "settings/settings-modules",

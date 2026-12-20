@@ -11,14 +11,6 @@ const MISSING_API_KEY = {
     body: { error: { code: 'MISSING_API_KEY', message: 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.' } },
 };
 const apiError = (status, code, message) => ({ answer: { status, type: 'application/json', body: { error: { code, message } } } });
-const NOT_FOUND = {
-    en: { answer: { status: 404, type: 'application/json', body: { error: 'Item not found.' } } },
-    de: { answer: { status: 404, type: 'application/json', body: { error: 'Artikel nicht gefunden.' } } },
-};
-const NO_CONNECTION = { en: 'Lookup failed: no connection.', de: 'Suche fehlgeschlagen: keine Verbindung.' };
-// A LookupCache row of #65 9.7, as the expect of sds-cache-rows: what it caches pinned, the result and the times not
-const cacheRow = (Service, Query, Outcome) => ({ Service, Query, Version: 1, Outcome, Result: ANY, FetchedAt: ANY, ExpiresAt: ANY });
-const cacheRows = (...rows) => ({ db: { LookupCache: { added: rows } } });
 const API_DISABLED = {
     status: 404, type: 'application/json',
     body: { error: { code: 'API_DISABLED', message: 'The Public API is turned off. An administrator can enable it under Settings > Modules.' } },
@@ -67,55 +59,6 @@ export default [
             + '(byte for byte, for every record it covers).',
     },
     {
-        id: 'sds-lookup-offline',
-        issue: 87,
-        summary: 'A safety data sheet lookup without network says so instead of "No exact chemical match"',
-        level: 'must',
-        step: 7,
-        keys: ['writes-lookups|sds-lookup|manager|en'],
-        expect: { answer: { body: { error: 'Lookup failed: no connection.' } } },
-        note: '#87 item 5, decided (de: "Suche fehlgeschlagen: keine Verbindung.", recorded in sds-lookup-de, see '
-            + 'sds-lookup-offline-de).',
-    },
-    {
-        id: 'sds-lookup-offline-de',
-        issue: 87,
-        summary: 'The German safety data sheet lookup without network says so instead of "Kein genauer Treffer"',
-        level: 'must',
-        step: 7,
-        keys: ['writes-lookups|sds-lookup-de|manager|de'],
-        expect: { answer: { body: { error: NO_CONNECTION.de } } },
-        note: '#87 item 5, decided (tests/contract/README.md, "Decided"); the suggestions stay an empty list.',
-    },
-    {
-        id: 'sds-cache-rows',
-        issue: 65,
-        summary: 'A safety data sheet lookup saves a complete sheet (30 days) or a miss with its suggestions (1 day)',
-        level: 'must',
-        step: 7,
-        answers: {
-            'writes-lookups-online|sds-attach|manager|en': cacheRows(cacheRow('pubchem', 'acetone', 'found')),
-            'writes-lookups-online|sds-preview|manager|en': cacheRows(cacheRow('pubchem', 'ethanol', 'found')),
-            'writes-lookups-online|sds-lookup-suggestions|manager|en': cacheRows(cacheRow('pubchem', 'pool bleach', 'miss')),
-            'writes-lookups-online|sds-attach-large|manager|en': cacheRows(cacheRow('pubchem', 'benzene', 'found')),
-        },
-        note: '#65 decision 50 (7g, 9.7). Not sds-attach-cid-only: whether a sheet whose GHS and CAS views answered 404 '
-            + 'counts as complete is open, and that record stays as it is until it is decided.',
-    },
-    {
-        id: 'sds-missing-item',
-        issue: 65,
-        summary: 'A safety data sheet lookup for an item that does not exist answers 404 before going online',
-        level: 'must',
-        step: 7,
-        answers: {
-            'writes-lookups|sds-lookup-missing-item|manager|en': { ...NOT_FOUND.en, db: whole({}) },
-            'writes-lookups-online|sds-attach-missing-item|manager|en': { ...NOT_FOUND.en, db: whole({}), upstream: whole([]) },
-        },
-        note: '#65 decision 31 (7g): offline today "No exact chemical match" (the fetch fails before anything is written), '
-            + 'online a 500 (the save fails on the foreign key).',
-    },
-    {
         id: 'v1-key-state-before-module',
         issue: 85,
         summary: 'With the api module off, a key that is not valid gets its key answer (401 or 403) instead of 404',
@@ -132,20 +75,6 @@ export default [
         note: '#85 item 4 (7h): the answer of the same case with the module on, for the GET and both stock POSTs. A valid '
             + 'key (key-bearer, key-bearer-lower, key-spaces) and a previous key inside its grace (key-grace-inside) keep '
             + '404 API_DISABLED with the module off. Two X-Api-Key lines are joined with "," into a key that never matches.',
-    },
-    {
-        id: 'binding-error-empty',
-        issue: 65,
-        summary: 'A missing or unreadable query value of a lookup gets the empty 400 of Production, not a text/plain stack trace',
-        level: 'must',
-        step: 7,
-        keys: [
-            'writes-lookups|sds-lookup-no-item|manager|en', 'writes-lookups|sds-lookup-no-item-off|manager|en',
-            'writes-lookups|sds-lookup-text-item|manager|en', 'writes-lookups|sds-lookup-text-item-off|manager|en',
-        ],
-        expect: { answer: { status: 400, type: '' } },
-        note: '#65 decision 61: Node answers as .NET does in Production; the 400 comes before the module check, so the -off '
-            + 'records get it too. 7f applied the barcode keys, 7g the itemId keys.',
     },
     {
         id: 'openapi-429',

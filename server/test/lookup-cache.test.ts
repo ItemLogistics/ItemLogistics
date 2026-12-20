@@ -76,7 +76,14 @@ test('a saved row of another Version, an expired one or one of a switched-off se
     setting(app.file, 'privacy.lookup.upcitemdb', 'false');
     app.got.length = 0;
     await app.lookUp('4000000000024');
-    assert.deepEqual(app.got, []);
+    assert.equal(app.got.length, 0);
+    // A FetchedAt or an ExpiresAt that is no EF date (a text compares above every date): absent, asked, saved again
+    setting(app.file, 'privacy.lookup.upcitemdb', null);
+    sql(app.file, "INSERT INTO LookupCache VALUES ('upcitemdb', '4000000000031', 1, 'miss', NULL, 'garbage', ?), "
+        + "('openfoodfacts', '4000000000031', 1, 'miss', NULL, ?, 'zzz')", NEXT_DAY, AT);
+    await app.lookUp('4000000000031');
+    assert.deepEqual(app.got.map((g) => g.split(' ')[0]).sort(), ['openfoodfacts', 'upcitemdb']);
+    assert.deepEqual(cache(app.file).filter((r) => r['Query'] === '4000000000031'), [miss('openfoodfacts', '4000000000031'), miss('upcitemdb', '4000000000031')]);
 });
 
 test('the prune: expired rows and other Versions, then the oldest until 5,000 rows and 16 MiB hold', (t) => {
@@ -94,6 +101,10 @@ test('the prune: expired rows and other Versions, then the oldest until 5,000 ro
     assert.equal(pruneCache(db, now, { rows: 10, bytes: 250 }), 2, 'the bytes: the newest two fit');
     assert.deepEqual(db.prepare('SELECT Query FROM LookupCache ORDER BY Query').all().map((r) => r['Query']), ['k4', 'k5']);
     assert.equal(pruneCache(db, now), 0);
+    // The bytes count the Query too (a chemical name has no length limit): a newer 300-byte key with no Result leaves no room
+    add('n'.repeat(300), '2026-12-15 09:00:00', '2026-12-20 00:00:00');
+    assert.equal(pruneCache(db, now, { rows: 10, bytes: 310 }), 2);
+    assert.deepEqual(db.prepare('SELECT length(Query) AS n FROM LookupCache').all().map((r) => r['n']), [300]);
 });
 
 test('the prune runs on its timer: first after firstMs, then every everyMs; a line each time it deleted rows', async (t) => {
