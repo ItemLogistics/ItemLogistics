@@ -11,7 +11,9 @@ package carries the bundle in `node/`. A run of the app from the repository star
 `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set; `tests/e2e/app.sh` sets both, to `dist/server.mjs` when
 it is built.
 
-One folder per module: `src/modules/texts` (translations, language switch) and `src/modules/app-manifest`.
+One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
+step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/cost` (item costs, the valuation) and
+`src/modules/forecast` (the stock forecast), which read and write the shared database.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -447,17 +449,23 @@ level. Without a Node that can do this, the app does not start, and a restore is
 
 ## One database file
 
-Once Node writes data, both servers use the same `inventory.db`. It runs in WAL mode (set by `migrate`), and every
-connection of .NET waits up to 30 s for a lock (`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs
-in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock before it reads anything.
-Node must write the stock tables the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and
-retries. Two checks keep it so:
+Both servers use the same `inventory.db`. Since step 7e Node writes `Vendors` and `ItemCosts`, and it leaves the stock
+tables to .NET with one listed exception: a vendor delete sets the `VendorId` of its maintenance visits to NULL. The
+file runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock
+(`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs in `StockTransaction.RunAsync`, which starts with
+`BEGIN IMMEDIATE`: it holds the write lock before it reads anything. Once Node writes the stock tables, it must do it
+the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and retries. These checks keep it so:
 
 ```bash
-node --test tests/shared-db/*.test.mjs        # every .NET write to a stock table runs in RunAsync, or is listed with its reason
-node tests/shared-db/stock-writes.mjs --all   # the list of all of them
+node --test tests/shared-db/*.test.mjs        # every .NET write to a stock table runs in RunAsync, or is listed with its
+                                              # reason; every Node write to one is listed in stock-writes-node-allowed.json
+node tests/shared-db/stock-writes.mjs --all   # the list of all of them, the Node ones last
 PORT=7191 tests/shared-db/run.sh              # .NET and Node book one item 60 times each, at once, in 5 rounds
 ```
+
+The Node scan reads the SQL in the strings of `server/src`: an `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock
+table, or of a table the code fills in. A new one fails the test until its key goes into
+`tests/shared-db/stock-writes-node-allowed.json`, with the reason why it cannot break a change of .NET.
 
 `run.sh` starts the app on a fresh database, consumes 1 piece 60 times through `/api/v1` while 10 Node connections
 restock 2 pieces 60 times (`race.mjs`), and checks that the quantity and the `StockMovements` rows add up and that no

@@ -3,12 +3,17 @@
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
 // signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
 // notifications (#65 step 6, notify/routes.ts) answer the two Test buttons and the internal mail routes, and
-// notify/endpoints.ts the list, create and delete of the webhook endpoints (step 6d).
+// notify/endpoints.ts the list, create and delete of the webhook endpoints (step 6d). The simple APIs of step 7 work on
+// the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
+// forecast (modules/forecast), since 7e.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerCostRoutes } from './modules/cost/routes.ts';
+import { registerForecastRoutes } from './modules/forecast/routes.ts';
+import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
@@ -35,6 +40,8 @@ export interface AppOptions {
     readonly notify?: NotifyContext | null;
     readonly db?: DbAccess | null;
     readonly outbound?: Lookups | null;
+    /** The clock of the step-7 routes (ms since 1970); the tests set it. */
+    readonly now?: () => number;
 }
 
 // log is replaceable for the in-process tests.
@@ -60,6 +67,11 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerLogout(app, sessions, log);
     registerNotifyRoutes(app, notify, texts, log);
     registerEndpointRoutes(app, notify, texts, log);
+    const db = options.db ?? null;
+    const now = options.now ?? Date.now;
+    registerVendorRoutes(app, db, texts, now);
+    registerCostRoutes(app, db, texts, now);
+    registerForecastRoutes(app, db, now);
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.

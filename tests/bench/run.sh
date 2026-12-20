@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# run.sh <baseline worktree>: sessions.mjs and notify.mjs for this worktree against another build, e.g. master's
-# (git worktree add <dir> <commit>). Both need their server bundle: cd server && npm ci && npm run build in each.
+# run.sh <baseline worktree>: sessions.mjs, notify.mjs and valuation.mjs (#65 step 7e) for this worktree against
+# another build, e.g. master's (git worktree add <dir> <commit>). Both need their server bundle: cd server && npm ci &&
+# npm run build in each.
 # tests/e2e/app.sh builds and starts both (Debug, as every test here runs the app): the baseline on BENCH_PORT (default
 # 7181), this worktree on the next port, each on a fresh database with the same data: the first admin
 # (tests/contract/first-admin.mjs), then the contract seed (tests/contract/seed-contract.mjs, with the app stopped).
@@ -42,4 +43,5 @@ echo "baseline: $baseline ($(rev "$baseline")) on $a; this: $root ($(rev "$root"
 failed=0
 node "$H/sessions.mjs" "http://127.0.0.1:$a" "http://127.0.0.1:$b" || failed=1
 node "$H/notify.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
+node "$H/valuation.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
 exit $failed

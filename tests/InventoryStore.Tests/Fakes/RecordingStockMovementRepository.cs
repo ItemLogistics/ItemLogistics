@@ -20,5 +20,4 @@ public class RecordingStockMovementRepository : IStockMovementRepository
         Task.FromResult<IEnumerable<StockMovement>>(Movements.Where(m => m.InventoryItemId == inventoryItemId).ToList());
 
     public Task<IEnumerable<StockMovement>> GetByClientIdAsync(int clientId) => throw new NotSupportedException();
-    public Task<IEnumerable<StockMovement>> GetConsumeSinceAsync(DateTime cutoffUtc) => throw new NotSupportedException();
 }

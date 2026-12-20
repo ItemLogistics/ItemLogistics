@@ -8,6 +8,4 @@ public interface IStockMovementRepository
     Task<IEnumerable<StockMovement>> GetWithJobNumberAsync();
     Task<IEnumerable<StockMovement>> GetByInventoryItemIdAsync(int inventoryItemId);
     Task<IEnumerable<StockMovement>> GetByClientIdAsync(int clientId);
-    // Consume movements at or after the cutoff, used to compute average daily usage.
-    Task<IEnumerable<StockMovement>> GetConsumeSinceAsync(DateTime cutoffUtc);
 }

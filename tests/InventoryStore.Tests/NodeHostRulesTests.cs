@@ -1,3 +1,4 @@
+using System.Text.Json;
 using InventoryStore.Application.Services;
 
 namespace InventoryStore.Tests;
@@ -46,13 +47,17 @@ public class NodeHostRulesTests
         Assert.False(NodeHostRules.IsInternal("Cache-Control"));
     }
 
+    // The rows of tests/contract/routes.json (dumped from the app) whose handler is the stand-in, with sign-in and roles
     [Fact]
-    public void TheTranslationsTheLanguageSwitchTheManifestsTheSignOutTheTestButtonsAndTheWebhookListAreForwarded()
+    public void TheForwardedRoutesAreTheNodeRowsOfTheRouteList()
     {
-        string[] moved = ["GET /i18n/{code}.js", "GET /language/{code}", "GET /manifest.webmanifest", "GET /terminal.webmanifest", "POST /Auth/Logout",
-            "POST /api/ntfy/test", "POST /api/webhooks/{id:int}/test", "GET /api/webhooks", "POST /api/webhooks", "POST /api/webhooks/{id:int}/delete"];
-        Assert.Equal(moved, NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern}"));
-        Assert.Equal([.. moved, "GET " + NodeHostRules.TestPath], NodeHostRules.Routes(true).Select(r => $"{r.Method} {r.Pattern}"));
+        var rows = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "routes.json"))).RootElement.EnumerateArray()
+            .Where(r => r.GetProperty("handler").GetString() == "Node.NodeForwarding.MapRoutes").Select(r => $"{r.GetProperty("method")} "
+                + $"{r.GetProperty("path")} {r.GetProperty("auth")} {string.Join(',', r.GetProperty("roles").EnumerateArray())}");
+        var moved = NodeHostRules.Routes(false).Select(r => $"{r.Method} {r.Pattern} {(r.Roles is null ? "none" : "cookie")} "
+            + string.Join(',', (r.Roles is null or "*" ? "" : r.Roles).Split(',', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal)));
+        Assert.Equal(rows.Order(StringComparer.Ordinal), moved.Order(StringComparer.Ordinal));
+        Assert.Equal([.. NodeHostRules.Routes(false), new NodeRoute("GET", NodeHostRules.TestPath)], NodeHostRules.Routes(true));
     }
 
     [Fact]

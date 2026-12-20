@@ -5,7 +5,8 @@
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
-//    without the Sessions table, the session routes answer 503. Sets the proxy of the environment (lib/outbound/proxy.ts).
+//    without the Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
+//    Sets the proxy of the environment (lib/outbound/proxy.ts).
 //    With the queue tables there, starts the notification sender (notify/sender.ts); it stops first when the server
 //    stops, writing the results that came.
 // 3. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
@@ -20,7 +21,7 @@ import type { Server } from 'node:http';
 import { dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
-import { dbAccess } from './lib/db-access.ts';
+import { stepDbAccess } from './lib/db-access.ts';
 import { createLookups } from './lib/outbound/get.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
@@ -87,8 +88,9 @@ if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
 useProxy(process.env, log);
 const notify = sessions === null ? null : openNotify(serveArgs[1], log, notifyTimes);
 const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_TIMES);
-// The database and the online lookups of the routes of #65 step 7 (none forwarded yet)
-const db = serveArgs.length === 0 ? null : dbAccess(serveArgs[1]!);
+// The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
+// session store, that is without --db, without the file or without its tables.
+const db = stepDbAccess(serveArgs[1], sessions);
 const lookups = createLookups({ log, outbound: notifyTimes.outbound });
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.

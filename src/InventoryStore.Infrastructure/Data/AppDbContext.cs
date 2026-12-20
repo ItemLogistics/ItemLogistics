@@ -21,7 +21,6 @@ public class AppDbContext : DbContext
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<ProductMetadata> ProductMetadata => Set<ProductMetadata>();
     public DbSet<SafetyDataSheet> SafetyDataSheets => Set<SafetyDataSheet>();
-    public DbSet<ItemCost> ItemCosts => Set<ItemCost>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<KitComponent> KitComponents => Set<KitComponent>();
@@ -204,17 +203,6 @@ public class AppDbContext : DbContext
             e.HasOne<InventoryItem>()
              .WithMany()
              .HasForeignKey(s => s.InventoryItemId)
-             .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<ItemCost>(e =>
-        {
-            e.HasKey(c => c.Id);
-            e.HasIndex(c => c.InventoryItemId).IsUnique();
-            e.Property(c => c.UnitCost).HasColumnType("TEXT");
-            e.HasOne<InventoryItem>()
-             .WithMany()
-             .HasForeignKey(c => c.InventoryItemId)
              .OnDelete(DeleteBehavior.Cascade);
         });
 

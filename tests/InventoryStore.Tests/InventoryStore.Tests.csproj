@@ -26,6 +26,8 @@
     <!-- The sign-in cases Node is tested on too (#65 step 5, NodeSessionHandlerTests). -->
     <None Include="..\fixtures\signin-rules.json" Link="signin-rules.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\fixtures\date-input.json" Link="date-input.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The routes the app forwards to Node are its rows of the route list (#65 step 7e, NodeHostRulesTests). -->
+    <None Include="..\contract\routes.json" Link="routes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Logic worth testing belongs in Application. InventoryStore.App only for what has to live there: the sign-in

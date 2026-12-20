@@ -21,12 +21,13 @@
     "module": "cost",
     "checks": [
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Program.cs: GET /api/cost/item/{itemId:int}",
-      "InventoryStore.App/Program.cs: GET /api/cost/valuation",
-      "InventoryStore.App/Program.cs: POST /api/cost/item/{itemId:int}"
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/cost/item/{itemId:int}",
+      "GET /api/cost/valuation",
+      "POST /api/cost/item/{itemId:int}"
+    ],
     "pages": [
       "reports/reports",
       "reports/reports-valuation",
@@ -38,10 +39,11 @@
     "module": "forecast",
     "checks": [
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Program.cs: GET /api/forecast"
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/forecast"
+    ],
     "pages": [
       "reports/reports",
       "reports/reports-forecast",
@@ -172,19 +174,20 @@
       "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
-      "InventoryStore.App/Program.cs: DELETE /api/vendors/{id:int}",
       "InventoryStore.App/Program.cs: GET /api/inventory/maintenance/status/{id:int}",
-      "InventoryStore.App/Program.cs: GET /api/vendors",
-      "InventoryStore.App/Program.cs: GET /api/vendors/search",
-      "InventoryStore.App/Program.cs: GET /api/vendors/{id:int}",
       "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/out",
       "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/return",
-      "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/schedule",
-      "InventoryStore.App/Program.cs: POST /api/vendors",
-      "InventoryStore.App/Program.cs: POST /api/vendors/quick-create",
-      "InventoryStore.App/Program.cs: PUT /api/vendors/{id:int}"
+      "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/schedule"
     ],
-    "routes": [],
+    "routes": [
+      "DELETE /api/vendors/{id:int}",
+      "GET /api/vendors",
+      "GET /api/vendors/search",
+      "GET /api/vendors/{id:int}",
+      "POST /api/vendors",
+      "POST /api/vendors/quick-create",
+      "PUT /api/vendors/{id:int}"
+    ],
     "pages": [
       "reports/reports",
       "reports/reports-maintenance",

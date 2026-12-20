@@ -19,8 +19,8 @@ export default withoutCsrf([
         name: 'cost-negative', module: 'cost', method: 'POST', path: `/api/cost/item/${item.tape}`, route: '/api/cost/item/{itemId:int}',
         json: { unitCost: -1 },
     },
-    // A body that does not fit the parameter is refused by the framework with 400. In Development its body is the
-    // exception with its stack trace, which changes with every build, so only the status is kept.
+    // A body that does not fit the parameter: 400 {"error": "The request is not valid."} (#80, Node since #65 step 7e;
+    // the C# server's body was its exception with the stack trace), so only the status and the type are kept.
     {
         name: 'cost-wrong-type', module: 'cost', method: 'POST', path: `/api/cost/item/${item.tape}`, route: '/api/cost/item/{itemId:int}',
         json: { unitCost: 'cheap' }, identities: MANAGERS, statusOnly: true,

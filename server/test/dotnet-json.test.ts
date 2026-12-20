@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { jsonString, toJson, type Encoder } from '../src/lib/dotnet-json.ts';
+import { JsonNumber, jsonString, toJson, type Encoder } from '../src/lib/dotnet-json.ts';
 
 interface Recorded {
     default: string;
@@ -49,4 +49,10 @@ test('objects keep their order, leave out undefined members and write null, numb
     assert.equal(toJson(value, 'default'), '{"b":"x","a":[1,true,null],"c":{"d":"\\u00FC"}}');
     assert.equal(toJson([], 'default'), '[]');
     assert.equal(toJson({}, 'default'), '{}');
+});
+
+test('a JsonNumber is written as its own text, and only a JSON number is one', () => {
+    assert.equal(toJson({ a: new JsonNumber('240.00'), b: [new JsonNumber('-0.5'), new JsonNumber('1E+30')] }, 'default'), '{"a":240.00,"b":[-0.5,1E+30]}');
+    for (const bad of ['', '01', '1.', '.5', '+1', 'NaN', '1e', ' 1', '0x1', '1,5'])
+        assert.throws(() => new JsonNumber(bad), RangeError, bad);
 });
