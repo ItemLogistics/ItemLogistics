@@ -29,6 +29,8 @@ const before = (id: string): readonly Migration[] => MIGRATIONS.slice(0, MIGRATI
 /** The migrators of releases of step 6 and step 7a. */
 const STEP6 = before('m0005_no_usage_id');
 const STEP7A = before('m0006_no_assistant');
+/** The migrations up to m0006, without any that came later (m0007 adds a table, which "every other row kept" would see). */
+const UPTO6: readonly Migration[] = MIGRATIONS.slice(0, STEP7A.length + 1);
 
 /**
  * Text that must not survive: freed by a cascade before the update (in a page m0006 frees, and in overflow pages that
@@ -108,14 +110,15 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
 
 /** Every table but the assistant's and AppSettings, the sequences without the assistant's, and the shape. */
 function othersOf(d: Digest): unknown {
-    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, ...tables } = d.tables;
+    // LookupCache: the empty table of m0007, which runs after m0006
+    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, ...tables } = d.tables;
     const { ChatConversations: _cs, ChatMessages: _ms, ...sequences } = d.sequences;
     return { tables, sequences };
 }
 
 test('m0006 drops exactly the two tables and their indexes: the head shape is step 7a\'s without them', () => {
     const was = headSchema(STEP7A).filter((o) => !o.table.startsWith('Chat'));
-    assert.deepEqual(headSchema(), was);
+    assert.deepEqual(headSchema(UPTO6), was);
     assert.deepEqual(headSchema(STEP7A).filter((o) => o.table.startsWith('Chat')).map((o) => o.name).sort(),
         ['ChatConversations', 'ChatMessages', 'IX_ChatConversations_UserId', 'IX_ChatMessages_ConversationId']);
 });
@@ -145,8 +148,8 @@ test('at a start: tables dropped, settings deleted, counted; every other row kep
     assert.deepEqual(othersOf(now), othersOf(was));
     withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));
     assert.ok(!owed(file), 'no wipe owed');
-    // Migrate's checked copy keeps what the database held before the update (release note)
-    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith('-migrate-to-m0006_no_assistant.db'));
+    // Migrate's checked copy keeps what the database held before the update (release note), named after the head
+    const copies = readdirSync(join(dirname(file), 'backups')).filter((f) => f.endsWith(`-migrate-to-${MIGRATIONS.at(-1)!.id}.db`));
     assert.equal(copies.length, 1, copies.join(','));
     assert.deepEqual(markersIn(join(dirname(file), 'backups', copies[0]!), [MESSAGE, KEY]), [MESSAGE, KEY]);
     // Nothing more to do at the next start
@@ -158,7 +161,9 @@ test('migrators of step 6 and 7a find the result newer: they start and change no
     keeper.close();
     assert.equal(migrateIn(file).code, 0);
     const was = withDb(file, (db) => digest(db));
-    for (const [list, unknown] of [[STEP6, 'm0005_no_usage_id,m0006_no_assistant'], [STEP7A, 'm0006_no_assistant']] as const) {
+    for (const list of [STEP6, STEP7A]) {
+        const unknown = MIGRATIONS.slice(list.length).map((m) => m.id).join(',');
+        assert.ok(unknown.includes('m0006_no_assistant'));
         const result = migrateIn(file, 'start', { migrations: list });
         assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
         assert.equal(result.lines.find((l) => l.event === 'newer')?.unknown, unknown);

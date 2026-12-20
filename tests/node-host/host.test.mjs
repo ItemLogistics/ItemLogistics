@@ -129,6 +129,8 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
     assert.ok(environ(node).includes('ITEMLOGISTICS_NODE_OUTBOUND=loopback'));
+    // libuv's pool of 8: a lookup's DNS that hangs leaves room for the notification sender's (#65 step 7f)
+    assert.ok(environ(node).includes('UV_THREADPOOL_SIZE=8'), 'UV_THREADPOOL_SIZE=8 arrives');
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '200 Healthy');
     const addresses = listening(node);

@@ -22,6 +22,10 @@ export default withoutCsrf([
     refusalOnly('ntfy-test', '/api/ntfy/test', ADMIN, 'an admin sends a test push to the ntfy server'),
     refusalOnly('updates-check', '/api/updates/check', SIGNED_IN, 'a signed-in user makes the app ask for updates online'),
 
+    // The lookup switches and the saved lookups (#65 step 7f); the writes are phase B cases (writes/lookups.mjs)
+    refusalOnly('lookup-sources-save', '/api/lookup/sources', ADMIN, 'an admin switches the lookup services'),
+    refusalOnly('lookup-cache-clear', '/api/lookup/cache/clear', ADMIN, 'an admin deletes the saved lookups'),
+
     refusalOnly('tunnel-start-quick', '/api/tunnel/start-quick', ADMIN, 'an admin starts a tunnel'),
     refusalOnly('tunnel-stop', '/api/tunnel/stop', ADMIN, 'an admin stops the tunnel and changes its settings'),
     refusalOnly('tunnel-serveo-key', '/api/tunnel/generate-serveo-key', ADMIN, 'an admin makes an SSH key in the data folder'),

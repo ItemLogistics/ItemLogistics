@@ -155,6 +155,17 @@ CREATE TABLE "Locations" (
     "Name" TEXT NOT NULL
 );
 
+CREATE TABLE "LookupCache" (
+    "Service" TEXT NOT NULL,
+    "Query" TEXT NOT NULL,
+    "Version" INTEGER NOT NULL,
+    "Outcome" TEXT NOT NULL,
+    "Result" TEXT NULL,
+    "FetchedAt" TEXT NOT NULL,
+    "ExpiresAt" TEXT NOT NULL,
+    CONSTRAINT "PK_LookupCache" PRIMARY KEY ("Service", "Query")
+);
+
 CREATE TABLE "MaintenanceSchedules" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_MaintenanceSchedules" PRIMARY KEY AUTOINCREMENT,
     "InventoryItemId" INTEGER NOT NULL,
@@ -379,6 +390,8 @@ CREATE INDEX "IX_KitConsumableAllocations_KitCheckoutId" ON "KitConsumableAlloca
 
 CREATE UNIQUE INDEX "IX_Locations_Name" ON "Locations" ("Name");
 
+CREATE INDEX "IX_LookupCache_ExpiresAt" ON "LookupCache" ("ExpiresAt");
+
 CREATE UNIQUE INDEX "IX_MaintenanceSchedules_InventoryItemId" ON "MaintenanceSchedules" ("InventoryItemId");
 
 CREATE INDEX "IX_MaintenanceVisits_InventoryItemId" ON "MaintenanceVisits" ("InventoryItemId");
@@ -432,3 +445,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0003_signin', '2000
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0004_notify', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0005_no_usage_id', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0006_no_assistant', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0007_lookup_cache', '2000-01-01 00:00:00');

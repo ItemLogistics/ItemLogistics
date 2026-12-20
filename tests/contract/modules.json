@@ -220,13 +220,14 @@
     "checks": [
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
-      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
-      "InventoryStore.App/Program.cs: GET /api/metadata",
-      "InventoryStore.App/Program.cs: POST /api/barcode-lookup",
-      "InventoryStore.App/Program.cs: POST /api/metadata/{id:int}/delete",
-      "InventoryStore.App/Program.cs: POST /api/metadata/{id:int}/refresh"
+      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/metadata",
+      "POST /api/barcode-lookup",
+      "POST /api/metadata/{id:int}/delete",
+      "POST /api/metadata/{id:int}/refresh"
+    ],
     "pages": [
       "pages/dashboard",
       "pages/inventory"

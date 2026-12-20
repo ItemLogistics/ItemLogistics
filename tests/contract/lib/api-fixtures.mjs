@@ -109,6 +109,8 @@ export const A = {
     barcode: {
         missDe: '4000000000086', refreshDe: '4000000000093', isbn: '9780000000002', upc: '4000000000024', stored: '4000000000031',
         wrongType: '4000000000048', offStatus0: '4000000000055', notFound: '4000000000062', refreshOnline: '4000000000079',
+        // The saved lookup that lookup-cache-clear deletes (#65 step 7f)
+        cleared: '4000000000109',
     },
 };
 
@@ -219,6 +221,9 @@ export function seedApiWrites(db, now = new Date()) {
     at(A.metadata.refreshDe, 'ProductMetadata', { Barcode: B.refreshDe, Source: 'upcitemdb', Name: 'Old De Name', FetchedAt: T });
     at(A.metadata.refreshOnline, 'ProductMetadata', { Barcode: B.refreshOnline, Source: 'upcitemdb', Name: 'Old Online Name', FetchedAt: T });
     at(A.metadata.stored, 'ProductMetadata', { Barcode: B.stored, Source: 'openfoodfacts', Name: 'Stored Cocoa', Brand: 'Example Foods', FetchedAt: T });
+    // Only where the table is (m0007, #65 step 7f): a build before it records the Clear without a row
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'LookupCache'").get() !== undefined)
+        add('LookupCache', { Service: 'upcitemdb', Query: B.cleared, Version: 1, Outcome: 'miss', Result: null, FetchedAt: T, ExpiresAt: '2099-01-01 00:00:00' });
     sql('COMMIT');
     return Object.keys(I).length;
 }

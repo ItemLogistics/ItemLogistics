@@ -16,9 +16,7 @@ const NOT_FOUND = {
     de: { answer: { status: 404, type: 'application/json', body: { error: 'Artikel nicht gefunden.' } } },
 };
 const NO_CONNECTION = { en: 'Lookup failed: no connection.', de: 'Suche fehlgeschlagen: keine Verbindung.' };
-const BARCODE_UA = 'InventoryStore/1.0 (barcode-lookup)';
-// A LookupCache row of #65 9.7, as the expect of lookup-cache-rows and sds-cache-rows: what it caches pinned, the
-// result and the times not
+// A LookupCache row of #65 9.7, as the expect of sds-cache-rows: what it caches pinned, the result and the times not
 const cacheRow = (Service, Query, Outcome) => ({ Service, Query, Version: 1, Outcome, Result: ANY, FetchedAt: ANY, ExpiresAt: ANY });
 const cacheRows = (...rows) => ({ db: { LookupCache: { added: rows } } });
 const API_DISABLED = {
@@ -90,47 +88,6 @@ export default [
         note: '#87 item 5, decided (tests/contract/README.md, "Decided"); the suggestions stay an empty list.',
     },
     {
-        id: 'metadata-refresh-offline',
-        issue: 87,
-        summary: 'The refresh of stored product data without network says so instead of "No data returned from the source."',
-        level: 'must',
-        step: 7,
-        answers: {
-            'writes-lookups|metadata-refresh|manager|en': { answer: { body: { success: false, error: NO_CONNECTION.en } } },
-            'writes-lookups|metadata-refresh-de|manager|de': { answer: { body: { success: false, error: NO_CONNECTION.de } } },
-        },
-        note: '#87 item 5, extended to the refresh by #65 decision 22 (7f).',
-    },
-    {
-        id: 'metadata-refresh-one-source',
-        issue: 65,
-        summary: 'The refresh of stored product data asks only the source of the row, not all of them',
-        level: 'must',
-        step: 7,
-        keys: ['writes-lookups-online|metadata-refresh*|*|*'],
-        expect: {
-            upstream: whole([{ host: 'api.upcitemdb.com', path: '/prod/trial/lookup', query: '?upc=4000000000079', userAgent: BARCODE_UA }]),
-        },
-        note: '#65 decision 51 (7f): the answer and the row stay as recorded; only the requests to the other sources go.',
-    },
-    {
-        id: 'lookup-cache-rows',
-        issue: 65,
-        summary: 'A barcode lookup saves the misses of the sources that answered without the product (LookupCache, 1 day)',
-        level: 'must',
-        step: 7,
-        answers: {
-            'writes-lookups-online|barcode-lookup-isbn|staff|en':
-                cacheRows(cacheRow('openfoodfacts', '9780000000002', 'miss'), cacheRow('upcitemdb', '9780000000002', 'miss')),
-            'writes-lookups-online|barcode-lookup-off-status-0|staff|en':
-                cacheRows(cacheRow('openfoodfacts', '4000000000055', 'miss'), cacheRow('upcitemdb', '4000000000055', 'miss')),
-            'writes-lookups-online|barcode-lookup-404|staff|en':
-                cacheRows(cacheRow('openfoodfacts', '4000000000062', 'miss'), cacheRow('upcitemdb', '4000000000062', 'miss')),
-        },
-        note: '#65 decision 50 (7f, 9.7): found products stay ProductMetadata rows and are not cached; a source dropped for '
-            + 'a wrong-typed field is not cached either. Rows in the order of their key (Service, Query).',
-    },
-    {
         id: 'sds-cache-rows',
         issue: 65,
         summary: 'A safety data sheet lookup saves a complete sheet (30 days) or a miss with its suggestions (1 day)',
@@ -183,13 +140,12 @@ export default [
         level: 'must',
         step: 7,
         keys: [
-            'writes-lookups|barcode-lookup-no-barcode|manager|en', 'writes-lookups|barcode-lookup-no-barcode-off|manager|en',
             'writes-lookups|sds-lookup-no-item|manager|en', 'writes-lookups|sds-lookup-no-item-off|manager|en',
             'writes-lookups|sds-lookup-text-item|manager|en', 'writes-lookups|sds-lookup-text-item-off|manager|en',
         ],
         expect: { answer: { status: 400, type: '' } },
         note: '#65 decision 61: Node answers as .NET does in Production; the 400 comes before the module check, so the -off '
-            + 'records get it too. 7f applies the barcode keys, 7g the itemId keys.',
+            + 'records get it too. 7f applied the barcode keys, 7g the itemId keys.',
     },
     {
         id: 'openapi-429',

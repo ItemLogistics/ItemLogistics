@@ -608,7 +608,7 @@ async function lookupAddSds() {
                     data.suggestions.map(function (s) {
                         return '<button type="button" class="btn btn-sm btn-outline-secondary me-1 mb-1" data-name="' + escHtml(s) + '" onclick="addSdsSuggest(this.dataset.name)">' + escHtml(s) + '</button>';
                     }).join('') + '</div>';
-            } else {
+            } else if (data.error !== t('This source is switched off.') && data.error !== t('Lookup failed: no connection.')) {
                 html += '<div class="text-muted small mt-1">' + t('Try a chemical name rather than a brand or product name.') + '</div>';
             }
             status.innerHTML = html;

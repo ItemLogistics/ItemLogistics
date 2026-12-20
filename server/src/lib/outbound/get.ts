@@ -19,8 +19,9 @@
 //   timeout twice in a row within 5 minutes. timeout is the budget ending a call that had been in flight 5 s or more
 //   when it ended (its abort event); the budget ending one in flight for less, or one still waiting for a slot, is
 //   'budget' and never counts. A down service is not called for 5 minutes ('down'), except by one probe at a time (a
-//   refresh); after the window the next call probes. Any answer but 429 and 5xx brings it up again. One warn line per
-//   change of state.
+//   refresh; a probe the budget ended counts as one until its slot is freed); after the window the next call probes.
+//   A down service that fails again in a way that counts (a probe, or the first call after the window) stays down 5
+//   minutes more, one timeout enough. Any answer but 429 and 5xx brings it up again. One warn line per change of state.
 // - Logs: service, outcome and milliseconds only; never a URL, barcode or chemical name.
 // - The loopback guard of the tests (ITEMLOGISTICS_NODE_OUTBOUND=loopback) lets a hop through only when the TCP peer is
 //   loopback: a loopback URL, or any URL through a loopback proxy (the fake upstream of the contract run).
@@ -57,7 +58,11 @@ export interface GetOptions {
     readonly headers?: Readonly<Record<string, string>>;
     /** A refresh: may call a service that is down, one such call per service at a time. */
     readonly probe?: boolean;
+    /** JSON.parse's reviver for the answer; its context has the source text of a number (its lexeme). */
+    readonly reviver?: Reviver;
 }
+
+export type Reviver = (key: string, value: unknown, context: { readonly source?: string }) => unknown;
 
 export interface Lookups {
     /** The budget of one request, shared by its calls. */
@@ -65,6 +70,8 @@ export interface Lookups {
     /** GET of a path (with its query) of a service. Never rejects. */
     get(service: Service, path: string, signal: AbortSignal, options?: GetOptions): Promise<Got>;
     isDown(service: Service): boolean;
+    /** Milliseconds per second of its rules (1000; shorter in the tests): the writes of a lookup request follow it. */
+    readonly second: number;
 }
 
 export interface LookupsOptions {
@@ -157,7 +164,7 @@ export function createLookups(o: LookupsOptions): Lookups {
         return proxy !== null && allowed(new URL(`http://${proxy}/`), outbound);
     };
 
-    async function call(service: Service, first: URL, signal: AbortSignal, headers: Record<string, string>): Promise<Got> {
+    async function call(service: Service, first: URL, signal: AbortSignal, headers: Record<string, string>, reviver?: Reviver): Promise<Got> {
         let url = first;
         for (let hops = 0; ; hops++) {
             if (!passes(url)) throw new Refused('blocked (test)');
@@ -180,7 +187,7 @@ export function createLookups(o: LookupsOptions): Lookups {
             if (bytes === null) throw new Refused('too-big');
             let json: unknown;
             try {
-                json = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+                json = (JSON.parse as (text: string, reviver?: Reviver) => unknown)(new TextDecoder('utf-8').decode(bytes), reviver);
             } catch {
                 json = undefined;
             }
@@ -200,6 +207,12 @@ export function createLookups(o: LookupsOptions): Lookups {
         }
         const strike = TWICE.has(got.failure);
         if (!AT_ONCE.has(got.failure) && !strike) return;
+        // A down service that fails again (a probe, or the first call after the window): 5 minutes more at once
+        if (st.down) {
+            st.strikes = 0;
+            st.downUntil = at + DOWN_S * second;
+            return;
+        }
         if (strike && !(st.strikes >= 1 && at - st.lastStrikeAt <= DOWN_S * second)) {
             st.strikes = 1;
             st.lastStrikeAt = at;
@@ -207,10 +220,8 @@ export function createLookups(o: LookupsOptions): Lookups {
         }
         st.strikes = 0;
         st.downUntil = at + DOWN_S * second;
-        if (!st.down) {
-            st.down = true;
-            o.log('warn', 'lookup service down', { event: 'lookup-down', service, outcome: got.failure });
-        }
+        st.down = true;
+        o.log('warn', 'lookup service down', { event: 'lookup-down', service, outcome: got.failure });
     }
 
     async function get(service: Service, path: string, signal: AbortSignal, options: GetOptions = {}): Promise<Got> {
@@ -226,6 +237,8 @@ export function createLookups(o: LookupsOptions): Lookups {
         const probing = st.down && now() < st.downUntil;
         if (probing && (options.probe !== true || st.probing)) return done({ answered: false, failure: 'down' });
         if (probing) st.probing = true;
+        // A probe the budget ended stays the probe until its slot is freed (the release timer clears the mark)
+        let heldProbe = false;
         try {
             try {
                 await slots.acquire(signal);
@@ -240,7 +253,7 @@ export function createLookups(o: LookupsOptions): Lookups {
             let hold = false;
             let got: Got;
             try {
-                got = await call(service, url, signal, { ...options.headers });
+                got = await call(service, url, signal, { ...options.headers }, options.reviver);
             } catch (error) {
                 if (error instanceof Refused) got = { answered: false, failure: error.failure };
                 else if (signal.aborted) {
@@ -249,13 +262,18 @@ export function createLookups(o: LookupsOptions): Lookups {
                 } else got = { answered: false, failure: errorCode(error) };
             } finally {
                 signal.removeEventListener('abort', end);
-                if (hold) setTimeout(() => slots.release(), LOOKUP_HOLD_S * second).unref();
-                else slots.release();
+                if (hold) {
+                    heldProbe = probing;
+                    setTimeout(() => {
+                        slots.release();
+                        if (heldProbe) st.probing = false;
+                    }, LOOKUP_HOLD_S * second).unref();
+                } else slots.release();
             }
             count(service, st, got);
             return done(got);
         } finally {
-            if (probing) st.probing = false;
+            if (probing && !heldProbe) st.probing = false;
         }
     }
 
@@ -263,5 +281,6 @@ export function createLookups(o: LookupsOptions): Lookups {
         budget: () => AbortSignal.timeout(BUDGET_S * second),
         get,
         isDown: (service) => state(service).down && now() < state(service).downUntil,
+        second,
     };
 }

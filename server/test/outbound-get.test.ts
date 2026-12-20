@@ -255,7 +255,8 @@ test('a proxy that refuses the tunnel: unreachable, the service down at once, on
 
 test('the down state: one reset does not count, two in a row do; a probe goes through one at a time; an answer brings it up', async (t) => {
     let fail = true;
-    await fake(t, { '/r': (req, res) => (fail ? reset(req, res) : json({ up: true })(req, res)), '/slow': hang });
+    await fake(t, { '/r': (req, res) => (fail ? reset(req, res) : json({ up: true })(req, res)),
+        '/slow': (_req, res) => void setTimeout(() => res.writeHead(503).end(), 2 * SECOND) });
     const { l, lines } = lookups();
     assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'reset');
     assert.equal(l.isDown('upcitemdb'), false, 'one reset');
@@ -263,13 +264,37 @@ test('the down state: one reset does not count, two in a row do; a probe goes th
     assert.equal(l.isDown('upcitemdb'), true, 'two resets in a row');
     assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'down');
     // A refresh probes: one at a time per service
-    const first = l.get('upcitemdb', '/slow', AbortSignal.timeout(2 * SECOND), { probe: true });
+    const first = l.get('upcitemdb', '/slow', long(), { probe: true });
     assert.equal(failure(await l.get('upcitemdb', '/r', long(), { probe: true })), 'down', 'a second probe meanwhile');
-    assert.equal(failure(await first), 'budget');
+    assert.equal(failure(await first), 'status');
     fail = false;
     assert.deepEqual(await l.get('upcitemdb', '/r', long(), { probe: true }), { answered: true, status: 200, json: { up: true } });
     assert.equal(l.isDown('upcitemdb'), false);
     assert.deepEqual(lines.filter((x) => x.level === 'warn').map((x) => x.event), ['lookup-down', 'lookup-up']);
+});
+
+test('a probe the budget ended stays the probe while it holds its slot; a failed probe keeps the service down 5 minutes more', async (t) => {
+    const f = await fake(t, { '/r': reset, '/slow': hang });
+    // 20 ms per second: a budget of 200 ms, the 5 s line at 100 ms, a hold of 1.2 s, 5 minutes of 6 s
+    const second = 20;
+    const { l, lines } = lookups(second);
+    assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'reset');
+    assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'reset');
+    const downAt = performance.now();
+    assert.equal(l.isDown('upcitemdb'), true);
+    // Half the window later a refresh probes a service that hangs: the budget ends it after 10 s in flight
+    await sleep((DOWN_S / 2) * second);
+    assert.equal(failure(await l.get('upcitemdb', '/slow', l.budget(), { probe: true })), 'timeout');
+    // Refreshes one after another, each after the one before answered: the hung probe still holds its slot
+    for (let i = 0; i < 3; i++) assert.equal(failure(await l.get('upcitemdb', '/slow', l.budget(), { probe: true })), 'down', `refresh ${i + 2}`);
+    assert.equal(f.got.filter((g) => g.endsWith('/slow')).length, 1, 'one call');
+    // Past the first window: still down, 5 minutes from the failed probe (one timeout is enough)
+    await sleep(Math.max(0, downAt + DOWN_S * second + 500 - performance.now()));
+    assert.equal(l.isDown('upcitemdb'), true);
+    // The hold has ended, so the next refresh probes again
+    assert.equal(failure(await l.get('upcitemdb', '/r', long(), { probe: true })), 'reset');
+    assert.equal(l.isDown('upcitemdb'), true);
+    assert.deepEqual(lines.filter((x) => x.level === 'warn').map((x) => x.event), ['lookup-down']);
 });
 
 test('the budget: under 5 s in flight it never counts, 5 s or more twice in a row marks the service down', async (t) => {

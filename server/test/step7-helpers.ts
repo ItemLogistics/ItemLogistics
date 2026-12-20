@@ -1,7 +1,9 @@
-// The app of the step-7 routes (vendors, costs, forecast) on a test database, called in process with the key and the
+// The app of the step-7 routes (vendors, costs, forecast, lookups) on a test database, called in process with the key and the
 // headers the .NET app forwards, and a clock the tests set.
 import { createApp } from '../src/app.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { Lookups } from '../src/lib/outbound/get.ts';
+import type { Log } from '../src/signin/store.ts';
 import { newKey } from './helpers.ts';
 import { clock, NOW, signinDb } from './signin-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -28,11 +30,16 @@ export function stepDb(t: { after(fn: () => void): void }, module: string, on = 
     return file;
 }
 
-/** wrap: changes the database access the app is given (a test that steps in between its reads). */
-export function stepApp(file: string | null, start = NOW, wrap: (db: DbAccess) => DbAccess = (db) => db) {
+/**
+ * wrap: changes the database access the app is given (a test that steps in between its reads); outbound and log: the
+ * online lookups of the routes of 7f and where the app logs.
+ */
+export function stepApp(file: string | null, start = NOW, wrap: (db: DbAccess) => DbAccess = (db) => db,
+    more: { outbound?: Lookups; log?: Log } = {}) {
     const key = newKey();
     const time = clock(start);
-    const hono = createApp(key, repositoryTexts(), () => {}, { db: file === null ? null : wrap(dbAccess(file)), now: time.now });
+    const hono = createApp(key, repositoryTexts(), more.log ?? (() => {}),
+        { db: file === null ? null : wrap(dbAccess(file)), now: time.now, outbound: more.outbound ?? null });
     const call = (path: string, options: Call = {}): Promise<Response> => {
         const method = options.method ?? 'GET';
         const headers: Record<string, string> = { 'X-Internal-Culture': options.culture ?? 'en' };
