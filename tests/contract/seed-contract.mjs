@@ -17,7 +17,8 @@
 //     c-admin, c-mgr and c-staff, so that reading them changes nothing
 //   - local-api.key, the key of the local API, which the server keeps when it exists
 // With "writes" it adds the rows of phase B instead (see seedWrites below, then the rows of the page writes,
-// lib/seed-page-writes.mjs, and of the notification writes, lib/notify-fixtures.mjs), to a database that has the base
+// lib/seed-page-writes.mjs, of the notification writes, lib/notify-fixtures.mjs, and of #65 step 7c,
+// lib/api-fixtures.mjs), to a database that has the base
 // seed and nothing else: after phase A, with the server stopped too, so that phase A answers as if they did not exist.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
@@ -27,6 +28,7 @@ import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, 
 import { W } from './lib/write-fixtures.mjs';
 import { seedPageWrites } from './lib/seed-page-writes.mjs';
 import { seedNotifyWrites } from './lib/notify-fixtures.mjs';
+import { seedApiWrites } from './lib/api-fixtures.mjs';
 
 const [dir, mode] = process.argv.slice(2);
 if (!dir || (mode && mode !== 'writes')) {
@@ -43,6 +45,7 @@ if (mode === 'writes') {
     seedWrites();
     console.log(`seeded the page writes of phase B: ${seedPageWrites(db)} items`);
     console.log(`seeded the notification writes of phase B: ${seedNotifyWrites(db)} items`);
+    console.log(`seeded the reads, key states, cost and lookup rows of phase B and L: ${seedApiWrites(db)} items`);
     db.close();
     process.exit(0);
 }

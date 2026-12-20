@@ -6,6 +6,10 @@
 # default 100 here: a tick every 0.1 s, a send times out after 1 s, the first retry after 6 s), so that a push or
 # webhook arrives within a few tenths of a second, as the tests expect.
 # Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
+# APP_HTTPS_PROXY replaces the dead proxy for https with another one, and APP_CA_FILE is then the only CA the app trusts
+# (SSL_CERT_FILE, and SSL_CERT_DIR an empty folder, so that OpenSSL's default folder of the system CAs is not read; for
+# this app and its Node server only): the fake upstream of the contract's phase L (tests/contract/lib/upstream.mjs),
+# which answers the lookups from fixture files on 127.0.0.1.
 # Node server (#65 step 3): the app starts ITEMLOGISTICS_NODE_EXE (default: node from PATH) with
 # ITEMLOGISTICS_NODE_SERVER (default: the bundle server/dist/server.mjs of the worktree, built with
 # cd server && npm ci && npm run build, else server/src/main.ts, which needs cd server && npm ci); relative paths count
@@ -57,6 +61,7 @@ start)
   health=${APP_HEALTH:-$health}
   [ "${4:-}" = fresh ] && rm -rf "$D/$port"
   mkdir -p "$D/$port"
+  certs=(); [ -z "${APP_CA_FILE:-}" ] || { mkdir -p "$D/no-certs"; certs=("SSL_CERT_FILE=$APP_CA_FILE" "SSL_CERT_DIR=$D/no-certs"); }
   # One build per worktree at a time (suites side by side may share one); the build gets the dead proxy too, no NuGet
   # audit and no MSBuild node that stays behind, so nothing is downloaded. The compiler server a build may leave running
   # must not keep the lock (flock -o), or the next build waits for it.
@@ -67,8 +72,8 @@ start)
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
   INVENTORYSTORE_DATA="$D/$port" INVENTORYSTORE_PROXY_PORT=$pp ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
-    HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
-    env -u SSH_AUTH_SOCK setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
+    HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
+    env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
   for _ in $(seq 60); do
     [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }

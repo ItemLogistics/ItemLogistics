@@ -1,0 +1,35 @@
+{
+ "Record": {
+  "RecordType": "CID",
+  "RecordNumber": 887,
+  "RecordTitle": "Methanol",
+  "Section": [
+   {
+    "TOCHeading": "Names and Identifiers",
+    "Section": [
+     {
+      "TOCHeading": "Other Identifiers",
+      "Section": [
+       {
+        "TOCHeading": "CAS",
+        "Information": [
+         {
+          "ReferenceNumber": 7,
+          "Name": "CAS",
+          "Value": {
+           "StringWithMarkup": [
+            {
+             "String": "67-56-1"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -21,8 +21,13 @@ through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contra
 and the fixtures of the cases, a fixed `local-api.key`), starts it again and runs
 `live/contract.test.mjs`: every case, then each module switched off in turn (see "Modules switched off"). That is phase
 A, which writes nothing. Then phase B: the app is stopped, `seed-contract.mjs <data dir> writes` adds the rows of the
-allowed writes, the app starts again and `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes"). The app is stopped at the end, also on failure. A failing case prints the difference between
-the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153.
+allowed writes, the app starts again and `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
+Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B. The app runs without a
+locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
+the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153. Known gap: .NET sorts the
+`/api/v1` list (`OrderBy(Name)`) and lowers the by-SKU search term (`ToLower()`) with the culture of the process, so the
+records show the invariant culture only; a server with a system locale (`tr_TR` for one) may order or match a few names
+differently. Step 7 keeps the order of the records (decision 12 (a) of #65 step 7, a release note).
 
 The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs` stays runnable without one.
 
@@ -193,8 +198,9 @@ effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs
   the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the admin, with the
   harness's receiver as the ntfy server (`writes/ntfy.mjs`)
 - stopped before the effect: the other tunnel starts (no token or subdomain)
-- covered by phase B only where nothing leaves the machine: `/api/metadata/{id}/refresh` and the GET routes `/api/barcode-lookup` (a barcode that is not cached) and
-  `/api/sds/lookup` (a name), which go online, and save what they find, through the dead proxy of `app.sh`
+
+The routes that go online for a value they do not have (`/api/metadata/{id}/refresh`, `POST /api/barcode-lookup`,
+`POST /api/sds/lookup`) are covered by phase B with the network blocked and by phase L with sources that answer.
 
 `/api/scan/move/{requestId}` is read in phase A only for the lists the seed saved, as asking about any other id saves it
 as discarded (phase B records that).
@@ -248,7 +254,28 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   from the cases before it. The page writes have theirs in `lib/page-fixtures.mjs`, added after those
   (`lib/seed-page-writes.mjs`): items, checkout records, categories, tags, locations, item number templates, users and
   reset codes. The notification writes (`writes/ntfy.mjs`, `writes/notify.mjs`) have theirs in
-  `lib/notify-fixtures.mjs`, added last. All timestamps are fixed.
+  `lib/notify-fixtures.mjs`, and the rows of #65 step 7c theirs in `lib/api-fixtures.mjs`, added last. All timestamps
+  are fixed, except where a row depends on the clock (step 7c: purchase dates on the 1st of a month, movements and
+  the grace of a rotated key relative to the seed; `monthsOwned` moves only when a run crosses a month's end).
+- **Reads first (#65 step 7c).** The GET cases that read every row of a table (valuation, forecast, the `/api/v1` list
+  and by-SKU, the vendor list and search) are the first area, `reads`, so they see the seed and the fixtures only.
+  `setting: {key: value}` sets `AppSettings` rows for one request (the forecast window) and puts them back;
+  `exactNumbers: true` keeps the JSON number lexemes of the answer in order (`numbers`), as the parsed body hides
+  `240.00` against `240`. `headers` (only as `anonymous`) are sent exactly as given, a list of `[name, value]` pairs
+  through `node:http`, so two `X-Api-Key` lines stay two lines (the key states of `writes/v1.mjs`, each sent to the
+  GET of an item and to both stock POSTs, with the module on and off); `text` and `type`
+  send a raw body (broken JSON, none, no `Content-Type`).
+- **Phase L (#65 step 7c).** `run.sh` copies the data folder once the fixtures are seeded; after phase B it moves
+  phase B's folder aside to `tests/e2e/.data/<port>-phase-b` (its rows stay there for a look until the next run) and
+  puts the copy back (phase B ends with the restore), makes a test CA with `openssl` (`lib/upstream.mjs ca`) and starts the app
+  with `APP_HTTPS_PROXY` (the fake upstream of `lib/upstream.mjs` on 127.0.0.1) and `APP_CA_FILE` (`SSL_CERT_FILE`,
+  with an empty `SSL_CERT_DIR` so no system CA is trusted, for that process only; the CA is removed at the end of the
+  run). The upstream answers CONNECT for the four lookup hosts only and each request from
+  `fixtures/lookups/index.json` (host, path and query; anything else 404). Then only the areas of `PHASE_L_AREAS`
+  run (`writes/lookups-online.mjs`; `record.mjs writes lookups-online`, `CONTRACT_AREAS=lookups-online`), with every
+  identity signed in afresh. Each record keeps the requests the server sent (`upstream`, sorted by host, path, query
+  and `User-Agent`; one asked twice stays twice). The fixtures are written by hand in the shape of each source's
+  answers; no source's data is copied.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
   name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`), the item ids in a `Payload` of
@@ -370,8 +397,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `writes/page-config.mjs` has email delivery set up (`forgot-password`, between the English and the German email
   settings): it saves a new reset code and marks the user's older ones used, and its mail dies at the dead proxy of
   `app.sh`; a mail that goes out stays uncovered (`partial` in `cases/unsafe-pages-auth.mjs`). The routes that go
-  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`): their
-  `partial` in `cases/unsafe-modules.mjs` says that the path with an answering source stays uncovered.
+  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`) and with
+  sources that answer in phase L (`writes/lookups-online.mjs`).
 - **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
@@ -450,10 +477,9 @@ those answers, and it must not fail the contract for them either.
     part of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its
     own.
   - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`,
-    `kit/*`, `/api/clients`, `/api/vendors`, `/api/tunnel/start-*`): only move, checkout and the cost route have a
+    `kit/*`, `/api/clients`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a
     case with a broken body.
-  - #87 item 5 in German ("Suche fehlgeschlagen: keine Verbindung."): the lookup case is English only.
 
-  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), whether the
-  cost route checks the body or the module first (`cost-wrong-type-module-off`), #83 item 3's silent redirect of `ImportCsv` for viewer and staff
-  and its generic texts, and the unified module-off answers of #85's design note.
+  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
+  silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's
+  design note, and whether a sheet whose GHS and CAS views answered 404 is cached (`sds-attach-cid-only`).

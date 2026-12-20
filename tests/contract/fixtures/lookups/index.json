@@ -1,0 +1,102 @@
+{
+ "openlibrary.org /api/books?bibkeys=ISBN:9780000000002&format=json&jscmd=data": {
+  "status": 200,
+  "file": "openlibrary-isbn.json"
+ },
+ "api.upcitemdb.com /prod/trial/lookup?upc=4000000000024": {
+  "status": 200,
+  "file": "upcitemdb-upc.json"
+ },
+ "api.upcitemdb.com /prod/trial/lookup?upc=4000000000048": {
+  "status": 200,
+  "file": "upcitemdb-wrong-type.json"
+ },
+ "api.upcitemdb.com /prod/trial/lookup?upc=4000000000055": {
+  "status": 200,
+  "file": "upcitemdb-empty.json"
+ },
+ "api.upcitemdb.com /prod/trial/lookup?upc=4000000000062": {
+  "status": 404,
+  "file": "upcitemdb-404.json"
+ },
+ "api.upcitemdb.com /prod/trial/lookup?upc=4000000000079": {
+  "status": 200,
+  "file": "upcitemdb-refresh.json"
+ },
+ "world.openfoodfacts.org /api/v2/product/4000000000024?fields=product_name,brands,categories_tags,image_url,ingredients_text,quantity": {
+  "status": 200,
+  "file": "openfoodfacts-upc.json"
+ },
+ "world.openfoodfacts.org /api/v2/product/4000000000048?fields=product_name,brands,categories_tags,image_url,ingredients_text,quantity": {
+  "status": 200,
+  "file": "openfoodfacts-wrong-type.json"
+ },
+ "world.openfoodfacts.org /api/v2/product/4000000000055?fields=product_name,brands,categories_tags,image_url,ingredients_text,quantity": {
+  "status": 200,
+  "file": "openfoodfacts-status-0.json"
+ },
+ "world.openfoodfacts.org /api/v2/product/4000000000062?fields=product_name,brands,categories_tags,image_url,ingredients_text,quantity": {
+  "status": 404,
+  "file": "openfoodfacts-404.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Acetone/cids/JSON": {
+  "status": 200,
+  "file": "pubchem-cids-acetone.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Ethanol/cids/JSON": {
+  "status": 200,
+  "file": "pubchem-cids-ethanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Toluene/cids/JSON": {
+  "status": 200,
+  "file": "pubchem-cids-toluene.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Methanol/cids/JSON": {
+  "status": 200,
+  "file": "pubchem-cids-methanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Benzene/cids/JSON": {
+  "status": 200,
+  "file": "pubchem-cids-benzene.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug/compound/name/Pool%20Bleach/cids/JSON": {
+  "status": 404,
+  "file": "pubchem-not-found.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/autocomplete/compound/Pool%20Bleach/json?limit=6": {
+  "status": 200,
+  "file": "pubchem-autocomplete-pool-bleach.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/180/JSON?heading=GHS+Classification": {
+  "status": 200,
+  "file": "pubchem-ghs-acetone.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/180/JSON?heading=CAS": {
+  "status": 200,
+  "file": "pubchem-cas-acetone.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/702/JSON?heading=GHS+Classification": {
+  "status": 200,
+  "file": "pubchem-ghs-ethanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/702/JSON?heading=CAS": {
+  "status": 200,
+  "file": "pubchem-cas-ethanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/887/JSON?heading=GHS+Classification": {
+  "status": 200,
+  "file": "pubchem-ghs-methanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/887/JSON?heading=CAS": {
+  "status": 200,
+  "file": "pubchem-cas-methanol.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/241/JSON?heading=GHS+Classification": {
+  "status": 200,
+  "file": "pubchem-ghs-benzene.json"
+ },
+ "pubchem.ncbi.nlm.nih.gov /rest/pug_view/data/compound/241/JSON?heading=CAS": {
+  "status": 200,
+  "file": "pubchem-cas-benzene.json"
+ }
+}

@@ -26,28 +26,22 @@ export default withoutCsrf([
         json: { unitCost: 'cheap' }, identities: MANAGERS, statusOnly: true,
     },
 
-    // Only ids that do not exist: refreshing a stored one goes online (phase B: writes-lookups, with the network blocked).
+    // Only ids that do not exist: refreshing a stored one goes online (writes-lookups with the network blocked, and since
+    // #65 step 7c writes-lookups-online with sources that answer).
     {
         name: 'metadata-refresh-missing', module: 'lookup', method: 'POST', path: `/api/metadata/${missing}/refresh`,
         route: '/api/metadata/{id:int}/refresh',
-        partial: 'a stored row is refreshed from the online source; phase B covers it only with the network blocked (no data, nothing written)',
     },
     { name: 'metadata-delete-missing', module: 'lookup', method: 'POST', path: `/api/metadata/${missing}/delete`, route: '/api/metadata/{id:int}/delete' },
-    // A cached barcode is answered from the database; an unknown one is looked up online and saved (phase B:
-    // writes-lookups, with the network blocked).
-    {
-        name: 'barcode-lookup-cached', module: 'lookup', method: 'POST', path: `/api/barcode-lookup?barcode=${F.barcode}`,
-        partial: 'a barcode that is not cached is looked up online and saved; phase B covers it only with the network blocked (nothing found, nothing saved)',
-    },
+    // A cached barcode is answered from the database; an unknown one is looked up online and saved (writes-lookups with
+    // the network blocked, writes-lookups-online with sources that answer).
+    { name: 'barcode-lookup-cached', module: 'lookup', method: 'POST', path: `/api/barcode-lookup?barcode=${F.barcode}` },
     { name: 'barcode-lookup-blank', module: 'lookup', method: 'POST', path: '/api/barcode-lookup?barcode=%20', identities: ['admin', 'manager', 'viewer', 'staff'] },
 
     { name: 'sds-delete-missing', module: 'sds', method: 'POST', path: `/api/sds/${missing}/delete`, route: '/api/sds/{id:int}/delete' },
-    // Without a name nothing is looked up; with one, PubChem is asked and the item's sheets replaced (phase B:
-    // writes-lookups, with the network blocked).
-    {
-        name: 'sds-lookup-no-name', module: 'sds', method: 'POST', path: `/api/sds/lookup?itemId=${missing}&name=`,
-        partial: 'a name is looked up at PubChem and replaces the sheets of the item; phase B covers it only with the network blocked (no match, nothing written)',
-    },
+    // Without a name nothing is looked up; with one, PubChem is asked and the item's sheets replaced (writes-lookups with
+    // the network blocked, writes-lookups-online with sources that answer).
+    { name: 'sds-lookup-no-name', module: 'sds', method: 'POST', path: `/api/sds/lookup?itemId=${missing}&name=` },
     { name: 'sds-lookup-blank', module: 'sds', method: 'POST', path: `/api/sds/lookup?itemId=${missing}&name=%20%20`, identities: MANAGERS },
 
     { name: 'webhook-create-empty', module: 'webhooks', method: 'POST', path: '/api/webhooks', json: {} },

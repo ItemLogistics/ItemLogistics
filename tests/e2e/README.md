@@ -22,10 +22,10 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7` and `t-notify` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
+on the worktree that holds it: `t-n7`, `t-notify` and `t-apikeys` on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-bridge
 t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
-`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 6.5 minutes, as long as `t-n7` and
-`t-notify`. Left out:
+`.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 7 minutes, as long as the first shard
+(`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys`). Left out:
 `rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
 
 ```bash
@@ -82,6 +82,10 @@ and step. The names it books and tags under carry the time of the run, so it can
   the page's token), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in cookies from before
   #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
+- `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
+  with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
+  deleted (401) (#65 step 7c, for the move of the keys to Node in 7h). Its screenshots are taken after a reload, so
+  they never show a key.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a

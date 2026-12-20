@@ -53,12 +53,25 @@
 //   ignore      { Table: [columns] } left out of the db record, as a check records them instead
 //   secrets     { setting key: value }: whether each was stored as sent, checked before masking (<secret>), recorded
 //               in checks.secretsSaved
+// and since #65 step 7c:
+//   headers     sent with the request, exactly as given (no value trimmed): an object of texts, or a list of
+//               [name, value] pairs, where a name given twice goes as two header lines (fetch would join them into
+//               one). Only with identity anonymous, so it never replaces the X-Api-Key of apikey
+//   text, type  a raw body, sent as it is with the Content-Type type (default application/json; null: none), for a
+//               body that json cannot give: broken JSON, an empty body, no Content-Type
+//   setting     { key: value }: AppSettings rows set for this request only, put back like moduleOff (the forecast
+//               window)
+//   exactNumbers  true: the record keeps the numbers of the JSON answer as the server wrote them (numbers: the number
+//               lexemes of the body text, in order), as the parsed body hides "240.00" against "240" and the 16th digit
+// A case of a phase L area (PHASE_L_AREAS) runs against the fake upstream (lib/upstream.mjs): its record keeps the
+// requests the server sent there (upstream, a sorted list).
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { answerDigest, htmlDigest } from './digest.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
 import { recordDelivery, recordPush } from './receiver.mjs';
-import { ntfyOn, pointHook, switchOff } from './modules.mjs';
+import { ntfyOn, pointHook, putSettings, switchOff } from './modules.mjs';
+import { recordUpstream } from './upstream.mjs';
 import { sendWithToken, signIn } from './identities.mjs';
 import { Jar } from './http.mjs';
 import { PASSWORD, USERS } from './fixtures.mjs';
@@ -72,9 +85,23 @@ import { N } from './notify-fixtures.mjs';
 // those of page-users (each on a user of its own), the reset of the admin password through the local API (admin), and the
 // restore, which ends every sign-in but its own. The notification writes (ntfy, notify) save "Scan several" lists, so
 // they come after scan, whose first case removes the lists of the base seed.
-export const WRITE_AREAS = ['stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan',
-    'ntfy', 'notify', 'lookups', 'page-items', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth',
-    'page-users', 'admin', 'restore'];
+// The GET cases that read every row of a table (valuation, forecast, the /api/v1 list, the vendor list) come first, in
+// reads: they see the seed and the write fixtures only, as the areas after them change rows (#65 step 7c).
+// lookups-online is phase L (PHASE_L_AREAS): phase B skips it; run.sh runs it after phase B, on a copy of the data from
+// before phase B, against the fake upstream.
+export const WRITE_AREAS = ['reads', 'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1',
+    'scan', 'ntfy', 'notify', 'lookups', 'lookups-online', 'page-items', 'page-stock', 'page-catalog', 'page-config',
+    'page-clients', 'page-auth', 'page-users', 'admin', 'restore'];
+export const PHASE_L_AREAS = ['lookups-online'];
+
+// phaseAreas(areas, only): the areas of one run. Without only: phase B, every area but those of phase L; with only (a
+// list of area names, as record.mjs and live/writes.test.mjs get it): those areas. Fails on a name that is no area.
+export function phaseAreas(areas, only) {
+    if (!only?.length) return areas.filter(a => !PHASE_L_AREAS.includes(a.area));
+    const unknown = only.filter(name => !areas.some(a => a.area === name));
+    if (unknown.length) throw new Error(`no write area ${unknown[0]} (WRITE_AREAS in lib/writes.mjs)`);
+    return areas.filter(a => only.includes(a.area));
+}
 
 // The checks that mean a write ends a sign-in: such cases must be in one of the last areas (writes.test.mjs).
 export const SESSION_ENDING = new Set(['role-changed', 'password-set', 'own-password', 'locked-out', 'restored', 'password-reset']);
@@ -168,6 +195,23 @@ export const CHECKS = {
 // One run of phase B: the ids the cases added so far (lib/write-ids.mjs).
 export const newRun = () => new RunIds();
 
+// The headers of a case as send takes them ({ name: value or [values] }): a list of [name, value] pairs is grouped by
+// name, so a name given twice goes as two lines.
+export function caseHeaders(headers) {
+    if (!Array.isArray(headers)) return headers;
+    const out = {};
+    for (const [name, value] of headers) out[name] = name in out ? [out[name], value].flat() : value;
+    return out;
+}
+
+// The number lexemes of a JSON text, in order, outside of its strings: "240.00" stays "240.00", "1E-05" stays "1E-05".
+export function numberLexemes(text) {
+    const out = [];
+    for (const m of String(text).matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g))
+        if (m[0][0] !== '"') out.push(m[0]);
+    return out;
+}
+
 // The way a case is sent: as a shared identity (identities.mjs), or with a jar of its own, signed in as a user of
 // lib/page-fixtures.mjs or new (anonymous), which runWrite keeps for the checks.
 async function senderOf(who, c, baseUrl) {
@@ -256,23 +300,28 @@ export async function queueDrained(dataDir, timeout = 8000) {
     }
 }
 
-// leftAfterRun(receiver): what reaches the receiver after the last case of a run, after a quiet time of 1.5 seconds:
-// { deliveries, pushes } as recorded, or null when nothing came. The runners fail on anything.
-export async function leftAfterRun(receiver) {
+// leftAfterRun(receiver, upstream): what reaches the receiver, and the fake upstream of phase L when given, after the
+// last case of a run, after a quiet time of 1.5 seconds: { deliveries, pushes } as recorded and { upstream } with the
+// requests, or null when nothing came. The runners fail on anything.
+export async function leftAfterRun(receiver, upstream) {
     receiver.mark();
     await receiver.settle({ quiet: 1500, timeout: 8000 });
     const left = receiver.take();
-    return anySent(left) ? sentRecord(left) : null;
+    const asked = upstream?.take() ?? [];
+    if (!anySent(left) && !asked.length) return null;
+    return { ...(anySent(left) ? sentRecord(left) : {}), ...(asked.length ? { upstream: recordUpstream(asked) } : {}) };
 }
 
-// runWrite(who, c, { dataDir, receiver, run, baseUrl }): sends the write case and returns its record
-// { answer, db[, shown][, deliveries][, pushes][, late][, checks] }. The rows are read before the request and after it (and
-// after the webhooks and pushes it sends, and after a module switched off, ntfy set up or an endpoint pointed for it is
+// runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream }): sends the write case and returns its record
+// { answer, db[, numbers][, upstream][, shown][, deliveries][, pushes][, late][, checks] }; upstream (phase L, the fake
+// upstream of lib/upstream.mjs) adds the requests the case made the server send there. The rows are read before the
+// request and after it (and after the webhooks and pushes it sends, and after a module switched off, ntfy set up or an endpoint pointed for it is
 // put back), so the diff holds what the request wrote and nothing else: the harness signs in (the case's own jar,
 // watch, the checks) only before the first read or after the second, so no sign-in of its own is in a record. run
 // (newRun()) collects the rows each case added, for the relative ids and the cases after it.
-export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
-    const { method, lang, owner, statusOnly } = c;
+export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstream }) {
+    const { method, lang, owner, statusOnly, text, type } = c;
+    const headers = caseHeaders(c.headers);
     const path = run.resolve(c.path);
     const json = typeof c.json === 'function' ? c.json({ hook: receiver?.url }) : c.json;
     const form = c.form && Object.fromEntries(Object.entries(c.form).map(([k, v]) => [k, typeof v === 'string' ? run.resolve(v) : v]));
@@ -287,14 +336,18 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
     await queueDrained(dataDir);
     // What reached the receiver after the case before was recorded (a late push or delivery of it): kept as `late`
     const late = receiver?.take();
+    // A request that reached the upstream between two cases would be in no record
+    const stray = upstream?.take() ?? [];
+    if (stray.length) throw new Error(`the upstream got requests before ${c.name}: ${JSON.stringify(recordUpstream(stray))}`);
     const before = readRows(dbFile(dataDir), { signIns: true });
     const restores = [];
-    let res, shown, sent;
+    let res, shown, sent, asked;
     try {
         if (c.moduleOff) restores.push(switchOff(dataDir, c.moduleOff));
         if (c.ntfy) restores.push(ntfyOn(dataDir, { server: receiver.base, ...N.ntfy }));
         if (c.pointHook !== undefined) restores.push(pointHook(dataDir, c.pointHook, receiver.url));
-        res = await send({ method, path, lang, form, json, files, owner });
+        if (c.setting) restores.push(putSettings(dataDir, c.setting));
+        res = await send({ method, path, lang, form, json, files, owner, text, type, ...(headers ? { headers, raw: true } : {}) });
         if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
         if (c.webhook !== undefined || c.push !== undefined) {
             // Counted from the answer; with nothing expected a full second, so that a late one is still caught
@@ -307,6 +360,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
         await queueDrained(dataDir);
         // Taken in every case: what a case does not count is kept too (keepSent), so that it shows
         sent = receiver?.take();
+        if (upstream) asked = recordUpstream(upstream.take());
     } finally {
         putBack(restores);
     }
@@ -321,6 +375,8 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl }) {
         db: relabelDiff(maskDiff(raw, { dataDir, today: todays() }), label, tables),
     };
     run.remember(c.name, fresh);
+    if (c.exactNumbers) record.numbers = numberLexemes(res.text);
+    if (asked) record.upstream = asked;
     if (shown) record.shown = shown;
     keepSent(record, c, sent, late);
     if (c.verify || c.secrets) {

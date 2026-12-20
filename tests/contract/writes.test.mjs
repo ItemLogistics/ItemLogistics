@@ -9,8 +9,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
-import { CHECKS, LAST_AREAS, NO_WRITE_CASE, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, loadWrites, writeKey, writesArea }
-    from './lib/writes.mjs';
+import { CHECKS, LAST_AREAS, NO_WRITE_CASE, PHASE_L_AREAS, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, caseHeaders, loadWrites,
+    numberLexemes, phaseAreas, writeKey, writesArea } from './lib/writes.mjs';
 import { labelCases } from './lib/write-ids.mjs';
 import { PAGE_USERS } from './lib/page-fixtures.mjs';
 
@@ -73,6 +73,18 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(c.ignore === undefined || (isObject(c.ignore) && Object.values(c.ignore).every(Array.isArray)), `${at}: ignore`);
             assert.ok(c.secrets === undefined || (isObject(c.secrets) && Object.values(c.secrets).every(v => typeof v === 'string')),
                 `${at}: secrets`);
+            assert.ok(c.headers === undefined || c.identity === 'anonymous', `${at}: headers only with identity anonymous`);
+            assert.ok(c.headers === undefined || (isObject(c.headers) && Object.values(c.headers).every(v => typeof v === 'string'))
+                || (Array.isArray(c.headers) && c.headers.length > 0
+                    && c.headers.every(p => Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'string'))),
+                `${at}: headers is an object of texts or a list of [name, value] texts`);
+            assert.ok(c.setting === undefined || (isObject(c.setting) && Object.keys(c.setting).length > 0
+                && Object.values(c.setting).every(v => typeof v === 'string')), `${at}: setting holds texts`);
+            assert.ok(c.exactNumbers === undefined || (c.exactNumbers === true && !c.statusOnly), `${at}: exactNumbers is true, with a body`);
+            assert.ok(c.text === undefined || (typeof c.text === 'string' && c.form === undefined && c.json === undefined && !c.files),
+                `${at}: text is a raw body, without form, json or files`);
+            assert.ok(c.type === undefined || (c.text !== undefined && (c.type === null || typeof c.type === 'string')),
+                `${at}: type goes with text`);
             const { error } = matchCase(index, sample(c));
             assert.ok(!error, `${at}: ${error}`);
         }
@@ -130,4 +142,22 @@ test('the writes that end a sign-in run in the last areas, and only on users of 
             assert.ok(c.verify === 'password-reset' || c.user, `${at}: names the user whose sign-in ends`);
         }
     assert.deepEqual(WRITE_AREAS.slice(-LAST_AREAS.length), LAST_AREAS);
+});
+
+test('reads is the first area; the phase L areas are areas, outside the last areas; phaseAreas picks phase B or the named ones', () => {
+    assert.equal(WRITE_AREAS[0], 'reads');
+    for (const area of PHASE_L_AREAS) {
+        assert.ok(WRITE_AREAS.includes(area), area);
+        assert.ok(!LAST_AREAS.includes(area), area);
+    }
+    const names = list => list.map(a => a.area);
+    assert.deepEqual(names(phaseAreas(areas)), WRITE_AREAS.filter(a => !PHASE_L_AREAS.includes(a)));
+    assert.deepEqual(names(phaseAreas(areas, PHASE_L_AREAS)), PHASE_L_AREAS);
+    assert.throws(() => phaseAreas(areas, ['nothing']), /no write area nothing/);
+});
+
+test('caseHeaders and numberLexemes', () => {
+    assert.deepEqual(caseHeaders([['X-Api-Key', 'a'], ['X-Api-Key', 'b'], ['Accept', 'c']]), { 'X-Api-Key': ['a', 'b'], Accept: 'c' });
+    assert.deepEqual(caseHeaders({ Authorization: ' x ' }), { Authorization: ' x ' });
+    assert.deepEqual(numberLexemes('{"a":240.00,"b":"1.5","c":[1E-05,-3,0.1],"d\\"9":7}'), ['240.00', '1E-05', '-3', '0.1', '7']);
 });

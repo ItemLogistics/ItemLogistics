@@ -4,12 +4,23 @@
 // changes"). An entry is added or changed only in a reviewed pull request that names its issue and, for a change a
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
-import { ANY, prefix, whole } from './lib/changes.mjs';
+import { ANY, partial, prefix, whole } from './lib/changes.mjs';
 
 const MISSING_API_KEY = {
     status: 401, type: 'application/json',
     body: { error: { code: 'MISSING_API_KEY', message: 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.' } },
 };
+const apiError = (status, code, message) => ({ answer: { status, type: 'application/json', body: { error: { code, message } } } });
+const NOT_FOUND = {
+    en: { answer: { status: 404, type: 'application/json', body: { error: 'Item not found.' } } },
+    de: { answer: { status: 404, type: 'application/json', body: { error: 'Artikel nicht gefunden.' } } },
+};
+const NO_CONNECTION = { en: 'Lookup failed: no connection.', de: 'Suche fehlgeschlagen: keine Verbindung.' };
+const BARCODE_UA = 'InventoryStore/1.0 (barcode-lookup)';
+// A LookupCache row of #65 9.7, as the expect of lookup-cache-rows and sds-cache-rows: what it caches pinned, the
+// result and the times not
+const cacheRow = (Service, Query, Outcome) => ({ Service, Query, Version: 1, Outcome, Result: ANY, FetchedAt: ANY, ExpiresAt: ANY });
+const cacheRows = (...rows) => ({ db: { LookupCache: { added: rows } } });
 const API_DISABLED = {
     status: 404, type: 'application/json',
     body: { error: { code: 'API_DISABLED', message: 'The Public API is turned off. An administrator can enable it under Settings > Modules.' } },
@@ -71,12 +82,13 @@ export default [
     {
         id: 'cost-wrong-type-module-off',
         issue: 80,
-        summary: 'With cost off, a cost body of the wrong type may get the short JSON error',
-        level: 'may',
+        summary: 'With cost off, a cost body of the wrong type gets the short JSON error: the body is checked first, as today',
+        level: 'must',
+        step: 7,
         keys: ['modules-off-cost|unsafe-modules/cost-wrong-type|*|*|off:cost'],
         expect: { status: 400, type: 'application/json' },
-        note: '#80 item 2 (the form of the error). Open: whether the body or the module is checked first; today the body '
-            + 'fails first. A server that checks the module first (404) needs that decided.',
+        note: '#80 item 2 (the form of the error); #65 decision 33 settles that the cost route checks the body before the '
+            + 'module, as the C# server does.',
     },
     {
         id: 'sds-lookup-offline',
@@ -86,7 +98,164 @@ export default [
         step: 7,
         keys: ['writes-lookups|sds-lookup|manager|en'],
         expect: { answer: { body: { error: 'Lookup failed: no connection.' } } },
-        note: '#87 item 5, decided (de: "Suche fehlgeschlagen: keine Verbindung.", not recorded: the case is English only).',
+        note: '#87 item 5, decided (de: "Suche fehlgeschlagen: keine Verbindung.", recorded in sds-lookup-de, see '
+            + 'sds-lookup-offline-de).',
+    },
+    {
+        id: 'sds-lookup-offline-de',
+        issue: 87,
+        summary: 'The German safety data sheet lookup without network says so instead of "Kein genauer Treffer"',
+        level: 'must',
+        step: 7,
+        keys: ['writes-lookups|sds-lookup-de|manager|de'],
+        expect: { answer: { body: { error: NO_CONNECTION.de } } },
+        note: '#87 item 5, decided (tests/contract/README.md, "Decided"); the suggestions stay an empty list.',
+    },
+    {
+        id: 'metadata-refresh-offline',
+        issue: 87,
+        summary: 'The refresh of stored product data without network says so instead of "No data returned from the source."',
+        level: 'must',
+        step: 7,
+        answers: {
+            'writes-lookups|metadata-refresh|manager|en': { answer: { body: { success: false, error: NO_CONNECTION.en } } },
+            'writes-lookups|metadata-refresh-de|manager|de': { answer: { body: { success: false, error: NO_CONNECTION.de } } },
+        },
+        note: '#87 item 5, extended to the refresh by #65 decision 22 (7f).',
+    },
+    {
+        id: 'metadata-refresh-one-source',
+        issue: 65,
+        summary: 'The refresh of stored product data asks only the source of the row, not all of them',
+        level: 'must',
+        step: 7,
+        keys: ['writes-lookups-online|metadata-refresh*|*|*'],
+        expect: {
+            upstream: whole([{ host: 'api.upcitemdb.com', path: '/prod/trial/lookup', query: '?upc=4000000000079', userAgent: BARCODE_UA }]),
+        },
+        note: '#65 decision 51 (7f): the answer and the row stay as recorded; only the requests to the other sources go.',
+    },
+    {
+        id: 'lookup-cache-rows',
+        issue: 65,
+        summary: 'A barcode lookup saves the misses of the sources that answered without the product (LookupCache, 1 day)',
+        level: 'must',
+        step: 7,
+        answers: {
+            'writes-lookups-online|barcode-lookup-isbn|staff|en':
+                cacheRows(cacheRow('openfoodfacts', '9780000000002', 'miss'), cacheRow('upcitemdb', '9780000000002', 'miss')),
+            'writes-lookups-online|barcode-lookup-off-status-0|staff|en':
+                cacheRows(cacheRow('openfoodfacts', '4000000000055', 'miss'), cacheRow('upcitemdb', '4000000000055', 'miss')),
+            'writes-lookups-online|barcode-lookup-404|staff|en':
+                cacheRows(cacheRow('openfoodfacts', '4000000000062', 'miss'), cacheRow('upcitemdb', '4000000000062', 'miss')),
+        },
+        note: '#65 decision 50 (7f, 9.7): found products stay ProductMetadata rows and are not cached; a source dropped for '
+            + 'a wrong-typed field is not cached either. Rows in the order of their key (Service, Query).',
+    },
+    {
+        id: 'sds-cache-rows',
+        issue: 65,
+        summary: 'A safety data sheet lookup saves a complete sheet (30 days) or a miss with its suggestions (1 day)',
+        level: 'must',
+        step: 7,
+        answers: {
+            'writes-lookups-online|sds-attach|manager|en': cacheRows(cacheRow('pubchem', 'acetone', 'found')),
+            'writes-lookups-online|sds-preview|manager|en': cacheRows(cacheRow('pubchem', 'ethanol', 'found')),
+            'writes-lookups-online|sds-lookup-suggestions|manager|en': cacheRows(cacheRow('pubchem', 'pool bleach', 'miss')),
+            'writes-lookups-online|sds-attach-large|manager|en': cacheRows(cacheRow('pubchem', 'benzene', 'found')),
+        },
+        note: '#65 decision 50 (7g, 9.7). Not sds-attach-cid-only: whether a sheet whose GHS and CAS views answered 404 '
+            + 'counts as complete is open, and that record stays as it is until it is decided.',
+    },
+    {
+        id: 'sds-missing-item',
+        issue: 65,
+        summary: 'A safety data sheet lookup for an item that does not exist answers 404 before going online',
+        level: 'must',
+        step: 7,
+        answers: {
+            'writes-lookups|sds-lookup-missing-item|manager|en': { ...NOT_FOUND.en, db: whole({}) },
+            'writes-lookups-online|sds-attach-missing-item|manager|en': { ...NOT_FOUND.en, db: whole({}), upstream: whole([]) },
+        },
+        note: '#65 decision 31 (7g): offline today "No exact chemical match" (the fetch fails before anything is written), '
+            + 'online a 500 (the save fails on the foreign key).',
+    },
+    {
+        id: 'vendor-bad-body',
+        issue: 80,
+        summary: 'A vendor body the server cannot read gets 400 with a short JSON error instead of 500; module off stays 404',
+        level: 'must',
+        step: 7,
+        keys: ['writes-people|vendor-{create,update,quick-create}-{bad-body,wrong-type}|*|en'],
+        expect: { answer: { status: 400, type: 'application/json', body: { error: 'The request is not valid.' } } },
+        note: '#80 item 2 (7e; de "Die Anfrage ist ungültig."). The -off records keep the empty 404: the module is checked '
+            + 'first.',
+    },
+    {
+        id: 'cost-missing-item',
+        issue: 65,
+        summary: 'A unit cost for an item that does not exist answers 404 instead of 500',
+        level: 'must',
+        step: 7,
+        keys: ['writes-*|cost-post-missing-item|*|en'],
+        expect: { ...NOT_FOUND.en, db: whole({}) },
+        note: '#65 decision 31 (7e; de "Artikel nicht gefunden.").',
+    },
+    {
+        id: 'v1-key-state-before-module',
+        issue: 85,
+        summary: 'With the api module off, a key that is not valid gets its key answer (401 or 403) instead of 404',
+        level: 'must',
+        step: 7,
+        answers: {
+            'writes-v1|{key-unknown,key-grace-past,key-two-headers}{-off,-consume-off,-restock-off}|anonymous|en':
+                apiError(401, 'INVALID_API_KEY', 'The API key is not valid. It may have been rotated or deleted.'),
+            'writes-v1|key-disabled{-off,-consume-off,-restock-off}|anonymous|en':
+                apiError(403, 'API_KEY_DISABLED', 'This API key has been disabled by an administrator.'),
+            'writes-v1|key-bearer-blank{-off,-consume-off,-restock-off}|anonymous|en':
+                apiError(401, 'MISSING_API_KEY', 'No API key supplied. Send it in the X-Api-Key header or as a Bearer token.'),
+        },
+        note: '#85 item 4 (7h): the answer of the same case with the module on, for the GET and both stock POSTs. A valid '
+            + 'key (key-bearer, key-bearer-lower, key-spaces) and a previous key inside its grace (key-grace-inside) keep '
+            + '404 API_DISABLED with the module off. Two X-Api-Key lines are joined with "," into a key that never matches.',
+    },
+    {
+        id: 'binding-error-empty',
+        issue: 65,
+        summary: 'A missing or unreadable query value of a lookup gets the empty 400 of Production, not a text/plain stack trace',
+        level: 'must',
+        step: 7,
+        keys: [
+            'writes-lookups|barcode-lookup-no-barcode|manager|en', 'writes-lookups|barcode-lookup-no-barcode-off|manager|en',
+            'writes-lookups|sds-lookup-no-item|manager|en', 'writes-lookups|sds-lookup-no-item-off|manager|en',
+            'writes-lookups|sds-lookup-text-item|manager|en', 'writes-lookups|sds-lookup-text-item-off|manager|en',
+        ],
+        expect: { answer: { status: 400, type: '' } },
+        note: '#65 decision 61: Node answers as .NET does in Production; the 400 comes before the module check, so the -off '
+            + 'records get it too. 7f applies the barcode keys, 7g the itemId keys.',
+    },
+    {
+        id: 'openapi-429',
+        issue: 65,
+        summary: 'The Public API document names the 429 RATE_LIMITED answer of every operation',
+        level: 'must',
+        step: 7,
+        keys: ['api-v1|openapi|*|*'],
+        expect: {
+            body: {
+                info: {
+                    description: 'Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then '
+                        + 'send it in the X-Api-Key header (or as a Bearer token). Every error uses the same shape: { "error": { '
+                        + '"code": "...", "message": "..." } }. A key that sends too many requests gets 429 RATE_LIMITED; wait '
+                        + 'for Retry-After seconds.',
+                },
+                paths: Object.fromEntries([
+                    ['/api/v1/consumables', 'get'], ['/api/v1/consumables/{id}', 'get'], ['/api/v1/consumables/by-sku/{sku}', 'get'],
+                    ['/api/v1/consumables/{id}/consume', 'post'], ['/api/v1/consumables/{id}/restock', 'post'],
+                ].map(([path, method]) => [path, { [method]: { responses: { 429: partial({ description: ANY }) } } }])),
+            },
+        },
+        note: '#65 decision 57 (7h, 11.6): a 429 response on each of the five operations and one sentence in the description.',
     },
 
     // Step 10: stock (checkout, kits, scanning, clients)

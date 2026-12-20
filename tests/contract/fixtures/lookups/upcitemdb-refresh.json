@@ -1,0 +1,18 @@
+{
+ "code": "OK",
+ "total": 1,
+ "offset": 0,
+ "items": [
+  {
+   "ean": "4000000000079",
+   "upc": "000000000079",
+   "title": "New Online Name",
+   "description": null,
+   "brand": "Example Brand",
+   "size": "2 pack",
+   "weight": "1 lb",
+   "category": "Office",
+   "images": []
+  }
+ ]
+}

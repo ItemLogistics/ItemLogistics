@@ -1,0 +1,16 @@
+{
+ "code": "4000000000024",
+ "product": {
+  "product_name": "Example Cocoa Bar",
+  "brands": "Example Foods,Example Group",
+  "categories_tags": [
+   "en:snacks",
+   "en:sweet-snacks"
+  ],
+  "image_url": "https://images.openfoodfacts.org/images/products/400/000/000/0024/front_en.3.400.jpg",
+  "ingredients_text": "Sugar, cocoa butter",
+  "quantity": "100 g"
+ },
+ "status": 1,
+ "status_verbose": "product found"
+}

@@ -1,5 +1,15 @@
 {
 "barcode-lookup-miss|staff|en": {"answer":{"status":200,"type":"application/json","body":[]},"db":{}},
 "sds-lookup|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No exact chemical match for \"Acetone\".","suggestions":[]}},"db":{}},
-"metadata-refresh|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No data returned from the source."}},"db":{}}
+"metadata-refresh|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No data returned from the source."}},"db":{}},
+"barcode-lookup-miss-de|staff|de": {"answer":{"status":200,"type":"application/json","body":[]},"db":{}},
+"sds-lookup-de|manager|de": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Kein genauer Treffer für den Stoff „Aceton“.","suggestions":[]}},"db":{}},
+"metadata-refresh-de|manager|de": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Die Quelle hat keine Daten geliefert."}},"db":{}},
+"sds-lookup-missing-item|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"No exact chemical match for \"Acetone\".","suggestions":[]}},"db":{}},
+"barcode-lookup-no-barcode|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}},
+"barcode-lookup-no-barcode-off|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}},
+"sds-lookup-no-item|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}},
+"sds-lookup-no-item-off|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}},
+"sds-lookup-text-item|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}},
+"sds-lookup-text-item-off|manager|en": {"answer":{"status":400,"type":"text/plain"},"db":{}}
 }

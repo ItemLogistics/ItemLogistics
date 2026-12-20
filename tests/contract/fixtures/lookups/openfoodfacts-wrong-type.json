@@ -1,0 +1,13 @@
+{
+ "code": "4000000000048",
+ "product": {
+  "product_name": "Example Lemonade",
+  "brands": "Example Drinks",
+  "categories_tags": [
+   "EN:Beverages"
+  ],
+  "quantity": "0.5 l"
+ },
+ "status": 1,
+ "status_verbose": "product found"
+}

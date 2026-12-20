@@ -1,0 +1,28 @@
+{
+ "code": "OK",
+ "total": 1,
+ "offset": 0,
+ "items": [
+  {
+   "ean": "4000000000024",
+   "upc": "000000000024",
+   "title": "Example Hand Torch",
+   "description": "A small torch.",
+   "brand": "Example Tools",
+   "model": "T-1",
+   "color": "",
+   "size": "",
+   "dimension": "",
+   "weight": "0.3 lb",
+   "category": "Hardware > Tools > Flashlights",
+   "currency": "",
+   "lowest_recorded_price": 4.99,
+   "highest_recorded_price": 9.99,
+   "images": [
+    "https://images.example.com/torch-1.jpg",
+    "https://images.example.com/torch-2.jpg"
+   ],
+   "offers": []
+  }
+ ]
+}
