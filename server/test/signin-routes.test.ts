@@ -17,7 +17,7 @@ function setUp(t: { after(fn: () => void): void }, withDb = true, wrap = (store:
     const file = signinDb(t);
     const store: SessionStore | null = withDb ? wrap(createSessionStore(file, { now: clock().now })) : null;
     const lines: string[] = [];
-    const app = createApp(KEY, repositoryTexts(), (level, msg, fields) => lines.push(JSON.stringify({ level, msg, ...fields })), store);
+    const app = createApp(KEY, repositoryTexts(), (level, msg, fields) => lines.push(JSON.stringify({ level, msg, ...fields })), { sessions: store });
     const post = (route: string, body: unknown, headers: Record<string, string> = {}) => app.request(`/internal/session/${route}`, {
         method: 'POST', headers: { [KEY_HEADER]: KEY, 'Content-Type': 'application/json', ...headers },
         body: typeof body === 'string' ? body : JSON.stringify(body),

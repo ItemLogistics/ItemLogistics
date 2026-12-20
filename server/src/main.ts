@@ -5,7 +5,7 @@
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
-//    without the Sessions table, the session routes answer 503. Sets the proxy of the environment (notify/proxy.ts).
+//    without the Sessions table, the session routes answer 503. Sets the proxy of the environment (lib/outbound/proxy.ts).
 //    With the queue tables there, starts the notification sender (notify/sender.ts); it stops first when the server
 //    stops, writing the results that came.
 // 3. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
@@ -20,6 +20,8 @@ import type { Server } from 'node:http';
 import { dirname, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
+import { dbAccess } from './lib/db-access.ts';
+import { createLookups } from './lib/outbound/get.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
 import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound } from './config.ts';
@@ -27,7 +29,7 @@ import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
 import { notifyCommand } from './notify/cli.ts';
-import { useProxy } from './notify/proxy.ts';
+import { useProxy } from './lib/outbound/proxy.ts';
 import { openNotify, startSender } from './notify/sender.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store.ts';
 
@@ -81,13 +83,16 @@ const key = await stdin.key.catch(usageError);
 
 const sessions = openSessionStore(serveArgs[1], log);
 if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
-// The proxy variables as HttpClient read them (notify/proxy.ts), for every hop of the notifications (notify/http.ts)
+// The proxy variables as HttpClient read them (lib/outbound/proxy.ts), for every hop of the notifications (lib/outbound/http.ts)
 useProxy(process.env, log);
 const notify = sessions === null ? null : openNotify(serveArgs[1], log, notifyTimes);
 const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_TIMES);
+// The database and the online lookups of the routes of #65 step 7 (none forwarded yet)
+const db = serveArgs.length === 0 ? null : dbAccess(serveArgs[1]!);
+const lookups = createLookups({ log, outbound: notifyTimes.outbound });
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
-const server = serve({ fetch: createApp(key, texts, log, sessions, notify).fetch, hostname: config.hostname, port: config.port }, (info) => {
+const server = serve({ fetch: createApp(key, texts, log, { sessions, notify, db, outbound: lookups }).fetch, hostname: config.hostname, port: config.port }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 

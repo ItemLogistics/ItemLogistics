@@ -1,20 +1,9 @@
 // The settings the sender reads (#65 step 6), from the shared database on the caller's connection, each time: the
 // .NET Settings page writes them (AppSettings), and Node caches nothing, so a change counts at the next fan-out or
-// send. The module switches mean what ModuleSwitch.IsOn means: a module that is off by default is on only with "true".
+// send. The module switches are read by lib/settings.ts moduleOn.
 import { get, int, all, type Db } from '../db/sqlite.ts';
+import { setting } from '../lib/settings.ts';
 import { isBlank, type NoticeSwitches } from './render.ts';
-
-/** AppSettings.Value of a key: undefined without the row, null for a row whose value is NULL. */
-export function setting(db: Db, key: string): string | null | undefined {
-    const row = get(db, 'SELECT Value FROM AppSettings WHERE Key = ?', key);
-    return row === undefined ? undefined : (row['Value'] as string | null);
-}
-
-/** ModuleSwitch.IsOn of module.<key>.enabled. */
-export function moduleOn(db: Db, key: string, enabledByDefault = false): boolean {
-    const stored = setting(db, `module.${key}.enabled`);
-    return enabledByDefault ? stored !== 'false' : stored === 'true';
-}
 
 export interface NtfySettings {
     /** ntfy.server without trailing slashes, https://ntfy.sh without the row (an empty value stays empty, as in .NET). */

@@ -8,12 +8,12 @@
 //     sent at once, and whether mail is configured. Nothing of a mail is stored; a failure is logged with its reason and
 //     Mailjet's message, in which the recipient is replaced by <recipient> (Mailjet's messages quote it).
 // Without the queue tables (no --db) every route answers 503.
-import { setTimeout as sleep } from 'node:timers/promises';
 import type { Context, Hono } from 'hono';
 import { newKey, targetUp } from '../db/notify-queue.ts';
-import { efDate, int, openDb, run, withImmediate, type Db } from '../db/sqlite.ts';
-import { toJson, type Json } from '../lib/dotnet-json.ts';
-import { empty } from '../lib/empty.ts';
+import { efDate, int, run, type Db } from '../db/sqlite.ts';
+import { empty, ok, routeInt } from '../lib/answers.ts';
+import { dbAccess } from '../lib/db-access.ts';
+import { moduleOn } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy, type Log } from '../signin/store.ts';
@@ -21,26 +21,15 @@ import { language, roles } from '../visitor.ts';
 import { mailReady, sendMail, type MailResult } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
-import { post } from './http.ts';
+import { post } from '../lib/outbound/http.ts';
 import { envelope, isBlank, TEST_DATA, TEST_PUSH } from './render.ts';
 import { shortResult } from './rules.ts';
-import { LOCK_TRY_MS, LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
-import { endpoint, mailSettings, moduleOn, ntfyConfigured, ntfySettings } from './settings.ts';
+import { LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
+import { endpoint, mailSettings, ntfyConfigured, ntfySettings } from './settings.ts';
 
 /** A mail's body: at most 1 MiB; the address at most 320 characters, one address only. */
 const MAX_MAIL_CHARS = 1024 * 1024;
 const MAX_ADDRESS = 320;
-
-/** An answer as Results.Ok (or Results.BadRequest) writes it: System.Text.Json's default encoder, application/json; charset=utf-8. */
-export const ok = (c: Context, value: Json, status: 200 | 400 = 200): Response =>
-    c.body(toJson(value, 'default'), status, { 'Content-Type': 'application/json; charset=utf-8' });
-
-/** An {id:int} route value as ASP.NET reads it (int.TryParse with NumberStyles.Integer): null when it is no int. */
-export function routeInt(text: string): number | null {
-    if (!/^[\t-\r ]*[+-]?[0-9]+[\t-\r ]*$/.test(text)) return null;
-    const value = Number(text.trim());
-    return Number.isSafeInteger(value) && value >= -2_147_483_648 && value <= 2_147_483_647 ? value : null;
-}
 
 /** A body that is a JSON object with exactly these fields, each a string (or nothing for {}), within maxChars. */
 async function fields(c: Context, names: readonly string[], maxChars: number): Promise<Record<string, string> | undefined> {
@@ -66,37 +55,16 @@ const REFUSED: MailResult = { reason: 'refused', status: 0, message: null, field
 const isAddress = (to: string): boolean => to.length <= MAX_ADDRESS && !isBlank(to) && !/[\r\n,;]/.test(to);
 
 export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
-    const read = <T>(body: (db: Db) => T): T => {
-        const db = openDb(ctx!.file, { timeoutMs: 2_000 });
-        try {
-            return body(db);
-        } finally {
-            db.close();
-        }
-    };
-    // After a test that got through: a write tried as the sender's (sender.ts LOCK_TRY_MS): each try blocks the event
-    // loop at most 5 ms, and the tries go on with the event loop free in between, for up to waitMs: the opening of a
-    // target 50 ms, the status of a webhook test, which the page shows next, 2 s (a sign-in's wait, as .NET's save waited
-    // for it; nothing holds the stock changes' Gate for this route). When still busy it is left out and logged.
+    const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
+    // After a test that got through: a write tried as the sender's (lib/db-access.ts, 5 ms a try, the event loop free in
+    // between), for up to waitMs: the opening of a target 50 ms, the status of a webhook test, which the page shows
+    // next, 2 s (a sign-in's wait, as .NET's save waited for it; nothing holds the stock changes' Gate for this route).
+    // When still busy it is left out and logged.
     const write = async (what: string, body: (db: Db) => void, waitMs = LOCK_WAIT_MS): Promise<void> => {
-        const until = performance.now() + waitMs;
-        for (;;) {
-            try {
-                const db = openDb(ctx!.file, { timeoutMs: LOCK_TRY_MS });
-                try {
-                    withImmediate(db, () => body(db), 0);
-                } finally {
-                    db.close();
-                }
-                return;
-            } catch (error) {
-                if (isBusy(error) && performance.now() < until) {
-                    await sleep(LOCK_TRY_MS);
-                    continue;
-                }
-                log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
-                return;
-            }
+        try {
+            await dbAccess(ctx!.file).write(body, { deadlineMs: waitMs });
+        } catch (error) {
+            log(isBusy(error) ? 'warn' : 'error', `${what} not written`, { event: 'notify-test', error: errorText(error) });
         }
     };
     const admin = (c: Context): boolean => roles(c)?.includes('Admin') ?? false;

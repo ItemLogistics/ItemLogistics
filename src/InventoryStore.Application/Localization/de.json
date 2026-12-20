@@ -1153,6 +1153,7 @@
   "The previous key still works until this time": "Bis dahin funktioniert auch der vorherige Schlüssel",
   "The quantity has changed to {0} in the meantime, so nothing was saved. Check the quantity and save again.": "Die Menge hat sich inzwischen auf {0} geändert, deshalb wurde nichts gespeichert. Menge prüfen und erneut speichern.",
   "The request has no valid id.": "Die Anfrage hat keine gültige Kennung.",
+  "The request is not valid.": "Die Anfrage ist ungültig.",
   "The server cannot be reached right now. This page continues by itself as soon as the connection is back.": "Der Server ist gerade nicht erreichbar. Diese Seite geht von selbst weiter, sobald die Verbindung wieder da ist.",
   "The service did not start again. Start it by hand.": "Der Dienst ist nicht wieder gestartet. Er muss von Hand gestartet werden.",
   "The template of an item is chosen where its category is edited.": "Die Vorlage eines Artikels wird beim Bearbeiten seiner Kategorie gewählt.",

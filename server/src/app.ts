@@ -12,6 +12,8 @@ import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
+import type { DbAccess } from './lib/db-access.ts';
+import type { Lookups } from './lib/outbound/get.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
@@ -24,9 +26,21 @@ export const KEY_HEADER = 'X-Internal-Key';
 // The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
 export const TEST_PATH = '/test/node-echo';
 
-// log is replaceable for the in-process tests. sessions and notify are null without a database: their routes answer 503.
-export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, sessions: SessionStore | null = null,
-    notify: NotifyContext | null = null): Hono {
+/**
+ * What the routes work with: sessions and notify are null without a database (their routes answer 503); db is the
+ * database file of the routes of #65 step 7 (lib/db-access.ts), outbound their online lookups (lib/outbound/get.ts).
+ */
+export interface AppOptions {
+    readonly sessions?: SessionStore | null;
+    readonly notify?: NotifyContext | null;
+    readonly db?: DbAccess | null;
+    readonly outbound?: Lookups | null;
+}
+
+// log is replaceable for the in-process tests.
+export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, options: AppOptions = {}): Hono {
+    const sessions = options.sessions ?? null;
+    const notify = options.notify ?? null;
     const hasKey = keyCheck(key);
     const app = new Hono();
 

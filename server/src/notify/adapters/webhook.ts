@@ -4,7 +4,7 @@
 // X-ItemLogistics-Delivery, the delivery's Key, the same on every attempt, so a receiver can drop a duplicate. The
 // secret is read at each send, so a changed secret applies to a retry.
 import { createHmac } from 'node:crypto';
-import { hostOf, type Post } from '../http.ts';
+import { hostOf, type Post } from '../../lib/outbound/http.ts';
 import { isBlank } from '../render.ts';
 import { ms, TIMEOUT_S } from '../rules.ts';
 import type { Endpoint } from '../settings.ts';

@@ -11,11 +11,12 @@ import { mailReady, sendMail, type Message } from './adapters/mail/index.ts';
 import { mailjetFingerprint } from './adapters/mail/mailjet.ts';
 import { NTFY_TARGET, ntfyFingerprint, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
-import { post, type Outbound } from './http.ts';
+import { post, type Outbound } from '../lib/outbound/http.ts';
 import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
 import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Answer, type Channel, type Outcome } from './rules.ts';
+import { moduleOn } from '../lib/settings.ts';
 import {
-    enabledEndpoints, endpoint, mailSettings, moduleOn, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
+    enabledEndpoints, endpoint, mailSettings, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
 } from './settings.ts';
 
 /** The plan of the fan-out, with the settings read once per batch on the fan-out's connection. */

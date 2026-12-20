@@ -81,14 +81,14 @@ export const due = (at: number, now: number, maxAheadMs: number): number => (at 
 /** The time since `at` for a log interval; a time ahead of now (a clock that stepped back) counts as long ago. */
 export const since = (at: number, now: number): number => (now >= at ? now - at : Infinity);
 
-/** What came back from a send (http.ts): an HTTP status, or the class of the error before any answer. */
+/** What came back from a send (lib/outbound/http.ts): an HTTP status, or the class of the error before any answer. */
 export type Answer =
     | { readonly status: number; readonly retryAfter: string | null; readonly body: string }
     | { readonly error: ErrorCode };
 
 /**
- * Errors before an answer. All but 'invalid-url', 'bad-port' (a port fetch refuses; http.ts sends such a hop through
- * node:http, so a send never ends with it) and 'error' (anything else, for example a header value that cannot be sent)
+ * Errors before an answer. All but 'invalid-url', 'bad-port' (a port fetch refuses; lib/outbound/http.ts sends such a hop
+ * through node:http, so a send never ends with it) and 'error' (anything else, for example a header value that cannot be sent)
  * mean the target cannot be reached; 'blocked (test)' is the loopback guard of the tests.
  */
 export type ErrorCode = 'invalid-url' | 'bad-port' | 'timeout' | 'dns' | 'refused' | 'reset' | 'unreachable' | 'tls' | 'blocked (test)' | 'error';

@@ -8,7 +8,7 @@
 
 import type { Hono } from 'hono';
 import { queryValue } from '../../lib/aspnet-query.ts';
-import { empty } from '../../lib/empty.ts';
+import { empty } from '../../lib/answers.ts';
 import { LANGUAGES, type Texts } from './catalog.ts';
 
 // As CookieRequestCultureProvider writes it: c=<code>|uic=<code>, URL-encoded; a year, the whole site, not for scripts.
