@@ -6,6 +6,9 @@ set -u
 . /root/ctest/lib.sh
 # The scenarios with the release before (n1-update, n1-keep-data), in their own file.
 . /root/ctest/n1.sh
+# The scenarios of the notification queue (n1-notify-*, notify-*), in their own files.
+. /root/ctest/notify.sh
+. /root/ctest/notify-airgap.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -465,6 +468,11 @@ case ${1:-} in
   sessions-carry) s_sessions_carry ;;
   n1-update) s_n1_update ;;
   n1-keep-data) s_n1_keep_data ;;
+  n1-notify-update) s_n1_notify_update ;;
+  n1-notify-keep-data) s_n1_notify_keep_data ;;
+  notify-rollback) s_notify_rollback ;;
+  notify-power-cut) s_notify_power_cut ;;
+  notify-airgap) s_notify_airgap ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

@@ -262,6 +262,7 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 | Data rollback or put-back between two releases after step 5 | Carried (5b): the updater reads the replaced data's sign-ins from a scratch copy in `backups/.carry` (0700, removed by every run), ends those that no longer counted there, keeps them in `state/sessions-carry.json` before the restore begins (so `resume` carries the same rows) and leaves `<data>/.sessions-carry.json` for the next start. Sign-outs and new stamps since the set stick, later sign-ins stay where the restored account still matches; old passwords and stamps come back by design. `--keep-data` carries nothing. |
 | A set or an archive put back by hand | Its `Sessions` rows come back as they were. `server.mjs migrate --for-restore --db <file>` as the service user before the start gives every account a new stamp and ends every sign-in (`docs/updating.md`, "When resume fails"). |
 
+- **Notifications** (#65 step 6, a queue in the database) over updates, rollbacks and restores: `docs/updating.md`.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then

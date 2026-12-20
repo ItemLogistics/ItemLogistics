@@ -63,6 +63,81 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing in through the proxy
   works and that the browser marks `inv_session` as Secure.
 
+## Notifications after the update to #65 step 6
+
+From the release with #65 step 6 on, ntfy pushes, webhooks and mail are sent by the Node part of the server, not by
+the .NET app (server/README.md, "Notifications"):
+
+- **A queue in the database, for pushes and webhooks.** A stock change writes its pushes and webhooks into the table
+  `Notifications` in the same transaction as the change: a saved change always has them, also after a crash or a power
+  cut, and a change that fails has none. Node gives each one a row per target in `NotificationDeliveries` and sends
+  them one at a time per target, oldest first. A row that waits for its retry can be overtaken by later rows of the
+  same target, and so can a row sent again after a crash: a receiver must not rely on the order. While a target
+  cannot be reached or Node is down, the rows wait and go out once it is back, within their maximum age: 6 hours for
+  ntfy, 24 hours for webhooks. A target with 10,000 waiting rows gets new ones dropped (`notify-dropped`, reason
+  `overflow`).
+- **Mail is not queued.** The forgot-password and test mails go to Mailjet once, at the moment the app asks Node for
+  them: no retry, no maximum age, no target state, nothing in `notify status`. A mail that fails is lost. When
+  Mailjet rejects it or cannot be reached, Node logs `mail-failed`; when Node itself does not answer, nothing is
+  logged. The test mail shows the reason ("Could not reach Mailjet: Node server unavailable" for the latter), the
+  forgot-password page shows none (it never tells whether an account exists). Queued mail comes with #13.
+- **At least once, with a key.** A push or webhook can arrive twice: when the app stops or crashes during a send, or
+  the answer is lost, it is sent again (about 70 seconds later) with the same key; an answer that comes after the
+  time limit counts as no answer (see Retries). Every webhook carries the new header `X-ItemLogistics-Delivery`, 32
+  hex digits, the same on every attempt: a receiver that keeps the keys of the last day can skip the second copy.
+  Header names, user agent, signature and texts are otherwise unchanged.
+- **Retries.** An answer 408, 425, 429 or 5xx is tried again after 1, 5, 15 and 60 minutes, then the row fails; any
+  other error answer fails at once, also a 401 or 403 from a webhook receiver. A target that cannot be reached
+  (refused, no DNS, a TLS or certificate error, a reset connection, the time limit, the air-gap drop-in) waits as a
+  whole, 1, 5, 15, then 60 minutes each time, without using up attempts, and the journal gets one warning
+  (`notify-target-down`), not one per message or retry. A 401 or 403 from ntfy stops pushes until the ntfy server,
+  topic or token changes or Send Test gets through. Each send has 10 s (ntfy, webhooks) or 15 s (mail), so the Test
+  buttons answer within 10 s. A receiver that answers later counts as not reachable even if it did the work: the same
+  message, with the same key, is sent again at each try of the target (1, 5, 15, then every 60 minutes) until an
+  answer comes in time or the row expires, and the later rows of that target wait meanwhile. So a webhook receiver
+  must answer within 10 s and do slow work after answering.
+- **The brake.** To stop every push and webhook at once, without a release (rows wait and expire at their maximum
+  age):
+
+  ```bash
+  cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+    /opt/itemlogistics/current/node/server.mjs notify pause --db /var/lib/itemlogistics/inventory.db
+  ```
+
+  `notify resume` sends again; `notify status` prints the pause and, per target, its state, open rows and failures
+  of the last day, as JSON. The pause is kept in the database: it holds over restarts and updates, and a rollback or
+  restore with data brings back the pause of that data. Without it: the webhooks module off, or the ntfy topic
+  cleared, stops that channel and drops its waiting rows.
+- **SOCKS proxies are no longer used.** `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy` (also in upper case)
+  are read as before, but a `socks4://` or `socks5://` value is left out with one warning (`notify-proxy`) and those
+  sends go direct; use an HTTP proxy. CAs in the system store are trusted as before.
+- **Other visible changes.** The webhook `timestamp` is the time of the change (1 ms precision) and stays the same on a
+  retry. ntfy pushes carry `User-Agent: node`, and every send `Accept`, `Accept-Language`, `Sec-Fetch-Mode` and
+  `Accept-Encoding`, which .NET did not send. The login push is queued with the sign-in itself. The webhook Test
+  button shows a short reason when no answer came ("Failed: refused", `timeout`, `dns`, `tls`, `reset`,
+  `unreachable`, `invalid-url` or `error`) instead of .NET's longer message. An address with `,`, `;` or a line break
+  is refused ("Enter a valid email address."). Since #65 step 6d Node keeps the webhook endpoints of the Settings page
+  (the table keeps its shape); deleting an endpoint drops its waiting rows, and a request body the app refuses while
+  forwarding it gets 413 or 400, not 503. While Node is down (a restart, a crash) the forgot-password link is hidden,
+  the test mail says "Could not reach Mailjet", and the Settings controls Node now answers fail, where .NET answered
+  them itself before: the ntfy and webhook Test buttons show "Network error", the webhook list "Could not load
+  endpoints.", Add "Add failed.", and Delete does nothing. Mailjet needs the internet: on an air-gapped server switch
+  Email Delivery off.
+
+**Notifications over updates, rollbacks and restores** (`v26.1218.0849-il` is the release before; the container tests
+of docs/linux-tests.md check the first, third and fourth rows and the carried case of the sixth, the server tests the
+rest of what Node does):
+
+| Going | Notifications not sent yet |
+|---|---|
+| update from a release before step 6 | Two empty tables. Messages the old release held in memory at its stop are lost, as at any stop before. |
+| back to a release before step 6 with the data (`rollback --yes`, or the way back after a failed update) | The restored database has no queue: the rows still open go with the newer data. The older release sends from its own code. |
+| back to a release before step 6 with `--keep-data` | The older release sends its own messages directly and leaves the queue as it is. |
+| forward again after `--keep-data` | From `v26.1218.0849-il`: the start finds its mark and drops every open row (`notify-dropped`, reason `older-release`). From a release with step 5 but not 6: rows within their maximum age are sent, older ones expire. None is sent twice: the older release never saw them. |
+| back to the newer release with `rollback --yes` again (undoing a data rollback to `v26.1218.0849-il`) | Nothing is carried (that data has no sign-ins), so the newer release sends its open rows within their maximum age; the older release never sent them. The `migrate --for-restore` line that ends the sign-ins (next section) drops them instead (`restore`). Undoing one to a release with step 5 but not 6 carries the sign-ins, so the open rows are dropped (`rollback`), as in the next row. |
+| back between two releases that both have step 6, with the data (also the way back after a failed update) | The open rows of the restored data are dropped at the first start (`notify-dropped`, reason `rollback`): the newer release may have sent them, so rows that were open when the update started are lost. This holds also when the sign-ins of the replaced data cannot be read (the updater logs it, and everybody signs in again). Only when the updater writes no carry file at all (it logs that the sign-ins "were not carried into the restored data", for example when the file cannot be written) is nothing dropped: those rows are sent again within their maximum age, and one the newer release sent arrives twice, with the same key. |
+| Restore from Backup in the app, or a database put back by hand with `migrate --for-restore` (below) | The copy's open rows are dropped (`restore`); those of the replaced data are lost. Without `--for-restore` the copy's rows within their maximum age are sent again, and can arrive twice (same key). |
+
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
@@ -105,7 +180,7 @@ sign-in deletes it.
 | back to `v26.1218.0849-il` with the data (`rollback --yes`, or the way back after a failed update) | The data of before the update, and nothing carried. A browser stays signed in while its old cookie counts: 8 hours, or 30 days with "Stay signed in", after that release last renewed it. A browser that signed in or out under the newer release has no old cookie left and signs in again. |
 | back to `v26.1218.0849-il` with `--keep-data` | That release ignores the sign-ins in the database and checks old cookies against the accounts as they are now (a password changed since ends them). A sign-in made under the newer release needs a new one there. A copy of an old cookie (taken from a browser before the update) that was signed out under the newer release counts there again, as it did before the update. |
 | forward again (`apply`, or `apply --reinstall` after a failed update) after either | Old cookies that still count are taken over again (for at most another 30 days). After `--keep-data` the first start finds the older release's mark and drops the database's live sign-ins; after a data rollback there are none. A browser without an old cookie that counts (it signed out under either release, or signed in only under the newer one) signs in again. A copy of an old cookie signed out under the newer release: after `--keep-data` it stays out, unless `v26.1218.0849-il` renewed it meanwhile (on a request 1 hour after its last renewal with "Stay signed in", 4 hours without), which gives it a new value that is taken over again; after a data rollback the newer release's record of that sign-out went with its data, so the copy is taken over again until it expires. |
-| back to the newer release with `rollback --yes` again (undoing a data rollback to `v26.1218.0849-il`) | The newer release's data as the first rollback left it, its sign-ins included. Nothing is carried (the older data has no sign-ins), so a sign-out made in between under `v26.1218.0849-il` does not count; to end every sign-in, stop the app and run the `migrate --for-restore` line below, then start it. Old cookies issued or renewed under `v26.1218.0849-il` in between are not taken over (the restored data takes over only old cookies issued before the first sign-in after the first update), so a device signed in only there signs in again. |
+| back to the newer release with `rollback --yes` again (undoing a data rollback to `v26.1218.0849-il`) | The newer release's data as the first rollback left it, its sign-ins included. Nothing is carried (the older data has no sign-ins), so a sign-out made in between under `v26.1218.0849-il` does not count; to end every sign-in, stop the app and run the `migrate --for-restore` line below, then start it. This also drops the open notification rows of that data (`notify-dropped`, reason `restore`). Old cookies issued or renewed under `v26.1218.0849-il` in between are not taken over (the restored data takes over only old cookies issued before the first sign-in after the first update), so a device signed in only there signs in again. |
 | back between two releases that both have step 5, with the data (also the way back after a failed update) | The sign-ins of the data that is replaced are carried into the restored data: a sign-out, a suspended account or a new password since still ends them, and a sign-in made since stays if its account is the same in the restored data. Passwords come back with the data, so a password changed since is the old one again. |
 | back between two such releases with `--keep-data` | Nothing changes. |
 
@@ -173,5 +248,6 @@ cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
 
 It runs as the service user (never as root), brings an older database up to date as a start would (without the
 start's copy in `backups/`), and refuses a database of a newer release. `v26.1218.0849-il` and older releases have no
-such command and keep no sign-ins in the database: skip it for them. The app's own Restore from Backup does this by
-itself.
+such command and keep no sign-ins in the database: skip it for them. It also drops the open notification rows of the
+database (`notify-dropped`, reason `restore`), so its waiting pushes and webhooks are not sent. The app's own Restore
+from Backup does this by itself.
