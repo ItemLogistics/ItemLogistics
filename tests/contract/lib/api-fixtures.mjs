@@ -5,7 +5,8 @@
 // reads read these rows beside the others. Rows that depend on the clock (purchase dates, movements, the grace of a
 // rotated key) are written relative to the time of the seed: a purchase date on the 1st of a month, so the months
 // owned are the same all day; a movement or a grace end an hour or days away from it. seedApiWrites checks that every
-// row gets the id listed here.
+// row gets the id listed here. The Node ports' tests read NAMES, ITEMS and COSTS (server/test/decimal.test.ts,
+// dotnet-case.test.ts) to recompute the recorded answers.
 import { createHash } from 'node:crypto';
 import { FIXTURES, SEED_TIME as T, USERS } from './fixtures.mjs';
 import { W } from './write-fixtures.mjs';
@@ -14,11 +15,11 @@ import { N } from './notify-fixtures.mjs';
 
 const counter = start => names => Object.fromEntries(names.map(name => [name, start++]));
 const lastOf = (...lists) => Math.max(...lists.flatMap(l => Object.values(l)));
-const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
+export const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 
 // The names of ordering and matching (#65 D11): case, umlauts, ß, dotless and dotted i, the Kelvin sign U+212A, digits
 // and punctuation. Items in one location, so one q lists them all; vendors with one mail domain, so one search does.
-const NAMES = ['apple', 'Apple', 'Äpfel', 'Zebra', 'zebra-2', 'straße', 'STRASSE', 'ılık', 'İzmir', 'Kelvin',
+export const NAMES = ['apple', 'Apple', 'Äpfel', 'Zebra', 'zebra-2', 'straße', 'STRASSE', 'ılık', 'İzmir', 'Kelvin',
     '10 bolts', '9 bolts', '(spare)', '_tmp'];
 export const SORT_BIN = 'Sort Bin';
 export const VENDOR_DOMAIN = 'sort.example.test';
@@ -36,7 +37,7 @@ const KEY_ROWS = [
 ];
 
 // name -> [item name, type, quantity, more]
-const ITEMS = {
+export const ITEMS = {
     // reads: the names; apple, Zebra and 9 bolts are low on stock
     ...Object.fromEntries(NAMES.map((Name, i) => [`name${i}`, [Name, CONSUMABLE, Name === '10 bolts' ? 10 : 4, {
         Location: SORT_BIN,
@@ -124,7 +125,7 @@ const sha = key => createHash('sha256').update(key).digest('hex');
 
 // [item, unit cost, months ago (null: no date), useful life, quantity, category]: equal line values for the tie (B
 // before A by id), every case of the depreciation, a kit and a consumable with a date (not depreciated)
-const COSTS = (C, tools, cables) => [
+export const COSTS = (C, tools, cables) => [
     ['v0', '120.00', 0, 36, 1, tools], ['v1', '2.50', 1, 1, 3, tools], ['v6', '1.333', 6, 7, 997, tools],
     ['v13', '19.999', 13, 13, 1, cables], ['v36', '79228162514.2643', 36, 60, 3, tools], ['v59', '0.1', 59, 60, 1, tools],
     ['v60', '0.0', 60, 60, 3, cables], ['v61', '0', 61, 60, 1, tools], ['vahead', '2.50', -2, 7, 1, tools],

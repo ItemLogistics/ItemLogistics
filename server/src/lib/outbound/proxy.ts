@@ -18,7 +18,7 @@
 import { Agent as HttpAgent, setGlobalProxyFromEnv } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
 import { BlockList, isIP } from 'node:net';
-import type { Log } from '../signin/store.ts';
+import type { Log } from '../../signin/store.ts';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -150,6 +150,8 @@ export interface Via {
 interface Proxied {
     readonly dispatcher?: object;
     readonly agent: HttpAgent;
+    /** The proxy's URL, for the loopback guard of the lookups (get.ts); never logged, it may hold a password. */
+    readonly proxy: string;
 }
 
 interface Routes {
@@ -164,7 +166,13 @@ let routes: Routes = DIRECT;
 /** The way of a hop to this URL: through the proxy of its protocol unless NO_PROXY leaves its host out. */
 export function via(url: URL): Via {
     const proxied = url.protocol === 'http:' ? routes.http : routes.https;
-    return proxied === null || bypassed(url.hostname, routes.bypass) ? {} : proxied;
+    return proxied === null || bypassed(url.hostname, routes.bypass) ? {} : { dispatcher: proxied.dispatcher, agent: proxied.agent };
+}
+
+/** The host of the proxy a hop to this URL goes through (URL.hostname), or null when it goes direct. */
+export function proxyHost(url: URL): string | null {
+    const proxied = url.protocol === 'http:' ? routes.http : routes.https;
+    return proxied === null || bypassed(url.hostname, routes.bypass) ? null : new URL(proxied.proxy).hostname;
 }
 
 // fetch's dispatcher for one proxy, for every protocol and host: the one Node's setGlobalProxyFromEnv makes, taken
@@ -207,8 +215,8 @@ export function useProxy(env: Record<string, string | undefined>, log: Log, slot
         const options = { keepAlive: true, scheduling: 'lifo' } as const;
         const http = proxy.HTTP_PROXY, https = proxy.HTTPS_PROXY;
         routes = {
-            http: http === undefined ? null : { ...dispatcher(http), agent: new HttpAgent({ ...options, proxyEnv: { HTTP_PROXY: http } }) },
-            https: https === undefined ? null : { ...dispatcher(https), agent: new HttpsAgent({ ...options, proxyEnv: { HTTPS_PROXY: https } }) },
+            http: http === undefined ? null : { ...dispatcher(http), agent: new HttpAgent({ ...options, proxyEnv: { HTTP_PROXY: http } }), proxy: http },
+            https: https === undefined ? null : { ...dispatcher(https), agent: new HttpsAgent({ ...options, proxyEnv: { HTTPS_PROXY: https } }), proxy: https },
             bypass: bypassList(proxy.NO_PROXY),
         };
         if (missing) log('warn', 'fetch cannot use the proxy: its requests go through node:http(s)', { event: 'notify-proxy', error: 'ERR_PROXY_DISPATCHER' });

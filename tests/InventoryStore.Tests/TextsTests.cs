@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using InventoryStore.Application.Localization;
 
 namespace InventoryStore.Tests;
@@ -49,30 +50,18 @@ public class TextsTests
     public void DatesFollowTheLanguage(string culture, string expected) =>
         Assert.Equal(expected, In(culture, () => Texts.ShortDate(new DateOnly(2026, 12, 31))));
 
-    [Theory]
-    [InlineData("2026-05-06")]
-    [InlineData(" 06.05.2026 ")]
-    [InlineData("6.5.26")]
-    [InlineData("5/6/2026")]
-    [InlineData("6 May 2026")]
-    [InlineData("2026-05-06 00:00:00")]
-    [InlineData("2026-05-06T00:00:00Z")]
-    [InlineData("06.05.2026 00:00")]
-    [InlineData("6. 5. 2026")]
-    [InlineData("5/6/2026 12:00:00 AM")]
-    public void DateInput_MeansTheSameInEveryLanguage(string text)
-    {
-        foreach (var culture in new[] { "en", "de", "en-GB" })
-            Assert.Equal(new DateOnly(2026, 5, 6), In(culture, () => DateInput.Parse(text)));
-    }
+    // The rows of tests/fixtures/date-input.json, read by Node's test too; a row with an offset runs where the local zone has its zone's rules (Etc/UTC is UTC)
+    private static bool InZone(string zone) => TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var z) && z.HasSameRules(TimeZoneInfo.Local);
+    public static IEnumerable<object?[]> DateRows() =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "date-input.json"))).RootElement.GetProperty("rows").EnumerateArray()
+            .Where(row => !row.TryGetProperty("zone", out var zone) || InZone(zone.GetString()!))
+            .Select(row => new object?[] { row.GetProperty("text").GetString(), row.GetProperty("date").GetString() });
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("soon")]
-    [InlineData("1.2")]
-    [InlineData("12.2026")]
-    [InlineData("06-05-2026")]
-    [InlineData("10:30")]
-    public void DateInput_WithoutADate_IsEmpty(string? text) => Assert.Null(DateInput.Parse(text));
+    [MemberData(nameof(DateRows))]
+    public void DateInput_MeansTheSameInEveryLanguage(string? text, string? date)
+    {
+        foreach (var culture in new[] { "en", "de", "en-GB" })
+            Assert.Equal(date, In(culture, () => DateInput.Parse(text)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
 }

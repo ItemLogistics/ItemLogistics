@@ -30,7 +30,7 @@ import { planner, resolve, send, type Resolved } from './deliver.ts';
 import { outcome, type InFlight, type Pending } from './outcome.ts';
 import { cleaned, cleanUpRun } from './retention.ts';
 import { Heads, Turns, type Head } from './turns.ts';
-import type { Outbound } from './http.ts';
+import type { Outbound } from '../lib/outbound/http.ts';
 import {
     BACKLOG_S, BUSY_S, DROP_BATCH, due, DROPPED_LOG_S, ERROR_LOG_S, EXPIRE_BATCH, FAN_OUT_BATCH, IN_FLIGHT, leaseMs, LOOKUP_HOLD_S, MAX_ATTEMPTS, maxLeaseMs, ms, OPEN_CAP, RESULTS_KEPT, ROW_RETRY_S,
     since, TARGET_RETRY_S, targetRetryMs, type Channel,

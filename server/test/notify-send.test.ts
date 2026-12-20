@@ -1,4 +1,4 @@
-// What goes over the wire (src/notify/http.ts and the adapters) against local node:http servers: the headers of ntfy,
+// What goes over the wire (src/lib/outbound/http.ts and the adapters) against local node:http servers: the headers of ntfy,
 // webhooks and Mailjet, the time limit, redirects, Retry-After, Mailjet's errors, the ports fetch refuses, and the
 // loopback guard of the tests. The proxy: notify-proxy.test.ts.
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ import { sendMail } from '../src/notify/adapters/mail/index.ts';
 import { mailjetError, mailjetPost } from '../src/notify/adapters/mail/mailjet.ts';
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { webhookPost } from '../src/notify/adapters/webhook.ts';
-import { post } from '../src/notify/http.ts';
+import { post } from '../src/lib/outbound/http.ts';
 import { TEST_PUSH } from '../src/notify/render.ts';
 import { classify, retryAfterMs, retryAt } from '../src/notify/rules.ts';
 import type { MailSettings } from '../src/notify/settings.ts';
@@ -113,7 +113,7 @@ test('a redirect from https to http is not followed: the redirect is the answer'
     const dir = mkdtempSync(join(tmpdir(), 'notify-ca-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     writeFileSync(join(dir, 'ca.pem'), pem('CERTIFICATE', ca.cert));
-    const script = `const { post } = await import(${JSON.stringify(new URL('../src/notify/http.ts', import.meta.url).href)});
+    const script = `const { post } = await import(${JSON.stringify(new URL('../src/lib/outbound/http.ts', import.meta.url).href)});
         console.log(JSON.stringify(await post({ url: process.argv[1], headers: {}, body: 'b', timeoutMs: 5000 }, 'any')));`;
     const url = `https://localhost:${(server.address() as AddressInfo).port}/up`;
     const env = { PATH: process.env['PATH'] ?? '', SSL_CERT_FILE: join(dir, 'ca.pem'), HOME: tmpdir() };
@@ -233,7 +233,7 @@ test('--use-system-ca on this Node: a CA in the system store (here SSL_CERT_FILE
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const store = join(dir, 'ca.pem');
     writeFileSync(store, pem('CERTIFICATE', ca.cert));
-    const script = `const { post } = await import(${JSON.stringify(new URL('../src/notify/http.ts', import.meta.url).href)});
+    const script = `const { post } = await import(${JSON.stringify(new URL('../src/lib/outbound/http.ts', import.meta.url).href)});
         console.log(JSON.stringify([process.execArgv.filter((a) => a.startsWith('--use-')), await post({ url: process.argv[1], headers: {}, body: '', timeoutMs: 5000 }, 'any')]));`;
     const url = `https://localhost:${(server.address() as AddressInfo).port}/`;
     const env = { PATH: process.env['PATH'] ?? '', SSL_CERT_FILE: store, HOME: tmpdir() };

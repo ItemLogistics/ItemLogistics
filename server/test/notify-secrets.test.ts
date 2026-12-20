@@ -73,7 +73,7 @@ test('every log line, LastResult, target state and status line is free of secret
 
     // The Test buttons and the mail route, each failing once
     const lines: LogLine[] = [...h.lines];
-    const app = createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), null, { ...h.ctx, log: () => {} });
+    const app = createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), { notify: { ...h.ctx, log: () => {} } });
     const call = (path: string, body = '') => app.request(path, { method: 'POST', body,
         headers: { 'X-Internal-Key': KEY, 'X-Internal-Roles': 'Admin', 'X-Internal-Culture': 'en', 'Content-Type': 'application/json' } });
     push.replies = [{ hang: true }];

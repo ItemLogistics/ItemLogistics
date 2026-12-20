@@ -12,7 +12,8 @@ import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { finish, TARGETS } from '../src/db/notify-queue.ts';
 import { openDb } from '../src/db/sqlite.ts';
-import { apiDate, isJsonType } from '../src/notify/endpoints.ts';
+import { apiDate } from '../src/lib/answers.ts';
+import { isJsonType } from '../src/lib/json-body.ts';
 import { maxLeaseMs } from '../src/notify/rules.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { newKey } from './helpers.ts';
@@ -38,7 +39,7 @@ function app(file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
-    const hono = createApp(KEY, repositoryTexts(), log, null, ctx);
+    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx });
     const call = (path: string, options: Call = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en',
             ...options.headers };

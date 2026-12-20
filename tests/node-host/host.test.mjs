@@ -124,7 +124,7 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const node = await theNode();
     // The notifications trust the system's CAs, as HttpClient (#65 step 6; the proxy variables are read in
-    // notify/proxy.ts); app.sh sets the loopback guard, which passes the app.
+    // lib/outbound/proxy.ts); app.sh sets the loopback guard, which passes the app.
     const flags = ['--disable-sigusr1', '--use-system-ca'];
     assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
@@ -149,6 +149,11 @@ test('Node starts clean, listens on loopback only and answers through the app', 
         assert.deepEqual([...res.headers.keys()].filter(h => h.startsWith('x-internal-')), [], 'Node\'s internal header');
     }
     assert.equal((await get('/internal/health')).status, 404, 'Node\'s own routes are not forwarded');
+    // .NET logs no forwarded URL (Yarp at Warning, #65 step 7d): the query strings of later routes carry barcodes and names
+    const marker = `query-marker-${process.pid}`;
+    assert.equal((await get(`/i18n/de.js?v=${marker}`)).status, 200);
+    await sleep(1_000);
+    assert.ok(!appLog().includes(marker), 'a forwarded query string in .NET\'s log');
     assert.doesNotMatch(appLog(), /no longer read/);
 });
 

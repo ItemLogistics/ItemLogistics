@@ -109,8 +109,8 @@ export const renewDue = (row: SessionRow, now: number): boolean => now - row.Ren
 // .NET's white space: string.IsNullOrWhiteSpace and string.Trim() count what char.IsWhiteSpace counts, which is not
 // what JavaScript's trim() counts (U+0085 is white space in .NET only, U+FEFF in JavaScript only): the Unicode spaces
 // (Zs, Zl, Zp), \t to \r, U+0085 and U+00A0. Here, as the updater imports this file and nothing else of src outside
-// its folders; the notifications use them too (notify/render.ts).
-const NET_SPACE = '\\t-\\r \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+// its folders; the notifications use them too (notify/render.ts), and lib/dotnet-case.ts passes them on.
+export const NET_SPACE = '\\t-\\r \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const BLANK = new RegExp(`^[${NET_SPACE}]*$`);
 const EDGES = new RegExp(`^[${NET_SPACE}]+|[${NET_SPACE}]+$`, 'g');
 

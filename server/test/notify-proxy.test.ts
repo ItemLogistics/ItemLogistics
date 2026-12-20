@@ -1,4 +1,4 @@
-// The proxy of the notifications (src/notify/proxy.ts, http.ts) against local proxies: the variables as HttpClient
+// The proxy of the notifications (src/lib/outbound/proxy.ts, http.ts) against local proxies: the variables as HttpClient
 // read them, the way of each hop (https direct without an https proxy, NO_PROXY as HttpClient matched it), for fetch and
 // for the node:http(s) hop to a port fetch refuses alike, and the time limit while a proxy is asked for its tunnel.
 import assert from 'node:assert/strict';
@@ -7,8 +7,8 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer as createNetServer, type AddressInfo, type Socket } from 'node:net';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { post } from '../src/notify/http.ts';
-import { bypassed, bypassList, proxyEnv, useProxy } from '../src/notify/proxy.ts';
+import { post } from '../src/lib/outbound/http.ts';
+import { bypassed, bypassList, proxyEnv, useProxy } from '../src/lib/outbound/proxy.ts';
 import { freePort } from './helpers.ts';
 import { receiver } from './notify-helpers.ts';
 
@@ -170,8 +170,8 @@ test('the proxy on this Node from the environment: a dead HTTPS_PROXY fails at o
     const direct = await receiver(t);
     const dead = await freePort();
     const script = `
-        import { post } from ${JSON.stringify(new URL('../src/notify/http.ts', import.meta.url).href)};
-        import { useProxy } from ${JSON.stringify(new URL('../src/notify/proxy.ts', import.meta.url).href)};
+        import { post } from ${JSON.stringify(new URL('../src/lib/outbound/http.ts', import.meta.url).href)};
+        import { useProxy } from ${JSON.stringify(new URL('../src/lib/outbound/proxy.ts', import.meta.url).href)};
         const lines = [];
         useProxy(process.env, (level, msg, fields) => lines.push([level, fields.event, fields.variable]));
         const send = (url) => post({ url, headers: {}, body: 'x', timeoutMs: 5000 }, 'any');

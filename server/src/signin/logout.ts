@@ -10,7 +10,7 @@
 // cookie, so the user can try again: a sign-out is never only local.
 import type { Context, Hono } from 'hono';
 import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
-import { empty } from '../lib/empty.ts';
+import { empty } from '../lib/answers.ts';
 import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
 import { busyAnswer } from './internal-routes.ts';
 import { isLocalUrl, urlEncode } from './local-url.ts';

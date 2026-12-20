@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ConfigError } from '../src/config.ts';
 import { decodeQueryPart, queryValue } from '../src/lib/aspnet-query.ts';
+import { format } from '../src/lib/texts.ts';
 import { loadTexts, textsFolder } from '../src/modules/texts/catalog.ts';
 import { isLocal } from '../src/modules/texts/routes.ts';
 import { forwarded, REPOSITORY_TEXTS, repositoryTexts } from './texts-helpers.ts';
@@ -123,4 +124,18 @@ test('query values are read as ASP.NET Core binds them', () => {
         ['%F4%90%80%80', '%F4%90%80%80'], ['%EF%BF%BF', '\uffff'], ['%E0%80%80', '%E0%80%80'], ['%E2%82%E2%82%AC', '%E2%82\u20ac'],
     ];
     for (const [raw, want] of decoded) assert.equal(decodeQueryPart(raw), want, raw);
+});
+
+test('values fill a text as string.Format does, after the translation; a text without values keeps its braces', () => {
+    // The answers of .NET 11's string.Format
+    assert.equal(format('No exact chemical match for "{0}".', 'x{1}'), 'No exact chemical match for "x{1}".');
+    assert.equal(format('{{0}} {0} {1}', 'a', 5), '{0} a 5');
+    assert.equal(format('{0 }', 'a'), 'a');
+    for (const bad of ['{0', '{1}', 'a}b', '{ 0 }', '{0,5}', '{0:N2}']) assert.throws(() => format(bad, 'a'), RangeError, bad);
+    assert.throws(() => format('{0}', 1.5), RangeError, 'a number with a fraction would depend on the language');
+    const de = repositoryTexts().translator('de');
+    assert.equal(de('Not in any file: {0}', 3), 'Not in any file: 3');
+    assert.equal(de('Use {braces}'), 'Use {braces}');
+    assert.equal(de('The quantity has changed to {0} in the meantime, so nothing was saved. Check the quantity and save again.', 7),
+        'Die Menge hat sich inzwischen auf 7 geändert, deshalb wurde nichts gespeichert. Menge prüfen und erneut speichern.');
 });

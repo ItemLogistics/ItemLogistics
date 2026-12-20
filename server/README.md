@@ -49,7 +49,7 @@ node --disable-sigusr1 --use-system-ca server.mjs serve --db <file>      # the b
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
 opening the inspector. `--use-system-ca` makes Node's outbound requests (the notifications, below) trust the CAs of the
-system store, as .NET's `HttpClient` did. The proxy variables are read as `HttpClient` read them (`src/notify/proxy.ts`):
+system store, as .NET's `HttpClient` did. The proxy variables are read as `HttpClient` read them (`src/lib/outbound/proxy.ts`):
 `http_proxy` or `HTTP_PROXY` (under CGI only `http_proxy`), `https_proxy` or `HTTPS_PROXY`, `all_proxy` or `ALL_PROXY`
 for a missing one, `no_proxy` or `NO_PROXY`, the lower-case name first; a value without a scheme counts as `http://`.
 An https request goes direct when no https proxy is set, as with `HttpClient` (not through the http proxy). `NO_PROXY`

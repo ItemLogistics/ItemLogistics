@@ -10,7 +10,7 @@
 // The .NET app tells Node whether the site is HTTPS ("secure" in start and bridge): Node sits behind it on the loopback
 // address and cannot see the scheme, and the cookie gets its Secure attribute only then.
 import type { Context, Hono } from 'hono';
-import { empty } from '../lib/empty.ts';
+import { empty } from '../lib/answers.ts';
 import { deletion, OLD_COOKIE_NAME, sessionCookie } from './cookies.ts';
 import { isToken } from './rules.ts';
 import { isBusy, LateStart, START_LIMIT_MS, type Log, type SessionStore } from './store.ts';

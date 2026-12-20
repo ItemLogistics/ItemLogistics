@@ -12,13 +12,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { ConfigError } from '../../config.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
+import { format, type TextValue } from '../../lib/texts.ts';
 
 // As Texts.Languages in the .NET app: to add a language, add it here, there and its json file.
 export const LANGUAGES: readonly string[] = ['en', 'de'];
 export const DEFAULT_LANGUAGE = 'en';
 const REPOSITORY_TEXTS = ['..', '..', 'src', 'InventoryStore.Application', 'Localization'];
 
-export type Translate = (text: string) => string;
+export type Translate = (text: string, ...values: TextValue[]) => string;
 
 export interface Texts {
     readonly folder: string;
@@ -29,6 +30,7 @@ export interface Texts {
     // The first 12 hex characters of the SHA-256 of json(code), as Texts.CatalogVersion: the ?v= of the pages.
     version(code: string): string | undefined;
     // t('Save') in the given language. Pass whole literal texts: TextCatalogTests reads the t( calls from the source.
+    // Values come after the literal and fill {0}, {1} ... as Texts.T(text, values) does (lib/texts.ts).
     translator(code: string): Translate;
 }
 
@@ -81,7 +83,10 @@ export function loadTexts(folder: string): Texts {
         version: (code) => versions.get(code),
         translator: (code) => {
             const catalog = catalogs.get(code) ?? new Map<string, string>();
-            return (text) => catalog.get(text) ?? text;
+            return (text, ...values) => {
+                const translated = catalog.get(text) ?? text;
+                return values.length === 0 ? translated : format(translated, ...values);
+            };
         },
     };
 }

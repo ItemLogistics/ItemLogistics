@@ -3,7 +3,7 @@
 // {From {Email, Name}, To [{Email}], Subject, TextPart, HTMLPart} as System.Text.Json writes it; the sender's name is
 // the address when it is blank.
 import { toJson } from '../../../lib/dotnet-json.ts';
-import type { Post } from '../../http.ts';
+import type { Post } from '../../../lib/outbound/http.ts';
 import { isBlank } from '../../render.ts';
 import { fingerprint, ms, TIMEOUT_S } from '../../rules.ts';
 import type { MailSettings } from '../../settings.ts';

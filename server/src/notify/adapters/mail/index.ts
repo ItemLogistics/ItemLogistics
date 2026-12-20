@@ -1,7 +1,7 @@
 // Mail (#65 step 6): the transport the settings choose (module.email.transport; absent or blank: Mailjet; SMTP comes
 // with #12), whether it is ready, and one send. Used by /internal/mail/send and /internal/mail/ready (the password
 // reset and the test mail of the .NET app, synchronous, never stored) and later by the queue (#13).
-import { post, type Outbound } from '../../http.ts';
+import { post, type Outbound } from '../../../lib/outbound/http.ts';
 import type { MailSettings } from '../../settings.ts';
 import { mailjetError, mailjetPost, mailjetReady, type Message } from './mailjet.ts';
 
