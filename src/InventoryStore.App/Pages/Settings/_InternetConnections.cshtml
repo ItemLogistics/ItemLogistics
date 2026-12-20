@@ -52,9 +52,5 @@
                 <span class="badge @(row.On ? "bg-success" : "bg-secondary")">@row.State</span>
             </li>
         }
-        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-            <span>@T("Usage message")<span class="text-muted d-block">@T("PostHog. One anonymous message, only after OK in the question to the first admin.")</span></span>
-            <span class="badge bg-secondary">@(Model.UsageSent ? T("Sent") : T("Not sent"))</span>
-        </li>
     </ul>
 </div>

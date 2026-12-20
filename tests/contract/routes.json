@@ -156,7 +156,6 @@
 {"method":"GET","path":"/api/tunnel/status","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":["Admin"],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/tunnel/stop","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/updates/check","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":[],"antiforgery":true,"group":null,"aliases":[]},
-{"method":"POST","path":"/api/usage/report","kind":"minimal","handler":"Program.ConfigureApp","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/v1/consumables","kind":"minimal","handler":"Api.PublicApi.ListAsync","auth":"none","roles":[],"antiforgery":false,"group":"v1","aliases":[]},
 {"method":"GET","path":"/api/v1/consumables/by-sku/{sku}","kind":"minimal","handler":"Api.PublicApi.GetBySkuAsync","auth":"none","roles":[],"antiforgery":false,"group":"v1","aliases":[]},
 {"method":"GET","path":"/api/v1/consumables/{id:int}","kind":"minimal","handler":"Api.PublicApi.GetByIdAsync","auth":"none","roles":[],"antiforgery":false,"group":"v1","aliases":[]},

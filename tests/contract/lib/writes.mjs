@@ -87,7 +87,6 @@ export const writesArea = area => `writes-${area}`;
 export const NO_WRITE_CASE = {
     'POST /api/admin/restart': 'restarts the app (stops it under a service manager)',
     'POST /api/updates/check': 'asks the update server online',
-    'POST /api/usage/report': 'sends the usage report',
     'POST /api/tunnel/start-quick': 'starts a tunnel',
     'POST /api/tunnel/start-named': 'starts a tunnel',
     'POST /api/tunnel/start-localtunnel': 'starts a tunnel',

@@ -79,9 +79,8 @@ function seed(dir) {
     run(db, 'BEGIN');
     db.prepare(`INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt) VALUES ('race', ?, ?, 1, ?)`)
         .run(createHash('sha256').update(API_KEY).digest('hex'), API_KEY.slice(0, 8), now);
-    for (const key of ['module.api.enabled', 'usage.prompt.resolved'])
-        db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?)
-            ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(key, now);
+    db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.api.enabled', 'true', ?)
+        ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
     run(db, 'COMMIT');

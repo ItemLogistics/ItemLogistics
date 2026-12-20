@@ -285,17 +285,15 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
 - **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
   `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). Every internet call then fails
-  at once: it fixes the product lookup's waits (up to 3 x 10 s, the HTTP clients in `Program.cs`), stops the PostHog
-  ping (`Program.cs`, the "someone is using the app" event) even in the online window, silences the tunnel
-  autostart and bounds certificate status lookups. Zero C#. It also drops incoming packets, so `install.sh` checks
+  at once: it fixes the product lookup's waits (up to 3 x 10 s, the HTTP clients in `Program.cs`), silences the
+  tunnel autostart and bounds certificate status lookups. Zero C#. It also drops incoming packets, so `install.sh` checks
   the ranges against the server's own addresses. Built in P1: the ranges come from the prompt (default: the
   server's own networks without Docker and VM bridges, and without networks that hold only the server's own
   addresses) or `--lan`; `linux/system/lan-check.mjs` refuses anything that is not an address, wider than /8 (IPv6
   /16, except inside `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that
   hold none of them (`ip -o addr`), before anything is written.
   `--no-airgap` writes a drop-in with comments only, so later runs keep the choice.
-- Online Product Lookup off (the `lookup` module in `src/InventoryStore.App/Modules/ModuleRegistry.cs`). The PostHog
-  question: "No thanks"; goes with #65 step 8.
+- Online Product Lookup off (the `lookup` module in `src/InventoryStore.App/Modules/ModuleRegistry.cs`).
 - **Certificate status lookups (OCSP/AIA):** manual mode serves the `.pfx` via Kestrel's `listen.UseHttps(path,
   password)` (`Program.cs`); `offline: false` in `src/InventoryStore.Infrastructure/Https/AcmeCertificateSelector.cs`
   is Let's Encrypt only. Local-CA certificates carry no AIA/CRL/OCSP addresses; an imported company chain may.

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { finishRestore, migrate, type Log, type Mode } from '../src/db/migrator.ts';
+import { MIGRATIONS } from '../src/db/migrations/index.ts';
 import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { m0003 } from '../src/db/migrations/m0003-signin.ts';
@@ -404,7 +405,9 @@ test('a migrator of step 5 (head m0003) finds a database with the queue newer: i
     const start = migrateIn(file, 'start', { migrations: STEP5 });
     assert.equal(start.code, 0, JSON.stringify(start.lines.at(-1)));
     const newer = start.lines.find((l) => l.event === 'newer');
-    assert.equal(newer?.unknown, 'm0004_notify');
+    // m0004 and every migration after it, exactly
+    assert.equal(newer?.unknown, MIGRATIONS.slice(STEP5.length).map((m) => m.id).join(','));
+    assert.equal(String(newer?.unknown).split(',')[0], 'm0004_notify');
     assert.ok(!start.lines.some((l) => l.event === 'notify-dropped' || String(l.event).startsWith('sessions-carr')));
     assert.deepEqual({ shape: shape(), deliveries: deliveries(file), mark: markOf(file) }, before);
     assert.ok(existsSync(join(folder, CARRY_FILE)), 'the carry file waits for this release');

@@ -445,7 +445,11 @@ CREATE UNIQUE INDEX "IX_Users_Username" ON "Users" ("Username");
 
 INSERT INTO "NodeState" ("Key", "Value") VALUES ('notify.expanded-to', '0');
 
+INSERT INTO "AppSettings" ("Key", "Value", "UpdatedAt")
+    VALUES ('usage.prompt.resolved', 'true', '2000-01-01T00:00:00.0000000Z');
+
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0001_adopt', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0002_normalize', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0003_signin', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0004_notify', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0005_no_usage_id', '2000-01-01 00:00:00');

@@ -48,8 +48,7 @@ settings) until the code is renamed.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
 leave the network and has switches for map links, the update check and tunnels. On an offline site, also turn off
-Online Product Lookup under Settings > Modules. When the first admin is created, the app asks once whether it may send
-an anonymous usage notice; it sends nothing unless the admin agrees.
+Online Product Lookup under Settings > Modules.
 
 ## Requirements
 

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readSchema } from '../src/db/schema.ts';
-import { ident, int, runScript } from '../src/db/sqlite.ts';
+import { ident, int, roundTripDate, runScript } from '../src/db/sqlite.ts';
 
 export const FIXTURES = new URL('fixtures/db/', import.meta.url).pathname;
 const MAIN = new URL('../src/main.ts', import.meta.url).pathname;
@@ -158,3 +158,16 @@ export function migrateProcess(args: string[]): Run {
 
 export const events = (run: Run): string[] => run.lines.map((l) => String(l.event));
 export const fileHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+/**
+ * What m0005 does to the flag of the removed usage message, for an expected copy: 'true' where it is missing or has
+ * another value (in the round-trip format, whose time digest leaves out).
+ */
+export function usageFlag(db: DatabaseSync): void {
+    const key = 'usage.prompt.resolved';
+    const flag = db.prepare('SELECT Value FROM AppSettings WHERE Key = ?').get(key);
+    if (!flag) db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?)").run(key, roundTripDate());
+    else if (flag.Value !== 'true') {
+        db.prepare("UPDATE AppSettings SET Value = 'true', UpdatedAt = ? WHERE Key = ?").run(roundTripDate(), key);
+    }
+}
