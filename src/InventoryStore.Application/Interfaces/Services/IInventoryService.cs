@@ -12,7 +12,6 @@ public interface IInventoryService
     Task<string?> UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username);
     Task DeleteItemAsync(int id, int userId, string username);
     Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync();
-    Task<IEnumerable<InventoryItemDto>> GetPublicItemsAsync();
     Task SetItemPublicAsync(int id, bool isPublic);
     Task<int> CountItemsWithoutLocationAsync(int categoryId);
     Task SetItemLocationAsync(int itemId, string? location, int userId, string username);

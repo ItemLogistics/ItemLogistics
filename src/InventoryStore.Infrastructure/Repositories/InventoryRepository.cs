@@ -71,15 +71,6 @@ public class InventoryRepository : IInventoryRepository
             .OrderBy(i => i.AvailableQuantity);
     }
 
-    public async Task<IEnumerable<InventoryItem>> GetPublicAsync() =>
-        await _context.InventoryItems
-            .Include(i => i.Category)
-            .Include(i => i.SelectedMetadata)
-            .Include(i => i.Tags)
-            .Where(i => i.IsPublic)
-            .OrderBy(i => i.Name)
-            .ToListAsync();
-
     public async Task<InventoryItem> CreateAsync(InventoryItem item)
     {
         _context.InventoryItems.Add(item);

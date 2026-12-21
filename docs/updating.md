@@ -54,7 +54,8 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   frame of every page. While it is down, the pages that need no sign-in (sign-in, first-run setup, forgot and reset
   password; before, they opened and only signing in failed), and any page whose frame does not come within 3 s,
   answer 503 "Node server unavailable"; pages that need a sign-in keep the answer above. An error page is still
-  shown, in a simple frame.
+  shown, in a simple frame. From step 8g on, the public stock page (`/Public`, also when it is embedded in another
+  site) is Node's own page and answers that 503 as well; before, it kept working while Node was down.
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.

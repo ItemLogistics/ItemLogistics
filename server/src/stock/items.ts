@@ -1,0 +1,178 @@
+// The stock items as the .NET app's entities count them (#65 step 8g, read only): what is available of an item
+// (InventoryItem.AvailableQuantity) and whether it is low on stock (IsLowStock), and the reads of the dashboard and the
+// public page.
+//   reusable    Quantity - CheckedOutCount - LostCount - OutForMaintenanceCount, at least 0 (ReusableItem)
+//   consumable  Quantity, which may be below 0 (ConsumableItem)
+//   kit         the fewest whole kits its members give: per member its available divided by the member's per-kit
+//               quantity, cut toward 0 as C# divides ints; 0 without members or when a per-kit quantity is 0 or less
+//               or int.MaxValue (KitItem uses that value for "invalid"). A member is counted only when its item row
+//               is there, as EF joined it.
+//   low stock   MinimumQuantity > 0 and available <= MinimumQuantity
+// C# counts in ints without an overflow check, so the subtraction wraps as there. A column is read as EF reads it
+// (GetInt32, a checked cast of SQLite's int64 value): a REAL cut toward 0, a TEXT by its leading whole number or 0, and
+// only a value outside the int range is an error.
+import { all, int, type Db, type Row } from '../db/sqlite.ts';
+
+export const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
+export type ItemType = typeof CONSUMABLE | typeof REUSABLE | typeof KIT;
+
+export interface StockItem {
+    readonly id: number;
+    readonly name: string;
+    readonly type: ItemType;
+    readonly quantity: number;
+    readonly minimum: number;
+    readonly location: string | null;
+    readonly checkedOut: number;
+    readonly lost: number;
+    readonly maintenance: number;
+}
+
+export interface KitMember {
+    readonly kit: number;
+    readonly item: number;
+    readonly perKit: number;
+}
+
+/** An int column as EF reads it into an int (SQLite's int64 value, then a checked cast): a REAL cut toward 0, a TEXT
+ * by its leading whole number or 0; outside the int range, or NULL, an Error. */
+export function int32(value: unknown, what: string): number {
+    const n = typeof value === 'bigint' ? Number(value)
+        : typeof value === 'number' ? Math.trunc(value)
+        : typeof value === 'string' ? Number(value.match(/^\s*[+-]?\d+/)?.[0] ?? 0)
+        : NaN;
+    if (!Number.isFinite(n) || n < -2_147_483_648 || n > 2_147_483_647)
+        throw new RangeError(`${what} is no int: ${String(value)}`);
+    return n === 0 ? 0 : n;
+}
+
+/** An int count of a reusable item; a NULL (a row no EF wrote) counts as 0. */
+const count = (value: unknown, what: string): number => (value === null || value === undefined ? 0 : int32(value, what));
+
+const text = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+
+export function itemType(value: unknown): ItemType {
+    const n = int32(value, 'ItemType');
+    if (n !== CONSUMABLE && n !== REUSABLE && n !== KIT) throw new RangeError(`unknown item type ${n}`);
+    return n;
+}
+
+/** An item from a row with Id, Name, ItemType, Quantity, MinimumQuantity, Location and the reusable's counts. */
+export function stockItem(r: Row): StockItem {
+    const type = itemType(r['ItemType']);
+    const reusable = type === REUSABLE;
+    return {
+        id: int32(r['Id'], 'Id'), name: String(r['Name']), type, quantity: int32(r['Quantity'], 'Quantity'),
+        minimum: int32(r['MinimumQuantity'], 'MinimumQuantity'), location: text(r['Location']),
+        checkedOut: reusable ? count(r['CheckedOutCount'], 'CheckedOutCount') : 0,
+        lost: reusable ? count(r['LostCount'], 'LostCount') : 0,
+        maintenance: reusable ? count(r['OutForMaintenanceCount'], 'OutForMaintenanceCount') : 0,
+    };
+}
+
+export const ITEM_COLUMNS = '"i"."Id", "i"."Name", "i"."ItemType", "i"."Quantity", "i"."MinimumQuantity", "i"."Location", '
+    + '"i"."CheckedOutCount", "i"."LostCount", "i"."OutForMaintenanceCount"';
+
+const INT_MAX = 2_147_483_647;
+
+/** int arithmetic of C# (unchecked): the result wrapped into the int range. */
+const wrap = (n: number): number => n | 0;
+
+/**
+ * What is available of each item: members holds the kits' member lines, items every item a kit may name. A kit inside a
+ * kit (the app refuses to make one) counts with its own members; a kit that contains itself, at any depth, gives 0.
+ */
+export class Availability {
+    private readonly members = new Map<number, KitMember[]>();
+    private readonly known = new Map<number, number>();
+    private readonly items: ReadonlyMap<number, StockItem>;
+    constructor(items: ReadonlyMap<number, StockItem>, members: readonly KitMember[]) {
+        this.items = items;
+        for (const m of members) {
+            if (!items.has(m.item)) continue;
+            const list = this.members.get(m.kit);
+            if (list === undefined) this.members.set(m.kit, [m]);
+            else list.push(m);
+        }
+    }
+
+    of(item: StockItem): number {
+        return this.count(item, new Set());
+    }
+
+    private count(item: StockItem, path: Set<number>): number {
+        if (item.type === CONSUMABLE) return item.quantity;
+        if (item.type === REUSABLE) return Math.max(0, wrap(item.quantity - item.checkedOut - item.lost - item.maintenance));
+        const known = this.known.get(item.id);
+        if (known !== undefined) return known;
+        if (path.has(item.id)) return 0;
+        path.add(item.id);
+        // KitItem.AvailableQuantity: int.MaxValue stands for "no member yet", so it also gives 0 when every member
+        // would give that many; a per-kit quantity of 0 or less becomes int.MaxValue, and a member with that per-kit
+        // quantity (a real one of int.MaxValue too) builds 0
+        let fewest = INT_MAX;
+        const members = this.members.get(item.id) ?? [];
+        for (const m of members) {
+            const invalid = m.perKit <= 0 || m.perKit === INT_MAX;
+            const buildable = invalid ? 0 : Math.trunc(this.count(this.items.get(m.item)!, path) / m.perKit);
+            if (buildable < fewest) fewest = buildable;
+        }
+        path.delete(item.id);
+        const result = members.length === 0 || fewest === INT_MAX ? 0 : fewest;
+        if (path.size === 0) this.known.set(item.id, result);
+        return result;
+    }
+}
+
+/** InventoryItem.IsLowStock. */
+export const isLowStock = (item: StockItem, available: number): boolean => item.minimum > 0 && available <= item.minimum;
+
+/** The member lines of every kit (KitComponents), as EF loaded them for the kits' counts. */
+export function kitMembers(db: Db): KitMember[] {
+    return all(db, 'SELECT "k"."KitItemId", "k"."ComponentItemId", "k"."Quantity" FROM "KitComponents" AS "k"').map((r) => ({
+        kit: int32(r['KitItemId'], 'KitItemId'), item: int32(r['ComponentItemId'], 'ComponentItemId'), perKit: int32(r['Quantity'], 'Quantity'),
+    }));
+}
+
+const PAGE = 1_000;
+export const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+/**
+ * Every row of a query in pages by Id ("i"."Id" > ? ORDER BY "i"."Id" LIMIT ?), with the event loop free between the
+ * pages, inside the caller's read transaction (DbAccess.readPaged).
+ */
+export async function pagedRows(db: Db, query: string, take: (row: Row) => void): Promise<void> {
+    for (let last: number = -Infinity; ;) {
+        const rows = all(db, query, last, int(PAGE));
+        rows.forEach(take);
+        if (rows.length < PAGE) return;
+        last = Number(rows[rows.length - 1]!['Id']);
+        await turn();
+    }
+}
+
+/** Every item, by Id, read in pages. */
+export async function allItems(db: Db): Promise<Map<number, StockItem>> {
+    const items = new Map<number, StockItem>();
+    await pagedRows(db, `SELECT ${ITEM_COLUMNS} FROM "InventoryItems" AS "i" WHERE "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`,
+        (r) => void items.set(int32(r['Id'], 'Id'), stockItem(r)));
+    return items;
+}
+
+/**
+ * SQLite's BINARY order of two texts (the bytes of their UTF-8), which is the order of their code points; EF's
+ * ORDER BY "Name" and then "Id" (the key it adds for the collections it loads beside).
+ */
+export function byNameThenId(a: { name: string; id: number }, b: { name: string; id: number }): number {
+    return codePointOrder(a.name, b.name) || a.id - b.id;
+}
+
+export function codePointOrder(a: string, b: string): number {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+        const x = a.codePointAt(i)!, y = b.codePointAt(i)!;
+        if (x !== y) return x - y;
+        if (x > 0xffff) i++;
+    }
+    return a.length - b.length;
+}

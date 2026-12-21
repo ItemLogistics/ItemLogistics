@@ -216,8 +216,8 @@ test('every page whose scripts change something loads site.js before them', () =
     const changes = text => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
     const pages = readdirSync(new URL('Pages', app), { recursive: true }).filter(f => f.endsWith('.cshtml')).map(f => `Pages/${f}`)
         .filter(f => read(f).includes('Layout = null'));
-    // The offline page is Node's since #65 step 8f (server/test/pages-scripts.test.ts)
-    assert.deepEqual(pages.sort(), ['Pages/Public/Index.cshtml', 'Pages/Terminal/Index.cshtml']);
+    // The offline page is Node's since #65 step 8f, the public page since 8g (server/test/pages-scripts.test.ts)
+    assert.deepEqual(pages.sort(), ['Pages/Terminal/Index.cshtml']);
     for (const page of pages) {
         // In the order the page loads them
         const scripts = [...read(page).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>|RenderSectionAsync\("Scripts"/g)].map(([tag, attributes, inline]) => {
@@ -233,11 +233,12 @@ test('every page whose scripts change something loads site.js before them', () =
 // The pages that move to Node in #65 step 8, with every partial they render, keep their scripts in wwwroot/js; the
 // values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
 // stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
-// to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f.
+// to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
+// dashboard and the public page since 8g.
 test('the step-8 pages load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Index.cshtml', 'Public/Index.cshtml', 'Auth/Login.cshtml',
-        'Auth/Setup.cshtml', 'Auth/ForgotPassword.cshtml', 'Auth/ResetPassword.cshtml', 'Error.cshtml'].map(f => new URL(`Pages/${f}`, app));
+    const pages = ['Auth/Login.cshtml', 'Auth/Setup.cshtml', 'Auth/ForgotPassword.cshtml', 'Auth/ResetPassword.cshtml', 'Error.cshtml']
+        .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
         for (const [, name] of readFileSync(page, 'utf8').matchAll(/<partial name="(\w+)"|PartialAsync\("(\w+)"\)/g).map(([, a, b]) => [, a ?? b])) {
@@ -246,7 +247,7 @@ test('the step-8 pages load their scripts from files', () => {
             if (!pages.some(p => p.href === partial.href)) pages.push(partial);
         }
     }
-    assert.ok(['_LanguageScripts', '_LanguageLinks'].every(n => pages.some(p => p.pathname.endsWith(`/${n}.cshtml`))));
+    assert.ok(pages.some(p => p.pathname.endsWith('/_LanguageLinks.cshtml')));
     for (const page of pages)
         for (const [, attributes, inline] of readFileSync(page, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
             const file = attributes.match(/\bsrc="~\/js\/([^"]+)"/)?.[1];
@@ -257,8 +258,7 @@ test('the step-8 pages load their scripts from files', () => {
                     `${page.pathname}: an inline script: ${inline.trim().slice(0, 60)}`);
         }
     // each moved script is still loaded by its page, and setup-zone.js after the list it fills
-    const moved = { 'Index.cshtml': ['dashboard.js'],
-        'Auth/Login.cshtml': ['login.js'], 'Auth/Setup.cshtml': ['setup-zone.js'], 'Public/Index.cshtml': ['app-config.js', 'public-view.js'] };
+    const moved = { 'Auth/Login.cshtml': ['login.js'], 'Auth/Setup.cshtml': ['setup-zone.js'] };
     for (const [file, scripts] of Object.entries(moved)) {
         const text = readFileSync(new URL(`Pages/${file}`, app), 'utf8');
         for (const script of scripts) assert.ok(text.includes(`<script src="~/js/${script}"`), `${file} no longer loads ${script}`);

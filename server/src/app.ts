@@ -10,18 +10,21 @@
 // of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
 // stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h. The page kit of
 // step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET;
-// since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide).
+// since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide); since 8g
+// the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
+import { registerDashboardPage } from './modules/dashboard/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
 import { KeyCheck, registerCheckRoute } from './modules/public-api/check.ts';
 import { registerKeyRoutes } from './modules/public-api/keys.ts';
 import { registerOpenApiRoute } from './modules/public-api/openapi.ts';
 import { registerV1Routes } from './modules/public-api/v1.ts';
+import { registerPublicViewPage } from './modules/public-view/routes.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
@@ -110,6 +113,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
     registerLayoutRoute(app, pages, log);
     registerUserGuidePage(app, pages);
+    registerDashboardPage(app, pages, now);
+    registerPublicViewPage(app, pages, now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
 

@@ -486,8 +486,8 @@ costs, valuation and stock forecast). Their C# handlers are deleted when Node ta
 release later), and there is no switching back; the way back is `itemlogistics-update rollback --keep-data` to the
 previous release. While Node is not ready (just after a start, or after a crash until it is started again after
 1, 2, 4 … 60 s), these routes, `/health?node=1`, the framed pages (Node writes their frame, #65 step 8) and Node's own
-pages (the user guide and the offline page, step 8f) answer 503 "Node server unavailable" (a page that needs a sign-in:
-the sign-in check's 503); the error page, the public page, `/health` and static files work. Node sets up the tables first (#65 step 4); both share one database file, the stock counts are .NET's (`tests/shared-db`).
+pages (the user guide and the offline page, step 8f; the dashboard and the public page, step 8g) answer 503 "Node server
+unavailable" (a page that needs a sign-in: the sign-in check's 503); the error page, `/health` and static files work. Node sets up the tables first (#65 step 4); both share one database file, the stock counts are .NET's (`tests/shared-db`).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

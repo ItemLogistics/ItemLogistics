@@ -1,17 +1,5 @@
 namespace InventoryStore.Application.DTOs;
 
-public record DashboardSummaryDto(
-    int TotalItems,
-    int TotalQuantity,
-    int LowStockCount,
-    int CheckedOutCount,
-    int LostItemCount,
-    IEnumerable<InventoryItemDto> LowStockItems,
-    IEnumerable<CheckedOutItemRow> CheckedOutItems,
-    IEnumerable<LostItemRow> LostItems,
-    IEnumerable<ActivityLogDto> RecentActivity
-);
-
 public record ActivityLogDto(
     int Id,
     string Username,
@@ -29,18 +17,6 @@ public record StockReportDto(
     int TotalQuantity,
     int LowStockCount,
     DateTime GeneratedAt
-);
-
-public record CheckedOutItemRow(
-    int InventoryItemId,
-    string ItemName,
-    string? ItemLocation,
-    string? SKU,
-    string CheckedOutBy,
-    string? ClientName,
-    int Quantity,
-    DateTime CheckedOutAt,
-    int DaysOut
 );
 
 public record LostItemsReportDto(

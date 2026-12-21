@@ -76,10 +76,11 @@ test('the app answers /internal/health with the key, 401 without it and 404 else
     assert.equal((await app.request('/internal/health')).status, 401);
     assert.equal((await app.request('/internal/health', { headers: { [KEY_HEADER]: 'x' } })).status, 401);
     assert.equal((await app.request('/internal/health', { method: 'POST', ...withKey })).status, 404);
-    const missing = await app.request('/', withKey);
+    // Not a route of Node (/ is the dashboard since #65 step 8g)
+    const missing = await app.request('/Nothing', withKey);
     assert.equal(missing.status, 404);
     assert.equal(await missing.text(), '');
-    assert.equal((await app.request('/', { method: 'HEAD' })).status, 401);
+    assert.equal((await app.request('/Nothing', { method: 'HEAD' })).status, 401);
     assert.equal(lines.length, 3);
     assert.ok(lines.every((l) => !l.includes(KEY)));
 });

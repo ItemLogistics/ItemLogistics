@@ -1,4 +1,4 @@
-// The public stock page: pages through the item rows. Loaded by Pages/Public/Index.cshtml after site.js.
+// The public stock page: pages through the item rows. Loaded by server/src/modules/public-view/view.ts after site.js.
 // Embedded in another site, the browser does not keep the language cookie, so the link would do nothing.
 if (window.self !== window.top) document.querySelectorAll('a[hreflang]').forEach(function (a) { a.remove(); });
 (function(){

@@ -9,7 +9,7 @@ APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in D
 The .NET app always starts it (main README, "Configuration" and "Moving to TypeScript"); since step 3g it has no
 handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
 get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
-only the error page has a small frame of its own (the public and Terminal pages write their own head; the user guide and offline pages are Node's own since step 8f and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
+only the error page has a small frame of its own (the Terminal page writes its own head; the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
 repository starts it with `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set (`tests/e2e/app.sh`: the bundle).
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
@@ -18,7 +18,7 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
 `src/modules/public-api` (the API keys, the Public API's reads and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`.
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 

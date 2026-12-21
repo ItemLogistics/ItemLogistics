@@ -1,5 +1,5 @@
 // The dashboard: the list "Available to Checkout" (paginated, from /api/inventory/available), the pagers of its
-// other lists, and the scan window on /?scan=1. Loaded by Pages/Index.cshtml in section Scripts.
+// other lists, and the scan window on /?scan=1. Loaded by server/src/modules/dashboard/view.ts.
 // ── Available to Checkout (paginated) ────────────────────────────────────
 var availAllItems = [];
 var availFilterStr = '';

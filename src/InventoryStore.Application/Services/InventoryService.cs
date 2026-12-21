@@ -259,9 +259,6 @@ public class InventoryService : IInventoryService
     public async Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync()
         => (await _inventoryRepository.GetLowStockAsync()).Select(MapToDto);
 
-    public async Task<IEnumerable<InventoryItemDto>> GetPublicItemsAsync()
-        => (await _inventoryRepository.GetPublicAsync()).Select(MapToDto);
-
     public Task SetItemPublicAsync(int id, bool isPublic) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
