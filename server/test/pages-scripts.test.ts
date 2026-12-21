@@ -2,6 +2,7 @@
 // before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages without
 // the frame). Node's frame keeps it too, for every role, language and module state, anonymous included; the page's
 // Scripts part counts as changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
+// The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,8 @@ import { test } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
-import { allOn, context, REPOSITORY_WEBROOT, type ContextOptions } from './pages-helpers.ts';
+import { offlinePage } from '../src/pages/offline.ts';
+import { allOn, context, REPOSITORY_WEBROOT, texts, type ContextOptions } from './pages-helpers.ts';
 
 const changes = (text: string): boolean => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
 const SCRIPTS = '<script src="/js/page-scripts.js"></script>';
@@ -57,4 +59,13 @@ test('the frame links own-number.js only with the numbers module, the list scrip
     for (const role of ['Admin', 'Manager', 'Staff']) assert.match(page({ user: {}, roles: [role] }), /\/js\/scan-several\.js\?v=/, role);
     assert.doesNotMatch(page({ user: {}, roles: ['Viewer'] }), /scan-list|scan-several|scan-keys|scan-feedback/);
     assert.doesNotMatch(page({ user: null }), /scanner\.js|af-token|installAppModal/);
+});
+
+test('the offline page loads no script that changes something, and none that waits', () => {
+    const scripts = [...offlinePage(texts).toString().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+    assert.equal(scripts.length, 1);
+    for (const [tag, attributes, inline] of scripts) {
+        assert.doesNotMatch(attributes!, /\b(?:defer|async|src)\b/, tag);
+        assert.ok(!changes(inline!), 'the offline page has no site.js');
+    }
 });

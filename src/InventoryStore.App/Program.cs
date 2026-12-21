@@ -358,7 +358,6 @@ internal class Program
             endpoints.MapNumberTemplates();
             endpoints.MapScanMoves();
             endpoints.MapRazorPages();
-            endpoints.MapGuide();
 
             // ── Public API: its two stock POSTs (the key check, the reads and the keys are Node's) ────────────
             endpoints.MapPublicApi();

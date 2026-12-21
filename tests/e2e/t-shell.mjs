@@ -1,15 +1,17 @@
 // t-shell.mjs <port>: the frame of the pages (the layout) as Admin, Manager, Viewer and Staff, and for a visitor who is
 // not signed in (#65 step 8). Per role: every page the role reaches opens without a script error or a console error;
-// the language switch from a page of the frame comes back to the same address; the theme from the toggle is kept over a
-// reload; the install window opens from the user menu; the scan window and the item window open from the dashboard, and
-// the scan window opens by itself on /?scan=1 (the app's scan shortcut); there is no update link; the page values the
-// scripts read (APP_TZ, canManage, modules, costCurrency) are those of the role and the stored settings on /Inventory,
-// and only APP_TZ is set on /Public; Admin and Manager add a client with the frame's token and delete it again; at the
-// end a sign-out with a wrong token gets 400 and one with the frame's token signs out. Not signed in: the sign-in,
-// reset-password, public and offline pages open without errors; the forgot-password address leads to the sign-in page
-// while email is off; the sign-in page keeps its address over the language switch both ways
-// and sets the chosen theme; the sign-in and public pages set only APP_TZ. Fails on any answer 400 of the app as well,
-// but the one asked for. The settings and items it changes are put back at the end.
+// the language switch from a page of the frame, a Razor page and the user guide that Node renders (#65 step 8f), comes
+// back to the same address; the guide's frame shows its #phone-app part, every request it makes under /guide/ answers
+// 200 (none fails without an answer), and no request leaves the app's address (Node serves the guide's files since 8f);
+// the theme from the toggle is kept over a reload; the install window opens from the user menu; the scan window and the
+// item window open from the dashboard, and the scan window opens by itself on /?scan=1 (the app's scan shortcut); there
+// is no update link; the page values the scripts read (APP_TZ, canManage, modules, costCurrency) are those of the role
+// and the stored settings on /Inventory, and only APP_TZ is set on /Public; Admin and Manager add a client with the
+// frame's token and delete it again; at the end a sign-out with a wrong token gets 400 and one with the frame's token
+// signs out. Not signed in: the sign-in, reset-password, public and offline pages open without errors; the
+// forgot-password address leads to the sign-in page while email is off; the sign-in page keeps its address over the
+// language switch both ways and sets the chosen theme; the sign-in and public pages set only APP_TZ. Fails on any
+// answer 400 of the app as well, but the one asked for. The settings and items it changes are put back at the end.
 import { open, launch, ok, summary, dbFile } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -102,6 +104,23 @@ async function signedIn(role, name) {
 
     w.at = 'user guide'; await page.goto('/UserGuide#phone-app');
     ok((await page.getAttribute('.user-guide-frame', 'src')).endsWith('/guide/index.html#phone-app'), `${name}: a link to a part of the guide opens it`);
+    // The first visit's frame settles first, so none of its requests is cut off by the next visit and counted there.
+    // A request that fails without an answer (a reset connection) gets requestfailed and no response: it counts too
+    await page.waitForLoadState('networkidle').catch(() => {});
+    const asked = [], answered = [], failed = [];
+    const onRequest = r => asked.push(r.url()), onResponse = r => answered.push({ url: r.url(), status: r.status() });
+    const onFailed = r => failed.push({ url: r.url(), error: r.failure()?.errorText ?? 'failed' });
+    page.on('request', onRequest); page.on('response', onResponse); page.on('requestfailed', onFailed);
+    await page.goto('/UserGuide');
+    const part = await page.frameLocator('.user-guide-frame').locator('#phone-app').waitFor({ state: 'attached', timeout: 15000 }).then(() => true, () => false);
+    await page.waitForLoadState('networkidle').catch(() => {});
+    page.off('request', onRequest); page.off('response', onResponse); page.off('requestfailed', onFailed);
+    const inGuide = u => new URL(u).pathname.startsWith('/guide/');
+    const guideAsked = asked.filter(inGuide), files = answered.filter(a => inGuide(a.url));
+    const away = asked.filter(u => !u.startsWith(`${base}/`)), lost = failed.filter(f => inGuide(f.url));
+    ok(part && files.length >= 5 && files.length === guideAsked.length && files.every(a => a.status === 200) && !lost.length && !away.length,
+      `${name}: the guide's frame shows #phone-app, every file it asks of the app answers 200, nothing from elsewhere`,
+      { part, files: files.filter(a => a.status !== 200).concat(files.length < 5 ? files : []), asked: guideAsked.length, lost, away });
     w.at = 'public'; await page.goto('/Public');
     ok(/\d/.test(await page.innerText('#pub-range')), `${name}: the public page shows its range`, await page.innerText('#pub-range'));
     w.at = 'dashboard'; await page.goto('/');
@@ -131,6 +150,10 @@ async function signedIn(role, name) {
     const en = await switchLanguage(page, 'en'), de = await switchLanguage(page, 'de');
     ok(en.address === '/Clients?q=zz' && en.lang === 'en' && de.address === '/Clients?q=zz' && de.lang === 'de',
       `${name}: the language switch comes back to the same address`, [en, de]);
+    await page.goto('/UserGuide?q=zz');
+    const guideEn = await switchLanguage(page, 'en'), guideDe = await switchLanguage(page, 'de');
+    ok(guideEn.address === '/UserGuide?q=zz' && guideEn.lang === 'en' && guideDe.address === '/UserGuide?q=zz' && guideDe.lang === 'de',
+      `${name}: the language switch from a page Node renders comes back to the same address`, [guideEn, guideDe]);
 
     w.at = 'clients'; const first = `Shell ${name} ${Date.now()}`;
     if (writes) {

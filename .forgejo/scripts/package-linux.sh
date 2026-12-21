@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the Linux release once and packs it twice: the self-contained Linux app, the pinned Node with the TypeScript
-# server beside it (#65 step 3), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh, the unit, the
-# wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
+# server beside it (#65 step 3; app/node/ holds Node, server.mjs, update.mjs, texts/ and the user guide's guide/,
+# node-folder.sh), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh, the unit, the wrappers and the
+# admin scripts; docs/offline-updates.md, section 4.1).
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
@@ -15,8 +16,9 @@
 # a name or time.
 # Before packing, the app is started once against an empty data folder, with the Node server beside it, which it always
 # runs (#65 step 3g): setup, a sign-in and /Inventory with its cookie must work there (Node keeps the sign-in, #65
-# step 5c). Then once against the oldest tables (Node's migrate brings them up to date, #65 step 4); then
-# https-smoke.sh serves a .pfx of the local CA's code over HTTPS (ports: SMOKE_PORT, the next one and the one after).
+# step 5c), and the user guide's files with that cookie (#65 step 8f). Then once against the oldest tables (Node's
+# migrate brings them up to date, #65 step 4); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
+# (ports: SMOKE_PORT, the next one and the one after).
 # Needs dotnet, curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
 # of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
 # check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
@@ -142,9 +144,18 @@ texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 assets_folder=$(grep '"msg":"assets folder"' "$tmp/out.log" | tail -n 1 | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
+guide_line=$(grep '"msg":"guide loaded"' "$tmp/out.log" | tail -n 1)
 signin_smoke "http://127.0.0.1:$port"
 app_version=$(curl -s --max-time 10 -b "$tmp/signin.jar" -H 'Accept-Language: de' "http://127.0.0.1:$port/Terminal" \
   | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
+# The user guide with the sign-in (#65 step 8f): the page, a font, its page file under its own name refused, and /guide/
+# without a name, which the packed app (Production) answers 400 with no body
+guide() { curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-time 10 -b "$tmp/signin.jar" "http://127.0.0.1:$port/guide/$1"; }
+[ "$(guide index.html)" = "200 text/html; charset=utf-8" ] && [ "$(wc -c <"$tmp/guide.out")" -gt 100000 ] \
+  || { cat "$tmp/out.log" >&2; fail "/guide/index.html is not the user guide"; }
+[ "$(guide lib/fontawesome/webfonts/fa-solid-900.woff2)" = "200 font/woff2" ] || fail "the guide's icon font is missing"
+[ "$(guide user-guide.html)" = "404 " ] || fail "/guide/user-guide.html is served"
+[ "$(guide '')" = "400 " ] && [ ! -s "$tmp/guide.out" ] || fail "/guide/ is not 400 with no body"
 stop
 [ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the Terminal links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
@@ -153,6 +164,9 @@ stop
 # own fallback for a start by hand, ../wwwroot beside node/, is checked by server/test/pages-assets.test.ts.
 [ "$assets_folder" = "$rel_path/wwwroot" ] \
   || { cat "$tmp/out.log" >&2; fail "Node did not find the assets in wwwroot: '$assets_folder'"; }
+# Node reads the user guide from node/guide/, all 12 files (#65 step 8f)
+printf '%s\n' "$guide_line" | grep -qF "\"folder\":\"$rel_path/node/guide\",\"files\":12," \
+  || { cat "$tmp/out.log" >&2; fail "Node did not read the 12 files of node/guide: $guide_line"; }
 [ "$node_version_de" = "$app_version" ] \
   || fail "Node's German texts have version '$node_version_de', the app's $app_version: node/texts is not from this commit"
 # Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak.
@@ -162,7 +176,7 @@ while node_runs; do
   [ "$tries" -gt 0 ] || fail "Node still runs after the app stopped"
   sleep 1
 done
-echo "[package] smoke start: /health?node=1 is Healthy, setup and sign-in work, Node's German texts are $app_version" >&2
+echo "[package] smoke start: /health?node=1 is Healthy, setup, sign-in and the user guide work, Node's German texts are $app_version" >&2
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 
 # Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)

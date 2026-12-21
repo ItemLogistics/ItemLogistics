@@ -21,6 +21,9 @@ public static partial class NodeHostRules
     /// <summary>Answered by Node, only in Development; the process tests use it.</summary>
     public const string TestPath = "/test/node-echo";
 
+    /// <summary>The user guide's files (#65 step 8f): the one catch-all Node answers, looked up there in a fixed list.</summary>
+    public const string GuidePattern = "/guide/{**path}";
+
     /// <summary>After this long without a crash, the next restart waits the shortest time again.</summary>
     public static readonly TimeSpan StableUptime = TimeSpan.FromMinutes(5);
 
@@ -74,9 +77,13 @@ public static partial class NodeHostRules
     }
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
-    /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>
-    public static string CanonicalPath(string pattern, IReadOnlyDictionary<string, object?> values) =>
-        Parameter().Replace(pattern, m => Uri.EscapeDataString(values.GetValueOrDefault(m.Groups[1].Value)?.ToString() ?? ""));
+    /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.
+    /// The guide's value is encoded per part between its slashes; a part of dots only has each dot escaped twice, as
+    /// System.Uri, which the request goes through, removes a dot segment even when it is escaped once.</summary>
+    public static string CanonicalPath(string pattern, IReadOnlyDictionary<string, object?> values) => pattern == GuidePattern
+        ? "/guide/" + string.Join('/', (values.GetValueOrDefault("path")?.ToString() ?? "").Split('/')
+            .Select(part => part != "" && part.Trim('.') == "" ? part.Replace(".", "%252E") : Uri.EscapeDataString(part)))
+        : Parameter().Replace(pattern, m => Uri.EscapeDataString(values.GetValueOrDefault(m.Groups[1].Value)?.ToString() ?? ""));
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}")]
     internal static partial System.Text.RegularExpressions.Regex Parameter();
@@ -109,7 +116,8 @@ public sealed record NodeRoute
     {
         if (!pattern.StartsWith('/') || pattern.StartsWith("/internal", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"Node cannot answer {pattern} for clients", nameof(pattern));
-        if (pattern.Count(c => c is '{' or '}') != 2 * NodeHostRules.Parameter().Count(pattern)) // CanonicalPath rebuilds no other
+        if (pattern != NodeHostRules.GuidePattern // CanonicalPath rebuilds no other parameter, and no other catch-all
+            && pattern.Count(c => c is '{' or '}') != 2 * NodeHostRules.Parameter().Count(pattern))
             throw new ArgumentException($"Node cannot answer {pattern}: only plain {{name}} and {{name:int}} parameters", nameof(pattern));
         (Method, Pattern, Roles, Target) = (method, pattern, roles, pattern);
     }

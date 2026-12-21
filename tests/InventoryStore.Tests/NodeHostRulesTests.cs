@@ -55,13 +55,12 @@ public class NodeHostRulesTests
     [Fact]
     public void NodeGetsThePatternsLiteralsAndEachValueEncodedOnce()
     {
-        string Path(string pattern, object? value) => NodeHostRules.CanonicalPath(pattern, new Dictionary<string, object?> { ["code"] = value });
-        Assert.Equal("/i18n/de.js", Path("/i18n/{code}.js", "de"));
-        Assert.Equal("/i18n/DE.js", Path("/i18n/{code}.js", "DE"));
-        Assert.Equal("/language/a%252Fb", Path("/language/{code}", "a%2Fb")); // ASP.NET leaves %2F encoded in a value
-        Assert.Equal("/language/a%2Fb", Path("/language/{code}", "a/b"));
-        Assert.Equal("/language/%C3%A4%20%2B%3F%23", Path("/language/{code}", "\u00e4 +?#"));
-        Assert.Equal("/language/", Path("/language/{code}", null));
+        const string I = "/i18n/{code}.js", L = "/language/{code}", G = NodeHostRules.GuidePattern; // The a%2Fb rows (last): ASP.NET leaves %2F encoded
+        foreach (var (pattern, value, path) in new (string, string?, string)[] { (I, "de", "/i18n/de.js"), (I, "DE", "/i18n/DE.js"), (L, "a/b", "/language/a%2Fb"), (L, null, "/language/"),
+            (L, "\u00e4 +?#", "/language/%C3%A4%20%2B%3F%23"), (G, "fonts/Inter-latin.woff2", "/guide/fonts/Inter-latin.woff2"), (G, null, "/guide/"), (G, "..\\x", "/guide/..%5Cx"),
+            (G, "../x/./y", "/guide/%252E%252E/x/%252E/y"), (G, "favicon.svg/", "/guide/favicon.svg/"), (L, "a%2Fb", "/language/a%252Fb"), (G, "a%2Fb", "/guide/a%252Fb") })
+            Assert.Equal((path, path), (NodeHostRules.CanonicalPath(pattern, new Dictionary<string, object?> { [pattern == G ? "path" : "code"] = value }),
+                pattern == G ? new Uri("http://127.0.0.1:1" + path).AbsolutePath : path)); // System.Uri removes no segment of the guide's on the way to Node
     }
 
     [Fact]
@@ -102,7 +101,7 @@ public class NodeHostRulesTests
     {
         foreach (var pattern in new[] { "/internal/health", "/Internal/x", "/internal", "relative" })
             Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
-        foreach (var pattern in new[] { "/a/{code?}", "/a/{*rest}", "/a/{id:long}", "/a/{id:int?}", "/a/{x=1}", "/a/{{x}}" })
+        foreach (var pattern in new[] { "/a/{code?}", "/a/{*rest}", "/a/{id:long}", "/a/{id:int?}", "/a/{x=1}", "/a/{{x}}", "/a/{**rest}", "/guide/{**rest}", "/guide/x/{**path}", "/{**path}", "/Guide/{**path}" })
             Assert.Throws<ArgumentException>(() => new NodeRoute("GET", pattern));
         Assert.Equal("/a/5/test", NodeHostRules.CanonicalPath(new NodeRoute("POST", "/a/{id:int}/test", "Admin").Pattern, new Dictionary<string, object?> { ["id"] = 5 }));
     }

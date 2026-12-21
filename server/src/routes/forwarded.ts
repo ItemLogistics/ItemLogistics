@@ -5,10 +5,10 @@
 // needs no line of its own for it. test/routes-table.test.ts checks that the file equals this table, that every entry
 // has a route in the app and that every route of the app outside /internal/ is here.
 //
-// A pattern is written as ASP.NET writes it: literals, and parameters {name} or {name:int} (NodeHostRules.CanonicalPath
-// rebuilds only those). Roles are what the .NET app requires before it forwards, as [Authorize(Roles = ...)]: null for
-// everybody, '*' for any signed-in visitor, else role names separated by commas. Node checks the role again
-// (lib/guard.ts).
+// A pattern is written as ASP.NET writes it: literals, parameters {name} or {name:int}, and the one catch-all
+// /guide/{**path} (step 8f); NodeHostRules.CanonicalPath rebuilds only these. Roles are what the .NET app requires
+// before it forwards, as [Authorize(Roles = ...)]: null for everybody, '*' for any signed-in visitor, else role names
+// separated by commas. Node checks the role again (lib/guard.ts).
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
@@ -77,6 +77,12 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/api/v1/consumables/{id:int}', roles: null },
     { method: 'GET', pattern: '/api/v1/consumables/by-sku/{sku}', roles: null },
     { method: 'GET', pattern: '/api/docs/v1/openapi.json', roles: null },
+    // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all
+    // (NodeHostRules.GuidePattern): Node looks its value up in a fixed list (modules/guide)
+    { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },
+    { method: 'GET', pattern: '/Offline', roles: null, page: true },
+    { method: 'GET', pattern: '/guide/index.html', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/guide/{**path}', roles: SIGNED_IN },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

@@ -9,7 +9,7 @@ APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in D
 The .NET app always starts it (main README, "Configuration" and "Moving to TypeScript"); since step 3g it has no
 handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
 get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
-only the error page has a small frame of its own (the public, offline and Terminal pages write their own head). The Linux package carries the bundle in `node/`. A run from the
+only the error page has a small frame of its own (the public and Terminal pages write their own head; the user guide and offline pages are Node's own since step 8f and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
 repository starts it with `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set (`tests/e2e/app.sh`: the bundle).
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
@@ -17,8 +17,8 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/forecast` (the stock forecast), which read and write the shared database; since step 7f
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
-`src/modules/public-api` (the API keys, the Public API's reads and its document, see "Public API" below).
-Step 7's modules together, without internet and over rollbacks, with the benchmark: `docs/simple-apis.md`.
+`src/modules/public-api` (the API keys, the Public API's reads and its document, see "Public API" below); since step 8f
+`src/modules/guide` (the user guide's files). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -347,11 +347,11 @@ Node reads the same `<code>.json` files the .NET app embeds (`src/InventoryStore
 start; English is the key language and has no file. It takes the first of:
 
 1. `ITEMLOGISTICS_NODE_TEXTS` (environment only): a folder, absolute or relative to the folder of the server file.
-2. `texts/` next to the server file. This is the shipped layout (`node/` in the Linux package, step 3d): `server.mjs`
-   and `texts/de.json` side by side, both from the same commit as the app; the package check fails when Node's version
-   of the German texts differs from the app's. `npm run smoke` runs the bundle that way.
+2. `texts/` next to the server file. This is the shipped layout (`node/` in the Linux package, step 3d): `server.mjs`,
+   `texts/de.json` and the guide's `guide/` side by side, from the same commit as the app; the package check fails when
+   Node's version of the German texts differs from the app's. `npm run smoke` runs the bundle in the package's `app/` shape.
 3. `../../src/InventoryStore.Application/Localization` from the server file: the repository, for `src/main.ts` and for
-   `dist/server.mjs` alike.
+   `dist/server.mjs` alike. The guide is found the same way, without a setting: `guide/`, else `../../docs`.
 
 A missing `de.json`, a file that is not one JSON object of texts, or an integer-like key (JavaScript would move it to
 the front and change the order) stops the start with exit code 2. The log line `texts loaded` names the folder and the

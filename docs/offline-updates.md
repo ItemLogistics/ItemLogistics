@@ -64,7 +64,7 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
 
 ### 3.1 Shape
 - `itemlogistics-<version>-linux-x64.tar.gz`: the product package of `package-linux.sh` (folder `app/`: .NET single
-  file, `node/` with pinned Node + `server.mjs` + `texts/`, `COMMIT`, `VERSION`), later plus `app/system/` (units,
+  file, `node/` with pinned Node + `server.mjs` + `texts/` + `guide/`, `COMMIT`, `VERSION`), later plus `app/system/` (units,
   `install.sh`, wrappers; P1) and `app/node/update.mjs` (updater and cert tool, 8.1). It has no `app/deploy/`: those
   files belong to the test instance only (P0, below). Packed reproducibly: `--format=pax --sort=name
   --mtime=@<commit time>`, owner 0, pax header names without the process id, `gzip -n`.

@@ -1,7 +1,7 @@
 // The route table (routes/forwarded.ts, #65 step 8c): server/forwarded-routes.json, which the .NET app embeds, is the
 // table as `npm run routes` writes it; every entry has its route in the app, matched segment by segment; every route of
 // the app is in the table but Node's own /internal/ routes and the test route; each pattern passes the .NET app's
-// NodeRoute rule; roles are only the app's four.
+// NodeRoute rule, which takes one catch-all, exactly /guide/{**path} (#65 step 8f); roles are only the app's four.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -19,6 +19,8 @@ const PARAMETER = /\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}/g;
 const WHOLE = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}$/;
 const SUFFIXED = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}[^{}]+$/;
 const PLAIN_PARAMETER = /^:[A-Za-z_][A-Za-z0-9_]*$/;
+// NodeHostRules.GuidePattern: the one catch-all, served by Hono's /guide/* and by nothing else
+const GUIDE_PATTERN = '/guide/{**path}';
 
 /**
  * Whether the Hono route path serves the pattern, segment by segment: a literal by the same literal, a parameter (also
@@ -28,6 +30,7 @@ const PLAIN_PARAMETER = /^:[A-Za-z_][A-Za-z0-9_]*$/;
  * any other table parameter (a prefix, two in one segment).
  */
 function covers(pattern: string, honoPath: string): boolean {
+    if (pattern === GUIDE_PATTERN || honoPath === '/guide/*') return pattern === GUIDE_PATTERN && honoPath === '/guide/*';
     const want = pattern.split('/'), have = honoPath.split('/');
     return want.length === have.length && want.every((segment, i) => {
         const route = have[i]!;
@@ -61,7 +64,8 @@ test('every route of the app is in the table, but /internal/ and the test route'
 test('each pattern passes the NodeRoute rule and the roles are the app\'s', () => {
     for (const { method, pattern, roles } of FORWARDED) {
         assert.ok(pattern.startsWith('/') && !pattern.toLowerCase().startsWith('/internal'), pattern);
-        assert.equal([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
+        if (pattern !== GUIDE_PATTERN)
+            assert.equal([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
         assert.ok(['GET', 'POST', 'PUT', 'DELETE'].includes(method), `${method} ${pattern}`);
         if (roles !== null && roles !== '*')
             assert.deepEqual(roles.split(',').filter((r) => !ROLE_NAMES.includes(r)), [], `${method} ${pattern}: ${roles}`);
@@ -78,4 +82,15 @@ test('the segment rule: a parameter, also one with a literal suffix, is served b
         ['/a/{id}', '/a'], ['/a', '/a/:id'], ['/a/B', '/a/b'], ['/api/x/{sku}', '/api/x/:sku{[0-9]+}'],
         ['/api/vendors/{id:int}/x', '/api/vendors/:vendorId{[0-9]+}/x'], ['/i18n/{code}.js', '/i18n/:file{.+\\.js}'], ['/a/{id}', '/a/:id?']])
         assert.ok(!covers(pattern!, path!), `${pattern} ${path}`);
+});
+
+test('the one catch-all: exactly /guide/{**path}, served by /guide/* only', () => {
+    assert.ok(covers(GUIDE_PATTERN, '/guide/*'));
+    for (const [pattern, path] of [['/guide/{**rest}', '/guide/*'], ['/guide/x/{**path}', '/guide/x/*'], ['/{**path}', '/*'],
+        ['/Guide/{**path}', '/Guide/*'], ['/a/{**rest}', '/a/*'], [GUIDE_PATTERN, '/guide/:path'], [GUIDE_PATTERN, '/*'],
+        ['/guide/{path}', '/guide/*'], ['/guide/index.html', '/guide/*']])
+        assert.ok(!covers(pattern!, path!), `${pattern} ${path}`);
+    // The NodeRoute rule refuses every other catch-all
+    for (const pattern of ['/a/{*rest}', '/a/{**rest}', '/guide/{**rest}', '/guide/x/{**path}', '/{**path}', '/Guide/{**path}'])
+        assert.notEqual([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
 });

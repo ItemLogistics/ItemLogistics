@@ -7,7 +7,8 @@
 //     writes/signin-brake.mjs; the first-run page is recorded by first-admin.mjs before the first admin exists)
 //   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
 //     alone; the later steps read the body when they move the page
-// Pages whose Razor file sets Layout = null have no frame and are fingerprinted whole (cases.test.mjs checks the list).
+// Pages without the frame are fingerprinted whole: a Razor file that sets Layout = null, or a Node template that never
+// calls layout() (server/src/pages/; cases.test.mjs checks the list).
 import { SIGNED_IN } from '../lib/identities.mjs';
 
 const ANON = ['anonymous'];

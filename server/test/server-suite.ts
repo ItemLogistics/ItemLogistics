@@ -244,6 +244,8 @@ export function serverTests(entry: string, texts: string): void {
         const token = String(((await res.json()) as { setCookie: string[] }).setCookie[0]).slice('inv_session='.length, 'inv_session='.length + 43);
         assert.equal((await session(port, key, 'check', { token })).status, 200);
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
+        // The user guide's 12 files, from docs/ or the package's guide/ (#65 step 8f)
+        assert.deepEqual(server.lines().filter((l) => l['msg'] === 'guide loaded').map((l) => l['files']), [12]);
         server.child.stdin!.end();
         await exitWithin(server, 5000);
         assert.ok(!server.stdout().includes(token), 'no token on stdout');
