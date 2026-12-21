@@ -9,7 +9,8 @@
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
 // of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
 // stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h. The page kit of
-// step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET.
+// step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET;
+// since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -39,6 +40,10 @@ import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
 import { errorAnswer } from './pages/error-page.ts';
 import { registerLayoutRoute } from './pages/layout-route.ts';
+import { registerOfflinePage } from './pages/offline.ts';
+import { registerUserGuidePage } from './pages/user-guide.ts';
+import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
+import { registerGuideRoutes } from './modules/guide/routes.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
@@ -58,6 +63,8 @@ export interface AppOptions {
     readonly now?: () => number;
     /** The versions of the pages' scripts and style sheets (pages/assets.ts); without them, links have none. */
     readonly assets?: Assets | null;
+    /** The user guide's files (modules/guide/files.ts); without them, every /guide/ path answers 404. */
+    readonly guide?: Guide | null;
 }
 
 const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
@@ -100,7 +107,11 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerCheckRoute(app, keys);
     registerV1Routes(app, db, keys, log);
     registerOpenApiRoute(app);
-    registerLayoutRoute(app, { texts, assets: options.assets ?? NO_VERSIONS, db }, log);
+    const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
+    registerLayoutRoute(app, pages, log);
+    registerUserGuidePage(app, pages);
+    registerOfflinePage(app, texts);
+    registerGuideRoutes(app, options.guide ?? NO_GUIDE);
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.

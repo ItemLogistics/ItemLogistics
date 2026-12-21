@@ -59,12 +59,14 @@ and step. The names it books and tags under carry the time of the run, so it can
 `t-shell` checks the frame every page shares (the layout, #65 step 8): as Admin, Manager, Viewer and Staff every page
 the role reaches opens without a script or console error, the page values the scripts read (APP_TZ, canManage, modules,
 costCurrency) match the role and the stored settings on `/Inventory` and only APP_TZ is set on `/Public`, the language
-switch comes back to the same address, the theme is kept over a reload, the install window, the scan window and the
-item window open, `/?scan=1` opens the scan window by itself, and there is no update link; Admin and Manager add and
-delete a client, and for every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed
-out: the sign-in, reset-password, public and offline pages open without errors, the forgot-password address leads to
-the sign-in page while email is off, and the sign-in and public pages set only APP_TZ. It puts back the settings and items it changes. It must stay green unchanged when the frame comes from the
-Node server.
+switch comes back to the same address (from a Razor page and from the user guide, which Node renders since step 8f), the
+theme is kept over a reload, the install window, the scan window and the item window open, `/?scan=1` opens the scan
+window by itself, and there is no update link; the user guide's frame shows its `#phone-app` part, every request it
+makes under `/guide/` answers 200 and none goes to another host; Admin and Manager add and delete a client, and for
+every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed out: the sign-in,
+reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
+while email is off, and the sign-in and public pages set only APP_TZ. It puts back the settings and items it changes.
+Its checks are the same whether a page or its frame comes from .NET or from the Node server.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

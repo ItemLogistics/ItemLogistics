@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the Linux release once and packs it twice: the self-contained Linux app, the pinned Node with the TypeScript
-# server beside it (#65 step 3), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh, the unit, the
-# wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
+# server beside it (#65 step 3; app/node/ holds Node, server.mjs, update.mjs, texts/ and the user guide's guide/,
+# node-folder.sh), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh, the unit, the wrappers and the
+# admin scripts; docs/offline-updates.md, section 4.1).
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
@@ -143,6 +144,7 @@ texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 assets_folder=$(grep '"msg":"assets folder"' "$tmp/out.log" | tail -n 1 | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
+guide_line=$(grep '"msg":"guide loaded"' "$tmp/out.log" | tail -n 1)
 signin_smoke "http://127.0.0.1:$port"
 app_version=$(curl -s --max-time 10 -b "$tmp/signin.jar" -H 'Accept-Language: de' "http://127.0.0.1:$port/Terminal" \
   | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
@@ -162,6 +164,9 @@ stop
 # own fallback for a start by hand, ../wwwroot beside node/, is checked by server/test/pages-assets.test.ts.
 [ "$assets_folder" = "$rel_path/wwwroot" ] \
   || { cat "$tmp/out.log" >&2; fail "Node did not find the assets in wwwroot: '$assets_folder'"; }
+# Node reads the user guide from node/guide/, all 12 files (#65 step 8f)
+printf '%s\n' "$guide_line" | grep -qF "\"folder\":\"$rel_path/node/guide\",\"files\":12," \
+  || { cat "$tmp/out.log" >&2; fail "Node did not read the 12 files of node/guide: $guide_line"; }
 [ "$node_version_de" = "$app_version" ] \
   || fail "Node's German texts have version '$node_version_de', the app's $app_version: node/texts is not from this commit"
 # Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak.

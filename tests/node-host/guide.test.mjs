@@ -2,7 +2,8 @@
 // files; Linux only.
 //   - the guide's files as the app serves them under /guide/, compared with tests/fixtures/guide-files.json: per file
 //     the status, Content-Type, the header names, the length and the SHA-256 of the bytes, and HEAD, Range and
-//     If-Modified-Since. RECORD=1 writes the fixture, once, from the .NET app before Node serves the guide. While a
+//     If-Modified-Since. The fixture was recorded once from the .NET app, before Node served the guide; it is never
+//     written again (Node would be compared with itself), a file added to the list is added to it by hand. While a
 //     file's source in docs/ is as recorded, its bytes must be the recorded ones; after an edit, the current file's
 //     (the page: the source without its byte order mark and its pictures from other servers).
 //   - the user guide page signed in with a query at the request-line limit and a cookie that brings the request's
@@ -23,7 +24,6 @@ import { USERS } from '../contract/lib/fixtures.mjs';
 const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const port = process.env.PORT ?? '7155';
 const base = `http://127.0.0.1:${port}`;
-const record = process.env.RECORD === '1';
 const FIXTURE = join(root, 'tests/fixtures/guide-files.json');
 const work = mkdtempSync(join(tmpdir(), 'node-host-guide-'));
 
@@ -116,11 +116,6 @@ function filtered(text, page) {
 
 test('the guide\'s files, HEAD, Range and If-Modified-Since as recorded (tests/fixtures/guide-files.json)', async () => {
     const got = await served();
-    if (record) {
-        const files = Object.fromEntries(Object.entries(got.files).map(([path, { body, ...rest }]) => [path, rest]));
-        const sources = Object.fromEntries(Object.entries(FILES).map(([path, file]) => [path, sha256(source(file))]));
-        writeFileSync(FIXTURE, `${JSON.stringify({ sources, files, head: got.head, range: got.range, ifModifiedSince: got.ifModifiedSince }, null, 2)}\n`);
-    }
     const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'));
     assert.deepEqual(Object.keys(fixture.files).sort(), Object.keys(FILES).sort(), 'the list of files');
     for (const [path, want] of Object.entries(fixture.files)) {

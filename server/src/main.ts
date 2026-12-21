@@ -5,6 +5,7 @@
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts). Finds the
 //    pages' scripts and style sheets (pages/assets.ts, --wwwroot): without them, a warning and links without versions.
+//    Reads the user guide's files (modules/guide/files.ts): one warning for each that is missing, which answers 404.
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
 //    without the Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
 //    Sets the proxy of the environment (lib/outbound/proxy.ts).
@@ -37,6 +38,7 @@ import { useProxy } from './lib/outbound/proxy.ts';
 import { openNotify, startSender } from './notify/sender.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store.ts';
 import { loadAssets, webrootFolder } from './pages/assets.ts';
+import { guideFolder, loadGuide } from './modules/guide/files.ts';
 import { parseServeArgs } from './serve-args.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
@@ -88,6 +90,8 @@ log('info', 'texts loaded', { folder: texts.folder, ...versions });
 const assets = loadAssets(webrootFolder(serveArgs.wwwroot, process.env, serverFolder), log.bind(null, 'warn'));
 if (existsSync(assets.folder)) log('info', 'assets folder', { folder: assets.folder });
 else log('warn', 'no assets folder: the pages link their scripts without versions', { folder: assets.folder });
+const guide = await loadGuide(guideFolder(serverFolder), log.bind(null, 'warn'));
+log('info', 'guide loaded', { folder: guide.folder, files: guide.files.size, bytes: guide.bytes });
 const key = await stdin.key.catch(usageError);
 
 const sessions = openSessionStore(serveArgs.db, log);
@@ -105,7 +109,7 @@ if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the
 // .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB.
-const app = createApp(key, texts, log, { sessions, notify, db, outbound: lookups, assets });
+const app = createApp(key, texts, log, { sessions, notify, db, outbound: lookups, assets, guide });
 const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072 } }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
