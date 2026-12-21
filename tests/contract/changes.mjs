@@ -4,7 +4,8 @@
 // changes"). An entry is added or changed only in a reviewed pull request that names its issue and, for a change a
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
-import { ANY, prefix, whole } from './lib/changes.mjs';
+import { ANY, partial, prefix, whole } from './lib/changes.mjs';
+import { maskText } from './lib/mask.mjs';
 
 // The refusal of a role by the item handlers of the Settings page (set-item-category-missing records it)
 const ITEM_FORBIDDEN = {
@@ -17,7 +18,61 @@ const userRow = (id, username, action, details) => ({
     Timestamp: '<ts>',
 });
 
+// The brake of owner decision O1 (#65 step 8): the answer of a sign-in or reset request while the pair of address and
+// account waits, 15 minutes after the 5th failure. The texts as the harness records them (maskText): the English "in 15
+// minutes" becomes "<in>", the German "In 15 Minuten" stays. So the English entries leave the minutes open: the Node
+// brake unit tests of 8h and 8i must assert the raw English 429 text.
+const LOGIN_BRAKE = text => ({ answer: { status: 429, type: 'text/plain', body: maskText(text) }, db: whole({}) });
+const FORGOT_BRAKE = text => ({ answer: { status: 429, type: 'text/html', body: partial({ alerts: [maskText(text)] }) }, db: whole({}) });
+
 export default [
+    // Step 8: the frame and the first pages in Node, the sign-in brake
+    {
+        id: 'barcode-lookup-offline',
+        issue: 65,
+        summary: 'A barcode lookup whose every source asked failed for the connection says so instead of "no products"',
+        level: 'must',
+        step: 8,
+        answers: {
+            'writes-lookups|barcode-lookup-miss|staff|en':
+                { answer: { body: { success: false, error: 'Lookup failed: no connection.' } } },
+            'writes-lookups|barcode-lookup-miss-de|staff|de':
+                { answer: { body: { success: false, error: 'Suche fehlgeschlagen: keine Verbindung.' } } },
+        },
+        note: 'Owner decision O3 (8e): the barcode modal offline. With every source switched off the answer stays [] '
+            + '(lookups-airgap-named).',
+    },
+    {
+        id: 'login-brake',
+        issue: 65,
+        summary: 'After 5 failed sign-ins of one account from one address, sign-ins of it from there wait 15 minutes',
+        level: 'must',
+        step: 8,
+        answers: {
+            'writes-signin-brake|{login-try-6,login-right-while-waiting}|anonymous|en':
+                LOGIN_BRAKE('Too many failed sign-ins. Try again in 15 minutes.'),
+            'writes-signin-brake|login-try-6-de|anonymous|de':
+                LOGIN_BRAKE('Zu viele fehlgeschlagene Anmeldungen. In 15 Minuten noch einmal versuchen.'),
+        },
+        note: 'Owner decision O1 (8h): 429 text/plain with Retry-After (not pinned: the tries are POSTs, and keepHeaders '
+            + 'records the headers of anonymous GETs only, here the sign-in and forgot pages, brake-*-page), the right '
+            + 'password refused too while waiting, nothing written; the account is never locked and another account '
+            + 'signs in.',
+    },
+    {
+        id: 'forgot-brake',
+        issue: 65,
+        summary: 'After 5 reset requests for one account from one address, the forgot page waits 15 minutes',
+        level: 'must',
+        step: 8,
+        answers: {
+            'writes-signin-brake|forgot-try-6|anonymous|en': FORGOT_BRAKE('Too many reset requests. Try again in 15 minutes.'),
+            'writes-signin-brake|forgot-try-6-de|anonymous|de':
+                FORGOT_BRAKE('Zu viele Anfragen zum Zurücksetzen. In 15 Minuten noch einmal versuchen.'),
+        },
+        note: 'Owner decision O1 (8i): 429 with the page and the wait text; no new reset link and no mail.',
+    },
+
     // Step 10: stock (checkout, kits, scanning, clients)
     {
         id: 'bad-json-400',
@@ -114,6 +169,8 @@ export default [
                 { db: { ActivityLogs: { added: [userRow(18, 'p-delete-en', 'Deleted', "User 'p-delete-en' deleted")] } } },
             'writes-page-users|delete-user-de|admin|de':
                 { db: { ActivityLogs: { added: [userRow(19, 'p-delete-de', 'Deleted', "User 'p-delete-de' deleted")] } } },
+            'writes-page-users|delete-user-with-token|admin|en': { db: { ActivityLogs: { added: [
+                userRow(28, 'p-delete-with-token', 'Deleted', "User 'p-delete-with-token' deleted")] } } },
         },
         note: '#89 item 3, decided: Action "Deleted", the deleted user\'s id and name, Details "User \'x\' deleted"; '
             + 'EntityType and EntityId as in the rows of create, suspend and reactivate.',

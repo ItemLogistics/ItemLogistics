@@ -9,6 +9,7 @@ import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
 import { HEADER_CASES, headerRuns } from './lib/headers.mjs';
+import { FIRST_RUN_ASSETS, PART_DIRS, allExpected, referencedParts } from './lib/fingerprint.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -92,10 +93,12 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
 });
 
 // The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs, those of phase B
-// (expected/writes-*.json) in writes.test.mjs, the header records (expected/headers.json) below.
+// (expected/writes-*.json) in writes.test.mjs, the header records (expected/headers.json), the asset versions
+// (expected/assets.json), the first-run page (expected/first-run.json) and the fingerprint parts below.
+const OWN_FILES = ['assets.json', 'first-run.json', 'headers.json'];
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
     const files = readdirSync(new URL('expected/', import.meta.url))
-        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-') && f !== 'headers.json').sort();
+        .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-') && !OWN_FILES.includes(f)).sort();
     assert.deepEqual(files, areas.map(a => `${a.area}.json`), 'expected/ and cases/ hold the same areas');
     for (const { area, cases } of areas) {
         const recorded = readExpected(area);
@@ -122,4 +125,25 @@ test('expected/headers.json: one record per line, exactly the keys of lib/header
     assert.equal(lines('expected/headers.json', '{', '}'), Object.keys(recorded).length);
     assert.deepEqual(Object.keys(recorded), headerRuns().map(r => r.key), 'tests/contract/run.sh record');
     for (const c of HEADER_CASES) assert.ok(matchCase(index, { method: 'GET', ...c }).route, `${c.name}: ${c.path} matches no route`);
+});
+
+test('expected/assets.json and first-run.json: one record per line; assets: a version per path, sorted', () => {
+    const assets = readExpected('assets');
+    assert.equal(lines('expected/assets.json', '{', '}'), Object.keys(assets).length);
+    assert.deepEqual(Object.keys(assets), Object.keys(assets).sort(compare));
+    for (const [path, version] of Object.entries(assets)) assert.ok(path.startsWith('/') && /^[A-Za-z0-9_-]+$/.test(version), path);
+    const firstRun = readExpected('first-run');
+    assert.equal(lines('expected/first-run.json', '{', '}'), Object.keys(firstRun).length);
+    assert.deepEqual(Object.keys(firstRun), ['setup|anonymous|en', 'setup|anonymous|de', 'setup-headers|anonymous|en', FIRST_RUN_ASSETS]);
+});
+
+// The part files of the fingerprints (lib/fingerprint.mjs): every one a record names exists, and every file is named
+// by a record (run.sh record removes the others).
+test('expected/shells/ and expected/fragments/: exactly the parts the records name', () => {
+    const named = referencedParts(allExpected());
+    const files = PART_DIRS.flatMap(dir => readdirSync(new URL(`expected/${dir}/`, import.meta.url)).map(f => `${dir}/${f}`));
+    assert.deepEqual(files.filter(f => !f.endsWith('.txt')), [], 'only .txt files');
+    const present = new Set(files.map(f => f.replace(/\.txt$/, '')));
+    assert.deepEqual([...named].filter(n => !present.has(n)).sort(), [], 'named by a record, but missing');
+    assert.deepEqual([...present].filter(n => !named.has(n)).sort(), [], 'named by no record');
 });

@@ -1,7 +1,9 @@
 // seed-contract.mjs <data dir> [writes]: the fixed data of a contract run, written into a database that has only the first
 // admin (made by first-admin.mjs). The server must be stopped. Independent of tests/e2e/seed.py: no randomness and every
 // timestamp fixed, so that two runs give the same ids and the same answers.
-//   - users c-mgr, c-view, c-staff with the admin's password hash (as t-roles.mjs does)
+//   - users c-mgr, c-view, c-staff with the admin's password hash (as t-roles.mjs does), and c-wrong-en and c-wrong-de,
+//     whom only the failed sign-ins of cases/unsafe-pages-auth.mjs name (3 tries each, below the brake of #65 step 8);
+//     the phase B seed removes them again, so the users of phase B keep their ids
 //   - a Public API key (only its SHA-256 is stored, as the app does), the api module on
 //   - the usage prompt answered, so that a build from before #65 step 7a (which removed it) does not show it on pages.
 //     A build from 7a on writes that row when it sets up the database (m0005); the seed takes it out first and writes
@@ -26,11 +28,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_KEY, FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, TRAY_SECRET, USERS } from './lib/fixtures.mjs';
 import { W } from './lib/write-fixtures.mjs';
-import { seedPageWrites } from './lib/seed-page-writes.mjs';
+import { seedBrakeUsers, seedPageWrites } from './lib/seed-page-writes.mjs';
 import { seedNotifyWrites } from './lib/notify-fixtures.mjs';
 import { seedApiWrites } from './lib/api-fixtures.mjs';
 
 const [dir, mode] = process.argv.slice(2);
+const WRONG_USERS = ['c-wrong-en', 'c-wrong-de'];
 if (!dir || (mode && mode !== 'writes')) {
     console.error('usage: node seed-contract.mjs <data dir> [writes]');
     process.exit(2);
@@ -46,6 +49,7 @@ if (mode === 'writes') {
     console.log(`seeded the page writes of phase B: ${seedPageWrites(db)} items`);
     console.log(`seeded the notification writes of phase B: ${seedNotifyWrites(db)} items`);
     console.log(`seeded the reads, key states, cost and lookup rows of phase B and L: ${seedApiWrites(db)} items`);
+    console.log(`seeded the users of the sign-in brake: ${seedBrakeUsers(db)}`);
     db.close();
     process.exit(0);
 }
@@ -68,6 +72,8 @@ for (const id of ['manager', 'viewer', 'staff']) {
         Email: `${username}@example.test`, PasswordHash: admin.PasswordHash, Role: role, IsActive: 1, CreatedAt: T,
     });
 }
+for (const Username of WRONG_USERS)
+    add('Users', { Username, FirstName: 'Wrong', LastName: 'Contract', PasswordHash: admin.PasswordHash, Role: 2, IsActive: 1, CreatedAt: T });
 add('ApiKeys', {
     Name: 'contract', KeyHash: createHash('sha256').update(API_KEY).digest('hex'), Prefix: API_KEY.slice(0, 8),
     Enabled: 1, CreatedAt: T,
@@ -161,7 +167,7 @@ run('COMMIT');
 db.close();
 
 writeFileSync(join(dir, 'local-api.key'), TRAY_SECRET, { mode: 0o600 });
-console.log(`seeded ${dir}: 4 users, 1 API key, 4 items, 1 client, 1 vendor`);
+console.log(`seeded ${dir}: 6 users, 1 API key, 4 items, 1 client, 1 vendor`);
 
 // The rows of phase B (lib/writes.mjs), one set per write case, with the ids listed in lib/write-fixtures.mjs. Added
 // after phase A, with the server stopped, after the rows of the base seed, which phase A has not changed
@@ -172,6 +178,11 @@ function seedWrites() {
         console.error(`not a database with the base seed and nothing else: ${dir}`);
         process.exit(1);
     }
+    // The users only phase A signs in with wrong passwords go, so that the users of phase B start at 5
+    if (db.prepare(`DELETE FROM Users WHERE Username IN (${WRONG_USERS.map(() => '?').join(',')})`).run(...WRONG_USERS).changes !== 2
+        || one('SELECT max(Id) AS id FROM Users').id !== 4)
+        throw new Error('Users: c-wrong-en and c-wrong-de were not the last users of the base seed');
+    run("UPDATE sqlite_sequence SET seq = 4 WHERE name = 'Users'");
     // Every row must get the id lib/write-fixtures.mjs gives it.
     const at = (want, table, row) => {
         const got = Number(add(table, row));

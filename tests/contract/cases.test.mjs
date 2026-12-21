@@ -2,7 +2,11 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expand, refusedBy, withoutCsrf, wrongCsrf } from './lib/cases.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { expand, loadCases, refusedBy, withoutCsrf, wrongCsrf } from './lib/cases.mjs';
+import { LAST_AREAS, WRITE_AREAS, loadWrites } from './lib/writes.mjs';
+import { ACTIVITY } from './lib/data-fixtures.mjs';
+import { PASSWORD } from './lib/fixtures.mjs';
 
 test('refusedBy keeps the order of the identities', () => {
     assert.deepEqual(refusedBy(['admin']), ['anonymous', 'manager', 'viewer', 'staff', 'apikey', 'tray']);
@@ -44,4 +48,64 @@ test('wrongCsrf sends the request again with the token of another sign-in, never
     assert.throws(() => wrongCsrf(post, 'staff'), /not that of another sign-in/);
     assert.throws(() => wrongCsrf(post, 'apikey'), /not that of another sign-in/);
     assert.throws(() => wrongCsrf({ ...post, identities: undefined }, 'viewer'), /not that of another sign-in/);
+});
+
+const areas = await loadCases();
+const writes = await loadWrites();
+
+// The Razor file of a page path: Pages/<path>.cshtml or Pages/<path>/Index.cshtml
+function razorFile(path) {
+    const base = new URL('../../src/InventoryStore.App/Pages/', import.meta.url);
+    const page = path.split('?')[0].replace(/^\/|\/$/g, '');
+    return [`${page || 'Index'}.cshtml`, `${page}/Index.cshtml`].map(f => new URL(f, base)).find(existsSync);
+}
+
+test('fingerprints: whole for exactly the pages whose Razor file sets Layout = null', () => {
+    const cases = [...areas.flatMap(a => a.cases), ...writes.flatMap(a => a.cases)].filter(c => c.fingerprint);
+    assert.ok(cases.length > 0);
+    for (const c of cases) {
+        const file = razorFile(c.path);
+        assert.ok(file, `${c.name}: no Razor file for ${c.path}`);
+        const noLayout = /\bLayout\s*=\s*null\s*;/.test(readFileSync(file, 'utf8'));
+        assert.equal(!!c.fingerprint.whole, noLayout, `${c.name}: ${c.path} ${noLayout ? 'has no frame, so whole' : 'has the frame, not whole'}`);
+    }
+});
+
+// The sign-in brake of #65 step 8 (owner decision O1) holds a pair of address and account after 5 failures in 15
+// minutes; every request of a run comes from one address, and a run takes less than 15 minutes. So no account may get
+// 5 tries outside the area that tests the brake: counted per kind and account are the sign-ins of phase A with the
+// token (refused without it before the sign-in) and those of phase B that fail (not the right password), the forgot
+// requests of phase B (mail is ready only there), and the tries of the harness itself (live/headers.test.mjs signs in
+// c-nobody twice; a check of a new password signs in once with the old one, a check of a locked-out account once).
+const HARNESS_TRIES = { 'login|c-nobody': 2 };
+test('no account outside signin-brake can reach the sign-in brake in one run', () => {
+    const tries = new Map(Object.entries(HARNESS_TRIES));
+    const count = (kind, account, n = 1) => {
+        const key = `${kind}|${String(account).trim().toLowerCase()}`;
+        tries.set(key, (tries.get(key) ?? 0) + n);
+    };
+    for (const c of areas.flatMap(a => a.cases).filter(c => c.method === 'POST' && c.path === '/Auth/Login' && c.csrf !== false))
+        for (const { lang } of expand(c)) {
+            const form = typeof c.form === 'function' ? c.form({ lang }) : c.form;
+            if (form.username && form.password) count('login', form.username);
+        }
+    for (const { cases } of writes.filter(a => a.area !== 'signin-brake'))
+        for (const c of cases) {
+            if (c.path === '/Auth/Login' && c.form?.password !== PASSWORD) count('login', c.form?.username, 1);
+            if (c.path === '/Auth/ForgotPassword' && c.method === 'POST') count('forgot', c.form['Input.UsernameOrEmail'], 1);
+            // The old password refused, or a suspended or deleted account's right one
+            if (['password-set', 'own-password', 'locked-out'].includes(c.verify)) count('login', c.user, 1);
+        }
+    const over = [...tries].filter(([, n]) => n >= 5);
+    assert.deepEqual(over, [], 'accounts with 5 or more tries in one run');
+    const brake = writes.find(a => a.area === 'signin-brake').cases;
+    assert.ok(brake.filter(c => /^login-try-/.test(c.name)).length >= 6 && brake.filter(c => /^forgot-try-/.test(c.name)).length >= 6);
+});
+
+test('pages-data runs first, with rows dated after the run that it removes at its end; signin-brake before the last areas', () => {
+    assert.equal(WRITE_AREAS[0], 'pages-data');
+    assert.equal(typeof writes[0].setUp, 'function', 'writes/pages-data.mjs exports setUp, which returns the removal');
+    assert.ok(ACTIVITY.count > 10 && ACTIVITY.aheadMs >= 3_600_000 && ACTIVITY.stepMs > 0, 'more than 10 rows, an hour ahead');
+    assert.ok(writes[0].cases.every(c => c.method === 'GET'), 'pages-data only reads');
+    assert.deepEqual(WRITE_AREAS.slice(-LAST_AREAS.length - 1), ['signin-brake', ...LAST_AREAS]);
 });

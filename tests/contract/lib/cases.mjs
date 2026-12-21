@@ -23,9 +23,13 @@
 //               more with that module off (expected/modules-off-<module>.json); see modules.json and README.md
 //   offOnly     true: the case is sent only with its module off, as with the module on it would write (a kit made
 //               while the kits module is on)
+//   fingerprint the options of the page fingerprint (lib/fingerprint.mjs), true for none: a page answered 200 as
+//               text/html is recorded as { status, type, fingerprint } instead of its digest, any other answer as usual
+// form may also be a function of { lang }, for a request that differs by language only (one account per language).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { IDENTITIES, SIGNED_IN } from './identities.mjs';
-import { answerDigest } from './digest.mjs';
+import { answerDigest, contentType } from './digest.mjs';
+import { fingerprintAnswer } from './fingerprint.mjs';
 
 export const LANGS = ['de', 'en'];
 const dir = new URL('../', import.meta.url);
@@ -135,9 +139,17 @@ export function expand(c, off = false) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, form, json, owner, csrf, tokenOf, statusOnly } = c;
+    const { method, path, json, owner, csrf, tokenOf, statusOnly } = c;
+    const form = typeof c.form === 'function' ? c.form({ lang }) : c.form;
     const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf });
-    return answerDigest(res, statusOnly ? { ...options, statusOnly } : options);
+    return pageRecord(res, c.fingerprint, statusOnly ? { ...options, statusOnly } : options);
+}
+
+// pageRecord(res, fingerprint, options): the fingerprint record of a page answered 200 as text/html when the case asks
+// for one (fingerprint: true or its options), else the digest. Phase B (lib/writes.mjs) records its pages the same way.
+export function pageRecord(res, fingerprint, options) {
+    if (!fingerprint || res.status !== 200 || contentType(res.headers) !== 'text/html') return answerDigest(res, options);
+    return fingerprintAnswer(res, { ...options, ...(fingerprint === true ? {} : fingerprint) });
 }
 
 const expectedUrl = area => new URL(`expected/${area}.json`, dir);

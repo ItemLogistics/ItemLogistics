@@ -137,7 +137,8 @@
     "routes": [],
     "pages": [
       "reports/reports",
-      "reports/reports-jobs"
+      "reports/reports-jobs",
+      "fingerprints/error"
     ]
   },
   {
@@ -164,7 +165,8 @@
       "pages/inventory",
       "smoke/settings",
       "settings/settings-numbers",
-      "settings/settings-modules"
+      "settings/settings-modules",
+      "fingerprints/error"
     ]
   },
   {
@@ -230,7 +232,8 @@
     ],
     "pages": [
       "pages/dashboard",
-      "pages/inventory"
+      "pages/inventory",
+      "fingerprints/error"
     ]
   }
 ]

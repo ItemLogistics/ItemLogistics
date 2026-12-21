@@ -13,6 +13,7 @@ import { CHECKS, LAST_AREAS, NO_WRITE_CASE, PHASE_L_AREAS, SESSION_ENDING, WRITE
     numberLexemes, phaseAreas, writeKey, writesArea } from './lib/writes.mjs';
 import { labelCases } from './lib/write-ids.mjs';
 import { PAGE_USERS } from './lib/page-fixtures.mjs';
+import { DATA_USERS } from './lib/data-fixtures.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
@@ -47,7 +48,12 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             keys.add(writeKey(c));
             assert.match(c.path ?? '', /^\//, `${at}: path`);
             assert.ok(METHODS.includes(c.method), `${at}: method ${c.method}`);
-            assert.ok(IDENTITIES.includes(c.identity) || PAGE_USERS.includes(c.identity), `${at}: unknown identity ${c.identity}`);
+            assert.ok(IDENTITIES.includes(c.identity) || PAGE_USERS.includes(c.identity) || c.identity in DATA_USERS,
+                `${at}: unknown identity ${c.identity}`);
+            assert.ok(c.fingerprint === undefined || c.fingerprint === true || isObject(c.fingerprint), `${at}: fingerprint`);
+            assert.ok(c.keepHeaders === undefined || (c.keepHeaders === true && c.method === 'GET' && c.identity === 'anonymous'),
+                `${at}: keepHeaders is true, on an anonymous GET`);
+            assert.ok(c.times === undefined || (c.times === true && c.method === 'GET'), `${at}: times is true, on a GET`);
             assert.ok(LANGS.includes(c.lang), `${at}: unknown language ${c.lang}`);
             assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
             assert.ok(c.moduleOff === undefined || MODULES.includes(c.moduleOff), `${at}: unknown module ${c.moduleOff}`);
@@ -123,7 +129,7 @@ test('expected/writes-*.json: one per area, one record per line, under 500 lines
 
 test('every unsafe /api route and every page post has a write case or a reason in NO_WRITE_CASE, and so do the GET routes that write', () => {
     const problems = [];
-    const unsafe = routes.filter(r => r.method !== 'GET').map(r => `${r.method} ${r.path}`);
+    const unsafe = routes.filter(r => !['GET', 'HEAD'].includes(r.method)).map(r => `${r.method} ${r.path}`);
     for (const r of [...unsafe, ...WRITING_GETS])
         if (!covered.has(r) && !NO_WRITE_CASE[r]) problems.push(`${r}: neither a write case nor a reason in NO_WRITE_CASE`);
     for (const r of Object.keys(NO_WRITE_CASE)) {
@@ -144,8 +150,9 @@ test('the writes that end a sign-in run in the last areas, and only on users of 
     assert.deepEqual(WRITE_AREAS.slice(-LAST_AREAS.length), LAST_AREAS);
 });
 
-test('reads is the first area; the phase L areas are areas, outside the last areas; phaseAreas picks phase B or the named ones', () => {
-    assert.equal(WRITE_AREAS[0], 'reads');
+test('pages-data and reads are the first areas; the phase L areas are areas, outside the last areas; phaseAreas picks phase B or the named ones', () => {
+    assert.deepEqual(WRITE_AREAS.slice(0, 2), ['pages-data', 'reads']);
+    assert.equal(WRITE_AREAS[WRITE_AREAS.length - LAST_AREAS.length - 1], 'signin-brake');
     for (const area of PHASE_L_AREAS) {
         assert.ok(WRITE_AREAS.includes(area), area);
         assert.ok(!LAST_AREAS.includes(area), area);

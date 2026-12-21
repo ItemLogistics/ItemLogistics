@@ -1,9 +1,10 @@
-// Phase B, first area (#65 step 7c): the GET cases that read every row of a table, so that they see the seed and the
-// write fixtures only, before any later area changes a row: the valuation and the forecast (with the window set per
-// case), the Public API's list, search and by-SKU, and the vendor list and search. The rows are those of
-// lib/api-fixtures.mjs (names in every case and script, costs and movements relative to the run's clock) beside all
-// others. The valuation and forecast records keep the numbers as the server wrote them (exactNumbers: "240.00" against
-// "240", the digits of a double). A v1 GET touches ApiKeys.LastUsedAt only, which no record holds.
+// Phase B, second area (#65 step 7c), right after pages-data (#65 step 8), whose rows are gone again when it ends: the
+// GET cases that read every row of a table, so that they see the seed and the write fixtures only, before any later
+// area changes a row: the valuation and the forecast (with the window set per case), the Public API's list, search and
+// by-SKU, and the vendor list and search. The rows are those of lib/api-fixtures.mjs (names in every case and script,
+// costs and movements relative to the run's clock) beside all others. The valuation and forecast records keep the
+// numbers as the server wrote them (exactNumbers: "240.00" against "240", the digits of a double). A v1 GET touches
+// ApiKeys.LastUsedAt only, which no record holds.
 import { SORT_BIN, VENDOR_DOMAIN } from '../lib/api-fixtures.mjs';
 
 const get = (name, path, more = {}) => ({ name, method: 'GET', path, identity: 'manager', ...more });

@@ -1,0 +1,92 @@
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-light">
+<div class="card shadow-sm" style="width: 460px;">
+<div class="card-body p-4">
+<div class="text-center mb-4">
+<i class="bi bi-box-seam display-4 text-primary">
+</i>
+<h2 class="mt-2 mb-1">
+"Willkommen bei Inventory Store"
+</h2>
+<p class="text-muted">
+"Zum Start ein Administratorkonto anlegen."
+</p>
+</div>
+<form method="post">
+<div class="row g-3">
+<div class="col-6">
+<label class="form-label" for="Input_FirstName">
+"Vorname"
+</label>
+<input autocomplete="given-name" class="form-control" id="Input_FirstName" name="Input.FirstName" type="text" value="">
+</div>
+<div class="col-6">
+<label class="form-label" for="Input_LastName">
+"Nachname"
+</label>
+<input autocomplete="family-name" class="form-control" id="Input_LastName" name="Input.LastName" type="text" value="">
+</div>
+<div class="col-12">
+<label class="form-label" for="Input_Username">
+"Benutzername"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="username" class="form-control" data-val="true" data-val-maxlength="Höchstens 100 Zeichen verwenden." data-val-maxlength-max="100" data-val-minlength="Mindestens 3 Zeichen verwenden." data-val-minlength-min="3" data-val-required="Dieses Feld ist erforderlich." id="Input_Username" maxlength="100" name="Input.Username" type="text" value="">
+<span class="text-danger small field-validation-valid" data-valmsg-for="Input.Username" data-valmsg-replace="true">
+</span>
+</div>
+<div class="col-12">
+<label class="form-label" for="Input_Email">
+"E-Mail"
+<span class="text-muted small">
+"(optional)"
+</span>
+</label>
+<input autocomplete="email" class="form-control" data-val="true" data-val-email="Eine gültige E-Mail-Adresse eingeben." id="Input_Email" name="Input.Email" type="email" value="">
+</div>
+<div class="col-12">
+<label class="form-label" for="Input_Password">
+"Passwort"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="new-password" class="form-control" data-val="true" data-val-minlength="Mindestens 8 Zeichen verwenden." data-val-minlength-min="8" data-val-required="Dieses Feld ist erforderlich." id="Input_Password" name="Input.Password" type="password">
+<span class="text-danger small field-validation-valid" data-valmsg-for="Input.Password" data-valmsg-replace="true">
+</span>
+</div>
+<div class="col-12">
+<label class="form-label" for="Input_ConfirmPassword">
+"Passwort bestätigen"
+<span class="text-danger">
+"*"
+</span>
+</label>
+<input autocomplete="new-password" class="form-control" data-val="true" data-val-required="Dieses Feld ist erforderlich." id="Input_ConfirmPassword" name="Input.ConfirmPassword" type="password">
+<span class="text-danger small field-validation-valid" data-valmsg-for="Input.ConfirmPassword" data-valmsg-replace="true">
+</span>
+</div>
+<div class="col-12">
+<label class="form-label" for="Input_TimeZoneId">
+"Zeitzone"
+</label>
+<select class="form-select" id="setup-timezone" name="Input.TimeZoneId">
+</select>
+<div class="form-text">
+"Alle Zeiten werden in dieser Zone angezeigt. Das lässt sich später in den Einstellungen ändern."
+</div>
+</div>
+<div class="col-12 mt-2">
+<button class="btn btn-primary w-100" type="submit">
+"Administratorkonto anlegen"
+</button>
+</div>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<script src="/js/setup-zone.js?v=<v>">
+</script>
+</div>
+</div>
+</div>

@@ -1,0 +1,11 @@
+{
+  "signedIn": {
+    "session": "buwGImTZlGwaBbFimjb5WkQz0SB2b_LXB26FVzQVP50",
+    "afToken": "eRepe9iBRNBX2269gFdXC4DqkE9GzAKGrM5TzEA9R5xIPa4kI_fbXl7szeMwA5NU55XS62mPnwCS-dIgGxCo2A",
+    "logoutToken": "3zaW7yzsMRJ4slwr8gCKVdI26io67v9-6spffXi1JWLuHJGw15qunHGF_3VCVE4KtUmojhWtYvjU_d6RI5jKJg"
+  },
+  "anonymous": {
+    "cookie": "BkCgWja7P2vmqxMQbZRwSp5dgtzRMDOICEJOJBhMufE",
+    "token": "tNA1paN_rreQ9EbzHJgqsLbwy6u74RgX8Hw1SC7Xp0yykJX_lcSR3HZfVeNxDFr6KK1Jd2rRK5_4PntsNpsevQ"
+  }
+}

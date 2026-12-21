@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { diffRows, keyHash, maskDbValue, maskDiff, readRows, signInRow, todays } from './lib/db-rows.mjs';
 import { RunIds, answerTable, labelCases, newIds, pointsTo, relabelAnswer, relabelDiff, relabelPayload } from './lib/write-ids.mjs';
 import { API_KEY, SEED_TIME } from './lib/fixtures.mjs';
+import { markTables, removeRows } from './lib/data-fixtures.mjs';
 
 const state = (tables, keys) => ({ tables, keys, sequence: {}, top: {} });
 
@@ -218,4 +219,26 @@ test('signInRow: the Login rows of ActivityLogs and the login notices, nothing e
     assert.ok(!signInRow('Notifications', { Kind: 'notice', Name: 'checkout' }));
     assert.ok(!signInRow('Notifications', { Kind: 'event', Name: 'login' }));
     assert.ok(!signInRow('ActivityLogs', { Action: 'Checkout' }));
+});
+
+test('removeRows (pages-data): the rows above the marks go, each counter back, and one the inserts made goes too', () => {
+    const db = new DatabaseSync(':memory:');
+    const tables = ['ActivityLogs', 'Categories', 'CheckoutRecords', 'Clients', 'InventoryItems', 'KitComponents', 'Users'];
+    for (const t of tables) db.exec(`CREATE TABLE ${t} (Id INTEGER PRIMARY KEY AUTOINCREMENT, V TEXT)`);
+    db.exec('CREATE TABLE Sessions (Id INTEGER PRIMARY KEY, UserId INTEGER)');
+    const add = t => db.prepare(`INSERT INTO ${t} (V) VALUES ('x')`).run();
+    // Every table but KitComponents has had a row (one of them since deleted: its counter is above its rows)
+    for (const t of tables.filter(t => t !== 'KitComponents')) add(t), add(t);
+    db.exec('DELETE FROM Clients WHERE Id = 2');
+    const counters = () => db.prepare('SELECT name, seq FROM sqlite_sequence ORDER BY name').all().map(r => ({ ...r }));
+    const was = counters();
+    const marks = markTables(db);
+    assert.equal(marks.KitComponents.seq, undefined);
+    for (const t of tables) add(t), add(t);
+    db.exec('INSERT INTO Sessions (UserId) VALUES (3), (1)');
+    removeRows(db, marks);
+    assert.deepEqual(counters(), was, 'KitComponents has no counter again, Clients is back at 2');
+    assert.deepEqual(tables.map(t => db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n), [2, 2, 2, 1, 2, 0, 2]);
+    assert.deepEqual(db.prepare('SELECT UserId FROM Sessions').all().map(r => r.UserId), [1]);
+    db.close();
 });

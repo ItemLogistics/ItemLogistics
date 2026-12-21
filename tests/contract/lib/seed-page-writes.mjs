@@ -3,7 +3,7 @@
 // timestamp is fixed; the users get the password hash of c-admin, so they sign in with PASSWORD.
 import { createHash } from 'node:crypto';
 import { FIXTURES, SEED_TIME as T, SEED_TIME_LATER as T2, USERS } from './fixtures.mjs';
-import { P } from './page-fixtures.mjs';
+import { BRAKE, P } from './page-fixtures.mjs';
 
 const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 const ITEM = 1;
@@ -111,4 +111,14 @@ export function seedPageWrites(db) {
     record('writeOff', 'writeOff', { IsLost: 1, CheckedInAt: T2 });
     sql('COMMIT');
     return Object.keys(I).length;
+}
+
+// seedBrakeUsers(db): the users of the area signin-brake (BRAKE in lib/page-fixtures.mjs), Viewers with the password
+// of the seed, added after every other row of phase B so that no other id moves. Returns their number.
+export function seedBrakeUsers(db) {
+    const admin = db.prepare('SELECT PasswordHash FROM Users WHERE Username = ?').get(USERS.admin.username);
+    for (const [name, Username] of Object.entries(BRAKE.user))
+        db.prepare('INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt) VALUES (?, ?, ?, ?, ?, 2, 1, ?)')
+            .run(Username, 'Brake', name, name === 'mail' ? BRAKE.email : null, admin.PasswordHash, T);
+    return Object.keys(BRAKE.user).length;
 }

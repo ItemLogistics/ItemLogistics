@@ -15,6 +15,14 @@ export default [
         name: 'login', path: '/Auth/Login', identity: 'anonymous', owner: '/Auth/Login', verify: 'signed-in',
         form: { username: ` ${username.login} `, password: PASSWORD, returnUrl: '/Reports' },
     },
+    // The same user again with other return addresses (#65 step 8): a foreign one gives "/", "~/Reports" counts as local
+    // and comes back as sent (the sign-in page itself, signed in, goes to /Reports: cases/fingerprints.mjs), and the
+    // field's name is read in any case (the challenge writes ReturnUrl)
+    ...[['login-foreign-return', 'returnUrl', 'https://example.org/'], ['login-upper-return', 'ReturnUrl', '/Reports'],
+        ['login-tilde-return', 'returnUrl', '~/Reports']].map(([name, field, value]) => ({
+        name, path: '/Auth/Login', identity: 'anonymous', owner: '/Auth/Login', verify: 'signed-in',
+        form: { username: username.login, password: PASSWORD, [field]: value },
+    })),
     // A local return address is passed on to the sign-in page. The server renews the sign-in first, so the checks also
     // send a copy of the cookie from before the renewal
     {

@@ -1,8 +1,8 @@
-// The header records (lib/headers.mjs): the headers of the routes that move to the Node server first and of two pages,
-// compared with expected/headers.json, which was recorded from the .NET server (run.sh record). Then the token of a
-// page (#65 step 5): two renders give two tokens and both are accepted, signed in (the token of the sign-in) and not
-// (the token cookie of the sign-in page); none of the posts writes anything. Needs a running server: BASE_URL and
-// DATA_DIR, set up by run.sh, which runs it after the contract test in phase A.
+// The header records (lib/headers.mjs): the headers of the routes and pages that move to the Node server and of pages
+// whose frame it writes, compared with expected/headers.json, which was recorded from the .NET server (run.sh record).
+// Then the token of a page (#65 step 5): two renders give two tokens and both are accepted, signed in (the token of the
+// sign-in) and not (the token cookie of the sign-in page); none of the posts writes anything. Needs a running server:
+// BASE_URL and DATA_DIR, set up by run.sh, which runs it after the contract test in phase A.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities, signIn } from '../lib/identities.mjs';

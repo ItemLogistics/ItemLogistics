@@ -66,6 +66,8 @@ export default [
         about('reactivateActive', { verify: 'session-kept' })),
     settings('delete-user-en', 'DeleteUser', { userId: String(user.deleteEn) }, about('deleteEn', { verify: 'locked-out' })),
     settings('delete-user-de', 'DeleteUser', { userId: String(user.deleteDe) }, { ...de, ...about('deleteDe', { verify: 'locked-out' }) }),
+    // A user with an open reset link (#65 step 8): the link goes with the user
+    settings('delete-user-with-token', 'DeleteUser', { userId: String(user.deleteWithToken) }, about('deleteWithToken', { verify: 'locked-out' })),
     // The reset link of a seeded code, sent with a new jar
     reset('reset-password-en', 'resetEn', 'en'),
     reset('reset-password-de', 'resetDe', 'de'),

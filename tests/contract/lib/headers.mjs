@@ -3,7 +3,11 @@
 // before Node answers them, so that Node can be compared with them (live/headers.test.mjs, expected/headers.json). The
 // contract test itself records only status, content type without charset, Location and the body. Since #65 step 5 also
 // two pages whose headers the token check sets: the sign-in page (X-Frame-Options SAMEORIGIN, never cached, the token
-// cookie inv_csrf) and the public view, which keeps its own ALLOWALL.
+// cookie inv_csrf) and the public view, which keeps its own ALLOWALL. Since #65 step 8 also the pages that move to Node
+// in step 8 and two that keep their Razor body (Inventory, Settings), whose frame Node writes from 8d on; the first-run
+// page is recorded by first-admin.mjs (expected/first-run.json), as only a fresh database shows it, and the sign-in and
+// forgot pages with mail ready by the write area signin-brake (writes/signin-brake.mjs, keepHeaders in lib/writes.mjs),
+// as only there the forgot page shows its form.
 //
 // Per key `case|identity|lang`: the status; Content-Type (with charset), Cache-Control, Vary, Location,
 // X-Frame-Options; ETag and Last-Modified as "<etag>"/"<date>" when present; every Set-Cookie as "name=value" plus its
@@ -39,6 +43,17 @@ export const HEADER_CASES = [
     manifest('terminal-manifest', '/terminal.webmanifest'),
     { name: 'login-page', path: '/Auth/Login', identities: anonymous, langs: ['en'] },
     { name: 'public-view', path: '/Public', identities: anonymous, langs: ['en'] },
+    { name: 'dashboard', path: '/', identities: ['admin'], langs: ['en'] },
+    { name: 'inventory', path: '/Inventory', identities: ['admin'], langs: ['en'] },
+    { name: 'settings', path: '/Settings', identities: ['admin'], langs: ['en'] },
+    { name: 'user-guide', path: '/UserGuide', identities: ['viewer'], langs: ['de'] },
+    { name: 'error', path: '/Error', identities: ['anonymous', 'admin'], langs: ['en'] },
+    { name: 'offline', path: '/Offline', identities: anonymous, langs: ['en'] },
+    { name: 'login-signed-in', path: '/Auth/Login', identities: ['admin'], langs: ['en'] },
+    { name: 'forgot-password', path: '/Auth/ForgotPassword', identities: anonymous, langs: ['en'] },
+    { name: 'reset-password', path: '/Auth/ResetPassword', identities: anonymous, langs: ['en'] },
+    // With a code in the address the page shows its form, with the token's headers
+    { name: 'reset-password-token', path: '/Auth/ResetPassword?token=not-a-real-token', identities: anonymous, langs: ['en'] },
 ];
 
 // The keys in run order, like the contract test's.
@@ -78,9 +93,14 @@ export function headerRecord(status, headers, revalidated) {
 // headerCase(who, c, identity, lang): sends the case, then again with If-None-Match, and returns the record.
 export async function headerCase(who, c, identity, lang) {
     const res = await who.request(identity, { path: c.path, lang });
+    return answerHeaders(res, headers => who.request(identity, { path: c.path, lang, headers }));
+}
+
+// answerHeaders(res, again): the record of an answer already received; again(headers) sends the same request with these
+// headers added (If-None-Match) and returns its answer. Phase B uses it too (keepHeaders in lib/writes.mjs).
+export async function answerHeaders(res, again) {
     const condition = { 'If-None-Match': res.headers.get('etag') ?? NO_ETAG };
-    const again = await who.request(identity, { path: c.path, lang, headers: condition });
-    return headerRecord(res.status, res.headers, again.status);
+    return headerRecord(res.status, res.headers, (await again(condition)).status);
 }
 
 // tokenRenders(baseUrl, jar, page, post): renders page twice with jar and sends post ({ method, path, form }) once with

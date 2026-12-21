@@ -15,6 +15,7 @@ import { PHASE_L_AREAS, leftAfterRun, loadWrites, newRun, phaseAreas, runWrite, 
 import { phaseUpstream } from '../lib/upstream.mjs';
 import { startReceiver } from '../lib/receiver.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
+import { assetsOutside, partDiff } from '../lib/fingerprint.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
 assert.ok(baseUrl && dataDir, 'BASE_URL and DATA_DIR must be set, see tests/contract/README.md');
@@ -31,12 +32,14 @@ test.after(async () => {
     await upstream?.close();
 });
 
-for (const { area, cases } of areas) {
+for (const { area, cases, setUp } of areas) {
     const options = { dataDir, receiver, run, baseUrl, upstream: PHASE_L_AREAS.includes(area) ? upstream : null };
     const file = writesArea(area);
     test(file, async t => {
         const expected = readExpected(file);
         const outcome = new Map(); // case name -> 'passed' | 'failed' | 'skipped'
+        const tearDown = setUp?.({ dataDir });
+        t.after(() => tearDown?.());
         for (const c of cases) {
             const key = writeKey(c);
             const missing = c.after.find(name => outcome.get(name) !== 'passed');
@@ -51,7 +54,8 @@ for (const { area, cases } of areas) {
                 const got = await runWrite(who, c, options);
                 assert.ok(key in expected, `${key} is not recorded yet: tests/contract/run.sh record`);
                 if (changes) changes.answer(file, key, expected[key], got);
-                else assert.deepEqual(got, expected[key], `${key} differs from expected/${file}.json`);
+                else assert.deepEqual(got, expected[key], `${key} differs from expected/${file}.json${got.answer.fingerprint
+                    ? `\n${partDiff(expected[key]?.answer.fingerprint, got.answer.fingerprint)}` : ''}`);
                 outcome.set(c.name, 'passed');
             });
         }
@@ -64,5 +68,8 @@ for (const { area, cases } of areas) {
 
 // A push, delivery or upstream request after the last case would be in no record
 test('nothing sent after the last write', async () => assert.equal(await leftAfterRun(receiver, upstream), null));
+
+// The pages of phase B link the asset versions phase A records (expected/assets.json), and no other
+test('asset versions (expected/assets.json)', () => assert.deepEqual(assetsOutside(readExpected('assets')), []));
 
 if (changes) test('intended changes (CONTRACT_TARGET=next)', t => changes.report(t));

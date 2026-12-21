@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>
+"Inventar – Öffentliche Ansicht"
+</title>
+<script src="/i18n/de.js?v=<v>">
+</script>
+<script src="/js/i18n.js?v=<v>">
+</script>
+<link href="/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+<link href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+"body { font-size: 14px; background: #f8fafc; } .pub-header { background: #1e2530; color: #fff; padding: .65rem 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; } .pub-brand { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: .5rem; } .pub-badge-box { width: 26px; height: 26px; border-radius: 6px; background: #2563eb; display: inline-flex; align-items: center; justify-content: center; font-size: .7rem; font-weight: 800; color: #fff; flex-shrink: 0; } .pub-updated { font-size: .75rem; color: #94a3b8; } .category-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; padding: .4rem .75rem .2rem; } .item-row { padding: .55rem .75rem; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: .6rem; } .item-row:last-child { border-bottom: none; } .item-name { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .item-location { font-size: .75rem; color: #94a3b8; } .qty-pill { font-size: .75rem; font-weight: 700; padding: .2rem .55rem; border-radius: 99px; white-space: nowrap; flex-shrink: 0; } .qty-ok { background: #dcfce7; color: #166534; } .qty-low { background: #fef9c3; color: #854d0e; } .qty-zero { background: #fee2e2; color: #991b1b; } .type-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; } .type-reusable { background: #2563eb; } .type-consumable { background: #16a34a; } .cat-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; } .pub-footer { font-size: .7rem; color: #94a3b8; text-align: center; padding: .6rem; } .pub-footer a { color: #94a3b8; } .disabled-msg { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; text-align: center; color: #64748b; padding: 2rem; } .section-card { background: #fff; border-radius: 8px; border: 1px solid #e2e8f0; margin: .75rem; overflow: hidden; }"
+</style>
+</head>
+<body>
+<div class="pub-header">
+<div class="pub-brand flex-shrink-0">
+<span class="pub-badge-box">
+"IS"
+</span>
+"Inventory Store"
+</div>
+<span class="pub-updated text-end">
+"Stand:"
+<time class="js-dt" data-fmt="datetime-short" datetime="<ts>">
+"<ts>"
+</time>
+<a class="text-reset text-decoration-none text-nowrap ms-2" href="/language/en?returnUrl=%2FPublic" hreflang="en" lang="en">
+<i class="bi bi-translate me-2">
+</i>
+"English"
+</a>
+</span>
+</div>
+<div class="section-card">
+<div class="category-label d-flex align-items-center gap-1">
+<span class="cat-swatch" style="background:#20c997">
+</span>
+"Cables"
+</div>
+<div class="item-row">
+<span class="type-dot type-consumable" title="Verbrauch">
+</span>
+<div class="flex-grow-1" style="min-width:0">
+<div class="item-name" title="Cable Ties 200 mm">
+"Cable Ties 200 mm"
+</div>
+<div class="item-location">
+<i class="bi bi-geo-alt">
+</i>
+"Shelf A"
+</div>
+</div>
+<span class="qty-pill qty-ok">
+"900 auf Lager"
+</span>
+</div>
+</div>
+<div id="pub-pager-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;justify-content:space-between;padding:.5rem .75rem;font-size:.75rem;color:#64748b;border-top:1px solid #e2e8f0;margin:.75rem;background:#fff;border-radius:6px;">
+<span id="pub-range">
+</span>
+<div style="display:flex;align-items:center;gap:.35rem;">
+<select id="pub-size" onchange="pubPgSz(this.value)" style="font-size:.75rem;padding:.15rem .3rem;border:1px solid #cbd5e1;border-radius:4px;background:#fff;">
+<option value="5">
+"5 / Seite"
+</option>
+<option value="10">
+"10 / Seite"
+</option>
+<option selected="" value="50">
+"50 / Seite"
+</option>
+<option value="100">
+"100 / Seite"
+</option>
+</select>
+<button id="pub-prev" onclick="pubPgGo(-1)" style="border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:.1rem .45rem;cursor:pointer;font-size:.9rem;">
+"‹"
+</button>
+<span id="pub-lbl" style="min-width:40px;text-align:center;">
+</span>
+<button id="pub-next" onclick="pubPgGo(1)" style="border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:.1rem .45rem;cursor:pointer;font-size:.9rem;">
+"›"
+</button>
+</div>
+</div>
+<div class="pub-footer">
+<span class="me-1">
+"1 Artikel"
+</span>
+"·"
+<span class="mx-1">
+<span class="type-dot type-reusable d-inline-block" style="width:7px;height:7px;border-radius:50%;vertical-align:middle">
+</span>
+"Mehrweg"
+</span>
+<span class="mx-1">
+<span class="type-dot type-consumable d-inline-block" style="width:7px;height:7px;border-radius:50%;vertical-align:middle">
+</span>
+"Verbrauch"
+</span>
+</div>
+<script id="app-config" type="application/json">
+"{\"tz\":\"Europe/Berlin\"}"
+</script>
+<script src="/js/app-config.js?v=<v>">
+</script>
+<script src="/js/site.js?v=<v>">
+</script>
+<script src="/js/public-view.js?v=<v>">
+</script>
+</body>
+</html>
