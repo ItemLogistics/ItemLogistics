@@ -1,8 +1,8 @@
 {
-"barcode-lookup-miss|staff|en": {"answer":{"status":200,"type":"application/json","body":[]},"db":{}},
+"barcode-lookup-miss|staff|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Lookup failed: no connection."}},"db":{}},
 "sds-lookup|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Lookup failed: no connection.","suggestions":[]}},"db":{}},
 "metadata-refresh|manager|en": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Lookup failed: no connection."}},"db":{}},
-"barcode-lookup-miss-de|staff|de": {"answer":{"status":200,"type":"application/json","body":[]},"db":{}},
+"barcode-lookup-miss-de|staff|de": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Suche fehlgeschlagen: keine Verbindung."}},"db":{}},
 "sds-lookup-de|manager|de": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Suche fehlgeschlagen: keine Verbindung.","suggestions":[]}},"db":{}},
 "metadata-refresh-de|manager|de": {"answer":{"status":200,"type":"application/json","body":{"success":false,"error":"Suche fehlgeschlagen: keine Verbindung."}},"db":{}},
 "sds-lookup-missing-item|manager|en": {"answer":{"status":404,"type":"application/json","body":{"error":"Item not found."}},"db":{}},

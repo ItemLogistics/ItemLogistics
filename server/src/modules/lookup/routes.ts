@@ -12,7 +12,7 @@ import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
-import type { Failure, Lookups } from '../../lib/outbound/get.ts';
+import type { Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
 import { moduleOn } from '../../lib/settings.ts';
 import type { Texts } from '../texts/catalog.ts';
@@ -20,13 +20,11 @@ import { language } from '../../visitor.ts';
 import { askAgain, barcodeJson, createBarcodeLookup, writeLeft } from './barcode.ts';
 import type { CacheLog } from './cache.ts';
 import { deleteMetadata, listMetadata, metadataById, saveRefreshMiss, updateMetadata } from './explorer.ts';
-import { serviceOf } from './sources.ts';
+import { ANSWERED, serviceOf } from './sources.ts';
 import { registerSwitchRoutes, serviceOn } from './switches.ts';
 
 const WRITERS = ['Admin', 'Manager'];
 const BARCODE = { fields: { barcode: 'string' }, phase: 'binding', onError: 'aspnet' } as const;
-/** Failures where the service answered, just not with data: the refresh says "No data returned from the source.". */
-const ANSWERED: ReadonlySet<Failure> = new Set(['status', 'too-big', 'redirect', 'invalid-url']);
 
 export interface LookupOptions {
     readonly db: DbAccess | null;
@@ -52,7 +50,10 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         if (query instanceof Response) return query;
         const barcode = trimNet(query.barcode);
         if (isBlank(barcode)) return ok(c, 'barcode required', 400);
-        return ok(c, (await lookUp!(barcode)).map(barcodeJson));
+        const answer = await lookUp!(barcode);
+        // Every source asked failed to connect: said as the refresh says it (#65 step 8e, owner decision O3)
+        if (answer === 'offline') return ok(c, { success: false, error: texts.translator(language(c))('Lookup failed: no connection.') });
+        return ok(c, answer.map(barcodeJson));
     });
 
     app.get('/api/metadata', (c) => refused(c, db, SIGNED_IN) ?? moduleOff(c) ?? ok(c, db!.read(listMetadata)));

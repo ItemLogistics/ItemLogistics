@@ -1,11 +1,13 @@
 // t-lookup.mjs <port>: the barcode lookup in the browser, answered by Node (#65 step 7f), against the fake upstream of
 // the contract's phase L (tests/contract/lib/upstream.mjs; the app is started again with it as its https proxy and its
-// CA, app.sh APP_HTTPS_PROXY and APP_CA_FILE): the product modal finds a book; a source that hangs is given up within
+// CA, app.sh APP_HTTPS_PROXY and APP_CA_FILE): the product modal finds a book, and of three lookups in a row it keeps
+// the third's answer when the first two answer or fail last; a source that hangs is given up within
 // the budget (closed by 10.5 s), a barcode source and PubChem each; the explorer refreshes a row from its own source only and deletes a linked row;
 // the switches of the card "Connections to the internet" (Settings > General) turn a source off, which the card's rows
 // and the refresh then say, in English and German (with PubChem off the safety data lookup asks nobody and the Edit
 // view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g;
-// without a network the refresh and the safety data lookup say so in both, and a saved sheet is still attached; Clear
+// without a network the product modal (a barcode asked nowhere before), the refresh and the safety data lookup say so
+// in both, and a saved sheet is still attached; Clear
 // deletes the saved lookups; a GET to either lookup route answers 405. At the end .NET's log file and its output must
 // not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: the forwarder logs no query string). Nothing
 // leaves the machine: the upstream answers on 127.0.0.1 from fixture files.
@@ -23,6 +25,10 @@ const db = (sql, ...a) => {
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
 const ISBN = '9780000000002', UPC = '4000000000024', REFRESH = '4000000000079', HANGS = '4000000000116', GONE = '4000000000123';
+// Asked only without a network, so no miss of it is saved
+const OFFLINE_UPC = '4000000000130';
+// No source knows it: the third of three lookups in a row
+const MISS = '4000000000147';
 const HANGS_SDS = 'Hexane';
 
 // The fake upstream, and the app again with it (the data of demo.sh is kept)
@@ -52,16 +58,16 @@ const toast = (p, text) => p.locator('#toast-container .toast-body', { hasText: 
   .waitFor({ timeout: 15000 }).then(() => true, () => false);
 
 // The product modal: the barcode goes to the three sources at once, Open Library finds it
-const lookUp = async barcode => {
-  await page.evaluate(() => openAddItemModal());
-  await page.fill('#add-sku', barcode);
-  const answer = page.waitForResponse(r => r.url().includes('/api/barcode-lookup'), { timeout: 20000 });
-  await page.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
+const lookUp = async (barcode, p = page) => {
+  await p.evaluate(() => openAddItemModal());
+  await p.fill('#add-sku', barcode);
+  const answer = p.waitForResponse(r => r.url().includes('/api/barcode-lookup'), { timeout: 20000 });
+  await p.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
   const res = await answer;
   // The server's time only (request sent to answer received), not the click or the browser's work around it
   const { requestStart, responseStart } = res.request().timing();
   const took = requestStart >= 0 && responseStart >= 0 ? Math.round(responseStart - requestStart) : null;
-  await page.locator('#upc-lookup-spinner.d-none').waitFor({ state: 'attached', timeout: 5000 });
+  await p.locator('#upc-lookup-spinner.d-none').waitFor({ state: 'attached', timeout: 5000 });
   return { status: res.status(), took };
 };
 await page.goto('/Inventory');
@@ -72,6 +78,63 @@ ok((await book.innerText()).includes('Open Library'), 'modal: its source is name
 ok(hosts() === 'api.upcitemdb.com,openlibrary.org,world.openfoodfacts.org', 'modal: the three sources are asked');
 await page.screenshot({ path: shots + 'lookup-modal.png' });
 await page.keyboard.press('Escape');
+
+// Three lookups in a row, the first two answered last: the browser holds the first two calls, then answers the first
+// with a product of its own and lets the second fail (route.abort, as a dropped connection). Both late answers are
+// dropped, so the modal and "Use This" keep the third's answer (nothing found), no error alert shows and the spinner
+// is off. A browser of its own without the service worker: page.route does not see the calls of a page the service
+// worker controls, which it does once it has started
+const two = await open(port, { locale: 'en-US', serviceWorkers: 'block' });
+const sp = two.page;
+await sp.goto('/Inventory');
+const LOOKUP_ROUTE = '**/api/barcode-lookup*';
+const LATE = 'Late Answer Product';
+const routed = [];
+let release;
+const held = new Promise(r => { release = r; });
+await sp.route(LOOKUP_ROUTE, async route => {
+  const url = route.request().url();
+  const which = url.includes(`barcode=${ISBN}`) ? 'first' : url.includes(`barcode=${UPC}`) ? 'second'
+    : url.includes(`barcode=${MISS}`) ? 'third' : 'other';
+  routed.push(which);
+  if (which !== 'first' && which !== 'second') return route.continue();
+  await held;
+  if (which === 'first') await route.fulfill({ json: [{ id: 0, name: LATE, source: 'openlibrary' }] });
+  else await route.abort('connectionreset');
+});
+const lookUpIn = b => sp.evaluate(v => {
+  document.getElementById('add-sku').value = v;
+  document.querySelector('#addItemModal button[onclick^="openUpcLookup"]').click();
+}, b);
+await sp.evaluate(() => openAddItemModal());
+await sp.fill('#add-sku', ISBN);
+await sp.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
+await lookUpIn(UPC);
+const third = sp.waitForResponse(r => r.url().includes(`barcode=${MISS}`), { timeout: 20000 }).then(() => true, () => false);
+await lookUpIn(MISS);
+const answered = await third;
+const shown = await sp.locator('#upc-lookup-empty:not(.d-none)').waitFor({ state: 'attached', timeout: 5000 })
+  .then(() => true, () => false);
+const late = sp.waitForResponse(r => r.url().includes(`barcode=${ISBN}`), { timeout: 20000 }).then(() => true, () => false);
+const failed = sp.waitForEvent('requestfailed', { predicate: r => r.url().includes(`barcode=${UPC}`), timeout: 20000 })
+  .then(() => true, () => false);
+release();
+const lateCame = await late, failCame = await failed;
+// The late answers' callbacks run in the page shortly after the response or the failure: half a second gives them
+// time to change the modal, as they would without the check of the lookup's number
+await sp.waitForTimeout(500);
+const after = await sp.evaluate(() => ({
+  results: _upcResults.map(r => r.name), cards: document.querySelectorAll('#upc-lookup-results .card').length,
+  alerts: document.querySelectorAll('#upc-lookup-results .alert').length,
+  empty: !document.getElementById('upc-lookup-empty').classList.contains('d-none'),
+  spinner: !document.getElementById('upc-lookup-spinner').classList.contains('d-none'),
+}));
+ok(answered && shown && lateCame && failCame && after.results.length === 0 && after.cards === 0 && after.alerts === 0
+  && after.empty && !after.spinner,
+  'three lookups: the late answer and the late failure of the first two are dropped, the third one\'s answer stays',
+  { routed, answered, shown, lateCame, failCame, ...after });
+await two.browser.close();
+up.take();
 
 // A source that hangs: the others answer, the lookup gives up within its budget of 10 s. The fake source measures when
 // Node closes its connection (the budget's own time, 10.5 s at most); the browser's time adds the forwarding and the
@@ -218,6 +281,22 @@ await sw('upcitemdb').waitFor({ timeout: 10000 });
 await sw('upcitemdb').check();
 await Promise.all([page.waitForNavigation({ timeout: 10000 }), page.click('#lookup-sources-save')]);
 await up.close();
+// The product modal: both barcode sources are refused at once (the proxy is gone), so it says so and shows no empty state
+for (const [p, text, lang] of [[page, 'Lookup failed: no connection.', 'en'], [de.page, 'Suche fehlgeschlagen: keine Verbindung.', 'de']]) {
+  await p.goto('/Inventory');
+  const offline = await lookUp(OFFLINE_UPC, p);
+  const alert = p.locator('#upc-lookup-results .alert-warning');
+  ok(offline.status === 200 && await alert.count() === 1 && (await alert.innerText()).trim() === text,
+    `offline: the product modal says so (${lang})`, { ...offline, alert: await alert.allInnerTexts() });
+  ok(await p.locator('#upc-lookup-empty:not(.d-none)').count() === 0, `offline: no empty state (${lang})`);
+  if (lang === 'en') {
+    await p.locator('#upcLookupModal.show').waitFor({ timeout: 5000 });
+    await p.waitForTimeout(400);
+    await p.screenshot({ path: shots + 'lookup-offline.png' });
+  }
+  await p.keyboard.press('Escape');
+}
+ok(db('SELECT 1 FROM LookupCache WHERE Query = ?', OFFLINE_UPC).length === 0, 'offline: nothing saved for the barcode');
 for (const [p, text, lang] of [[page, 'Lookup failed: no connection.', 'en'], [de.page, 'Suche fehlgeschlagen: keine Verbindung.', 'de']]) {
   await explorer(p);
   await refresh(p, REFRESH);
@@ -257,7 +336,7 @@ await browser.close();
 // .NET's log: neither its output nor its log file holds a barcode that was looked up
 const files = dir => readdirSync(dir).flatMap(f => statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]);
 const logs = [join(H, `.data/log-${port}`), ...files(join(H, `.data/${port}/logs`))];
-const leaked = logs.filter(f => [ISBN, UPC, REFRESH, HANGS, GONE, HANGS_SDS, 'Acetone', 'acetone', 'Xylene', 'Aceton']
+const leaked = logs.filter(f => [ISBN, UPC, REFRESH, HANGS, GONE, OFFLINE_UPC, MISS, HANGS_SDS, 'Acetone', 'acetone', 'Xylene', 'Aceton']
   .some(b => readFileSync(f, 'utf8').includes(b)));
 ok(logs.length >= 2 && leaked.length === 0, 'logs: no barcode or chemical name in .NET\'s log', { logs: logs.length, leaked });
 rmSync(caDir, { recursive: true, force: true });

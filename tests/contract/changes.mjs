@@ -26,22 +26,7 @@ const LOGIN_BRAKE = text => ({ answer: { status: 429, type: 'text/plain', body: 
 const FORGOT_BRAKE = text => ({ answer: { status: 429, type: 'text/html', body: partial({ alerts: [maskText(text)] }) }, db: whole({}) });
 
 export default [
-    // Step 8: the frame and the first pages in Node, the sign-in brake
-    {
-        id: 'barcode-lookup-offline',
-        issue: 65,
-        summary: 'A barcode lookup whose every source asked failed for the connection says so instead of "no products"',
-        level: 'must',
-        step: 8,
-        answers: {
-            'writes-lookups|barcode-lookup-miss|staff|en':
-                { answer: { body: { success: false, error: 'Lookup failed: no connection.' } } },
-            'writes-lookups|barcode-lookup-miss-de|staff|de':
-                { answer: { body: { success: false, error: 'Suche fehlgeschlagen: keine Verbindung.' } } },
-        },
-        note: 'Owner decision O3 (8e): the barcode modal offline. With every source switched off the answer stays [] '
-            + '(lookups-airgap-named).',
-    },
+    // Step 8: the sign-in brake
     {
         id: 'login-brake',
         issue: 65,

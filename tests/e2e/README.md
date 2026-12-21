@@ -99,10 +99,12 @@ Node server.
   they never show a key.
 - `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f),
   and the safety data sheet in the item's Edit view (7g): attached from the fake PubChem, a PubChem that hangs given
-  up within the budget, then the saved sheet attached while offline.
+  up within the budget, then the saved sheet attached while offline. Of three lookups in a row whose first answers and
+  second fails last, the product modal keeps the third's answer (#65 step 8e; the browser holds the first two calls).
   It stops the app and starts it again with `APP_HTTPS_PROXY` and `APP_CA_FILE` pointing at the fake upstream of the
   contract's phase L (`tests/contract/lib/upstream.mjs`, on `127.0.0.1`, answers from fixture files, a barcode source
-  and PubChem made to hang), and closes that upstream near its end to check the offline answers. The hang checks take
+  and PubChem made to hang), and closes that upstream near its end to check the offline answers (the product modal
+  since #65 step 8e, the refresh and the safety data lookup). The hang checks take
   the budget's time where the upstream sees Node close the connection (10.5 s at most); the browser's time adds the
   forwarding and the write, which the other shards can stretch on a small runner, so it only has to stay below 12 s
   (the forwarder gives up at 15 s). The app is left pointing at a closed proxy, so it has to stay the last test of its

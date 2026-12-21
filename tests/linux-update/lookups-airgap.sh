@@ -2,14 +2,16 @@
 # docs/linux-tests.md), sourced by scenarios.sh after notify.sh and n1.sh, whose helpers it uses. All three scenarios
 # run with the air-gap drop-in and without the loopback guard, so Node's own rules meet what the server has:
 # - lookups-airgap: no route out and no resolver that can be reached, as on an air-gapped site; every lookup answers
-#   within 1 s, each service gets one warn line (lookup-down), and switched off it is not asked.
+#   within 1 s, each service gets one warn line (lookup-down), and switched off it is not asked. A barcode lookup whose
+#   every service asked failed says "Lookup failed: no connection." (#65 step 8e); with the services off it answers [].
 # - lookups-dns-hang: a resolver on localhost that never answers (three of them, so a name hangs 30 s, glibc's worst
 #   case); every lookup answers within 10.5 s, also while a Manager clicks Refresh on five product data rows of each
 #   source ten times in a minute, and the notification sender keeps sending to the loopback receiver, by a name
 #   (localhost) that needs the same thread pool as the hung lookups.
 # - lookups-airgap-named: the drop-in with names that resolve (as with a resolver in the LAN): the four hosts are named
 #   to the dummy address outside the LAN, whose packets the drop-in drops, so a call ends only at the 10 s budget;
-#   every lookup answers within 10.5 s until each service is down (lookup-down, timeout), then within 1 s.
+#   every lookup answers within 10.5 s until each service is down (lookup-down, timeout), then within 1 s, the barcode
+#   lookups with the offline answer.
 # All: the barcodes and chemical names asked are in no line of the journal or the app's log files afterwards.
 # shellcheck shell=sh
 
@@ -19,6 +21,8 @@ BARCODES="4711000000017 4711000000024 4711000000031 4711000000048 4711000000055"
 NAMES="Ctestylacetat Ctestanol"
 LIMIT_AIRGAP=1.0 LIMIT_HANG=10.5
 OFFLINE='Lookup failed: no connection.'
+# The barcode lookup's answer when every service asked failed for a connection reason (#65 step 8e)
+OFFLINE_JSON='{"success":false,"error":"Lookup failed: no connection."}'
 
 # token_of <jar>: the token of a page of that sign-in, in $JARS/<jar>.token.
 token_of() { [ "$(get "$1" /Inventory)" = 200 ] && page_token >"$JARS/$1.token" && [ -s "$JARS/$1.token" ]; }
@@ -92,8 +96,8 @@ s_lookups_airgap() {
   expect "  ... switched on again" "$r" 200
   sleep 1 && t=$(now_j)
   r=$(look admin "/api/barcode-lookup?barcode=$ISBN")
-  check "the first barcode lookup (an ISBN: all three services) answers [] within $LIMIT_AIRGAP s ($r)" \
-    sh -c "[ '${r% *}' = 200 ] && [ \"\$(cat /tmp/look.out)\" = '[]' ] && awk 'BEGIN { exit !(${r#* } <= $LIMIT_AIRGAP) }'"
+  check "the first barcode lookup (an ISBN: all three services) says \"$OFFLINE\" within $LIMIT_AIRGAP s ($r)" \
+    sh -c "[ '${r% *}' = 200 ] && [ \"\$(cat /tmp/look.out)\" = '$OFFLINE_JSON' ] && awk 'BEGIN { exit !(${r#* } <= $LIMIT_AIRGAP) }'"
   r=$(look admin "/api/sds/lookup?itemId=0&name=Ctestanol")
   check "the first SDS lookup says \"$OFFLINE\" within $LIMIT_AIRGAP s ($r)" \
     sh -c "[ '${r% *}' = 200 ] && grep -qF '$OFFLINE' /tmp/look.out && awk 'BEGIN { exit !(${r#* } <= $LIMIT_AIRGAP) }'"
@@ -183,8 +187,8 @@ s_lookups_dns_hang() {
   md_rows openfoodfacts "4711000000086 4711000000093 4711000000109 4711000000116 4711000000123"
   t=$(now_j)
   r=$(look admin "/api/barcode-lookup?barcode=$ISBN")
-  check "a barcode lookup (all three services) answers [] within $LIMIT_HANG s ($r)" \
-    sh -c "[ '${r% *}' = 200 ] && [ \"\$(cat /tmp/look.out)\" = '[]' ] && awk 'BEGIN { exit !(${r#* } <= $LIMIT_HANG) }'"
+  check "a barcode lookup (all three services) says \"$OFFLINE\" within $LIMIT_HANG s ($r)" \
+    sh -c "[ '${r% *}' = 200 ] && [ \"\$(cat /tmp/look.out)\" = '$OFFLINE_JSON' ] && awk 'BEGIN { exit !(${r#* } <= $LIMIT_HANG) }'"
   r=$(look admin "/api/sds/lookup?itemId=0&name=Ctestylacetat")
   check "an SDS lookup says \"$OFFLINE\" within $LIMIT_HANG s ($r)" \
     sh -c "[ '${r% *}' = 200 ] && grep -qF '$OFFLINE' /tmp/look.out && awk 'BEGIN { exit !(${r#* } <= $LIMIT_HANG) }'"
@@ -256,7 +260,7 @@ s_lookups_airgap_named() {
     "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://openlibrary.org:443/)" 200
   expect "from the app's cgroup: openlibrary.org ($OUTSIDE_IP) is blocked by the drop-in" "$(curl_as_app http://openlibrary.org:443/)" 000
   t=$(now_j)
-  until_fast "barcode lookups of an ISBN (all three services)" "/api/barcode-lookup?barcode=$ISBN" '[ "$(cat /tmp/look.out)" = "[]" ]'
+  until_fast "barcode lookups of an ISBN (all three services)" "/api/barcode-lookup?barcode=$ISBN" '[ "$(cat /tmp/look.out)" = "$OFFLINE_JSON" ]'
   until_fast "SDS lookups" "/api/sds/lookup?itemId=0&name=Ctestanol" "grep -qF '$OFFLINE' /tmp/look.out"
   expect "one warn line per service: lookup-down, timeout" "$(downs "$t")" \
     'openfoodfacts timeout,openlibrary timeout,pubchem timeout,upcitemdb timeout'

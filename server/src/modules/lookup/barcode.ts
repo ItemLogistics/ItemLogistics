@@ -7,14 +7,18 @@
 //   - Lookups of one barcode at the same time share one promise; the write re-reads ProductMetadata inside its
 //     BEGIN IMMEDIATE and answers the rows it finds instead of saving the products twice (no unique index: it would
 //     break the inserts of the release before).
-//   - Nothing found: [] (also when every source failed or is switched off; decision 22, until step 8).
+//   - Nothing found: [], unless at least one source was asked and every source asked failed for a connection reason
+//     (connectionFailed): then 'offline', which the route answers as {success: false, error: "Lookup failed: no
+//     connection."} (#65 step 8e, owner decision O3). No source asked (all off, none fitting the code, or each with a
+//     saved miss), a mix of a miss and a failure, and a saved miss of a source that is on and fits the code stay []: a
+//     miss, fresh or saved, is a true "not found" of that source.
 import type { DbAccess } from '../../lib/db-access.ts';
 import { WRITE_DEADLINE_MS } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
 import { all, efDate, type Db, type Row } from '../../db/sqlite.ts';
 import { CacheLog, MISS_DAYS, readCache, writeCache, type CacheEntry } from './cache.ts';
-import { ask, asks, BARCODE_SERVICES, type Asked, type BarcodeService, type Product } from './sources.ts';
+import { ask, asks, BARCODE_SERVICES, connectionFailed, type Asked, type BarcodeService, type Product } from './sources.ts';
 import { serviceOn } from './switches.ts';
 
 const COLUMNS = 'Id, Barcode, Source, Name, Description, ImageUrl, Brand, Category, Size, Weight, FetchedAt';
@@ -53,22 +57,29 @@ export interface BarcodeDeps {
     readonly now: () => number;
 }
 
-/** The lookup of a barcode (trimmed, not blank); never rejects for a source or the cache, only for the database. */
-export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Promise<Row[]> {
-    const inFlight = new Map<string, Promise<Row[]>>();
+/** What a barcode lookup gives: the rows found (or none), or 'offline' when every source asked failed to connect. */
+export type BarcodeAnswer = Row[] | 'offline';
 
-    async function lookUp(barcode: string): Promise<Row[]> {
+/** The lookup of a barcode (trimmed, not blank); never rejects for a source or the cache, only for the database. */
+export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Promise<BarcodeAnswer> {
+    const inFlight = new Map<string, Promise<BarcodeAnswer>>();
+
+    async function lookUp(barcode: string): Promise<BarcodeAnswer> {
         const started = performance.now();
         const signal = deps.lookups.budget();
         const at = new Date(deps.now());
-        // Switches and saved misses in one read
-        const asked = deps.db.read((d) => BARCODE_SERVICES.filter((s) => asks(s, barcode) && serviceOn(d, s)
-            && readCache(d, s, barcode, at, deps.cacheLog)?.outcome !== 'miss'));
+        // Switches and saved misses in one read: a source that is on, fits the code and has no saved miss is asked
+        const { asked, missSaved } = deps.db.read((d) => {
+            const on = BARCODE_SERVICES.filter((s) => asks(s, barcode) && serviceOn(d, s));
+            const saved = on.filter((s) => readCache(d, s, barcode, at, deps.cacheLog)?.outcome === 'miss');
+            return { asked: on.filter((s) => !saved.includes(s)), missSaved: saved.length > 0 };
+        });
         const answers = await Promise.all(asked.map((s) => ask(deps.lookups, s, barcode, signal)));
         const found = answers.flatMap((a) => (a.kind === 'found' ? [a.product] : []));
         const misses: CacheEntry[] = asked.flatMap((service, i) => (answers[i]!.kind === 'miss'
             ? [{ service, query: barcode, outcome: 'miss' as const, result: null, days: MISS_DAYS }] : []));
-        if (found.length === 0 && misses.length === 0) return [];
+        if (found.length === 0 && misses.length === 0)
+            return !missSaved && answers.length > 0 && answers.every(connectionFailed) ? 'offline' : [];
         const written = new Date(deps.now());
         return deps.db.write((d) => {
             writeCache(d, misses, written, deps.cacheLog);
