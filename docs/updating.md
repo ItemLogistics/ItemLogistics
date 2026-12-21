@@ -182,7 +182,8 @@ Pages keep their addresses; a page left open over the update gets 405 on its loo
 - **On a server without internet** switch the four lookup services off on the card "Connections to the internet"
   (Settings), or switch both the `lookup` and the `sds` module off (PubChem belongs to `sds`, not to `lookup`). Left
   on, a service that failed is marked down for 5 minutes (one warn line `lookup-down` each) and answers at once
-  meanwhile ("No products found for this barcode.", "Lookup failed: no connection."). How soon depends on the DNS:
+  meanwhile ("Lookup failed: no connection."; switched off, the barcode window says "No products found for this
+  barcode." instead). How soon depends on the DNS:
   - no resolver can be reached, or it says the name is unknown: down at the first call;
   - a resolver in the LAN knows the names: down only after two calls of 10 s each, because the air-gap drop-in drops
     the packets;

@@ -1,7 +1,7 @@
 // The barcode lookup in Node (src/modules/lookup, #65 step 7f): each source read as BarcodeMetadataFetcher read it
 // (taken whole or dropped whole), the image filter, the barcodes never sent, the order of the answer, one lookup for
-// lookups of one barcode at the same time, the switches, and the down state and slots of lib/outbound/get.ts as the
-// lookups meet them.
+// lookups of one barcode at the same time, the switches, the down state and slots of lib/outbound/get.ts as the
+// lookups meet them, and the answer when every source asked failed to connect (#65 step 8e, owner decision O3).
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
@@ -12,6 +12,7 @@ import { rows, setting, sql } from './step7-helpers.ts';
 
 const ISBN = '9780000000002';
 const NO_CONNECTION = { success: false, error: 'Lookup failed: no connection.' };
+const NO_CONNECTION_DE = { success: false, error: 'Suche fehlgeschlagen: keine Verbindung.' };
 // The parse of get.ts with its reviver, as the sources get it
 const read = async (service: 'openlibrary' | 'upcitemdb' | 'openfoodfacts', json: string, barcode = ISBN) => {
     const t = { after: (fn: () => Promise<void> | void) => void after.push(fn) };
@@ -211,9 +212,9 @@ test('repeated refreshes while a service hangs hold at most one call of it; the 
         assert.ok(performance.now() - asked < 5 * SECOND, `refresh ${i}: ${performance.now() - asked} ms`);
     }
     assert.deepEqual(app.got.map((g) => g.split(' ')[0]), ['upcitemdb'], 'still one probe');
-    // The three calls the budget ended still hold every slot
+    // The three calls the budget ended still hold every slot: each source asked ends waiting for one, said as no connection
     app.got.length = 0;
-    assert.deepEqual(await (await app.lookUp('9780000000002')).json(), []);
+    assert.deepEqual(await (await app.lookUp('9780000000002')).json(), NO_CONNECTION);
     assert.deepEqual(app.got, [], 'no slot left for Open Library and Open Food Facts within the hold');
 });
 
@@ -235,4 +236,62 @@ test('a refresh that fails keeps a down service down 5 minutes from then; refres
     assert.deepEqual(app.got.map((g) => g.split(' ')[0]), ['upcitemdb'], 'one call: the first probe holds its slot');
     await sleep(Math.max(0, downAt + DOWN_S * second + 500 - performance.now()));
     assert.equal(app.lookups.isDown('upcitemdb'), true, 'past the first window: down 5 minutes from the failed probe');
+});
+
+test('every source asked refused: the answer says no connection in the visitor\'s language, and nothing is saved', async (t) => {
+    const app = await lookupApp(t, {}, 1000, ['openlibrary', 'upcitemdb', 'openfoodfacts']);
+    const res = await app.lookUp('4000000000024');
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), NO_CONNECTION, 'a UPC: Open Library is not asked, the two asked both failed');
+    assert.deepEqual(await (await app.lookUp('4000000000031', 'Staff', 'de')).json(), NO_CONNECTION_DE);
+    assert.equal(app.lookups.isDown('upcitemdb') && app.lookups.isDown('openfoodfacts'), true);
+    // Port 1 refused the calls (lookup-helpers.ts): nothing listens there
+    assert.deepEqual(app.lines.filter((l) => l.fields['event'] === 'lookup-down').map((l) => [l.fields['service'], l.fields['outcome']]).sort(),
+        [['openfoodfacts', 'refused'], ['upcitemdb', 'refused']], 'each source down as refused');
+    // Two sources down (not called), Open Library refused: the same answer
+    assert.deepEqual(await (await app.lookUp(ISBN)).json(), NO_CONNECTION);
+    assert.deepEqual(rows(app.file, 'SELECT * FROM LookupCache'), []);
+    assert.deepEqual(rows(app.file, 'SELECT * FROM ProductMetadata'), []);
+    // A stored product is answered as before, nothing asked
+    sql(app.file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES ('4000000000048', 'upcitemdb', 'Kept', '2026-01-01 00:00:00')");
+    assert.deepEqual((await (await app.lookUp('4000000000048')).json() as { name: string }[]).map((r) => r.name), ['Kept']);
+    // No source asked: every one switched off, or a barcode none may be sent
+    assert.deepEqual(await (await app.lookUp('.')).json(), []);
+    for (const s of ['openlibrary', 'upcitemdb', 'openfoodfacts']) setting(app.file, `privacy.lookup.${s}`, 'false');
+    assert.deepEqual(await (await app.lookUp('4000000000055')).json(), []);
+    assert.deepEqual(app.got, []);
+});
+
+test('every source asked timed out within the budget: no connection', async (t) => {
+    const app = await lookupApp(t, { upcitemdb: () => 'hang', openfoodfacts: () => 'hang' }, SECOND);
+    const started = performance.now();
+    assert.deepEqual(await (await app.lookUp('4000000000024')).json(), NO_CONNECTION);
+    assert.ok(performance.now() - started < 10 * SECOND + 500);
+    assert.deepEqual(rows(app.file, 'SELECT * FROM LookupCache'), []);
+});
+
+test('an answer of any source asked keeps today\'s answer: a miss, a 5xx, no JSON, a product', async (t) => {
+    const replies: Record<string, Reply> = { '4000000000017': [404, {}], '4000000000024': [503, {}], '4000000000031': [200, 'not json'],
+        '4000000000048': [200, UPC()] };
+    const app = await lookupApp(t, { upcitemdb: (b) => replies[b]! }, 1000, ['openfoodfacts']);
+    for (const barcode of ['4000000000017', '4000000000024', '4000000000031'])
+        assert.deepEqual(await (await app.lookUp(barcode)).json(), [], barcode);
+    assert.deepEqual((await (await app.lookUp('4000000000048')).json() as { source: string }[]).map((r) => r.source), ['upcitemdb']);
+    assert.equal(app.lookups.isDown('openfoodfacts'), true, 'the other source failed each time');
+    assert.deepEqual(rows(app.file, 'SELECT Service, Query FROM LookupCache'), [{ Service: 'upcitemdb', Query: '4000000000017' }]);
+    // The saved miss: UPC Item DB is not asked again, and its "not found" still holds next to the source that failed
+    app.got.length = 0;
+    assert.deepEqual(await (await app.lookUp('4000000000017')).json(), []);
+    assert.deepEqual(app.got, []);
+    // The source with the saved miss switched off: only the failing source is left, so no connection
+    setting(app.file, 'privacy.lookup.upcitemdb', 'false');
+    assert.deepEqual(await (await app.lookUp('4000000000017')).json(), NO_CONNECTION);
+});
+
+test('each source asked has a saved miss: nothing is asked, the answer stays []', async (t) => {
+    const app = await lookupApp(t, {});
+    assert.deepEqual(await (await app.lookUp('4000000000017')).json(), []);
+    app.got.length = 0;
+    assert.deepEqual(await (await app.lookUp('4000000000017')).json(), []);
+    assert.deepEqual(app.got, []);
 });

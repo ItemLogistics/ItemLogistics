@@ -42,8 +42,17 @@ const SERVICE_OF = (path: string): ['openlibrary' | 'upcitemdb' | 'openfoodfacts
     return m === null ? null : ['openfoodfacts', decodeURIComponent(m[1]!)];
 };
 
-/** The sources: each request answered by its service's reply (missing: 404). */
-export async function sources(t: T, replies: Replies, second = 1000): Promise<Sources> {
+/**
+ * The origin of a service that refuses every call: loopback port 1. No test and no service of the suites listens there,
+ * and unlike a freed ephemeral port, no other test picks it by chance between the setup and the calls. Nothing else
+ * keeps it free: a root runner, or a container that lets any user bind low ports, could listen there, and then these
+ * sources would answer. fetch does not send to it ("bad port"), so http.ts sends the call by node:http, which ends as
+ * refused; refused and bad-port are both connection failures. The offline test checks that the outcome is refused.
+ */
+const REFUSED = 'http://127.0.0.1:1';
+
+/** The sources: each request answered by its service's reply (missing: 404); a service in `closed` refuses every call. */
+export async function sources(t: T, replies: Replies, second = 1000, closed: readonly Service[] = []): Promise<Sources> {
     const got: string[] = [];
     const agents: string[] = [];
     const sockets = new Set<Socket>();
@@ -64,19 +73,19 @@ export async function sources(t: T, replies: Replies, second = 1000): Promise<So
         server.close(() => resolve());
     }));
     const services = Object.fromEntries((['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'] as const)
-        .map((s) => [s, { origin, domain: `${s}.invalid` }])) as Record<Service, ServiceHost>;
+        .map((s) => [s, { origin: closed.includes(s) ? REFUSED : origin, domain: `${s}.invalid` }])) as Record<Service, ServiceHost>;
     const lines: LogLine[] = [];
     const log: Log = (level, msg, fields = {}) => void lines.push({ level, msg, fields });
     return { got, agents, services, lookups: createLookups({ log, outbound: 'loopback', second, services }), lines, log };
 }
 
 /** A database with the lookup module as it comes (on), and the app with the sources' lookups. */
-export async function lookupApp(t: T & { after(fn: () => void): void }, replies: Replies, second = 1000) {
+export async function lookupApp(t: T & { after(fn: () => void): void }, replies: Replies, second = 1000, closed: readonly Service[] = []) {
     const file = stepDb(t, 'lookup', false);
-    const src = await sources(t, replies, second);
+    const src = await sources(t, replies, second, closed);
     const app = stepApp(file, undefined, undefined, { outbound: src.lookups, log: src.log });
-    const lookUp = (barcode: string, roles = 'Staff') =>
-        app.call(`/api/barcode-lookup?barcode=${encodeURIComponent(barcode)}`, { method: 'POST', roles, type: null });
+    const lookUp = (barcode: string, roles = 'Staff', culture = 'en') =>
+        app.call(`/api/barcode-lookup?barcode=${encodeURIComponent(barcode)}`, { method: 'POST', roles, type: null, culture });
     return { file, ...src, ...app, lookUp };
 }
 

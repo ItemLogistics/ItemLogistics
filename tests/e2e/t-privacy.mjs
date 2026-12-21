@@ -1,4 +1,5 @@
-// t-privacy.mjs <port> [worktree]: no request leaves the machine, also on the lookup pages (#65 step 7i); the switches for tunnels, update checks and map links. Needs the app
+// t-privacy.mjs <port> [worktree]: no request leaves the machine, also on the lookup pages (#65 step 7i; the product modal
+// says there is no connection, step 8e); the switches for tunnels, update checks and map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
 import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { readFileSync, readlinkSync } from 'node:fs';
@@ -38,6 +39,9 @@ for(const name of ['chromium','firefox']){
  outside.length=0; const said=[]; await page.goto('/Inventory'); await page.evaluate(()=>openAddItemModal()); await page.fill('#add-sku','4006381333948');
    let ans=page.waitForResponse(r=>r.url().includes('/api/barcode-lookup'),{timeout:20000}); await page.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
    said.push((await ans).status()); await page.locator('#upc-lookup-spinner.d-none').waitFor({state:'attached',timeout:15000});
+   // No source can be reached: the modal says so (#65 step 8e, owner decision O3), not "no products found"
+   const offline=(await page.locator('#upc-lookup-results .alert-warning').allInnerTexts()).map(x=>x.trim()).join('|'), empty=await page.locator('#upc-lookup-empty:not(.d-none)').count();
+   ok(offline==='Suche fehlgeschlagen: keine Verbindung.'&&empty===0,name+': the product modal says there is no connection',offline+' empty='+empty);
  await page.goto('/Inventory'); await page.evaluate(()=>openMetadataExplorer()); await page.locator('#md-explorer-table-wrap:not(.d-none)').waitFor({timeout:10000});
    ans=page.waitForResponse(r=>r.url().includes('/refresh'),{timeout:20000}); await page.locator('#md-explorer-tbody tr',{hasText:'4006381333931'}).locator('button[onclick="mdRefresh(this)"]').click(); said.push((await ans).status());
  await page.goto('/Inventory'); await page.evaluate(id=>openEditModal(id),sdsItem); await page.click('#edit-tab-safety-btn'); await page.locator('#edit-sds-result',{hasText:'Ctest Ethanol'}).waitFor({timeout:10000});

@@ -43,6 +43,11 @@ export type Asked =
     | { readonly kind: 'unreadable' }
     | { readonly kind: 'failed'; readonly failure: Failure };
 
+/** Failures where the service answered, just not with data (a refresh says "No data returned from the source."). */
+export const ANSWERED: ReadonlySet<Failure> = new Set(['status', 'too-big', 'redirect', 'invalid-url']);
+/** Whether a source gave no answer for a connection reason: unreachable, a timeout, the budget, or the down state. */
+export const connectionFailed = (a: Asked): boolean => a.kind === 'failed' && !ANSWERED.has(a.failure);
+
 /** Whether a barcode may be sent at all. */
 export const sendable = (barcode: string): boolean => barcode.length <= MAX_QUERY && barcode !== '.' && barcode !== '..';
 

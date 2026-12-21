@@ -3,6 +3,8 @@
 // Loaded by the layout for signed-in visitors, after the lookup window and the safety data sheet window.
 var _upcLookupConfig = null;
 var _upcResults = [];
+// The number of the latest lookup: an answer of an earlier one that comes late is dropped
+var _upcLookupSeq = 0;
 var _upcSourceLabels = { 'openlibrary': 'Open Library', 'upcitemdb': 'UPC Item DB', 'openfoodfacts': 'Open Food Facts' };
 
 function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, badgeId, metadataIdInputId) {
@@ -18,6 +20,7 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
     }
     _upcLookupConfig = { skuInputId: skuInputId, nameInputId: nameInputId, matchedInputId: matchedInputId || null, sourceInputId: sourceInputId || null, badgeId: badgeId || null, metadataIdInputId: metadataIdInputId || null };
     _upcResults = [];
+    var seq = ++_upcLookupSeq;
 
     var spinner  = document.getElementById('upc-lookup-spinner');
     var empty    = document.getElementById('upc-lookup-empty');
@@ -31,7 +34,16 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
     fetch('/api/barcode-lookup?barcode=' + encodeURIComponent(sku), { method: 'POST' })
         .then(function(r) { return r.json(); })
         .then(function(data) {
+            if (seq !== _upcLookupSeq) return;
             spinner.classList.add('d-none');
+            // Every source asked failed to connect: the server says so in the visitor's language
+            if (data && data.success === false && data.error) {
+                var warning = document.createElement('div');
+                warning.className = 'alert alert-warning';
+                warning.textContent = String(data.error);
+                resultsEl.replaceChildren(warning);
+                return;
+            }
             _upcResults = data || [];
             if (!_upcResults.length) { empty.classList.remove('d-none'); return; }
             resultsEl.innerHTML = _upcResults.map(function(r, i) {
@@ -58,6 +70,7 @@ function openUpcLookup(skuInputId, nameInputId, matchedInputId, sourceInputId, b
             }).join('');
         })
         .catch(function() {
+            if (seq !== _upcLookupSeq) return;
             spinner.classList.add('d-none');
             resultsEl.innerHTML = '<div class="alert alert-danger">' + t('Lookup failed. Please try again.') + '</div>';
         });
