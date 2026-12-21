@@ -17,11 +17,13 @@ node --test tests/contract/*.test.mjs   # the static part: route lists, masking,
 
 `run.sh` builds and starts the app on a fresh database with `tests/e2e/app.sh`, creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
-`c-staff` with the admin's password, an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items
-and the fixtures of the cases, a fixed `local-api.key`), starts it again and runs
-`live/contract.test.mjs`: every case, then each module switched off in turn (see "Modules switched off"). That is phase
-A, which writes nothing. Then phase B: the app is stopped, `seed-contract.mjs <data dir> writes` adds the rows of the
-allowed writes, the app starts again and `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
+`c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (ids 5 and 6, named only by phase A's failed
+sign-ins), an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
+cases, a fixed `local-api.key`), starts it again and runs `live/contract.test.mjs`: every case, then each module
+switched off in turn (see "Modules switched off"). That is phase A, which writes nothing. Then phase B: the app is
+stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again (the Users counter back to 4;
+it fails if they are not the last users) and adds the rows of the allowed writes, the app starts again and
+`live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
 Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153. Known gap: .NET sorts the
@@ -108,7 +110,20 @@ Since step 5c the file also holds two pages whose headers the token check sets (
 X-Frame-Options: the sign-in page (`SAMEORIGIN`, never cached, the token cookie `inv_csrf`) and the public view, which
 keeps its own `ALLOWALL`. After the records `live/headers.test.mjs` checks the token of a page: two renders give two
 tokens and both are accepted, signed in (a client that does not exist is deleted, 200) and on the sign-in page (a user
-that does not exist, refused with its message); neither writes anything.
+that does not exist, refused with its message); neither writes anything. Since #65 step 8 also the pages of step 8 (mail ready: `keepHeaders`).
+
+## Page fingerprints
+
+Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `writes/pages-data.mjs`,
+`writes/signin-brake.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
+`fingerprint.test.mjs`): `{shell, body, scripts}` hash the frame with `{{body}}` and `{{scripts}}` in it, the inside of
+`<main>` and the page scripts (`expected/shells/`, `fragments/`). `framePage` lifts into `page` what varies by page or
+user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl` and `user` (`menu`, `name`:
+the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
+the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates.
+`expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
+`?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
+`cases/heads.mjs` covers the `head` rows of `routes-extra.json`.
 
 ## The Node server
 
@@ -223,23 +238,21 @@ reason in `NO_WRITE_CASE`):
   `SaveForecastSettings`, `SaveKitsSettings`, `SaveEmailSettings`) and `SavePublicViewSetting`
 - stopped before the effect: `SendTestEmail` (no address), `RestoreBackup` (no file), the HTTPS and tunnel forms (the
   proxy lock)
-- the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie,
-  so that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing
-  written), a token that does not exist and no sign-in to end; the signed-in roles and anonymous send them without the
-  token (Logout only anonymous, so that no shared sign-in is ended).
-  `/Auth/Setup` (the first admin exists) and `/Auth/ForgotPassword` (email delivery is not set up) only redirect, for
-  all seven identities
+- the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie, so
+  that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing written),
+  a token that does not exist and no sign-in to end; the signed-in roles and anonymous send them without the token
+  (Logout only anonymous, so that no shared sign-in is ended). `/Auth/Setup` (the first admin exists) and
+  `/Auth/ForgotPassword` (email delivery is not set up) only redirect, for all seven identities
 
 `CHECK_WRITES=1` proves that phase A writes nothing: `db-writes.mjs` saves every row before the cases and compares after
-them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt` (every request with the key),
-`Users.LastLoginAt`, the `ActivityLogs` rows of the action `Login` and the `login` notices in `Notifications` (the
-sign-in of the four users; `signInRow` in `lib/db-rows.mjs`). A failed sign-in
-writes nothing, so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is
-left out of every read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and so does the
-renewal before the sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for
-it.
-The compare runs only after a green phase A: a failed case stops run.sh first, and with `CONTRACT_TARGET=next`, where
-phase B still runs, the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=1`.
+them, before phase B adds its rows. It leaves out what a run changes without any case writing: `ApiKeys.LastUsedAt`
+(every request with the key), `Users.LastLoginAt`, the `ActivityLogs` rows of the action `Login` and the `login` notices
+in `Notifications` (the sign-in of the four users; `signInRow` in `lib/db-rows.mjs`). A failed sign-in writes nothing,
+so the page posts need no more exceptions. The table `Sessions` of the new server (step 5 of #65) is left out of every
+read of the rows, in both phases: each sign-in and sign-out of the harness writes it, and so does the renewal before the
+sign-out of phase B, and the checks of the write cases (signs in, sign-in ended) already stand for it. The compare runs
+only after a green phase A: a failed case stops run.sh first, and with `CONTRACT_TARGET=next`, where phase B still runs,
+the run prints that the compare was skipped. The CI job runs with `CHECK_WRITES=1`.
 
 ## Phase B: the allowed writes
 
@@ -258,25 +271,29 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `lib/notify-fixtures.mjs`, and the rows of #65 step 7c theirs in `lib/api-fixtures.mjs`, added last. All timestamps
   are fixed, except where a row depends on the clock (step 7c: purchase dates on the 1st of a month, movements and
   the grace of a rotated key relative to the seed; `monthsOwned` moves only when a run crosses a month's end).
-- **Reads first (#65 step 7c).** The GET cases that read every row of a table (valuation, forecast, the `/api/v1` list
-  and by-SKU, the vendor list and search) are the first area, `reads`, so they see the seed and the fixtures only.
-  `setting: {key: value}` sets `AppSettings` rows for one request (the forecast window) and puts them back;
-  `exactNumbers: true` keeps the JSON number lexemes of the answer in order (`numbers`), as the parsed body hides
-  `240.00` against `240`. `headers` (only as `anonymous`) are sent exactly as given, a list of `[name, value]` pairs
-  through `node:http`, so two `X-Api-Key` lines stay two lines (the key states of `writes/v1.mjs`, each sent to the
-  GET of an item and to both stock POSTs, with the module on and off); `text` and `type`
-  send a raw body (broken JSON, none, no `Content-Type`).
-- **Phase L (#65 step 7c).** `run.sh` copies the data folder once the fixtures are seeded; after phase B it moves
-  phase B's folder aside to `tests/e2e/.data/<port>-phase-b` (its rows stay there for a look until the next run) and
-  puts the copy back (phase B ends with the restore), makes a test CA with `openssl` (`lib/upstream.mjs ca`) and starts the app
-  with `APP_HTTPS_PROXY` (the fake upstream of `lib/upstream.mjs` on 127.0.0.1) and `APP_CA_FILE` (`SSL_CERT_FILE`,
-  with an empty `SSL_CERT_DIR` so no system CA is trusted, for that process only; the CA is removed at the end of the
-  run). The upstream answers CONNECT for the four lookup hosts only and each request from
-  `fixtures/lookups/index.json` (host, path and query; anything else 404). Then only the areas of `PHASE_L_AREAS`
-  run (`writes/lookups-online.mjs`; `record.mjs writes lookups-online`, `CONTRACT_AREAS=lookups-online`), with every
-  identity signed in afresh. Each record keeps the requests the server sent (`upstream`, sorted by host, path, query
-  and `User-Agent`; one asked twice stays twice). The fixtures are written by hand in the shape of each source's
-  answers; no source's data is copied.
+- **Reads next (#65 step 7c).** The GET cases that read every row of a table (valuation, forecast, the `/api/v1` list
+  and by-SKU, the vendor list and search) run in `reads`, right after `pages-data` (its rows gone again), so they see
+  the seed and the fixtures only. `setting: {key: value}` sets `AppSettings` rows for one request (the forecast window)
+  and puts them back; `exactNumbers: true` keeps the JSON number lexemes of the answer in order (`numbers`), as the
+  parsed body hides `240.00` against `240`. `headers` (only as `anonymous`) are sent exactly as given, a list of `[name,
+  value]` pairs through `node:http`, so two `X-Api-Key` lines stay two lines (the key states of `writes/v1.mjs`, each
+  sent to the GET of an item and to both stock POSTs, with the module on and off); `text` and `type` send a raw body
+  (broken JSON, none, no `Content-Type`).
+- **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
+  `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
+  them at its end. `signin-brake` holds every try that reaches the sign-in brake (users `c-brake-*`); phase A's failed
+  sign-ins name only `c-wrong-*`, the unknown `c-nobody-*` and the bare `c-nobody` (twice, `live/headers.test.mjs`), and
+  `cases.test.mjs` checks that no account but the brake's gets 5 in one run.
+- **Phase L (#65 step 7c).** `run.sh` copies the data folder once the fixtures are seeded; after phase B it moves phase
+  B's folder aside to `tests/e2e/.data/<port>-phase-b` (its rows stay there for a look until the next run) and puts the
+  copy back (phase B ends with the restore), makes a test CA with `openssl` (`lib/upstream.mjs ca`) and starts the app
+  with `APP_HTTPS_PROXY` (the fake upstream of `lib/upstream.mjs` on 127.0.0.1) and `APP_CA_FILE` (`SSL_CERT_FILE`, with
+  an empty `SSL_CERT_DIR` so no system CA is trusted, for that process only; the CA is removed at the end of the run).
+  The upstream answers CONNECT for the four lookup hosts only and each request from `fixtures/lookups/index.json` (host,
+  path and query; anything else 404). Then only the areas of `PHASE_L_AREAS` run (`writes/lookups-online.mjs`;
+  `record.mjs writes lookups-online`, `CONTRACT_AREAS=lookups-online`), with every identity signed in afresh. Each
+  record keeps the requests the server sent (`upstream`, sorted by host, path, query and `User-Agent`; one asked twice
+  stays twice). The fixtures are written by hand in the shape of each source's answers; no source's data is copied.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
   name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`), the item ids in a `Payload` of
@@ -305,21 +322,20 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   the rows the request added, changed (the key and each changed column as `[before, after]`) and removed, per table,
   read before and after the request (`lib/db-rows.mjs`, tested in `db-rows.test.mjs`, shared with `db-writes.mjs`).
   Masked: the timestamps the server writes (`<ts>`; the seed's fixed ones stay), a date of today (`<today>`), GUIDs,
-  hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new
-  API key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are
-  fixed and stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; also the send state of the
-  notification queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is
-  recorded from the receiver; the id counters are not compared. The rows of `Notifications` are recorded like those of
-  `ActivityLogs` (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name`, `Payload` and `Source` show what a change
-  queued with it (#65 step 6c). Before it takes what reached the receiver, and again after the settle wait, a case
-  waits until Node's queue is drained (`queueDrained` in `lib/writes.mjs`: every notification fanned out, none being
-  sent, and none due as the sender sees it: a row of a paused target, or of a target that is down until a later retry,
-  waits for its target), so that no row of a case is sent while a later case has ntfy or the webhooks module switched. Unlike
-  phase A,
+  hashes, security stamps and keys (`<guid>`, `<hex>`, `<apikey>`), password hashes (`<hash>`), the prefix of a new API
+  key (`<prefix>`) and the address of the webhook receiver. The prefixes and hashes of the seeded API keys are fixed and
+  stay. Left out as in phase A: `ApiKeys.LastUsedAt` and the table `Sessions`; also the send state of the notification
+  queue of step 6 (`NotificationDeliveries`, and `Notifications.CreatedAt`), as what was sent is recorded from the
+  receiver; the id counters are not compared. The rows of `Notifications` are recorded like those of `ActivityLogs`
+  (`LOG_TABLES` in `lib/write-ids.mjs`): `Kind`, `Name`, `Payload` and `Source` show what a change queued with it (#65
+  step 6c). Before it takes what reached the receiver, and again after the settle wait, a case waits until Node's queue
+  is drained (`queueDrained` in `lib/writes.mjs`: every notification fanned out, none being sent, and none due as the
+  sender sees it: a row of a paused target, or of a target that is down until a later retry, waits for its target), so
+  that no row of a case is sent while a later case has ntfy or the webhooks module switched. Unlike phase A,
   `Users.LastLoginAt` (masked as `<ts>`) and the `Login` rows of `ActivityLogs` are kept, as a write may sign in (the
-  sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it
-  reads the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its
-  own is in a record.
+  sign-in page, the check of the current password when a user sets a new one). The harness signs in only before it reads
+  the rows of a case or after it read them again (the case's own jar, `watch`, the checks), so no sign-in of its own is
+  in a record.
 - **Checks.** What masking hides is checked before it (`verify`, recorded as `checks`): for a new and a rotated API key,
   that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`hashKey` in
   `server/src/modules/public-api/keys.ts`), and for the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
@@ -363,20 +379,19 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   one delivery for a checkout, none for a consume below the minimum and one per row of a "Scan several" list of
   three; the base seed's endpoint, which is off, gets none (`pointHook` points it at the receiver for that case only).
 - **Pushes.** The seed sets up no ntfy, so every write runs with it off. The cases of `writes/ntfy.mjs` set it up for
-  their own request only (`ntfy: true`: the receiver as the server, a topic, a token and every kind of push on,
-  written into `AppSettings` the way a module is switched off and put back after the pushes came, `lib/modules.mjs`)
-  and record each push the server sends (`pushes`: method, path `/<topic>`, content type, the headers `Title`,
-  `Priority` and `Tags`, whether `Authorization` is `Bearer <the token>`, and the text): a checkout, a check-in (in
-  German, the text stays English), a loss, a consume below the minimum, a kit checkout and check-in, a "Scan several"
-  list of three items (one push for the list) and of one item, a sign-in, and the Test button. The receiver tells the
-  two apart by path: `/hook` is a webhook delivery, any other path a push, and a case waits for each count on its own
-  (`webhook`, `push`). Every case takes what reached the receiver right after its answer (and after the wait of a
-  case that counts), so a push or delivery that comes where none is counted is recorded too (`deliveries`, `pushes`)
-  and the record differs. One that comes later, after the case was recorded, is kept in the record of the next case
-  as `late`, and one after the last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint
-  left on after its case shows in the records. The sign-in push is queued by Node with the sign-in
-  (`/internal/session/start` with `login: true`, #65 step 6c), so it can no longer be lost when the request ends
-  first.
+  their own request only (`ntfy: true`: the receiver as the server, a topic, a token and every kind of push on, written
+  into `AppSettings` the way a module is switched off and put back after the pushes came, `lib/modules.mjs`) and record
+  each push the server sends (`pushes`: method, path `/<topic>`, content type, the headers `Title`, `Priority` and
+  `Tags`, whether `Authorization` is `Bearer <the token>`, and the text): a checkout, a check-in (in German, the text
+  stays English), a loss, a consume below the minimum, a kit checkout and check-in, a "Scan several" list of three items
+  (one push for the list) and of one item, a sign-in, and the Test button. The receiver tells the two apart by path:
+  `/hook` is a webhook delivery, any other path a push, and a case waits for each count on its own (`webhook`, `push`).
+  Every case takes what reached the receiver right after its answer (and after the wait of a case that counts), so a
+  push or delivery that comes where none is counted is recorded too (`deliveries`, `pushes`) and the record differs. One
+  that comes later, after the case was recorded, is kept in the record of the next case as `late`, and one after the
+  last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint left on after its case shows in
+  the records. The sign-in push is queued by Node with the sign-in (`/internal/session/start` with `login: true`, #65
+  step 6c), so it can no longer be lost when the request ends first.
 - **Re-record of #65 step 6c.** Since the .NET app queues its messages, the records gained the rows of
   `Notifications` and nothing else: `node tests/contract/only-notifications.mjs <git ref>` compares `expected/` with
   the files of that commit as text and fails on any other difference: a file, the number of lines, or a changed line
@@ -389,17 +404,16 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   assistant): `#ai-chat-`, `section=ai` (only at the end of a link), `AI Assistant`, `KI-Assistent`, `module.ai.`, and
   two shape rules for entries without a marker (`SHAPES`): the widget's form, beside a lost `#ai-chat-` button, and
   one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
-- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update
-  check, the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason
-  for each. So do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the
-  HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings
-  forms that only save (notifications, connections, the module settings) are written with values that reach nothing:
-  no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
-  `writes/page-config.mjs` has email delivery set up (`forgot-password`, between the English and the German email
-  settings): it saves a new reset code and marks the user's older ones used, and its mail dies at the dead proxy of
-  `app.sh`; a mail that goes out stays uncovered (`partial` in `cases/unsafe-pages-auth.mjs`). The routes that go
-  online for a value they do not have are sent with the network blocked by `app.sh` (`writes/lookups.mjs`) and with
-  sources that answer in phase L (`writes/lookups-online.mjs`).
+- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check,
+  the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. So
+  do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the HTTPS, Let's Encrypt and
+  tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings forms that only save
+  (notifications, connections, the module settings) are written with values that reach nothing: no tunnel runs, and ntfy
+  is asked only by other routes. The forgotten password is sent while `writes/page-config.mjs` has email delivery set up
+  (`forgot-password`, between the English and the German email settings): it saves a new reset code and marks the user's
+  older ones used, and its mail dies at the dead proxy of `app.sh`; a mail that goes out stays uncovered (`partial` in
+  `cases/unsafe-pages-auth.mjs`). The routes that go online for a value they do not have are sent with the network
+  blocked by `app.sh` (`writes/lookups.mjs`) and with sources that answer in phase L (`writes/lookups-online.mjs`).
 - **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
@@ -472,14 +486,13 @@ those answers, and it must not fail the contract for them either.
   the step it has reached.
 - **Open.** Decided, but without a record to carry it (needs a case):
   - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`,
-    `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs
-    in phase B, with the module off.
-  - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not
-    part of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its
-    own.
-  - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`,
-    `kit/*`, `/api/clients`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a
-    case with a broken body.
+    `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs in phase B, with the
+    module off.
+  - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not part
+    of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
+  - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`, `kit/*`,
+    `/api/clients`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a
+    broken body.
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
   silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's

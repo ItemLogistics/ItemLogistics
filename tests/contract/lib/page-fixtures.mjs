@@ -24,6 +24,8 @@ const USER_ROLES = {
     reactivateActive: 'Viewer',
     // Signs in while ntfy is set up (writes/ntfy.mjs): the login push
     ntfyLogin: 'Viewer',
+    // Deleted while a reset link of it is open (#65 step 8): the link goes with the user
+    deleteWithToken: 'Viewer',
 };
 const kebab = name => name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`);
 
@@ -37,7 +39,7 @@ export const P = {
     inactive: ['reactivateEn', 'reactivateDe'],
     // The users with an email address: those of the reset links, and the one who asks for a new link (forgot)
     email: { resetEn: 'p-reset-en@example.test', resetDe: 'p-reset-de@example.test', resetUsed: 'p-reset-used@example.test',
-        forgot: 'p-forgot@example.test' },
+        forgot: 'p-forgot@example.test', deleteWithToken: 'p-delete-with-token@example.test' },
 
     item: item([
         // page-items
@@ -62,7 +64,7 @@ export const P = {
     // The reset links: the server stores the SHA-256 of the code (upper-case hex) and finds it by that, so a fixed code
     // can be seeded. Those whose name ends in Used were used already. The two of forgot (user forgot) are the older
     // codes a new link marks as used, if not used yet.
-    token: counter(1)(['resetEn', 'resetDe', 'resetUsed', 'forgot', 'forgotUsed']),
+    token: counter(1)(['resetEn', 'resetDe', 'resetUsed', 'forgot', 'forgotUsed', 'deleteWithToken']),
     // The user of a code whose name is not the user's
     tokenUser: { forgotUsed: 'forgot' },
     tokenOf: name => `p${name}`.padEnd(43, '0'),
@@ -79,3 +81,12 @@ export const P = {
 
 // The dedicated usernames a write case may be sent as (identity) or be about (user)
 export const PAGE_USERS = Object.values(P.username);
+
+// The users of the area signin-brake (#65 step 8, owner decision O1), added last of all rows of phase B
+// (seedBrakeUsers in lib/seed-page-writes.mjs), with the seed's password: wrong is refused until the brake holds,
+// other signs in from the same address meanwhile, mail asks for reset links (it has an address).
+export const BRAKE = {
+    user: { wrong: 'c-brake-wrong', other: 'c-brake-other', mail: 'c-brake-mail' },
+    email: 'c-brake-mail@example.test',
+    wrongPassword: 'Local-Test-Only-43!',
+};

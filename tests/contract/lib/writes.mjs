@@ -63,17 +63,30 @@
 //               window)
 //   exactNumbers  true: the record keeps the numbers of the JSON answer as the server wrote them (numbers: the number
 //               lexemes of the body text, in order), as the parsed body hides "240.00" against "240" and the 16th digit
+// and since #65 step 8:
+//   fingerprint as in phase A (lib/cases.mjs): a page answered 200 is recorded by its fingerprint (lib/fingerprint.mjs)
+//   identity    also a user of lib/data-fixtures.mjs (DATA_USERS), signed in like a page user
+//   keepHeaders true: the answer's headers are recorded as headers, as lib/headers.mjs records them in phase A (a page
+//               only some areas show, as the forgot page with mail ready); anonymous GET only
+//   times       true: the dates of the fixtures of lib/data-fixtures.mjs (UTC_TIMES) as the page writes them, unmasked,
+//               recorded as times (utcTimes in lib/fingerprint.mjs)
+// An area file may export setUp({ dataDir }): run before its first case, it returns the function run after its last
+// one, also when a case failed (writes/pages-data.mjs adds its rows and removes them again).
 // A case of a phase L area (PHASE_L_AREAS) runs against the fake upstream (lib/upstream.mjs): its record keeps the
 // requests the server sent there (upstream, a sorted list).
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { answerDigest, htmlDigest } from './digest.mjs';
+import { htmlDigest } from './digest.mjs';
+import { pageRecord } from './cases.mjs';
+import { answerHeaders } from './headers.mjs';
+import { utcTimes } from './fingerprint.mjs';
+import { DATA_USERS, UTC_TIMES } from './data-fixtures.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
 import { recordDelivery, recordPush } from './receiver.mjs';
 import { ntfyOn, pointHook, putSettings, switchOff } from './modules.mjs';
 import { recordUpstream } from './upstream.mjs';
 import { sendWithToken, signIn } from './identities.mjs';
-import { Jar } from './http.mjs';
+import { Jar, send as sendPlain } from './http.mjs';
 import { PASSWORD, USERS } from './fixtures.mjs';
 import { RunIds, answerTable, newIds, relabelAnswer, relabelDiff } from './write-ids.mjs';
 import { W } from './write-fixtures.mjs';
@@ -81,17 +94,21 @@ import { PAGE_USERS } from './page-fixtures.mjs';
 import { PAGE_CHECKS, copyJar, renewSignIn } from './page-writes.mjs';
 import { N } from './notify-fixtures.mjs';
 
-// The run order. The page writes follow the /api writes; the writes that end a sign-in come last, in a fixed order:
+// The run order. pages-data comes first (#65 step 8): the dashboard shows the stock, the checkouts and the activity of
+// every row, which every other area changes; its own rows are gone again when it ends. The page writes follow the /api
+// writes; the writes that end a sign-in come last, in a fixed order:
 // those of page-users (each on a user of its own), the reset of the admin password through the local API (admin), and the
 // restore, which ends every sign-in but its own. The notification writes (ntfy, notify) save "Scan several" lists, so
 // they come after scan, whose first case removes the lists of the base seed.
-// The GET cases that read every row of a table (valuation, forecast, the /api/v1 list, the vendor list) come first, in
-// reads: they see the seed and the write fixtures only, as the areas after them change rows (#65 step 7c).
+// The GET cases that read every row of a table (valuation, forecast, the /api/v1 list, the vendor list) come second, in
+// reads, right after pages-data, whose rows and settings are gone again by then: they see the seed and the write
+// fixtures only, as the areas after them change rows (#65 step 7c).
 // lookups-online is phase L (PHASE_L_AREAS): phase B skips it; run.sh runs it after phase B, on a copy of the data from
-// before phase B, against the fake upstream.
-export const WRITE_AREAS = ['reads', 'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1',
+// before phase B, against the fake upstream. signin-brake (#65 step 8) sends the failed sign-ins and reset requests that
+// reach the brake of owner decision O1, on users of its own, right before the last areas.
+export const WRITE_AREAS = ['pages-data', 'reads', 'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1',
     'scan', 'ntfy', 'notify', 'lookups', 'lookups-online', 'page-items', 'page-stock', 'page-catalog', 'page-config',
-    'page-clients', 'page-auth', 'page-users', 'admin', 'restore'];
+    'page-clients', 'page-auth', 'signin-brake', 'page-users', 'admin', 'restore'];
 export const PHASE_L_AREAS = ['lookups-online'];
 
 // phaseAreas(areas, only): the areas of one run. Without only: phase B, every area but those of phase L; with only (a
@@ -147,8 +164,8 @@ export async function loadWrites() {
     if (unknown.length) throw new Error(`writes/${unknown[0]}.mjs is not in WRITE_AREAS (lib/writes.mjs)`);
     const areas = [];
     for (const area of WRITE_AREAS.filter(a => files.includes(a))) {
-        const cases = (await import(new URL(`writes/${area}.mjs`, dir))).default;
-        areas.push({ area, cases: cases.map(c => ({ method: 'POST', identity: 'admin', lang: 'en', ...c, after: [c.after ?? []].flat() })) });
+        const { default: cases, setUp } = await import(new URL(`writes/${area}.mjs`, dir));
+        areas.push({ area, setUp, cases: cases.map(c => ({ method: 'POST', identity: 'admin', lang: 'en', ...c, after: [c.after ?? []].flat() })) });
     }
     return areas;
 }
@@ -215,8 +232,9 @@ export function numberLexemes(text) {
 // The way a case is sent: as a shared identity (identities.mjs), or with a jar of its own, signed in as a user of
 // lib/page-fixtures.mjs or new (anonymous), which runWrite keeps for the checks.
 async function senderOf(who, c, baseUrl) {
-    if (PAGE_USERS.includes(c.identity) || c.identity === 'anonymous') {
-        const jar = PAGE_USERS.includes(c.identity) ? await signIn(baseUrl, c.identity) : new Jar();
+    const user = PAGE_USERS.includes(c.identity) ? c.identity : DATA_USERS[c.identity];
+    if (user || c.identity === 'anonymous') {
+        const jar = user ? await signIn(baseUrl, user) : new Jar();
         return { jar, send: request => sendWithToken(baseUrl, jar, {}, request) };
     }
     return { jar: null, send: request => who.request(c.identity, request) };
@@ -341,7 +359,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     if (stray.length) throw new Error(`the upstream got requests before ${c.name}: ${JSON.stringify(recordUpstream(stray))}`);
     const before = readRows(dbFile(dataDir), { signIns: true });
     const restores = [];
-    let res, shown, sent, asked;
+    let res, shown, sent, asked, heads;
     try {
         if (c.moduleOff) restores.push(switchOff(dataDir, c.moduleOff));
         if (c.ntfy) restores.push(ntfyOn(dataDir, { server: receiver.base, ...N.ntfy }));
@@ -349,6 +367,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         if (c.setting) restores.push(putSettings(dataDir, c.setting));
         res = await send({ method, path, lang, form, json, files, owner, text, type, ...(headers ? { headers, raw: true } : {}) });
         if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
+        if (c.keepHeaders) heads = await answerHeaders(res, h => sendPlain(baseUrl, { path, lang, headers: h, jar: new Jar() }));
         if (c.webhook !== undefined || c.push !== undefined) {
             // Counted from the answer; with nothing expected a full second, so that a late one is still caught
             const webhook = c.webhook ?? 0, push = c.push ?? 0;
@@ -370,12 +389,14 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     const label = run.labeler(fresh);
     const tables = new Set(Object.keys(after.tables));
     const record = {
-        answer: relabelAnswer(answerDigest(res, statusOnly ? { dataDir, statusOnly } : { dataDir }), label, tables,
+        answer: relabelAnswer(pageRecord(res, c.fingerprint, statusOnly ? { dataDir, statusOnly } : { dataDir }), label, tables,
             c.idTable ?? answerTable(raw)),
         db: relabelDiff(maskDiff(raw, { dataDir, today: todays() }), label, tables),
     };
     run.remember(c.name, fresh);
     if (c.exactNumbers) record.numbers = numberLexemes(res.text);
+    if (heads) record.headers = heads;
+    if (c.times) record.times = utcTimes(res.text, UTC_TIMES);
     if (asked) record.upstream = asked;
     if (shown) record.shown = shown;
     keepSent(record, c, sent, late);

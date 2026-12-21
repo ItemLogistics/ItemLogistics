@@ -37,6 +37,7 @@ import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { readdirSync } from 'node:fs';
 import { readExpected } from './cases.mjs';
+import { maskText } from './mask.mjs';
 
 export const ANY = Object.freeze({ $any: true });
 export const partial = fields => Object.freeze({ $partial: fields });
@@ -184,6 +185,19 @@ export function allRecords() {
     return records;
 }
 
+// maskedTexts(expect): the texts of the new answer (of a write record: of its answer) that the harness records masked
+// (lib/mask.mjs), so that no answer can ever give them as written: "in 15 minutes" is recorded as "<in>".
+export function maskedTexts(expect) {
+    const write = isObject(expect) && !isMatcher(expect) && ('answer' in expect || 'db' in expect);
+    const out = [];
+    const walk = v => {
+        if (typeof v === 'string') { if (maskText(v) !== v) out.push(v); } else if (Array.isArray(v)) v.forEach(walk);
+        else if (isObject(v)) Object.values(v).forEach(walk);
+    };
+    walk(write ? expect.answer : expect);
+    return out;
+}
+
 // rulesOf(entry): [{ pattern, expect }], from keys and expect or from answers.
 export const rulesOf = entry => (entry.answers
     ? Object.entries(entry.answers).map(([pattern, expect]) => ({ pattern, expect }))
@@ -222,7 +236,8 @@ export function problemsOf(entry) {
 
 // coverage(entries, records): { covered: address -> { entry, expect }, matches: entry id -> [addresses], problems }.
 // A problem: an entry that is not well formed, a duplicate id, a pattern or one of its "{a,b}" alternatives that
-// covers no record, a record covered twice, a record that already gives the new answer (allowed only in a 'may' entry
+// covers no record, a text of the new answer the harness records masked (maskedTexts), a record covered twice, a
+// record that already gives the new answer (allowed only in a 'may' entry
 // whose expect leaves something open: it allows a change that is not decided yet), an expect that pins a body for a record
 // without one (a statusOnly case), or an expect no answer can meet: the record of a server that gives the new answer
 // (idealAnswer) must have the shape of a recorded answer (shapeOf) and be judged applied.
@@ -243,6 +258,8 @@ export function coverage(entries, records = allRecords()) {
             return !hit.length;
         };
         for (const { pattern, expect } of rulesOf(entry)) {
+            for (const text of maskedTexts(expect))
+                problems.push(`${at}: ${pattern}: the harness records ${JSON.stringify(text)} masked, as ${JSON.stringify(maskText(text))}`);
             const re = patternRegex(pattern);
             const hits = [...records.keys()].filter(a => re.test(a) && !taken.has(a)
                 && (!entry.recordedStatus || entry.recordedStatus.includes(answerOf(records.get(a))?.status))

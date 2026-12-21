@@ -8,7 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ANY, alternativesOf, contractTarget, coverage, fits, idealAnswer, judge, levelAt, partial, patternRegex, prefix, problemsOf, whole,
+    ANY, alternativesOf, contractTarget, coverage, fits, idealAnswer, judge, levelAt, maskedTexts, partial, patternRegex, prefix,
+    problemsOf, whole,
 } from './lib/changes.mjs';
 import entries from './changes.mjs';
 
@@ -60,6 +61,14 @@ test('gate: unreachable answers, answer shapes, statusOnly bodies, dead alternat
     assert.deepEqual(idealAnswer({ status: 400, type: ANY, body: { error: ANY } }, { status: 500 }),
         { status: 400, type: '<any>', body: { error: '<any>' } });
     assert.deepEqual(idealAnswer({ status: 400, type: '', body: '' }, { status: 400, type: 'text/plain' }), { status: 400, type: '' });
+    // A text the harness masks can never be recorded as written: the gate names it, in the answer of a write record too
+    assert.match(problems({ keys: ['a|y-no-csrf|*|*'], expect: { body: { error: 'Try again in 15 minutes.' } } }).join(),
+        /records "Try again in 15 minutes\." masked, as "Try again <in>\."/);
+    assert.deepEqual(problems({ keys: ['a|y-no-csrf|*|*'], expect: { body: { error: 'Try again <in>.' } } }), []);
+    assert.match(problems({ keys: ['w|case|*|*'], expect: { answer: { body: partial({ alerts: ['Wait 2:05 PM'] }) } } }).join(),
+        /masked, as "Wait <time>"/);
+    assert.deepEqual(maskedTexts({ db: { Users: { changed: [{ Id: 1, CreatedAt: ['2026-01-01 00:00:00', '<ts>'] }] } } }), [],
+        'only the answer: the rows are masked otherwise (lib/db-rows.mjs)');
 });
 
 test('patterns: anchored, "*" within one part, "{a,b}" alternatives', () => {

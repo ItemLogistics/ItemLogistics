@@ -1,0 +1,55 @@
+// The page fingerprints of phase A (#65 step 8, lib/fingerprint.mjs): the whole page, scripts and attributes included,
+// split into the frame (expected/shells/) and what a page puts into it (expected/fragments/), recorded from .NET so that
+// the pages Node writes later can be compared token by token.
+//   - /Error as every identity in both languages: the frame of every role, signed in and not (also with the modules
+//     jobs, lookup and numbers off, modules.json)
+//   - the pages that move to Node in step 8, as far as a contract run shows them (the forgot page needs mail, it is in
+//     writes/signin-brake.mjs; the first-run page is recorded by first-admin.mjs before the first admin exists)
+//   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
+//     alone; the later steps read the body when they move the page
+// Pages whose Razor file sets Layout = null have no frame and are fingerprinted whole (cases.test.mjs checks the list).
+import { SIGNED_IN } from '../lib/identities.mjs';
+
+const ANON = ['anonymous'];
+const fp = (name, path, more = {}) => ({ name, path, fingerprint: true, ...more });
+const hashOnly = (name, path, identities = SIGNED_IN, more = {}) =>
+    ({ name, path, identities, fingerprint: { bodyHashOnly: true, ...more } });
+
+const REPORT_TABS = ['checkout', 'lost', 'inventory', 'kits', 'reconcile', 'jobs', 'maintenance', 'expiry', 'barcodes',
+    'activity', 'valuation', 'forecast'];
+const SETTINGS_TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories',
+    'tags', 'locations', 'numbers', 'vendors', 'info'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api'];
+// The roles that open Reports and Settings; staff is sent to the Terminal
+const READERS = ['admin', 'manager', 'viewer'];
+
+export default [
+    fp('error', '/Error'),
+    // The seed's checkout grows a day older every day and the activity rows of the run's sign-ins carry its date
+    // without a year, so the times are masked (maskTimes, lib/fingerprint.mjs)
+    fp('dashboard', '/', { identities: ['anonymous', ...SIGNED_IN], fingerprint: { maskTimes: true } }),
+    fp('public', '/Public', { identities: ['anonymous', 'admin'], fingerprint: { whole: true } }),
+    fp('user-guide', '/UserGuide', { identities: ['anonymous', 'admin', 'staff'] }),
+    fp('offline', '/Offline', { identities: ['anonymous', 'admin'], fingerprint: { whole: true } }),
+    fp('login', '/Auth/Login', { identities: ['anonymous', 'admin'] }),
+    // The sign-in page as a signed-in user is sent on; the return address decides where to (local only)
+    fp('login-return', '/Auth/Login?returnUrl=/Reports', { identities: ['admin'] }),
+    fp('login-return-foreign', '/Auth/Login?returnUrl=https://example.org/', { identities: ['admin'] }),
+    fp('login-return-upper', '/Auth/Login?ReturnUrl=/Reports', { identities: ['admin'] }),
+    fp('login-return-tilde', '/Auth/Login?returnUrl=~/Reports', { identities: ['admin'] }),
+    // The message the sign-in page shows after a reset, written into the page as text
+    fp('login-success', `/Auth/Login?success=${encodeURIComponent('<b>Passwort geändert</b> & fertig')}`, { identities: ANON }),
+    fp('reset-password', '/Auth/ResetPassword', { identities: ANON }),
+    fp('reset-password-token', '/Auth/ResetPassword?token=not-a-real-token', { identities: ANON }),
+    // Has no frame; staff is the role it is made for
+    { name: 'terminal', path: '/Terminal', identities: ['staff'], fingerprint: { whole: true, bodyHashOnly: true } },
+    hashOnly('inventory', '/Inventory'),
+    hashOnly('clients', '/Clients'),
+    hashOnly('reports', '/Reports', READERS),
+    ...REPORT_TABS.map(tab => hashOnly(`reports-${tab}`, `/Reports?tab=${tab}`, READERS)),
+    hashOnly('settings', '/Settings', READERS),
+    // The time zones of the general tab come from the machine, labelled and ordered by the offset of the day
+    ...SETTINGS_TABS.map(tab => hashOnly(`settings-${tab}`, `/Settings?tab=${tab}`, READERS,
+        tab === 'general' ? { dropOptions: 'timeZoneId' } : {})),
+    ...SECTIONS.map(s => hashOnly(`settings-modules-${s}`, `/Settings?tab=modules&section=${s}`, ['admin'])),
+];

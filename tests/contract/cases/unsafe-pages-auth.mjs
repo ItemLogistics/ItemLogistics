@@ -5,6 +5,10 @@
 // signed-in identities send them only without the antiforgery token, which the page refuses before the handler runs;
 // so does anonymous (noCsrfAs). /Auth/Setup and /Auth/ForgotPassword only redirect in a contract run (the first admin
 // exists, email delivery is not set up), so they go to all seven identities.
+// A failed sign-in counts toward the brake of #65 step 8 (5 per address and account in 15 minutes, owner decision O1),
+// so each failing account is tried 3 times per run at most (one per identity without a cookie): one account per
+// language, c-wrong-en and c-wrong-de (seeded, nobody signs in with them) and c-nobody-en and c-nobody-de (no such
+// user). cases.test.mjs counts the tries of every account; the brake itself is in writes/signin-brake.mjs.
 import { SIGNED_IN } from '../lib/identities.mjs';
 import { withoutCsrf } from '../lib/cases.mjs';
 
@@ -32,8 +36,8 @@ const password = 'Local-Test-Only-43!';
 
 export default withoutCsrf([
     login('login-empty', { username: '', password: '' }),
-    login('login-unknown-user', { username: 'c-nobody', password }),
-    login('login-wrong-password', { username: 'c-view', password }),
+    login('login-unknown-user', ({ lang }) => ({ username: `c-nobody-${lang}`, password })),
+    login('login-wrong-password', ({ lang }) => ({ username: `c-wrong-${lang}`, password })),
 
     // Answers 200 with the page and its validation messages, or with the page "link invalid".
     reset('reset-empty', { 'Input.Token': '', 'Input.NewPassword': '', 'Input.ConfirmPassword': '' }),

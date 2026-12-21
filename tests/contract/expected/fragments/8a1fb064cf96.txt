@@ -1,0 +1,21 @@
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
+<div class="card shadow-sm" style="width: 400px;">
+<div class="card-body p-4">
+<div class="text-center mb-4">
+<i class="bi bi-box-seam display-4 text-primary">
+</i>
+<h2 class="mt-2">
+"Inventory Store"
+</h2>
+</div>
+<div class="alert alert-danger">
+"Dieser Link ist ungültig oder abgelaufen."
+</div>
+<p class="text-center mb-0">
+<a href="/Auth/ForgotPassword">
+"Neuen Link anfordern"
+</a>
+</p>
+</div>
+</div>
+</div>

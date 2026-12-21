@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 # run.sh [record]: the contract test against the app of this worktree, on PORT (default 7190).
 #   1. builds the app and starts it on a fresh database (tests/e2e/app.sh)
-#   2. creates the first admin through /Auth/Setup (first-admin.mjs)
+#   2. creates the first admin through /Auth/Setup (first-admin.mjs), after comparing the first-run page with
+#      expected/first-run.json, or with "record" recording it; a run stops when no admin could be made, and with a
+#      different first-run page unless CONTRACT_TARGET=next
 #   3. stops the app, seeds the database and the local API key (seed-contract.mjs)
 #   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
-#      the routes that move to Node first and of two pages with expected/headers.json, then checks the token of a page
-#      (live/headers.test.mjs), or with "record" rewrites expected/ (record.mjs)
+#      lib/headers.mjs (the routes and pages that move to Node, and pages whose frame it writes) with
+#      expected/headers.json, then checks the token of a page (live/headers.test.mjs), one file after the other, so
+#      that the sign-ins of each come in a fixed order (the dashboard and the activity report show them), or with
+#      "record" rewrites expected/ (record.mjs)
 #   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), copies the data
 #      folder for phase L, starts the app again and compares each write's answer and database effect with
 #      expected/writes-*.json (live/writes.test.mjs), or records them (record.mjs writes)
@@ -36,7 +40,7 @@ target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
-failed=0
+failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8
 copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
 
@@ -44,7 +48,11 @@ trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
 "$E/app.sh" start "$root" "$port" fresh
-node "$H/first-admin.mjs"
+first=0
+FIRST_RUN=$([ "$mode" = record ] && echo record || echo compare) node "$H/first-admin.mjs" || first=$?
+# 3: the admin was made, but the first-run page differs from expected/first-run.json
+[ $first -eq 0 ] || { [ $first -eq 3 ] && [ "$target" = next ]; } || exit $first
+[ $first -eq 0 ] || failed=$first
 "$E/app.sh" stop "$port"
 node "$H/seed-contract.mjs" "$DATA_DIR"
 "$E/app.sh" start "$root" "$port"
@@ -53,10 +61,10 @@ snapshot="$DATA_DIR/db-before.txt"
 if [ "$mode" = record ]; then
   node "$H/record.mjs"
 else
-  node --test --test-reporter=spec "$H/live/contract.test.mjs" "$H/live/headers.test.mjs" || { failed=$?; [ "$target" = next ] || exit $failed; }
+  node --test --test-concurrency=1 --test-reporter=spec "$H/live/contract.test.mjs" "$H/live/headers.test.mjs" || { phase_a=$?; failed=$phase_a; [ "$target" = next ] || exit $failed; }
 fi
 if [ -n "${CHECK_WRITES:-}" ]; then
-  if [ $failed -eq 0 ]; then node "$H/db-writes.mjs" "$DATA_DIR" "$snapshot" compare
+  if [ $phase_a -eq 0 ]; then node "$H/db-writes.mjs" "$DATA_DIR" "$snapshot" compare
   else echo "CHECK_WRITES: phase A failed, the database is not compared (db-writes.mjs skipped)" >&2; fi
 fi
 "$E/app.sh" stop "$port"
