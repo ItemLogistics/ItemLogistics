@@ -23,7 +23,7 @@ own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one f
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
 on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys` and `t-lookup` (last, see below) on `BASE_PORT` (default
-7150); `t-errs t-client t-roles t-sep t-bridge t-copied-cookie` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*`
+7150); `t-errs t-client t-roles t-sep t-bridge t-copied-cookie t-shell` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*`
 tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
 `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 8 minutes, as long as the first shard
 (`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys` and about 50 seconds of `t-lookup`, with its restart of the app
@@ -56,6 +56,15 @@ a new tag, a password change with a wrong current password, and signing out. It 
 answer 400 of the app from the sign-in form on, which is what a changing request without the token of its sign-in (or
 the anonymous token of the sign-in page), or with a wrong one, gets; each 400 is listed with its method, address, role
 and step. The names it books and tags under carry the time of the run, so it can run again on the same data.
+`t-shell` checks the frame every page shares (the layout, #65 step 8): as Admin, Manager, Viewer and Staff every page
+the role reaches opens without a script or console error, the page values the scripts read (APP_TZ, canManage, modules,
+costCurrency) match the role and the stored settings on `/Inventory` and only APP_TZ is set on `/Public`, the language
+switch comes back to the same address, the theme is kept over a reload, the install window, the scan window and the
+item window open, `/?scan=1` opens the scan window by itself, and there is no update link; Admin and Manager add and
+delete a client, and for every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed
+out: the sign-in, reset-password, public and offline pages open without errors, the forgot-password address leads to
+the sign-in page while email is off, and the sign-in and public pages set only APP_TZ. It puts back the settings and items it changes. It must stay green unchanged when the frame comes from the
+Node server.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

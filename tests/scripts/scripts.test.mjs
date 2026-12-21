@@ -1,7 +1,7 @@
 // Tests for the browser scripts, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 // Loads scripts of wwwroot/js into an empty page. Every element exists and has the given value.
@@ -226,4 +226,83 @@ test('every page whose scripts change something loads site.js before them', () =
         const [site, first] = [scripts.findIndex(s => s.name === 'site.js'), scripts.findIndex(s => s.changes && s.name !== 'site.js')];
         assert.ok(first < 0 || (site >= 0 && site < first), `${page}: ${scripts[first]?.name} comes before site.js`);
     }
+});
+
+// The layout and the pages that move to Node in #65 step 8, with every partial they render, keep their scripts in
+// wwwroot/js; the values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async),
+// so the order stays, and theme.js runs in the head before the style sheets, so a dark theme does not flash light. The
+// offline page keeps its script: it must work from the service worker's cache alone. A page that has moved to Node
+// leaves the list.
+test('the layout and the step-8 pages load their scripts from files', () => {
+    const app = new URL('../../src/InventoryStore.App/', import.meta.url);
+    const pages = ['Shared/_Layout.cshtml', 'Index.cshtml', 'Public/Index.cshtml', 'UserGuide/Index.cshtml', 'Auth/Login.cshtml',
+        'Auth/Setup.cshtml', 'Auth/ForgotPassword.cshtml', 'Auth/ResetPassword.cshtml', 'Error.cshtml'].map(f => new URL(`Pages/${f}`, app));
+    for (const page of pages) {
+        assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
+        for (const [, name] of readFileSync(page, 'utf8').matchAll(/<partial name="(\w+)"|PartialAsync\("(\w+)"\)/g).map(([, a, b]) => [, a ?? b])) {
+            const partial = new URL(`Pages/Shared/${name}.cshtml`, app);
+            assert.ok(existsSync(partial), `${page.pathname}: the partial ${name} is missing`);
+            if (!pages.some(p => p.href === partial.href)) pages.push(partial);
+        }
+    }
+    assert.ok(['_LanguageScripts', '_LanguageLinks', '_PwaScript', '_InstallApp'].every(n => pages.some(p => p.pathname.endsWith(`/${n}.cshtml`))));
+    for (const page of pages)
+        for (const [, attributes, inline] of readFileSync(page, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+            const file = attributes.match(/\bsrc="~\/js\/([^"]+)"/)?.[1];
+            assert.ok(!/\b(defer|async)\b/.test(attributes), `${page.pathname}: a script waits: ${attributes.trim()}`);
+            if (file) assert.ok(existsSync(new URL(`wwwroot/js/${file}`, app)), `${page.pathname}: ${file} is missing`);
+            else if (!/\bsrc="/.test(attributes))
+                assert.ok(/\btype="application\/json"/.test(attributes) && /^@Html\.Raw\(/.test(inline.trim()),
+                    `${page.pathname}: an inline script: ${inline.trim().slice(0, 60)}`);
+        }
+    // each moved script is still loaded by its page, and setup-zone.js after the list it fills
+    const moved = { 'Shared/_Layout.cshtml': ['theme.js', 'app-config.js', 'upc-lookup.js'], 'Index.cshtml': ['dashboard.js'],
+        'Auth/Login.cshtml': ['login.js'], 'Auth/Setup.cshtml': ['setup-zone.js'], 'Public/Index.cshtml': ['app-config.js', 'public-view.js'],
+        'UserGuide/Index.cshtml': ['guide-frame.js'] };
+    for (const [file, scripts] of Object.entries(moved)) {
+        const text = readFileSync(new URL(`Pages/${file}`, app), 'utf8');
+        for (const script of scripts) assert.ok(text.includes(`<script src="~/js/${script}"`), `${file} no longer loads ${script}`);
+    }
+    const setup = readFileSync(new URL('Pages/Auth/Setup.cshtml', app), 'utf8');
+    assert.ok(setup.indexOf('<script src="~/js/setup-zone.js"') > setup.indexOf('id="setup-timezone"'), 'setup-zone.js runs after the time-zone list');
+    const head = readFileSync(pages[0], 'utf8').match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '';
+    const theme = head.indexOf('<script src="~/js/theme.js"'), styles = head.indexOf('<link rel="stylesheet"');
+    assert.ok(theme >= 0 && styles > theme, 'theme.js runs in the head of the layout, before the style sheets');
+});
+
+// app-config.js with the JSON block `text` on the page (null: no block)
+function configured(text) {
+    const page = { document: { getElementById: id => id === 'app-config' && text !== null ? { textContent: text } : null } };
+    page.window = page;
+    vm.createContext(page);
+    vm.runInContext(readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/app-config.js', import.meta.url), 'utf8'), page);
+    return page;
+}
+
+test('the values of the page come from its JSON block, and only those it has', () => {
+    const signedIn = configured('{"tz":"Europe/Berlin","canManage":false,"modules":{"jobs":true,"lookup":false},"currency":"\\u003C\\u0026\\u002B"}');
+    assert.equal(signedIn.APP_TZ, 'Europe/Berlin');
+    assert.equal(signedIn.canManage, false);
+    assert.deepEqual({ ...signedIn.modules }, { jobs: true, lookup: false });
+    assert.equal(signedIn.costCurrency, '<&+');
+
+    const anonymous = configured('{"tz":""}');
+    assert.equal(anonymous.APP_TZ, '');
+    assert.ok(!('canManage' in anonymous) && !('modules' in anonymous) && !('costCurrency' in anonymous));
+    assert.ok(!('APP_TZ' in configured(null)));
+});
+
+// setup-zone.js on a setup page whose list offers the zones `offered`
+function setupZone(offered) {
+    const list = { value: '', options: ['', ...offered].map(value => ({ value })) };
+    const page = { document: { getElementById: id => id === 'setup-timezone' ? list : null } };
+    vm.createContext(page);
+    vm.runInContext(readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/setup-zone.js', import.meta.url), 'utf8'), page);
+    return list.value;
+}
+
+test("the setup page picks the browser's own time zone, if the list has it", () => {
+    const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    assert.equal(setupZone(['Pacific/Chatham', own]), own);
+    assert.equal(setupZone(['Pacific/Chatham'].filter(z => z !== own)), '');
 });

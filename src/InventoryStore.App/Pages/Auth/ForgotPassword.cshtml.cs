@@ -33,14 +33,14 @@ public class ForgotPasswordModel : PageModel
         // The link only makes sense once email is actually configured; otherwise send
         // people back to the login page's hint (an admin or reset-admin-password.sh).
         if (!await IsAvailableAsync())
-            return RedirectToPage("/Auth/Login");
+            return Redirect("/Auth/Login");
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync()
     {
         if (!await IsAvailableAsync())
-            return RedirectToPage("/Auth/Login");
+            return Redirect("/Auth/Login");
 
         if (!ModelState.IsValid)
             return Page();

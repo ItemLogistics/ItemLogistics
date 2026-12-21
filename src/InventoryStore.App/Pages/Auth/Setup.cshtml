@@ -64,18 +64,7 @@
                     </div>
                 </div>
             </form>
-            <script>
-                // Pre-select the browser's detected time zone for convenience (only if it's offered).
-                (function () {
-                    try {
-                        var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-                        var sel = document.getElementById('setup-timezone');
-                        if (tz && sel && [].some.call(sel.options, function (o) { return o.value === tz; })) {
-                            sel.value = tz;
-                        }
-                    } catch (e) { /* leave default */ }
-                }());
-            </script>
+            <script src="~/js/setup-zone.js" asp-append-version="true"></script>
         </div>
     </div>
 </div>
