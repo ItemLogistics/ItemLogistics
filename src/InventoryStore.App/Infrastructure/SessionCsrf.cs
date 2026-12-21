@@ -18,7 +18,7 @@ public sealed class SessionCsrf : IAntiforgery
     public Task<bool> IsRequestValidAsync(HttpContext context) => IsValidAsync(context, rewind: false);
     public async Task ValidateRequestAsync(HttpContext context) { if (!await IsRequestValidAsync(context)) throw new AntiforgeryValidationException("No valid token."); }
 
-    // As DefaultAntiforgery: X-Frame-Options only when the page set none (Public sets ALLOWALL), and never cached.
+    // As DefaultAntiforgery: X-Frame-Options only when the page set none (no .NET page sets one now), and never cached.
     public void SetCookieTokenAndHeader(HttpContext context)
     {
         if (context.Response.HasStarted) return;

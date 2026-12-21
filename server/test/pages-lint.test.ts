@@ -1,5 +1,5 @@
-// The rules every page template keeps (#65 step 8, brief 5.6), read from the source of server/src/pages (and raw()
-// from all of server/src):
+// The rules every page template keeps (#65 step 8, brief 5.6), read from the source of server/src/pages and of the
+// modules' views (modules/*/view.ts, since step 8g), and raw() from all of server/src:
 // 1. raw( only in pages/html.ts, so every piece of markup that is not escaped comes from its helpers.
 // 2. Every attribute value that holds a ${...} is quoted.
 // 3. No ${ inside an on* handler but num(...).
@@ -10,7 +10,7 @@
 // 6. No src or href to an http(s) literal (also in internet-hosts.test.ts).
 // Rules 2, 3 and 5 read the attributes as a browser does: in double, single or no quotes, with or without spaces at =.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 
@@ -22,7 +22,10 @@ function files(dir: string): string[] {
         e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []);
 }
 const read = (dir: string) => files(dir).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
-const pages = read(PAGES);
+const MODULES = join(SRC, 'modules');
+const views = readdirSync(MODULES, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(MODULES, e.name, 'view.ts'))
+    .filter((file) => existsSync(file)).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
+const pages = [...read(PAGES), ...views];
 
 /** The template literals of a source: the text between html` and its closing backtick, nested ones included. */
 function templates(text: string): string[] {
@@ -156,6 +159,7 @@ const problems = (check: (template: string) => string[]): string[] =>
 
 test('the templates are read, and each address and handler in them is read as an attribute', () => {
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
+    assert.deepEqual(views.map((v) => v.file).sort(), ['modules/dashboard/view.ts', 'modules/public-view/view.ts']);
     const all = pages.flatMap(({ text }) => templates(text));
     // The literal text of a template, its ${...} taken out (a nested template is in the list on its own)
     const literal = (t: string): string => parts(t).filter((p) => !p.value).map((p) => p.text).join('');

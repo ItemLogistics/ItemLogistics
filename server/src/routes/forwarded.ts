@@ -83,6 +83,9 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/Offline', roles: null, page: true },
     { method: 'GET', pattern: '/guide/index.html', roles: SIGNED_IN },
     { method: 'GET', pattern: '/guide/{**path}', roles: SIGNED_IN },
+    // The dashboard and the public stock page, read only (step 8g)
+    { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true, aliases: ['/Index'] },
+    { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

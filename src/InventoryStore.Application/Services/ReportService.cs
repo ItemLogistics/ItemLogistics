@@ -50,57 +50,6 @@ public class ReportService : IReportService
             ? (await _userRepo.GetAdminAsync())?.Id
             : null;
 
-    public async Task<DashboardSummaryDto> GetDashboardSummaryAsync()
-    {
-        var lockedAdminId   = await GetLockedAdminIdAsync();
-        var allItems        = (await _inventoryRepo.GetAllAsync()).ToList();
-        var lowStock        = allItems.Where(i => i.IsLowStock).Select(InventoryService.MapToDto).ToList();
-        var recentActivity  = (await _activityRepo.GetRecentAsync(10))
-            .Where(l => lockedAdminId is null || l.UserId != lockedAdminId)
-            .Select(MapLog).ToList();
-        var activeRecords   = (await _checkoutRepo.GetAllActiveAsync()).ToList();
-        var lostRecords     = (await _checkoutRepo.GetAllLostAsync()).ToList();
-
-        var itemLookup   = allItems.ToDictionary(i => i.Id);
-        var clientLookup = (await _clientRepo.GetAllAsync()).ToDictionary(c => c.Id, c => c.DisplayName);
-
-        var checkedOutItems = activeRecords
-            .OrderByDescending(r => (DateTime.UtcNow - r.CheckedOutAt).TotalDays)
-            .Select(r =>
-            {
-                itemLookup.TryGetValue(r.InventoryItemId, out var item);
-                var clientName = r.ClientId.HasValue ? clientLookup.GetValueOrDefault(r.ClientId.Value) : null;
-                return new CheckedOutItemRow(
-                    r.InventoryItemId,
-                    item?.Name ?? T("Unknown"),
-                    item?.Location,
-                    item?.SKU,
-                    r.CheckedOutBy,
-                    clientName,
-                    r.Quantity,
-                    r.CheckedOutAt,
-                    (int)(DateTime.UtcNow - r.CheckedOutAt).TotalDays);
-            })
-            .ToList();
-
-        var lostItems = lostRecords
-            .OrderByDescending(r => r.CheckedInAt ?? r.CheckedOutAt)
-            .Select(r => MapLost(r, itemLookup, clientLookup))
-            .ToList();
-
-        return new DashboardSummaryDto(
-            allItems.Count,
-            allItems.Sum(i => i.Quantity),
-            lowStock.Count,
-            activeRecords.Sum(c => c.Quantity),
-            lostRecords.Sum(c => c.Quantity),
-            lowStock,
-            checkedOutItems,
-            lostItems,
-            recentActivity
-        );
-    }
-
     public async Task<StockReportDto> GetStockReportAsync()
     {
         var allItems = (await _inventoryRepo.GetAllAsync()).Select(InventoryService.MapToDto).ToList();

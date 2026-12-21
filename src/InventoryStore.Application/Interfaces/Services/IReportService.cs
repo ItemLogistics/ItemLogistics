@@ -11,5 +11,4 @@ public interface IReportService
     Task<IncompleteKitsReportDto> GetIncompleteKitsReportAsync();
     Task<MaintenanceReportDto>  GetMaintenanceDueReportAsync();
     Task<IEnumerable<ActivityLogDto>> GetActivityReportAsync(DateTime? fromDay = null, DateTime? toDay = null);
-    Task<DashboardSummaryDto>   GetDashboardSummaryAsync();
 }

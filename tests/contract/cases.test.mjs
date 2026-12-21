@@ -61,13 +61,16 @@ function razorFile(path) {
 }
 
 // A page Node renders (#65 step 8f on): a page entry of server/forwarded-routes.json, its template
-// server/src/pages/<kebab-case name>.ts; it has no frame when the template never calls layout()
+// server/src/pages/<kebab-case name>.ts, or the view of its module (step 8g); it has no frame when the template never
+// calls layout()
+const MODULE_VIEWS = { '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts' };
 const NODE_PAGES = JSON.parse(readFileSync(new URL('../../server/forwarded-routes.json', import.meta.url), 'utf8')).filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {
     const pattern = NODE_PAGES.find(([p]) => p === path.split('?')[0].replace(/(.)\/$/, '$1').toLowerCase())?.[1];
     if (pattern === undefined) return undefined;
-    return new URL(`../../server/src/pages/${pattern.slice(1).replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase() || 'dashboard'}.ts`, import.meta.url);
+    const file = MODULE_VIEWS[pattern] ?? `pages/${pattern.slice(1).replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}.ts`;
+    return new URL(`../../server/src/${file}`, import.meta.url);
 }
 
 test('fingerprints: whole for exactly the pages whose Razor file sets Layout = null, or whose Node template has no frame', () => {

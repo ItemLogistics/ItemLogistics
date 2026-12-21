@@ -1,7 +1,7 @@
 // Loaded into the Node server by loop-node.sh: the event loop delay of `serve` (perf_hooks.monitorEventLoopDelay,
 // 10 ms resolution), written every 250 ms to $BENCH_LOOP_DIR/loop.json as {p50, p99, max, count} in ms, counted since
-// the start or since notify.mjs last created $BENCH_LOOP_DIR/reset (taken away here). The name has no NODE_ prefix,
-// which the app removes from Node's environment. Other runs of node (migrate) measure nothing.
+// the start or since notify.mjs or dashboard.mjs last created $BENCH_LOOP_DIR/reset (taken away here). The name has
+// no NODE_ prefix, which the app removes from Node's environment. Other runs of node (migrate) measure nothing.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';

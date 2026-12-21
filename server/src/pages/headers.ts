@@ -72,8 +72,9 @@ export function cacheDirectives(value: string | null): Set<string> | null {
 
 /**
  * Wherever a page holds an antiforgery token, as SessionCsrf.SetCookieTokenAndHeader sets them: X-Frame-Options
- * SAMEORIGIN unless the page set one (the public page allows every frame), and never kept by a cache: a Cache-Control
- * the page set stays when it has no-cache and no-store, a Pragma when it is no-cache.
+ * SAMEORIGIN unless the page set one (no page sets one now; the public page holds no token and uses framedAnywhere),
+ * and never kept by a cache: a Cache-Control the page set stays when it has no-cache and no-store, a Pragma when it is
+ * no-cache.
  */
 export function tokenHeaders(c: Context): void {
     if (c.res.headers.get('X-Frame-Options') === null) c.header('X-Frame-Options', 'SAMEORIGIN');
@@ -85,7 +86,7 @@ export function tokenHeaders(c: Context): void {
 /** Never kept by a cache: what tokenHeaders sets beside X-Frame-Options when the page set nothing of its own. */
 export const NO_STORE = { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } as const;
 
-/** The public stock page may be shown in a frame of any site (Public/Index.cshtml.cs). */
+/** The public stock page (modules/public-view) may be shown in a frame of any site, as Public/Index.cshtml.cs allowed. */
 export function framedAnywhere(c: Context): void {
     c.header('X-Frame-Options', 'ALLOWALL');
     c.header('Content-Security-Policy', 'frame-ancestors *');

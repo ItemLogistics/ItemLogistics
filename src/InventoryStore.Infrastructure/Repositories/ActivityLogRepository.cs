@@ -14,12 +14,6 @@ public class ActivityLogRepository : IActivityLogRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<ActivityLog>> GetRecentAsync(int count = 20) =>
-        await _context.ActivityLogs
-            .OrderByDescending(l => l.Timestamp)
-            .Take(count)
-            .ToListAsync();
-
     public async Task<IEnumerable<ActivityLog>> GetAllAsync(int page = 1, int pageSize = 50) =>
         await _context.ActivityLogs
             .OrderByDescending(l => l.Timestamp)

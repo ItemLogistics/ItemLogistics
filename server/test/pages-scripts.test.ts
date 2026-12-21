@@ -2,7 +2,9 @@
 // before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages without
 // the frame). Node's frame keeps it too, for every role, language and module state, anonymous included; the page's
 // Scripts part counts as changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
-// The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything.
+// The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything. The public
+// page (step 8g) has no frame either: site.js before public-view.js, after app-config.js (tests/scripts/scripts.test.mjs
+// kept that while it was a Razor page).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +12,7 @@ import { test } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
+import { publicPage } from '../src/modules/public-view/view.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { allOn, context, REPOSITORY_WEBROOT, texts, type ContextOptions } from './pages-helpers.ts';
 
@@ -68,4 +71,25 @@ test('the offline page loads no script that changes something, and none that wai
         assert.doesNotMatch(attributes!, /\b(?:defer|async|src)\b/, tag);
         assert.ok(!changes(inline!), 'the offline page has no site.js');
     }
+});
+
+test('the public page loads app-config.js, site.js and public-view.js in that order, none waits, on and off', () => {
+    const item = { name: 'A', type: 1 as const, location: null, available: 1, low: false, categoryName: null, categoryColor: null };
+    for (const list of [null, [], [item]])
+        for (const lang of ['en', 'de']) {
+            const page = publicPage(context({ lang }), list, new Date(0)).toString();
+            const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+                assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+                const src = attributes!.match(/src="([^"?]+)/)?.[1];
+                if (src === undefined) {
+                    assert.match(attributes!, /type="application\/json"/);
+                    assert.ok(!changes(inline!));
+                    return 'json';
+                }
+                if (src.startsWith('/i18n/')) return 'i18n';
+                if (src !== '/js/site.js') assert.equal(changes(readFileSync(join(REPOSITORY_WEBROOT, src), 'utf8')), false, src);
+                return src;
+            });
+            assert.deepEqual(scripts, [...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/js/app-config.js', '/js/site.js', '/js/public-view.js']);
+        }
 });
