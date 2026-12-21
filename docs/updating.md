@@ -55,7 +55,21 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   password; before, they opened and only signing in failed), and any page whose frame does not come within 3 s,
   answer 503 "Node server unavailable"; pages that need a sign-in keep the answer above. An error page is still
   shown, in a simple frame. From step 8g on, the public stock page (`/Public`, also when it is embedded in another
-  site) is Node's own page and answers that 503 as well; before, it kept working while Node was down.
+  site) is Node's own page and answers that 503 as well; before, it kept working while Node was down. From step 8h
+  on, a sign-in form sent while Node is down gets that 503 too, and the sign-in page shows its English text; before,
+  it showed "Signing in is not possible just now. Try again in a minute." (or, for a wrong password, "Invalid username
+  or password.") in the page's language.
+- **Failed sign-ins make a wait** (from #65 step 8h on). After 5 wrong passwords for one account from one address
+  within 15 minutes, the sign-in page answers "Too many failed sign-ins. Try again in 15 minutes." for that account
+  from that address, also for the right password. The account itself is never locked: other addresses, and a browser
+  that signed in to the account since this update, still sign in. A new password set by an admin (Settings or
+  `reset-admin-password.sh`) does not end a wait; it runs out within 15 minutes, or a restart of the service ends it.
+  The log names each wait: `sign-in brake: login from <address> waits 15 min`; a browser with its own counter writes
+  `login from known browser` and a request without a readable address `login from unknown`, which are never for
+  banning. Feed fail2ban or CrowdSec from the lines with an address only
+  in two setups: direct access without a reverse proxy and without proxy mode, or a reverse proxy on another computer
+  whose address is the only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every
+  visitor is locked out.
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.

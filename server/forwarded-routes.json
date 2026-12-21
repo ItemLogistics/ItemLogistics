@@ -1,5 +1,7 @@
 [
 {"method":"GET","pattern":"/","roles":"*","page":true,"aliases":["/Index"]},
+{"method":"GET","pattern":"/Auth/Login","roles":null,"page":true},
+{"method":"POST","pattern":"/Auth/Login","roles":null,"page":true},
 {"method":"POST","pattern":"/Auth/Logout","roles":null},
 {"method":"GET","pattern":"/Offline","roles":null,"page":true},
 {"method":"GET","pattern":"/Public","roles":null,"page":true,"aliases":["/Public/Index"]},

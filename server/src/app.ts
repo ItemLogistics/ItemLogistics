@@ -11,7 +11,8 @@
 // stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h. The page kit of
 // step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET;
 // since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide); since 8g
-// the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only.
+// the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only; since 8h the sign-in
+// page with its brake on failed sign-ins (signin/pages/login.ts).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -38,6 +39,7 @@ import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
+import { registerLoginPage, signInParts, type SignInParts } from './signin/pages/login.ts';
 import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
@@ -68,6 +70,8 @@ export interface AppOptions {
     readonly assets?: Assets | null;
     /** The user guide's files (modules/guide/files.ts); without them, every /guide/ path answers 404. */
     readonly guide?: Guide | null;
+    /** The sign-in page's brake, hash turns, address rules and hash (signin/pages/login.ts); the tests set some. */
+    readonly signin?: Partial<SignInParts>;
 }
 
 const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
@@ -115,6 +119,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerUserGuidePage(app, pages);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
+    registerLoginPage(app, pages, sessions, log, signInParts(log, options.signin), now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
 

@@ -97,16 +97,16 @@ test('start answers the new cookie and the deletions of the old ones, or 409', a
     assert.equal(await refused.text(), '');
 });
 
-// #65 step 6: login is the one optional field of a body (4.3): absent, false and true are taken, anything else is 400.
-test('start takes an optional login flag; a non-boolean or another extra field is 400', async (t) => {
+// Since #65 step 8h the sign-in page is Node's own and queues its login push itself: start takes no login flag (an
+// extra field, 400) and queues no push.
+test('start takes no login flag and queues no push; an extra field is 400', async (t) => {
     const { file, post } = setUp(t);
-    for (const over of [{}, { login: false }, { login: true }]) assert.equal((await post('start', startBody(over))).status, 200, JSON.stringify(over));
-    for (const over of [{ login: 'true' }, { login: 1 }, { login: null }, { login: true, other: true }, { Login: true }])
+    assert.equal((await post('start', startBody())).status, 200);
+    for (const over of [{ login: false }, { login: true }, { Login: true }, { other: true }])
         assert.equal((await post('start', startBody(over))).status, 400, JSON.stringify(over));
-    assert.equal((await post('start', { ...startBody({ login: true }), persistent: undefined })).status, 400, 'a required field stays required');
-    assert.equal(sessions(file).length, 3);
-    const names = open(file).prepare('SELECT Name, Payload FROM Notifications').all().map((r) => ({ ...r }));
-    assert.deepEqual(names, [{ Name: 'login', Payload: '{"user":"Alex Admin"}' }]);
+    assert.equal((await post('start', { ...startBody(), persistent: undefined })).status, 400, 'a required field stays required');
+    assert.equal(sessions(file).length, 1);
+    assert.equal(open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n'], 0);
 });
 
 test('check answers the sign-in or 204, keep 200 or 204, end 200', async (t) => {
@@ -261,13 +261,13 @@ test('a start not done within its limit of the request answers 503 without a bod
     // The limit (2.5 s) shortened to 200 ms; the lock is held 1 s, within the 2 s the start waits for it
     const { file, post, lines } = setUp(t, true, (store) => ({ ...store, start: (input, deadline) => store.start(input, deadline! - START_LIMIT_MS + 200) }));
     const { gone } = await holdLock(file, 1_000);
-    const res = await post('start', startBody({ login: true }));
+    const res = await post('start', startBody());
     assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text(), res.headers.getSetCookie()], [503, '0', '', []]);
     await gone;
     assert.deepEqual([sessions(file).length, open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n']], [0, 0]);
     assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
         [['warn', 'sessions-late', '/internal/session/start']]);
-    assert.equal((await post('start', startBody({ login: true }))).status, 200, 'without the lock it is in time');
+    assert.equal((await post('start', startBody())).status, 200, 'without the lock it is in time');
 });
 
 // The forms of tests/contract/cases/unsafe-pages-auth.mjs and writes/page-auth.mjs, against what the Razor page answered
@@ -311,6 +311,10 @@ test('the return address: form before query, the first value, Url.IsLocalUrl, en
         ['returnUrl=/a=b&', '/Auth/Logout', `${login}?returnUrl=%2Fa%3Db`],
         ['returnUrl=/a', '/Auth/Logout?returnUrl=/q', `${login}?returnUrl=%2Fq`, 'text/plain'],
         ['returnUrl=/a', '/Auth/Logout', `${login}?returnUrl=%2Fa`, 'Application/X-WWW-Form-UrlEncoded; charset=utf-8'],
+        // A multipart form is read too (its text fields); a form over 64 KB is not read
+        ['--b\r\nContent-Disposition: form-data; name="ReturnUrl"\r\n\r\n/m\r\n--b--\r\n', '/Auth/Logout?returnUrl=/q', `${login}?returnUrl=%2Fm`,
+            'multipart/form-data; boundary=b'],
+        [`returnUrl=/a&x=${'a'.repeat(64 * 1024)}`, '/Auth/Logout?returnUrl=/q', `${login}?returnUrl=%2Fq`],
         ['returnUrl=//evil.test', '/Auth/Logout', login],
         ['returnUrl=/%5Cevil.test', '/Auth/Logout', login],
         ['returnUrl=https://evil.test/', '/Auth/Logout', login],

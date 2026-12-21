@@ -19,7 +19,15 @@ import type { Log, SessionStore } from './store.ts';
 
 export const LOGOUT_PATH = '/Auth/Logout';
 const LOGIN_PATH = '/Auth/Login';
-const FORM = /^application\/x-www-form-urlencoded[ \t]*(;|$)/i;
+/** An urlencoded form body's content type; with MULTIPART the two that Request.Form reads (HasFormContentType). */
+export const FORM = /^application\/x-www-form-urlencoded[ \t]*(;|$)/i;
+const MULTIPART = /^multipart\/form-data[ \t]*(;|$)/i;
+/** The most bytes a sign-in or sign-out form is read to: its few short fields need far less. */
+export const FORM_LIMIT = 64 * 1024;
+
+/** The values of a name in the form of a request, in order; none for a name it does not have. */
+export type Form = (name: string) => string[];
+const NO_FORM: Form = () => [];
 
 /**
  * The values of a name in a form body as ASP.NET Core's FormPipeReader reads it (Request.ReadFormAsync, which MVC
@@ -40,14 +48,62 @@ export function formValues(form: string, name: string): string[] {
     return values;
 }
 
-// `string? returnUrl` of a Razor page handler: the form first, then the query (MVC's value providers in that order);
-// the first value of the first one that has the name, also an empty one.
-async function returnUrlOf(c: Context): Promise<string | undefined> {
-    if (FORM.test(c.req.header('Content-Type') ?? '')) {
-        const fromForm = formValues(await c.req.text(), 'returnUrl');
-        if (fromForm.length > 0) return fromForm[0];
+// The body, or null when it has more than `limit` bytes (by its Content-Length, or while it is read: no more is read;
+// the rest is left to the server, which drains it after the answer; a cancel would close the connection first).
+async function readCapped(request: Request, limit: number): Promise<Uint8Array | null> {
+    const length = request.headers.get('Content-Length');
+    if (length !== null && !(/^[0-9]{1,15}$/.test(length) && Number(length) <= limit)) return null;
+    if (request.body === null) return new Uint8Array(0);
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return Buffer.concat(chunks);
+        size += value.byteLength;
+        if (size > limit) {
+            reader.releaseLock();
+            return null;
+        }
+        chunks.push(value);
     }
-    return queryValues(c.req.url, 'returnUrl')[0];
+}
+
+/**
+ * The form of a request as Request.Form reads it: an urlencoded body (formValues) or the text fields of a multipart one
+ * (not its files; names ignore case); any other body has no form, and neither has a multipart body that cannot be
+ * read. null: the body has more than FORM_LIMIT bytes, so it is not parsed on the one thread that answers every
+ * sign-in check.
+ */
+export async function readForm(c: Context): Promise<Form | null> {
+    const type = c.req.header('Content-Type') ?? '';
+    const urlencoded = FORM.test(type);
+    if (!urlencoded && !MULTIPART.test(type)) return NO_FORM;
+    const bytes = await readCapped(c.req.raw, FORM_LIMIT);
+    if (bytes === null) return null;
+    if (urlencoded) {
+        const text = new TextDecoder().decode(bytes);
+        return (name) => formValues(text, name);
+    }
+    let entries: [string, string][];
+    try {
+        const parsed = await new Response(bytes, { headers: { 'Content-Type': type } }).formData();
+        entries = [...parsed.entries()].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+    } catch {
+        return NO_FORM;
+    }
+    return (name) => entries.filter(([key]) => key.toLowerCase() === name.toLowerCase()).map(([, value]) => value);
+}
+
+/** A form value as Request.Form["name"].ToString() gives it: the values that are not empty, joined with commas. */
+export const formText = (form: Form, name: string): string => form(name).filter((v) => v !== '').join(',');
+
+// `string? returnUrl` of a Razor page handler: the form first, then the query (MVC's value providers in that order);
+// the first value of the first one that has the name, also an empty one. A form over FORM_LIMIT counts as none: the
+// sign-in has already ended.
+async function returnUrlOf(c: Context): Promise<string | undefined> {
+    const fromForm = ((await readForm(c)) ?? NO_FORM)('returnUrl');
+    return fromForm.length > 0 ? fromForm[0] : queryValues(c.req.url, 'returnUrl')[0];
 }
 
 /** The tokens the cookies of a request map to: a well-formed inv_session and the derived one of an old cookie. */

@@ -97,7 +97,7 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   (`src/signin`, see "Sign-in" below): the routes `POST /internal/session/{check,start,keep,bridge,end}`, which .NET
   calls, and the sign-out `POST /Auth/Logout`, which .NET forwards. A connection per call; a write waits at most 2 s for
   the lock and then answers 503, and a `start` not done 2.5 s after its request came answers 503 and writes nothing
-  (.NET waits 3 s, so a sign-in it reports as failed never happens, nor does its `login` push). Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
+  (.NET waits 3 s, so a sign-in it reports as failed never happens). Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
   at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
   hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
 - **Notifications:** with `--db` and the queue tables, the sender runs (see "Notifications" below).
@@ -125,7 +125,7 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
 |---|---|---|
 | `check` | every request with an `inv_session` cookie of 43 base64url characters (any other value counts as no cookie and costs no call) | 200 with the account as it is now (id, username, display name, role), "stay", the session id and the CSRF token; 204 when the sign-in no longer counts (ended, expired, the account suspended, deleted or made anew, its stamp changed). Renews it when due (below). |
 | `bridge` | no `inv_session` that counts, but an old `.AspNetCore.Cookies` sign-in | swaps it for a session (the bridge, below) |
-| `start` | a sign-in on the login page, the first admin (Setup), the restoring device after Restore from Backup | ends the sessions the browser's cookies stood for, adds a new one and answers its cookie and the deletions of the old cookie and its chunks; 409 for an account that is gone, suspended or renamed |
+| `start` | the first admin (Setup), the restoring device after Restore from Backup (Node's own sign-in page, step 8h, does the same in process) | ends the sessions the browser's cookies stood for, adds a new one and answers its cookie and the deletions of the old cookie and its chunks; 409 for an account that is gone, suspended or renamed |
 | `keep` | the user changed their own password or account in Settings, which writes a new stamp | the request's session takes the new stamp, so it stays while every other sign-in of the account ends |
 | `end` | the bridge met a ticket of another account (below) | ends the sessions; idempotent |
 
@@ -158,12 +158,16 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
   the session of `inv_session` and the one derived from an old cookie, deletes `inv_session`, the old cookie and its
   chunks, and redirects to `/Auth/Login` (with a local `returnUrl`). The session ends for every tab and every copy of
   the cookie at once.
+- **The sign-in page** (`pages/login.ts`, step 8h) is Node's, with **the brake** (`brake.ts`, in memory): 5 failed
+  sign-ins of one account from one address within 15 minutes make that address wait 15 minutes for that account (429),
+  the right password included; the account is never locked, and a browser that signed in to it before (the cookie
+  `inv_known`, 180 days) counts on its own. A restart ends every wait; an admin's password reset does not.
 - **Node away:** while Node does not answer (starting, stopped, no answer within 3 s, a write that found the database
   locked for 2 s) nobody is signed out and no cookie is touched: what needs a sign-in answers 503 with `Retry-After: 5`
-  and "Signing in is not possible just now. Try again in a minute.", a sign-in on the login page answers 503 with the
-  same text, and a sign-out answers 503 and keeps the cookies (the token check gives way to it). Since step 8d the login,
-  setup and password pages answer 503 "Node server unavailable" (Node writes their frame), the error page has a small frame (`tests/node-host`). Only a change of the own password or role is different: it is saved, and when Node
-  does not answer when it should take the new stamp into this device's sign-in, the device goes to the login page with a message.
+  and "Signing in is not possible just now. Try again in a minute.", and a sign-out answers 503 and keeps the cookies
+  (the token check gives way to it). Since step 8d the login, setup and password pages answer 503 "Node server
+  unavailable" (Node writes their frame), the error page has a small frame. A change of the own password or role is
+  saved; when Node does not take the new stamp into this device's sign-in, it goes to the login page with a message.
 
 **The CSRF token** (`src/InventoryStore.App/Infrastructure/SessionCsrf.cs`, in place of ASP.NET's antiforgery): signed
 in, it is derived from the session's token (SHA-256 of `inv_session csrf <token>`, which `check` answers), constant for
@@ -184,13 +188,12 @@ is compared in fixed time.
   refuses before it reads anything.
 - **No grace:** from the update to this release on, every changing request needs the token. A page left open over the
   update fails every save with 400 until it is reloaded (its own "Something went wrong (400)." or the browser's error
-  page; a sign-in page says "Login failed. Please try again."). A script outside
-  the app that reuses a copied sign-in cookie gets 400 too: it should use `/api/v1` with a key.
+  page; a sign-in page says "Login failed. Please try again."). A script outside the app that reuses a copied sign-in
+  cookie gets 400 too: it should use `/api/v1` with a key.
 
-`tests/bench/run.sh <baseline worktree>` measures what the check costs: 200 signed-in API calls and 200 page loads on
-this worktree and on another build with the same data (p50, p95). The p95 of either may grow by less than 2 ms. At
-step 5c, against master `ee3cf7a` (Debug builds as `tests/e2e/app.sh` makes them, four runs on one machine), the p95 of
-the API calls grew by 0.04 to 0.29 ms and that of the pages fell by 0.7 to 1.1 ms.
+`tests/bench/run.sh <baseline worktree>` measures what the check costs: 200 signed-in API calls and 200 page loads here
+and on another build with the same data (p50, p95); the p95 may grow by less than 2 ms. Step 5c against master `ee3cf7a`
+(Debug builds of `tests/e2e/app.sh`, 4 runs, one machine): API p95 +0.04 to 0.29 ms, pages -0.7 to -1.1 ms.
 
 ## Notifications (`src/notify`, #65 step 6)
 
@@ -199,8 +202,8 @@ of m0004). A change writes a row of `Notifications` (`Kind` `notice` or `event`,
 transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. Since #65
 step 6c the .NET app sends nothing itself: `QueuedMessages` (Infrastructure) writes the rows of a stock change inside
 its transaction, right before the commit (`StockTransaction`), so a message that cannot be written fails the change and
-a failed change leaves no message; a sign-in writes its `login` notice through `/internal/session/start` below. An idle
-tick only reads and takes no write lock.
+a failed change leaves no message; a sign-in writes its `login` notice with its session (`signin/pages/login.ts`). An
+idle tick only reads and takes no write lock.
 
 - **Tick:** every second, on the main thread, with a connection of its own. It writes the results that waited, fans out
   up to 200 notifications above the mark (`NodeState` `notify.expanded-to`) in one `BEGIN IMMEDIATE` with the mark,
@@ -293,10 +296,8 @@ status, message, field}`: `not-configured` first, then `refused` for an address 
 blank, longer than 320 characters or has CR, LF, `,` or `;`, which the page shows as "Enter a valid email address.";
 any other address goes to Mailjet, whose error comes back as today) and `POST /internal/mail/ready` (`{}`; answers
 `{ready}`). `EmailSender` waits 3 s for `ready` and 20 s for `send`; without an answer, also a connection that breaks
-while the answer is read, email counts as not set up (the forgot-password link is hidden) and a send fails with
-"Could not reach Mailjet". `POST
-/internal/session/start` takes an optional `login: true`, which the sign-in form sends and which queues the `login`
-notice with the session.
+while the answer is read, email counts as not set up (the forgot-password page sends back to the sign-in) and a send
+fails with "Could not reach Mailjet". A sign-in on the sign-in page queues the `login` notice with its session.
 
 Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
 `WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the
@@ -409,12 +410,11 @@ level. Without a Node that can do this, the app does not start, and a restore is
   `npm run schema` and a new migration test.
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
-  refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore
-  page), then a copy with `VACUUM INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the
-  folder is 0700 when migrate makes it;
-  written as `.tmp` and renamed once checked; the newest three are kept; not for `--for-restore`, whose upload is a copy
-  already). Before `COMMIT`: the integrity check again, no new foreign key problem, every table's row count as before
-  plus what the migrations declare, no `sqlite_sequence` value lower, and the tables exactly as
+  refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),
+  then a copy with `VACUUM INTO` to `<data folder>/backups/<UTC time>-migrate-to-<last id>.db` (0600; the folder is 0700
+  when migrate makes it; written as `.tmp` and renamed once checked; the newest three are kept; not for `--for-restore`,
+  whose upload is a copy already). Before `COMMIT`: the integrity check again, no new foreign key problem, every table's
+  row count as before plus what the migrations declare, no `sqlite_sequence` value lower, and the tables exactly as
   `schema/sqlite/current.sql`. Anything else rolls back, the file is unchanged, and the copy is removed again. A start
   with nothing to do reads no more than the schema (no integrity check, which reads the whole file); `--check` runs the
   check and names damage in a warning (`damaged`). Views and triggers are dropped before a rebuild and made again from

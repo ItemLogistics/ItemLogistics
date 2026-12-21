@@ -23,7 +23,7 @@ own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one f
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
 on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys` and `t-lookup` (last, see below) on `BASE_PORT` (default
-7150); `t-errs t-client t-roles t-sep t-bridge t-copied-cookie t-shell` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*`
+7150); `t-errs t-client t-roles t-sep t-bridge t-copied-cookie t-shell t-brake` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*`
 tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of each shard (also in
 `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 8 minutes, as long as the first shard
 (`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys` and about 50 seconds of `t-lookup`, with its restart of the app
@@ -67,6 +67,9 @@ every role a sign-out with a wrong token gets 400 while the frame's token signs 
 reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
 while email is off, and the sign-in and public pages set only APP_TZ. It puts back the settings and items it changes.
 Its checks are the same whether a page or its frame comes from .NET or from the Node server.
+`t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
+with its minutes (in English and German) and the right password refused too; another account from the same address and
+a browser that signed in to the account before still sign in; the app log names the wait once, without the account.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

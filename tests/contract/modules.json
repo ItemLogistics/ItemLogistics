@@ -201,7 +201,6 @@
     "module": "email",
     "checks": [
       "InventoryStore.App/Pages/Auth/ForgotPassword.cshtml.cs: IsAvailableAsync",
-      "InventoryStore.App/Pages/Auth/Login.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],

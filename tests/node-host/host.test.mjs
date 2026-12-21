@@ -407,9 +407,9 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
 
 // While Node takes the notification and mail routes and never answers (#65 step 6c): the Test buttons of ntfy and
 // webhooks and the webhook endpoints (step 6d) get the 503 of a forwarded route (after 15 s), the test mail says
-// Mailjet cannot be reached, the forgot-password link is hidden and its page sends back to the sign-in (EmailSender
-// waits 3 s for /internal/mail/ready), and a stock change still saves and queues its messages, which wait in the
-// database until Node sends them.
+// Mailjet cannot be reached, the forgot-password link still shows (Node reads the mail settings itself since step 8h)
+// but its page sends back to the sign-in (EmailSender waits 3 s for /internal/mail/ready), and a stock change still
+// saves and queues its messages, which wait in the database until Node sends them.
 test('a hung Node: the notification tests get 503, the test mail cannot reach Mailjet, a stock change still queues', async () => {
     const flag = join(spyDir, 'hang-notify');
     app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
@@ -473,7 +473,7 @@ test('a hung Node: the notification tests get 503, the test mail cannot reach Ma
         assert.match(decodeURIComponent(mail.headers.get('location').replace(/\+/g, ' ')), /error=Could not reach Mailjet: Node server unavailable/);
         assert.ok((Date.now() - started) / 1000 < 25, 'the test mail waits at most 20 s');
         started = Date.now();
-        assert.doesNotMatch((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link is hidden');
+        assert.match((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link shows: Node decides in process');
         const forgot = await get('/Auth/ForgotPassword');
         assert.equal(`${forgot.status} ${forgot.headers.get('location')}`, '302 /Auth/Login', 'GET');
         const post = await sendWithToken(base, new Jar(), {}, { method: 'POST', path: '/Auth/ForgotPassword', owner: '/Auth/Login',

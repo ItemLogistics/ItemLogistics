@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # run.sh: the race of race.mjs against the app of this worktree, on PORT (default 7191), on a fresh database in
 # tests/e2e/.data/<port>, which is removed at the end. The app log stays in tests/e2e/.data/log-<port>, as with
-# tests/contract/run.sh, so that CI can upload it. ROUNDS, BOOKINGS and WORKERS are passed on to race.mjs.
+# tests/contract/run.sh, so that CI can upload it. ROUNDS, BOOKINGS, WORKERS and SIGNINS are passed on to race.mjs.
 #   1. builds the app and starts it on a fresh database (tests/e2e/app.sh), creates the first admin, stops it
-#   2. adds an API key and the item (race.mjs seed), starts the app again
+#   2. adds an API key, the item and the accounts of SIGNINS (race.mjs seed), starts the app again
 #   3. the race (race.mjs run); the app log must not show "database is locked"
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)

@@ -122,3 +122,4 @@ code=$(printf '{"newPassword":"%s"}' "$escaped" \
 
 user=$(sed -n 's/.*"username":"\([^"]*\)".*/\1/p' "$work/answer")
 echo "The password of the admin account '${user:-?}' is set. Every sign-in of that account has ended."
+echo "If the sign-in page asks to wait after failed sign-ins, the wait ends within 15 minutes, or at once with: systemctl restart $UNIT"

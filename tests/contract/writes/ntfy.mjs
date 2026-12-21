@@ -35,9 +35,8 @@ export default [
     // One item: the text of a single checkout
     post('ntfy-scan-single', '/api/scan/move', { requestId: scan.single, to: 'Bob Builder', rows: [{ itemId: item.scanSingle }] },
         { identity: 'staff' }),
-    // A sign-in with a new jar, as a user of its own: the login push with the user's display name. .NET sends it without
-    // awaiting it, from a service of the request (Login.cshtml.cs), so it can be lost when the request ends first; it
-    // came in every run so far. Node sends it as part of the sign-in (#65 step 6c).
+    // A sign-in with a new jar, as a user of its own: the login push with the user's display name. Node's sign-in page
+    // queues it in the transaction that starts the session (#65 step 8h).
     {
         name: 'ntfy-login', path: '/Auth/Login', identity: 'anonymous', owner: '/Auth/Login', verify: 'signed-in', ntfy: true,
         push: 1, form: { username: P.username.ntfyLogin, password: PASSWORD, returnUrl: '/Inventory' },

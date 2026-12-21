@@ -86,6 +86,9 @@ export const FORWARDED: readonly Forwarded[] = [
     // The dashboard and the public stock page, read only (step 8g)
     { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true, aliases: ['/Index'] },
     { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },
+    // The sign-in page with its brake (step 8h); the .NET app checks the POST's token first (SessionCsrf.CheckApi)
+    { method: 'GET', pattern: '/Auth/Login', roles: null, page: true },
+    { method: 'POST', pattern: '/Auth/Login', roles: null, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

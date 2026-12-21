@@ -102,20 +102,6 @@ public class AuthenticationService : IUserAuthService
         return user is null || !user.IsActive || !_passwordHasher.Verify(password, user.PasswordHash) ? null : user;
     }
 
-    // Only once the sign-in exists: since #65 step 5 Node may still refuse to start it after the password matched
-    public async Task RecordLoginAsync(User user)
-    {
-        await _userRepository.SetLastLoginAsync(user.Id, DateTime.UtcNow);
-
-        await _activityLogRepository.CreateAsync(new ActivityLog
-        {
-            UserId = user.Id,
-            Username = user.Username,
-            Action = "Login",
-            Details = "User logged in"
-        });
-    }
-
     public async Task<string> ResetAdminPasswordAsync(string newPassword)
     {
         var admin = await _userRepository.GetAdminAsync()

@@ -112,3 +112,15 @@ export async function holdLock(file: string, ms: number): Promise<{ gone: Promis
     });
     return { gone };
 }
+
+/** One cookie written in other ways that a lax reader would take for the same. */
+export function spellings(value: string): string[] {
+    const [day, nonce, mac] = value.split('.') as [string, string, string];
+    const last = mac.at(-1)!;
+    // the MAC's 43rd base64url character carries 2 unused low bits: change them and the bytes stay the same
+    const index = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.indexOf(last);
+    const sameBytes = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[(index & ~3) | ((index + 1) & 3)]!;
+    return [`${day}.${nonce}.${mac}!`, `${day}.${nonce}.${mac}.`, `${day}.${nonce}.${mac}=`, `${day}.${nonce}.${mac} x`,
+        `${day}.${nonce}.${mac.slice(0, -1)}${sameBytes}`, `0${day}.${nonce}.${mac}`, `${day}.0.${nonce}.${mac}`,
+        `${day}.${nonce}=.${mac}`, `+${day}.${nonce}.${mac}`, `${day}.${nonce}.${mac}`.toUpperCase(), `"${value}"`, `${day}%2E${nonce}.${mac}`];
+}
