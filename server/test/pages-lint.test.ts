@@ -25,7 +25,7 @@ const read = (dir: string) => files(dir).map((file) => ({ file: relative(SRC, fi
 const MODULES = join(SRC, 'modules');
 const views = readdirSync(MODULES, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(MODULES, e.name, 'view.ts'))
     .filter((file) => existsSync(file)).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
-const pages = [...read(PAGES), ...views];
+const pages = [...read(PAGES), ...views, ...read(join(SRC, 'signin', 'pages'))];
 
 /** The template literals of a source: the text between html` and its closing backtick, nested ones included. */
 function templates(text: string): string[] {

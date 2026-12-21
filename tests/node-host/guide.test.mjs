@@ -7,7 +7,8 @@
 //     file's source in docs/ is as recorded, its bytes must be the recorded ones; after an edit, the current file's
 //     (the page: the source without its byte order mark and its pictures from other servers).
 //   - the user guide page signed in with a query at the request-line limit and a cookie that brings the request's
-//     headers near the limit of all headers: the page, not 431
+//     headers near the limit of all headers: the page, not 431; the same for the sign-in page and its POST (step 8h),
+//     which also takes a multipart form and refuses one over 64 KB
 //   - while Node cannot answer: the guide not signed in is the sign-in redirect, signed in the 503 of the sign-in check,
 //     as every signed-in request
 import test from 'node:test';
@@ -61,7 +62,7 @@ test.after(() => {
 });
 
 // One request through node:http, exactly the headers given; the answer's status, headers and bytes
-function get(path, { method = 'GET', headers = {} } = {}) {
+function get(path, { method = 'GET', headers = {}, body } = {}) {
     return new Promise((resolve, reject) => {
         const req = request(base + path, { method, headers: { 'Accept-Language': 'en', ...headers } }, res => {
             const chunks = [];
@@ -69,7 +70,7 @@ function get(path, { method = 'GET', headers = {} } = {}) {
             res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
         });
         req.on('error', reject);
-        req.end();
+        req.end(body);
     });
 }
 const signedIn = () => ({ Cookie: jar.header });
@@ -144,6 +145,41 @@ test('the user guide page with a query at the request-line limit and a cookie ne
     assert.equal(res.status, 200, `${line(path)} bytes of request line`);
     assert.match(res.body.toString('utf8'), /<iframe class="user-guide-frame"/);
     assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit, Kestrel refuses it');
+});
+
+// The sign-in page is Node's since step 8h: its GET and its POST carry the shell context with the same address
+test('the sign-in page and its POST with a ReturnUrl at the request-line limit and a cookie near the header limit', async () => {
+    const line = (method, path) => `${method} ${path} HTTP/1.1\r\n`.length;
+    const longest = method => {
+        let path = '/Auth/Login?ReturnUrl=';
+        while (line(method, `${path}%25`) <= 8_192) path += '%25';
+        return path;
+    };
+    const pad = `pad=${'p'.repeat(31_000)}`;
+    const page = await get(longest('GET'), { headers: { Cookie: pad } });
+    assert.equal(page.status, 200);
+    const html = page.body.toString('utf8');
+    assert.match(html, /<form id="login-form" autocomplete="on">/);
+    const csrf = page.headers['set-cookie'].find(c => c.startsWith('inv_csrf=')).split(';')[0];
+    const token = html.match(/id="af-token" name="__RequestVerificationToken" value="([^"]+)"/)[1];
+    const body = new URLSearchParams({ username: 'nobody-long-headers', password: 'x', __RequestVerificationToken: token }).toString();
+    const res = await get(longest('POST'), { method: 'POST', body, headers: { Cookie: `${csrf}; ${pad}`,
+        'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } });
+    assert.equal(`${res.status} ${res.body}`, '400 Invalid username or password.');
+    // A multipart form, read by .NET for its token and by Node for the fields; a form over 64 KB is not read (413)
+    const parts = new FormData();
+    for (const [name, value] of [['username', 'nobody-multipart'], ['password', 'x'], ['__RequestVerificationToken', token]]) parts.append(name, value);
+    const multipart = new Response(parts);
+    const sent = Buffer.from(await multipart.arrayBuffer());
+    const viaParts = await get('/Auth/Login', { method: 'POST', body: sent, headers: { Cookie: csrf,
+        'Content-Type': multipart.headers.get('content-type'), 'Content-Length': sent.length } });
+    assert.equal(`${viaParts.status} ${viaParts.body}`, '400 Invalid username or password.');
+    const big = `username=nobody-big&password=x&pad=${'p'.repeat(70_000)}`;
+    for (const framing of [{ 'Content-Length': big.length }, { 'Transfer-Encoding': 'chunked' }]) {
+        const over = await get('/Auth/Login', { method: 'POST', body: big, headers: { Cookie: csrf, RequestVerificationToken: token,
+            'Content-Type': 'application/x-www-form-urlencoded', ...framing } });
+        assert.equal(`${over.status} ${over.body}`, '413 ', JSON.stringify(Object.keys(framing)));
+    }
 });
 
 test('while Node cannot answer: the guide signed in is the sign-in check\'s 503, not signed in the sign-in redirect', async () => {

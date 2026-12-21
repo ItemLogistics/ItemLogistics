@@ -6,7 +6,12 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { decodeShell, encodeShell, parseShell, requestShell, SHELL_HEADER, ShellError, buildContext } from '../src/pages/context.ts';
 import { CULTURE_HEADER, ROLES_HEADER } from '../src/visitor.ts';
+import { createApp, KEY_HEADER } from '../src/app.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
+import { Brakes } from '../src/signin/brake.ts';
+import { createSessionStore } from '../src/signin/store.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
+import { signinDb } from './signin-helpers.ts';
 
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
 
@@ -43,4 +48,22 @@ test('a page route reads the header, and a signed-in context needs the database'
     assert.equal(await (await app.request('/')).text(), 'shell');
     const signed = await app.request('/', { headers: { [SHELL_HEADER]: encodeShell(shell({ user: {} })), [ROLES_HEADER]: 'Admin' } });
     assert.equal(await signed.text(), 'other');
+});
+
+// The sign-in POST counts failures by the client address of the context: without one it must not go on under one
+// address for everybody (#65 step 8h; the forgot POST follows in 8i)
+test('POST /Auth/Login without a readable shell context: 500 and one error line, nothing counted', async (t) => {
+    const file = signinDb(t);
+    const lines: string[] = [];
+    const brakes = new Brakes(() => {}, { sweepEvery: false });
+    const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
+        { assets, db: dbAccess(file), sessions: createSessionStore(file), signin: { brakes } });
+    for (const header of [undefined, '', 'not base64!', b64(JSON.stringify({ ...shell(), v: 2 }))]) {
+        lines.length = 0;
+        const res = await app.request('/Auth/Login', { method: 'POST', body: 'username=alex&password=wrong', headers: {
+            [KEY_HEADER]: 'shell-test-'.padEnd(43, 'k'), 'Content-Type': 'application/x-www-form-urlencoded',
+            ...(header === undefined ? {} : { [SHELL_HEADER]: header }) } });
+        assert.deepEqual([res.status, await res.text(), lines], [500, '', ['error request failed']], String(header));
+    }
+    assert.equal(brakes.map('login').size, 0);
 });

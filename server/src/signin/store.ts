@@ -6,8 +6,9 @@
 // account exists and is active. The writes that must happen (start, keep, bridge, end) wait up to 2 s for the lock,
 // once, and then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node and outlast the .NET app's
 // 3 s timeout. A start that would commit more than START_LIMIT_MS after its request came throws LateStart instead
-// (503, nothing written): the .NET app may have given up by then, and the sign-in, with its login push, must not
-// happen. The renewal inside check waits 50 ms and is left out when another program holds the lock (the request still
+// (503, nothing written): the .NET app may have given up by then, and the sign-in must not happen. The sign-in page
+// (pages/login.ts) calls startIn in its own transaction, with its own time limit, and only it queues the login push.
+// The renewal inside check waits 50 ms and is left out when another program holds the lock (the request still
 // counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or expired.
 //
 // Tokens never leave this module towards a log: the rows hold only their hashes (rules.ts sessionId).
@@ -41,6 +42,11 @@ export interface StartInput {
     readonly replaces: readonly string[];
     /** A sign-in on the login page: the "User Login" notice (#65 step 6) is queued in the same transaction. */
     readonly login?: boolean;
+    /**
+     * The account's SecurityStamp as the sign-in page read it with the user (#65 step 8h): a different one in the
+     * transaction means the account changed meanwhile (a new password), and nothing is made. Left out: not checked.
+     */
+    readonly stamp?: string | null;
 }
 
 /** An old .AspNetCore.Cookies sign-in the .NET app decrypted, with its derived token (rules.ts bridgeToken). */
@@ -170,6 +176,28 @@ function startBridgeWindow(db: Db, now: number): void {
     run(db, 'INSERT OR IGNORE INTO NodeState (Key, Value) VALUES (?, ?)', BRIDGE_UNTIL_KEY, String(now));
 }
 
+/**
+ * A new sign-in, on a connection inside its BEGIN IMMEDIATE (the caller commits): the token, or null when the account
+ * is gone, suspended, has another username or (input.stamp given) another stamp. Used by start and by the sign-in page,
+ * which writes LastLoginAt and the activity row in the same transaction (#65 step 8h).
+ */
+export function startIn(db: Db, { userId, username, persistent, replaces, login, stamp }: StartInput, now: number): string | null {
+    const user = userById(db, userId);
+    if (user === undefined || user.IsActive !== 1 || user.Username !== username) return null;
+    if (stamp !== undefined && (stamp ?? '') !== (user.SecurityStamp ?? '')) return null;
+    const token = newToken();
+    const id = sessionId(token);
+    endIds(db, replaces.map(sessionId), now);
+    insert(db, id, user, persistent, { created: now, expires: now + lifeMs(persistent), renewed: now }, false);
+    cap(db, user.Id, id, now);
+    // Once sign-ins are made here no old cookie is issued any more, so every genuine one was issued before now. Without
+    // this an install where no old cookie is ever bridged would keep the bridge open for ever.
+    startBridgeWindow(db, now);
+    // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
+    if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
+    return token;
+}
+
 // Deleted by the clean-up: rows that cannot be derived again once they ended a day ago or expired 31 days ago, and
 // bridged rows (an old cookie gives the same token again) only when both their expiry and their end lie 31 days back,
 // so a tombstone outlives every copy of the old cookie.
@@ -197,26 +225,13 @@ export function createSessionStore(file: string, options: { now?: () => number }
             return using(WRITE_TIMEOUT_MS, (db) => checkOn(db, token, now));
         },
 
-        start: ({ userId, username, persistent, replaces, login }, deadline = Infinity) => {
+        start: (input, deadline = Infinity) => {
             const now = clock();
-            const token = newToken();
-            const id = sessionId(token);
-            const made = using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => {
-                const user = userById(db, userId);
-                if (user === undefined || user.IsActive !== 1 || user.Username !== username) return false;
-                endIds(db, replaces.map(sessionId), now);
-                insert(db, id, user, persistent, { created: now, expires: now + lifeMs(persistent), renewed: now }, false);
-                cap(db, user.Id, id, now);
-                // Once sign-ins are made here no old cookie is issued any more, so every genuine one was issued before
-                // now. Without this an install where no old cookie is ever bridged would keep the bridge open for ever.
-                // start is first called in step 5c; in 5b, while the .NET app still issues old cookies, nothing calls it.
-                startBridgeWindow(db, now);
-                // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
-                if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
+            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => {
+                const made = startIn(db, input, now);
                 if (performance.now() > deadline) throw new LateStart('the sign-in was ready after its deadline');
-                return true;
+                return made;
             }, 0));
-            return made ? token : null;
         },
 
         keep: (token, stamp) => {

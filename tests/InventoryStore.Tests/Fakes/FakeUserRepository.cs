@@ -19,7 +19,6 @@ public class FakeUserRepository : IUserRepository
     public Task<User?> GetByIdAsync(int id) => throw new NotSupportedException();
     public Task<IEnumerable<User>> GetAllAsync() => throw new NotSupportedException();
     public Task UpdateAsync(User user) => throw new NotSupportedException();
-    public Task SetLastLoginAsync(int id, DateTime at) => throw new NotSupportedException();
     public Task DeleteAsync(int id) => throw new NotSupportedException();
     public Task<User?> GetAdminAsync() => throw new NotSupportedException();
 }

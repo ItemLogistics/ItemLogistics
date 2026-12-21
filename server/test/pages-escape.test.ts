@@ -8,6 +8,7 @@ import { errorBody } from '../src/pages/error-page.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { languageLinks } from '../src/pages/layout/nav.ts';
 import { utcTime } from '../src/pages/utc-time.ts';
+import { loginPage } from '../src/signin/pages/views.ts';
 import { context, fingerprintLib, type ContextOptions } from './pages-helpers.ts';
 
 const { HOSTILE } = (await import(new URL('../../tests/contract/lib/data-fixtures.mjs', import.meta.url).href)) as { HOSTILE: Record<string, string> };
@@ -79,6 +80,15 @@ test('the other template functions escape every value', () => {
             assert.doesNotMatch(out, /<(?:img|svg|script>)/i, `${v}: ${out}`);
             assert.doesNotMatch(out.replace(/="[^"]*"/g, ''), /"/, `${v}: ${out}`);
         }
+    }
+});
+
+test('the sign-in page (#65 step 8h): its success text and return address add no structure and read back', () => {
+    const login = (v: string): string => loginPage(context(), { success: v, returnUrl: v, forgotLink: false, token: 't' }).toString();
+    const plain = structure(login(PLAIN));
+    for (const v of hostile) {
+        assert.deepEqual(structure(login(v)), plain, v);
+        assert.ok(values(login(v)).includes(readBack(v)), v);
     }
 });
 

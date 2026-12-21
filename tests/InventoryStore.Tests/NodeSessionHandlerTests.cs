@@ -100,9 +100,9 @@ public class NodeSessionHandlerTests
         var http = Request($"inv_session={Token}; .AspNetCore.Cookies=chunks-2; .AspNetCore.CookiesC1=a; other=x");
         await http.AuthenticateAsync();
         _answer = _ => HttpStatusCode.OK;
-        Assert.True(await http.RequestServices.GetRequiredService<NodeSessions>().StartAsync(7, "sam", false, http, login: true));
+        Assert.True(await http.RequestServices.GetRequiredService<NodeSessions>().StartAsync(7, "sam", false, http));
         // The derived token of the old cookie is Node's (bridge case "chunks-2" of tests/fixtures/signin-rules.json)
-        Assert.Equal($$"""{"userId":7,"username":"sam","persistent":false,"secure":false,"replaces":["{{Token}}","HTtJj37_j-vdyMQaotCYJZi0-W-Uh_xOiConzZ4aFhQ"],"oldCookies":[".AspNetCore.Cookies",".AspNetCore.CookiesC1"],"login":true}""", _calls[^1].Body.GetRawText());
+        Assert.Equal($$"""{"userId":7,"username":"sam","persistent":false,"secure":false,"replaces":["{{Token}}","HTtJj37_j-vdyMQaotCYJZi0-W-Uh_xOiConzZ4aFhQ"],"oldCookies":[".AspNetCore.Cookies",".AspNetCore.CookiesC1"]}""", _calls[^1].Body.GetRawText());
         Assert.Equal("inv_session=bridged; path=/", http.Response.Headers.SetCookie.ToString());
     }
 

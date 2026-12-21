@@ -18,32 +18,14 @@ const userRow = (id, username, action, details) => ({
     Timestamp: '<ts>',
 });
 
-// The brake of owner decision O1 (#65 step 8): the answer of a sign-in or reset request while the pair of address and
-// account waits, 15 minutes after the 5th failure. The texts as the harness records them (maskText): the English "in 15
+// The brake of owner decision O1 (#65 step 8): the answer of a reset request while the pair of address and account
+// waits, 15 minutes after the 5th failure. The texts as the harness records them (maskText): the English "in 15
 // minutes" becomes "<in>", the German "In 15 Minuten" stays. So the English entries leave the minutes open: the Node
-// brake unit tests of 8h and 8i must assert the raw English 429 text.
-const LOGIN_BRAKE = text => ({ answer: { status: 429, type: 'text/plain', body: maskText(text) }, db: whole({}) });
+// brake unit tests of 8i must assert the raw English 429 text. (The sign-in brake is recorded since 8h.)
 const FORGOT_BRAKE = text => ({ answer: { status: 429, type: 'text/html', body: partial({ alerts: [maskText(text)] }) }, db: whole({}) });
 
 export default [
-    // Step 8: the sign-in brake
-    {
-        id: 'login-brake',
-        issue: 65,
-        summary: 'After 5 failed sign-ins of one account from one address, sign-ins of it from there wait 15 minutes',
-        level: 'must',
-        step: 8,
-        answers: {
-            'writes-signin-brake|{login-try-6,login-right-while-waiting}|anonymous|en':
-                LOGIN_BRAKE('Too many failed sign-ins. Try again in 15 minutes.'),
-            'writes-signin-brake|login-try-6-de|anonymous|de':
-                LOGIN_BRAKE('Zu viele fehlgeschlagene Anmeldungen. In 15 Minuten noch einmal versuchen.'),
-        },
-        note: 'Owner decision O1 (8h): 429 text/plain with Retry-After (not pinned: the tries are POSTs, and keepHeaders '
-            + 'records the headers of anonymous GETs only, here the sign-in and forgot pages, brake-*-page), the right '
-            + 'password refused too while waiting, nothing written; the account is never locked and another account '
-            + 'signs in.',
-    },
+    // Step 8: the reset brake
     {
         id: 'forgot-brake',
         issue: 65,

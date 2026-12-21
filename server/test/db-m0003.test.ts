@@ -118,11 +118,19 @@ test('deleting a user deletes their sign-ins and conversations with their messag
     }
 });
 
-test('--for-restore: every account a new stamp, every sign-in ended; also for a backup older than the sign-ins', (t) => {
+test('--for-restore: every account a new stamp, every sign-in ended, a new known-browser key; also for a backup older than the sign-ins', (t) => {
     const file = headDb(t);
     addSessions(file);
+    // The known-browser key of the backup goes: the backup may be in other hands (#65 step 8h)
+    const keep = new DatabaseSync(file);
+    try {
+        keep.prepare("INSERT OR REPLACE INTO NodeState (Key, Value) VALUES ('signin.known.secret', 'x'), ('other.fact', 'y')").run();
+    } finally {
+        keep.close();
+    }
     const result = migrateProcess(['--for-restore', '--db', file]);
     assert.equal(result.status, 0, JSON.stringify(result.lines.at(-1)));
+    assert.deepEqual(read(file, "SELECT Key FROM NodeState WHERE Key IN ('signin.known.secret', 'other.fact')"), ['other.fact']);
     const ended = result.lines.find((l) => l.event === 'signins-ended');
     assert.deepEqual([ended?.accounts, ended?.sessions], [2, 2]);
     const stamps = read(file, 'SELECT SecurityStamp FROM Users ORDER BY Id');

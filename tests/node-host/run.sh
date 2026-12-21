@@ -3,8 +3,8 @@
 # key check fails closed, passes Node's 429 on and reads a repeated X-Api-Key or Authorization alike on every route;
 # frame.test.mjs: a page whose frame Node does not give answers 503, the error page a frame of its own;
 # fixtures.test.mjs: the reset mail and the token and hash fixtures of tests/fixtures, RECORD=1 writes them;
-# guide.test.mjs: the user guide's files against tests/fixtures/guide-files.json, the guide page with a long address and
-# headers, the guide while Node cannot answer), on PORT (default 7155), one file at a time, each on a fresh database.
+# guide.test.mjs: the user guide's files against tests/fixtures/guide-files.json, the guide page and the sign-in page
+# with a long address and headers, the guide while Node cannot answer), on PORT (default 7155), one file at a time, each on a fresh database.
 # Linux only.
 # Node is ITEMLOGISTICS_NODE_EXE (default: node from PATH) running ITEMLOGISTICS_NODE_SERVER (default: the bundle
 # server/dist/server.mjs, built with cd server && npm ci && npm run build). The app is built and started by

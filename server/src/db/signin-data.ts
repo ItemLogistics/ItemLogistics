@@ -33,9 +33,17 @@ export function clearLiveSessions(db: Db, note: (event: string, fields: Record<s
     return new Map([['Sessions', -sessions], ['NodeState', -facts]]);
 }
 
-/** A restored copy: new stamps for every account, every sign-in ended. Runs in the caller's transaction. */
+/** The NodeState row of the known-browser cookies' key (signin/known.ts) */
+export const KNOWN_SECRET_KEY = 'signin.known.secret';
+
+/**
+ * A restored copy: new stamps for every account, every sign-in ended, and a new key for the known-browser cookies
+ * (signin/known.ts): the backup's key may be in other hands, and known browsers fall back to their address's counter
+ * until they sign in again. Runs in the caller's transaction.
+ */
 export function endSignIns(db: Db, now = Date.now()): { accounts: number; sessions: number } {
     const accounts = run(db, 'UPDATE Users SET SecurityStamp = upper(hex(randomblob(16)))');
     const sessions = run(db, 'UPDATE Sessions SET EndedAt = ? WHERE EndedAt IS NULL', int(now));
+    run(db, 'DELETE FROM NodeState WHERE Key = ?', KNOWN_SECRET_KEY);
     return { accounts, sessions };
 }

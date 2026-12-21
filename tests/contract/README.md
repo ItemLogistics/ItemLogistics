@@ -390,7 +390,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   push or delivery that comes where none is counted is recorded too (`deliveries`, `pushes`) and the record differs. One
   that comes later, after the case was recorded, is kept in the record of the next case as `late`, and one after the
   last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint left on after its case shows in
-  the records. The sign-in push is queued by Node with the sign-in (`/internal/session/start` with `login: true`, #65
+  the records. The sign-in push is queued by Node with the sign-in (in the session's transaction, #65
   step 6c), so it can no longer be lost when the request ends first.
 - **Re-record of #65 step 6c.** Since the .NET app queues its messages, the records gained the rows of
   `Notifications` and nothing else: `node tests/contract/only-notifications.mjs <git ref>` compares `expected/` with

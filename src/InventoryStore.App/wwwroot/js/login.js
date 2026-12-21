@@ -1,5 +1,5 @@
 // The sign-in form: sends the form with fetch and goes where the answer says, or shows the answer's message.
-// Loaded by Pages/Auth/Login.cshtml in section Scripts.
+// Loaded by server/src/signin/pages/views.ts.
 document.getElementById('login-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     var btn = document.getElementById('login-btn');

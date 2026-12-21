@@ -1,6 +1,7 @@
 // race.mjs: .NET and Node book the same item at the same time, on one database file (#65, step 2). See server/README.md, "One database file".
 //   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
-//   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10)
+//   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10),
+//                                              SIGNINS (0)
 // In each round the app consumes 1 piece BOOKINGS times through /api/v1 (CheckoutService.ConsumeAsync, inside
 // StockTransaction.RunAsync), while WORKERS worker threads of Node restock 2 pieces BOOKINGS times together, each with
 // its own connection, the way a Node server will write: BEGIN IMMEDIATE, read the quantity, write it and a
@@ -12,8 +13,12 @@
 // and no push (the item never runs low, and a consume pushes nothing else). The 10 s hold at app.sh's pace (the sender
 // ten times as fast) and at the installed one (ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
 // rows one after the other, so the last webhook follows the last booking within about a tick and the 60 answers.
+// With SIGNINS=n (#65 step 8h) each round also signs in through the sign-in page while the bookings run: n sign-ins one
+// after the other and 10 at once, spread over the 5 accounts seed adds, 2 each at once (every request comes from
+// 127.0.0.1, and tries in flight count toward the 5 of the sign-in brake per address and account). Node writes each
+// sign-in in one transaction without .NET's stock gate; every one must answer 200 within 10 s, with its login row queued.
 import { DatabaseSync } from 'node:sqlite';
-import { createHash } from 'node:crypto';
+import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
@@ -28,6 +33,13 @@ const BUSY_MS = 2000, RETRIES = 10;
 const efDate = (d = new Date()) => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
 const dbFile = dir => join(dir, 'inventory-dev.db');
 const run = (db, sql) => db.prepare(sql).run();
+// The accounts of SIGNINS, and their password hashed as PasswordHasher.cs does
+const SIGNIN_USERS = [1, 2, 3, 4, 5].map(n => `race-signin-${n}`);
+const SIGNIN_PASSWORD = 'Race-Signin-Only-42!';
+const hashPassword = password => {
+    const salt = randomBytes(16);
+    return `${salt.toString('base64')}:${pbkdf2Sync(password, salt, 100_000, 32, 'sha256').toString('base64')}`;
+};
 
 if (!isMainThread) {
     // A worker: its bookings one after the other, on its own connection.
@@ -83,6 +95,9 @@ function seed(dir) {
         ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
+    for (const name of SIGNIN_USERS)
+        db.prepare(`INSERT INTO Users (Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp)
+            VALUES (?, 'Race', ?, ?, 2, 1, ?, ?)`).run(name, name, hashPassword(SIGNIN_PASSWORD), now, randomBytes(16).toString('hex'));
     run(db, 'COMMIT');
     console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces, journal mode ${db.prepare('PRAGMA journal_mode').get().journal_mode}`);
     db.close();
@@ -112,7 +127,34 @@ async function receiver(file) {
 const lastId = db => db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function round(file, baseUrl, id, n, bookings, workers, got) {
+// One sign-in through the page: its token and cookie first, then the POST; ok when it answers 200 within 10 s
+async function signIn(baseUrl, username) {
+    const s = performance.now();
+    try {
+        const page = await fetch(`${baseUrl}/Auth/Login`);
+        const csrf = page.headers.getSetCookie().find(c => c.startsWith('inv_csrf='))?.split(';')[0];
+        const token = (await page.text()).match(/id="af-token" name="__RequestVerificationToken" value="([^"]+)"/)?.[1];
+        const res = await fetch(`${baseUrl}/Auth/Login`, {
+            method: 'POST', headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ username, password: SIGNIN_PASSWORD, __RequestVerificationToken: token ?? '' }).toString(),
+        });
+        const text = await res.text();
+        const ms = performance.now() - s;
+        const ok = res.status === 200 && ms < 10_000;
+        return { ok, error: ok ? null : `sign-in ${res.status} after ${ms.toFixed(0)} ms: ${text.slice(0, 200)}`, ms };
+    } catch (e) { return { ok: false, error: `sign-in: ${e.message}`, ms: performance.now() - s }; }
+}
+
+// SIGNINS one after the other and 10 at once, two per account, while the bookings run
+async function signIns(baseUrl, count) {
+    if (count === 0) return [];
+    const together = Promise.all(Array.from({ length: 10 }, (_, i) => signIn(baseUrl, SIGNIN_USERS[i % SIGNIN_USERS.length])));
+    const sequential = [];
+    for (let i = 0; i < count; i++) sequential.push(await signIn(baseUrl, SIGNIN_USERS[i % SIGNIN_USERS.length]));
+    return [...sequential, ...await together];
+}
+
+async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) {
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const state = () => ({
         quantity: db.prepare('SELECT Quantity FROM InventoryItems WHERE Id = ?').get(id).Quantity,
@@ -136,6 +178,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got) {
     const t0 = performance.now();
     Atomics.store(start, 0, 1);
     Atomics.notify(start, 0);
+    const signedIn = signIns(baseUrl, signinCount);
     const dotnet = await Promise.all(Array.from({ length: bookings }, async () => {
         const s = performance.now();
         try {
@@ -149,9 +192,11 @@ async function round(file, baseUrl, id, n, bookings, workers, got) {
     }));
     const lastBooking = performance.now();
     const node = (await Promise.all(done)).flat();
+    const logins = await signedIn;
     const took = performance.now() - t0;
     const after = state();
-    const rows = db.prepare('SELECT Name FROM Notifications WHERE Id > ?').all(mark).map(r => r.Name);
+    const rows = db.prepare("SELECT Name FROM Notifications WHERE Id > ? AND Name <> 'login'").all(mark).map(r => r.Name);
+    const loginRows = db.prepare("SELECT count(*) AS n FROM Notifications WHERE Id > ? AND Name = 'login'").get(mark).n;
     const hooks = () => got.slice(seen).filter(r => r.path === '/hook');
     while (new Set(hooks().map(r => r.key)).size < rows.length && performance.now() - lastBooking < 10_000) await sleep(50);
     await sleep(300); // a delivery sent twice would come now
@@ -164,7 +209,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got) {
     db.close();
 
     const okNet = dotnet.filter(r => r.ok).length, okNode = node.filter(r => r.ok).length;
-    const errors = [...dotnet, ...node].filter(r => r.error).map(r => r.error);
+    const errors = [...dotnet, ...node, ...logins].filter(r => r.error).map(r => r.error);
     const expected = before.quantity - okNet + 2 * okNode;
     const problems = [];
     if (okNet !== bookings) problems.push(`.NET booked ${okNet} of ${bookings}`);
@@ -178,24 +223,30 @@ async function round(file, baseUrl, id, n, bookings, workers, got) {
         problems.push(`${delivered.length} webhooks with ${keys.size} delivery keys for ${rows.length} notifications`);
     if (latest > 10_000) problems.push(`the last webhook ${latest.toFixed(0)} ms after the last booking`);
     if (got.slice(seen).some(r => r.path !== '/hook')) problems.push('a push was sent');
+    const okLogins = logins.filter(r => r.ok).length;
+    if (okLogins !== logins.length) problems.push(`${okLogins} of ${logins.length} sign-ins answered 200 within 10 s`);
+    if (loginRows !== okLogins) problems.push(`${loginRows} login rows queued for ${okLogins} sign-ins`);
     for (const e of [...new Set(errors)].slice(0, 5)) problems.push(`error: ${e}`);
     const retries = node.reduce((s, r) => s + r.tries, 0);
     console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; .NET ${ms(dotnet.map(r => r.ms))}; ` +
         `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}; ` +
         `${keys.size} webhooks, the last ${latest.toFixed(0)} ms after the last booking` +
+        (logins.length ? `; ${logins.length} sign-ins, ${ms(logins.map(r => r.ms))}` : '') +
         (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, turns };
 }
 
 async function race(dir, baseUrl) {
     const rounds = +(process.env.ROUNDS ?? 5), bookings = +(process.env.BOOKINGS ?? 60), workers = +(process.env.WORKERS ?? 10);
+    const signinCount = +(process.env.SIGNINS ?? 0);
     const file = dbFile(dir);
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const item = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(ITEM);
     const mode = db.prepare('PRAGMA journal_mode').get().journal_mode;
     db.close();
     if (!item) { console.error(`no item "${ITEM}" in ${file}: run "race.mjs seed" first`); return 1; }
-    console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`);
+    console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`
+        + (signinCount ? `, ${signinCount} + 10 sign-ins` : ''));
     const deliveries = await receiver(file);
     // The first bookings of a fresh app are slow; without these, Node would be done before .NET starts. They are
     // counted in the quantity a round starts with.
@@ -213,7 +264,7 @@ async function race(dir, baseUrl) {
     // busy runner that can happen. The run fails when the sides never really took turns.
     let mostTurns = 0;
     for (let n = 1; n <= rounds; n++) {
-        const r = await round(file, baseUrl, item.Id, n, bookings, workers, deliveries.got);
+        const r = await round(file, baseUrl, item.Id, n, bookings, workers, deliveries.got, signinCount);
         if (!r.ok) failed = true;
         mostTurns = Math.max(mostTurns, r.turns);
     }
