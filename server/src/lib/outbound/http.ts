@@ -97,7 +97,8 @@ export function errorCode(error: unknown): ErrorCode {
     if (RESET.has(code)) return 'reset';
     if (TIMEOUT.has(code)) return 'timeout';
     if (/^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|HOSTNAME_MISMATCH|ERR_TLS_CERT)/.test(code)) return 'tls';
-    // EHOSTUNREACH, ENETUNREACH, EPERM of the air-gap filter, a proxy that refused the tunnel, ...
+    // EHOSTUNREACH, ENETUNREACH, a proxy that refused the tunnel, ... (not the air-gap drop-in: it drops the packets,
+    // so a connect it blocks hangs until the budget ends it; #65 step 7i)
     return 'unreachable';
 }
 

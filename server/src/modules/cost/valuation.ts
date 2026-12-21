@@ -113,10 +113,10 @@ export class Valuation {
     /** The answer as JSON text, written `slice` items at a time with the event loop free in between. */
     async text(slice = 500): Promise<string> {
         const { head, items } = this.parts();
-        const out = [`${toJson(head, 'default').slice(0, -1)},"items":[`];
+        const out = [`${toJson(head, 'relaxed').slice(0, -1)},"items":[`];
         for (let i = 0; i < items.length; i += slice) {
             if (i > 0) await new Promise((resolve) => setImmediate(resolve));
-            out.push((i > 0 ? ',' : '') + items.slice(i, i + slice).map((item) => toJson(item, 'default')).join(','));
+            out.push((i > 0 ? ',' : '') + items.slice(i, i + slice).map((item) => toJson(item, 'relaxed')).join(','));
         }
         return `${out.join('')}]}`;
     }

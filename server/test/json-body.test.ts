@@ -102,8 +102,8 @@ test('onError aspnet answers as .NET in Production, json with the decided text i
     const asJson = app('binding', 'json', true);
     assert.deepEqual(await asJson.body('{"months":5}', 'text/plain'), [400, JSON_TYPE, NOT_VALID]);
     assert.deepEqual(await asJson.body('{"unitCost":"1,5"}'), [400, JSON_TYPE, NOT_VALID]);
-    // System.Text.Json's default encoder, as Results.BadRequest writes it
-    assert.deepEqual(await asJson.body('[]', 'application/json', 'de'), [400, JSON_TYPE, '{"error":"Die Anfrage ist ung\\u00FCltig."}']);
+    // the minimal API's relaxed encoder (ü as it is), as Results.BadRequest writes it
+    assert.deepEqual(await asJson.body('[]', 'application/json', 'de'), [400, JSON_TYPE, '{"error":"Die Anfrage ist ungültig."}']);
     assert.deepEqual(await asJson.query('?itemId=1'), [400, JSON_TYPE, NOT_VALID], 'a missing required string');
 });
 

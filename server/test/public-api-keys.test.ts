@@ -68,11 +68,11 @@ test('create: the name trimmed, required and at most 60 characters; the key answ
     for (const body of [{}, { name: null }, { name: '' }, { name: ' \t　' }, { NAME: '  ' }])
         assert.deepEqual(await create(body), [400, JSON_TYPE, JSON.stringify(required)], JSON.stringify(body));
     assert.deepEqual(await create({ name: 'x'.repeat(61) }), [400, JSON_TYPE, JSON.stringify({ error: 'Name must be 60 characters or fewer.' })]);
-    // German, and written with the default encoder (ü as \u00FC), as Results.BadRequest wrote it
+    // German, and written with the minimal API's relaxed encoder (ü as it is), as Results.BadRequest wrote it
     const de = await create({ name: '' }, 'de');
     assert.deepEqual([de[0], JSON.parse(de[2])], [400, { error: 'Dem Schlüssel einen Namen geben, um ihn später wiederzuerkennen.' }]);
-    assert.match(de[2], /Schl\\u00FCssel/);
-    assert.deepEqual(await create({ name: 'x'.repeat(61) }, 'de'), [400, JSON_TYPE, '{"error":"Der Name darf h\\u00F6chstens 60 Zeichen lang sein."}']);
+    assert.match(de[2], /Schlüssel/);
+    assert.deepEqual(await create({ name: 'x'.repeat(61) }, 'de'), [400, JSON_TYPE, '{"error":"Der Name darf höchstens 60 Zeichen lang sein."}']);
     assert.equal((await create({ name: 5 }))[0], 400, 'a number is no string');
     const [status, type, text] = await create({ name: `  ${'y'.repeat(60)} ` });
     assert.deepEqual([status, type], [200, JSON_TYPE]);

@@ -77,19 +77,31 @@ test('the list skips other types; an item: its fields, 404 and 409; dates', asyn
     sql(file, "UPDATE InventoryItems SET UpdatedAt = '2026-05-06 07:08:09.1234567' WHERE Id = ?", glue);
     const one = await get(`/api/v1/consumables/${glue}`);
     assert.deepEqual([one.status, one.type], [200, JSON_TYPE]);
-    assert.equal(one.text, `{"id":${glue},"name":"Glue \\u003Cb\\u003E","sku":"G-1","quantity":3,"minimumQuantity":3,"isLowStock":true,`
+    assert.equal(one.text, `{"id":${glue},"name":"Glue <b>","sku":"G-1","quantity":3,"minimumQuantity":3,"isLowStock":true,`
         + '"location":null,"category":null,"expiryDate":"2027-02-03","updatedAt":"2026-05-06T07:08:09.123Z"}');
     assert.deepEqual(await get('/api/v1/consumables/99999'), { status: 404, type: JSON_TYPE,
         text: '{"error":{"code":"ITEM_NOT_FOUND","message":"No item with that id or SKU exists."}}' });
     assert.deepEqual(await get(`/api/v1/consumables/${tool}`), { status: 409, type: JSON_TYPE,
-        text: '{"error":{"code":"NOT_CONSUMABLE","message":"\\u0027Anvil\\u0027 is a reusable item. The API only handles consumables."}}' });
+        text: `{"error":{"code":"NOT_CONSUMABLE","message":"'Anvil' is a reusable item. The API only handles consumables."}}` });
     assert.equal((await get(`/api/v1/consumables/${kit}`)).text,
-        '{"error":{"code":"NOT_CONSUMABLE","message":"\\u0027Kit \\u0027A\\u0027\\u0027 is a kit item. The API only handles consumables."}}');
+        `{"error":{"code":"NOT_CONSUMABLE","message":"'Kit 'A'' is a kit item. The API only handles consumables."}}`);
     // Not an int route: no body, before the key
     for (const path of ['/api/v1/consumables/abc', '/api/v1/consumables/2147483648'])
         assert.deepEqual(await get(path), { status: 404, type: null, text: '' }, path);
     const list = JSON.parse((await get('/api/v1/consumables')).text) as { items: { name: string }[] };
     assert.ok(!list.items.some((i) => i.name === 'Anvil' || i.name.startsWith('Kit')));
+});
+
+test('the list writes its items as ok() does, with the relaxed encoder of .NET: ü and < as they are', async (t) => {
+    const { file, get } = fixture(t);
+    sql(file, "INSERT INTO Categories (Id, Name, LocationRequired) VALUES (2, 'Größe <A>', 0)");
+    const key = addConsumable(file, 'Schlüssel <M8>', { sku: 'S-8', location: 'Fach Ü', category: 2, quantity: 1 });
+    const one = await get(`/api/v1/consumables/${key}`);
+    assert.ok(one.text.includes('"name":"Schlüssel <M8>"') && one.text.includes('"category":"Größe <A>"'), one.text);
+    // The list bypasses ok(): its text, not only its parsed value, is the item's
+    const list = await get('/api/v1/consumables?q=Schl%C3%BCssel');
+    assert.deepEqual([list.status, list.type], [200, JSON_TYPE]);
+    assert.equal(list.text, `{"count":1,"items":[${one.text}]}`);
 });
 
 test('by SKU: trimmed; the first search match by name decides, also when it is no consumable; lower() is ASCII only', async (t) => {

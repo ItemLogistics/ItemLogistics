@@ -27,7 +27,9 @@ The default scenario list includes `n1-update`, `n1-keep-data`, `n1-notify-updat
 run of all scenarios without `PKGS` also builds the release before (a few minutes more), and `PKGS` must hold `n1/`
 for them. `n1-notify-keep-data` checks either N-1: the tag (the older-release marker drops the open rows) or, with
 `N1_COMMIT=<commit with step 5, before step 6>`, a release that keeps sign-ins but has no queue (rows within their
-maximum age are sent, older ones expire). The default list checks expiry too, in `notify-rollback`.
+maximum age are sent, older ones expire). The default list checks expiry too, in `notify-rollback`. `n1-simple-apis`
+checks either N-1 too: after a `--keep-data` rollback the tag makes the chat tables again, a release with step 6 logs
+`newer` and does not.
 
 Each scenario prints one line, `<time> <distribution> <scenario> pass|FAIL <n> ok, <n> failed`, and the failed checks;
 the lines collect in `$RESULTS/summary.txt` (default `/tmp/il-ctest-results`), each scenario's full output beside it.
@@ -62,7 +64,7 @@ only a new or empty folder or one it made before (with `versions.env`).
   dummy interface: 10.77.0.1/24 is the LAN of `install.sh --lan 10.77.0.0/24`, 192.0.2.1 an address outside it.
   Only containers and images named `il-ctest-*` are created and removed.
 
-## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`)
+## Scenarios (`tests/linux-update/scenarios.sh`, the `n1-*` ones in `n1.sh`, the notification ones in `notify*.sh`, those of #65 step 7 in `simple-apis.sh` and `lookups-airgap.sh`)
 
 | Scenario | What it checks |
 |---|---|
@@ -86,11 +88,15 @@ only a new or empty folder or one it made before (with `versions.env`).
 | `notify-rollback` | v1 with an endpoint answering 503: five open rows; `apply` of v2 with no brake (the receiver answers 503 until v2 runs); with v2 stopped two of the rows are moved back by 25 h, then the receiver answers 200: v2 sends the other three, each with the one key it had at its first try (the receiver's log of every try against the row), the two old ones are `dropped expired` and never arrive; two checkouts of its own; `rollback --yes` with data: the carry file is used, v1 is not paused, the start logs `notify-dropped` with reason `rollback` and the five restored rows, which were due when the rollback began, so a sender running before the drop would have sent them; 20 s later five keys answered 200, none twice, none for the two expired rows |
 | `notify-power-cut` | 500 checkouts one after the other, the receiver taking 20 ms an answer; after 200 of them `systemctl kill -s KILL itemlogistics` (.NET and Node); with the app down the cut must have left open deliveries (counted, more than 0); then `systemctl start`, and the rest of the checkouts must end within 300 s: every checkout answered 200 is in the database, one notification per booking, every delivery `sent 200` once the leases of the cut sends ran out, every booking's webhook arrived, none of a booking that is not in the database, duplicates (counted) carry equal keys |
 | `notify-airgap` | with the air-gap drop-in and no loopback guard: no default route, `ntfy.sh` named in `/etc/hosts` to the dummy 192.0.2.1 with a web server there, which answers from outside the app and is blocked from the app's cgroup (the proof comes first; without it the topic is not set); a random throwaway topic on the default server `https://ntfy.sh`: the target goes down after the 10 s time limit of the first send with one warning (`notify-target-down`, `timeout`), whose time is at most 13 s after the checkout began; the probe a minute later fails (the target's second step); while each of the two sends is in flight, checkouts with the topic set are timed without a break (at least 8 of its 10 s covered), and 10 s of the same batches with ntfy off right before the first and right after the probe are their control; 1000 checkouts with the topic set and 1000 with ntfy off in 200 alternating blocks of 10, each block waiting for its fan-out (10 ntfy rows after a set block, none after an off block); since the topic was set Node logged exactly one warn or error line, the `notify-target-down` (any `notify-busy`, `notify-error`, `notify-lease-lost`, `notify-failed` or other warning fails it), no line with the topic, nothing sent; two mixed halves (odd set blocks with even off blocks against the rest, 1000 each) are within 5 ms of each other (else the measurement is too noisy to judge), the p95 with the topic is at most 5 ms above the p95 without, no checkout during a send in flight took over 1 s, and their p95 is at most 5 ms above their control (all numbers printed) |
+| `n1-simple-apis` | #65 step 7 (7i), from N-1: N-1's first admin, the modules on, through its own routes a vendor, a reusable and a consumable item, two unit costs and an API key, product data and a safety data sheet by SQL; the assistant's tables with a conversation, a deleted one whose text stays in the file's free space, the assistant on with a key that was overwritten: all four markers are in `inventory.db` or its `-wal` first; `apply` of v2: the chat tables and AI settings gone, `usage.installid` gone (m0005), `LookupCache` empty (m0007), `assistant-removed` with one conversation, one message and the key, `wiped`, no `wipe-skipped`, no marker left in the file or its `-wal`; 15 reads of the moved routes (11 as the admin: the vendors, a vendor search, a vendor by id, the unit costs of two items, the valuation, the forecast, the product data, the safety data sheets, those of one item, the API keys; 4 with N-1's key: the v1 list, an item by id, by SKU and the list with `?q=`) the same bytes under N as under N-1 (only `lastUsedAt` and the forecast's `runOutDate` masked); N-1's key books a consume (checked by Node, booked by .NET); under N a vendor, a unit cost and a key through Node, N-1's key rotated with 2 h of grace; `rollback --keep-data --yes`: N-1 answers N's data with the same bytes as N did, both of N's keys and the rotated one's old value work there; with the tag the start made the chat tables again, empty (a step-6 N-1 logs `newer` and does not), the assistant is switched on there with a key and a conversation; `apply` again: `dropped-again` with the three settings, tables and settings gone, `wiped`, no marker left, the 15 answers as before the rollback, the old value of the rotated key still works within its grace |
+| `lookups-airgap` | the air-gap drop-in, no loopback guard, the lookup and sds modules on, no route out and a resolver address with no route to it (`getent` fails at once): the three barcode services switched off on the card's route before any service is down, a barcode lookup (an ISBN) answers `[]` and Node logs no lookup line (asked, each service would log its failure at `info`; once down only at `debug`, so this comes first); switched on again, the first barcode lookup (all three services) answers `[]`, the first SDS lookup and Refresh of a UPC Item DB and an Open Food Facts row "Lookup failed: no connection.", each within 1 s, seven more within 1 s; one `lookup-down` per service, class `dns`, and no other warn or error line; nothing in `LookupCache`; the four services switched off on the card's route: the SDS lookup and the Refresh of the UPC Item DB and the Open Food Facts row say "This source is switched off."; no barcode or chemical name in the journal or the log files |
+| `lookups-dns-hang` | three resolvers on 127.0.0.1-3 that take every query and never answer (a name hangs 30 s; `getent` still hangs after 3 s), the drop-in, `UV_THREADPOOL_SIZE=8` in Node's environment, a webhook to `http://localhost:7901` (`receiver.py`), so its name lookup needs the thread pool beside the hung lookups: a barcode lookup answers `[]` and an SDS lookup "Lookup failed: no connection.", each within 10.5 s; a Manager clicks Refresh on all 15 product data rows (five per barcode source) at once every 6 s, ten times, a checkout beside each round: all 150 answer 200 with the offline text within 10.5 s, each round's webhook arrives within 5 s of its booking, each round's `notify status` is a status document with no target down; no barcode or chemical name in the journal or the log files |
+| `lookups-airgap-named` | the drop-in with the four service hosts named to 192.0.2.1 in `/etc/hosts` (as a resolver in the LAN would answer), proved to answer outside the app and to be blocked from its cgroup: the drop-in drops the packets, so the calls end at the 10 s budget; barcode lookups one after the other answer `[]` within 10.5 s until each barcode service has two timeouts, then within 1 s; the same for SDS lookups and PubChem; one `lookup-down` per service, class `timeout`; seven more lookups within 1 s; no barcode or chemical name in the journal or the log files |
 
 The notification scenarios send only to `receiver.py`, a Python HTTP server on 127.0.0.1:7901 inside the container
 that logs each request (path, status, delivery key, event, `checkedOutBy`) and answers the status and delay the
 scenario writes into its folder; every scenario but `notify-airgap` also sets `ITEMLOGISTICS_NODE_OUTBOUND=loopback`
-in a drop-in. The bookings are checkouts through `/api/inventory/checkout` with the sign-in's token from a page.
+in a drop-in (`lookups-dns-hang` does not either: its lookups meet the server's own rules). The bookings are checkouts through `/api/inventory/checkout` with the sign-in's token from a page.
 
 ## Last run
 
@@ -134,6 +140,22 @@ send was in flight, p95 / largest, against the control with ntfy off: Debian 13 
 with this layout, in flight minus control was -2.6 to +3.3 ms. An earlier run of the same packages passed `apply`
 (19), `sessions-carry` (19) and `n1-keep-data` (85) again on Debian 13.
 
+2026-12-20, #65 step 7i, packages of commit 191be0e with the working tree of 7i, built twice by `packages.sh` (N1=1:
+v1 `26.1220.1832-il`, v2 `26.1220.2003-il`, N-1 the tag `26.1218.0849-il`, 98ccc00; and with `N1_COMMIT=ba7184c`,
+master after step 6: N-1 `26.1220.0125-il`). On each distribution: `n1-simple-apis` 58 checks with the tag and 57 with
+ba7184c (it logged `newer`, the chat tables stayed gone; forward again `dropped-again` with the three settings and no
+tables); `lookups-airgap` 25 (the first lookup 0.022 s, the slowest of the rest 0.0035 s, four `lookup-down` of class
+`dns`); `lookups-dns-hang` 24 (the slowest Refresh 10.05 s, every webhook 0.0 to 1.0 s after its booking, each
+round's `notify status` read with no target down, one or two services down, 45 to 55 DNS queries);
+`lookups-airgap-named` 19 (each barcode service and PubChem down after 80 s of back-to-back lookups, two timeouts
+each, then 0.003 s); all pass. Two findings of the first runs were fixed in the same change: the moved routes wrote
+`ü` as `\u00FC` where .NET writes it as it is (`n1-simple-apis` compares the bytes of N-1 and N), and in
+`lookups-airgap-named` back-to-back lookups got each freed slot just before their budget ended, so for 240 s no
+service was ever marked down and every lookup took 10 s (`server/docs/simple-apis.md`). The numbers are those of
+the second run, after that fix was narrowed to services with a strike or down. After the review, `lookups-airgap` checks
+the barcode switches before any service is down (a down service is logged at `debug` only, so the old check could not
+fail): 29 checks pass on Debian 13; with the switch filter of `server/src/modules/lookup/barcode.ts` removed, 2 fail.
+
 | Distribution | systemd | OpenSSL | ICU |
 |---|---|---|---|
 | Debian 13 | 257.13 | 3.5.10 | libicu76 76.1 |
@@ -154,6 +176,15 @@ with this layout, in flight minus control was -2.6 to +3.3 ms. An earlier run of
   in-flight checkouts and their control are timed one after the other, not alternating (the topic must stay set while
   a send is in flight), so their p95 can differ by host load alone; the 1 s limit on each is what a checkout that
   waits for a send would break.
+- The `lookups-*` scenarios never reach the services: the containers run with `--network none`, and each scenario
+  sets its own resolvers too. `lookups-airgap` writes a resolver address with no route to it (198.51.100.53) to
+  `/etc/resolv.conf` and fails its check "no route out" before any lookup if the container has a default route;
+  `lookups-dns-hang` writes three loopback resolvers that its own script serves and never answers; so their names
+  never resolve, network or not. `lookups-airgap-named` names the four hosts to the dummy 192.0.2.1 in `/etc/hosts`.
+  Where a resolver in the LAN answers, the drop-in drops the packets and each service needs two calls of 10 s before
+  it is down (`lookups-airgap-named`); with one that never answers and 15 Refreshes at once, most calls wait for a
+  place and end as `budget`, which never counts, so few services go down (`lookups-dns-hang`). The air-gap drop-in
+  never gave `EPERM` at connect, which the design assumed.
 - The broken release crashes at once; a release that hangs until `TimeoutStartSec` is covered by the script tests only.
 - The `n1-*` scenarios are browsers made of curl cookie jars: they send what a browser sends, but run no page script.
   A cookie that an answer deletes is taken out of the jar by the scenario itself, as a browser does: curl 7.88.1 of

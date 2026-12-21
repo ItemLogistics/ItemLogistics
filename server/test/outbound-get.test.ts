@@ -350,6 +350,76 @@ test('a call waiting for a slot takes the first one that is freed', async (t) =>
     assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
 });
 
+test('a call to a suspect service that waited and gets its slot with under 5 s of its budget left does not go out', async (t) => {
+    const open: ServerResponse[] = [];
+    const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/r': reset, '/slow': hang, '/fast': json({ fast: true }) });
+    // 50 ms per second: a budget of 500 ms, the 5 s line at 250 ms, a hold of 3 s
+    const second = 50;
+    const { l } = lookups(second);
+    // One reset: a strike, not down
+    assert.equal(failure(await l.get('pubchem', '/r', long())), 'reset');
+    assert.equal(l.isDown('pubchem'), false);
+    const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
+    while (open.length < 3) await sleep(5);
+    const late = l.get('pubchem', '/slow', l.budget());
+    // 7 of its 10 s later a slot is freed: 3 s are left, under the 5 s line
+    await sleep(7 * second);
+    open.shift()!.writeHead(200).end('{}');
+    assert.equal(failure(await late), 'budget');
+    assert.equal(f.got.filter((g) => g.endsWith('/slow')).length, 0, 'it never went out');
+    assert.equal(l.isDown('pubchem'), false);
+    // The slot went on at once: the next call answers without waiting for a hold of 60 s (3 s here)
+    const next = performance.now();
+    assert.deepEqual(await l.get('openfoodfacts', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
+    assert.ok(performance.now() - next < 1500, `answered after ${performance.now() - next} ms`);
+    for (const res of open.splice(0)) res.writeHead(200).end('{}');
+    assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
+});
+
+test('a down service is suspect after its window too: the first call after it, late for its slot, does not go out', async (t) => {
+    const open: ServerResponse[] = [];
+    const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/r': reset, '/fast': json({ fast: true }) });
+    // 20 ms per second: a budget of 200 ms, the 5 s line at 100 ms, 5 minutes of 6 s
+    const second = 20;
+    const { l } = lookups(second);
+    // Two resets: down, and its strikes start again at 0, so only the down state makes it suspect
+    for (let i = 0; i < 2; i++) assert.equal(failure(await l.get('pubchem', '/r', long())), 'reset');
+    assert.equal(l.isDown('pubchem'), true);
+    await sleep(DOWN_S * second + 200);
+    assert.equal(l.isDown('pubchem'), false, 'the window ended');
+    const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
+    while (open.length < 3) await sleep(5);
+    const late = l.get('pubchem', '/fast', l.budget());
+    await sleep(7 * second);
+    open.shift()!.writeHead(200).end('{}');
+    assert.equal(failure(await late), 'budget');
+    assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 0, 'it never went out');
+    // A call that does not wait still goes out as the first call after the window, and its answer brings it up
+    assert.deepEqual(await l.get('pubchem', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
+    for (const res of open.splice(0)) res.writeHead(200).end('{}');
+    assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
+});
+
+test('a call to a healthy service that waited and gets its slot with under 5 s of its budget left still goes out', async (t) => {
+    const open: ServerResponse[] = [];
+    const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/fast': json({ fast: true }) });
+    // Real seconds: after 5.5 s of waiting, 4.5 s of the budget are left for the call, under the 5 s line by a margin
+    // that a late timer or a busy runner does not use up
+    const second = 1000;
+    const { l } = lookups(second);
+    // One answer first, so the start-up work of the process's first answer is not part of what is left
+    assert.deepEqual(await l.get('openfoodfacts', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
+    const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
+    while (open.length < 3) await sleep(5);
+    const late = l.get('openfoodfacts', '/fast', l.budget());
+    await sleep(5.5 * second);
+    open.shift()!.writeHead(200).end('{}');
+    assert.deepEqual(await late, { answered: true, status: 200, json: { fast: true } }, 'it answers in what is left');
+    assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 2);
+    for (const res of open.splice(0)) res.writeHead(200).end('{}');
+    assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
+});
+
 test('at most 3 calls in flight; a call waiting for a slot never counts; a call the budget ended keeps its slot 60 s', async (t) => {
     const f = await fake(t, { '/slow': hang, '/fast': json({ fast: true }) });
     // 50 ms per second: a budget of 500 ms, the 5 s line at 250 ms, a hold of 3 s
