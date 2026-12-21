@@ -29,9 +29,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     /// <summary>
     /// The .NET endpoint of each route Node answers. It is needed: the app matches the route, signs in and checks it (roles as
     /// [Authorize]) before InvokeAsync forwards it, and Node's path is rebuilt from the route. While Node cannot answer, it
-    /// answers a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The rest of the app still works; the texts
-    /// of the scripts, the language switch, the manifests, sign-out, the Test buttons, the webhook list, add and delete, the
-    /// vendors, costs, valuation and forecast do not. Roles "*": any signed-in visitor, as a plain [Authorize].
+    /// answers a 503 that nothing keeps (Node's /i18n/ answers are kept for a year). The pages answer 503 then too (their
+    /// frame is Node's, NodeShell), as do the texts of the scripts, the language switch, the manifests, sign-out, the Test
+    /// buttons, the webhook list, add and delete, the vendors, costs, valuation and forecast; the error page, the rest of
+    /// the API and the static files still work. Roles "*": any signed-in visitor, as a plain [Authorize].
     /// </summary>
     public static void MapRoutes(IEndpointRouteBuilder endpoints, bool development)
     {
@@ -51,9 +52,9 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     public async Task InvokeAsync(HttpContext context)
     {
         if (node.Target is { } target && (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText is { } pattern
-            && NodeHostRules.IsForwarded(_routes, context.Request.Method, pattern))
+            && NodeHostRules.Forwarded(_routes, context.Request.Method, pattern) is { } route)
         {
-            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key, pattern));
+            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key, route));
             // Nothing sent yet: what Node may have set is cleared, and the stand-in answers 503.
             if (error == ForwarderError.None || context.Response.HasStarted) return;
             context.Response.Clear();
@@ -77,9 +78,10 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
     };
 
     // Copies the request and the answer as they are (HttpTransformer.Empty), except: the path is rebuilt from the route
-    // (NodeHostRules.CanonicalPath); the client's internal and proxy headers never reach Node, which gets the key, the
-    // visitor's language and roles from the app instead; Node's internal headers never reach the client.
-    private sealed class Transformer(string key, string pattern) : HttpTransformer
+    // (NodeHostRules.CanonicalPath, an alias's from its main pattern); the client's internal and proxy headers never reach
+    // Node, which gets the key, the visitor's language and roles from the app instead, and on a page the shell context
+    // (#65 step 8d); Node's internal headers never reach the client.
+    private sealed class Transformer(string key, NodeRoute route) : HttpTransformer
     {
         public override async ValueTask TransformRequestAsync(HttpContext context, HttpRequestMessage request,
             string destinationPrefix, CancellationToken cancel)
@@ -88,7 +90,7 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             foreach (var name in request.Headers.Select(h => h.Key).Where(NodeHostRules.IsKeptFromNode).ToList())
                 request.Headers.Remove(name);
             request.RequestUri = new Uri(destinationPrefix.TrimEnd('/')
-                + NodeHostRules.CanonicalPath(pattern, context.Request.RouteValues) + context.Request.QueryString);
+                + NodeHostRules.CanonicalPath(route.Target, context.Request.RouteValues) + context.Request.QueryString);
             // A repeated key header as .NET and PublicApiFilter read it (StringValues.ToString(): no empties, joined by ',')
             foreach (var name in (string[])["X-Api-Key", "Authorization"])
                 if (context.Request.Headers[name] is { Count: > 1 } value && request.Headers.Remove(name))
@@ -96,8 +98,8 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
             if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole
-                request.Headers.TryAddWithoutValidation(NodeHostRules.RolesHeader,
-                    string.Join(',', context.User.Identities.SelectMany(i => i.FindAll(i.RoleClaimType)).Select(c => c.Value)));
+                request.Headers.TryAddWithoutValidation(NodeHostRules.RolesHeader, NodeShell.Roles(context.User));
+            if (route.Shell) request.Headers.TryAddWithoutValidation(NodeShell.Header, NodeShell.Encode(context));
         }
 
         public override async ValueTask<bool> TransformResponseAsync(HttpContext context, HttpResponseMessage? response,

@@ -1,7 +1,7 @@
 // site.js wraps fetch so that every changing request carries the antiforgery token (#65 step 5), so a page loads it
-// before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages). Node's
-// frame keeps it too, for every role, language and module state, anonymous included; the page's Scripts part counts as
-// changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
+// before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages without
+// the frame). Node's frame keeps it too, for every role, language and module state, anonymous included; the page's
+// Scripts part counts as changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,6 +42,11 @@ test('site.js comes before every script that changes something', () => {
         assert.ok(site >= 0, `${label}: no site.js`);
         assert.ok(first > site, `${label}: ${scripts[first]?.name} comes before site.js`);
         assert.equal(scripts.at(-1)?.name, 'section Scripts', label);
+        // theme.js runs in the head before the style sheets, so a dark theme does not flash light (#65 step 8d, from
+        // tests/scripts/scripts.test.mjs)
+        const head = page.slice(0, page.indexOf('</head>'));
+        const theme = head.search(/<script src="\/js\/theme\.js\?v=/), styles = head.indexOf('<link rel="stylesheet"');
+        assert.ok(theme >= 0 && styles > theme, `${label}: theme.js comes after a style sheet`);
     }
 });
 

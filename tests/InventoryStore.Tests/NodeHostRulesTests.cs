@@ -22,8 +22,7 @@ public class NodeHostRulesTests
     [Fact]
     public void RestartsWaitLongerAfterEachCrashUpToAMinute()
     {
-        var seconds = Enumerable.Range(0, 10).Select(n => NodeHostRules.RestartDelay(n).TotalSeconds);
-        Assert.Equal([1, 1, 2, 4, 8, 16, 32, 60, 60, 60], seconds);
+        Assert.Equal([1, 1, 2, 4, 8, 16, 32, 60, 60, 60], Enumerable.Range(0, 10).Select(n => NodeHostRules.RestartDelay(n).TotalSeconds));
         Assert.Equal(TimeSpan.FromSeconds(60), NodeHostRules.RestartDelay(int.MaxValue));
         Assert.Equal(TimeSpan.FromMinutes(5), NodeHostRules.StableUptime);
     }
@@ -36,15 +35,8 @@ public class NodeHostRulesTests
             Assert.True(NodeHostRules.IsKeptFromNode(name), name);
         foreach (var name in new[] { "Cookie", "Accept-Language", "X-Api-Key", "X-Local-Secret", "X-Internals", "Forwarded-For" })
             Assert.False(NodeHostRules.IsKeptFromNode(name), name);
-    }
-
-    [Fact]
-    public void OnlyInternalHeadersAreKeptFromNodesAnswers()
-    {
-        Assert.True(NodeHostRules.IsInternal("X-Internal-Echo"));
-        Assert.True(NodeHostRules.IsInternal("x-internal-key"));
-        Assert.False(NodeHostRules.IsInternal("X-Forwarded-For"));
-        Assert.False(NodeHostRules.IsInternal("Cache-Control"));
+        // Only the internal ones are kept from Node's answers
+        Assert.Equal([true, true, false, false], new[] { "X-Internal-Echo", "x-internal-key", "X-Forwarded-For", "Cache-Control" }.Select(NodeHostRules.IsInternal));
     }
 
     // The rows of tests/contract/routes.json (dumped from the app) whose handler is the stand-in, with sign-in and roles
@@ -76,12 +68,23 @@ public class NodeHostRulesTests
     public void ARouteIsForwardedByItsMethodAndItsExactPattern()
     {
         var routes = NodeHostRules.Routes(development: true);
-        Assert.True(NodeHostRules.IsForwarded(routes, "GET", NodeHostRules.TestPath));
-        Assert.True(NodeHostRules.IsForwarded(routes, "get", NodeHostRules.TestPath));
-        Assert.False(NodeHostRules.IsForwarded(routes, "POST", NodeHostRules.TestPath));
-        Assert.False(NodeHostRules.IsForwarded(routes, "HEAD", NodeHostRules.TestPath));
-        Assert.False(NodeHostRules.IsForwarded(routes, "GET", NodeHostRules.TestPath + "/x"));
-        Assert.False(NodeHostRules.IsForwarded(routes, "GET", null));
+        Assert.NotNull(NodeHostRules.Forwarded(routes, "GET", NodeHostRules.TestPath));
+        Assert.NotNull(NodeHostRules.Forwarded(routes, "get", NodeHostRules.TestPath));
+        Assert.Null(NodeHostRules.Forwarded(routes, "POST", NodeHostRules.TestPath));
+        Assert.Null(NodeHostRules.Forwarded(routes, "HEAD", NodeHostRules.TestPath));
+        Assert.Null(NodeHostRules.Forwarded(routes, "GET", NodeHostRules.TestPath + "/x"));
+        Assert.Null(NodeHostRules.Forwarded(routes, "GET", null));
+    }
+
+    [Fact]
+    public void APageAlsoAnswersHeadAndEachAliasIsARouteToItsMainPattern()
+    {
+        string Rows(string row) => string.Join(" | ", NodeHostRules.Expand(JsonDocument.Parse(row).RootElement).Select(r => $"{r.Method} {r.Pattern}>{r.Target} {r.Shell} {r.Roles}"));
+        const string page = """{"method":"GET","pattern":"/G","roles":"*","page":true,"aliases":["/H"]}""";
+        Assert.Equal("GET /G>/G True * | HEAD /G>/G True * | GET /H>/G True * | HEAD /H>/G True *", Rows(page));
+        Assert.Equal("POST /a>/a True  | POST /b>/a True ", Rows("""{"method":"POST","pattern":"/a","roles":null,"page":true,"aliases":["/b"]}"""));
+        Assert.Equal("GET /c>/c False Admin", Rows("""{"method":"GET","pattern":"/c","roles":"Admin"}"""));
+        Assert.Equal(new NodeRoute("HEAD", "/H", "*") { Shell = true, Target = "/G" }, NodeHostRules.Forwarded([.. NodeHostRules.Expand(JsonDocument.Parse(page).RootElement)], "head", "/H"));
     }
 
     [Fact]
@@ -89,11 +92,8 @@ public class NodeHostRulesTests
     {
         const string key = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
         var target = new NodeTarget("http://127.0.0.1:41234/", key, 4321);
-        var text = target.ToString();
-        Assert.DoesNotContain(key, text);
-        Assert.Equal("NodeTarget { Prefix = http://127.0.0.1:41234/, Key = <key>, ProcessId = 4321 }", text);
-        Assert.DoesNotContain(key, $"{target}");
-        Assert.DoesNotContain(key, string.Join(", ", new[] { target }));
+        Assert.Equal("NodeTarget { Prefix = http://127.0.0.1:41234/, Key = <key>, ProcessId = 4321 }", target.ToString());
+        Assert.DoesNotContain(key, $"{target} {string.Join(", ", new[] { target })}");
         Assert.Equal(key, target.Key);
     }
 

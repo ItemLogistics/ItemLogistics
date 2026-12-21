@@ -54,15 +54,24 @@ public static partial class NodeHostRules
     /// <summary>The routes Node answers, by method and route pattern, and in Development the test route. The table is
     /// written in Node (server/src/routes/forwarded.ts, #65 step 8c) and embedded as server/forwarded-routes.json. Each has
     /// a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and
-    /// forwards it; it answers 503 while Node cannot.</summary>
+    /// forwards it; it answers 503 while Node cannot. One entry is one route per method and pattern (step 8d): a page
+    /// gets the shell context, a GET page also answers HEAD, and each alias is a route of its own for the main pattern.</summary>
     public static IReadOnlyList<NodeRoute> Routes(bool development) => [.. Table.Value, .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
 
     private static readonly Lazy<NodeRoute[]> Table = new(() =>
     {
         using var table = System.Text.Json.JsonDocument.Parse(typeof(NodeHostRules).Assembly.GetManifestResourceStream("forwarded-routes.json")!);
-        return [.. table.RootElement.EnumerateArray().Select(r => new NodeRoute(
-            r.GetProperty("method").GetString()!, r.GetProperty("pattern").GetString()!, r.GetProperty("roles").GetString()))];
+        return [.. table.RootElement.EnumerateArray().SelectMany(Expand)];
     });
+
+    /// <summary>The routes of one entry of the table (NodeHostRulesTests).</summary>
+    public static IEnumerable<NodeRoute> Expand(System.Text.Json.JsonElement r)
+    {
+        var (method, pattern, page) = (r.GetProperty("method").GetString()!, r.GetProperty("pattern").GetString()!, r.TryGetProperty("page", out var p) && p.GetBoolean());
+        string[] aliases = r.TryGetProperty("aliases", out var a) ? [.. a.EnumerateArray().Select(x => x.GetString()!)] : [];
+        return from each in (string[])[pattern, .. aliases] from m in page && method == "GET" ? ["GET", "HEAD"] : new[] { method }
+               select new NodeRoute(m, each, r.GetProperty("roles").GetString()) { Shell = page, Target = pattern };
+    }
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>
@@ -72,8 +81,8 @@ public static partial class NodeHostRules
     [System.Text.RegularExpressions.GeneratedRegex(@"\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}")]
     internal static partial System.Text.RegularExpressions.Regex Parameter();
 
-    public static bool IsForwarded(IReadOnlyList<NodeRoute> routes, string method, string? pattern) =>
-        pattern is not null && routes.Any(r => r.Method.Equals(method, StringComparison.OrdinalIgnoreCase) && r.Pattern == pattern);
+    public static NodeRoute? Forwarded(IReadOnlyList<NodeRoute> routes, string method, string? pattern) =>
+        pattern is null ? null : routes.FirstOrDefault(r => r.Method.Equals(method, StringComparison.OrdinalIgnoreCase) && r.Pattern == pattern);
 }
 
 /// <summary>
@@ -86,12 +95,15 @@ public sealed record NodeTarget(string Prefix, string Key, int ProcessId)
 }
 
 /// <summary>A route Node answers. Node's own /internal/ routes are only for the app and are never forwarded. Roles: the
-/// roles the app requires before it forwards (as [Authorize(Roles = ...)]), "*" for any signed-in visitor, null for none.</summary>
+/// roles the app requires before it forwards (as [Authorize(Roles = ...)]), "*" for any signed-in visitor, null for none.
+/// Shell: a page, which gets the shell context (NodeShell); Target: the pattern whose path Node gets (an alias's main one).</summary>
 public sealed record NodeRoute
 {
     public string Method { get; }
     public string Pattern { get; }
     public string? Roles { get; }
+    public bool Shell { get; init; }
+    public string Target { get; init; }
 
     public NodeRoute(string method, string pattern, string? roles = null)
     {
@@ -99,6 +111,6 @@ public sealed record NodeRoute
             throw new ArgumentException($"Node cannot answer {pattern} for clients", nameof(pattern));
         if (pattern.Count(c => c is '{' or '}') != 2 * NodeHostRules.Parameter().Count(pattern)) // CanonicalPath rebuilds no other
             throw new ArgumentException($"Node cannot answer {pattern}: only plain {{name}} and {{name:int}} parameters", nameof(pattern));
-        (Method, Pattern, Roles) = (method, pattern, roles);
+        (Method, Pattern, Roles, Target) = (method, pattern, roles, pattern);
     }
 }

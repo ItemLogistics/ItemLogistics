@@ -1,11 +1,12 @@
-// POST /internal/layout (#65 step 8c, used by the .NET app from 8d): the frame of a Razor page in three parts, so the
+// POST /internal/layout (#65 step 8c, used by the .NET app since 8d, NodeShell.cs): the frame of a Razor page in three parts, so the
 // .NET app writes head + its page's body + tail + its Scripts section + end (layout/index.ts). Behind the internal key
 // like every route; the .NET app never forwards /internal* from a client. The body is exactly
 //   { "shell": <the shell context, pages/context.ts>, "title": string | null, "active": "Dashboard" | ... | null }
 // with the visitor's language and roles in the culture and roles headers, as on every forwarded request. The answer is
 // { "head", "tail", "end" }. A body of another shape or above 256 KiB is 400; a shell context that cannot be read is
-// 500 with an error line (a packaging mismatch); a signed-in frame without the database (its modules and currency) is
-// 503.
+// 500 (a packaging mismatch); a signed-in frame without the database (its modules and currency) is 503. Each writes a
+// log line, since only the app calls this route and it then answers its page with 503 (the error page with its own
+// small frame and the status of the error, _Layout.cshtml).
 import type { Hono } from 'hono';
 import { empty } from '../lib/answers.ts';
 import type { log as writeLog } from '../log.ts';
@@ -68,7 +69,10 @@ function parseBody(text: string | null): LayoutRequest | null {
 export function registerLayoutRoute(app: Hono, deps: PageDeps, log: typeof writeLog): void {
     app.post(LAYOUT_PATH, async (c) => {
         const request = parseBody(await cappedText(c.req.raw));
-        if (request === null) return empty(c, 400);
+        if (request === null) {
+            log('warn', 'layout: the request cannot be read');
+            return empty(c, 400);
+        }
         let shell;
         try {
             shell = parseShell(request.shell);
@@ -77,7 +81,10 @@ export function registerLayoutRoute(app: Hono, deps: PageDeps, log: typeof write
             log('error', 'layout: the shell context cannot be read', { reason: error.message });
             return empty(c, 500);
         }
-        if (shell.user !== null && deps.db === null) return empty(c, 503);
+        if (shell.user !== null && deps.db === null) {
+            log('warn', 'layout: a signed-in frame needs the database');
+            return empty(c, 503);
+        }
         const parts = layoutParts(buildContext(c, deps, shell), { title: request.title, active: request.active });
         return c.json({ head: parts.head.toString(), tail: parts.tail.toString(), end: parts.end.toString() });
     });

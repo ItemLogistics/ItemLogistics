@@ -132,23 +132,25 @@ node_runs() { grep -qsFf "$tmp/pattern" /proc/[0-9]*/cmdline; }
 
 # /health?node=1 is only Healthy once Node answers too. The pages link
 # /i18n/de.js?v=<version>, which the app computes from its own copy of the texts; Node's copy in node/texts must give
-# the same version, or Node would serve stale texts under that address.
+# the same version, or Node would serve stale texts under that address. Read from the Terminal with the smoke sign-in
+# (the first admin): its head is the app's, while Node writes the other pages' frame (#65 step 8d).
 # SMOKE_PORT picks the first of the three ports by hand, e.g. beside other test servers on the same machine.
 port=${SMOKE_PORT:-$((20000 + $$ % 20000))}
 start "$port"
 wait_healthy "http://127.0.0.1:$port/health?node=1" "$tmp/out.log"
-app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:$port/Auth/Login" \
-  | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
 texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 assets_folder=$(grep '"msg":"assets folder"' "$tmp/out.log" | tail -n 1 | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 signin_smoke "http://127.0.0.1:$port"
+app_version=$(curl -s --max-time 10 -b "$tmp/signin.jar" -H 'Accept-Language: de' "http://127.0.0.1:$port/Terminal" \
+  | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
 stop
-[ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the login page links no German texts"; }
+[ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the Terminal links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
   || { cat "$tmp/out.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
-# Node finds the app's wwwroot beside node/ (its ../wwwroot), whose files give the pages' ?v= values (#65 step 8c)
+# The app passes its web root, app/wwwroot, as --wwwroot (#65 step 8d); its files give the pages' ?v= values. Node's
+# own fallback for a start by hand, ../wwwroot beside node/, is checked by server/test/pages-assets.test.ts.
 [ "$assets_folder" = "$rel_path/wwwroot" ] \
   || { cat "$tmp/out.log" >&2; fail "Node did not find the assets in wwwroot: '$assets_folder'"; }
 [ "$node_version_de" = "$app_version" ] \

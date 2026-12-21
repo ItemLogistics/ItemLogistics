@@ -209,15 +209,16 @@ test('labels on A4 stay inside the printable area', () => {
 
 // site.js wraps fetch so that every changing request to the site carries the antiforgery token (#65 step 5). So a page
 // loads it before any script of its own that changes something; a script that sends the token itself needs it not.
+// Here the pages without the frame; the frame comes from Node since #65 step 8d (server/test/pages-scripts.test.ts).
 test('every page whose scripts change something loads site.js before them', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
     const read = path => readFileSync(new URL(path, app), 'utf8');
     const changes = text => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
     const pages = readdirSync(new URL('Pages', app), { recursive: true }).filter(f => f.endsWith('.cshtml')).map(f => `Pages/${f}`)
-        .filter(f => f === 'Pages/Shared/_Layout.cshtml' || read(f).includes('Layout = null'));
-    assert.ok(pages.includes('Pages/Terminal/Index.cshtml') && pages.length >= 4, pages.join());
+        .filter(f => read(f).includes('Layout = null'));
+    assert.deepEqual(pages.sort(), ['Pages/Offline.cshtml', 'Pages/Public/Index.cshtml', 'Pages/Terminal/Index.cshtml']);
     for (const page of pages) {
-        // In the order the page loads them; a layout's pages put their own scripts where it renders section Scripts
+        // In the order the page loads them
         const scripts = [...read(page).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>|RenderSectionAsync\("Scripts"/g)].map(([tag, attributes, inline]) => {
             const file = (attributes ?? '').match(/src="~\/js\/([^"]+)"/)?.[1];
             return tag.startsWith('Render') ? { name: 'section Scripts', changes: true }
@@ -228,14 +229,13 @@ test('every page whose scripts change something loads site.js before them', () =
     }
 });
 
-// The layout and the pages that move to Node in #65 step 8, with every partial they render, keep their scripts in
-// wwwroot/js; the values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async),
-// so the order stays, and theme.js runs in the head before the style sheets, so a dark theme does not flash light. The
-// offline page keeps its script: it must work from the service worker's cache alone. A page that has moved to Node
-// leaves the list.
-test('the layout and the step-8 pages load their scripts from files', () => {
+// The pages that move to Node in #65 step 8, with every partial they render, keep their scripts in wwwroot/js; the
+// values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
+// stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
+// to Node leaves the list; the frame has since step 8d (server/test/pages-scripts.test.ts).
+test('the step-8 pages load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Shared/_Layout.cshtml', 'Index.cshtml', 'Public/Index.cshtml', 'UserGuide/Index.cshtml', 'Auth/Login.cshtml',
+    const pages = ['Index.cshtml', 'Public/Index.cshtml', 'UserGuide/Index.cshtml', 'Auth/Login.cshtml',
         'Auth/Setup.cshtml', 'Auth/ForgotPassword.cshtml', 'Auth/ResetPassword.cshtml', 'Error.cshtml'].map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
@@ -245,7 +245,7 @@ test('the layout and the step-8 pages load their scripts from files', () => {
             if (!pages.some(p => p.href === partial.href)) pages.push(partial);
         }
     }
-    assert.ok(['_LanguageScripts', '_LanguageLinks', '_PwaScript', '_InstallApp'].every(n => pages.some(p => p.pathname.endsWith(`/${n}.cshtml`))));
+    assert.ok(['_LanguageScripts', '_LanguageLinks'].every(n => pages.some(p => p.pathname.endsWith(`/${n}.cshtml`))));
     for (const page of pages)
         for (const [, attributes, inline] of readFileSync(page, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
             const file = attributes.match(/\bsrc="~\/js\/([^"]+)"/)?.[1];
@@ -256,7 +256,7 @@ test('the layout and the step-8 pages load their scripts from files', () => {
                     `${page.pathname}: an inline script: ${inline.trim().slice(0, 60)}`);
         }
     // each moved script is still loaded by its page, and setup-zone.js after the list it fills
-    const moved = { 'Shared/_Layout.cshtml': ['theme.js', 'app-config.js', 'upc-lookup.js'], 'Index.cshtml': ['dashboard.js'],
+    const moved = { 'Index.cshtml': ['dashboard.js'],
         'Auth/Login.cshtml': ['login.js'], 'Auth/Setup.cshtml': ['setup-zone.js'], 'Public/Index.cshtml': ['app-config.js', 'public-view.js'],
         'UserGuide/Index.cshtml': ['guide-frame.js'] };
     for (const [file, scripts] of Object.entries(moved)) {
@@ -265,9 +265,6 @@ test('the layout and the step-8 pages load their scripts from files', () => {
     }
     const setup = readFileSync(new URL('Pages/Auth/Setup.cshtml', app), 'utf8');
     assert.ok(setup.indexOf('<script src="~/js/setup-zone.js"') > setup.indexOf('id="setup-timezone"'), 'setup-zone.js runs after the time-zone list');
-    const head = readFileSync(pages[0], 'utf8').match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '';
-    const theme = head.indexOf('<script src="~/js/theme.js"'), styles = head.indexOf('<link rel="stylesheet"');
-    assert.ok(theme >= 0 && styles > theme, 'theme.js runs in the head of the layout, before the style sheets');
 });
 
 // app-config.js with the JSON block `text` on the page (null: no block)

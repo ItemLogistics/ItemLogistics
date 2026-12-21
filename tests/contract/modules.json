@@ -131,7 +131,6 @@
       "InventoryStore.App/Api/JobEndpoints.cs: GET /api/jobs/item/{id:int}",
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetExportJobsCsvAsync",
-      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view"
     ],
     "routes": [],
@@ -150,7 +149,6 @@
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
-      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view",
       "InventoryStore.Application/Services/ClientService.cs: QuickCreateAsync",
       "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
     ],
@@ -221,8 +219,7 @@
     "module": "lookup",
     "checks": [
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync",
-      "InventoryStore.App/Pages/Shared/_Layout.cshtml: view"
+      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
     "routes": [
       "GET /api/metadata",

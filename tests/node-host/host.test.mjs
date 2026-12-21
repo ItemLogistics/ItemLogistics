@@ -124,9 +124,9 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const node = await theNode();
     // The notifications trust the system's CAs, as HttpClient (#65 step 6; the proxy variables are read in
-    // lib/outbound/proxy.ts); app.sh sets the loopback guard, which passes the app.
-    const flags = ['--disable-sigusr1', '--use-system-ca'];
-    assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db')]);
+    // lib/outbound/proxy.ts); app.sh sets the loopback guard, which passes the app. The pages' ?v= from its wwwroot (8d).
+    const flags = ['--disable-sigusr1', '--use-system-ca'], wwwroot = join(root, 'src/InventoryStore.App/wwwroot');
+    assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db'), '--wwwroot', wwwroot]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
     assert.ok(environ(node).includes('ITEMLOGISTICS_NODE_OUTBOUND=loopback'));
     // libuv's pool of 8: a lookup's DNS that hangs leaves room for the notification sender's (#65 step 7f)
@@ -137,9 +137,9 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.ok(addresses.length > 0, 'Node listens somewhere');
     assert.deepEqual(addresses.filter(a => !a.startsWith('127.0.0.1:')), [], 'only on 127.0.0.1');
 
-    // The client's internal and proxy headers are replaced or removed; the language is the one the app chose.
-    const spoof = { 'X-Internal-Key': 'spoofed-key-spoofed-key-spoofed-key', 'X-Internal-Culture': 'xx',
-        'X-Internal-User': '1', 'X-Forwarded-For': '10.9.8.7', 'X-Forwarded-Host': 'evil.test', Forwarded: 'for=10.9.8.7' };
+    // The client's internal and proxy headers (the shell context too) are replaced or removed; the language is the app's.
+    const spoof = { 'X-Internal-Key': 'spoofed-key-spoofed-key-spoofed-key', 'X-Internal-Culture': 'xx', 'X-Internal-User': '1',
+        'X-Internal-Shell': 'eyJ2IjoxfQ', 'X-Forwarded-For': '10.9.8.7', 'X-Forwarded-Host': 'evil.test', Forwarded: 'for=10.9.8.7' };
     for (const [headers, culture] of [[{ 'Accept-Language': 'de' }, 'de'], [{ 'Accept-Language': 'en' }, 'en'],
         [{ 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }, 'de']]) {
         const res = await get('/test/node-echo', { ...spoof, ...headers });
@@ -167,14 +167,22 @@ async function unavailable() {
     return answers.map(a => `${a.status} ${a.text.slice(0, 40)} ${a.headers.get('cache-control')}`);
 }
 const DOWN = UNAVAILABLE.map(() => '503 Node server unavailable no-store');
+// Node writes the frame of the pages since #65 step 8d: without it they answer the 503 at once, but the error page.
+async function withoutNode(started = Date.now()) {
+    const [login, error] = [await get('/Auth/Login', { 'Accept-Language': 'de' }), await get('/Error', { 'Accept-Language': 'de' })];
+    assert.equal(`${login.status} ${login.text} ${login.headers.get('cache-control')} ${login.headers.get('content-type')}`, `${DOWN[0]} text/plain; charset=utf-8`);
+    assert.match(`${error.status} ${error.text}`, /^200 <!DOCTYPE html>\n<html lang="de">\n<head>.*<title>Fehler - Inventory Store<\/title>.*<main class="container-fluid">/s);
+    assert.ok(Date.now() - started < 4_000 && (await get('/css/site.css')).status === 200, 'in time, and a static file');
+}
 
 test('Node killed: the moved routes answer 503 until Node is back, the rest of the app keeps answering', async () => {
     const first = await theNode();
+    for (const path of ['/Auth/Login', '/Error']) await get(path, { 'Accept-Language': 'de' }); // warm: Node is back in 1 s
     process.kill(first, 'SIGKILL');
+    await withoutNode();
     assert.deepEqual(await unavailable(), DOWN, 'never cached: /i18n/ is cached for a year when it works');
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
-    assert.equal((await get('/Auth/Login', { 'Accept-Language': 'de' })).status, 200, 'the pages still answer');
 
     const second = await theNode();
     assert.notEqual(second, first);
@@ -276,7 +284,7 @@ test('Node gone after the start: the moved routes answer 503, the rest of the ap
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
     assert.deepEqual(await unavailable(), DOWN);
-    assert.equal((await get('/Auth/Login')).status, 200);
+    await withoutNode();
     await waitFor('the reason in the log', () => /node-host: gone/.test(appLog()));
     assert.deepEqual(nodeChildren(appPid()), []);
     app('stop');
@@ -298,11 +306,11 @@ const RECORDED = join(root, 'tests/node-host/moved.json');
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 
 // The version of the German texts the pages link (/i18n/de.js?v=<version>), computed by .NET from its own copy of the
-// texts. English has no translations, and its page links no file.
-async function germanVersion() {
-    const page = await get('/Auth/Login', { 'Accept-Language': 'de' });
+// texts (English links no file), read from the Terminal (Admin, Manager, Staff), whose head .NET writes still (8d).
+async function germanVersion(jar) {
+    const page = await get('/Terminal', { 'Accept-Language': 'de', Cookie: jar.header });
     const version = page.text.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];
-    assert.ok(version, 'the login page links the German texts');
+    assert.ok(version, 'the Terminal links the German texts');
     return version;
 }
 
@@ -311,8 +319,8 @@ async function germanVersion() {
 // every text, so it is kept as <texts de> when it has the version the pages link (the first 12 hex characters of the
 // SHA-256 of the JSON): with another version a browser would keep an old file for a year.
 async function movedAnswers() {
-    const version = await germanVersion();
     const jars = { admin: await signIn(base, USERS.admin.username), viewer: await signIn(base, USERS.viewer.username) };
+    const version = await germanVersion(jars.admin);
     const who = [['anonymous', { 'Accept-Language': 'en' }], ['anonymous', { 'Accept-Language': 'de' }],
         ['anonymous', { 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }],
         ['admin', { 'Accept-Language': 'de' }], ['viewer', { 'Accept-Language': 'de' }]];
@@ -357,7 +365,7 @@ test('the moved routes: Node gives the answers recorded from the .NET handlers (
     assert.deepEqual(Object.keys(answers), Object.keys(recorded));
     for (const key of Object.keys(recorded)) assert.deepEqual(answers[key], recorded[key], key);
     assert.ok(Object.values(answers).some(a => a.body === 'window.I18N = <texts de>;'), 'the German texts');
-    assert.match(appLog(), new RegExp(`"msg":"texts loaded".*"version_de":"${await germanVersion()}"`));
+    assert.match(appLog(), new RegExp(`"msg":"texts loaded".*"version_de":"${await germanVersion(await signIn(base, USERS.admin.username))}"`));
 
     // A client cannot pass roles on: a Viewer would lose the Terminal shortcut.
     const spoofed = await get('/manifest.webmanifest', { 'X-Internal-Roles': 'Viewer' });

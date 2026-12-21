@@ -4,7 +4,7 @@
 // kept until the file's size or time changes.
 //
 // The folder (wwwroot of the .NET app), the first that applies:
-// 1. serve --wwwroot <folder>: the .NET app passes its WebRootPath (#65 step 8d).
+// 1. serve --wwwroot <folder>: the .NET app passes its web root (#65 step 8d, NodeServer.cs).
 // 2. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
 // 3. ../wwwroot from the server file: the package, app/node/server.mjs beside app/wwwroot.
 // 4. ../../src/InventoryStore.App/wwwroot from the server file: the repository, for src/main.ts and dist/server.mjs.
