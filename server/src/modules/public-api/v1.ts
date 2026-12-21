@@ -161,7 +161,7 @@ async function list(c: Context, db: DbAccess, q: string | null | undefined, lowS
     if (lowStock === true) items = items.filter((i) => i.isLowStock);
     items = await sortInSlices(items, (a, b) => byName(a.name, b.name));
     // {count, items} as ok() writes it, item by item
-    const parts = await mapInSlices(items, (i) => toJson(i, 'default'));
+    const parts = await mapInSlices(items, (i) => toJson(i, 'relaxed'));
     return c.body(`{"count":${items.length},"items":[${parts.join(',')}]}`, 200, { 'Content-Type': 'application/json; charset=utf-8' });
 }
 

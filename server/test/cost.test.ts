@@ -61,7 +61,7 @@ test('module on: a body that does not bind answers 400 "The request is not valid
         assert.deepEqual(await answer(await call(`/api/cost/item/${item}`, { method: 'POST', body })), [400, JSON_TYPE, INVALID], JSON.stringify(body));
         const de = await call(`/api/cost/item/${item}`, { method: 'POST', body, culture: 'de' });
         // As .NET writes JSON: ü escaped
-        assert.deepEqual(await answer(de), [400, JSON_TYPE, '{"error":"Die Anfrage ist ung\\u00FCltig."}'], JSON.stringify(body));
+        assert.deepEqual(await answer(de), [400, JSON_TYPE, '{"error":"Die Anfrage ist ungültig."}'], JSON.stringify(body));
     }
     assert.deepEqual(costs(file), []);
 });
@@ -124,11 +124,23 @@ test('the valuation: straight-line book values of reusables, categories added up
     const line = (id: number, name: string, quantity: number, unit: string, value: string, book: string, date: string | null,
         life: number | null, category: string) => `{"id":${id},"name":"${name}","quantity":${quantity},"unitCost":${unit},"lineValue":${value},`
         + `"bookValue":${book},"purchaseDate":${JSON.stringify(date)},"usefulLifeMonths":${life},"category":"${category}"}`;
-    assert.deepEqual(await answer(res), [200, JSON_TYPE, '{"currency":"\\u20AC","totalValue":219.00,"totalBookValue":119.000,"itemsCosted":4,'
+    assert.deepEqual(await answer(res), [200, JSON_TYPE, '{"currency":"€","totalValue":219.00,"totalBookValue":119.000,"itemsCosted":4,'
         + '"byCategory":[{"category":"Tools","value":207.00},{"category":"Ohne Kategorie","value":12.00}],"items":['
         + [line(drill, 'Drill', 2, '100.00', '200.00', '100.000', '2026-06-30', 12, 'Tools'), line(saw, 'Saw', 1, '7', '7', '7', '2027-03-01', 12, 'Tools'),
             line(tape, 'Tape', 3, '2.0', '6.0', '6.0', '2020-01-01', 1, 'Ohne Kategorie'),
             line(tie, 'Tie', 1, '6.00', '6.00', '6.00', null, null, 'Ohne Kategorie')].join(',') + ']}']);
+});
+
+test('the valuation writes names and categories with the relaxed encoder of .NET: ü and < as they are', async (t) => {
+    const file = stepDb(t, 'cost');
+    sql(file, "INSERT INTO Categories (Id, Name, LocationRequired) VALUES (1, 'Größe <A>', 0)");
+    const key = addItem(file, 'Schlüssel <M8>', { quantity: 2, category: 1 });
+    sql(file, "INSERT INTO ItemCosts (InventoryItemId, UnitCost, PurchaseDate, UsefulLifeMonths, UpdatedAt) VALUES (?, '1.50', NULL, NULL, '2026-01-01 00:00:00')", key);
+    const { call } = stepApp(file);
+    assert.deepEqual(await answer(await call('/api/cost/valuation')), [200, JSON_TYPE, '{"currency":"$","totalValue":3.00,'
+        + '"totalBookValue":3.00,"itemsCosted":1,"byCategory":[{"category":"Größe <A>","value":3.00}],"items":[{"id":' + key
+        + ',"name":"Schlüssel <M8>","quantity":2,"unitCost":1.50,"lineValue":3.00,"bookValue":3.00,"purchaseDate":null,'
+        + '"usefulLifeMonths":null,"category":"Größe <A>"}]}']);
 });
 
 test('Valuation: ties keep the order of the items, a clamped share is the bound itself', async () => {

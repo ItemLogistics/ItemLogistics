@@ -32,9 +32,9 @@ const TOUCH_DEADLINE_MS = 200;
 const WARN_EVERY_MS = 60_000;
 const BEARER = 'Bearer ';
 
-/** An answer of the Public API's error envelope (PublicApi.Error: Results.Json, System.Text.Json's default encoder). */
+/** An answer of the Public API's error envelope (PublicApi.Error: Results.Json, the minimal API's relaxed encoder). */
 export function apiError(c: Context, status: 401 | 403 | 404 | 409 | 429 | 500, code: string, message: string, headers: Record<string, string> = {}): Response {
-    return c.body(toJson({ error: { code, message } }, 'default'), status, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+    return c.body(toJson({ error: { code, message } }, 'relaxed'), status, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
 }
 
 /** The key of a request: the X-Api-Key value trimmed, else a Bearer token; null when there is none. */

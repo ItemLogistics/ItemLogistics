@@ -13,9 +13,13 @@ export function empty(c: Context, status: ContentfulStatusCode | RedirectStatusC
     return c.body(null, status, { ...headers, 'Content-Length': '0' });
 }
 
-/** An answer as Results.Ok (or Results.BadRequest) writes it: System.Text.Json's default encoder, application/json; charset=utf-8. */
+/**
+ * An answer as Results.Ok (or Results.BadRequest, Results.Json) writes it, application/json; charset=utf-8: with the
+ * options of ASP.NET Core's minimal API, whose encoder is the relaxed one (JavaScriptEncoder.UnsafeRelaxedJsonEscaping),
+ * so "süß" stays as it is. Seen in the container check of #65 step 7i, where Node had written "s\u00FC\u00DF".
+ */
 export const ok = (c: Context, value: Json, status: ContentfulStatusCode = 200): Response =>
-    c.body(toJson(value, 'default'), status, { 'Content-Type': 'application/json; charset=utf-8' });
+    c.body(toJson(value, 'relaxed'), status, { 'Content-Type': 'application/json; charset=utf-8' });
 
 /** { "error": text } with the status, as Results.BadRequest(new { error }) or Results.NotFound(new { error }) write it. */
 export const jsonError = (c: Context, status: ContentfulStatusCode, text: string): Response => ok(c, { error: text }, status);

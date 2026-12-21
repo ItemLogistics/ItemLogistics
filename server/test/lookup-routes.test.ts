@@ -148,7 +148,7 @@ test('the switches: read as booleans, on unless "false"; all four required, else
     for (const body of [{}, { openlibrary: false }, { ...SWITCHES, pubchem: null }, { ...SWITCHES, pubchem: 'false' }, '{', 'null', '[]'])
         for (const culture of ['en', 'de'])
             assert.deepEqual(await answer(await app.call('/api/lookup/sources', { method: 'POST', body, culture })),
-                [400, JSON_TYPE, culture === 'en' ? INVALID : '{"error":"Die Anfrage ist ung\\u00FCltig."}'], `${JSON.stringify(body)} ${culture}`);
+                [400, JSON_TYPE, culture === 'en' ? INVALID : '{"error":"Die Anfrage ist ungültig."}'], `${JSON.stringify(body)} ${culture}`);
     assert.deepEqual(await answer(await app.call('/api/lookup/sources', { method: 'POST', type: null })), [400, JSON_TYPE, INVALID]);
     assert.deepEqual(rows(app.file, "SELECT * FROM AppSettings WHERE Key LIKE 'privacy.lookup.%' ORDER BY Key"), before);
     const res = await app.call('/api/lookup/sources', { method: 'POST', body: { OpenLibrary: true, upcitemdb: false, openfoodfacts: true, pubchem: false, other: 1 } });

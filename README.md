@@ -46,8 +46,8 @@ settings) until the code is renamed.
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
-leave the network and has switches for map links, the update check and tunnels. On an offline site, also turn off
-Online Product Lookup under Settings > Modules.
+leave the network, with switches for map links, the update check, tunnels and the four lookup services. On an offline
+site, switch the lookup services off, or Online Product Lookup and Safety Data Sheets under Settings > Modules.
 
 ## Requirements
 
@@ -139,13 +139,13 @@ it bind ports 80 and 443 for HTTPS.
 
 **The air-gap drop-in.** `install.sh` asks for the networks of the clients and writes them to
 `itemlogistics.service.d/airgap.conf`. With it, the app can reach only this server and these networks; the internet
-and every other network are blocked for the app (not for the rest of the server). Lookups and other internet calls
-then fail at once instead of waiting, and nothing leaves the network. Browsers from other networks are blocked too, so
-name every network the clients use. Enter takes the server's own networks (not those of Docker or virtual machine
-bridges); `none` writes no rules. Ranges that hold none of the server's addresses are refused, so the clients cannot
-be locked out by a typo, and so is a range that holds only the server's own address (such as `192.168.10.5/32`):
-give the clients' networks. Ranges wider than /8 (IPv6: /16, except inside `fc00::/7` and `fe80::/10`) are refused too. Without a
-terminal (a script), give the answer as an option:
+and every other network are blocked for the app (not for the rest of the server), and nothing leaves the network. The
+packets are dropped, so a lookup can wait its full 10 s: switch the lookup services off. Browsers from other networks
+are blocked too, so name every network the clients use. Enter takes the server's own networks (not those of Docker or
+virtual machine bridges); `none` writes no rules. Ranges that hold none of the server's addresses are refused, so the
+clients cannot be locked out by a typo, and so is a range that holds only the server's own address (such as
+`192.168.10.5/32`): give the clients' networks. Ranges wider than /8 (IPv6: /16, except inside `fc00::/7` and
+`fe80::/10`) are refused too. Without a terminal (a script), give the answer as an option:
 
 ```bash
 sudo sh itemlogistics-<version>/app/system/install.sh --lan "192.168.10.0/24 10.20.0.0/16"   # or --no-airgap
@@ -199,8 +199,8 @@ install, before other people can reach the server.
 
 Then, under Settings:
 - **Users**: add the other users and give them roles.
-- **General**: check the card "Connections to the internet".
-- **Modules**: turn on what you need, and turn off Online Product Lookup on an offline site.
+- **General**: check the card "Connections to the internet"; on an offline site, switch its four lookup services off.
+- **Modules**: turn on what you need (offline, turning off Online Product Lookup and Safety Data Sheets does the same).
 - **Network**: HTTPS (see below).
 
 **Forgotten passwords.** An admin sets a new password for a user under Settings > Users. Reset links by e-mail need

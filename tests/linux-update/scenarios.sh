@@ -9,6 +9,9 @@ set -u
 # The scenarios of the notification queue (n1-notify-*, notify-*), in their own files.
 . /root/ctest/notify.sh
 . /root/ctest/notify-airgap.sh
+# The simple APIs of #65 step 7 over updates and rollbacks, and their lookups without internet, in their own files.
+. /root/ctest/simple-apis.sh
+. /root/ctest/lookups-airgap.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -473,6 +476,10 @@ case ${1:-} in
   notify-rollback) s_notify_rollback ;;
   notify-power-cut) s_notify_power_cut ;;
   notify-airgap) s_notify_airgap ;;
+  n1-simple-apis) s_n1_simple_apis ;;
+  lookups-airgap) s_lookups_airgap ;;
+  lookups-dns-hang) s_lookups_dns_hang ;;
+  lookups-airgap-named) s_lookups_airgap_named ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

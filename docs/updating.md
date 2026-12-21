@@ -169,6 +169,43 @@ switched on there again and a key saved, or `v26.1218.0849-il` makes its tables 
 deletes them again (`dropped-again`) and rebuilds the file; the copy that start makes in `backups/` first still holds
 them, so delete it once the start went well, and revoke a key saved there too.
 
+## Lookups, API keys and costs after the update to #65 step 7
+
+Since #65 step 7 Node answers the vendors, item costs, the valuation and the forecast, the online lookups (barcode,
+product data, safety data sheets) and the API keys with the reads of the Public API (`server/docs/simple-apis.md`).
+Pages keep their addresses; a page left open over the update gets 405 on its lookup buttons until it is reloaded.
+
+- **On a server without internet** switch the four lookup services off on the card "Connections to the internet"
+  (Settings), or switch both the `lookup` and the `sds` module off (PubChem belongs to `sds`, not to `lookup`). Left
+  on, a service that failed is marked down for 5 minutes (one warn line `lookup-down` each) and answers at once
+  meanwhile ("No products found for this barcode.", "Lookup failed: no connection."). How soon depends on the DNS:
+  - no resolver can be reached, or it says the name is unknown: down at the first call;
+  - a resolver in the LAN knows the names: down only after two calls of 10 s each, because the air-gap drop-in drops
+    the packets;
+  - a resolver in the LAN takes the question and never answers (a forwarder without an upstream): a call runs the
+    full 10 s, and two such calls mark a service down. But such a call keeps one of the 3 lookup places 60 s longer,
+    and each hung name lookup keeps one of Node's threads until the system resolver gives up (about 10 s per
+    resolver in `/etc/resolv.conf` with the default options, longer with larger `timeout` or `attempts`). A call
+    that waits for a place, and then has less than 5 s to run, never counts; so with many lookups at once (several
+    users, a Refresh on many rows) a service is seldom marked down and every lookup and Refresh can keep taking 10 s.
+    Switching the services off is the only sure way.
+- **Before a rollback with `--keep-data`**: whenever any lookup service is switched off, for whatever reason, switch
+  the `lookup` and the `sds` module off first. The release before ignores the per-service switches and would send
+  barcodes and chemical names to every service again.
+
+**Simple APIs over updates and rollbacks** (`v26.1218.0849-il` is the release before; `n1-simple-apis` of
+docs/linux-tests.md checks the first three rows and the last with it and with a release of step 6):
+
+| Going | What happens |
+|---|---|
+| update from a release before step 7 | From `v26.1218.0849-il`, m0001-m0004 run first: the schema is adopted and normalized (`MetadataSource` dropped), `Sessions` and the notification queue tables are added (sections above); from a release with step 6 they ran already. Then m0005 deletes `usage.installid`; m0006 deletes the assistant's settings and drops its tables (counted, then the file is rebuilt, section above); m0007 adds an empty `LookupCache`. Every moved route reads and writes the same tables in the same formats. |
+| back with `--keep-data` to a release with step 6 | It logs `newer` and reads and writes `ApiKeys`, `Vendors`, `ItemCosts`, `ProductMetadata` and `SafetyDataSheets` as before; the assistant stays off, its tables missing. It ignores `privacy.lookup.*` and `LookupCache`: **it contacts every lookup service again**. |
+| back with `--keep-data` to `v26.1218.0849-il` | It has no migrator, so no `newer` line; it reads and writes the same tables as before, the assistant's settings gone, and ignores `privacy.lookup.*` and `LookupCache`: **it contacts every lookup service again**. Its start adds `MetadataSource` and empty chat tables; forward again, the start drops them (`dropped-again`) and rebuilds the file. |
+| back with the data (`rollback --yes`, or the way back after a failed update) | The data of the release before: lookups, keys and costs made after the update are not in it. |
+| this release restores a backup made by the release before | m0005, m0006 and m0007 run on the copy; on a backup of `v26.1218.0849-il`, m0001-m0004 run before them (as in the first row). |
+| the release before restores a backup made by this release | A release with step 5 or later refuses it (newer); `v26.1218.0849-il` takes it. |
+| a key made or rotated under this release, used by the release before | Works: same format, hash and prefix; a rotated key's old value works there within the grace set here. |
+
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;

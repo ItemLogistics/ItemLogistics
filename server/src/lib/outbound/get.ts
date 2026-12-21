@@ -15,6 +15,11 @@
 //   brought up.
 // - In flight: at most 3 calls in the process; a 4th waits inside its budget. A call the budget ended keeps its slot
 //   LOOKUP_HOLD_S (60 s) more: an aborted fetch rejects at once, but a hanging getaddrinfo keeps its libuv thread.
+//   A call to a suspect service (a strike within 5 minutes, or down) that waited and gets its slot with less than 5 s
+//   of its budget left does not go out ('budget') and hands the slot on: it could never count, and its hold would end
+//   just as the next waiter's budget does, so back-to-back lookups of a service that drops every packet would never
+//   mark it down (seen in the container check of #65 step 7i). A call to any other service goes out as before: a
+//   healthy source answers well inside what is left.
 // - Down state, per service and in memory: dns, refused, unreachable and bad-port mark it down at once; reset, tls and
 //   timeout twice in a row within 5 minutes. timeout is the budget ending a call that had been in flight 5 s or more
 //   when it ended (its abort event); the budget ending one in flight for less, or one still waiting for a slot, is
@@ -99,16 +104,17 @@ class Slots {
     constructor(n: number) {
         this.free = n;
     }
-    acquire(signal: AbortSignal): Promise<void> {
+    /** Resolves with true when it had to wait for a freed slot. */
+    acquire(signal: AbortSignal): Promise<boolean> {
         if (signal.aborted) return Promise.reject(signal.reason);
         if (this.free > 0) {
             this.free--;
-            return Promise.resolve();
+            return Promise.resolve(false);
         }
         return new Promise((resolve, reject) => {
             const take = (): void => {
                 signal.removeEventListener('abort', abort);
-                resolve();
+                resolve(true);
             };
             const abort = (): void => {
                 this.waiting.splice(this.waiting.indexOf(take), 1);
@@ -150,12 +156,16 @@ export function createLookups(o: LookupsOptions): Lookups {
     const services = o.services ?? SERVICES;
     const slots = new Slots(IN_FLIGHT);
     const states = new Map<Service, State>();
+    // When each budget() ends, for a call that waited for its slot
+    const deadlines = new WeakMap<AbortSignal, number>();
     const state = (s: Service): State => {
         let st = states.get(s);
         if (st === undefined) states.set(s, (st = { down: false, downUntil: 0, strikes: 0, lastStrikeAt: -Infinity, probing: false }));
         return st;
     };
     const now = (): number => performance.now();
+    /** Its last counted call failed: a strike within 5 minutes, or down (also after the window, until an answer). */
+    const suspect = (st: State): boolean => st.down || (st.strikes >= 1 && now() - st.lastStrikeAt <= DOWN_S * second);
 
     /** The loopback guard: the URL is loopback, or the hop goes through a loopback proxy. */
     const passes = (url: URL): boolean => {
@@ -240,9 +250,15 @@ export function createLookups(o: LookupsOptions): Lookups {
         // A probe the budget ended stays the probe until its slot is freed (the release timer clears the mark)
         let heldProbe = false;
         try {
+            let waited: boolean;
             try {
-                await slots.acquire(signal);
+                waited = await slots.acquire(signal);
             } catch {
+                return done({ answered: false, failure: 'budget' });
+            }
+            const deadline = deadlines.get(signal);
+            if (waited && suspect(st) && deadline !== undefined && deadline - now() < TIMEOUT_AFTER_S * second) {
+                slots.release();
                 return done({ answered: false, failure: 'budget' });
             }
             const inFlight = now();
@@ -278,7 +294,11 @@ export function createLookups(o: LookupsOptions): Lookups {
     }
 
     return {
-        budget: () => AbortSignal.timeout(BUDGET_S * second),
+        budget: () => {
+            const signal = AbortSignal.timeout(BUDGET_S * second);
+            deadlines.set(signal, now() + BUDGET_S * second);
+            return signal;
+        },
         get,
         isDown: (service) => state(service).down && now() < state(service).downUntil,
         second,

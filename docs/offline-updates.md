@@ -263,6 +263,7 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 | A set or an archive put back by hand | Its `Sessions` rows come back as they were. `server.mjs migrate --for-restore --db <file>` as the service user before the start gives every account a new stamp and ends every sign-in (`docs/updating.md`, "When resume fails"). |
 
 - **Notifications** (#65 step 6, a queue in the database) over updates, rollbacks and restores: `docs/updating.md`.
+- **Lookups, API keys and costs** (#65 step 7) over updates and rollbacks, and without internet: `docs/updating.md`.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
   Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
@@ -284,16 +285,17 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 
 What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
 - **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
-  `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). Every internet call then fails
-  at once: it fixes the product lookup's waits (up to 3 x 10 s, the HTTP clients in `Program.cs`), silences the
-  tunnel autostart and bounds certificate status lookups. Zero C#. It also drops incoming packets, so `install.sh` checks
-  the ranges against the server's own addresses. Built in P1: the ranges come from the prompt (default: the
-  server's own networks without Docker and VM bridges, and without networks that hold only the server's own
-  addresses) or `--lan`; `linux/system/lan-check.mjs` refuses anything that is not an address, wider than /8 (IPv6
-  /16, except inside `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that
-  hold none of them (`ip -o addr`), before anything is written.
-  `--no-airgap` writes a drop-in with comments only, so later runs keep the choice.
-- Online Product Lookup off (the `lookup` module in `src/InventoryStore.App/Modules/ModuleRegistry.cs`).
+  `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). It blocks every internet call,
+  silences the tunnel autostart and bounds certificate status lookups. Zero C#. **7i learned:** it drops the packets: a
+  lookup fails at once only where names do not resolve; where a LAN resolver knows them it waits 10 s (down for 5 min
+  after two), hence the switches below. It also drops incoming packets, so `install.sh` checks the ranges against the
+  server's own addresses. Built in P1: the ranges come from the prompt (default: the server's own networks without
+  Docker and VM bridges, and without networks that hold only the server's own addresses) or `--lan`;
+  `linux/system/lan-check.mjs` refuses anything that is not an address, wider than /8 (IPv6 /16, except inside
+  `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that hold none of them
+  (`ip -o addr`), before anything is written. `--no-airgap` writes a drop-in with comments only, so later runs keep the
+  choice.
+- The four lookup services off (Settings > General), or the `lookup` and `sds` modules (7i: PubChem is in `sds`).
 - **Certificate status lookups (OCSP/AIA):** manual mode serves the `.pfx` via Kestrel's `listen.UseHttps(path,
   password)` (`Program.cs`); `offline: false` in `src/InventoryStore.Infrastructure/Https/AcmeCertificateSelector.cs`
   is Let's Encrypt only. Local-CA certificates carry no AIA/CRL/OCSP addresses; an imported company chain may.
@@ -425,7 +427,7 @@ server features in TypeScript, `.forgejo/csharp-limit`), **zero C#**. Guards: se
   `tests/scripts/update-resume.test.mjs` (SIGKILL at each step of apply and rollback). Guide: `docs/updating.md`.
   Container tests pass on the three OS ([linux-tests.md](linux-tests.md), "Last run"). **Open:** `--allow-downgrade`,
   the library check, the VM tests above, signals at a real terminal.
-- **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; with the drop-in a lookup fails in < 1 s.
+- **P4 (S) Phase R** (section 6), beside P1-P3. Accept: air-gap smoke green; a lookup fails in < 1 s without DNS (7i).
 - **PH1 (M) Local CA, CLI and renewal (P-HTTPS core).** Beside P3, after P1/P2; lands before the site's first install.
   **PH1 built** (`server/src/tls/`, `server/src/update/cert*.ts`, `server/src/https-cli.ts`; `docs/https-local-ca.md`,
   German twin): `itemlogistics-cert init [--from]|issue|use|import|renew-if-due|rollover [--activate]|status|export-ca|

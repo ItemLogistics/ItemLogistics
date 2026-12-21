@@ -112,7 +112,7 @@ test('list: every endpoint by id, the dates of the API, signed, never the secret
             '2026-01-01 00:00:00', ?, ?)`, `http://127.0.0.1:9/<h\u00e4ok>&${i}`, ' item.checkout ', i === 0 ? ' \u0085 ' : i === 1 ? null : 's', i === 3 ? 'error' : '200', stored!);
     const body = await (await list()).text();
     assert.ok(!body.includes('seeded-secret'), 'no secret');
-    assert.match(body, /"url":"http:\/\/127\.0\.0\.1:9\/\\u003Ch\\u00E4ok\\u003E\\u00260"/, 'the default encoder of System.Text.Json');
+    assert.match(body, /"url":"http:\/\/127\.0\.0\.1:9\/<häok>&0"/, 'the relaxed encoder of the minimal API');
     const got = JSON.parse(body) as Record<string, unknown>[];
     assert.deepEqual(got.slice(1).map((r) => [r['id'], r['events'], r['enabled'], r['lastStatus'], r['lastSentAt'], r['signed']]),
         sent.map(([, api], i) => [i + 2, ' item.checkout ', true, i === 3 ? 'error' : '200', api, i >= 2]));
@@ -135,7 +135,7 @@ test('create: the recorded refusals in the visitor\'s language; the insert as EF
             assert.deepEqual([status, type, JSON.parse(text)], [recorded.status, JSON_TYPE, recorded.body], `${name} ${culture}`);
         }
     }
-    assert.deepEqual(await answer(await create({ url: null }, { culture: 'de' })), [400, JSON_TYPE, '{"error":"Eine g\\u00FCltige, vollst\\u00E4ndige URL ist erforderlich."}']);
+    assert.deepEqual(await answer(await create({ url: null }, { culture: 'de' })), [400, JSON_TYPE, '{"error":"Eine gültige, vollständige URL ist erforderlich."}']);
     assert.equal(endpoints(file).length, 0);
 
     assert.deepEqual(await answer(await create({ url: ' \u0085https://hooks.example.test/a\u00a0', events: '  ', secret: '\u2003' })),

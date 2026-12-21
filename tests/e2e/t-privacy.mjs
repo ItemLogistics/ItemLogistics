@@ -1,4 +1,4 @@
-// t-privacy.mjs <port> [worktree]: no request leaves the machine; the switches for tunnels, update checks and map links. Needs the app
+// t-privacy.mjs <port> [worktree]: no request leaves the machine, also on the lookup pages (#65 step 7i); the switches for tunnels, update checks and map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
 import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { readFileSync, readlinkSync } from 'node:fs';
@@ -28,6 +28,26 @@ for(const name of ['chromium','firefox']){
     c=document.createElement('canvas'); await QRCode.toCanvas(c,'QR-42',{width:300,margin:4}); out.push(await scan(c));
     out.push('BarcodeDetector' in window, !!window.zbarWasm); return out;});
  ok(read[0]==='SFP-1G-LX'&&read[1]==='QR-42'&&read[3],name+': bar code and QR code read with the shipped reader',JSON.stringify(read)); ok(!outside.length,name+': still no outside request');
+ // The lookup pages with the lookup and sds modules on (#65 step 7i): the product modal's lookup, the explorer's Refresh, the safety data lookup of
+ // an item's Edit view with a stored sheet, and the internet card. The server's own calls cannot leave the namespace; the browser may ask only the
+ // picture server of a stored product ("Product pictures" on the card), and must ask it (the explorer shows the picture).
+ set({'module.lookup.enabled':'true'}); let sdsItem; {const d=new DatabaseSync(live,{timeout:9000}); d.prepare("delete from ProductMetadata where Barcode='4006381333931'").run();
+   d.prepare("insert into ProductMetadata(Barcode,Source,Name,ImageUrl,FetchedAt) values('4006381333931','openfoodfacts','Ctest Marker','https://pictures.example.invalid/p.jpg','2026-01-01 00:00:00')").run();
+   sdsItem=d.prepare('select Id from InventoryItems order by Id limit 1').get().Id; d.prepare("delete from SafetyDataSheets where ChemicalName='Ctest Ethanol'").run();
+   d.prepare("insert into SafetyDataSheets(InventoryItemId,Source,ChemicalName,Cid,CasNumber,SignalWord,Pictograms,HazardStatements,PrecautionaryStatements,SdsUrl,FetchedAt) values(?,'pubchem','Ctest Ethanol','702','64-17-5','Danger','GHS02; GHS07','H225','P210','https://pubchem.ncbi.nlm.nih.gov/compound/702','2026-01-01 00:00:00')").run(sdsItem); d.close();}
+ outside.length=0; const said=[]; await page.goto('/Inventory'); await page.evaluate(()=>openAddItemModal()); await page.fill('#add-sku','4006381333948');
+   let ans=page.waitForResponse(r=>r.url().includes('/api/barcode-lookup'),{timeout:20000}); await page.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
+   said.push((await ans).status()); await page.locator('#upc-lookup-spinner.d-none').waitFor({state:'attached',timeout:15000});
+ await page.goto('/Inventory'); await page.evaluate(()=>openMetadataExplorer()); await page.locator('#md-explorer-table-wrap:not(.d-none)').waitFor({timeout:10000});
+   ans=page.waitForResponse(r=>r.url().includes('/refresh'),{timeout:20000}); await page.locator('#md-explorer-tbody tr',{hasText:'4006381333931'}).locator('button[onclick="mdRefresh(this)"]').click(); said.push((await ans).status());
+ await page.goto('/Inventory'); await page.evaluate(id=>openEditModal(id),sdsItem); await page.click('#edit-tab-safety-btn'); await page.locator('#edit-sds-result',{hasText:'Ctest Ethanol'}).waitFor({timeout:10000});
+   await page.fill('#edit-sds-name','Ctestanol'); ans=page.waitForResponse(r=>r.url().includes('/api/sds/lookup'),{timeout:20000}); await page.click('#edit-sds-lookup-btn'); said.push((await ans).status());
+   await page.locator('#edit-sds-lookup-btn:not([disabled])').waitFor({timeout:15000}); await page.waitForTimeout(400); const sheet=await page.innerText('#edit-sds-result');
+ await page.goto('/Settings?tab=general'); await page.locator('#lookup-source-pubchem').waitFor({timeout:10000}); await page.waitForTimeout(400);
+ ok(said.join()==='200,200,200'&&sheet.includes('Ctest Ethanol')&&sheet.includes('64-17-5'),name+': lookup, Refresh and the safety data lookup answered, the stored sheet shown',said.join()+' '+sheet.slice(0,80));
+ const others=outside.filter(u=>!u.startsWith('https://pictures.example.invalid/')), pics=outside.length-others.length;
+ ok(pics>0,name+': the stored product picture was asked from its server ('+pics+')'); ok(!others.length,name+': lookup pages: no request to another server but the stored picture\'s',[...new Set(others)].slice(0,6).join('\n'));
+ {const d=new DatabaseSync(live,{timeout:9000}); d.prepare("delete from SafetyDataSheets where ChemicalName='Ctest Ethanol'").run(); d.close();} set({'module.lookup.enabled':'false'}); outside.length=0;
  await page.goto('/UserGuide'); const f=page.frameLocator('iframe'); ok(await f.locator('#internet h2').count()===1&&await f.locator('.site-header').isHidden(),name+': guide shown without website header'); await page.waitForTimeout(400); await page.screenshot({path:O+`guide-${name}.png`});
  if(name==='chromium'){
   const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST'}); return r.status+' '+(await r.text()).slice(0,90);},p), status=()=>page.evaluate(async()=>(await (await fetch('/api/tunnel/status')).json()).state);

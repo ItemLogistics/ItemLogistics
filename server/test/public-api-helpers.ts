@@ -12,8 +12,8 @@ export const OFF = {
     error: { code: 'API_DISABLED', message: 'The Public API is turned off. An administrator can enable it under Settings > Modules.' },
 };
 
-/** OFF as the default encoder writes it (">" as \u003E) */
-export const OFF_TEXT = JSON.stringify(OFF).replace('>', '\\u003E');
+/** OFF as the minimal API's relaxed encoder writes it: as JSON.stringify does (">" stays) */
+export const OFF_TEXT = JSON.stringify(OFF);
 
 const sha = (key: string): string => createHash('sha256').update(key, 'utf8').digest('hex');
 
