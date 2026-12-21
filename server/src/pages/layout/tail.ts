@@ -1,0 +1,71 @@
+// The frame after the page's body (_Layout.cshtml from </main>): the footer of a signed-in visitor, then for everybody
+// the toasts, what the scripts read (app-config) and the frame's scripts, then for a signed-in visitor the second token,
+// the windows every page opens and their scripts, up to scanner.js. The page's own Scripts part follows it.
+import { html, jsonData, type Html } from '../html.ts';
+import type { PageContext } from '../context.ts';
+import { mask } from '../../signin/csrf.ts';
+import { pwaScript } from './head.ts';
+import { installApp } from './install-app.ts';
+import { itemDetail } from './item-detail.ts';
+import { itemEdit } from './item-edit.ts';
+import { scanModals } from './scan-modals.ts';
+import { frameFlags, type FrameFlags } from './flags.ts';
+
+/** From </main> to the end of #app-wrapper of a signed-in visitor's frame. */
+function footer(ctx: PageContext): Html {
+    return html`</main>
+            <footer class="py-2 px-4 text-muted small border-top">
+                Inventory Store &copy; ${ctx.shell.year}
+            </footer>
+        </div>
+    </div>
+`;
+}
+
+/** What app-config.js puts on window: the display zone for everybody; signed in also the roles' write right, the modules and the currency. */
+function appConfig(ctx: PageContext, flags: FrameFlags): Html {
+    return ctx.shell.user === null
+        ? jsonData('app-config', { tz: ctx.shell.tz })
+        : jsonData('app-config', { tz: ctx.shell.tz, canManage: flags.canWrite, modules: { ...ctx.modules }, currency: ctx.currency });
+}
+
+/** The windows and scripts of a signed-in visitor's frame, after pwa.js. */
+function signedInTail(ctx: PageContext, flags: FrameFlags, raw: Uint8Array | null): Html {
+    const a = ctx.assets;
+    return html`
+    <input type="hidden" id="af-token" value="${raw === null ? '' : mask(raw)}">
+    ${installApp(ctx)}
+    ${itemDetail(ctx, flags)}
+    <script src="${a.asset('/js/tag-input.js')}"></script>
+    ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
+    <script src="${a.asset('/js/client-pick.js')}"></script>
+    <script src="${a.asset('/js/inventory-detail.js')}"></script>
+    ${itemEdit(ctx, flags)}
+    <script src="${a.asset('/js/upc-lookup.js')}"></script>
+    ${scanModals(ctx, flags)}
+    <script src="${a.asset('/js/barcode-scanner.js')}"></script>
+    <script src="${a.asset('/js/location-card.js')}"></script>
+    ${flags.canBookList ? html`
+        <script src="${a.asset('/js/scan-list-core.js')}"></script>
+        <script src="${a.asset('/js/scan-list.js')}"></script>
+        <script src="${a.asset('/js/scan-keys.js')}"></script>
+        <script src="${a.asset('/js/scan-feedback.js')}"></script>
+        <script src="${a.asset('/js/scan-several.js')}"></script>` : ''}
+    <script src="${a.asset('/js/scanner.js')}"></script>
+`;
+}
+
+/** From </main> through scanner.js (signed in) or pwa.js (anonymous). raw: the sign-in's token for #af-token. */
+export function tail(ctx: PageContext, raw: Uint8Array | null): Html {
+    const a = ctx.assets;
+    const flags = frameFlags(ctx);
+    const signed = ctx.shell.user !== null;
+    return html`${signed ? footer(ctx) : html`</main>
+`}<div id="toast-container" class="position-fixed bottom-0 end-0 p-3" style="z-index:1200"></div>
+${appConfig(ctx, flags)}
+<script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="${a.asset('/js/app-config.js')}"></script>
+<script src="${a.asset('/js/site.js')}"></script>
+${pwaScript(ctx)}
+${signed ? signedInTail(ctx, flags, raw) : ''}`;
+}

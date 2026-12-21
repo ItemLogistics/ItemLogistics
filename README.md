@@ -258,7 +258,7 @@ Then `sudo systemctl restart itemlogistics`.
 | `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
 | `ITEMLOGISTICS_NODE_EXE` | The Node program. The package's `appsettings.json` sets `node/node` (relative to the app folder). |
 | `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, Node is not started: the app logs an error at start, and the routes Node answers (see [Moving to TypeScript](#moving-to-typescript)) give 503. |
-| `ITEMLOGISTICS_NODE_TEXTS` | Folder of the translation files for Node (environment only). Default: `texts/` beside `server.mjs`. |
+| `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Folders for Node of the translation files and of the app's scripts and style sheets (environment only; a relative path is from the folder of `server.mjs`). Defaults: `texts/` beside `server.mjs`, and the app's `wwwroot/`. |
 | `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
 | `ITEMLOGISTICS_NODE_MODE` | No longer read: the Node server always runs. A value that is still set only logs a warning; remove it from the unit. |
 | `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |

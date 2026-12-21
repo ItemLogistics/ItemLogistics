@@ -1,9 +1,10 @@
-// Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> (the bundle, as the .NET app
-// starts it). `server.mjs https ...` sets the app's HTTPS settings for the certificate tool instead and exits
+// Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> [--wwwroot <folder>] (the
+// bundle, as the .NET app starts it). `server.mjs https ...` sets the app's HTTPS settings for the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
 // src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts).
 //
-// 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts).
+// 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts). Finds the
+//    pages' scripts and style sheets (pages/assets.ts, --wwwroot): without them, a warning and links without versions.
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
 //    without the Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
 //    Sets the proxy of the environment (lib/outbound/proxy.ts).
@@ -18,7 +19,8 @@
 
 import { serve } from '@hono/node-server';
 import type { Server } from 'node:http';
-import { dirname, isAbsolute } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { stepDbAccess } from './lib/db-access.ts';
@@ -34,6 +36,8 @@ import { notifyCommand } from './notify/cli.ts';
 import { useProxy } from './lib/outbound/proxy.ts';
 import { openNotify, startSender } from './notify/sender.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store.ts';
+import { loadAssets, webrootFolder } from './pages/assets.ts';
+import { parseServeArgs } from './serve-args.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
@@ -42,11 +46,10 @@ const STOP_GRACE_MS = 500;
 if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
 if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
-// serve, or serve --db <absolute database file>
-const serveArgs = process.argv.slice(3);
-const serveOk = serveArgs.length === 0 || (serveArgs.length === 2 && serveArgs[0] === '--db' && isAbsolute(serveArgs[1]!));
-if (process.argv[2] !== 'serve' || !serveOk) {
-    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>]   (the internal key is the first line on stdin)\n'
+// serve, with --db <absolute database file> and --wwwroot <absolute folder> in any order (serve-args.ts)
+const serveArgs = parseServeArgs(process.argv.slice(3));
+if (process.argv[2] !== 'serve' || serveArgs === null) {
+    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
@@ -71,9 +74,10 @@ const [config, cleanUp, notifyTimes] = (() => {
     }
 })();
 // The folder of this file: src/ in development, the folder of server.mjs in the bundle.
+const serverFolder = dirname(fileURLToPath(import.meta.url));
 const texts = ((): Texts => {
     try {
-        return loadTexts(textsFolder(process.env, dirname(fileURLToPath(import.meta.url))));
+        return loadTexts(textsFolder(process.env, serverFolder));
     } catch (error) {
         return usageError(error);
     }
@@ -81,23 +85,28 @@ const texts = ((): Texts => {
 // The versions are the ?v= of the pages' script links, which the .NET app writes from its own copy of the files.
 const versions = Object.fromEntries(LANGUAGES.map((code) => [`version_${code}`, texts.version(code) ?? null]));
 log('info', 'texts loaded', { folder: texts.folder, ...versions });
+const assets = loadAssets(webrootFolder(serveArgs.wwwroot, process.env, serverFolder), log.bind(null, 'warn'));
+if (existsSync(assets.folder)) log('info', 'assets folder', { folder: assets.folder });
+else log('warn', 'no assets folder: the pages link their scripts without versions', { folder: assets.folder });
 const key = await stdin.key.catch(usageError);
 
-const sessions = openSessionStore(serveArgs[1], log);
+const sessions = openSessionStore(serveArgs.db, log);
 if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
 // The proxy variables as HttpClient read them (lib/outbound/proxy.ts), for every hop of the notifications (lib/outbound/http.ts)
 useProxy(process.env, log);
-const notify = sessions === null ? null : openNotify(serveArgs[1], log, notifyTimes);
+const notify = sessions === null ? null : openNotify(serveArgs.db, log, notifyTimes);
 const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_TIMES);
 // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
 // session store, that is without --db, without the file or without its tables.
-const db = stepDbAccess(serveArgs[1], sessions);
+const db = stepDbAccess(serveArgs.db, sessions);
 const lookups = createLookups({ log, outbound: notifyTimes.outbound });
 // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
 if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
-// serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed.
-const server = serve({ fetch: createApp(key, texts, log, { sessions, notify, db, outbound: lookups }).fetch, hostname: config.hostname, port: config.port }, (info) => {
+// serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the
+// .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB.
+const app = createApp(key, texts, log, { sessions, notify, db, outbound: lookups, assets });
+const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072 } }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 

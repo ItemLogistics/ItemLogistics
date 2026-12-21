@@ -1,0 +1,97 @@
+// The routes the .NET app forwards to Node (#65 step 8c): one table, written here. `npm run routes` (dump.ts) writes it
+// to server/forwarded-routes.json, which is committed and embedded into the .NET assembly
+// (InventoryStore.Application.csproj); NodeHostRules.Routes reads it there, maps a stand-in for each entry
+// (NodeForwarding.MapRoutes) and forwards what matches. So a route Node answers is added here, once, and the .NET app
+// needs no line of its own for it. test/routes-table.test.ts checks that the file equals this table, that every entry
+// has a route in the app and that every route of the app outside /internal/ is here.
+//
+// A pattern is written as ASP.NET writes it: literals, and parameters {name} or {name:int} (NodeHostRules.CanonicalPath
+// rebuilds only those). Roles are what the .NET app requires before it forwards, as [Authorize(Roles = ...)]: null for
+// everybody, '*' for any signed-in visitor, else role names separated by commas. Node checks the role again
+// (lib/guard.ts).
+
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export interface Forwarded {
+    readonly method: Method;
+    /** ASP.NET's form: /api/vendors/{id:int} */
+    readonly pattern: string;
+    /** null anonymous, '*' any signed-in role, else "Admin,Manager" */
+    readonly roles: null | '*' | string;
+    /** A page: the .NET app sends the shell context (any method); a GET page also answers HEAD (#65 step 8d). */
+    readonly page?: true;
+    /** Other patterns .NET maps to the same route, as /Index (#65 step 8d). */
+    readonly aliases?: readonly string[];
+}
+
+const ADMIN = 'Admin';
+const WRITERS = 'Admin,Manager';
+const SIGNED_IN = '*';
+
+export const FORWARDED: readonly Forwarded[] = [
+    // The translation files, the language switch and the app manifests (#65 step 3c), open to everyone
+    { method: 'GET', pattern: '/i18n/{code}.js', roles: null },
+    { method: 'GET', pattern: '/language/{code}', roles: null },
+    { method: 'GET', pattern: '/manifest.webmanifest', roles: null },
+    { method: 'GET', pattern: '/terminal.webmanifest', roles: null },
+    // Sign-out (step 5)
+    { method: 'POST', pattern: '/Auth/Logout', roles: null },
+    // The Test buttons of the notifications and the webhook endpoints (step 6)
+    { method: 'POST', pattern: '/api/ntfy/test', roles: ADMIN },
+    { method: 'POST', pattern: '/api/webhooks/{id:int}/test', roles: ADMIN },
+    { method: 'GET', pattern: '/api/webhooks', roles: ADMIN },
+    { method: 'POST', pattern: '/api/webhooks', roles: ADMIN },
+    { method: 'POST', pattern: '/api/webhooks/{id:int}/delete', roles: ADMIN },
+    // Vendors, costs, valuation and forecast (step 7e)
+    { method: 'GET', pattern: '/api/vendors', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/vendors/search', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/vendors/{id:int}', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/vendors', roles: WRITERS },
+    { method: 'PUT', pattern: '/api/vendors/{id:int}', roles: WRITERS },
+    { method: 'DELETE', pattern: '/api/vendors/{id:int}', roles: WRITERS },
+    { method: 'POST', pattern: '/api/vendors/quick-create', roles: 'Admin,Manager,Staff' },
+    { method: 'GET', pattern: '/api/cost/item/{itemId:int}', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/cost/item/{itemId:int}', roles: WRITERS },
+    { method: 'GET', pattern: '/api/cost/valuation', roles: WRITERS },
+    { method: 'GET', pattern: '/api/forecast', roles: WRITERS },
+    // The barcode lookup, the product data and the lookup switches (step 7f)
+    { method: 'POST', pattern: '/api/barcode-lookup', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/metadata', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/metadata/{id:int}/refresh', roles: WRITERS },
+    { method: 'POST', pattern: '/api/metadata/{id:int}/delete', roles: WRITERS },
+    { method: 'GET', pattern: '/api/lookup/sources', roles: ADMIN },
+    { method: 'POST', pattern: '/api/lookup/sources', roles: ADMIN },
+    { method: 'POST', pattern: '/api/lookup/cache/clear', roles: ADMIN },
+    // The safety data sheets (step 7g)
+    { method: 'GET', pattern: '/api/sds/item/{itemId:int}', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/sds/lookup', roles: WRITERS },
+    { method: 'GET', pattern: '/api/sds', roles: WRITERS },
+    { method: 'POST', pattern: '/api/sds/{id:int}/delete', roles: WRITERS },
+    // The API keys, the Public API's reads and its document (step 7h); /api/v1 checks its key itself
+    { method: 'GET', pattern: '/api/apikeys', roles: ADMIN },
+    { method: 'POST', pattern: '/api/apikeys', roles: ADMIN },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/rotate', roles: ADMIN },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/enabled', roles: ADMIN },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/delete', roles: ADMIN },
+    { method: 'GET', pattern: '/api/v1/consumables', roles: null },
+    { method: 'GET', pattern: '/api/v1/consumables/{id:int}', roles: null },
+    { method: 'GET', pattern: '/api/v1/consumables/by-sku/{sku}', roles: null },
+    { method: 'GET', pattern: '/api/docs/v1/openapi.json', roles: null },
+];
+
+const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The text of server/forwarded-routes.json: a JSON array, one entry per line, sorted by pattern, then method (ordinal),
+ * each with its fields in the order of Forwarded; page and aliases only where set.
+ */
+export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
+    const lines = [...table]
+        .sort((a, b) => ordinal(a.pattern, b.pattern) || ordinal(a.method, b.method))
+        .map((r) => JSON.stringify({
+            method: r.method, pattern: r.pattern, roles: r.roles,
+            ...(r.page === true ? { page: true } : {}),
+            ...(r.aliases !== undefined ? { aliases: r.aliases } : {}),
+        }));
+    return `[\n${lines.join(',\n')}\n]\n`;
+}

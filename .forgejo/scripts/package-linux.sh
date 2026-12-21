@@ -76,7 +76,7 @@ start() {
   data=${2:-$tmp/data}
   mkdir -p "$data"
   (cd "$rel" && exec env -u ITEMLOGISTICS_NODE_MODE -u ITEMLOGISTICS_NODE_EXE -u ITEMLOGISTICS_NODE_SERVER \
-    -u ITEMLOGISTICS_NODE_TEXTS INVENTORYSTORE_DATA="$data" INVENTORYSTORE_PROXY_PORT="$1" ./InventoryStore.App) \
+    -u ITEMLOGISTICS_NODE_TEXTS -u ITEMLOGISTICS_NODE_WEBROOT INVENTORYSTORE_DATA="$data" INVENTORYSTORE_PROXY_PORT="$1" ./InventoryStore.App) \
     >"$tmp/out.log" 2>&1 &
   pid=$!
 }
@@ -142,11 +142,15 @@ app_version=$(curl -sL --max-time 10 -H 'Accept-Language: de' "http://127.0.0.1:
 texts_line=$(grep '"msg":"texts loaded"' "$tmp/out.log" | tail -n 1)
 node_version_de=$(printf '%s\n' "$texts_line" | sed -n 's#.*"version_de":"\([0-9a-f]\{12\}\)".*#\1#p')
 node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
+assets_folder=$(grep '"msg":"assets folder"' "$tmp/out.log" | tail -n 1 | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 signin_smoke "http://127.0.0.1:$port"
 stop
 [ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the login page links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
   || { cat "$tmp/out.log" >&2; fail "Node did not read node/texts: '$node_folder'"; }
+# Node finds the app's wwwroot beside node/ (its ../wwwroot), whose files give the pages' ?v= values (#65 step 8c)
+[ "$assets_folder" = "$rel_path/wwwroot" ] \
+  || { cat "$tmp/out.log" >&2; fail "Node did not find the assets in wwwroot: '$assets_folder'"; }
 [ "$node_version_de" = "$app_version" ] \
   || fail "Node's German texts have version '$node_version_de', the app's $app_version: node/texts is not from this commit"
 # Stopping the app stops Node (stdin closes); a Node still running from this release would be a leak.
