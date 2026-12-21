@@ -1,10 +1,11 @@
 # TypeScript server
 
 The server that runs beside the .NET app and takes over one area after another (issue #65, step 3 on). It answers
-`/internal/health` and the sign-in checks (`/internal/session/*`, step 5) for the .NET app, the routes the .NET app
-forwards to it (`NodeHostRules.Routes`: the translation files `/i18n/{code}.js`, the language switch
-`/language/{code}`, the app manifests `/manifest.webmanifest` and `/terminal.webmanifest`, the sign-out
-`POST /Auth/Logout`) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
+`/internal/health`, the sign-in checks (`/internal/session/*`, step 5) and the frame of its pages (`/internal/layout`,
+step 8, `src/pages/`) for the .NET app, the routes the .NET app forwards to it (the table of `src/routes/forwarded.ts`,
+which `npm run routes` writes to `forwarded-routes.json`, the file the .NET app embeds: the translation files
+`/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests, the sign-out `POST /Auth/Logout` and the
+APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
 The .NET app always starts it (see the main README, "Configuration" and "Moving to TypeScript"); since step 3g the
 .NET app has no handlers of its own for these routes, only a stand-in that answers 503 while Node cannot. The Linux
 package carries the bundle in `node/`. A run of the app from the repository starts it only with
@@ -50,7 +51,7 @@ The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no
 
 ```bash
 node --disable-sigusr1 --use-system-ca src/main.ts serve --db <file>     # development
-node --disable-sigusr1 --use-system-ca server.mjs serve --db <file>      # the bundle
+node --disable-sigusr1 --use-system-ca server.mjs serve --db <file>      # the bundle; [--wwwroot <folder>] in any order
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
@@ -284,7 +285,7 @@ Exit codes 0 done, 1 the database cannot be used, 2 wrong use. Without code: the
 cleared or the email module off stop that channel at the next fan-out or send.
 
 Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}/test`, which the .NET app forwards
-(`NodeHostRules.Routes`; it checks the Admin role first and answers 503 while Node does not answer; JSON as .NET's
+(`src/routes/forwarded.ts`; it checks the Admin role first and answers 503 while Node does not answer; JSON as .NET's
 handlers gave; a test send ignores a pause or back-off and opens the target when it gets through; the status of a
 webhook test is tried for up to 2 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's), and the internal routes of the .NET app's
 `EmailSender`: `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB, else 400; answers `{reason,
@@ -345,8 +346,7 @@ sender ten times as fast (100).
 Node reads the same `<code>.json` files the .NET app embeds (`src/InventoryStore.Application/Localization`), once at
 start; English is the key language and has no file. It takes the first of:
 
-1. `ITEMLOGISTICS_NODE_TEXTS`, from the environment only: a folder, absolute or relative to the folder of the server
-   file.
+1. `ITEMLOGISTICS_NODE_TEXTS` (environment only): a folder, absolute or relative to the folder of the server file.
 2. `texts/` next to the server file. This is the shipped layout (`node/` in the Linux package, step 3d): `server.mjs`
    and `texts/de.json` side by side, both from the same commit as the app; the package check fails when Node's version
    of the German texts differs from the app's. `npm run smoke` runs the bundle that way.
@@ -355,7 +355,8 @@ start; English is the key language and has no file. It takes the first of:
 
 A missing `de.json`, a file that is not one JSON object of texts, or an integer-like key (JavaScript would move it to
 the front and change the order) stops the start with exit code 2. The log line `texts loaded` names the folder and the
-version of each language.
+version of each language; `assets folder` the folder of the pages' scripts and style sheets, whose `?v=` it computes as
+`asp-append-version` (`src/pages/assets.ts`: `--wwwroot`, `ITEMLOGISTICS_NODE_WEBROOT`, `../wwwroot`, the repository's).
 
 `/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`, written byte for byte as .NET's `JsonSerializer` writes it
 (`src/lib/dotnet-json.ts`). The pages link it as `/i18n/de.js?v=<version>` and let browsers keep it a year; the version

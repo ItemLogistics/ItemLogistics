@@ -51,27 +51,18 @@ public static partial class NodeHostRules
     /// <summary>An internal header: never taken from a client, never passed on from Node's answers.</summary>
     public static bool IsInternal(string header) => header.StartsWith("X-Internal-", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The routes Node answers, by method and route pattern (#65 step 3c; the sign-out since step 5, the Test buttons
-    /// of the notifications and the webhook endpoints since step 6, the vendors, costs and forecast since step 7e, the barcode lookup since 7f, the safety data sheets since 7g, the API keys and the Public API's reads and document since 7h), and in
-    /// Development the test route. Each has a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and
-    /// checks the roles and the token, and forwards it; it answers 503 while Node cannot.</summary>
-    public static IReadOnlyList<NodeRoute> Routes(bool development) => [new("GET", "/i18n/{code}.js"), new("GET", "/language/{code}"),
-        new("GET", "/manifest.webmanifest"), new("GET", "/terminal.webmanifest"), new("POST", "/Auth/Logout"),
-        new("POST", "/api/ntfy/test", "Admin"), new("POST", "/api/webhooks/{id:int}/test", "Admin"), new("GET", "/api/webhooks", "Admin"),
-        new("POST", "/api/webhooks", "Admin"), new("POST", "/api/webhooks/{id:int}/delete", "Admin"), new("GET", "/api/vendors", "*"),
-        new("GET", "/api/vendors/search", "*"), new("GET", "/api/vendors/{id:int}", "*"), new("POST", "/api/vendors", "Admin,Manager"),
-        new("PUT", "/api/vendors/{id:int}", "Admin,Manager"), new("DELETE", "/api/vendors/{id:int}", "Admin,Manager"),
-        new("POST", "/api/vendors/quick-create", "Admin,Manager,Staff"), new("GET", "/api/cost/item/{itemId:int}", "*"),
-        new("POST", "/api/cost/item/{itemId:int}", "Admin,Manager"), new("GET", "/api/cost/valuation", "Admin,Manager"),
-        new("GET", "/api/forecast", "Admin,Manager"), new("POST", "/api/barcode-lookup", "*"), new("GET", "/api/metadata", "*"),
-        new("POST", "/api/metadata/{id:int}/refresh", "Admin,Manager"), new("POST", "/api/metadata/{id:int}/delete", "Admin,Manager"),
-        new("GET", "/api/lookup/sources", "Admin"), new("POST", "/api/lookup/sources", "Admin"), new("POST", "/api/lookup/cache/clear", "Admin"),
-        new("GET", "/api/sds/item/{itemId:int}", "*"), new("POST", "/api/sds/lookup", "Admin,Manager"), new("GET", "/api/sds", "Admin,Manager"),
-        new("POST", "/api/sds/{id:int}/delete", "Admin,Manager"), new("GET", "/api/apikeys", "Admin"), new("POST", "/api/apikeys", "Admin"),
-        new("POST", "/api/apikeys/{id:int}/rotate", "Admin"), new("POST", "/api/apikeys/{id:int}/enabled", "Admin"),
-        new("POST", "/api/apikeys/{id:int}/delete", "Admin"), new("GET", "/api/v1/consumables"), new("GET", "/api/v1/consumables/{id:int}"),
-        new("GET", "/api/v1/consumables/by-sku/{sku}"), new("GET", "/api/docs/v1/openapi.json"),
-        .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+    /// <summary>The routes Node answers, by method and route pattern, and in Development the test route. The table is
+    /// written in Node (server/src/routes/forwarded.ts, #65 step 8c) and embedded as server/forwarded-routes.json. Each has
+    /// a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and
+    /// forwards it; it answers 503 while Node cannot.</summary>
+    public static IReadOnlyList<NodeRoute> Routes(bool development) => [.. Table.Value, .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+
+    private static readonly Lazy<NodeRoute[]> Table = new(() =>
+    {
+        using var table = System.Text.Json.JsonDocument.Parse(typeof(NodeHostRules).Assembly.GetManifestResourceStream("forwarded-routes.json")!);
+        return [.. table.RootElement.EnumerateArray().Select(r => new NodeRoute(
+            r.GetProperty("method").GetString()!, r.GetProperty("pattern").GetString()!, r.GetProperty("roles").GetString()))];
+    });
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
     /// trailing slash), each route value as the handler sees it (decoded, except %2F), encoded once. Node decodes once.</summary>

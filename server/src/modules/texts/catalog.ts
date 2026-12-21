@@ -20,6 +20,8 @@ export const DEFAULT_LANGUAGE = 'en';
 const REPOSITORY_TEXTS = ['..', '..', 'src', 'InventoryStore.Application', 'Localization'];
 
 export type Translate = (text: string, ...values: TextValue[]) => string;
+/** Texts.Tn: one for a count of exactly 1, else many, translated; the count fills {0}, the values {1} on. */
+export type TranslatePlural = (count: number, one: string, many: string, ...values: TextValue[]) => string;
 
 export interface Texts {
     readonly folder: string;
@@ -32,6 +34,8 @@ export interface Texts {
     // t('Save') in the given language. Pass whole literal texts: TextCatalogTests reads the t( calls from the source.
     // Values come after the literal and fill {0}, {1} ... as Texts.T(text, values) does (lib/texts.ts).
     translator(code: string): Translate;
+    // tn(count, one, many) in the given language, for the same gate: both texts as whole literals.
+    plural(code: string): TranslatePlural;
 }
 
 export function textsFolder(env: Readonly<Record<string, string | undefined>>, serverFolder: string): string {
@@ -76,17 +80,22 @@ export function loadTexts(folder: string): Texts {
     const versions = new Map(
         [...jsons].map(([code, json]) => [code, createHash('sha256').update(json, 'utf8').digest('hex').slice(0, 12)] as const),
     );
+    const translator = (code: string): Translate => {
+        const catalog = catalogs.get(code) ?? new Map<string, string>();
+        return (text, ...values) => {
+            const translated = catalog.get(text) ?? text;
+            return values.length === 0 ? translated : format(translated, ...values);
+        };
+    };
     return {
         folder,
         catalog: (code) => catalogs.get(code),
         json: (code) => jsons.get(code),
         version: (code) => versions.get(code),
-        translator: (code) => {
-            const catalog = catalogs.get(code) ?? new Map<string, string>();
-            return (text, ...values) => {
-                const translated = catalog.get(text) ?? text;
-                return values.length === 0 ? translated : format(translated, ...values);
-            };
+        translator,
+        plural: (code) => {
+            const translate = translator(code);
+            return (count, one, many, ...values) => translate(count === 1 ? one : many, count, ...values);
         },
     };
 }

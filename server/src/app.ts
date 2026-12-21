@@ -1,4 +1,4 @@
-// The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (NodeHostRules.Routes:
+// The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (routes/forwarded.ts:
 // the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
 // signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
@@ -8,7 +8,8 @@
 // forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
 // of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
-// stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h.
+// stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h. The page kit of
+// step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -35,6 +36,9 @@ import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
 import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
+import type { Assets } from './pages/assets.ts';
+import { errorAnswer } from './pages/error-page.ts';
+import { registerLayoutRoute } from './pages/layout-route.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
@@ -52,7 +56,11 @@ export interface AppOptions {
     readonly outbound?: Lookups | null;
     /** The clock of the step-7 routes (ms since 1970); the tests set it. */
     readonly now?: () => number;
+    /** The versions of the pages' scripts and style sheets (pages/assets.ts); without them, links have none. */
+    readonly assets?: Assets | null;
 }
+
+const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
 
 // log is replaceable for the in-process tests.
 export function createApp(key: string, texts: Texts, log: typeof writeLog = writeLog, options: AppOptions = {}): Hono {
@@ -92,6 +100,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerCheckRoute(app, keys);
     registerV1Routes(app, db, keys, log);
     registerOpenApiRoute(app);
+    registerLayoutRoute(app, { texts, assets: options.assets ?? NO_VERSIONS, db }, log);
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.
@@ -117,7 +126,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
             return c.body(null, 400);
         }
         log('error', 'request failed', fields);
-        return c.body(null, 500);
+        // A page GET or HEAD gets the error page in the frame, as the .NET pages do in Production; other routes answer empty
+        return errorAnswer(c) ?? c.body(null, 500);
     });
     return app;
 }

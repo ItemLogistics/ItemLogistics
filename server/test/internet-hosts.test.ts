@@ -56,3 +56,12 @@ test('the hosts of the lookups are connections of the card, and the card names e
         assert.ok(CARD.includes(`'*.${domain}'`), `${service}: the card does not name *.${domain}`);
     }
 });
+
+// The pages load nothing from the internet (#65 step 8, pages-lint rule 6): no src or href to an http(s) literal.
+test('the pages link no script, style sheet or page on the internet', () => {
+    const pages = files(join(SRC, 'pages'));
+    assert.ok(pages.some((f) => f.endsWith('/layout/head.ts')), 'the layout is read');
+    const found = pages.flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)]
+        .map((m) => `${relative(ROOT, file)}: ${m[0]}`));
+    assert.deepEqual(found, []);
+});

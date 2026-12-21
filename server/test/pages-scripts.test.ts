@@ -1,0 +1,55 @@
+// site.js wraps fetch so that every changing request carries the antiforgery token (#65 step 5), so a page loads it
+// before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages). Node's
+// frame keeps it too, for every role, language and module state, anonymous included; the page's Scripts part counts as
+// changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { MODULES } from '../src/modules/registry.ts';
+import { html } from '../src/pages/html.ts';
+import { layout } from '../src/pages/layout/index.ts';
+import { allOn, context, REPOSITORY_WEBROOT, type ContextOptions } from './pages-helpers.ts';
+
+const changes = (text: string): boolean => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
+const SCRIPTS = '<script src="/js/page-scripts.js"></script>';
+
+function states(): ContextOptions[] {
+    const out: ContextOptions[] = [];
+    for (const lang of ['en', 'de']) {
+        out.push({ lang, user: null });
+        for (const role of ['Admin', 'Manager', 'Staff', 'Viewer'])
+            for (const off of [null, ...MODULES.map((m) => m.key)]) out.push({ lang, user: {}, roles: [role], modules: allOn(off) });
+        out.push({ lang, user: {}, roles: ['Admin'], modules: Object.fromEntries(MODULES.map((m) => [m.key, false])) });
+    }
+    return out;
+}
+
+test('site.js comes before every script that changes something', () => {
+    for (const state of states()) {
+        const page = layout(context(state), { title: 'T', active: null, body: html``, scripts: html`<script src="/js/page-scripts.js"></script>` }).toString();
+        const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+            const src = attributes!.match(/src="([^"?]+)/)?.[1];
+            assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+            if (tag === SCRIPTS) return { name: 'section Scripts', changes: true };
+            if (src === undefined) return { name: 'an inline script', changes: changes(inline!) };
+            if (src.startsWith('/lib/') || src.startsWith('/i18n/')) return { name: src, changes: false };
+            return { name: src, changes: changes(readFileSync(join(REPOSITORY_WEBROOT, src), 'utf8')) };
+        });
+        const site = scripts.findIndex((s) => s.name === '/js/site.js');
+        const first = scripts.findIndex((s) => s.changes && s.name !== '/js/site.js');
+        const label = JSON.stringify({ lang: state.lang, roles: state.roles, off: Object.entries(state.modules ?? {}).filter(([, on]) => !on).map(([k]) => k) });
+        assert.ok(site >= 0, `${label}: no site.js`);
+        assert.ok(first > site, `${label}: ${scripts[first]?.name} comes before site.js`);
+        assert.equal(scripts.at(-1)?.name, 'section Scripts', label);
+    }
+});
+
+test('the frame links own-number.js only with the numbers module, the list scripts only for the booking roles', () => {
+    const page = (options: ContextOptions) => layout(context(options), { title: 'T', active: null, body: html`` }).toString();
+    assert.match(page({ user: {}, modules: allOn() }), /\/js\/own-number\.js\?v=/);
+    assert.doesNotMatch(page({ user: {}, modules: allOn('numbers') }), /own-number\.js/);
+    for (const role of ['Admin', 'Manager', 'Staff']) assert.match(page({ user: {}, roles: [role] }), /\/js\/scan-several\.js\?v=/, role);
+    assert.doesNotMatch(page({ user: {}, roles: ['Viewer'] }), /scan-list|scan-several|scan-keys|scan-feedback/);
+    assert.doesNotMatch(page({ user: null }), /scanner\.js|af-token|installAppModal/);
+});

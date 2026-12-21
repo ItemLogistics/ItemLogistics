@@ -3,11 +3,15 @@
 
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver } from './notify-helpers.ts';
+import { shell } from './pages-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
 export function serverTests(entry: string, texts: string): void {
@@ -198,6 +202,8 @@ export function serverTests(entry: string, texts: string): void {
         const loaded = server.lines().find((l) => l['msg'] === 'texts loaded');
         assert.equal(loaded?.['folder'], texts);
         assert.match(String(loaded?.['version_de']), /^[0-9a-f]{12}$/);
+        // The pages' scripts beside it (pages/assets.ts): the repository's, or wwwroot/ beside node/ in the package shape
+        assert.match(String(server.lines().find((l) => l['msg'] === 'assets folder')?.['folder']), /wwwroot$/);
         const res = await health(port, { 'X-Internal-Key': key }, '/i18n/de.js');
         assert.equal(res.status, 200);
         assert.match(await res.text(), /^window\.I18N = \{"/);
@@ -212,9 +218,10 @@ export function serverTests(entry: string, texts: string): void {
         assert.ok(!server.stdout().includes('"event":"ready"'));
     });
 
-    test('exits 2 without the serve command, or with --db not followed by one absolute file', async (t) => {
+    test('exits 2 without the serve command, or with --db or --wwwroot not followed by one absolute path', async (t) => {
         for (const args of [[], ['migrate'], ['serve', 'extra'], ['serve', '--db'], ['serve', '--db', 'inventory.db'], ['serve', '--db', '/x.db', 'extra'],
-            ['serve', '--DB', '/x.db'], ['serve', '/x.db', '--db']]) {
+            ['serve', '--DB', '/x.db'], ['serve', '/x.db', '--db'], ['serve', '--wwwroot'], ['serve', '--wwwroot', 'wwwroot'],
+            ['serve', '--wwwroot', '/w', '--wwwroot', '/w'], ['serve', '--db', '/x.db', '--wwwroot']]) {
             const server = run(t, { args });
             assert.equal((await exitWithin(server, 5000)).code, 2, `args ${args.join(' ')}`);
             assert.match(server.stderr(), /usage/);
@@ -247,6 +254,29 @@ export function serverTests(entry: string, texts: string): void {
         await server.ready;
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn').map((l) => [l['msg'], l['journalMode']]),
             [['the database is not in WAL mode', 'delete']]);
+    });
+
+    test('serve --wwwroot takes the pages\' scripts from that folder, before or after --db, and opens the database', async (t) => {
+        const folder = mkdtempSync(join(tmpdir(), 'il-wwwroot-'));
+        end(t).folders.push(() => rmSync(folder, { recursive: true, force: true }));
+        mkdirSync(join(folder, 'js'));
+        writeFileSync(join(folder, 'js', 'pwa.js'), '// pwa\n');
+        const version = createHash('sha256').update('// pwa\n').digest('base64url');
+        for (const order of ['wwwroot first', 'db first']) {
+            const db = database(t);
+            const args = order === 'wwwroot first' ? ['serve', '--wwwroot', folder, '--db', db] : ['serve', '--db', db, '--wwwroot', folder];
+            const key = newKey();
+            const server = run(t, { key, args });
+            const { port } = await server.ready;
+            assert.equal(server.lines().find((l) => l['msg'] === 'assets folder')?.['folder'], folder, order);
+            const res = await fetch(`http://127.0.0.1:${port}/internal/layout`, {
+                method: 'POST', headers: { 'X-Internal-Key': key, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ shell: shell({ user: null }), title: null, active: null }),
+            });
+            assert.equal(res.status, 200, order);
+            assert.ok(((await res.json()) as { tail: string }).tail.includes(`/js/pwa.js?v=${version}"`), order);
+            assert.equal((await session(port, key, 'start', startBody)).status, 200, order);
+        }
     });
 
     test('the session routes answer 503 without --db and without the Sessions table, and say why once', async (t) => {
