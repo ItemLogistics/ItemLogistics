@@ -356,7 +356,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 
 ### 7.3 Client devices and platform limits (from knowledge, mid 2026; the PH1 device test confirms each line)
 - **Why:** camera, service worker and PWA install need a secure context
-  (`src/InventoryStore.App/Pages/Shared/_InstallApp.cshtml`); Chrome refuses a service worker on a certificate error
+  (`server/src/pages/layout/install-app.ts`); Chrome refuses a service worker on a certificate error
   even after a click-through, so the CA must be trusted. The install steps per platform (Apple's second step, full
   trust, is easy to miss; Android since 11 not from the download prompt), the stores and which browser uses which
   (Windows also by GPO, Firefox's enterprise roots, Linux NSS): `docs/https-local-ca.md`.

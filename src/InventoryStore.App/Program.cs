@@ -205,9 +205,9 @@ internal class Program
         services.AddSingleton<UpdateInfo>();
         services.AddSingleton<UpdateCheckService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateCheckService>());
-        // The Node server beside the app (#65 step 3); since step 3g it alone answers the routes it took over.
+        // The Node server beside the app (#65 step 3): it alone answers the routes it took over (3g) and every page's frame (8d).
         services.AddHttpForwarder();
-        services.AddSingleton<InventoryStore.App.Node.NodeServer>();
+        services.AddSingleton<InventoryStore.App.Node.NodeServer>().AddSingleton<NodeShell>();
         services.AddHostedService(sp => sp.GetRequiredService<InventoryStore.App.Node.NodeServer>());
         services.AddSingleton<IDatabaseSetup, InventoryStore.App.Node.NodeMigrate>();
 

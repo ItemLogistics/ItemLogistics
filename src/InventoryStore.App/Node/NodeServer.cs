@@ -9,13 +9,13 @@ namespace InventoryStore.App.Node;
 
 /// <summary>
 /// Starts the Node server beside the app (#65 step 3) and keeps it running:
-/// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt;, run by ITEMLOGISTICS_NODE_EXE. Relative paths count
-/// from the app's folder. Each start gets a new random key as the first line on stdin; Node listens on 127.0.0.1 on a
-/// free port and names it in its ready line. A crash is followed by a restart after 1, 2, 4 … 60 s. On shutdown stdin
-/// is closed, which stops Node; after 5 s it is killed. While Node is not ready, the routes it answers give 503.
+/// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt; --wwwroot &lt;web root&gt;, run
+/// by ITEMLOGISTICS_NODE_EXE (relative paths from the app's folder). Each start gets a new random key as the first line
+/// on stdin; Node listens on 127.0.0.1 on a free port and names it in its ready line. A crash is followed by a restart after
+/// 1, 2, 4 … 60 s. Closing stdin on shutdown stops Node; after 5 s it is killed. Until Node is ready, its routes give 503.
 /// </summary>
-internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, ILogger<NodeServer> log)
-    : BackgroundService
+internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, IWebHostEnvironment environment,
+    ILogger<NodeServer> log) : BackgroundService
 {
     // No proxy, no redirects, no cookies and no decompression: Node's answers reach the client as Node sent them.
     internal static readonly HttpMessageInvoker Client = new(new SocketsHttpHandler
@@ -104,8 +104,12 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
             WorkingDirectory = Path.GetDirectoryName(server)!,
         };
-        // No other program opens the inspector; notifications trust the system's CAs, as HttpClient (#65 step 6); --db absolute.
-        foreach (var argument in new[] { "--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile) }) start.ArgumentList.Add(argument);
+        // No other program opens the inspector; notifications trust the system's CAs, as HttpClient (#65 step 6); --db absolute;
+        // the pages' scripts and style sheets, whose ?v= Node writes as asp-append-version, from the folder this app serves
+        // them from (step 8d): its web root, in Development the project's wwwroot its static web assets point to.
+        var root = environment.WebRootPath ?? Path.GetDirectoryName(environment.WebRootFileProvider.GetFileInfo("favicon.ico").PhysicalPath);
+        string[] web = root is null ? [] : ["--wwwroot", Path.GetFullPath(root)];
+        foreach (var argument in (string[])["--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile), .. web]) start.ArgumentList.Add(argument);
         NodeHostRules.CleanEnvironment(start.Environment);
         start.Environment["UV_THREADPOOL_SIZE"] = "8"; // DNS of the lookups (3) and the notifications (3) leave 2 for files (#65 7f)
 

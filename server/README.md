@@ -6,11 +6,11 @@ step 8, `src/pages/`) for the .NET app, the routes the .NET app forwards to it (
 which `npm run routes` writes to `forwarded-routes.json`, the file the .NET app embeds: the translation files
 `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests, the sign-out `POST /Auth/Logout` and the
 APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
-The .NET app always starts it (see the main README, "Configuration" and "Moving to TypeScript"); since step 3g the
-.NET app has no handlers of its own for these routes, only a stand-in that answers 503 while Node cannot. The Linux
-package carries the bundle in `node/`. A run of the app from the repository starts it only with
-`ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set; `tests/e2e/app.sh` sets both, to `dist/server.mjs` when
-it is built.
+The .NET app always starts it (main README, "Configuration" and "Moving to TypeScript"); since step 3g it has no
+handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
+get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
+only the error page has a small frame of its own (the public, offline and Terminal pages write their own head). The Linux package carries the bundle in `node/`. A run from the
+repository starts it with `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set (`tests/e2e/app.sh`: the bundle).
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
 step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/cost` (item costs, the valuation) and
@@ -51,7 +51,7 @@ The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no
 
 ```bash
 node --disable-sigusr1 --use-system-ca src/main.ts serve --db <file>     # development
-node --disable-sigusr1 --use-system-ca server.mjs serve --db <file>      # the bundle; [--wwwroot <folder>] in any order
+node --disable-sigusr1 --use-system-ca server.mjs serve --db <file> --wwwroot <the app's web root>   # the bundle
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
@@ -161,8 +161,8 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
 - **Node away:** while Node does not answer (starting, stopped, no answer within 3 s, a write that found the database
   locked for 2 s) nobody is signed out and no cookie is touched: what needs a sign-in answers 503 with `Retry-After: 5`
   and "Signing in is not possible just now. Try again in a minute.", a sign-in on the login page answers 503 with the
-  same text, and a sign-out answers 503 and keeps the cookies (the token check gives way to it). Pages without a sign-in
-  still answer (`tests/node-host`). Only a change of the own password or role is different: it is saved, and when Node
+  same text, and a sign-out answers 503 and keeps the cookies (the token check gives way to it). Since step 8d the login,
+  setup and password pages answer 503 "Node server unavailable" (Node writes their frame), the error page has a small frame (`tests/node-host`). Only a change of the own password or role is different: it is saved, and when Node
   does not answer when it should take the new stamp into this device's sign-in, the device goes to the login page with a message.
 
 **The CSRF token** (`src/InventoryStore.App/Infrastructure/SessionCsrf.cs`, in place of ASP.NET's antiforgery): signed

@@ -65,7 +65,7 @@ site, switch the lookup services off, or Online Product Lookup and Safety Data S
 | Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` | not yet |
 
 The app needs ICU (`libicu76` or the version of your release) and OpenSSL 3, the bundled Node `libatomic1`; the
-installer checks all three (without Node, the routes it serves answer 503). `curl` and `iproute2` (`ip`, `ss`) are for
+installer checks all three (without Node, its routes and the framed pages answer 503). `curl` and `iproute2` (`ip`, `ss`) are for
 the installer's checks and the admin password reset, `python3` (or `sqlite3`) for backups while the app runs.
 
 **Clients:** a current web browser. The camera scanner and installing the app on a phone need
@@ -258,7 +258,7 @@ Then `sudo systemctl restart itemlogistics`.
 | `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
 | `ITEMLOGISTICS_NODE_EXE` | The Node program. The package's `appsettings.json` sets `node/node` (relative to the app folder). |
 | `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, Node is not started: the app logs an error at start, and the routes Node answers (see [Moving to TypeScript](#moving-to-typescript)) give 503. |
-| `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Folders for Node of the translation files and of the app's scripts and style sheets (environment only; a relative path is from the folder of `server.mjs`). Defaults: `texts/` beside `server.mjs`, and the app's `wwwroot/`. |
+| `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Folders for Node of the translation files and of the app's scripts and style sheets (environment only; a relative path is from the folder of `server.mjs`). Default: `texts/` beside `server.mjs`. The app passes its web root as `--wwwroot`, which wins: the webroot variable only counts for a Node started by hand. |
 | `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
 | `ITEMLOGISTICS_NODE_MODE` | No longer read: the Node server always runs. A value that is still set only logs a warning; remove it from the unit. |
 | `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
@@ -485,9 +485,9 @@ that have moved (among them the translation files, the language switch, the app 
 costs, valuation and stock forecast). Their C# handlers are deleted when Node takes them over (the first ones one
 release later), and there is no switching back; the way back is `itemlogistics-update rollback --keep-data` to the
 previous release. While Node is not ready (just after a start, or after a crash until it is started again after
-1, 2, 4 … 60 s), these routes answer 503 and `/health?node=1` says "Node server unavailable"; the pages and
-everything else keep working. Node sets up the tables before the app starts (#65 step 4), and both servers share the
-same database file; Node leaves the stock counts to .NET (`tests/shared-db` checks that this is safe).
+1, 2, 4 … 60 s), these routes, `/health?node=1` and the framed pages (Node writes their frame, #65 step 8) answer 503
+"Node server unavailable" (a page that needs a sign-in: the sign-in check's 503); the error page, the public and offline
+pages, `/health` and static files work. Node sets up the tables first (#65 step 4); both share one database file, the stock counts are .NET's (`tests/shared-db`).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

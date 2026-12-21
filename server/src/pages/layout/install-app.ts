@@ -1,5 +1,5 @@
-// "Install as app" from the user menu (_InstallApp.cshtml). pwa.js shows the one part that fits the browser, and on a
-// computer the code for the phone.
+// "Install as app" from the user menu (the .NET app's _InstallApp.cshtml until #65 step 8d). pwa.js shows the one part
+// that fits the browser, and on a computer the code for the phone.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 

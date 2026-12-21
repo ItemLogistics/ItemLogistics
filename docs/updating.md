@@ -50,7 +50,11 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   Use the Public API under `/api/v1` with a key instead (README, "API"; it covers consumables).
 - **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for
   2 s), pages that need a sign-in answer 503 "Signing in is not possible just now. Try again in a minute." Nobody is
-  signed out: a sign-out answers 503 too and keeps the cookies.
+  signed out: a sign-out answers 503 too and keeps the cookies. From the release with #65 step 8 on, Node writes the
+  frame of every page. While it is down, the pages that need no sign-in (sign-in, first-run setup, forgot and reset
+  password; before, they opened and only signing in failed), and any page whose frame does not come within 3 s,
+  answer 503 "Node server unavailable"; pages that need a sign-in keep the answer above. An error page is still
+  shown, in a simple frame.
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.
@@ -111,18 +115,18 @@ the .NET app (server/README.md, "Notifications"):
 - **SOCKS proxies are no longer used.** `http_proxy`, `https_proxy`, `all_proxy` and `no_proxy` (also in upper case)
   are read as before, but a `socks4://` or `socks5://` value is left out with one warning (`notify-proxy`) and those
   sends go direct; use an HTTP proxy. CAs in the system store are trusted as before.
-- **Other visible changes.** The webhook `timestamp` is the time of the change (1 ms precision) and stays the same on a
-  retry. ntfy pushes carry `User-Agent: node`, and every send `Accept`, `Accept-Language`, `Sec-Fetch-Mode` and
+- **Other visible changes.** The webhook `timestamp` is the time of the change (1 ms precision) and stays the same on
+  a retry. ntfy pushes carry `User-Agent: node`, and every send `Accept`, `Accept-Language`, `Sec-Fetch-Mode` and
   `Accept-Encoding`, which .NET did not send. The login push is queued with the sign-in itself. The webhook Test
-  button shows a short reason when no answer came ("Failed: refused", `timeout`, `dns`, `tls`, `reset`,
-  `unreachable`, `invalid-url` or `error`) instead of .NET's longer message. An address with `,`, `;` or a line break
-  is refused ("Enter a valid email address."). Since #65 step 6d Node keeps the webhook endpoints of the Settings page
-  (the table keeps its shape); deleting an endpoint drops its waiting rows, and a request body the app refuses while
-  forwarding it gets 413 or 400, not 503. While Node is down (a restart, a crash) the forgot-password link is hidden,
-  the test mail says "Could not reach Mailjet", and the Settings controls Node now answers fail, where .NET answered
-  them itself before: the ntfy and webhook Test buttons show "Network error", the webhook list "Could not load
-  endpoints.", Add "Add failed.", and Delete does nothing. Mailjet needs the internet: on an air-gapped server switch
-  Email Delivery off.
+  button shows a short reason when no answer came ("Failed: refused", `timeout`, `dns`, `tls`, `reset`, `unreachable`,
+  `invalid-url` or `error`) instead of .NET's longer message. An address with `,`, `;` or a line break is refused
+  ("Enter a valid email address."). Since #65 step 6d Node keeps the webhook endpoints of the Settings page (the table
+  keeps its shape); deleting an endpoint drops its waiting rows, and a request body the app refuses while forwarding
+  it gets 413 or 400, not 503. While Node is down (a restart, a crash) the login page answers 503 (since #65 step 8;
+  before, only its forgot-password link was hidden), the test mail says "Could not reach Mailjet", and the Settings
+  controls Node now answers fail, where .NET answered them itself before: the ntfy and webhook Test buttons show
+  "Network error", the webhook list "Could not load endpoints.", Add "Add failed.", and Delete does nothing. Mailjet
+  needs the internet: on an air-gapped server switch Email Delivery off.
 
 **Notifications over updates, rollbacks and restores** (`v26.1218.0849-il` is the release before; the container tests
 of docs/linux-tests.md check the first, third and fourth rows and the carried case of the sixth, the server tests the

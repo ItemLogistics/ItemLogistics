@@ -134,7 +134,8 @@ test('the scan list of a signed-in frame keeps its bookings under the account as
 
 test('POST /internal/layout gives the same frame in three parts', async () => {
     const key = 'layout-test-'.padEnd(43, 'k');
-    const app = createApp(key, texts, () => {}, { assets });
+    const lines: string[] = [];
+    const app = createApp(key, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets });
     const post = (body: unknown, headers: Record<string, string> = {}) => app.request('/internal/layout', {
         method: 'POST', body: JSON.stringify(body), headers: { [KEY_HEADER]: key, 'Content-Type': 'application/json', ...headers },
     });
@@ -152,13 +153,16 @@ test('POST /internal/layout gives the same frame in three parts', async () => {
     assert.ok(parts.tail.trimStart().startsWith('</main>'));
     assert.match(parts.tail, /<script src="\/js\/pwa\.js\?v=[^"]+" data-sw="[^"]*"><\/script>\s*$/);
     assert.equal(parts.end.trim(), '</body>\n</html>');
-    // Signed in without the database: 503; a body of another shape: 400; a shell of another version: 500
+    assert.deepEqual(lines, []);
+    // Signed in without the database: 503; a body of another shape: 400; a shell of another version: 500; each logged
     const signedIn = shell({ user: {} });
     assert.equal((await post({ shell: signedIn, title: 'X', active: 'Dashboard' }, { [ROLES_HEADER]: 'Admin' })).status, 503);
     for (const bad of [{ shell: anonymous, title: 'X' }, { shell: anonymous, title: 1, active: null }, { shell: anonymous, title: null, active: 'Home' },
         { shell: anonymous, title: null, active: null, more: 1 }, [], null])
         assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
     assert.equal((await post({ shell: { ...anonymous, v: 2 }, title: null, active: null })).status, 500);
+    assert.deepEqual(lines, ['warn layout: a signed-in frame needs the database', ...Array<string>(6).fill('warn layout: the request cannot be read'),
+        'error layout: the shell context cannot be read']);
 });
 
 test('POST /internal/layout of a signed-in frame: roles from the header, modules and currency from the database', async (t) => {
