@@ -30,14 +30,14 @@ public class SetupModel : PageModel
     public async Task<IActionResult> OnGetAsync()
     {
         if (!await _authService.IsSetupRequiredAsync())
-            return RedirectToPage("/Index");
+            return Redirect("/");
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync([FromServices] InventoryStore.App.Node.NodeSessions sessions)
     {
         if (!await _authService.IsSetupRequiredAsync())
-            return RedirectToPage("/Index");
+            return Redirect("/");
 
         if (!ModelState.IsValid) return Page();
 
@@ -62,7 +62,7 @@ public class SetupModel : PageModel
 
             await sessions.StartAsync(user.Id, user.Username, false, HttpContext); // should Node not do it, /Index sends to sign in
 
-            return RedirectToPage("/Index");
+            return Redirect("/");
         }
         catch (Exception ex)
         {

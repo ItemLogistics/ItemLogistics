@@ -49,7 +49,7 @@ public class ResetPasswordModel : PageModel
             return Page();
         }
 
-        return RedirectToPage("/Auth/Login", new { success = T("Password reset. You can now sign in.") });
+        return Redirect("/Auth/Login?success=" + System.Text.Encodings.Web.UrlEncoder.Default.Encode(T("Password reset. You can now sign in.")));
     }
 
     public class InputModel

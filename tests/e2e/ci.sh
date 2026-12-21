@@ -6,7 +6,7 @@
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150}
 shards=(
   "t-n7 t-notify t-apikeys t-lookup"
-  "t-errs t-client t-roles t-sep t-bridge t-copied-cookie"
+  "t-errs t-client t-roles t-sep t-bridge t-copied-cookie t-shell"
   "rv-regression rv-regression-age rv-regression-edit rv-regression-restore rv-regression-term
    t-restore t-restore-aged t-restore-session t-restore-signin t-renew-late"
 )

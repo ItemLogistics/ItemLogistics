@@ -451,7 +451,7 @@
             document.body.appendChild(tempInput);
         }
         tempInput.value = window.currentScannedSku;
-        // Call the UPC lookup function from _Layout.cshtml
+        // Call the UPC lookup function of upc-lookup.js
         if (typeof openUpcLookup === 'function') {
             openUpcLookup('scanner-lookup-sku-temp', 'scanner-lookup-name');
         } else {

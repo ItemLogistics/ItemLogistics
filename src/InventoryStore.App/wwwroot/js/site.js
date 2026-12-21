@@ -1,6 +1,6 @@
 // ── Time zone rendering ───────────────────────────────────────────────────────
 // The server stores and sends all timestamps in UTC. The browser is the single authority that
-// renders them into the configured display zone (window.APP_TZ, an IANA id set by the layout).
+// renders them into the configured display zone (window.APP_TZ, an IANA id set by app-config.js).
 // When APP_TZ is empty, the viewer's own device zone is used.
 
 // Format a UTC instant (ISO-8601 string or Date) into the configured zone.

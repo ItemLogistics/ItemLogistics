@@ -1,0 +1,209 @@
+// t-shell.mjs <port>: the frame of the pages (the layout) as Admin, Manager, Viewer and Staff, and for a visitor who is
+// not signed in (#65 step 8). Per role: every page the role reaches opens without a script error or a console error;
+// the language switch from a page of the frame comes back to the same address; the theme from the toggle is kept over a
+// reload; the install window opens from the user menu; the scan window and the item window open from the dashboard, and
+// the scan window opens by itself on /?scan=1 (the app's scan shortcut); there is no update link; the page values the
+// scripts read (APP_TZ, canManage, modules, costCurrency) are those of the role and the stored settings on /Inventory,
+// and only APP_TZ is set on /Public; Admin and Manager add a client with the frame's token and delete it again; at the
+// end a sign-out with a wrong token gets 400 and one with the frame's token signs out. Not signed in: the sign-in,
+// reset-password, public and offline pages open without errors; the forgot-password address leads to the sign-in page
+// while email is off; the sign-in page keeps its address over the language switch both ways
+// and sets the chosen theme; the sign-in and public pages set only APP_TZ. Fails on any answer 400 of the app as well,
+// but the one asked for. The settings and items it changes are put back at the end.
+import { open, launch, ok, summary, dbFile } from './lib.mjs';
+import { DatabaseSync } from 'node:sqlite';
+
+const port = +process.argv[2], base = `http://localhost:${port}`;
+const db = (sql, ...args) => {
+  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  try { return d.prepare(sql).all(...args); } finally { d.close(); }
+};
+// The public page on with every item on it, and a currency that only comes through as it is when the page writes it as
+// JSON; the stored settings and the items that were not public come back at the end
+const CURRENCY = 'CHF <&+"\'>', stored = key => db('select Value from AppSettings where Key=?', key)[0]?.Value;
+const setting = (key, value) => value === undefined ? db('delete from AppSettings where Key=?', key)
+  : db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
+const old = { public: stored('public.view.enabled'), currency: stored('module.cost.currency'),
+  hidden: db('select Id from InventoryItems where IsPublic=0').map(r => r.Id) };
+setting('public.view.enabled', 'true'); db('update InventoryItems set IsPublic=1');
+setting('module.cost.currency', CURRENCY);
+const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, numbers: false,
+  maintenance: false, email: false, lookup: true };      // the key and the default of each module (ModuleRegistry)
+
+// Script errors, console errors (but the blocked way out of the test browser, and the refusal a step asks for while
+// w.refused holds its status) and answers 400 of every page of a context
+function watch(context, w) {
+  context.on('page', page => {
+    page.on('pageerror', e => w.errors.push(`${w.at}: ${e.message}`));
+    page.on('console', m => {
+      if (m.type() !== 'error' || /ERR_(PROXY|TUNNEL|INTERNET|CONNECTION)/.test(m.text())) return;
+      if (!(w.refused && m.text().includes(`status of ${w.refused}`))) w.errors.push(`${w.at}: console: ${m.text()}`);
+    });
+  });
+  context.on('response', r => {
+    if (r.status() === 400 && r.url().startsWith(base) && w.refused !== 400) w.errors.push(`${w.at}: 400 ${r.request().method()} ${r.url()}`);
+  });
+}
+
+// The values of the page that the scripts read (the app-config block, set by app-config.js)
+const pageValues = page => page.evaluate(() => ({ tz: window.APP_TZ, canManage: window.canManage, modules: window.modules,
+  currency: window.costCurrency, signedInOnly: ['canManage', 'modules', 'costCurrency'].filter(k => k in window) }));
+// The stored display time zone, and the modules that are on, as the app reads them (ModuleSwitch.IsOn)
+const storedZone = () => db("select Value from AppSettings where Key='general.timezone'")[0]?.Value ?? '';
+const storedModules = () => Object.fromEntries(Object.entries(MODULES).map(([key, onByDefault]) => {
+  const stored = db('select Value from AppSettings where Key=?', `module.${key}.enabled`)[0]?.Value;
+  return [key, onByDefault ? stored !== 'false' : stored === 'true'];
+}));
+
+// Opens each address and returns those that did not answer 200 at that address
+async function tour(page, w, urls) {
+  const wrong = [];
+  for (const u of urls) {
+    w.at = u;
+    const r = await page.goto(u);
+    await page.waitForLoadState('load'); await page.waitForTimeout(300);
+    const at = new URL(page.url()); if (r?.status() !== 200 || at.pathname + at.search + at.hash !== u) wrong.push(`${u}: ${r?.status()} ${at.pathname}`);
+  }
+  return wrong;
+}
+
+const shown = (page, selector) => page.locator(selector).waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+
+// The language link of the page or of the user menu; returns the address and the language it leads to
+async function switchLanguage(page, code) {
+  if (!await page.locator(`a[hreflang=${code}]`).first().isVisible() && await page.locator('header .dropdown-toggle').count())
+    await page.click('header .dropdown-toggle');
+  await Promise.all([page.waitForNavigation(), page.locator(`a[hreflang=${code}]`).filter({ visible: true }).first().click()]);
+  const at = new URL(page.url());
+  return { address: at.pathname + at.search, lang: await page.evaluate(() => document.documentElement.lang) };
+}
+
+async function signedIn(role, name) {
+  const w = { at: 'sign-in', errors: [] };
+  db("update Users set Role=? where Username='testadmin'", role);
+  let browser;
+  try {
+    const opened = await open(port, { locale: 'de-DE', onContext: c => watch(c, w) }); browser = opened.browser;
+    const { page } = opened;
+    const writes = name === 'Admin' || name === 'Manager';
+    const urls = ['/', '/Inventory', '/Clients', '/UserGuide', '/Public', '/?scan=1',
+      ...(name === 'Staff' ? [] : ['/Reports', '/Settings']), ...(name === 'Viewer' ? [] : ['/Terminal'])];
+    const wrong = await tour(page, w, urls);
+    ok(!wrong.length, `${name}: every page opens`, wrong.join(' | '));
+
+    w.at = 'page values'; await page.goto('/Inventory');
+    const values = await pageValues(page), zone = storedZone(), modules = storedModules();
+    ok(values.tz === zone && values.canManage === writes && values.currency === CURRENCY
+      && JSON.stringify(values.modules) === JSON.stringify(modules),
+      `${name}: the page values are the role's and the stored settings`, { values, zone, modules });
+    await page.goto('/Public');
+    const pub = await pageValues(page);
+    ok(pub.tz === zone && !pub.signedInOnly.length, `${name}: the public page sets only the time zone`, pub);
+
+    w.at = 'user guide'; await page.goto('/UserGuide#phone-app');
+    ok((await page.getAttribute('.user-guide-frame', 'src')).endsWith('/guide/index.html#phone-app'), `${name}: a link to a part of the guide opens it`);
+    w.at = 'public'; await page.goto('/Public');
+    ok(/\d/.test(await page.innerText('#pub-range')), `${name}: the public page shows its range`, await page.innerText('#pub-range'));
+    w.at = 'dashboard'; await page.goto('/');
+    ok(await page.waitForFunction(() => ['avail-results', 'avail-empty'].some(id => !document.getElementById(id).classList.contains('d-none')),
+      null, { timeout: 15000 }).then(() => true, () => false), `${name}: the dashboard loads the items to check out`);
+    ok(!await page.locator('#topnav a[target=_blank]').count(), `${name}: no update link`);
+    await page.click('button[onclick="openScannerModal(null)"]');
+    ok(await shown(page, '#scannerModal'), `${name}: the scan window opens from the dashboard`);
+    w.at = 'scan shortcut'; await page.goto('/?scan=1');
+    ok(await shown(page, '#scannerModal'), `${name}: the scan window opens by itself on /?scan=1`);
+    await page.goto('/');
+    const item = page.locator('button[onclick^="openItemModal("], tr[onclick^="openItemModal("]').filter({ visible: true }).first();
+    if (await item.count()) await item.click(); else await page.evaluate(() => openItemModal(1));
+    ok(await shown(page, '#itemDetailModal'), `${name}: the item window opens from the dashboard`);
+
+    w.at = 'theme'; await page.goto('/Inventory');
+    const before = await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme') || 'light');
+    await page.click('#theme-toggle'); await page.reload();
+    const after = await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme'));
+    ok(after === (before === 'dark' ? 'light' : 'dark'), `${name}: the theme is kept over a reload`, `${before} -> ${after}`);
+    await page.click('#theme-toggle');
+
+    w.at = 'install'; await page.click('header .dropdown-toggle'); await page.click('#install-app-entry button');
+    ok(await shown(page, '#installAppModal'), `${name}: the install window opens from the user menu`);
+
+    w.at = 'language'; await page.goto('/Clients?q=zz');
+    const en = await switchLanguage(page, 'en'), de = await switchLanguage(page, 'de');
+    ok(en.address === '/Clients?q=zz' && en.lang === 'en' && de.address === '/Clients?q=zz' && de.lang === 'de',
+      `${name}: the language switch comes back to the same address`, [en, de]);
+
+    w.at = 'clients'; const first = `Shell ${name} ${Date.now()}`;
+    if (writes) {
+      await page.goto('/Clients'); await page.evaluate(() => openClientEdit(null)); await page.fill('#edit-firstname', first);
+      await Promise.all([page.waitForNavigation(), page.click('#btn-save-client')]);
+      const id = db('select Id from Clients where FirstName=?', first)[0]?.Id;
+      ok(id !== undefined, `${name}: a client added with the token of the frame`);
+      if (id !== undefined) {
+        await page.evaluate(([id, first]) => confirmDeleteClient(id, first), [id, first]); await page.waitForTimeout(400);
+        await Promise.all([page.waitForNavigation(), page.click('button[onclick="deleteClient()"]')]);
+        ok(!db('select Id from Clients where Id=?', id).length, `${name}: the client deleted again`);
+      }
+    }
+
+    // A route every role may use: a wrong token is refused before anything, the frame's token signs out
+    w.at = 'sign-out'; await page.goto('/Inventory'); w.refused = 400;     // the browser logs the refusal it asked for
+    const signOut = token => page.evaluate(token => fetch('/Auth/Logout', { method: 'POST', body: '',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', RequestVerificationToken: token ?? document.getElementById('af-token').value } })
+      .then(r => ({ status: r.status, path: new URL(r.url).pathname })), token);
+    const refused = await signOut('A'.repeat(86));
+    w.refused = false;
+    const stays = new URL((await page.goto('/Inventory')).url()).pathname;
+    ok(refused.status === 400 && stays === '/Inventory', `${name}: a sign-out with a wrong token is refused`, { refused, stays });
+    const out = await signOut(null), gone = new URL((await page.goto('/Inventory')).url()).pathname;
+    ok(out.status === 200 && out.path === '/Auth/Login' && gone === '/Auth/Login', `${name}: the frame's token signs out`, { out, gone });
+  } catch (e) {
+    ok(false, `${name}: the run went through`, `at ${w.at}: ${e.message.split('\n')[0]}`);
+  } finally {
+    await browser?.close();
+  }
+  ok(!w.errors.length, `${name}: no script errors, console errors or answers 400`, w.errors.join(' | '));
+}
+
+async function anonymous() {
+  const w = { at: 'start', errors: [] };
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ baseURL: base, locale: 'de-DE' }); watch(context, w);
+    const page = await context.newPage();
+    const wrong = await tour(page, w, ['/Auth/Login', '/Auth/ResetPassword', '/Public', '/Offline']);
+    ok(!wrong.length, 'not signed in: every page opens', wrong.join(' | '));
+    w.at = 'forgot'; const forgot = await page.goto('/Auth/ForgotPassword');
+    ok(forgot?.status() === 200 && new URL(page.url()).pathname === '/Auth/Login',
+      'not signed in: the forgot-password address leads to the sign-in page while email is off', page.url());
+
+    w.at = 'language'; await page.goto('/Auth/Login?ReturnUrl=%2FClients');
+    const en = await switchLanguage(page, 'en'), de = await switchLanguage(page, 'de');
+    ok(en.address === '/Auth/Login?ReturnUrl=%2FClients' && en.lang === 'en' &&
+      de.address === '/Auth/Login?ReturnUrl=%2FClients' && de.lang === 'de',
+      'not signed in: the language switch comes back to the sign-in page', [en, de]);
+
+    w.at = 'theme'; await page.evaluate(() => localStorage.setItem('it-theme', 'dark')); await page.reload();
+    ok(await page.evaluate(() => document.documentElement.getAttribute('data-bs-theme')) === 'dark', 'not signed in: the chosen theme is set');
+
+    w.at = 'page values';
+    for (const u of ['/Auth/Login', '/Public']) {
+      await page.goto(u); const values = await pageValues(page), zone = storedZone();
+      ok(values.tz === zone && !values.signedInOnly.length, `not signed in: ${u} sets only the time zone`, { values, zone });
+    }
+  } catch (e) {
+    ok(false, 'not signed in: the run went through', `at ${w.at}: ${e.message.split('\n')[0]}`);
+  } finally {
+    await browser.close();
+  }
+  ok(!w.errors.length, 'not signed in: no script errors, console errors or answers 400', w.errors.join(' | '));
+}
+
+try {
+  await anonymous();
+  for (const [role, name] of [[0, 'Admin'], [1, 'Manager'], [2, 'Viewer'], [3, 'Staff']]) await signedIn(role, name);
+} finally {
+  db("update Users set Role=0 where Username='testadmin'");
+  setting('public.view.enabled', old.public); setting('module.cost.currency', old.currency);
+  db('update InventoryItems set IsPublic=0 where Id in (select value from json_each(?))', JSON.stringify(old.hidden));
+}
+summary();

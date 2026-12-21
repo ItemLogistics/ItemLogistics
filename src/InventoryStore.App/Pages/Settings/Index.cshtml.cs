@@ -788,7 +788,7 @@ public partial class IndexModel : PageModel
     private IActionResult SignInAgain(string message)
     {
         foreach (var name in ((string[])HttpContext.Items[NodeSessionHandler.OldKey]!).Append(NodeSessionHandler.SchemeName)) Response.Cookies.Delete(name);
-        return RedirectToPage("/Auth/Login", new { success = message });
+        return Redirect("/Auth/Login?success=" + System.Text.Encodings.Web.UrlEncoder.Default.Encode(message));
     }
 
     public async Task<IActionResult> OnPostToggleModuleAsync(string key, bool enabled)
