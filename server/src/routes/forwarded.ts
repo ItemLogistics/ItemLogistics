@@ -94,6 +94,9 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/Auth/ForgotPassword', roles: null, page: true },
     { method: 'GET', pattern: '/Auth/ResetPassword', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/ResetPassword', roles: null, page: true },
+    // The first-run setup page (step 8j); FirstRunMiddleware sends every page here while there is no account
+    { method: 'GET', pattern: '/Auth/Setup', roles: null, page: true },
+    { method: 'POST', pattern: '/Auth/Setup', roles: null, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

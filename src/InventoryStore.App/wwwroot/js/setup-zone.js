@@ -1,4 +1,4 @@
-// The first-run setup: loaded right after the form (Pages/Auth/Setup.cshtml).
+// The first-run setup: loaded right after the form (setupBody, server/src/signin/pages/views.ts).
 // Pre-select the browser's detected time zone for convenience (only if it's offered).
 (function () {
     try {

@@ -7,33 +7,13 @@ using InventoryStore.Tests.Fakes;
 
 namespace InventoryStore.Tests;
 
-public class AdminSetupTests
+public class NewUserRulesTests
 {
     private readonly FakeUserRepository _users = new();
     private AuthenticationService Service() =>
         new(_users, new SilentActivityLogRepository(), new PlainHasher(), null!);
 
-    [Fact]
-    public async Task Setup_CreatesTheFirstAdmin()
-    {
-        var admin = await Service().SetupAdminAsync("admin", null, "a password");
-
-        Assert.Equal(UserRole.Admin, admin.Role);
-        Assert.Single(_users.All);
-    }
-
-    [Fact]
-    public async Task Setup_IsRefused_OnceThereIsAUser()
-    {
-        _users.All.Add(new User { Id = 1, Username = "staff", Role = UserRole.Staff });
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Service().SetupAdminAsync("intruder", null, "a password"));
-
-        Assert.Equal("staff", Assert.Single(_users.All).Username);
-    }
-
-    // A new account follows the rules of the Setup page, whichever caller creates it.
+    // A new account follows the same rules, whichever C# caller creates it.
     [Theory]
     [InlineData("", "", "Username must be at least 3 characters.")]
     [InlineData(null, null, "Username must be at least 3 characters.")]
@@ -63,7 +43,7 @@ public class AdminSetupTests
     [InlineData("abc", "12345678", null)]
     [InlineData(" ab ", "12345678", "Username must be at least 3 characters.")]
     [InlineData("abc", "1234567", "Password must be at least 8 characters.")]
-    public void TheRules_AreTheSameForThePage(string username, string password, string? message) =>
+    public void TheRefusal_TrimsTheNameFirst(string username, string password, string? message) =>
         Assert.Equal(message, AuthenticationService.NewUserRefusal(username, password));
 
     private sealed class PlainHasher : IPasswordHasher

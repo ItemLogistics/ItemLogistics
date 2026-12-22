@@ -1,4 +1,4 @@
-// The [BindProperty] Input of the Razor forgot and reset pages (#65 step 8i), bound and checked as MVC did it:
+// The [BindProperty] Input of the Razor forgot, reset and setup pages (#65 steps 8i, 8j), bound and checked as MVC did it:
 //   - the values come from the form, then the query, then the form's names in bracket notation (MVC's value
 //     providers in that order: Form, QueryString, JQueryForm); a name has the first value of the first of them that
 //     has it, an empty value is null (ConvertEmptyStringToNull);
@@ -8,8 +8,11 @@
 //     nor the query has a name with the prefix "Input" ("Input", "Input.x", "Input[x]"), the fields bind by their bare
 //     names, as MVC falls back to the empty prefix; its errors are then kept under the bare names, so the page's
 //     "Input.<Field>" messages and error classes stay empty although the form is shown again (messages);
-//   - [Required]: null or white space only fails with "This field is required."; [MinLength(n)]: a shorter text fails
-//     with "Use at least {1} characters." (n as {1}); the first failing rule of a field is its message.
+//   - [Required]: null or white space only fails with "This field is required."; MVC binds white space only as null,
+//     so the other rules pass it: [MinLength(n)]: a shorter text fails with "Use at least {1} characters." (n as {1});
+//     [MaxLength(n)]: a longer one with "Use at most {1} characters."; [EmailAddress]: a text with no "@" or with one
+//     at its start or end, with two, or with a line break fails with "Enter a valid email address."; each counts the
+//     text as sent, its white space too; the first failing rule of a field is its message.
 import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import type { PageTexts } from '../pages/texts.ts';
 import type { Form } from './logout.ts';
@@ -19,11 +22,17 @@ export interface FieldRule {
     readonly name: string;
     readonly required?: boolean;
     readonly minLength?: number;
+    readonly maxLength?: number;
+    readonly email?: boolean;
 }
 
 export interface BoundInput {
     /** Each field's value, null when it was not given or empty */
     readonly values: Readonly<Record<string, string | null>>;
+    /** Each field's first value as sent, '' too; undefined when it was not given */
+    readonly raw: Readonly<Record<string, string | undefined>>;
+    /** Whether the fields bound with the prefix "Input" (else by their bare names) */
+    readonly prefixed: boolean;
     /** Each failing field's message, in the visitor's language */
     readonly errors: Readonly<Record<string, string>>;
     /** The messages the page shows at its fields: the errors, or none when the fields bound by their bare names */
@@ -73,21 +82,31 @@ function queryNames(url: string): string[] {
         .map((pair) => decodeQueryPart(pair.includes('=') ? pair.slice(0, pair.indexOf('=')) : pair));
 }
 
+/** EmailAddressAttribute.IsValid: one "@", neither first nor last, and no line break. */
+export function isEmail(text: string): boolean {
+    const at = text.indexOf('@');
+    return !text.includes('\r') && !text.includes('\n') && at > 0 && at !== text.length - 1 && at === text.lastIndexOf('@');
+}
+
 /** Binds and checks the fields of the form (logout.ts readForm) and the query of url. */
 export function bindInput(form: Form, url: string, rules: readonly FieldRule[], t: PageTexts['t']): BoundInput {
     const prefixed = hasPrefix(form.names) || hasPrefix(form.names.map((n) => dotted(n) ?? '')) || hasPrefix(form.files)
         || hasPrefix(queryNames(url));
     const values: Record<string, string | null> = {};
+    const raw: Record<string, string | undefined> = {};
     const errors: Record<string, string> = {};
     for (const rule of rules) {
         const key = prefixed ? `Input.${rule.name}` : rule.name;
         const given = form(key);
         const first = given.length > 0 ? given[0] : queryValues(url, key)[0] ?? bracketValue(form, key);
+        raw[rule.name] = first;
         const value = first === undefined || first === '' ? null : first;
         values[rule.name] = value;
-        if (rule.required === true && isBlank(value)) errors[rule.name] = t('This field is required.');
-        else if (rule.minLength !== undefined && value !== null && value.length < rule.minLength)
-            errors[rule.name] = t('Use at least {1} characters.', rule.name, rule.minLength);
+        const error = isBlank(value) ? (rule.required === true ? t('This field is required.') : null)
+            : rule.minLength !== undefined && value!.length < rule.minLength ? t('Use at least {1} characters.', rule.name, rule.minLength)
+                : rule.maxLength !== undefined && value!.length > rule.maxLength ? t('Use at most {1} characters.', rule.name, rule.maxLength)
+                    : rule.email === true && !isEmail(value!) ? t('Enter a valid email address.') : null;
+        if (error !== null) errors[rule.name] = error;
     }
-    return { values, errors, messages: prefixed ? errors : {}, valid: Object.keys(errors).length === 0 };
+    return { values, raw, prefixed, errors, messages: prefixed ? errors : {}, valid: Object.keys(errors).length === 0 };
 }

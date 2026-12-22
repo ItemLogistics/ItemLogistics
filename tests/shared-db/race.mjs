@@ -21,6 +21,9 @@
 // the bookings run: a link written into the database as the forgot page writes one, the form sent twice at once with
 // it, of which exactly one sets the password (302 to the sign-in page, within 10 s, one PasswordResetCompleted row);
 // the new password then signs in. With APP_LOG set, no line of the app's log may hold one of the links' codes.
+// On a file without accounts (run.sh with SIGNINS makes no admin, #65 step 8j) run first makes the first admin through
+// the setup page while the Node workers book back to back: 302 to / within 10 s, one account; then it adds the accounts
+// of SIGNINS (seed adds them only when the first admin exists) and the rounds begin.
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
@@ -102,12 +105,68 @@ function seed(dir) {
         ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
+    if (admin) addAccounts(db, now);
+    run(db, 'COMMIT');
+    console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces${admin ? '' : ', no accounts yet'}, `
+        + `journal mode ${db.prepare('PRAGMA journal_mode').get().journal_mode}`);
+    db.close();
+}
+
+// The accounts of SIGNINS and of the reset, their password hashed as PasswordHasher.cs does
+function addAccounts(db, now) {
     for (const name of [...SIGNIN_USERS, RESET_USER])
         db.prepare(`INSERT INTO Users (Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp)
             VALUES (?, 'Race', ?, ?, 2, 1, ?, ?)`).run(name, name, hashPassword(SIGNIN_PASSWORD), now, randomBytes(16).toString('hex'));
-    run(db, 'COMMIT');
-    console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces, journal mode ${db.prepare('PRAGMA journal_mode').get().journal_mode}`);
+}
+
+// Node's workers, each with its own connection, ready to book count times once start is set; done gives their results.
+async function nodeWorkers(file, id, workers, count, start) {
+    const threads = Array.from({ length: workers }, (_, w) => new Worker(new URL(import.meta.url), {
+        workerData: { file, id, count: count(w), unsafe: !!process.env.UNSAFE, start, gap: 50 },
+    }));
+    await Promise.all(threads.map(t => new Promise((resolve, reject) => {
+        t.once('message', resolve); t.once('error', reject);
+    })));
+    return threads.map(t => new Promise((resolve, reject) => {
+        t.on('message', m => m.results && resolve(m.results)); t.once('error', reject);
+    }));
+}
+const go = start => {
+    Atomics.store(start, 0, 1);
+    Atomics.notify(start, 0);
+};
+
+// The first admin through the setup page (its form after its token and cookie) while every worker books `bookings`
+// times; false with the reasons printed when it did not answer 302 to / within 10 s or the file holds other than one account
+async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
+    const start = new Int32Array(new SharedArrayBuffer(4));
+    const done = await nodeWorkers(file, id, workers, () => bookings, start);
+    const page = await fetch(`${baseUrl}/Auth/Setup`);
+    const csrf = page.headers.getSetCookie().find(c => c.startsWith('inv_csrf='))?.split(';')[0];
+    const token = (await page.text()).match(/name="__RequestVerificationToken" type="hidden" value="([^"]+)"/)?.[1];
+    go(start);
+    await sleep(100); // the bookings are under way
+    const s = performance.now();
+    const res = await fetch(`${baseUrl}/Auth/Setup`, {
+        method: 'POST', redirect: 'manual', headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ 'Input.Username': 'race-admin', 'Input.Password': SIGNIN_PASSWORD, 'Input.ConfirmPassword': SIGNIN_PASSWORD,
+            __RequestVerificationToken: token ?? '' }).toString(),
+    });
+    const took = performance.now() - s;
+    const text = await res.text();
+    const node = (await Promise.all(done)).flat();
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const users = db.prepare('SELECT count(*) AS n FROM Users').get().n;
     db.close();
+    const problems = [];
+    if (res.status !== 302 || res.headers.get('location') !== '/' || took >= 10_000)
+        problems.push(`the setup answered ${res.status} ${res.headers.get('location') ?? ''} after ${took.toFixed(0)} ms: ${text.slice(0, 200)}`);
+    if (users !== 1) problems.push(`${users} accounts after the setup`);
+    const okNode = node.filter(r => r.ok).length;
+    if (okNode !== node.length) problems.push(`Node booked ${okNode} of ${node.length} during the setup`);
+    console.log(`setup: ${res.status} after ${took.toFixed(0)} ms while Node booked ${okNode} times (${ms(node.map(r => r.ms))})`
+        + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    return problems.length === 0;
 }
 
 const quantile = (list, q) => list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))] : 0;
@@ -211,18 +270,9 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     // The workers open their connections first and wait; then both sides start at the same moment.
     const start = new Int32Array(new SharedArrayBuffer(4));
     const per = Math.ceil(bookings / workers);
-    const threads = Array.from({ length: workers }, (_, w) => new Worker(new URL(import.meta.url), {
-        workerData: { file, id, count: Math.max(0, Math.min(per, bookings - w * per)), unsafe: !!process.env.UNSAFE, start, gap: 50 },
-    }));
-    await Promise.all(threads.map(t => new Promise((resolve, reject) => {
-        t.once('message', resolve); t.once('error', reject);
-    })));
-    const done = threads.map(t => new Promise((resolve, reject) => {
-        t.on('message', m => m.results && resolve(m.results)); t.once('error', reject);
-    }));
+    const done = await nodeWorkers(file, id, workers, w => Math.max(0, Math.min(per, bookings - w * per)), start);
     const t0 = performance.now();
-    Atomics.store(start, 0, 1);
-    Atomics.notify(start, 0);
+    go(start);
     const signedIn = signIns(baseUrl, signinCount);
     const reset = signinCount ? resetOnce(file, baseUrl, n) : null;
     const dotnet = await Promise.all(Array.from({ length: bookings }, async () => {
@@ -293,6 +343,16 @@ async function race(dir, baseUrl) {
     const mode = db.prepare('PRAGMA journal_mode').get().journal_mode;
     db.close();
     if (!item) { console.error(`no item "${ITEM}" in ${file}: run "race.mjs seed" first`); return 1; }
+    const fresh = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    const noAccounts = fresh.prepare('SELECT count(*) AS n FROM Users').get().n === 0;
+    fresh.close();
+    let setupFailed = false;
+    if (noAccounts) {
+        setupFailed = !await setupDuringBookings(file, baseUrl, item.Id, bookings, workers);
+        const db = new DatabaseSync(file, { timeout: 5000 });
+        addAccounts(db, efDate());
+        db.close();
+    }
     console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`
         + (signinCount ? `, ${signinCount} + 10 sign-ins` : ''));
     const deliveries = await receiver(file);
@@ -306,8 +366,8 @@ async function race(dir, baseUrl) {
     const warmed = warm.prepare(`SELECT count(*) AS n FROM Notifications WHERE Name = 'item.consumed'`).get().n;
     warm.close();
     for (let i = 0; i < 100 && deliveries.got.filter(r => r.path === '/hook').length < warmed; i++) await sleep(100);
-    let failed = mode !== 'wal';
-    if (failed) console.log('FAIL the database is not in WAL mode');
+    let failed = setupFailed;
+    if (mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
     // busy runner that can happen. The run fails when the sides never really took turns.
     let mostTurns = 0;

@@ -38,7 +38,7 @@ public class AuthenticationService : IUserAuthService
             throw new InvalidOperationException(message);
     }
 
-    // The rules of the Setup page for a new account: a username of at least 3 characters (trimmed) and a
+    // The rules for a new account made in C#: a username of at least 3 characters (trimmed) and a
     // password of at least 8. Returns the translated reason, or null when both are fine.
     public static string? NewUserRefusal(string? username, string? password)
     {
@@ -48,40 +48,6 @@ public class AuthenticationService : IUserAuthService
     }
 
     public async Task<bool> IsSetupRequiredAsync() => !await _userRepository.AnyAsync();
-
-    public async Task<User> SetupAdminAsync(string username, string? email, string password,
-        string? firstName = null, string? lastName = null)
-    {
-        // Reachable without a login, so it may only ever create the first account
-        if (!await IsSetupRequiredAsync())
-            throw new InvalidOperationException("Setup has already been completed.");
-
-        var admin = new User
-        {
-            Username = username.Trim(),
-            FirstName = firstName?.Trim(),
-            LastName = lastName?.Trim(),
-            Email = email?.Trim(),
-            PasswordHash = _passwordHasher.Hash(password),
-            Role = UserRole.Admin,
-            IsActive = true,
-            CreatedAt = DateTime.UtcNow,
-            // A sign-in of an account that was removed by a restore must never count for a new one with the same id
-            SecurityStamp = SignInRules.NewStamp()
-        };
-
-        var created = await _userRepository.CreateAsync(admin);
-
-        await _activityLogRepository.CreateAsync(new ActivityLog
-        {
-            UserId = created.Id,
-            Username = created.Username,
-            Action = "System",
-            Details = "Initial admin account created"
-        });
-
-        return created;
-    }
 
     public async Task<User?> ValidateCredentialsAsync(string username, string password)
     {

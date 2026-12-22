@@ -47,6 +47,9 @@ public class AppTimeZone : IAppTimeZone
         _loaded = true;
     }
 
+    /// <summary>Reads the setting again at the next use: Node stored it (the setup page, #65 step 8j).</summary>
+    public void Reload() => _loaded = false;
+
     /// <summary>The configured zone (server-local when unset).</summary>
     public TimeZoneInfo Zone => TimeZones.TryGetInfo(Id, out var zone) ? zone : TimeZoneInfo.Local;
 

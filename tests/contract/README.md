@@ -123,7 +123,7 @@ the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates.
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
-`cases/heads.mjs` covers the `head` rows of `routes-extra.json`.
+`cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`.
 
 ## The Node server
 

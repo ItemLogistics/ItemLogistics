@@ -86,10 +86,10 @@ export function registerSessionRoutes(app: Hono, store: SessionStore | null, log
         return signedIn === null ? none(c) : c.json(signedIn);
     });
 
-    // A new sign-in (Setup, a changed own password or role): the new cookie, then the deletion of every old cookie the
-    // browser sent. 409 when the account is gone, suspended or has another username: nothing was written. It queues no
-    // login push: the sign-in page is Node's own since #65 step 8h. Not done within START_LIMIT_MS of the request: 503,
-    // nothing written (the .NET app gives up after 3 s).
+    // A new sign-in (the restoring device after Restore from Backup): the new cookie, then the deletion of every old
+    // cookie the browser sent. 409 when the account is gone, suspended or has another username: nothing was written. It
+    // queues no login push: the sign-in page is Node's own since #65 step 8h. Not done within START_LIMIT_MS of the
+    // request: 503, nothing written (the .NET app gives up after 3 s).
     route<{ userId: number; username: string; persistent: boolean; secure: boolean; replaces: string[]; oldCookies: string[] }>('start',
         { userId: id, username: text, persistent: flag, secure: flag, replaces: listOf(token), oldCookies: listOf(cookieName) },
         (c, s, input, arrived) => {

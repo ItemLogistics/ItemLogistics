@@ -106,6 +106,8 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             CancellationToken cancel)
         {
             var proxied = await base.TransformResponseAsync(context, response, cancel);
+            // Node stored the app's time zone (the setup page, #65 step 8j): the cached one is read again
+            if (context.Response.Headers["X-Internal-Reload"] == "timezone") context.RequestServices.GetRequiredService<Services.AppTimeZone>().Reload();
             foreach (var name in context.Response.Headers.Keys.Where(NodeHostRules.IsInternal).ToList())
                 context.Response.Headers.Remove(name);
             return proxied;

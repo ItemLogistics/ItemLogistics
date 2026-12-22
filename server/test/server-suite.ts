@@ -39,6 +39,14 @@ export function serverTests(entry: string, texts: string): void {
     /** A database of the sign-in tests whose folder is removed after the test's servers have stopped. */
     const database = (t: TestContext, options?: Parameters<typeof signinDb>[1]): string =>
         signinDb({ after: (remove) => void end(t).folders.push(remove) }, options);
+    /** A time zone list as the .NET app writes it (lib/time-zones.ts), in a folder removed after the test's servers. */
+    const zones = (t: TestContext): string => {
+        const folder = mkdtempSync(join(tmpdir(), 'il-zones-'));
+        end(t).folders.push(() => rmSync(folder, { recursive: true, force: true }));
+        const file = join(folder, 'zones.json');
+        writeFileSync(file, JSON.stringify([{ id: 'Europe/Berlin', display: '(UTC+01:00) Central European Standard Time (Berlin)' }]));
+        return file;
+    };
     const health = (port: number, headers: Record<string, string> = {}, path = '/internal/health'): Promise<Response> =>
         fetch(`http://127.0.0.1:${port}${path}`, { headers });
 
@@ -218,10 +226,10 @@ export function serverTests(entry: string, texts: string): void {
         assert.ok(!server.stdout().includes('"event":"ready"'));
     });
 
-    test('exits 2 without the serve command, or with --db or --wwwroot not followed by one absolute path', async (t) => {
+    test('exits 2 without the serve command, or with --db, --wwwroot or --zones not followed by one absolute path', async (t) => {
         for (const args of [[], ['migrate'], ['serve', 'extra'], ['serve', '--db'], ['serve', '--db', 'inventory.db'], ['serve', '--db', '/x.db', 'extra'],
             ['serve', '--DB', '/x.db'], ['serve', '/x.db', '--db'], ['serve', '--wwwroot'], ['serve', '--wwwroot', 'wwwroot'],
-            ['serve', '--wwwroot', '/w', '--wwwroot', '/w'], ['serve', '--db', '/x.db', '--wwwroot']]) {
+            ['serve', '--wwwroot', '/w', '--wwwroot', '/w'], ['serve', '--db', '/x.db', '--wwwroot'], ['serve', '--zones', 'zones.json']]) {
             const server = run(t, { args });
             assert.equal((await exitWithin(server, 5000)).code, 2, `args ${args.join(' ')}`);
             assert.match(server.stderr(), /usage/);
@@ -235,9 +243,9 @@ export function serverTests(entry: string, texts: string): void {
         });
     const startBody = { userId: 1, username: 'alex', persistent: false, secure: false, replaces: [], oldCookies: [] };
 
-    test('serve --db opens the sign-ins of the database, quietly when it is in WAL mode', async (t) => {
+    test('serve --db opens the sign-ins of the database, quietly when it is in WAL mode and the zones are given', async (t) => {
         const key = newKey();
-        const server = run(t, { key, args: ['serve', '--db', database(t)] });
+        const server = run(t, { key, args: ['serve', '--db', database(t), '--zones', zones(t)] });
         const { port } = await server.ready;
         const res = await session(port, key, 'start', startBody);
         assert.equal(res.status, 200);
@@ -246,16 +254,27 @@ export function serverTests(entry: string, texts: string): void {
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
         // The user guide's 12 files, from docs/ or the package's guide/ (#65 step 8f)
         assert.deepEqual(server.lines().filter((l) => l['msg'] === 'guide loaded').map((l) => l['files']), [12]);
+        // The setup page's time zones (#65 step 8j)
+        assert.deepEqual(server.lines().filter((l) => l['msg'] === 'time zones loaded').map((l) => l['zones']), [1]);
         server.child.stdin!.end();
         await exitWithin(server, 5000);
         assert.ok(!server.stdout().includes(token), 'no token on stdout');
     });
 
     test('serve --db warns when the database is not in WAL mode', async (t) => {
-        const server = run(t, { args: ['serve', '--db', database(t, { wal: false })] });
+        const server = run(t, { args: ['serve', '--db', database(t, { wal: false }), '--zones', zones(t)] });
         await server.ready;
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn').map((l) => [l['msg'], l['journalMode']]),
             [['the database is not in WAL mode', 'delete']]);
+    });
+
+    test('serve without --zones, or with a file that cannot be read, warns once and starts', async (t) => {
+        for (const args of [['serve'], ['serve', '--zones', join(tmpdir(), 'il-no-such-folder', 'zones.json')]]) {
+            const server = run(t, { args });
+            await server.ready;
+            const warned = server.lines().filter((l) => l['level'] === 'warn' && /time zone list/.test(String(l['msg'])));
+            assert.equal(warned.length, 1, args.join(' '));
+        }
     });
 
     test('serve --wwwroot takes the pages\' scripts from that folder, before or after --db, and opens the database', async (t) => {
@@ -329,7 +348,7 @@ export function serverTests(entry: string, texts: string): void {
         addEndpoint(file, `${r.base}/hook`);
         notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
         // Real seconds here: the send that hangs must still be in flight when the stop comes (20 ms would end it after 200 ms)
-        const server = run(t, { args: ['serve', '--db', file], env: { ...LOOPBACK, ITEMLOGISTICS_NODE_NOTIFY_MS: '1000' } });
+        const server = run(t, { args: ['serve', '--db', file, '--zones', zones(t)], env: { ...LOOPBACK, ITEMLOGISTICS_NODE_NOTIFY_MS: '1000' } });
         await server.ready;
         await waitFor(() => deliveries(file)[0]?.['State'] === 'sent');
         assert.equal(r.got.length, 1);

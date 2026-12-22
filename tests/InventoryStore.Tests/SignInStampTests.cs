@@ -21,7 +21,10 @@ public class SignInStampTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await _db.InitializeAsync();
-        _admin = (await Auth(a => a.SetupAdminAsync("admin", null, "first password"))).Id;
+        // The first admin, as the setup page (Node, #65 step 8j) adds it
+        _admin = (await _db.Use<IServiceProvider, User>(sp => sp.GetRequiredService<IUserRepository>().CreateAsync(new User { Username = "admin",
+            PasswordHash = sp.GetRequiredService<IPasswordHasher>().Hash("first password"), Role = UserRole.Admin, IsActive = true,
+            SecurityStamp = SignInRules.NewStamp() }))).Id;
         _staff = (await Auth(a => a.CreateUserAsync(new CreateUserDto("sam", "Sam", null, null, "staff password", UserRole.Staff)))).Id;
     }
 

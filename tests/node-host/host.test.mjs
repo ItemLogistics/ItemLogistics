@@ -124,9 +124,11 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.equal(first.status, 0, first.stdout + first.stderr);
     const node = await theNode();
     // The notifications trust the system's CAs, as HttpClient (#65 step 6; the proxy variables are read in
-    // lib/outbound/proxy.ts); app.sh sets the loopback guard, which passes the app. The pages' ?v= from its wwwroot (8d).
+    // lib/outbound/proxy.ts); app.sh sets the loopback guard, which passes the app. The pages' ?v= from its wwwroot (8d),
+    // the setup page's time zones from the list the app writes beside the database (8j).
     const flags = ['--disable-sigusr1', '--use-system-ca'], wwwroot = join(root, 'src/InventoryStore.App/wwwroot');
-    assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db'), '--wwwroot', wwwroot]);
+    assert.deepEqual(cmdline(node), [nodeExe, ...flags, nodeServer, 'serve', '--db', join(data, port, 'inventory-dev.db'), '--wwwroot', wwwroot,
+        '--zones', join(data, port, 'zones.json')]);
     assert.deepEqual(environ(node).filter(v => /^NODE_/i.test(v)), []);
     assert.ok(environ(node).includes('ITEMLOGISTICS_NODE_OUTBOUND=loopback'));
     // libuv's pool of 8: a lookup's DNS that hangs leaves room for the notification sender's (#65 step 7f)
