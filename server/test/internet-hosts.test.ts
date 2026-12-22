@@ -1,50 +1,163 @@
-// Every server the Node code names is known to the card "Connections to the internet" (#65 step 7f, brief 14), as
-// InternetConnectionTests.cs checks it for src/: that scan skips every lib/ folder and reads no TypeScript, so this one
-// reads every .ts file under server/src, lib/ included, with the C# test's own rules (its address pattern, a host needs
-// a dot, digits and dots alone are local) against its two lists, Connections and OnlyMentioned. The hosts and redirect
-// domains of the online lookups are no literals there (get.ts builds the URLs), so they are checked on their own: each
-// host is a connection of the card, and the card names each redirect domain (wwwroot/js/lookup-sources.js).
+// Nothing goes online that the card "Connections to the internet" (Settings > General, modules/settings/internet-list.ts) does
+// not show (#65 steps 7f and 11f; InternetConnectionTests.cs before, which still reads the .cs and .cshtml files and has the
+// same two lists):
+// - every address of another server in the source, in the scripts, styles and pages of wwwroot and in the user guide is
+//   one of CONNECTIONS, which the card shows, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
+// - every file of server/src that can open a connection is named in CALLS with its row of the card, or with why it
+//   needs none. Whoever adds one adds it there and, if it leaves this computer, to the card. A file is found by what it
+//   imports (Node's network modules, node:child_process, as a program can go online too, and the senders of SENDERS)
+//   and by fetch and its like. One that is only handed a ready sender is not: the file that makes it is;
+// - the hosts and redirect domains of the online lookups are no literals (get.ts builds the URLs), so they are checked
+//   on their own: each host is a connection, and the card names each redirect domain (wwwroot/js/lookup-sources.js);
+// - no page, script or style loads anything from another server.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { SERVICES } from '../src/lib/outbound/get.ts';
+import { settingsApp } from './settings-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const SRC = join(ROOT, 'server/src');
-const CSHARP = readFileSync(join(ROOT, 'tests/InventoryStore.Tests/InternetConnectionTests.cs'), 'utf8');
-const CARD = readFileSync(join(ROOT, 'src/InventoryStore.App/wwwroot/js/lookup-sources.js'), 'utf8');
-// InternetConnectionTests.Address and IsLocal
+const WEBROOT = join(ROOT, 'src/InventoryStore.App/wwwroot');
+const DOCS = join(ROOT, 'docs');
+// Until the .NET app goes
+const CSHARP = join(ROOT, 'tests/InventoryStore.Tests/InternetConnectionTests.cs');
+const CARD = readFileSync(join(WEBROOT, 'js/lookup-sources.js'), 'utf8');
 const ADDRESS = /\b(?:https?|wss?):\/\/([a-zA-Z0-9.-]+[a-zA-Z0-9])/g;
 const isLocal = (host: string): boolean => /^[\d.]+$/.test(host);
 
-/** A string array of the C# test, by its name: the quoted texts between "Name =" and "];" (comments left out). */
-function list(name: string): string[] {
-    const m = CSHARP.match(new RegExp(`\\b${name}\\s*=\\s*\\[([^\\]]*)\\];`));
-    assert.ok(m !== null, `${name} not found in InternetConnectionTests.cs`);
-    return [...m[1]!.replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
-}
-const CONNECTIONS = list('Connections');
-const ONLY_MENTIONED = list('OnlyMentioned');
+/** Shown in the card. */
+const CONNECTIONS = [
+    'openlibrary.org', 'api.upcitemdb.com', 'world.openfoodfacts.org', // Online Product Lookup
+    'pubchem.ncbi.nlm.nih.gov', // Safety Data Sheets
+    'ntfy.sh', // Notifications
+    'maps.google.com', // Map links
+    'api.github.com', // Update check
+    'github.com', 'localtunnel.me', 'serveo.net', // Tunnels
+];
+/** Names, examples and links to read more. Nothing is loaded from there. */
+const ONLY_MENTIONED = [
+    'learn.microsoft.com', 'letsencrypt.org', 'console.serveo.net', 'yourname.serveousercontent.com', 'inventory.example.com', 'example.com', 'sqlite.org',
+];
 
-function files(dir: string): string[] {
+/**
+ * The files of server/src that can open a connection: the rows of the card it belongs to, or in one text why it needs none.
+ * The .NET app's own, Let's Encrypt and the tunnels, are not in the source here; the card has them (the last test).
+ */
+const CALLS: Readonly<Record<string, readonly string[] | string>> = {
+    'lib/outbound/http.ts': 'the way out itself, for the files that import it',
+    'lib/outbound/proxy.ts': 'the proxy of the environment, for the same',
+    'lib/outbound/get.ts': 'the lookups, which start-parts.ts makes',
+    'start-parts.ts': ['Online Product Lookup', 'Safety Data Sheets'],
+    'notify/deliver.ts': ['Notifications', 'Webhooks & Integrations', 'Email Delivery'],
+    'notify/routes.ts': ['Notifications', 'Webhooks & Integrations'],
+    'notify/sender.ts': ['Notifications', 'Webhooks & Integrations', 'Email Delivery'],
+    'notify/send-one.ts': ['Email Delivery'],
+    'notify/mail-routes.ts': ['Email Delivery'],
+    'notify/adapters/mail/index.ts': ['Email Delivery'],
+    'notify/adapters/mail/smtp.ts': ['Email Delivery'],
+    'signin/pages/forgot.ts': ['Email Delivery'],
+    'lib/local-address.ts': 'asks the system for its route only: a UDP socket that sends nothing',
+    'pages/offline.ts': 'the browser asks this server',
+    'update/cert-switch.ts': 'this server, on this computer',
+    'update/service.ts': 'this server, on this computer, and the system\'s own programs',
+};
+/** The files (a folder ends with /) that send for the others: importing one is a way out */
+const SENDERS = ['lib/outbound/', 'notify/adapters/mail/', 'notify/deliver.ts', 'notify/send-one.ts'];
+/** What the network modules and the senders have that opens no connection */
+const HARMLESS = new Set(['isIP', 'isIPv4', 'isIPv6', 'BlockList', 'createServer', 'createSecureContext']);
+const HARMLESS_OF_SENDERS = new Set(['hostOf', 'smtpReady', 'mailReady', 'mailFingerprint', 'mailOutcome', 'isAddress']);
+const NETWORK = /^(?:node:)?(?:net|tls|https?|http2|dgram|dns(?:\/promises)?|child_process)$|^(?:undici|nodemailer)(?:\/|$)/;
+const IMPORT = /^(?:import|export)\s+(?!type\b)((?:[\w$]+\s*,\s*)?(?:\{[^}]*\}|\*(?:\s*as\s+[\w$]+)?)|[\w$]+)\s*from\s*['"]([^'"]+)['"]/gm;
+const LOADED = /\b(?:import|require|getBuiltinModule)\(\s*['"`]([^'"`]+)['"`]/g;
+const PLATFORM = /(?<![\w$.'"`]|\?!)fetch\b(?!\s*:|['"`])|\bglobalThis\s*(?:\.\s*fetch\b|\[)|=\s*globalThis\b|\bnew\s+(?:globalThis\.)?(?:WebSocket|EventSource)\b/;
+
+/** Whether the source of a file (its path below server/src) can open a connection. */
+function opens(source: string, file = 'modules/a.ts'): boolean {
+    const code = source.replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
+    const sender = (from: string): boolean => {
+        const path = from.startsWith('.') ? join(dirname(file), from) : '';
+        return SENDERS.some((s) => (s.endsWith('/') ? path.startsWith(s) : path === s));
+    };
+    const wayOut = (from: string): boolean => NETWORK.test(from) || sender(from);
+    const imported = [...code.matchAll(IMPORT)].some(([, clause, from]) => wayOut(from!) && clause!.replace(/[{}]/g, ',').split(',')
+        .map((name) => name.trim().split(/\s+as\s+/)[0]!)
+        .some((name) => name !== '' && !name.startsWith('type ') && !(sender(from!) ? HARMLESS_OF_SENDERS : HARMLESS).has(name)));
+    return imported || [...code.matchAll(LOADED)].some((m) => wayOut(m[1]!)) || PLATFORM.test(code);
+}
+
+/** What makes a browser load something from another server */
+const LOADING = new RegExp([
+    /<(?:script|img|iframe|source|video|audio|embed)\b[^>]*\bsrc=["'](?:https?:)?\/\/[^"']*/,
+    /<link\b(?![^>]*\brel="canonical")[^>]*\bhref=["'](?:https?:)?\/\/[^"']*/,
+    /@import\s+(?:url\()?["']?(?:https?:)?\/\/[^"')]*/,
+    /\burl\(["']?(?:https?:)?\/\/[^"')]*/,
+    /\b(?:fetch|import|importScripts|Worker|EventSource|WebSocket|sendBeacon)\(\s*["'`](?:https?:|wss?:)?\/\/[^"'`]*/,
+    /\.src\s*=\s*["'`](?:https?:)?\/\/[^"'`]*/,
+].map((r) => r.source).join('|'), 'gi');
+
+/** The files below a folder with one of the endings; skip: folders of that name */
+function files(dir: string, endings: readonly string[] = ['.ts'], skip: readonly string[] = []): string[] {
     return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []);
+        e.isDirectory() ? (skip.includes(e.name) ? [] : files(join(dir, e.name), endings, skip)) : endings.some((x) => e.name.endsWith(x)) ? [join(dir, e.name)] : []);
+}
+// lib/ of wwwroot holds the libraries as they came
+const ownWeb = (): string[] => files(WEBROOT, ['.js', '.css', '.html'], ['lib']);
+
+/** The addresses in the files that neither list knows, "file: host" */
+function unknownHosts(all: readonly string[]): string[] {
+    const found = all.flatMap((file) => [...readFileSync(file, 'utf8').matchAll(ADDRESS)].map((m) => [relative(ROOT, file), m[1]!.toLowerCase()] as const))
+        .filter(([, host]) => host.includes('.') && !CONNECTIONS.includes(host) && !ONLY_MENTIONED.includes(host) && !isLocal(host))
+        .map(([file, host]) => `${file}: ${host}`);
+    return [...new Set(found)];
 }
 
-test('the lists of the C# test are read', () => {
-    assert.ok(CONNECTIONS.includes('openlibrary.org') && CONNECTIONS.includes('ntfy.sh'), CONNECTIONS.join(','));
-    assert.ok(ONLY_MENTIONED.includes('example.com') && ONLY_MENTIONED.includes('sqlite.org'), ONLY_MENTIONED.join(','));
+test('the two lists are the ones of the C# test, as long as there is one', { skip: !existsSync(CSHARP) }, () => {
+    const source = readFileSync(CSHARP, 'utf8');
+    for (const [name, list] of [['Connections', CONNECTIONS], ['OnlyMentioned', ONLY_MENTIONED]] as const) {
+        const m = source.match(new RegExp(`\\b${name}\\s*=\\s*\\[([^\\]]*)\\];`));
+        assert.ok(m !== null, `${name} not found in InternetConnectionTests.cs`);
+        assert.deepEqual([...m[1]!.replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map((q) => q[1]!), list, name);
+    }
 });
 
 test('every host the Node code names is a connection of the card or only mentioned', () => {
     const all = files(SRC);
     assert.ok(all.some((f) => f.includes('/lib/outbound/')), 'lib/ is read too');
-    const unknown = all.flatMap((file) => [...readFileSync(file, 'utf8').matchAll(ADDRESS)]
-        .map((m) => [relative(ROOT, file), m[1]!.toLowerCase()] as const))
-        .filter(([, host]) => host.includes('.') && !CONNECTIONS.includes(host) && !ONLY_MENTIONED.includes(host) && !isLocal(host))
-        .map(([file, host]) => `${file}: ${host}`);
-    assert.deepEqual([...new Set(unknown)], []);
+    assert.deepEqual(unknownHosts(all), []);
+});
+
+test('so is every host the scripts, styles and pages of wwwroot name', () => {
+    const all = ownWeb();
+    assert.ok(all.some((f) => f.endsWith('/js/site.js')) && !all.some((f) => f.includes('/lib/')), 'the own files are read, not the libraries');
+    assert.deepEqual(unknownHosts(all), []);
+});
+
+test('every file that can open a connection belongs to a row of the card, or CALLS says why not', async (t) => {
+    const found = files(SRC).map((file) => relative(SRC, file)).filter((file) => opens(readFileSync(join(SRC, file), 'utf8'), file));
+    assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS and to modules/settings/internet-list.ts');
+    assert.deepEqual(Object.keys(CALLS).filter((file) => existsSync(join(SRC, file)) && !found.includes(file)), [], 'opens none any more');
+    // The rows, and what the .NET app opens itself: Let's Encrypt and the tunnels; the browser: map links; the update check
+    const page = await (await settingsApp(t).ask('?tab=general')).text();
+    const rows = Object.values(CALLS).flatMap((row) => (typeof row === 'string' ? [] : row));
+    for (const row of [...rows, 'Product pictures', "Automatic certificate (Let's Encrypt)"])
+        assert.ok(page.includes(`>${row.replaceAll('&', '&amp;').replaceAll("'", '&#39;')}</a>`), row);
+    for (const name of ['maps', 'updates', 'tunnels']) assert.ok(page.includes(`id="inet-${name}"`), name);
+});
+
+test('a call is found however it is written, a check of an address is none', () => {
+    for (const source of ["import { connect } from 'node:net';", "import { isIP, connect } from 'node:tls';", "import net from 'node:net';", "import * as dns from 'node:dns/promises';",
+        "import { request as ask, type IncomingMessage } from 'node:https';", "import {\n    lookup,\n} from 'node:dns';", "import { createSocket } from 'node:dgram';",
+        "import { post } from '../lib/outbound/http.ts';", "const r = await fetch(url);", "new WebSocket(url)", "await import('node:net')",
+        "export { post } from '../lib/outbound/http.ts';", "export * from '../lib/outbound/http.ts';", "await import('../lib/outbound/http.ts')",
+        "globalThis.fetch(url)", 'export const get = (url: string, f = fetch) => f(url);', 'const parts = { fetch };', 'const { fetch: ask } = globalThis;',
+        "import { spawn } from 'node:child_process';", "import { smtpSend } from '../notify/adapters/mail/smtp.ts';", "import { mailReady, sendMail } from '../notify/adapters/mail/index.ts';",
+        "import { sendOne } from '../notify/send-one.ts';", "import { send } from '../notify/deliver.ts';"]) assert.ok(opens(source), source);
+    assert.ok(opens("import { hop } from './http.ts';", 'lib/outbound/ping.ts') && !opens("import { hop } from './http.ts';"), 'a path counts from its file');
+    for (const source of ["import { isIP, isIPv4 } from 'node:net';", "import type { Server } from 'node:http';", "import { type Post, hostOf } from '../lib/outbound/http.ts';",
+        "import { mailReady } from '../notify/adapters/mail/index.ts';", "import type { Sent } from '../notify/deliver.ts';", 'serve({ fetch: app.fetch })', 'const a = 1; // fetch(url)',
+        "app.fetch(request)", '// fetch(url) goes out', ' * fetch(url)', "import { createServer } from 'node:http';"]) assert.ok(!opens(source), source);
 });
 
 test('the hosts of the lookups are connections of the card, and the card names every redirect domain', () => {
@@ -64,4 +177,22 @@ test('the pages link no script, style sheet or page on the internet', () => {
     const found = pages.flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)]
         .map((m) => `${relative(ROOT, file)}: ${m[0]}`));
     assert.deepEqual(found, []);
+});
+
+test('no script, style or page of wwwroot loads anything from another server', () => {
+    assert.deepEqual(ownWeb().flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LOADING)].map((m) => `${relative(ROOT, file)}: ${m[0]}`)), []);
+});
+
+// It is written for the website, and the app shows it, too. Only its pictures are left out there.
+test('neither does the user guide', () => {
+    for (const name of ['user-guide.html', 'theme.css', 'site.css']) {
+        const text = readFileSync(join(DOCS, name), 'utf8').replace(/<img\b[^>]*>/g, '');
+        assert.deepEqual([...text.matchAll(LOADING)].map((m) => m[0]), [], name);
+    }
+});
+
+test('loading is found', () => {
+    for (const source of ['<script src="https://cdn.example.net/a.js">', '<link rel="stylesheet" href="//cdn.example.net/a.css">', "<iframe class=\"a\" src='https://example.net/'>",
+        '@import "https://example.net/a.css";', 'background: url(https://example.net/a.png)', "fetch('https://example.net/a')", "new WebSocket('wss://example.net/a')"])
+        assert.equal([...source.matchAll(LOADING)].length, 1, source);
 });

@@ -1,7 +1,18 @@
 // The intended changes of the Settings page (#65 step 11), part of the list in changes.mjs, which holds the rules; those of the
 // item handlers that were decided before step 11 stay there. Each pull request has a block of its own under its comment.
-
+import { readExpected } from './lib/cases.mjs';
 import { whole } from './lib/changes.mjs';
+
+// 11f: the time zones. The refusal of a zone, the row of a save that has another zone before it, and a report of a day in a
+// zone: the frame as recorded for that zone, the body written by hand
+const ZONE_REFUSED = { answer: { location: '/Settings?tab=general&error=Please%20choose%20a%20valid%20time%20zone.' }, db: whole({}) };
+const zoneSaved = (before, after) => ({ db: { AppSettings: { changed: [
+    { Id: 17, Key: 'general.timezone', Value: [before, after], UpdatedAt: ['<ts>', '<ts>'] }] } } });
+const dayIn = (recordedReport, body) => {
+    const { shell } = readExpected('writes-reports-zones')[`${recordedReport}|admin|en`].answer.fingerprint;
+    return { answer: { fingerprint: { shell, body } } };
+};
+
 
 // 11d: a redirect of the page, where the record has none; and the ActivityLogs row of a change about a user, by its id and name
 const toTab = (tab, message) => ({ status: 302, type: '', location: `/Settings?tab=${tab}&${message}`, body: '' });
@@ -175,6 +186,25 @@ export default [
     },
 
     // 11e-2: numbers, public view, locations
+
+    // 11f: general
+    {
+        id: 'time-zone-of-the-list',
+        issue: 65,
+        summary: 'Saving a time zone takes only the ids the page offers, no Windows id and no other spelling',
+        level: 'must',
+        step: 11,
+        answers: {
+            'writes-reports-zones|rz-save-{windows-id,lower-case-id}|admin|en': ZONE_REFUSED,
+            // The zone before stays: Kolkata, then none, which is UTC in a run
+            'writes-reports-zones|rz-windows-id-activity|admin|en': dayIn('rz-kolkata-0520-activity', '91f06a4a575b'),
+            'writes-reports-zones|rz-save-unset-again|admin|de': zoneSaved('Asia/Kolkata', null),
+            'writes-reports-zones|rz-lower-case-id-activity|admin|en': dayIn('rz-unset-0620-activity', '9e65896bdc22'),
+            'writes-reports-zones|rz-save-back|admin|de': zoneSaved(null, 'Europe/Berlin'),
+        },
+        note: 'The list of the page has every zone, so only a request made by hand sends such an id. Node does not know the '
+            + 'Windows ids and would count the days in the time zone of the process.',
+    },
 
     // 11h: network
 

@@ -6,7 +6,7 @@ import { CULTURE_HEADER, ROLES_HEADER } from '../src/app.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { registerReload } from '../src/lib/reload.ts';
-import { timeZones } from '../src/lib/time-zones.ts';
+import { timeZones, type TimeZones } from '../src/lib/time-zones.ts';
 import { errorAnswer } from '../src/pages/error-page.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { MODULES } from '../src/modules/registry.ts';
@@ -38,6 +38,7 @@ export interface SettingsOptions {
     readonly tables?: SettingsTables;
     readonly signIn?: Partial<SignInParts>;
     readonly host?: HostState;
+    readonly zones?: TimeZones;
     /** Modules that are off */
     readonly off?: readonly string[];
 }
@@ -52,7 +53,7 @@ export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptio
     const app = new Hono();
     registerReload(app, db);
     registerSettings(app, {
-        texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: ZONES,
+        texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: o.zones ?? ZONES,
         app: host.app, host, log, now: () => NOW,
     }, o.tables);
     app.onError((error, c) => {
