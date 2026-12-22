@@ -66,6 +66,49 @@ test('a signed-out request fails with a message, whichever way the server answer
     }
 });
 
+// Sends the form of a window of /Inventory; the server gives `answer`, or none at all (null)
+async function sendForm(answer) {
+    const page = load(['site.js', 'inventory-list.js']);
+    const button = { disabled: false, focus() {} }, held = new Set(), during = [], shown = new Set(['d-none']), went = [], sent = [];
+    const alert = { textContent: '', classList: { add: name => shown.add(name) }, set className(names) { shown.clear(); names.split(' ').forEach(n => shown.add(n)); } };
+    page.FormData = class { constructor(form) { this.form = form; } };
+    page.location.assign = to => went.push(to);
+    const links = [], later = [];
+    page.document.createElement = () => ({ focus() {} });     // the way back in for a signed-out user, the way to the result
+    alert.appendChild = link => links.push(link.href);
+    page.setTimeout = work => later.push(work);
+    page.navigator = { onLine: true };
+    const win = { querySelectorAll: () => [button], addEventListener: (name, work) => held.add(work), removeEventListener: (name, work) => held.delete(work) };
+    page.fetch = async (url, options) => { sent.push([url, options.method]); during.push(button.disabled, held.size); if (!answer) throw new TypeError('no answer'); return answer; };
+    await page.sendItemForm({ closest: () => win, querySelector: () => button }, 'ImportCsv', alert);
+    assert.deepEqual(sent, [['/Inventory?handler=ImportCsv', 'POST']]);
+    assert.deepEqual(during, [true, 1], 'the window cannot be closed while the request runs');
+    assert.equal(held.size, button.disabled ? 1 : 0);
+    const now = () => ({ went, message: shown.has('d-none') ? null : alert.textContent, waiting: button.disabled });
+    return { ...now(), later: () => { later.forEach(work => work()); return { ...now(), held: held.size, links }; } };
+}
+
+test('a window of the inventory page goes where its answer leads, any other answer is shown in it', async () => {
+    const to = 'http://localhost/Inventory?importResult=ok%3A1';
+    const { later, ...sent } = await sendForm({ status: 200, ok: true, redirected: true, url: to });
+    assert.deepEqual(sent, { went: [to], message: null, waiting: true });
+    // Loading the page was stopped: after a while the window can be closed again and leads to the result
+    const { message, waiting, held, links } = later();
+    assert.deepEqual([waiting, held, links], [false, 0, [to]]); assert.match(message, /already answered/);
+    // The address of the result was too long: the browser goes there all the same, as after a form
+    assert.deepEqual((await sendForm({ status: 414, ok: false, redirected: true, url: to })).went, [to]);
+    const refused = async answer => { const { went, message, waiting } = await sendForm(answer); assert.deepEqual([went, waiting], [[], false]); return message; };
+    const text = body => async () => body;
+    assert.match(await refused({ status: 400, ok: false, text: text('') }), /out of date/);
+    assert.match(await refused({ status: 413, ok: false, text: text('') }), /went wrong/);
+    assert.match(await refused({ status: 401, ok: false }), /signed out/);
+    assert.match(await refused(null), /No answer from the server/);
+    // Signed out before the request: it was not carried out. Signed out while it ran: the sign-in page leads to the result.
+    const signIn = back => ({ status: 200, ok: true, redirected: true, url: 'http://localhost/Auth/Login' + (back ? '?ReturnUrl=' + encodeURIComponent(back) : '') });
+    for (const back of ['/Inventory?handler=ImportCsv', null]) assert.match(await refused(signIn(back)), /signed out/);
+    for (const back of ['/Inventory', '/Inventory?importResult=ok%3A1']) assert.deepEqual((await sendForm(signIn(back))).went, [signIn(back).url]);
+});
+
 // Answers every request of a page with the entry of `answers` whose address starts the same
 function answering(answers) {
     const page = load(['site.js']);
@@ -227,7 +270,7 @@ test('every Razor page that is left has the frame', () => {
 // and the Terminal since step 10f (modules/clients, modules/terminal; server/test/pages-scripts.test.ts).
 test('the pages that move to Node load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Error.cshtml']
+    const pages = ['Error.cshtml', 'Inventory/Index.cshtml']
         .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);

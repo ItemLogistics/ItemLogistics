@@ -93,7 +93,7 @@ Per key `case|identity|lang`: status, content type without charset, `Location`, 
   kept: the database backup, the translation catalog (too large for one line, changes with every new text)
 - a case with `bytes: true` (the CSV downloads): the text of the bytes, a byte order mark as `<bom>`, and the file name
   (`disposition`); `maskColumns` masks a column that counts up to now (`lib/csv-records.mjs`)
-- a case with `lenient: true` (`cases/reports-odd.mjs`) spells its path in a way of its own and names its `route`
+- a case with `lenient: true` (`cases/reports-odd.mjs`, `cases/inventory-page.mjs`) spells its path in a way of its own and names its `route`
 
 Masking (`lib/mask.mjs`, tested in `mask.test.mjs`) replaces what changes between runs: ISO, German and English dates
 and times (`<ts>`, `<date>`, `<time>`), ages such as "vor 3 Tagen" or "3 days ago" (`<ago>`, `<in>`), antiforgery
@@ -123,17 +123,20 @@ that does not exist, refused with its message); neither writes anything. Since #
 
 ## Page fingerprints
 
-Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/reports-odd.mjs`, and in `writes/`
-`pages-data.mjs`, `signin-brake.mjs`, `reports-data.mjs` and `reports-zones.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
+Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/reports-odd.mjs`,
+`cases/inventory-page.mjs`, and in `writes/` `pages-data.mjs`, `signin-brake.mjs`, `reports-data.mjs`,
+`reports-zones.mjs` and `inventory-data.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
 `fingerprint.test.mjs`): `{shell, body, scripts}` hash the frame with `{{body}}` and `{{scripts}}` in it, the inside of
 `<main>` and the page scripts (`expected/shells/`, `fragments/`). `framePage` lifts into `page` what varies by page or
 user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl` and `user` (`menu`, `name`:
 the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates.
 The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).
+The expiry dates of the inventory list that are near the day of the run: `relativeExpiry` (same file).
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
-`cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`.
+`cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`; those of
+`/Inventory` are in `cases/inventory-page.mjs` and still `head` rows of `routes-extra.json`, until that page moves.
 
 ## The Node server
 
@@ -245,6 +248,11 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   byte, and the client's history) and `reports-zones` (periods in six time zones, set through the settings page) run
   after `reads`. Each adds the rows of `lib/report-fixtures.mjs` in its `setUp` and removes them at its end, id
   counters included; rows that must stay overdue or due count from today in the site's zone (`report-fixtures.test.mjs`).
+- **The inventory page and its writes (#65 step 10h).** `inventory-data` (the list, its search and filter, each switched-off
+  module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
+  `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
+  `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
+  they move no other record. They were recorded from .NET as it was, its faults too; `changes.mjs` names each one that goes.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end. `signin-brake` holds every try that reaches the sign-in brake (users `c-brake-*`); phase A's failed
@@ -384,7 +392,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`
   does not hold exactly the keys of the cases.
-- **Order.** The `/api` writes, then the page writes (`page-items`, `page-stock`, `page-catalog`, `page-config`,
+- **Order.** The `/api` writes, then the page writes (`page-items`, `page-items-edge`, `page-import`, `page-stock`, `page-catalog`, `page-config`,
   `page-clients`, `page-auth`), then the writes that end a sign-in, in this order: `page-users` (each on a user of its
   own), the reset of the admin password through the local API (`writes/admin.mjs`, which ends the admin's sign-in) and the
   restore (`writes/restore.mjs`, which ends every sign-in but its own) last.

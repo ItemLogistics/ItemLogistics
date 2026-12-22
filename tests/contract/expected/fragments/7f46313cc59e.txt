@@ -1,0 +1,2 @@
+<script src="/js/inventory-list.js?v=<v>">
+</script>

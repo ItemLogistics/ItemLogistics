@@ -28,12 +28,12 @@
 //                 (sortOldCheckouts)
 //   dropOptions   the id or name of a <select> whose options are left out (the time zones of the setup page and of
 //                 Settings: from the machine, labelled and ordered by the offset of the day)
-//   maskDays, relative, keepYear  the reports' dates and counts relative to the day of the run (lib/report-masks.mjs)
+//   maskDays, relative, keepYear, relativeExpiry  dates and counts relative to the day of the run (lib/report-masks.mjs)
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { decodeEntities } from './digest.mjs';
 import { maskText } from './mask.mjs';
-import { maskReport } from './report-masks.mjs';
+import { maskReport, maskSortDay } from './report-masks.mjs';
 
 // The named entities the pages write beyond those of the digest, so that "&copy;" and "©" read the same
 const MORE = { copy: '©', hellip: '…', mdash: '—', ndash: '–', middot: '·', minus: '−', rarr: '→', larr: '←', rsaquo: '›',
@@ -131,6 +131,7 @@ export function normalize(html, options = {}) {
                 let value = mask(v);
                 if (ACCOUNT_ATTRS.has(n)) value = '<acct>';
                 if (timeEl && n === 'datetime') value = '<time>';
+                if (options.relativeExpiry && tok.name === 'td' && n === 'data-sort') value = maskSortDay(value);
                 return `${n}=${quote(value)}`;
             });
             if (tok.name === 'main' && main[0] < 0) { main[0] = lines.length; mainDepth = stack.length; }

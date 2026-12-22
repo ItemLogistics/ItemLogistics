@@ -14,6 +14,7 @@
     ],
     "pages": [
       "pages/inventory",
+      "fingerprints/inventory",
       "settings/settings-modules",
       "settings/settings-modules-sds"
     ]
@@ -119,6 +120,7 @@
     ],
     "pages": [
       "pages/inventory",
+      "fingerprints/inventory",
       "reports/reports",
       "reports/reports-kits",
       "reports/reports-reconcile",
@@ -163,6 +165,7 @@
     "pages": [
       "pages/clients",
       "pages/inventory",
+      "fingerprints/inventory",
       "smoke/settings",
       "settings/settings-numbers",
       "settings/settings-modules",
@@ -239,6 +242,7 @@
     "pages": [
       "pages/dashboard",
       "pages/inventory",
+      "fingerprints/inventory",
       "fingerprints/error"
     ]
   },

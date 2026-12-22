@@ -52,7 +52,8 @@ export default [
     fp('reset-password-token', '/Auth/ResetPassword?token=not-a-real-token', { identities: ANON }),
     // Has no frame; staff is the role it is made for
     fp('terminal', '/Terminal', { identities: ['admin', 'manager', 'staff'], fingerprint: { whole: true } }),
-    hashOnly('inventory', '/Inventory'),
+    // More of it: cases/inventory-page.mjs and writes/inventory-data.mjs
+    fp('inventory', '/Inventory', { identities: SIGNED_IN }),
     // The Clients page (step 10f): the list as every role sees it, a search that finds one and one that finds nobody, a
     // text the page writes back, and a client whose window opens with the page. Hostile texts: writes/pages-data.mjs
     fp('clients', '/Clients'),

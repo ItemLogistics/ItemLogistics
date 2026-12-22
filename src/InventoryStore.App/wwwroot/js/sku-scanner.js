@@ -1,4 +1,4 @@
-<script>
+// Reading a SKU with the camera in the add window of /Inventory: live over HTTPS, from a photo over HTTP.
 function initSkuScanner(skuInputId, scanBtnId, cancelBtnId, areaId,
                         viewportId, videoId, captureId, hintId) {
     var skuInput     = document.getElementById(skuInputId);
@@ -74,4 +74,3 @@ function initSkuScanner(skuInputId, scanBtnId, cancelBtnId, areaId,
         area.classList.add('d-none');
     }
 }
-</script>

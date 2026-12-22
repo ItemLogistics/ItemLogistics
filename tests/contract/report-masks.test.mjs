@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fingerprintAnswer, normalize, referencedParts } from './lib/fingerprint.mjs';
 import { readExpected } from './lib/cases.mjs';
-import { RELATIVE } from './lib/report-masks.mjs';
+import { RELATIVE, maskSortDay } from './lib/report-masks.mjs';
 import { BOM, bytesAnswer, csvRows, maskColumns } from './lib/csv-records.mjs';
 import { answerDigest } from './lib/digest.mjs';
 import { send } from './lib/http.mjs';
@@ -24,6 +24,21 @@ test('maskDays: a table cell that is nothing but a date, in both languages, with
     // Only in a cell, and only with the option
     assert.notEqual(texts('<p>Dec 18</p>', OPTIONS)[0], '<day>');
     assert.equal(cell('Dec 18'), 'Dec 18');
+});
+
+test('relativeExpiry: the badge of an item that expires soon and a sort value near today, nothing else', () => {
+    const expiry = { relativeExpiry: true };
+    for (const [text, masked] of [['Exp Jan 21', 'Exp <day>'], ['Ablauf 21. Jan.', 'Ablauf <day>'], ['Ablauf 1. Mai', 'Ablauf <day>']])
+        assert.equal(cell(`<span class="badge">${text}</span>`, expiry), masked);
+    for (const text of ['Expired', 'Exp', 'Jan 21', 'Exp Jan 21 or so']) assert.equal(cell(text, expiry), text);
+    assert.equal(cell('Exp Jan 21'), 'Exp Jan 21');
+    const now = Date.UTC(2026, 11, 22, 15);
+    for (const day of ['20261221', '20261222', '20270122']) assert.equal(maskSortDay(day, now), '<day>', day);
+    for (const day of ['20250303', '20991231', '', '7', 'Jan 21']) assert.equal(maskSortDay(day, now), day);
+    const today = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const row = options => normalize(`<table><tr><td data-sort="${today}">x</td></tr></table>`, options).lines[2];
+    assert.equal(row(expiry), '<td data-sort="<day>">');
+    assert.equal(row(), `<td data-sort="${today}">`);
 });
 
 test('keepYear: the day and the month of that year stay readable, any other date is a day', () => {
