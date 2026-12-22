@@ -32,6 +32,17 @@ which need a build of an older version (see below).
 BASE_PORT=7150 ./ci.sh
 ```
 
+CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to a folder in `/dev/shm`), so that no booking waits
+for the disk. The same helps here when many suites run at once; `.data` must not exist yet:
+`mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`. Nothing can be run from there in a container: a test puts
+a stand-in for a program there with `program` of `lib.mjs`.
+
+A test must not fail because the machine is slow. After a click it waits for the result, never for a fixed time:
+`settled(page)` for the answers to the page's own calls, `until(f)` for a row, a push or a dialog, a locator's `waitFor()`
+for something shown by a timer or an animation. To have a scan or a click arrive while a booking is on its way, hold the
+request back in the browser (`hold` in `n7/common.mjs`) and let it go afterwards, not after some seconds. A fixed wait is
+right only where the test proves that something does not happen, and only after the action before it has finished.
+
 Every test prints `ok` or `FAIL` per check (some older ones `PASS`), indented lines are information, and the exit code
 is 1 on any `FAIL` or error. The checks named `#61` cover restoring a backup while other tabs are busy: in `t-restore`,
 `t-stale` (a rejected cookie is not deleted), `t-stale-refresh` (nor set again, nor its sign-in renewed, at any age) and
@@ -110,8 +121,10 @@ both languages, while the browser that signed in before still gets the confirmat
   sign-in; `ok()`, `summary()`, `addUsers()`, `signIn()` (the sign-in form without a browser: the `inv_session` token),
   `out(port)`, `session(dbFile(port), token)` (the sign-in's row), `ageSession(dbFile(port), token, ms)` (moves its last
   renewal and expiry back, as if it had been made that long ago), `apiPost(page, url, data)` (`page.request.post` with
-  the page's token), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in cookies from before
-  #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
+  the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
+  returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
+  (asks until `f()` is true, at most 20 s), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in
+  cookies from before #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,

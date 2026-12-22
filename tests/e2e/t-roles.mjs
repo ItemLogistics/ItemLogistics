@@ -3,7 +3,7 @@
 // checkout, Manager and Staff get the quantity refused; every role can open the client list. Then, as Admin: the refusal
 // messages of the item page, a return keeps the old note, a kit that is out cannot be deleted, the Terminal's maintenance
 // warnings, and no sideways scrolling at 390 px.
-import { open, ok, summary, PASS, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, PASS, out, settled, watchCalls } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -14,7 +14,7 @@ for (const [n, r] of users) if (!db('select 1 from Users where Username=?', n).l
 db("insert or replace into AppSettings(Key,Value,UpdatedAt) values('public.view.enabled','true','2026-01-01 00:00:00')");
 db('update InventoryItems set IsPublic=1');
 db("update InventoryItems set Name='A very long item name that does not fit on a phone screen at all' where Id=2");
-const { browser, page } = await open(port, { locale: 'de-DE' }); page.on('dialog', d => d.accept());
+const { browser, page } = await open(port, { locale: 'de-DE', onContext: watchCalls }); page.on('dialog', d => d.accept());
 const errs = []; page.on('pageerror', e => errs.push(e.message));
 const tun = ['status', 'start-quick', 'start-named', 'start-localtunnel', 'start-serveo', 'generate-serveo-key', 'regenerate-serveo-key', 'stop'];
 const login = async n => {
@@ -63,7 +63,7 @@ const list = await page.evaluate(async () => { const o = []; for (let i = 1; i <
   if (!s) continue; const j = JSON.parse(s); if (j.nextMaintenanceDue || j.maintenanceOut) o.push([j.id, j.nextMaintenanceDue, j.maintenanceOut]); } return o; });
 const today = new Date(); today.setHours(0, 0, 0, 0);
 for (const [id, due, away] of list) {
-  await page.evaluate(id => termPick(id), id); await page.waitForTimeout(400);
+  await page.evaluate(id => termPick(id), id); await settled(page);
   const days = due ? Math.round((new Date(due + 'T00:00:00') - today) / 864e5) : null, want = away || (days !== null && days <= 14);
   const seen = await page.locator('#term-maintenance-warning').isVisible(), text = seen ? (await page.locator('#term-maintenance-warning').innerText()).trim() : '';
   ok(seen === want, `maintenance item ${id} (${away ? 'away' : 'due in ' + days + ' days'}): warning ${want ? 'shown' : 'not shown'}`, text);

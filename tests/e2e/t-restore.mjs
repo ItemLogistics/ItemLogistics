@@ -2,7 +2,7 @@
 // and a damaged file refused, a 200 MB backup. Last, load through the admin's own cookie (#61). The admin who restores
 // stays signed in through every restore: a restore that signs this device out is counted (and signed in again, so that
 // the rest still runs).
-import { open, ok, summary, apiPost, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
+import { open, ok, summary, apiPost, until, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
 const port = +process.argv[2]; const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, live = dir + 'inventory-dev.db';
 const { browser, context, page } = await open(port, { locale: 'de-DE', acceptDownloads: true });
 const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
@@ -30,7 +30,8 @@ const tally = codes => s => { codes[s] = (codes[s] || 0) + 1; };
 
 // Load from other programs through API keys, one per loop: each key may send 600 requests at once, then 20 a second
 // (#65 step 7h), and a 429 is load that never reaches the database. The keys are made before the backup, so every restore
-// has them; their requests carry no sign-in of a person, so a restore does not end them.
+// has them; their requests carry no sign-in of a person, so a restore does not end them. A loop that has used up most of
+// the 600 slows down to 18 a second, or slow restores beside fast changes would end in 429.
 run(live, "insert or replace into AppSettings(Key,Value,UpdatedAt) values('module.api.enabled','true','2026-01-01 00:00:00')");
 await page.goto('/Inventory');
 const keys = [];
@@ -40,7 +41,10 @@ ok(n > 10, 'backup holds the live data', n + ' items');
 run(b, "update InventoryItems set Name='R-'||Name; insert or replace into AppSettings(Key,Value,UpdatedAt) values('general.timezone','Asia/Tokyo','2026-01-01 00:00:00')");
 let stop = false; const codes = {};
 const apiLoad = async (_, i) => {
+  const start = Date.now(); let sent = 0;
   while (!stop) for (const p of ['restock', 'consume']) {
+    while (sent > 500 + (Date.now() - start) * 0.018) await new Promise(r => setTimeout(r, 50));
+    sent++;
     const s = await fetch(`http://127.0.0.1:${port}/api/v1/consumables/${item}/${p}`, { method: 'POST',
       headers: { 'X-Api-Key': keys[i], 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: 1 }) }).then(r => r.status, () => 'err');
     tally(codes)(s);
@@ -49,6 +53,8 @@ const apiLoad = async (_, i) => {
 let loops = Array.from({ length: 4 }, apiLoad);
 let good = 0, max = 0, last;
 for (let i = 0; i < 15; i++) {
+  // Changes go in between two restores, however slow they are
+  const changed = codes[200] || 0; await until(() => (codes[200] || 0) >= changed + 8);
   run(live, "update InventoryItems set Name='old'"); last = await restore(b); max = Math.max(max, last.ms);
   const names = q(live, "select count(*) n from InventoryItems where Name not like 'R-%'")[0].n, chk = q(live, 'pragma integrity_check')[0].integrity_check;
   if (!names && chk === 'ok') good++; else console.log('     round', i, names, chk, last.text);

@@ -66,7 +66,7 @@ TestResults/
 CLAUDE.md
 
 ## Browser tests (tests/e2e): app data, logs, screenshots, packages
-tests/e2e/.data/
+tests/e2e/.data
 tests/e2e/node_modules/
 tests/e2e/**/*.png
 !tests/e2e/bin/

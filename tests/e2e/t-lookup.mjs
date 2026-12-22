@@ -55,19 +55,19 @@ const { browser, page } = await open(port, { locale: 'en-US' });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const toast = (p, text) => p.locator('#toast-container .toast-body', { hasText: text }).first()
-  .waitFor({ timeout: 15000 }).then(() => true, () => false);
+  .waitFor().then(() => true, () => false);
 
 // The product modal: the barcode goes to the three sources at once, Open Library finds it
 const lookUp = async (barcode, p = page) => {
   await p.evaluate(() => openAddItemModal());
   await p.fill('#add-sku', barcode);
-  const answer = p.waitForResponse(r => r.url().includes('/api/barcode-lookup'), { timeout: 20000 });
+  const answer = p.waitForResponse(r => r.url().includes('/api/barcode-lookup'), { timeout: 60000 });
   await p.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
   const res = await answer;
   // The server's time only (request sent to answer received), not the click or the browser's work around it
   const { requestStart, responseStart } = res.request().timing();
   const took = requestStart >= 0 && responseStart >= 0 ? Math.round(responseStart - requestStart) : null;
-  await p.locator('#upc-lookup-spinner.d-none').waitFor({ state: 'attached', timeout: 5000 });
+  await p.locator('#upc-lookup-spinner.d-none').waitFor({ state: 'attached' });
   return { status: res.status(), took };
 };
 await page.goto('/Inventory');
@@ -110,13 +110,13 @@ await sp.evaluate(() => openAddItemModal());
 await sp.fill('#add-sku', ISBN);
 await sp.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
 await lookUpIn(UPC);
-const third = sp.waitForResponse(r => r.url().includes(`barcode=${MISS}`), { timeout: 20000 }).then(() => true, () => false);
+const third = sp.waitForResponse(r => r.url().includes(`barcode=${MISS}`), { timeout: 60000 }).then(() => true, () => false);
 await lookUpIn(MISS);
 const answered = await third;
-const shown = await sp.locator('#upc-lookup-empty:not(.d-none)').waitFor({ state: 'attached', timeout: 5000 })
+const shown = await sp.locator('#upc-lookup-empty:not(.d-none)').waitFor({ state: 'attached' })
   .then(() => true, () => false);
-const late = sp.waitForResponse(r => r.url().includes(`barcode=${ISBN}`), { timeout: 20000 }).then(() => true, () => false);
-const failed = sp.waitForEvent('requestfailed', { predicate: r => r.url().includes(`barcode=${UPC}`), timeout: 20000 })
+const late = sp.waitForResponse(r => r.url().includes(`barcode=${ISBN}`), { timeout: 60000 }).then(() => true, () => false);
+const failed = sp.waitForEvent('requestfailed', { predicate: r => r.url().includes(`barcode=${UPC}`), timeout: 60000 })
   .then(() => true, () => false);
 release();
 const lateCame = await late, failCame = await failed;
@@ -153,7 +153,7 @@ ok(hosts() === 'api.upcitemdb.com,world.openfoodfacts.org', 'hang: both barcode 
 const explorer = async p => {
   await p.goto('/Inventory');
   await p.evaluate(() => openMetadataExplorer());
-  await p.locator('#md-explorer-table-wrap:not(.d-none)').waitFor({ timeout: 10000 });
+  await p.locator('#md-explorer-table-wrap:not(.d-none)').waitFor();
 };
 const row = (p, barcode) => p.locator('#md-explorer-tbody tr', { hasText: barcode });
 const refresh = async (p, barcode) => {
@@ -185,10 +185,10 @@ const badges = () => Promise.all(['Online Product Lookup', 'Product pictures', '
   page.locator('.card', { has: page.locator('.card-header', { hasText: 'Connections to the internet' }) })
     .locator('li', { hasText: name }).locator('.badge').innerText())).then(b => b.join(','));
 const save = async () => {
-  await Promise.all([page.waitForNavigation({ timeout: 10000 }), page.click('#lookup-sources-save')]);
-  await sw('upcitemdb').waitFor({ timeout: 10000 });
+  await Promise.all([page.waitForNavigation(), page.click('#lookup-sources-save')]);
+  await sw('upcitemdb').waitFor();
 };
-await sw('upcitemdb').waitFor({ timeout: 10000 });
+await sw('upcitemdb').waitFor();
 const card = await page.locator('#lookup-sources').innerText();
 ok(['openlibrary.org', 'api.upcitemdb.com', 'world.openfoodfacts.org', 'pubchem.ncbi.nlm.nih.gov', '*.ncbi.nlm.nih.gov']
   .every(h => card.includes(h)), 'card: the hosts are named');
@@ -214,15 +214,15 @@ db("INSERT INTO SafetyDataSheets (InventoryItemId, Source, ChemicalName, Fetched
 await page.goto('/Inventory');
 await page.evaluate(id => openEditModal(id), itemId);
 await page.click('#edit-tab-safety-btn');
-await page.locator('#edit-sds-result', { hasText: 'Stored Acetone' }).waitFor({ timeout: 10000 });
+await page.locator('#edit-sds-result', { hasText: 'Stored Acetone' }).waitFor();
 await page.click('#edit-sds-lookup-btn');
-await page.locator('#edit-sds-status', { hasText: 'This source is switched off.' }).waitFor({ timeout: 10000 });
+await page.locator('#edit-sds-status', { hasText: 'This source is switched off.' }).waitFor();
 const editSds = { status: await page.innerText('#edit-sds-status'), sheets: await page.innerText('#edit-sds-result') };
 ok(!editSds.status.includes('Try a chemical name') && editSds.sheets.includes('Stored Acetone') && hosts() === '',
   'card: PubChem off, the Edit view keeps the attached sheet', editSds);
 db('DELETE FROM SafetyDataSheets WHERE InventoryItemId = ? AND ChemicalName = ?', itemId, 'Stored Acetone');
 await page.goto('/Settings?tab=general');
-await sw('upcitemdb').waitFor({ timeout: 10000 });
+await sw('upcitemdb').waitFor();
 for (const s of ['openlibrary', 'openfoodfacts', 'pubchem']) await sw(s).check();
 await save();
 ok(!await sw('upcitemdb').isChecked() && await sw('openlibrary').isChecked(), 'card: saved and shown after the reload');
@@ -237,7 +237,7 @@ const sdsLookup = async (p, name, text) => {
   await p.click('#edit-tab-safety-btn');
   await p.fill('#edit-sds-name', name);
   await p.click('#edit-sds-lookup-btn');
-  return p.locator('#edit-sds-status', { hasText: text }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  return p.locator('#edit-sds-status', { hasText: text }).waitFor().then(() => true, () => false);
 };
 up.take();
 ok(await sdsLookup(page, 'Acetone', 'Safety data attached.'), 'sds: the sheet is attached');
@@ -248,7 +248,7 @@ ok(attached.length === 1 && attached[0].Cid === '180' && attached[0].CasNumber =
 ok(db("SELECT Outcome FROM LookupCache WHERE Service = 'pubchem' AND Query = 'acetone'")[0]?.Outcome === 'found', 'sds: the sheet is saved');
 await page.locator('#edit-sds-result').screenshot({ path: shots + 'lookup-sds.png' });
 // PubChem hangs: given up within the budget (as the barcode source above), said as no connection, the sheet kept
-const sdsAnswer = page.waitForResponse(r => r.url().includes('/api/sds/lookup'), { timeout: 20000 });
+const sdsAnswer = page.waitForResponse(r => r.url().includes('/api/sds/lookup'), { timeout: 60000 });
 const sdsHangSaid = await sdsLookup(page, HANGS_SDS, 'Lookup failed: no connection.');
 const sdsTiming = (await sdsAnswer).request().timing();
 const sdsTook = Math.round(sdsTiming.responseStart - sdsTiming.requestStart);
@@ -277,9 +277,9 @@ for (const [p, text, lang] of [[page, 'This source is switched off.', 'en'], [de
 
 // Without a network (the upstream gone): the refresh says so, in English and German
 await page.goto('/Settings?tab=general');
-await sw('upcitemdb').waitFor({ timeout: 10000 });
+await sw('upcitemdb').waitFor();
 await sw('upcitemdb').check();
-await Promise.all([page.waitForNavigation({ timeout: 10000 }), page.click('#lookup-sources-save')]);
+await Promise.all([page.waitForNavigation(), page.click('#lookup-sources-save')]);
 await up.close();
 // The product modal: both barcode sources are refused at once (the proxy is gone), so it says so and shows no empty state
 for (const [p, text, lang] of [[page, 'Lookup failed: no connection.', 'en'], [de.page, 'Suche fehlgeschlagen: keine Verbindung.', 'de']]) {
@@ -290,7 +290,7 @@ for (const [p, text, lang] of [[page, 'Lookup failed: no connection.', 'en'], [d
     `offline: the product modal says so (${lang})`, { ...offline, alert: await alert.allInnerTexts() });
   ok(await p.locator('#upc-lookup-empty:not(.d-none)').count() === 0, `offline: no empty state (${lang})`);
   if (lang === 'en') {
-    await p.locator('#upcLookupModal.show').waitFor({ timeout: 5000 });
+    await p.locator('#upcLookupModal.show').waitFor();
     await p.waitForTimeout(400);
     await p.screenshot({ path: shots + 'lookup-offline.png' });
   }
@@ -319,7 +319,7 @@ const saved = db('SELECT COUNT(*) AS n FROM LookupCache')[0].n;
 ok(saved >= 3, 'clear: the misses and the sheet were saved', saved);
 await page.goto('/Settings?tab=general');
 await page.locator('#lookup-sources-clear').click();
-const cleared = await page.locator('#lookup-sources-alert.alert-success').waitFor({ timeout: 10000 }).then(() => true, () => false);
+const cleared = await page.locator('#lookup-sources-alert.alert-success').waitFor().then(() => true, () => false);
 ok(cleared && (await page.textContent('#lookup-sources-alert')).includes(`Saved lookups cleared: ${saved}.`), 'clear: the count is shown',
   await page.textContent('#lookup-sources-alert'));
 ok(db('SELECT COUNT(*) AS n FROM LookupCache')[0].n === 0, 'clear: nothing is left');

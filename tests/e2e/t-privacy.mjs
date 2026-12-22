@@ -1,14 +1,14 @@
 // t-privacy.mjs <port> [worktree]: no request leaves the machine, also on the lookup pages (#65 step 7i; the product modal
 // says there is no connection, step 8e); the switches for tunnels, update checks and map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { open, out, program } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 import { readFileSync, readlinkSync } from 'node:fs';
 const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), wt=process.argv[3]||readlinkSync(`/proc/${readFileSync(`${H}.data/pid-${port}`,'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/,''), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
 let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
 const app=(...a)=>execFileSync(H+'app.sh',a,{stdio:['ignore','ignore','inherit']});
 // A stand-in for cloudflared: prints an address and stays.
-fs.mkdirSync(dir+'tools',{recursive:true}); fs.writeFileSync(dir+'tools/cloudflared',`#!/bin/sh\necho started >> ${dir}cf.log\nsleep 1\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 300\n`,{mode:0o755});
+program(dir+'tools/cloudflared',`#!/bin/sh\necho started >> ${dir}cf.log\nsleep 1\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 300\n`);
 const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','jobs','maintenance','email','lookup'].map(k=>['module.'+k+'.enabled','true']));
 set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};

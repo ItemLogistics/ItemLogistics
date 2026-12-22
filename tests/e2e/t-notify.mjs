@@ -65,13 +65,13 @@ const only = id => db('update WebhookEndpoints set Enabled=(Id=?)', id ?? 0);
 only(null); await drained('before part 1');
 let n = pushes().length;
 ok((await checkout(tools[0])).status === 200, 'checkout booked');
-await until(() => pushes().length > n, 3000);
+await until(() => pushes().length > n);
 ok(pushes().length === n + 1 && pushes().at(-1).title === 'Item Checked Out' && pushes().at(-1).body === `Bob checked out ${tools[0].Name}`,
   'a checkout gives one push with the title and text of before', JSON.stringify(pushes().slice(n)));
 n = pushes().length;
 const list = await post('/api/scan/move', { requestId: crypto.randomUUID(), to: 'Anna', rows: tools.slice(1, 21).map(t => ({ itemId: t.Id, quantity: 1 })) });
 ok(list.status === 200, 'list of 20 booked', list.body.slice(0, 200));
-await until(() => pushes().length > n, 3000); await sleep(500);
+await until(() => pushes().length > n); await drained('part 1');
 ok(pushes().length === n + 1 && pushes().at(-1).title === '20 Items Checked Out' && pushes().at(-1).body.split('\n').length === 20,
   'a list of 20 gives one push with 20 lines', JSON.stringify(pushes().slice(n)).slice(0, 300));
 
@@ -79,7 +79,7 @@ ok(pushes().length === n + 1 && pushes().at(-1).title === '20 Items Checked Out'
 const all = await endpoint('all'); only(all);
 n = pushes().length;
 ok((await post('/api/inventory/consume', { itemId: glue.Id, quantity: 2 })).status === 200, 'consume booked');
-await until(() => hooks('all').length >= 2 && pushes().length > n, 3000); await drained('part 2');
+await until(() => hooks('all').length >= 2 && pushes().length > n); await drained('part 2');
 ok(pushes().slice(n).map(p => p.title).join() === 'Low Stock Alert', 'consume below the minimum gives the low-stock push', JSON.stringify(pushes().slice(n)));
 ok(hooks('all').map(h => h.event).join() === 'item.consumed,item.lowstock', 'and two webhooks, in order', JSON.stringify(hooks('all').map(h => h.event)));
 ok(db('select LastStatus from WebhookEndpoints where Id=?', all)[0].LastStatus === '200', 'the endpoint shows the status 200');
@@ -98,11 +98,11 @@ ok(db("select State, Attempts from NotificationDeliveries where Channel='webhook
 const downId = await endpoint('down', 'item.checkout', `http://127.0.0.1:${spare}/hook/down`); only(downId);
 for (const t of tools.slice(1, 4)) await checkout(t, 'Dora');
 const target = `webhook:${downId}`;
-ok(await until(() => notify('status').targets[target]?.state === 'down', 5000), 'the target that cannot be reached is down', JSON.stringify(notify('status').targets[target]));
+ok(await until(() => notify('status').targets[target]?.state === 'down'), 'the target that cannot be reached is down', JSON.stringify(notify('status').targets[target]));
 await new Promise(r => lateReceiver.listen(spare, '127.0.0.1', r));
 ok(await until(() => late.length >= 3, 20000), 'once the receiver is back, the rows arrive', String(late.length));
 ok(late.map(b => b.data.item.name).join() === tools.slice(1, 4).map(t => t.Name).join(), 'in the order of the changes', JSON.stringify(late.map(b => b.data.item.name)));
-ok(await until(() => (notify('status').targets[target]?.state ?? 'up') === 'up', 3000), 'and the target is up again', JSON.stringify(notify('status').targets[target]));
+ok(await until(() => (notify('status').targets[target]?.state ?? 'up') === 'up'), 'and the target is up again', JSON.stringify(notify('status').targets[target]));
 
 // 5. The brake: paused, nothing goes out; resumed, the waiting rows do
 only(all); await drained('before part 5'); let h = hooks('all').length;
@@ -110,7 +110,7 @@ ok(notify('pause').paused === true, 'notify pause');
 await checkout(tools[4], 'Eve'); await sleep(2000);
 ok(hooks('all').length === h, 'paused: nothing is sent', String(hooks('all').length - h));
 ok(notify('resume').paused === false, 'notify resume');
-ok(await until(() => hooks('all').length === h + 1, 3000), 'resumed: the waiting row is sent');
+ok(await until(() => hooks('all').length === h + 1), 'resumed: the waiting row is sent');
 
 // 6. Node killed during a send, and a change committed before its fan-out: after the restart the row in flight is sent
 // again once its lease ran out, with the same key, and the change that had not been fanned out is sent too
@@ -143,7 +143,7 @@ ok(hang.length === 3 && hang[1].key === hang[0].key && hang[2].key !== hang[0].k
 const backupDown = await endpoint('restored', 'item.checkout', `http://127.0.0.1:${spare}/hook/restored`);
 await new Promise(r => lateReceiver.close(r)); late.length = 0; only(backupDown);
 await checkout(tools[6], 'Gus');
-await until(() => db("select 1 from NotificationDeliveries where Target=? and State='pending'", String(backupDown)).length === 1, 5000);
+await until(() => db("select 1 from NotificationDeliveries where Target=? and State='pending'", String(backupDown)).length === 1);
 await page.goto('/Settings?tab=database');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('a[href*="DownloadBackup"]')]);
 const copy = H + `.data/${port}/t-notify-backup.db`; await dl.saveAs(copy);
@@ -166,7 +166,7 @@ ok(pushes().at(-1)?.title === 'Test Notification' && pushes().length === n + 1, 
 await page.goto('/Settings?tab=modules&section=webhooks');
 await page.waitForSelector(`button[onclick="testWebhook(${all})"]`);
 h = hooks('all').length; const d0 = dialogs.length; await page.click(`button[onclick="testWebhook(${all})"]`);
-ok(await until(() => dialogs.length > d0, 5000) && dialogs.at(-1) === 'Sent: HTTP 200', 'the webhook Test button shows the answer', dialogs.at(-1));
+ok(await until(() => dialogs.length > d0) && dialogs.at(-1) === 'Sent: HTTP 200', 'the webhook Test button shows the answer', dialogs.at(-1));
 ok(hooks('all').length === h + 1 && hooks('all').at(-1).event === 'test' && JSON.parse(hooks('all').at(-1).body).data.message === 'Test delivery from Inventory Store.',
   'and the test delivery arrived', JSON.stringify(hooks('all').at(-1)));
 

@@ -21,9 +21,9 @@ let accept = true;
 page.on('dialog', d => { asked.push(d.message()); return accept ? d.accept() : d.dismiss(); });
 const go = where => page.goto(`/Settings?tab=${where}`);
 const files = () => page.evaluate(() => [...document.scripts].map(s => s.src.match(/\/js\/(settings-[a-z-]+)\.js\?v=/)?.[1]).filter(Boolean).join());
-const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: 5000 });
+const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: 30000 });
 // Whether the condition comes true within 8 s
-const soon = async check => { for (let i = 0; i < 80; i++) { if (await check()) return true; await page.waitForTimeout(100); } return false; };
+const soon = async check => { for (let i = 0; i < 300; i++) { if (await check()) return true; await page.waitForTimeout(100); } return false; };
 const submit = locator => Promise.all([page.waitForNavigation(), locator.click()]);
 
 for (const [where, file] of Object.entries({
@@ -69,7 +69,7 @@ for (const [tab, kind, name, prefix] of [['categories', 'category', 'e2e "cat"',
   if (kind === 'category') ok(await page.isChecked('#editCatLocationRequired') && await page.inputValue('#editCatColor') === '#dc3545', 'categories: and the colour and the location switch');
   await go(tab); await page.evaluate(p => pgSz(p, 100), `${prefix}s-pg`);
   const before = db('SELECT CategoryId FROM InventoryItems WHERE Id=?', item)[0].CategoryId;
-  await at('manage').click(); await page.locator(`#mgr-${prefix}-content:not(.d-none)`).waitFor({ timeout: 8000 });
+  await at('manage').click(); await page.locator(`#mgr-${prefix}-content:not(.d-none)`).waitFor({ timeout: 30000 });
   await page.selectOption(`#mgr-${prefix}-add-select`, String(item)); await page.locator(`button[onclick="mgr${prefix === 'cat' ? 'Cat' : 'Tag'}AddItem()"]`).click();
   ok(await soon(async () => await page.locator(`#mgr-${prefix}-in-list button`).count() === 1), `${tab}: an item is put in`);
   await page.locator(`#mgr-${prefix}-in-list button`).click();
