@@ -22,12 +22,6 @@ public class ClientService : IClientService
     public async Task<IEnumerable<ClientDto>> GetAllAsync()
         => (await _repo.GetAllAsync()).Select(Map);
 
-    public async Task<ClientDto?> GetByIdAsync(int id)
-    {
-        var c = await _repo.GetByIdAsync(id);
-        return c is null ? null : Map(c);
-    }
-
     public async Task<IEnumerable<ClientDto>> SearchAsync(string query)
         => (await _repo.SearchAsync(query)).Select(Map);
 

@@ -109,13 +109,14 @@
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
       "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}",
       "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/pending",
-      "InventoryStore.App/Program.cs: GET /api/inventory/kit/status/{id:int}",
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/checkin",
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/checkout",
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/lost",
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/reconcile"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/inventory/kit/status/{id:int}"
+    ],
     "pages": [
       "pages/inventory",
       "reports/reports",
@@ -128,12 +129,13 @@
   {
     "module": "jobs",
     "checks": [
-      "InventoryStore.App/Api/JobEndpoints.cs: GET /api/jobs/item/{id:int}",
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetExportJobsCsvAsync",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/jobs/item/{id:int}"
+    ],
     "pages": [
       "reports/reports",
       "reports/reports-jobs",
@@ -143,7 +145,6 @@
   {
     "module": "numbers",
     "checks": [
-      "InventoryStore.App/Api/NumberTemplateEndpoints.cs: GET /api/number-templates",
       "InventoryStore.App/Pages/Clients/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
@@ -153,6 +154,7 @@
       "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
     ],
     "routes": [
+      "GET /api/number-templates",
       "GET /Settings",
       "POST /Settings?handler=AddNumberTemplate",
       "POST /Settings?handler=DeleteNumberTemplate",

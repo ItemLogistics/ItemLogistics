@@ -50,14 +50,6 @@ public class InventoryRepository : IInventoryRepository
             .ToListAsync();
     }
 
-    public async Task<IReadOnlyList<InventoryItem>> GetBySkuAsync(string sku)
-    {
-        // Compared here, because SQLite ignores the case only for the letters A to Z
-        var skus = await _context.InventoryItems.Where(i => i.SKU != null).Select(i => new { i.Id, i.SKU }).ToListAsync();
-        var ids  = skus.Where(i => string.Equals(i.SKU, sku, StringComparison.OrdinalIgnoreCase)).Select(i => i.Id).ToList();
-        return ids.Count == 0 ? [] : (await GetAllAsync()).Where(i => ids.Contains(i.Id)).ToList();
-    }
-
     public async Task<IEnumerable<InventoryItem>> GetLowStockAsync()
     {
         var all = await _context.InventoryItems

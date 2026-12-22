@@ -85,7 +85,7 @@ and forwards the routes that have moved (the list: `server/forwarded-routes.json
 | the dashboard, My Account, the public page, the user guide and the offline page | clients, kits, jobs, maintenance and number templates |
 | pushes, webhooks and mail | users, settings, backup and restore in the browser |
 | vendors, item costs, valuation, forecast, the online lookups, safety data sheets | the error page and `/health` |
-| bookings of one item: check out, return, lost, found, write off, use, restock | |
+| bookings of one item: check out, return, lost, found, write off, use, restock; what the item window, the scanner and the search of items and clients read | |
 | the Public API and its keys; translations, language switch, app manifests | |
 
 The C# handlers of these routes are deleted when Node takes them over, and there is no switching back; the way back is

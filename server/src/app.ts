@@ -17,11 +17,13 @@
 // itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
 // first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
 // (modules/stock/book-routes.ts), and POST /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
+// Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerClientReadRoutes } from './modules/clients/read.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerDashboardPage } from './modules/dashboard/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
@@ -34,6 +36,7 @@ import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
+import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
 import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerMailNotifyRoutes } from './notify/mail-notify-routes.ts';
@@ -124,6 +127,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);
     registerBookRoutes(app, db, texts, now, log);
+    registerStockReadRoutes(app, db, texts);
+    registerClientReadRoutes(app, db);
     // One cache log for both, so a broken LookupCache is one line, not one a module
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };
     registerLookupRoutes(app, lookupOptions);

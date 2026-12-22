@@ -121,6 +121,18 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/mail/summary', roles: ADMIN },
     { method: 'GET', pattern: '/Account', roles: SIGNED_IN, page: true },
     { method: 'POST', pattern: '/Account', roles: SIGNED_IN, page: true },
+    // The reads of the stock, the number templates and the clients (step 10b)
+    { method: 'GET', pattern: '/api/inventory/status', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/status/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/item/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/kit/status/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/search', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/available', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/scan', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/jobs/item/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/number-templates', roles: WRITERS },
+    { method: 'GET', pattern: '/api/clients/search', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/clients/{id:int}', roles: SIGNED_IN },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

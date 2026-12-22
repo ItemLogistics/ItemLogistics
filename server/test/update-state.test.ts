@@ -1,7 +1,7 @@
 // state.json, the failed-version memory with --reinstall, the full backup set (the rest of the data folder and ca/,
 // links skipped), the integrity check of the database copy and prune with an open run (docs/offline-updates.md,
 // sections 4.4 and 5). apply runs in-process against a root folder with a stand-in for systemctl and a real /health
-// server on a port from 7550 to 7599.
+// server on a free port.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import {

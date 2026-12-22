@@ -45,6 +45,8 @@ function run({ port, dir }, input) {
         child.stdout.on('data', (d) => { stdout += d; });
         child.stderr.on('data', (d) => { stderr += d; });
         child.on('close', (status) => resolve({ status, stdout, stderr }));
+        // A run refused early ends before it reads the password; its exit code and message are what counts
+        child.stdin.on('error', (error) => { if (error.code !== 'EPIPE') throw error; });
         child.stdin.end(input);
     });
 }

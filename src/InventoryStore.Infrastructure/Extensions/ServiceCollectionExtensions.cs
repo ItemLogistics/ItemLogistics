@@ -42,7 +42,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<INumberTemplateService, NumberTemplateService>();
-        services.AddScoped<IScanService, ScanService>();
         services.AddScoped<IMoveService, MoveService>();
         services.AddSingleton<BookedRequests>();
         services.AddScoped<ICategoryService, CategoryService>();

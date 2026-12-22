@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { forServiceUser, makeDatabase, runuserStub, settingsOf } from './cert-helpers.ts';
+import { portsToTry } from './ports.ts';
 import { newKey, workFolder } from './update-helpers.ts';
 
 const dir = workFolder();
@@ -104,15 +105,15 @@ test('a normal build has the certificate tool too', () => {
     assert.doesNotMatch(readFileSync(plain, 'utf8'), /node_modules/);
 });
 
-/** A port from 7650 to 7699 that nothing listens on now. */
+/** A port that nothing listens on now. */
 async function freePort(): Promise<number> {
-    for (let port = 7699; port >= 7650; port--) {
+    for (const port of portsToTry()) {
         const free = await new Promise<boolean>((resolve) => {
             const probe = createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
         });
         if (free) return port;
     }
-    throw new Error('no free port from 7650 to 7699');
+    throw new Error('no free port');
 }
 
 const mainTs = fileURLToPath(new URL('../src/main.ts', import.meta.url));

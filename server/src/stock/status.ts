@@ -1,0 +1,67 @@
+// The status of one item (#65 step 10b, read only), as CheckoutService.GetItemStatusAsync built it for the item window,
+// the scan window and the Terminal: the item with its counts, its open and lost checkouts, a kit's lines and the kits
+// that are out, and its maintenance. The members and their order are those of ItemStatusDto.
+import { all, get, int, type Db } from '../db/sqlite.ts';
+import { apiDate } from '../lib/answers.ts';
+import type { Json } from '../lib/dotnet-json.ts';
+import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordJson, recordRow, textOrNull } from './dto.ts';
+import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts';
+import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
+import { nextDueDate } from './maintenance-due.ts';
+
+/** How itemType is written: its number, or its name as the item window reads it. */
+export type TypeAs = 'number' | 'name';
+const TYPE_NAMES = ['Consumable', 'Reusable', 'Kit'] as const;
+const typeJson = (type: ItemType, as: TypeAs): Json => (as === 'name' ? TYPE_NAMES[type] : type);
+
+/** The item's checkout records that match, as JSON, in the given order; equal times as SQLite gives them. */
+const records = (db: Db, item: StockItem, where: string, order: string): Json[] =>
+    all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? AND ${where} ORDER BY ${order} DESC`, int(item.id))
+        .map((r) => recordJson(recordRow(r), item.name));
+
+/** KitComponentDto: the kit's lines by the name of the member. */
+export const kitLines = (kit: StockItem, as: TypeAs): Json[] =>
+    [...kit.members].sort((a, b) => byCulture(a.item.name, b.item.name)).map((m) => ({
+        componentItemId: m.item.id, name: m.item.name, sku: m.item.sku, itemType: typeJson(m.item.type, as), perKitQuantity: m.perKit,
+        availableQuantity: m.available,
+    }));
+
+/** KitCheckoutDto: the checkouts of this kit that are out, newest first, then by Id. */
+const kitsOut = (db: Db, kit: number): Json[] =>
+    all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."Quantity", "k"."CheckedOutAt", "k"."CheckedInAt", "k"."IsLost", "k"."Notes",
+            "k"."ClientId", "k"."JobNumber"
+        FROM "KitCheckouts" AS "k" WHERE "k"."KitItemId" = ? AND "k"."CheckedInAt" IS NULL AND NOT ("k"."IsLost") ORDER BY "k"."CheckedOutAt" DESC, "k"."Id"`, int(kit))
+        .map((r) => ({
+            id: int32(r['Id'], 'Id'), kitItemId: int32(r['KitItemId'], 'KitItemId'), checkedOutBy: String(r['CheckedOutBy']),
+            quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: apiDate(r['CheckedOutAt']), checkedInAt: apiDate(r['CheckedInAt']),
+            isLost: flag(r['IsLost']), notes: textOrNull(r['Notes']), clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']),
+        }));
+
+function dueDate(db: Db, item: number): string | null {
+    const r = get(db, 'SELECT "m"."LastMaintainedDate", "m"."IntervalValue", "m"."IntervalUnit" FROM "MaintenanceSchedules" AS "m" WHERE "m"."InventoryItemId" = ? LIMIT 1', int(item));
+    return r === undefined ? null
+        : nextDueDate(dateOnly(r['LastMaintainedDate']), int32(r['IntervalValue'], 'IntervalValue'), int32(r['IntervalUnit'], 'IntervalUnit'));
+}
+
+/** ItemStatusDto of the item with this Id; null when there is none. Call it inside one read transaction. */
+export function itemStatus(db: Db, id: number, as: TypeAs = 'number'): Json {
+    const item = itemById(db, id);
+    if (item === null) return null;
+    const available = availableOf(item);
+    const reusable = item.type === REUSABLE, kit = item.type === KIT;
+    return {
+        id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
+        quantity: item.quantity, availableQuantity: available, checkedOutCount: item.checkedOut, lostCount: item.lost,
+        isLowStock: isLowStock(item, available), minimumQuantity: item.minimum, scanWarning: item.scanWarning,
+        activeCheckouts: reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [],
+        lostCheckouts: reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"') : [],
+        expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: item.category?.color ?? null,
+        tags: item.tags.map((t) => ({ id: t.id, name: t.name })),
+        metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
+        metadataCategory: item.product?.category ?? null, metadataDescription: item.product?.description ?? null,
+        allowPartial: item.allowPartial, buildableQuantity: kit ? available : 0, components: kit ? kitLines(item, as) : null,
+        activeKitCheckouts: kit ? kitsOut(db, item.id) : null,
+        outForMaintenanceCount: item.maintenance, nextMaintenanceDue: dueDate(db, item.id),
+        maintenanceOut: get(db, 'SELECT 1 FROM "MaintenanceVisits" AS "v" WHERE "v"."InventoryItemId" = ? AND "v"."ReturnedAt" IS NULL LIMIT 1', int(item.id)) !== undefined,
+    };
+}

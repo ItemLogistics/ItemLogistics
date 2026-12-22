@@ -2,7 +2,7 @@
 // data folder with an app database (AppSettings as EF Core makes it), the CA folder, a release whose node/node is this
 // Node and whose node/server.mjs runs server/src/main.ts (so `https use-local` is the real code), a stand-in for
 // runuser that records the user and runs the rest, and a stand-in for systemctl whose `start` serves <data>/https.pfx
-// over TLS on a port from 7650 to 7699, beside a /health server on another one.
+// over TLS on a free port (ports.ts), beside a /health server on another one.
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls';
 import { chmodSync, chownSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { run, type Context } from '../src/update/cli.ts';
 import { layout, type Layout } from '../src/update/paths.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
+import { portsToTry } from './ports.ts';
 
 const VERSION = '27.0101.1200-il';
 export const NOW = new Date('2026-12-18T10:00:00Z');
@@ -48,9 +49,9 @@ export function settingsOf(path: string): Record<string, string | null> {
     return Object.fromEntries(rows.map((r) => [r.Key, r.Value]));
 }
 
-/** A free port from 7650 to 7699, listened on by server. */
+/** A free port, listened on by server. */
 async function listen(server: Server | TlsServer, not: number[] = []): Promise<number> {
-    for (let port = 7650; port < 7700; port++) {
+    for (const port of portsToTry()) {
         if (not.includes(port)) continue;
         const ok = await new Promise<boolean>((resolve) => {
             const failed = () => {
@@ -65,7 +66,7 @@ async function listen(server: Server | TlsServer, not: number[] = []): Promise<n
         });
         if (ok) return port;
     }
-    throw new Error('no free port from 7650 to 7699');
+    throw new Error('no free port');
 }
 
 export interface CertServer {

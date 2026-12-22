@@ -257,13 +257,9 @@ public class ScanMoveTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DuplicateSkus_AreAllFound_AndSeveralHoldersAreAsked()
+    public async Task WithSeveralHolders_ItAsksWhoseItIs()
     {
         var a = await Drill(name: "Drill red", sku: "DUP-1");
-        var b = await Drill(name: "Drill blue", sku: "DUP-1");
-        var found = await _db.Use<IScanService, ScanResultDto>(s => s.FindAsync("dup-1"));
-        Assert.Equal([a, b], found.Items.Select(i => i.Id).Order());
-
         var anna = await CheckOut(a, "Anna", 1);
         await CheckOut(a, "Ben", 1);
         var error = await Assert.ThrowsAsync<ScanRowException>(() => Move([Row(a)]));

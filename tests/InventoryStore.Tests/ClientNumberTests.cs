@@ -2,6 +2,7 @@ using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Services;
 using InventoryStore.Domain.Entities;
+using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Infrastructure.Repositories;
 using InventoryStore.Tests.Fakes;
@@ -31,7 +32,7 @@ public class ClientNumberTests : IAsyncLifetime
     private Task Change(ClientDto client, string? number) =>
         _db.Use<IClientService>(c => c.UpdateAsync(client.Id, new UpdateClientDto(client.FirstName, null, null, null, null, null, null, number)));
 
-    private Task<ScanResultDto> Scan(string code) => _db.Use<IScanService, ScanResultDto>(s => s.FindAsync(code));
+    private Task<Client?> Owner(string number) => _db.Use<IClientRepository, Client?>(c => c.GetByNumberAsync(number));
 
     private Task Consume(int quantity, int? client, string? job = null) =>
         _db.Use<ICheckoutService>(c => c.ConsumeAsync(new ConsumeItemDto(_screws, quantity, null, job, client), 1, "alex"));
@@ -61,7 +62,7 @@ public class ClientNumberTests : IAsyncLifetime
         await Add("Müller", "Ä-1");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => Add("Other", "ä-1"));
-        Assert.Equal("Müller", (await Scan("ä-1")).Client?.DisplayName);
+        Assert.Equal("Müller", (await Owner("ä-1"))?.DisplayName);
     }
 
     [Fact]
@@ -70,9 +71,9 @@ public class ClientNumberTests : IAsyncLifetime
         var client = await Add("Müller", "K-100");
 
         await Change(client, "k-100");
-        Assert.Equal("k-100", (await Scan("K-100")).Client?.Number);
+        Assert.Equal("k-100", (await Owner("K-100"))?.Number);
         await Change(client, " ");
-        Assert.Null((await Scan("K-100")).Client);
+        Assert.Null(await Owner("K-100"));
         await Add("Acme", "K-100");
     }
 
@@ -83,16 +84,6 @@ public class ClientNumberTests : IAsyncLifetime
         await Add("Acme", "");
 
         Assert.Equal(2, await _db.Read(async db => db.Clients.Count(c => c.Number == null)));
-    }
-
-    [Fact]
-    public async Task ACodeOfAnItemAndAClient_GivesBoth()
-    {
-        await Add("Müller", "k-7");
-
-        var found = await Scan("K-7");
-        Assert.Equal("Müller", found.Client?.DisplayName);
-        Assert.Equal("Drill", Assert.Single(found.Items).Name);
     }
 
     [Theory]
@@ -194,6 +185,6 @@ public class ClientNumberTests : IAsyncLifetime
         });
 
         Assert.Equal((3000, 1), (result.Imported, saves));
-        Assert.Equal("Client 2999", (await Scan("n-2999")).Client?.DisplayName);
+        Assert.Equal("Client 2999", (await Owner("n-2999"))?.DisplayName);
     }
 }

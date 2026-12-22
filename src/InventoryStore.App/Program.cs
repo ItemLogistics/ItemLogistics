@@ -15,7 +15,6 @@ using InventoryStore.App.Node;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using InventoryStore.App.Middleware;
-using System.Security.Claims;
 
 // The app runs on Linux only (systemd). This also tells the platform analyzer that Unix-only calls are fine here.
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("linux")]
@@ -346,8 +345,6 @@ internal class Program
             endpoints.MapHealthEndpoint();
             // The routes Node answers (and in Development the process tests' route): 503 while Node cannot.
             InventoryStore.App.Node.NodeForwarding.MapRoutes(endpoints, env.IsDevelopment());
-            endpoints.MapJobHistory();
-            endpoints.MapNumberTemplates();
             endpoints.MapScanMoves();
             endpoints.MapRazorPages();
 
@@ -456,46 +453,6 @@ internal class Program
             });
 
             // ── Inventory API ─────────────────────────────────────────────
-            endpoints.MapGet("/api/inventory/status", [Authorize] async (string sku, ICheckoutService svc) =>
-            {
-                var status = await svc.GetItemStatusBySkuAsync(sku);
-                return status is not null ? Results.Ok(status) : Results.Ok((object?)null);
-            });
-
-            endpoints.MapGet("/api/inventory/status/{id:int}", [Authorize] async (int id, ICheckoutService svc) =>
-            {
-                try { var status = await svc.GetItemStatusAsync(id); return Results.Ok(status); }
-                catch { return Results.Ok((object?)null); }
-            });
-
-            endpoints.MapGet("/api/inventory/search", [Authorize] async (string? q, IInventoryService svc) =>
-            {
-                if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
-                var results = await svc.SearchItemsAsync(q);
-                return Results.Ok(results.Select(ListRow));
-            });
-
-            static object ListRow(InventoryItemDto i) =>
-                new { i.Id, i.Name, i.Location, i.SKU, i.ItemType, i.AvailableQuantity, i.CategoryName, i.CategoryColor, Tags = i.Tags.Select(t => t.Name) };
-
-            // What a scanned code stands for: items with this SKU, the location with this label, the client with this number, or several of them
-            endpoints.MapGet("/api/scan", [Authorize] async (string? code, ClaimsPrincipal user, IScanService svc) =>
-            {
-                if (string.IsNullOrWhiteSpace(code)) return Results.BadRequest();
-                var found = await svc.FindAsync(code);
-                return Results.Ok(new
-                {
-                    Location = found.Location is { } l ? new
-                    {
-                        l.Id, l.Name, Code = LocationLabel.Of(l.Id), Contents = l.Contents.Select(ListRow),
-                        CanMove = user.IsInRole("Admin") || user.IsInRole("Manager") || user.IsInRole("Staff")
-                    } : null,
-                    Client = found.Client is { } c ? new { c.Id, c.DisplayName, c.Number } : null,
-                    found.LocationGone,
-                    Items = found.Items.Select(ListRow)
-                });
-            });
-
             endpoints.MapPost("/api/inventory/move", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IInventoryService svc) =>
             {
                 var dto = await ctx.Request.ReadFromJsonAsync<MoveItemRequest>();
@@ -510,15 +467,6 @@ internal class Program
                 {
                     return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
                 }
-            });
-
-            endpoints.MapGet("/api/inventory/available", [Authorize] async (IInventoryService svc) =>
-            {
-                var items = await svc.GetAllItemsAsync();
-                var reusable = items
-                    .Where(i => i.ItemType == InventoryStore.Domain.Enums.ItemType.Reusable)
-                    .OrderBy(i => i.Name);
-                return Results.Ok(reusable.Select(i => new { i.Id, i.Name, i.Location, i.SKU, i.AvailableQuantity, i.CategoryName, i.CategoryColor, i.IsLowStock }));
             });
 
             endpoints.MapPost("/api/inventory/quick-add", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IInventoryService inv, ICheckoutService checkout) =>
@@ -546,13 +494,6 @@ internal class Program
             // so the caller can offer cancel / proceed-with-available when a member is short.
             // The kit routes answer 404 while the kits module is off, like the maintenance routes. Check-in is
             // the exception: a kit that is still out can always come back.
-            endpoints.MapGet("/api/inventory/kit/status/{id:int}", [Authorize] async (int id, ICheckoutService svc, IModuleRegistry modules) =>
-            {
-                if (!await modules.IsEnabledAsync("kits")) return Results.NotFound();
-                try { var status = await svc.GetItemStatusAsync(id); return Results.Ok(status); }
-                catch { return Results.Ok((object?)null); }
-            });
-
             endpoints.MapPost("/api/inventory/kit/checkout", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IKitService svc, IModuleRegistry modules) =>
             {
                 if (!await modules.IsEnabledAsync("kits")) return Results.NotFound();
@@ -662,19 +603,6 @@ internal class Program
             });
 
             // ── Clients API ───────────────────────────────────────────────
-            endpoints.MapGet("/api/clients/search", [Authorize] async (string? q, IClientService svc) =>
-            {
-                if (string.IsNullOrWhiteSpace(q)) return Results.Ok(Array.Empty<object>());
-                var clients = await svc.SearchAsync(q);
-                return Results.Ok(clients.Select(c => new { c.Id, c.DisplayName, c.FirstName, c.LastName, c.Phone, c.Number }));
-            });
-
-            endpoints.MapGet("/api/clients/{id:int}", [Authorize] async (int id, IClientService svc) =>
-            {
-                var client = await svc.GetByIdAsync(id);
-                return client is not null ? Results.Ok(client) : Results.NotFound();
-            });
-
             endpoints.MapPost("/api/clients", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IClientService svc) =>
             {
                 var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.CreateClientDto>();

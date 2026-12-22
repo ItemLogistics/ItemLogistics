@@ -1,0 +1,35 @@
+// Rows for the tests of the stock reads (stock-status, stock-list, stock-numbers, stock-read-routes, clients-read), written
+// straight into a database file of this release.
+import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
+import { write } from './signin-helpers.ts';
+
+export { CONSUMABLE, KIT, REUSABLE };
+export type Value = string | number | null;
+export type Cells = Record<string, Value>;
+export const AT = '2026-01-05 08:00:00';
+
+/** Adds a row. */
+export function add(file: string, table: string, row: Cells): void {
+    const names = Object.keys(row);
+    write(file, [`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`, ...Object.values(row)]);
+}
+
+export const addItem = (file: string, id: number, type: number, row: Cells = {}): void => add(file, 'InventoryItems', {
+    Id: id, Name: `item ${id}`, Quantity: 1, LocationRequired: 0, MinimumQuantity: 0, IsPublic: 0, IsMetadataMatched: 0,
+    CreatedAt: AT, UpdatedAt: AT, CreatedByUserId: 1, ItemType: type, ...row,
+});
+
+export const addPart = (file: string, kit: number, item: number, perKit: number): void =>
+    add(file, 'KitComponents', { KitItemId: kit, ComponentItemId: item, Quantity: perKit });
+
+export const addRecord = (file: string, id: number, item: number, row: Cells = {}): void =>
+    add(file, 'CheckoutRecords', { Id: id, InventoryItemId: item, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: AT, IsLost: 0, ...row });
+
+export const addClient = (file: string, id: number, first: string, last: string | null, row: Cells = {}): void =>
+    add(file, 'Clients', { Id: id, FirstName: first, LastName: last, CreatedAt: AT, UpdatedAt: AT, ...row });
+
+/** A tag, given to some items. */
+export function addTag(file: string, id: number, name: string, ...items: number[]): void {
+    add(file, 'Tags', { Id: id, Name: name });
+    for (const item of items) add(file, 'InventoryItemTags', { InventoryItemId: item, TagId: id });
+}

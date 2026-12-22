@@ -1,6 +1,6 @@
 // A server below a test folder, as install.sh leaves it (IL_ROOT layout of docs/offline-updates.md, section 4.1), with
 // a real SQLite database and the rest of a data folder, and signed update packages built with the updater's own tar
-// writer. Also a stand-in for systemctl and a /health server on a port from 7550 to 7599, so apply and rollback run
+// writer. Also a stand-in for systemctl and a /health server on a free port, so apply and rollback run
 // in-process without systemd.
 import { createServer, type Server } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { layout, type Layout } from '../src/update/paths.ts';
 import { assetName, manifestText } from '../src/update/rules.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
 import { tarArchive, type TarEntry } from '../src/update/tar-write.ts';
+import { portsToTry } from './ports.ts';
 import { signed, type TestKey } from './update-helpers.ts';
 
 export const OLD = '27.0101.1200-il';
@@ -230,15 +231,15 @@ export function healthAnswer(l: Layout, fake: FakeService): string {
     return fake.active && !fake.unhealthy.has(current) ? 'Healthy' : 'Unhealthy';
 }
 
-/** A /health server on the first free port from 7550 to 7599, answering what answer() says. */
+/** A /health server on a free port (ports.ts), answering what answer() says. */
 export async function healthServer(answer: () => string): Promise<{ port: number; server: Server }> {
     const server = createServer((_req, res) => res.end(answer()));
-    for (let port = 7550; port < 7600; port++) {
+    for (const port of portsToTry()) {
         const ok = await new Promise<boolean>((resolve) => {
             server.once('error', () => resolve(false));
             server.listen(port, '127.0.0.1', () => resolve(true));
         });
         if (ok) return { port, server };
     }
-    throw new Error('no free port from 7550 to 7599');
+    throw new Error('no free port');
 }

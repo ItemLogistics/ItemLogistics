@@ -1,11 +1,13 @@
 // The data the inventory and Terminal pages load: the page handlers of /Inventory and the /api/inventory, /api/scan
-// and /api/jobs routes (cookie sign-in only).
+// and /api/jobs routes (cookie sign-in only). item-status was the page handler ItemStatus until #65 step 10b; its answer
+// is the same.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const { item, sku } = F;
 
 export default [
-    { name: 'item-status', path: `/Inventory?handler=ItemStatus&id=${item.tester}` },
+    { name: 'item-status', path: `/api/inventory/item/${item.tester}`, route: '/api/inventory/item/{id:int}' },
+    { name: 'item-status-missing', path: `/api/inventory/item/${F.missing}`, route: '/api/inventory/item/{id:int}' },
     { name: 'add-item-data', path: '/Inventory?handler=AddItemData' },
     { name: 'edit-item-data', path: `/Inventory?handler=EditItemData&id=${item.tester}` },
     { name: 'edit-item-data-missing', path: `/Inventory?handler=EditItemData&id=${F.missing}` },
