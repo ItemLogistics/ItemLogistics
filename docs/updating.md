@@ -25,12 +25,40 @@ file it unpacks; a refusal leaves the app untouched and says which check failed.
    certificate renewal's service and timer, when they differ; drop-ins in `itemlogistics.service.d/` stay) and
    switches `current`;
 3. starts the app and waits for `Healthy` on `/health?node=1` (up to 15 minutes while a large database is upgraded).
+   Setting up the database may take at most 10 of these minutes. If it takes longer, it is stopped, the app does not
+   start, and the update goes back. It also needs [free space](#free-space-for-an-update).
 
 If the new version does not get healthy, the old version, its units and all of the backup set come back, byte for
 byte; what was entered in between is lost (sign-ins: "Going back by hand" below). Once the app is stopped, Ctrl-C or
 a dropped SSH session does not interrupt the run. After a good update, the new release's updater becomes the one that
 runs the next update (after its self test), and old releases and sets are pruned (three releases, five sets are
 kept).
+
+### Free space for an update
+
+`apply` checks that there is room for the package, the new release and the backup set. It does not check the room that
+the first start of the new version needs. When a version changes the tables of the database, as the update from
+`v26.1218.0849-il` does, plan for this too:
+
+- In `/var/lib/itemlogistics`: three times the size of `inventory.db` plus 16 MB. This must still be free after the
+  backup set is written and the release is unpacked.
+- With everything on one disk: at least four times the size of `inventory.db` plus 16 MB, the size of the rest of the
+  data folder and the size of the release.
+
+If the room is missing, the new version does not start and the update goes back to the old version and its data.
+`sudo ls -lh /var/lib/itemlogistics` shows the size of `inventory.db`, `df -h /var/lib/itemlogistics` the free space.
+
+## The nightly backup after the update from v26.1218.0849-il
+
+If the nightly backup is set up, set it up once more after the update, as the same user as before:
+
+```bash
+sudo sh /opt/itemlogistics/current/system/setup-autobackup.sh
+```
+
+The timer runs a copy of the backup script, `/usr/local/bin/itemlogistics-autobackup`, and an update does not replace
+that copy. The copy from `v26.1218.0849-il` also packs the folder `backups/` of the data folder, which holds the copies
+of the database made before its tables change. Until the setup has run again, every nightly archive contains them too.
 
 ## Sign-ins after the update to #65 step 5
 
@@ -47,7 +75,7 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   on every try until it is reloaded; the password is not the problem. This includes the front desk tablet
   (`/terminal`) and the app installed on a phone (close it fully and open it again).
 - **Scripts** that send a sign-in cookie copied from a browser get 400 on every changing request (they have no token).
-  Use the Public API under `/api/v1` with a key instead (README, "API"; it covers consumables).
+  Use the Public API under `/api/v1` with a key instead ([api.md](api.md); it covers consumables).
 - **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for
   2 s), pages that need a sign-in answer a signed-in browser 503 "Signing in is not possible just now. Try again in a
   minute." (a browser that is not signed in is sent to the sign-in page, which answers as below). Nobody is
@@ -84,7 +112,7 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
 - **One host name, one scheme.** Over HTTPS the sign-in cookies are `Secure`. A browser that holds them cannot sign
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.
-- **Behind a reverse proxy** (proxy mode, README "HTTPS and reverse proxy"), the scheme comes from the proxy's
+- **Behind a reverse proxy** (proxy mode, [operation.md](operation.md#https-and-reverse-proxy)), the scheme comes from the proxy's
   `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is empty,
   the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set the
   scheme, host and address the app sees for its own requests. Block the port in the firewall for every address but the
@@ -350,8 +378,8 @@ app again, or put the server in order by hand:
    step 5), end the sign-ins the set brought back (below).
 5. Remove `state.json`, then `sudo systemctl start itemlogistics`.
 
-**A database put back by hand** (a backup set as above, or an archive of the nightly backup, README "Restore an
-archive") brings back the sign-ins as they were then: one ended since (a sign-out, a suspended account, a new
+**A database put back by hand** (a backup set as above, or an archive of the nightly backup,
+[operation.md](operation.md#restore-an-archive)) brings back the sign-ins as they were then: one ended since (a sign-out, a suspended account, a new
 password) counts again, as do the old passwords. While the app is stopped, end them all before it starts; every
 account gets a new stamp, so old cookies count no more either, and everybody signs in again:
 

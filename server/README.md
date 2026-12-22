@@ -6,7 +6,7 @@ step 8, `src/pages/`) for the .NET app, the routes the .NET app forwards to it (
 which `npm run routes` writes to `forwarded-routes.json`, the file the .NET app embeds: the translation files
 `/i18n/{code}.js`, the language switch `/language/{code}`, the app manifests, the sign-out `POST /Auth/Logout` and the
 APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in Development, for `tests/node-host`).
-The .NET app always starts it (main README, "Configuration" and "Moving to TypeScript"); since step 3g it has no
+The .NET app always starts it (`docs/operation.md`, "Configuration", and `docs/development.md`, "Moving to TypeScript"); since step 3g it has no
 handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
 get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
 only the error page has a small frame of its own (the Terminal page writes its own head; the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the

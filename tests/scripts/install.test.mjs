@@ -84,7 +84,7 @@ test('running it again with the same package changes nothing and restarts nothin
     assert.equal(snapshot(t.root), before);
     assert.doesNotMatch(t.calls(), /useradd|restart|daemon-reload/);
 
-    // Also from the installed copy, as the README's repair step does.
+    // Also from the installed copy, as the repair step of docs/install.md does.
     const installed = t.run(t.at(`opt/itemlogistics/releases/${V1}`));
     ok(installed);
     assert.match(installed.stdout, /runs from the installed release/);

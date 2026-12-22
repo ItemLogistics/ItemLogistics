@@ -40,7 +40,7 @@ only a new or empty folder or one it made before (with `versions.env`).
 ## What they build and run
 
 - **Images** `il-ctest-debian13`, `il-ctest-debian12`, `il-ctest-ubuntu2404` (`tests/linux-update/Dockerfile`): the
-  base image, the packages of the README's table, systemd, and `openssl`, `sqlite3` and `procps` to check with. Built
+  base image, the packages of the table in [install.md](install.md#requirements), systemd, and `openssl`, `sqlite3` and `procps` to check with. Built
   once, with network; `REBUILD=1` builds them again.
 - **Packages** (`packages.sh`): a throwaway Ed25519 key (`sign.mjs keygen`), then `package-linux.sh` twice with
   `TEST_UPDATE_KEYS`, so the updater of both trusts that key. Both build the working tree; `GIT_SHA` gives them their

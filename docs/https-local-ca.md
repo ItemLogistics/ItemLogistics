@@ -160,7 +160,8 @@ The service may run for 45 minutes (the app's start and, on a way back, the wait
 ## Moving a server, restoring the CA
 
 1. On the old server: `sudo itemlogistics-cert export --with-key /media/usb` (passphrase twice, 12 characters or
-   more; keep the stick and the passphrase apart). The data comes over as in the README (Download Backup, Restore).
+   more; keep the stick and the passphrase apart). The data comes over as in
+   [operation.md](operation.md#backup-in-the-browser) (Download Backup, Restore).
 2. On the new server, after `install.sh` (without HTTPS): `sudo itemlogistics-cert init --from
    /media/usb/itemlogistics-ca-1.p12`, then `issue` (for the new server's names) and `use`. The devices keep their CA.
 3. Delete the `.p12` once the new server runs, or keep it locked away: it holds the CA key.

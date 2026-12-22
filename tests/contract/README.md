@@ -127,7 +127,7 @@ the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a ha
 
 ## The Node server
 
-The app always starts the Node server beside it (see the README, "Moving to TypeScript"); `tests/e2e/app.sh` points it
+The app always starts the Node server beside it (see `docs/development.md`, "Moving to TypeScript"); `tests/e2e/app.sh` points it
 at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`) and waits for `/health?node=1`, which
 needs Node to answer too. Node answers the routes in `NodeHostRules.Routes` (the translation files, the language switch
 and the two app manifests, #65 step 3c). Since step 3g these have no .NET handler any more: the records of them in

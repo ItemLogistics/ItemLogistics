@@ -137,8 +137,8 @@ ohne CA 2 warnen ab diesem Moment. Das Zertifikat von CA 1 erst von den Geräten
 ## Serverumzug, CA wiederherstellen
 
 1. Auf dem alten Server: `sudo itemlogistics-cert export --with-key /media/usb` (Passphrase zweimal, mindestens
-   12 Zeichen; Stick und Passphrase getrennt aufbewahren). Die Daten ziehen wie im README um („Sicherung
-   herunterladen“, „Aus Sicherung wiederherstellen“).
+   12 Zeichen; Stick und Passphrase getrennt aufbewahren). Die Daten ziehen wie in
+   [operation.md](operation.md#backup-in-the-browser) um („Sicherung herunterladen“, „Aus Sicherung wiederherstellen“).
 2. Auf dem neuen Server nach `install.sh` (ohne HTTPS): `sudo itemlogistics-cert init --from
    /media/usb/itemlogistics-ca-1.p12`, dann `issue` (für die Namen des neuen Servers) und `use`. Die Geräte behalten
    ihre CA.
