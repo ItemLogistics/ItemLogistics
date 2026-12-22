@@ -1,12 +1,14 @@
 // The sign-in pages' bodies, 1:1 ports of their Razor views (#65 step 8): the login page (Auth/Login.cshtml, 8h), the
-// forgot and reset pages (Auth/ForgotPassword.cshtml, Auth/ResetPassword.cshtml, 8i). Ids, field names and classes stay
-// as they were, so login.js and the browser tests find what they found before. The forms of 8i are written as Razor's
+// forgot and reset pages (Auth/ForgotPassword.cshtml, Auth/ResetPassword.cshtml, 8i), the first-run setup page
+// (Auth/Setup.cshtml, 8j). Ids, field names and classes stay as they were, so login.js, setup-zone.js and the browser
+// tests find what they found before. The forms of 8i and 8j are written as Razor's
 // tag helpers wrote them: the data-val attributes of each field's rules, the validation span (field-validation-valid,
 // or field-validation-error with the message and input-validation-error on the field), and the antiforgery field last.
 import type { PageContext } from '../../pages/context.ts';
-import { attrs, html, type Html } from '../../pages/html.ts';
+import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { languageLinks } from '../../pages/layout/nav.ts';
+import type { TimeZone } from '../../lib/time-zones.ts';
 
 export interface LoginView {
     /** The success alert (?success=), none when null */
@@ -182,4 +184,92 @@ export function resetBody(ctx: PageContext, view: ResetView): Html {
 
 export function resetPage(ctx: PageContext, view: ResetView): Html {
     return layout(ctx, { title: ctx.texts.t('Reset Password'), active: null, body: resetBody(ctx, view) });
+}
+
+export interface SetupView {
+    /** The error above the form ("Passwords do not match.") */
+    readonly error: string | null;
+    readonly firstName: FieldView;
+    readonly lastName: FieldView;
+    readonly username: FieldView;
+    readonly email: FieldView;
+    readonly password: FieldView;
+    readonly confirm: FieldView;
+    /** The zones to choose from, and the value the select shows chosen (case ignored; '' the device time zone) */
+    readonly zones: readonly TimeZone[];
+    readonly zone: string | null;
+    readonly antiforgery: string;
+}
+
+export function setupBody(ctx: PageContext, view: SetupView): Html {
+    const { t } = ctx.texts;
+    const required = t('This field is required.');
+    const chosen = view.zone?.toLowerCase();
+    const option = (value: string, text: string): Html =>
+        html`<option value="${value}"${value.toLowerCase() === chosen ? html` selected="selected"` : ''}>${text}</option>`;
+    const options = join(view.zones.map((z) => html`
+                                ${option(z.id, z.display)}`));
+    return html`
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-light">
+    <div class="card shadow-sm" style="width: 460px;">
+        <div class="card-body p-4">
+            <div class="text-center mb-4">
+                <i class="bi bi-box-seam display-4 text-primary"></i>
+                <h2 class="mt-2 mb-1">${t('Welcome to Inventory Store')}</h2>
+                <p class="text-muted">${t('Create an admin account to get started.')}</p>
+            </div>
+
+${view.error === null ? '' : html`                <div class="alert alert-danger">${view.error}</div>
+`}
+            <form method="post">
+                <div class="row g-3">
+                    <div class="col-6">
+                        <label class="form-label" for="Input_FirstName">${t('First Name')}</label>
+                        <input class="form-control" autocomplete="given-name" type="text" id="Input_FirstName" name="Input.FirstName" value="${view.firstName.value ?? ''}" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="Input_LastName">${t('Last Name')}</label>
+                        <input class="form-control" autocomplete="family-name" type="text" id="Input_LastName" name="Input.LastName" value="${view.lastName.value ?? ''}" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="Input_Username">${t('Username')} <span class="text-danger">*</span></label>
+                        <input class="${fieldClass(view.username)}" autocomplete="username" type="text" data-val="true" data-val-maxlength="${t('Use at most {1} characters.', 'Username', 100)}" data-val-maxlength-max="100" data-val-minlength="${t('Use at least {1} characters.', 'Username', 3)}" data-val-minlength-min="3" data-val-required="${required}" id="Input_Username" maxlength="100" name="Input.Username" value="${view.username.value ?? ''}" />
+                        ${validation('Input.Username', view.username)}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="Input_Email">${t('Email')} <span class="text-muted small">${t('(optional)')}</span></label>
+                        <input class="${fieldClass(view.email)}" type="email" autocomplete="email" data-val="true" data-val-email="${t('Enter a valid email address.')}" id="Input_Email" name="Input.Email" value="${view.email.value ?? ''}" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="Input_Password">${t('Password')} <span class="text-danger">*</span></label>
+                        <input class="${fieldClass(view.password)}" type="password" autocomplete="new-password" data-val="true" data-val-minlength="${t('Use at least {1} characters.', 'Password', 8)}" data-val-minlength-min="8" data-val-required="${required}" id="Input_Password" name="Input.Password" />
+                        ${validation('Input.Password', view.password)}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="Input_ConfirmPassword">${t('Confirm Password')} <span class="text-danger">*</span></label>
+                        <input class="${fieldClass(view.confirm)}" type="password" autocomplete="new-password" data-val="true" data-val-required="${required}" id="Input_ConfirmPassword" name="Input.ConfirmPassword" />
+                        ${validation('Input.ConfirmPassword', view.confirm)}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="Input_TimeZoneId">${t('Time Zone')}</label>
+                        <select class="form-select" id="setup-timezone" name="Input.TimeZoneId">
+                            ${option('', t("Use each viewer's device time zone"))}${options}
+                        </select>
+                        <div class="form-text">${t('Times across the app are shown in this zone. You can change it later in Settings.')}</div>
+                    </div>
+                    <div class="col-12 mt-2">
+                        <button type="submit" class="btn btn-primary w-100">${t('Create Admin Account')}</button>
+                    </div>
+                </div>
+            ${antiforgery(view.antiforgery)}</form>
+            <script src="${ctx.assets.asset('/js/setup-zone.js')}"></script>
+        </div>
+    </div>
+</div>
+
+`;
+}
+
+export function setupPage(ctx: PageContext, view: SetupView): Html {
+    return layout(ctx, { title: ctx.texts.t('Initial Setup'), active: null, body: setupBody(ctx, view) });
 }

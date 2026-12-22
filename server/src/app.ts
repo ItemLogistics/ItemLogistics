@@ -13,7 +13,8 @@
 // since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide); since 8g
 // the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only; since 8h the sign-in
 // page with its brake on failed sign-ins (signin/pages/login.ts); since 8i the forgot page, which sends the reset mail
-// itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts).
+// itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
+// first-run setup page (signin/pages/setup.ts), its zones from options.zones.
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -43,6 +44,7 @@ import { registerLogout } from './signin/logout.ts';
 import { registerForgotPage } from './signin/pages/forgot.ts';
 import { registerLoginPage, signInParts, type SignInParts } from './signin/pages/login.ts';
 import { registerResetPage } from './signin/pages/reset.ts';
+import { registerSetupPage } from './signin/pages/setup.ts';
 import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
@@ -51,6 +53,7 @@ import { registerLayoutRoute } from './pages/layout-route.ts';
 import { registerOfflinePage } from './pages/offline.ts';
 import { registerUserGuidePage } from './pages/user-guide.ts';
 import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
+import { NO_ZONES, type TimeZones } from './lib/time-zones.ts';
 import { registerGuideRoutes } from './modules/guide/routes.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
@@ -73,6 +76,8 @@ export interface AppOptions {
     readonly assets?: Assets | null;
     /** The user guide's files (modules/guide/files.ts); without them, every /guide/ path answers 404. */
     readonly guide?: Guide | null;
+    /** The time zones of the setup page (lib/time-zones.ts); without them, only the device time zone. */
+    readonly zones?: TimeZones;
     /** The sign-in pages' brake, hash turns, address rules, hashes and times (signin/pages/login.ts); the tests set some. */
     readonly signin?: Partial<SignInParts>;
 }
@@ -122,11 +127,12 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerUserGuidePage(app, pages);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
-    // One brake, one set of hash turns for the three pages
+    // One brake, one set of hash turns for the four pages
     const signin = signInParts(log, options.signin);
     registerLoginPage(app, pages, sessions, log, signin, now);
     registerForgotPage(app, pages, log, signin, notify, now);
     registerResetPage(app, pages, log, signin, now);
+    registerSetupPage(app, pages, sessions, options.zones ?? NO_ZONES, log, signin, now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
 

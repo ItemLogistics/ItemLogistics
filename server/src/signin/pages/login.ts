@@ -50,7 +50,7 @@ export const WRITE_MS = 10_000;
 export const TOKEN_MS = 4_000;
 export const SEND_MS = 10_000;
 /** At most this many old cookies are deleted, as NodeSessionHandler hands on at most 32 names. */
-const OLD_COOKIES = 32;
+export const OLD_COOKIES = 32;
 const SECRET_READ_MS = 60_000;
 
 /**

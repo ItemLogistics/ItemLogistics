@@ -1,11 +1,13 @@
-// Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> [--wwwroot <folder>] (the
-// bundle, as the .NET app starts it). `server.mjs https ...` sets the app's HTTPS settings for the certificate tool instead and exits
+// Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> [--wwwroot <folder>]
+// [--zones <file>] (the bundle, as the .NET app starts it). `server.mjs https ...` sets the app's HTTPS settings for
+// the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
 // src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts).
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts). Finds the
 //    pages' scripts and style sheets (pages/assets.ts, --wwwroot): without them, a warning and links without versions.
 //    Reads the user guide's files (modules/guide/files.ts): one warning for each that is missing, which answers 404.
+//    Reads the time zones of the setup page (lib/time-zones.ts, --zones): without them, a warning and none to choose.
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
 //    without the Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
 //    Sets the proxy of the environment (lib/outbound/proxy.ts).
@@ -40,6 +42,7 @@ import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store
 import { loadAssets, webrootFolder } from './pages/assets.ts';
 import { guideFolder, loadGuide } from './modules/guide/files.ts';
 import { parseServeArgs } from './serve-args.ts';
+import { loadTimeZones } from './lib/time-zones.ts';
 
 const KEY_TIMEOUT_MS = 10_000;
 const STOP_TIMEOUT_MS = 5_000;
@@ -48,10 +51,10 @@ const STOP_GRACE_MS = 500;
 if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
 if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
-// serve, with --db <absolute database file> and --wwwroot <absolute folder> in any order (serve-args.ts)
+// serve, with --db <absolute database file>, --wwwroot <absolute folder> and --zones <absolute file> in any order (serve-args.ts)
 const serveArgs = parseServeArgs(process.argv.slice(3));
 if (process.argv[2] !== 'serve' || serveArgs === null) {
-    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>]   (the internal key is the first line on stdin)\n'
+    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>] [--zones <absolute file>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
@@ -92,6 +95,8 @@ if (existsSync(assets.folder)) log('info', 'assets folder', { folder: assets.fol
 else log('warn', 'no assets folder: the pages link their scripts without versions', { folder: assets.folder });
 const guide = await loadGuide(guideFolder(serverFolder), log.bind(null, 'warn'));
 log('info', 'guide loaded', { folder: guide.folder, files: guide.files.size, bytes: guide.bytes });
+const zones = loadTimeZones(serveArgs.zones, log.bind(null, 'warn'));
+if (zones.file !== null) log('info', 'time zones loaded', { file: zones.file, zones: zones.options.length });
 const key = await stdin.key.catch(usageError);
 
 const sessions = openSessionStore(serveArgs.db, log);
@@ -109,7 +114,7 @@ if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the
 // .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB.
-const app = createApp(key, texts, log, { sessions, notify, db, outbound: lookups, assets, guide });
+const app = createApp(key, texts, log, { sessions, notify, db, outbound: lookups, assets, guide, zones });
 const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072 } }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;

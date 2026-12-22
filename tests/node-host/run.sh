@@ -4,7 +4,8 @@
 # frame.test.mjs: a page whose frame Node does not give answers 503, the error page a frame of its own;
 # fixtures.test.mjs: the token and hash fixtures of tests/fixtures, RECORD=1 writes them;
 # guide.test.mjs: the user guide's files against tests/fixtures/guide-files.json, the guide page and the sign-in page
-# with a long address and headers, the guide while Node cannot answer), on PORT (default 7155), one file at a time, each on a fresh database.
+# with a long address and headers, the guide while Node cannot answer; setup.test.mjs: the setup page's zones are the
+# app's, the zone it stores counts at once), on PORT (default 7155), one file at a time, each on a fresh database.
 # Linux only.
 # Node is ITEMLOGISTICS_NODE_EXE (default: node from PATH) running ITEMLOGISTICS_NODE_SERVER (default: the bundle
 # server/dist/server.mjs, built with cd server && npm ci && npm run build). The app is built and started by
@@ -25,4 +26,4 @@ echo "Node $("$exe" --version) at $exe, server $server"
 trap '"$root/tests/e2e/app.sh" stop "$PORT"; rm -rf "$root/tests/e2e/.data/$PORT"' EXIT
 trap 'exit 130' INT TERM
 node --test --test-concurrency=1 --test-reporter=spec "$H/host.test.mjs" "$H/apikey.test.mjs" "$H/frame.test.mjs" "$H/fixtures.test.mjs" \
-  "$H/guide.test.mjs"
+  "$H/guide.test.mjs" "$H/setup.test.mjs"

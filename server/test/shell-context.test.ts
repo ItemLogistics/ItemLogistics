@@ -10,8 +10,9 @@ import { createApp, KEY_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { Brakes } from '../src/signin/brake.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { rows } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
-import { signinDb } from './signin-helpers.ts';
+import { signinDb, write } from './signin-helpers.ts';
 
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
 
@@ -69,4 +70,29 @@ test('POST /Auth/Login, /Auth/ForgotPassword and /Auth/ResetPassword without a r
         }
     assert.equal(brakes.map('login').size, 0);
     assert.equal(brakes.map('forgot').size, 0);
+});
+
+// The setup POST keys its hash turns by the client address of the context as well (#65 step 8j): without one it goes
+// no further, on a file without accounts too
+test('POST /Auth/Setup without a readable shell context: 500 and one error line, no hash, nothing written', async (t) => {
+    const file = signinDb(t);
+    write(file, ['DELETE FROM Users']);
+    const lines: string[] = [];
+    const hashes: string[] = [];
+    const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
+        { assets, db: dbAccess(file), sessions: createSessionStore(file), zones: { file: null, options: [], has: () => true },
+            signin: { brakes: new Brakes(() => {}, { sweepEvery: false }), hash: async (pw) => (hashes.push(pw), 'hash') } });
+    const body = new URLSearchParams({ 'Input.Username': 'admin', 'Input.Password': '12345678', 'Input.ConfirmPassword': '12345678',
+        'Input.TimeZoneId': 'Europe/Berlin' }).toString();
+    for (const header of [undefined, '', 'not base64!', b64(JSON.stringify({ ...shell(), v: 2 }))]) {
+        lines.length = 0;
+        const res = await app.request('/Auth/Setup', { method: 'POST', body, headers: {
+            [KEY_HEADER]: 'shell-test-'.padEnd(43, 'k'), 'Content-Type': 'application/x-www-form-urlencoded',
+            ...(header === undefined ? {} : { [SHELL_HEADER]: header }) } });
+        assert.deepEqual([res.status, await res.text(), lines], [500, '', ['error request failed']], String(header));
+    }
+    assert.deepEqual(hashes, []);
+    assert.deepEqual(rows(file, `SELECT (SELECT count(*) FROM Users) AS users, (SELECT count(*) FROM ActivityLogs) AS logs,
+        (SELECT count(*) FROM Sessions) AS sessions, (SELECT count(*) FROM AppSettings WHERE Key = 'general.timezone') AS zones`),
+    [{ users: 0, logs: 0, sessions: 0, zones: 0 }]);
 });

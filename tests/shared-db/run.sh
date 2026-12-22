@@ -2,8 +2,9 @@
 # run.sh: the race of race.mjs against the app of this worktree, on PORT (default 7191), on a fresh database in
 # tests/e2e/.data/<port>, which is removed at the end. The app log stays in tests/e2e/.data/log-<port>, as with
 # tests/contract/run.sh, so that CI can upload it. ROUNDS, BOOKINGS, WORKERS and SIGNINS are passed on to race.mjs.
-#   1. builds the app and starts it on a fresh database (tests/e2e/app.sh), creates the first admin, stops it
-#   2. adds an API key, the item and the accounts of SIGNINS (race.mjs seed), starts the app again
+#   1. builds the app and starts it on a fresh database (tests/e2e/app.sh), creates the first admin, stops it; with
+#      SIGNINS it makes no admin: race.mjs makes it through the setup page during bookings (#65 step 8j)
+#   2. adds an API key, the item and, with an admin, the accounts of SIGNINS (race.mjs seed), starts the app again
 #   3. the race (race.mjs run); the app log must not show "database is locked" (nor, with SIGNINS, a reset code)
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
@@ -17,7 +18,7 @@ trap '"$E/app.sh" stop "$port"; rm -rf "$data"' EXIT
 trap 'exit 130' INT TERM
 
 "$E/app.sh" start "$root" "$port" fresh
-node "$root/tests/contract/first-admin.mjs"
+[ "${SIGNINS:-0}" != 0 ] || node "$root/tests/contract/first-admin.mjs"
 "$E/app.sh" stop "$port"
 node "$H/race.mjs" seed "$data"
 "$E/app.sh" start "$root" "$port"

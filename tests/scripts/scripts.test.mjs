@@ -235,10 +235,11 @@ test('every page whose scripts change something loads site.js before them', () =
 // stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
 // to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
 // dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
-// forgot and reset pages since 8i.
+// forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
+// server/test/signin-setup.test.ts).
 test('the step-8 pages load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Auth/Setup.cshtml', 'Error.cshtml']
+    const pages = ['Error.cshtml']
         .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
@@ -257,14 +258,6 @@ test('the step-8 pages load their scripts from files', () => {
                 assert.ok(/\btype="application\/json"/.test(attributes) && /^@Html\.Raw\(/.test(inline.trim()),
                     `${page.pathname}: an inline script: ${inline.trim().slice(0, 60)}`);
         }
-    // each moved script is still loaded by its page, and setup-zone.js after the list it fills
-    const moved = { 'Auth/Setup.cshtml': ['setup-zone.js'] };
-    for (const [file, scripts] of Object.entries(moved)) {
-        const text = readFileSync(new URL(`Pages/${file}`, app), 'utf8');
-        for (const script of scripts) assert.ok(text.includes(`<script src="~/js/${script}"`), `${file} no longer loads ${script}`);
-    }
-    const setup = readFileSync(new URL('Pages/Auth/Setup.cshtml', app), 'utf8');
-    assert.ok(setup.indexOf('<script src="~/js/setup-zone.js"') > setup.indexOf('id="setup-timezone"'), 'setup-zone.js runs after the time-zone list');
 });
 
 // app-config.js with the JSON block `text` on the page (null: no block)

@@ -64,7 +64,7 @@ test('routes-extra.json: what the dump cannot see, each with the place in the co
         assert.deepEqual(Object.keys(r), ['method', 'path', 'kind', 'source', 'notes'], at);
         assert.ok(methods.includes(r.method) && r.path.startsWith('/'), at);
         assert.ok(['middleware', 'static', 'head'].includes(r.kind), at);
-        // head: a HEAD the page entries of #65 step 8 will map, until the dump writes it (Razor Pages answers HEAD with GET)
+        // head: a HEAD a later page entry will map, until the dump writes it (Razor Pages answers HEAD with GET); none left
         assert.ok((r.kind === 'head') === (r.method === 'HEAD'), `${at}: kind head is for the HEAD rows`);
         assert.ok(!dumped.has(at), `${at} is in routes.json already`);
         assert.ok(typeof r.notes === 'string' && r.notes.length > 0, at);

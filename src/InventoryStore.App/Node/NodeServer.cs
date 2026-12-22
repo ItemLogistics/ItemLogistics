@@ -9,10 +9,10 @@ namespace InventoryStore.App.Node;
 
 /// <summary>
 /// Starts the Node server beside the app (#65 step 3) and keeps it running:
-/// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt; --wwwroot &lt;web root&gt;, run
-/// by ITEMLOGISTICS_NODE_EXE (relative paths from the app's folder). Each start gets a new random key as the first line
-/// on stdin; Node listens on 127.0.0.1 on a free port and names it in its ready line. A crash is followed by a restart after
-/// 1, 2, 4 … 60 s. Closing stdin on shutdown stops Node; after 5 s it is killed. Until Node is ready, its routes give 503.
+/// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt; --wwwroot &lt;web root&gt;
+/// --zones &lt;zones.json&gt;, run by ITEMLOGISTICS_NODE_EXE (paths relative to the app's folder). Each start gets a new
+/// random key as the first stdin line; Node listens on 127.0.0.1 on a free port, named in its ready line. A crash means a
+/// restart after 1, 2, 4 … 60 s. Closing stdin on shutdown stops Node, killed after 5 s. Until it is ready, its routes give 503.
 /// </summary>
 internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, IWebHostEnvironment environment,
     ILogger<NodeServer> log) : BackgroundService
@@ -90,6 +90,23 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         }
     }
 
+    // TimeZones.Options as [{"id", "display"}] in zones.json beside the database, through a temporary file; null on failure.
+    private string? WriteZones(string database)
+    {
+        var file = Path.Combine(Path.GetDirectoryName(database)!, "zones.json");
+        try
+        {
+            File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(Utilities.TimeZones.Options.Select(z => new { id = z.Id, display = z.Display })));
+            File.Move(file + ".tmp", file, true);
+            return file;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(e, "The time zones for Node could not be written to {File}", file);
+            return null;
+        }
+    }
+
     // One run of Node, from its start to its end or to the app's shutdown.
     private async Task RunAsync(string exe, string server, CancellationToken stop)
     {
@@ -109,7 +126,9 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         // them from (step 8d): its web root, in Development the project's wwwroot its static web assets point to.
         var root = environment.WebRootPath ?? Path.GetDirectoryName(environment.WebRootFileProvider.GetFileInfo("favicon.ico").PhysicalPath);
         string[] web = root is null ? [] : ["--wwwroot", Path.GetFullPath(root)];
-        foreach (var argument in (string[])["--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile), .. web]) start.ArgumentList.Add(argument);
+        // The time zones the setup page offers (step 8j): this app's list, written again at every start
+        string[] zones = WriteZones(Path.GetFullPath(Program.DatabaseFile)) is { } list ? ["--zones", list] : [];
+        foreach (var argument in (string[])["--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile), .. web, .. zones]) start.ArgumentList.Add(argument);
         NodeHostRules.CleanEnvironment(start.Environment);
         start.Environment["UV_THREADPOOL_SIZE"] = "8"; // DNS of the lookups (3) and the notifications (3) leave 2 for files (#65 7f)
 

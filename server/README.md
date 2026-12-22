@@ -42,16 +42,15 @@ A second entry, `src/update/main.ts`, becomes `dist/update.mjs` (`npm run build:
 `node/update.mjs` and runs as root through `itemlogistics-update` (`docs/offline-updates.md`, sections 3 and 4). It
 imports only Node's own modules and the files of its folder, never a package (`test/update-cli.test.ts` checks that).
 The build defines `__TEST_UPDATE_KEYS__` as `undefined`, so the bundle trusts no test key; only a test build of
-`.forgejo/scripts/node-folder.sh` (`TEST_UPDATE_KEYS`) defines it again.
-`src/update/rules.ts` is the one copy of the version rules and the manifest text; the build scripts and
-`tools/sign-update.mjs` import it too. The keys it trusts are in `src/update/trusted-keys.ts`; see
-`docs/update-signing.md`.
+`.forgejo/scripts/node-folder.sh` (`TEST_UPDATE_KEYS`) defines it again. `src/update/rules.ts` is the one copy of the
+version rules and the manifest text; the build scripts and `tools/sign-update.mjs` import it too. The keys it trusts are
+in `src/update/trusted-keys.ts`; see `docs/update-signing.md`.
 
 ## How the .NET app runs it
 
 ```bash
 node --disable-sigusr1 --use-system-ca src/main.ts serve --db <file>     # development
-node --disable-sigusr1 --use-system-ca server.mjs serve --db <file> --wwwroot <the app's web root>   # the bundle
+node --disable-sigusr1 --use-system-ca server.mjs serve --db <file> --wwwroot <the app's web root> --zones <zones.json>   # the bundle
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from
@@ -79,7 +78,8 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
 - **Visitor:** the .NET app sends the visitor's language (`en`, `de`), as it resolved it, in `X-Internal-Culture`, and
   for a signed-in visitor the roles of the sign-in, separated by commas, in `X-Internal-Roles` (no such header: not
   signed in). It removes every `X-Internal-*` and proxy header the client sent, and every `X-Internal-*` header of
-  Node's answers.
+  Node's answers; before that it acts on `X-Internal-Reload: timezone` in an answer by reading the app's time zone again
+  (the setup page, #65 step 8j).
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
   route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
   ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and
@@ -125,7 +125,7 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
 |---|---|---|
 | `check` | every request with an `inv_session` cookie of 43 base64url characters (any other value counts as no cookie and costs no call) | 200 with the account as it is now (id, username, display name, role), "stay", the session id and the CSRF token; 204 when the sign-in no longer counts (ended, expired, the account suspended, deleted or made anew, its stamp changed). Renews it when due (below). |
 | `bridge` | no `inv_session` that counts, but an old `.AspNetCore.Cookies` sign-in | swaps it for a session (the bridge, below) |
-| `start` | the first admin (Setup), the restoring device after Restore from Backup (Node's own sign-in page, step 8h, does the same in process) | ends the sessions the browser's cookies stood for, adds a new one and answers its cookie and the deletions of the old cookie and its chunks; 409 for an account that is gone, suspended or renamed |
+| `start` | the restoring device after Restore from Backup (Node's own sign-in and setup pages, steps 8h and 8j, do the same in process) | ends the sessions the browser's cookies stood for, adds a new one and answers its cookie and the deletions of the old cookie and its chunks; 409 for an account that is gone, suspended or renamed |
 | `keep` | the user changed their own password or account in Settings, which writes a new stamp | the request's session takes the new stamp, so it stays while every other sign-in of the account ends |
 | `end` | the bridge met a ticket of another account (below) | ends the sessions; idempotent |
 
@@ -164,7 +164,8 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
   180 days) counts on its own. A restart or a reset through the mailed link ends a wait, an admin's reset does not.
 - **Forgot and reset password** (`pages/forgot.ts`, `pages/reset.ts`, step 8i): 5 reset requests per address (or known
   browser) and typed text in 15 minutes, then 429 (`forgot from ...`). Within 12 s: the link (lock busy 4 s: 503,
-  `reset-busy`), the mail (at most 10 s), the activity row (else `reset-row-skipped`). A link works once.
+  `reset-busy`), the mail (at most 10 s), the activity row (else `reset-row-skipped`). A link works once. The setup
+  page (`pages/setup.ts`, 8j) adds the first admin only while `Users` is empty, its sign-in and a zone of `--zones`.
 - **Node away:** while Node does not answer (starting, stopped, no answer within 3 s, a write that found the database
   locked for 2 s) nobody is signed out and no cookie is touched: what needs a sign-in answers 503 with `Retry-After: 5`
   and "Signing in is not possible just now. Try again in a minute.", and a sign-out answers 503 and keeps the cookies
@@ -337,8 +338,7 @@ sender ten times as fast (100).
   `POST /internal/apikey/check` with the client's `X-Api-Key` and `Authorization`; it runs the handler only on
   `200 {"ok": true, "name": ...}`, passes a refusal (401, 403, 404, 429) on as it is, and answers 503 "Node server
   unavailable" to anything else, also when Node does not answer within 2 s. No stock is booked without Node's yes.
-- **The document** (`openapi.ts`, `GET /api/docs/v1/openapi.json`): `openapi.json`, edited by hand with the API; the
-  .NET app keeps the Swagger UI under `/api/docs`.
+- **The document** (`openapi.ts`, `GET /api/docs/v1/openapi.json`): edited by hand with the API; Swagger UI stays .NET's.
 - **Secrets:** no log line holds a key, its hash or its prefix; a key that is not valid gives one warning a minute,
   with the count (`public-api-secrets.test.ts`).
 

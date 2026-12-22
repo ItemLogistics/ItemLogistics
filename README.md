@@ -306,8 +306,8 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
-| `inventory.db.bak` | the database as it was before the last Restore from Backup |
-| `backups/` | copies of the database from before a change of its tables (the newest three; not in the nightly backup) |
+| `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three; not in the nightly backup) |
+| `zones.json` | the time zones the setup page offers, written anew at every start (no secret; may be deleted) |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
 | `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
 
