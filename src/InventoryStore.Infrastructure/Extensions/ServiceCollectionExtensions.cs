@@ -32,7 +32,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IKitRepository, KitRepository>();
         services.AddScoped<IVendorRepository, VendorRepository>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
-        services.AddScoped<IScanRequestRepository, ScanRequestRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
@@ -42,8 +41,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<INumberTemplateService, NumberTemplateService>();
-        services.AddScoped<IMoveService, MoveService>();
-        services.AddSingleton<BookedRequests>();
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IUserAuthService, AuthenticationService>();

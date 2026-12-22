@@ -1,6 +1,5 @@
 using System.Globalization;
 using InventoryStore.App.Node;
-using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
 using InventoryStore.Infrastructure.Data;
@@ -52,8 +51,7 @@ public class DatabaseBackupTests : IAsyncLifetime
     }
 
     private Task RestoreAsync(string file, Func<bool, Task>? holdNode = null) => _db.Use<DatabaseBackup>(b => b.RestoreAsync(file, holdNode));
-    private Task Consume(string? job = null) => _db.Use<ICheckoutService>(
-        s => s.ConsumeAsync(new ConsumeItemDto(_screws, 1, null, job), 1, "alex"));
+    private Task Consume() => _db.Use<IServiceProvider>(s => s.Consume(_screws));
     private async Task<int> Stock() => (await _db.ItemAsync<ConsumableItem>(_screws)).Quantity;
 
     [Fact]
@@ -69,6 +67,30 @@ public class DatabaseBackupTests : IAsyncLifetime
         Assert.Equal(1, await _db.Read(db => db.InventoryItems.CountAsync()));
         Assert.Equal(Plenty - 1L, Execute(_db.File + ".bak", $"SELECT Quantity FROM InventoryItems WHERE Id = {_screws}"));
         Assert.Equal(2L, Execute(_db.File + ".bak", "SELECT COUNT(*) FROM InventoryItems"));
+    }
+
+    // Node saves a list of scanned items by its id with its bookings (server/src/stock/scan-requests.ts), so that it is booked once: a
+    // restore must bring back the ids of the backup with the stock of the backup, and none booked after it
+    [Fact]
+    public async Task ARestore_BringsBackTheScannedListsOfTheBackup_WithTheirBookings()
+    {
+        Task Booked(string id) => _db.Use<AppDbContext>(db => db.Database.ExecuteSqlAsync(
+            $"INSERT INTO ScanRequests (UserId, RequestId, CreatedAt, Result, Discarded) VALUES (1, {id}, '2026-12-01 08:00:00', '', 0)"));
+        object? Lists() => Execute(_db.File, "SELECT group_concat(RequestId) FROM ScanRequests");
+        await Booked("before");
+        await Consume();
+        var (backup, old) = (await BackupAsync(), await BackupAsync("DROP TABLE ScanRequests"));
+        await Booked("after");
+        await Consume();
+
+        await RestoreAsync(backup);
+        Assert.Equal(("before", Plenty - 1), (Lists(), await Stock()));
+
+        // From before the table
+        await RestoreAsync(old);
+        Assert.Equal((DBNull.Value, Plenty - 1), (Lists(), await Stock()));
+        await Booked("before");
+        Assert.Equal("before", Lists());
     }
 
     private Task AddLocation(string name) => _db.Use<ILocationService>(l => l.CreateAsync(name, 1, "alex"));

@@ -49,7 +49,7 @@ sign-in and the page's own role check but before the handler; every other route 
 and the role (403), before the handler, its module check and its body. A request without the token (`-no-csrf`), or with
 the token of another sign-in (`-wrong-csrf`, `wrongCsrf` in `lib/cases.mjs`), is answered 400 with an empty body and no
 content type, also while the route's module is off. Exempt are `/api/v1` (API key), `/api/local` (local secret) and
-`/api/scan/move` for a user who may not book, whom its handler refuses first (403). Without a sign-in the token is
+`/api/scan/move` for a user who may not book, whom Node refuses first (403). Without a sign-in the token is
 checked against the cookie `inv_csrf` that the sign-in pages set, and only on a route without `[Authorize]`: an
 anonymous `POST /Auth/Logout` without it gets 400 too, so a sibling site's form cannot delete the cookie. The harness needs nothing new for it: a jar keeps every cookie
 (`inv_session`, `inv_csrf`) but the culture cookie, and the token is the value of `#af-token` of the owner page.
@@ -457,7 +457,7 @@ those answers, and it must not fail the contract for them either.
     of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
   - #80 item 2 on the other routes that read a JSON body (`quick-add`, `kit/*`, `/api/clients`,
     `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a broken body. The
-    bookings of one item answer 400 since step 10a (`server/test/stock-book-routes.test.ts`).
+    bookings of one item and the scanned lists answer 400 (`server/test/stock-book-routes.test.ts`, `stock-scan-routes.test.ts`).
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
   silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's

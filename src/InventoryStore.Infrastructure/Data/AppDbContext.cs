@@ -28,7 +28,6 @@ public class AppDbContext : DbContext
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
     public DbSet<MaintenanceVisit> MaintenanceVisits => Set<MaintenanceVisit>();
-    public DbSet<ScanRequest> ScanRequests => Set<ScanRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -261,16 +260,6 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(v => v.VendorId)
              .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        // The same names as the C# set-up of older releases gave them (server/src/db/migrations/m0001-tables.ts)
-        modelBuilder.Entity<ScanRequest>(e =>
-        {
-            e.HasKey(r => r.Id);
-            e.Property(r => r.RequestId).IsRequired().HasMaxLength(100);
-            e.Property(r => r.Result).IsRequired();
-            e.HasIndex(r => new { r.UserId, r.RequestId }).IsUnique().HasDatabaseName("IX_ScanRequests_UserId_RequestId");
-            e.HasIndex(r => r.CreatedAt).HasDatabaseName("IX_ScanRequests_CreatedAt");
         });
     }
 }

@@ -16,10 +16,9 @@ public class StockTransactionTests : IAsyncLifetime
     public ValueTask InitializeAsync() => _db.InitializeAsync();
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
-    private Task<CheckoutRecordDto> CheckOut(int item, int quantity = 1) => _db.Use<ICheckoutService, CheckoutRecordDto>(
-        s => s.CheckOutAsync(new CheckOutItemDto(item, "Sam", quantity, null), 1, "alex"));
-    private Task CheckIn(int record) => _db.Use<ICheckoutService>(s => s.CheckInAsync(new CheckInItemDto(record, null), 1, "alex"));
-    private Task Consume(int item, int quantity = 1) => _db.Use<ICheckoutService>(s => s.ConsumeAsync(new ConsumeItemDto(item, quantity, null), 1, "alex"));
+    private Task<int> CheckOut(int item, int quantity = 1) => _db.Use<IServiceProvider, int>(s => s.CheckOut(item, quantity));
+    private Task CheckIn(int record) => _db.Use<IServiceProvider>(s => s.CheckIn(record));
+    private Task Consume(int item, int quantity = 1) => _db.Use<IServiceProvider>(s => s.Consume(item, quantity));
     private Task<KitActionResultDto> CheckOutKit(int kit, int quantity = 1) => _db.Use<IKitService, KitActionResultDto>(
         s => s.CheckOutKitAsync(new KitActionDto(kit, quantity, "Sam"), 1, "alex"));
     private Task SendToMaintenance(int item, int quantity) => _db.Use<IMaintenanceService>(
@@ -103,7 +102,7 @@ public class StockTransactionTests : IAsyncLifetime
     public async Task AFailureInTheMiddle_LeavesNothingBehindAndSendsNothing()
     {
         var (drill, screws, kit) = await AddKitAsync(drills: 5, screws: 20);
-        var open = (await CheckOut(drill)).Id;
+        var open = await CheckOut(drill);
         _db.Messages.Queued.Clear();
         _db.Failure.On = true;
 
@@ -127,12 +126,12 @@ public class StockTransactionTests : IAsyncLifetime
     {
         var drill = await _db.AddAsync(new ReusableItem { Name = "Drill", Quantity = 5 });
 
-        await _db.Use<ICheckoutService>(async s =>
+        await _db.Use<IServiceProvider>(async s =>
         {
             _db.Failure.On = true;
-            await Assert.ThrowsAsync<IOException>(() => s.CheckOutAsync(new CheckOutItemDto(drill, "Sam", 2, null), 1, "alex"));
+            await Assert.ThrowsAsync<IOException>(() => s.CheckOut(drill, 2));
             _db.Failure.On = false;
-            await s.CheckOutAsync(new CheckOutItemDto(drill, "Kim", 1, null), 1, "alex");
+            await s.CheckOut(drill, 1, "Kim");
         });
 
         Assert.Equal(1, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
@@ -144,12 +143,12 @@ public class StockTransactionTests : IAsyncLifetime
     {
         var drill = await _db.AddAsync(new ReusableItem { Name = "Drill", Quantity = 5 });
 
-        await CheckIn((await CheckOut(drill, 2)).Id);
-        Assert.Equal(["push.checkout:2", "item.checkout", "push.checkin:2", "item.checkin"], _db.Messages.Queued);
+        await CheckOut(drill, 2);
+        Assert.Equal(["push.checkout:2", "item.checkout"], _db.Messages.Queued);
 
         _db.Messages.Fails = true;
         await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => CheckOut(drill));
-        Assert.Equal(0, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
+        Assert.Equal(2, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
     }
 
     [Theory]
@@ -161,13 +160,12 @@ public class StockTransactionTests : IAsyncLifetime
 
         await _db.Use<IServiceProvider>(async services =>
         {
-            var checkouts = services.GetRequiredService<ICheckoutService>();
             var both = services.GetRequiredService<IStockTransaction>().RunAsync(async () =>
             {
-                await checkouts.CheckOutAsync(new CheckOutItemDto(drill, "Sam", 1, null), 1, "alex");
+                await services.CheckOut(drill);
                 Assert.Empty(_db.Messages.Queued);
                 // Handling the error here must not save the first half.
-                try { await checkouts.CheckOutAsync(new CheckOutItemDto(drill, "Sam", secondFails ? 9 : 1, null), 1, "alex"); }
+                try { await services.CheckOut(drill, secondFails ? 9 : 1); }
                 catch (InvalidOperationException) { }
             });
             if (secondFails) await Assert.ThrowsAsync<InvalidOperationException>(() => both);
@@ -188,7 +186,6 @@ public class StockTransactionTests : IAsyncLifetime
 
         Func<Task>[] actions =
         [
-            () => CheckOut(drill, quantity), () => Consume(screws, quantity),
             () => CheckOutKit(kit, quantity), () => SendToMaintenance(drill, quantity)
         ];
         foreach (var action in actions)
@@ -255,6 +252,27 @@ public class StockTransactionTests : IAsyncLifetime
         await _db.Use<IKitService>(s => s.CheckInKitAsync(checkout.Id, [new KitConsumableUsageDto(screws, 1)], false, 1, "alex"));
         Assert.Equal(["push.checkout:2", "push.checkin:2"], _db.Messages.Queued.Where(m => m.StartsWith("push.")));
         Assert.Equal(19, (await _db.ItemAsync<ReusableItem>(screws)).Quantity);
+    }
+
+    // Node returns the parts of a kit one by one, also some of a record's pieces (server/src/stock/move.ts); the kit itself comes back here
+    [Fact]
+    public async Task AKitCheckIn_StillWorks_AfterItsPartsCameBackOneByOne()
+    {
+        var (drill, screws, kit) = await AddKitAsync(drills: 5, screws: 20);
+        await CheckOutKit(kit, 3);
+        var checkout = await _db.Read(db => db.KitCheckouts.SingleAsync());
+        await _db.Use<AppDbContext>(db => db.Database.ExecuteSqlAsync($"""
+            UPDATE CheckoutRecords SET Quantity = 1;
+            INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, KitCheckoutId)
+                SELECT InventoryItemId, CheckedOutBy, 2, CheckedOutAt, CheckedOutAt, 0, KitCheckoutId FROM CheckoutRecords;
+            UPDATE InventoryItems SET CheckedOutCount = 1 WHERE Id = {drill}
+            """));
+
+        await _db.Use<IKitService>(s => s.CheckInKitAsync(checkout.Id, [new KitConsumableUsageDto(screws, 2)], false, 1, "alex"));
+
+        Assert.Equal((0, 5), ((await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount, (await _db.ItemAsync<ReusableItem>(drill)).AvailableQuantity));
+        Assert.Equal(18, (await _db.ItemAsync<ConsumableItem>(screws)).Quantity);
+        Assert.Empty(await _db.DifferencesAsync());
     }
 
     [Fact]

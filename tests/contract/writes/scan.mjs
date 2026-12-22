@@ -2,7 +2,7 @@
 // so that a booking of it is refused, then a list to a person, onto a shelf and back, and the same list sent again
 // (answered from its saved result, nothing booked twice). The refusals are in cases/unsafe-kits.mjs.
 //
-// Every saved list, the discarded one too, also removes all lists older than 30 days (MoveService.Keep), here the six
+// Every saved list, the discarded one too, also removes all lists older than 30 days (KEEP_MS in server/src/stock/scan-requests.ts), here the six
 // of the base seed, whichever case saves first. So the ask runs first and removes them, and the cases that save a list
 // after it say so (after): without the ask they would remove the six instead.
 import { W } from '../lib/write-fixtures.mjs';

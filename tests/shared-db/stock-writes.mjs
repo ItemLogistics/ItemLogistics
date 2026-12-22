@@ -6,7 +6,7 @@
 // 1. A write method is a method of a repository (src/*/Repositories) that saves (SaveChanges, ExecuteUpdate,
 //    ExecuteDelete, ExecuteSql) and names a stock table.
 // 2. Every call of a write method, through a variable or parameter of the repository's interface or class (also one
-//    from GetRequiredService<T>() or new), must lie inside the parentheses of RunAsync or RunBatchAsync on an
+//    from GetRequiredService<T>() or new), must lie inside the parentheses of RunAsync on an
 //    IStockTransaction, or inside a private or internal helper whose every call lies there (followed through helpers).
 //    A name is looked up in the method (or the route) first, then in the class. When it has more than one type there,
 //    the call is reported with every type that writes, as outside.
@@ -187,11 +187,11 @@ function writeMethods(files) {
     return found;
 }
 
-// The parts of a file inside RunAsync( ... ) or RunBatchAsync( ... ) of an IStockTransaction.
+// The parts of a file inside RunAsync( ... ) of an IStockTransaction.
 function guarded(f) {
     const spans = [];
     for (const c of calls(f)) {
-        if (!/^Run(Batch)?Async$/.test(c.method) || c.types.length !== 1 || !/^I?StockTransaction$/.test(c.types[0])) continue;
+        if (c.method !== 'RunAsync' || c.types.length !== 1 || !/^I?StockTransaction$/.test(c.types[0])) continue;
         spans.push([c.open, closing(f.code, c.open)]);
     }
     return at => spans.some(([a, b]) => a < at && at < b);

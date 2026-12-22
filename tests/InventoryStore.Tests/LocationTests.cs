@@ -181,23 +181,6 @@ public class LocationTests : IAsyncLifetime
         Assert.Equal("Shelf A 1", await List());
     }
 
-    [Fact]
-    public async Task Moving_ChangesOnlyThePlace()
-    {
-        var item = await Item("Drill", "Shelf A");
-        await Create("Shelf B");
-        var target = await Id("Shelf B");
-        await _db.Use<ICheckoutService>(s => s.CheckOutAsync(new CheckOutItemDto(item, "Sam", 1, null), 1, "alex"));
-
-        await Change((IInventoryService s) => s.MoveItemAsync(item, target, 1, "alex"));
-        await Change((IInventoryService s) => s.MoveItemAsync(item, target, 1, "alex"));
-
-        var moved = await _db.ItemAsync<ReusableItem>(item);
-        Assert.Equal(("Shelf B", 1), (moved.Location, moved.CheckedOutCount));
-        Assert.Equal(1, await _db.Read(db => db.ActivityLogs.CountAsync(l => l.Action == "LocationChanged")));
-        await AssertRefused<KeyNotFoundException>("This location no longer exists.", () => Change((IInventoryService s) => s.MoveItemAsync(item, 99, 1, "alex")));
-    }
-
     [Theory]
     [InlineData(12, "LOC00012")]
     [InlineData(123456, "LOC123456")]

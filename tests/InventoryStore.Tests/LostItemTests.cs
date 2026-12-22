@@ -1,4 +1,3 @@
-using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Services;
 using InventoryStore.Domain.Entities;
 using InventoryStore.Tests.Fakes;
@@ -11,23 +10,11 @@ public class LostItemTests
     private readonly RecordingCheckoutRepository _records = new();
     private readonly FakeKitRepository _kits = new();
 
-    private CheckoutService Checkouts() => new(null!, _records, new SilentActivityLogRepository(),
-        new RecordingStockMovementRepository(), _kits, null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
-
     private KitService Kits() => new(null!, _kits, _records, new SilentActivityLogRepository(),
         new RecordingStockMovementRepository(), new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
 
     private static async Task<string> RefusalOf(Func<Task> action) =>
         (await Assert.ThrowsAsync<InvalidOperationException>(action)).Message;
-
-    [Fact]
-    public async Task ALostItem_IsReportedAsLost()
-    {
-        _records.Records.Add(new CheckoutRecord { Id = 1, IsLost = true, CheckedInAt = DateTime.UtcNow });
-
-        Assert.Equal("This item was marked lost and cannot be checked in.",
-            await RefusalOf(() => Checkouts().CheckInAsync(new CheckInItemDto(1, null), 1, "alex")));
-    }
 
     [Fact]
     public async Task ALostKit_IsReportedAsLost()

@@ -17,7 +17,6 @@ public class InventoryService : IInventoryService
     private readonly ICheckoutRepository _checkoutRepository;
     private readonly IKitRepository _kitRepository;
     private readonly ILocationService _locations;
-    private readonly ILocationRepository _locationRepository;
     private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
     private readonly INumberTemplateService _numbers;
@@ -30,7 +29,6 @@ public class InventoryService : IInventoryService
         ICheckoutRepository checkoutRepository,
         IKitRepository kitRepository,
         ILocationService locations,
-        ILocationRepository locationRepository,
         IWebhookService webhooks,
         IStockTransaction stock,
         INumberTemplateService numbers)
@@ -42,7 +40,6 @@ public class InventoryService : IInventoryService
         _checkoutRepository   = checkoutRepository;
         _kitRepository        = kitRepository;
         _locations            = locations;
-        _locationRepository   = locationRepository;
         _webhooks             = webhooks;
         _stock                = stock;
         _numbers              = numbers;
@@ -344,13 +341,6 @@ public class InventoryService : IInventoryService
             Action = "LocationChanged", EntityType = "InventoryItem", EntityId = itemId,
             Details = $"'{item.Name}' location changed from '{oldLocation ?? "none"}' to '{item.Location ?? "none"}'"
         });
-    });
-
-    public Task MoveItemAsync(int itemId, int locationId, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        var location = await _locationRepository.GetByIdAsync(locationId)
-            ?? throw new KeyNotFoundException(T("This location no longer exists."));
-        await SetItemLocationAsync(itemId, location.Name, userId, username);
     });
 
     public Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username) => _stock.RunAsync(async () =>

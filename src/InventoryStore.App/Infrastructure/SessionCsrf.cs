@@ -44,10 +44,10 @@ public sealed class SessionCsrf : IAntiforgery
 
     /// <summary>Fail-closed: an unsafe request to a matched endpoint that is not a page, signed in or not (an anonymous Logout
     /// would otherwise let a sibling site delete the cookie), except /api/v1 (API key), /api/local (local secret), and
-    /// scan/move for a user who may not book (its handler refuses before anything).</summary>
+    /// scan/move for a user who may not book (Node refuses before anything, modules/stock/scan-routes.ts).</summary>
     public static bool Requires(HttpContext context) =>
         context.GetEndpoint() is { } endpoint && Requires(context.Request.Method, context.Request.Path, endpoint)
-        && !((endpoint as RouteEndpoint)?.RoutePattern.RawText == "/api/scan/move" && !Api.ScanEndpoints.MayBook(context.User));
+        && !((endpoint as RouteEndpoint)?.RoutePattern.RawText == "/api/scan/move" && !((string[])["Admin", "Manager", "Staff"]).Any(context.User.IsInRole));
     /// <summary>The same rule for a route, whoever is signed in (Tools/RouteDump).</summary>
     public static bool Requires(string method, PathString path, Endpoint endpoint) => !Safe(method)
         && endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.RazorPages.PageActionDescriptor>() is null

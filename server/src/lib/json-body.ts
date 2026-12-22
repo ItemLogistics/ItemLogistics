@@ -18,6 +18,7 @@
 // - phase 'binding': a typed handler parameter, bound before the handler's module check; 'handler': ReadFromJsonAsync
 //   in the handler, after it.
 // - onError 'aspnet': 415 or 400 without a body, as .NET answers in Production; 'json': 400 {"error": ...} (#80).
+// - maxBytes: a larger body is not parsed, on the one thread that answers every request, but answered 413 (not .NET's).
 import type { Context } from 'hono';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { empty, jsonError } from './answers.ts';
@@ -276,19 +277,35 @@ export async function isJsonNull(c: Context): Promise<boolean> {
     }
 }
 
-/** The request's body bound to the fields: 400 without a body or for a binding error, 415 for a type that is not JSON. */
-export async function readBody<F extends Fields>(c: Context, fields: F): Promise<Bound<F> | 400 | 415> {
+/**
+ * The body, or null when it has more than `limit` bytes. It is read to its end either way, the rest without being kept: with
+ * a body left unread the server closes the connection after half a second, and the .NET app could be using it again by then.
+ */
+async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | null> {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of request.body ?? []) {
+        size += chunk.byteLength;
+        if (size <= limit) chunks.push(chunk);
+        else chunks.length = 0;
+    }
+    return size > limit ? null : Buffer.concat(chunks);
+}
+
+/** The request's body bound to the fields: 400 without a body or for a binding error, 415 for a type that is not JSON, 413 over maxBytes. */
+export async function readBody<F extends Fields>(c: Context, fields: F, maxBytes?: number): Promise<Bound<F> | 400 | 413 | 415> {
     // A request without a body (Kestrel's CanHaveBody false; the forwarder then sends Content-Length: 0) skipped the
     // JSON check of the minimal API and failed as a missing body: 400. An empty chunked body did not.
     if (/^0+$/.test(c.req.header('Content-Length') ?? '')) return 400;
     const type = c.req.header('Content-Type');
     if (!isJsonType(type)) return 415;
-    return bindJson(utf8Body(new Uint8Array(await c.req.arrayBuffer()), mediaType(type)!.charset), fields) ?? 400;
+    const bytes = maxBytes === undefined ? new Uint8Array(await c.req.arrayBuffer()) : await bodyUpTo(c.req.raw, maxBytes);
+    return bytes === null ? 413 : bindJson(utf8Body(bytes, mediaType(type)!.charset), fields) ?? 400;
 }
 
-/** A binding error as the route answers it: .NET's empty 415 or 400, or 400 {"error": "The request is not valid."}. */
-export function bindingError(c: Context, onError: OnError, status: 400 | 415, t: Translate): Response {
-    return onError === 'aspnet' ? empty(c, status) : jsonError(c, 400, t('The request is not valid.'));
+/** A binding error as the route answers it: .NET's empty 415 or 400, or 400 {"error": "The request is not valid."}; 413 stays 413. */
+export function bindingError(c: Context, onError: OnError, status: 400 | 413 | 415, t: Translate): Response {
+    return onError === 'aspnet' ? empty(c, status) : jsonError(c, status === 413 ? 413 : 400, t('The request is not valid.'));
 }
 
 /** A check of the handler, such as the module's: its answer, or null to go on. */
@@ -309,12 +326,14 @@ export interface BodyRoute<F extends Fields> {
     readonly fields: F;
     readonly phase: Phase;
     readonly onError: OnError;
+    /** The most bytes of the body; without it only the .NET app's own limit counts. */
+    readonly maxBytes?: number;
 }
 
 /** The body of a route bound in its phase around the check (the module's), each error answered by its onError. */
 export function bindBody<F extends Fields>(c: Context, route: BodyRoute<F>, t: Translate, check: Check): Promise<Bound<F> | Response> {
     return inPhase(route.phase, async () => {
-        const bound = await readBody(c, route.fields);
+        const bound = await readBody(c, route.fields, route.maxBytes);
         return typeof bound === 'number' ? bindingError(c, route.onError, bound, t) : bound;
     }, check);
 }

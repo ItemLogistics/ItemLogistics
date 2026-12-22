@@ -38,7 +38,7 @@ const views = {
   desktop: { locale: 'de-DE' },
   phone: { ...devices['Pixel 7'], locale: 'de-DE' },
 };
-const mayBook = role => role !== 'Viewer';             // MoveService.Roles
+const mayBook = role => role !== 'Viewer';             // BOOK_LIST_ROLES in server/src/pages/layout/flags.ts
 const mayWrite = role => role === 'Admin' || role === 'Manager';
 
 // watch(w, context, base, label): collects the script errors of every page of the browser context and every answer 400

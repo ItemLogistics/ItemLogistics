@@ -1181,6 +1181,7 @@
   "The connection is back.": "Die Verbindung ist wieder da.",
   "The customer number {0} already belongs to {1}.": "Die Kundennummer {0} gehört bereits zu {1}.",
   "The data is in use right now. Nothing was booked. Try again.": "Die Daten werden gerade verwendet. Es wurde nichts gebucht. Bitte erneut versuchen.",
+  "The data is in use right now. Try again.": "Die Daten werden gerade verwendet. Bitte erneut versuchen.",
   "The data was restored. Sign in with the password of the restored data.": "Die Daten wurden wiederhergestellt. Zum Anmelden das Passwort aus den wiederhergestellten Daten verwenden.",
   "The first row must be a header with a Name or FirstName column.": "Die erste Zeile muss die Spaltennamen enthalten, darunter „Name“ oder „FirstName“.",
   "The item already had the number {0} and keeps it.": "Der Artikel hatte schon die Nummer {0} und behält sie.",

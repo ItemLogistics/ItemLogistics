@@ -24,18 +24,6 @@ export default [
 
     // Step 10: stock (checkout, kits, scanning, clients)
     {
-        id: 'bad-json-400',
-        issue: 80,
-        summary: 'A body that is not JSON, or JSON of the wrong types, gets 400 with a short JSON error instead of 500',
-        level: 'must',
-        step: 10,
-        keys: ['unsafe-inventory|move-form|*|*'],
-        expect: { status: 400, type: 'application/json', body: { error: ANY } },
-        note: '#80 item 2, decided: 400 with a short, translated JSON error {"error": "..."}; the text is not pinned. '
-            + 'checkout-wrong-type answers so since step 10a. The variants without the token answer 400, empty, as '
-            + 'recorded: the token is checked before the body.',
-    },
-    {
         id: 'client-delete-unlinks-records',
         issue: 87,
         summary: 'Deleting a client sets CheckoutRecords.ClientId to null; the name stays as text',
@@ -45,26 +33,6 @@ export default [
         expect: { db: { CheckoutRecords: { changed: [{ Id: 11, ClientId: [4, null] }] } } },
         note: '#87 item 3, decided, like the vendors of MaintenanceVisits. Record 11 is the returned checkout of the client '
             + '(seed-contract.mjs, R.usedClient); its CheckedOutBy stays.',
-    },
-    {
-        id: 'scan-person-used-by',
-        issue: 87,
-        summary: 'Scan to a person fills StockMovements.UsedBy with the person\'s name',
-        level: 'must',
-        step: 10,
-        keys: ['writes-scan|scan-person|staff|de'],
-        expect: {
-            db: {
-                StockMovements: {
-                    added: [{
-                        Id: '<new:StockMovements:1>', InventoryItemId: 19, ChangeType: 'Consume', Quantity: 2, Timestamp: '<ts>',
-                        UserId: 4, Username: 'c-staff', Notes: 'Mitgenommen von Bob Builder', JobNumber: 'J-500', ClientId: null,
-                        UsedBy: 'Bob Builder', KitCheckoutId: null,
-                    }],
-                },
-            },
-        },
-        note: '#87 item 4, decided. Only UsedBy changes; the note stays as recorded.',
     },
 
     // Step 11: settings, users

@@ -2,7 +2,7 @@
 // the request, its id, the booking kept on this device, and the element maker.
 (function () {
     var MAX = 200;    // as many as the server takes at once
-    var DAYS = 30;    // as long as the server knows a booked list (MoveService.Keep)
+    var DAYS = 30;    // as long as the server knows a booked list (KEEP_MS in server/src/stock/scan-requests.ts)
 
     // The bookings on their way or without an answer, kept on this device until each is answered: a reload, a closed tab
     // or a phone that ended the installed app does not lose them, nor their ids, which book each only once. Never sent by

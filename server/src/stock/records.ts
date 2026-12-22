@@ -167,7 +167,7 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
 
 /**
  * Splits pieces off an open record into a record of their own, a copy with every other column (the kit it belongs to
- * too), so that a part can be booked alone (CheckoutRecord.SplitOff). The sum stays, so no counter changes.
+ * too), so that a part can be booked alone. The sum stays, so no counter changes.
  */
 export function splitOff(change: StockChange, record: RecordRow, quantity: number): RecordRow {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity >= record.quantity)
