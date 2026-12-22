@@ -21,15 +21,11 @@ with the same tests and on the same worktree: the app's data and the outputs are
 suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as well. A test that needs a port of its
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
-`ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys`, `t-lookup` and `t-mail-page` (these two last, see below)
-on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-currency t-bridge t-copied-cookie t-shell t-brake
-t-mail-notify` on `BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once
-all are done it prints the lines of each shard (also in `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It
-takes about 8 minutes, as long as the first shard
-(`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys` and about 50 seconds of `t-lookup`, with its restart of the app
-and two lookups that wait out the 10 s budget, and `t-mail-page`). Left out:
-`rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
+`ci.sh` runs the tests that need no phone, VM or old build (only Chromium; the list is in the script) with `WORKERS`
+workers side by side (default 5), each on a port of its own from `BASE_PORT` (default 7150) on. Each takes the next test
+of the list as soon as its last one is done, the long ones first. It prints the lines of each test (also in
+`.data/ci-<test>.txt`) and exits with 1 if any test failed or did not run. Left out: `rv-regression-upd` and `t-restore9`,
+which need a build of an older version (see below).
 
 ```bash
 BASE_PORT=7150 ./ci.sh
@@ -117,9 +113,9 @@ both languages, while the browser that signed in before still gets the confirmat
   and PubChem made to hang), and closes that upstream near its end to check the offline answers (the product modal
   since #65 step 8e, the refresh and the safety data lookup). The hang checks take
   the budget's time where the upstream sees Node close the connection (10.5 s at most); the browser's time adds the
-  forwarding and the write, which the other shards can stretch on a small runner, so it only has to stay below 12 s
-  (the forwarder gives up at 15 s). The app is left pointing at a closed proxy, so it has to stay the last test of its
-  shard: a lookup in a test after it would fail. It also turns the `sds` module on for a while, and at the end greps
+  forwarding and the write, which the other workers can stretch on a small runner, so it only has to stay below 12 s
+  (the forwarder gives up at 15 s). The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
+  test. It also turns the `sds` module on for a while, and at the end greps
   .NET's output and log file for the barcodes and chemical names it looked up.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two

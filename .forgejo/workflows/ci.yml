@@ -14,8 +14,6 @@ on:
   workflow_dispatch:
 
 env:
-  # Same exact version as .github/workflows/tests.yml.
-  DOTNET_SDK: "11.0.101"
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
@@ -74,9 +72,8 @@ jobs:
       - name: C# must not grow
         run: sh .forgejo/scripts/csharp-lines.sh
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ env.DOTNET_SDK }}
+      - name: .NET SDK
+        run: sh .forgejo/scripts/dotnet-sdk.sh
 
       - name: Test
         run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release

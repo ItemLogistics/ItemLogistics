@@ -138,7 +138,7 @@ up.take();
 
 // A source that hangs: the others answer, the lookup gives up within its budget of 10 s. The fake source measures when
 // Node closes its connection (the budget's own time, 10.5 s at most); the browser's time adds the forwarding and the
-// write, which other shards of ci.sh competing for the CPU can stretch, so it only has to stay well below the 15 s
+// write, which other workers of ci.sh competing for the CPU can stretch, so it only has to stay well below the 15 s
 // after which .NET's forwarder would give up
 await page.goto('/Inventory');
 const hung = await lookUp(HANGS);
