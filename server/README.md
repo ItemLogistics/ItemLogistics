@@ -18,7 +18,7 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
 `src/modules/public-api` (the API keys, the Public API, since 10a with its stock changes, and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`; since 10b also its reads: status, search, scan, jobs, number templates) and `src/modules/clients` (its reads). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -471,8 +471,8 @@ level. Without a Node that can do this, the app does not start, and a restore is
 ## One database file
 
 Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node the bookings of one item
-(`src/modules/stock/book-routes.ts`, rules in `src/stock`), .NET the rest (kits, scans, moves, the item form). The file
-runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
+(`src/modules/stock/book-routes.ts`, rules in `src/stock`), .NET the rest (kits, scans, moves, the item form). Node reads
+them in one read transaction for each answer. The file runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
 `StockChange` every booking function takes first; the log rows and messages are in the same transaction. In a restore .NET

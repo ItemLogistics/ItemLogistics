@@ -24,7 +24,6 @@ public class FakeInventoryRepository : IInventoryRepository
     }
 
     public Task<IEnumerable<InventoryItem>> GetAllAsync() => Task.FromResult<IEnumerable<InventoryItem>>(Items);
-    public Task<IReadOnlyList<InventoryItem>> GetBySkuAsync(string sku) => throw new NotSupportedException();
     public Task<IEnumerable<InventoryItem>> SearchAsync(string query) => throw new NotSupportedException();
     public Task<IEnumerable<InventoryItem>> GetLowStockAsync() => throw new NotSupportedException();
     public Task DeleteAsync(int id) => throw new NotSupportedException();

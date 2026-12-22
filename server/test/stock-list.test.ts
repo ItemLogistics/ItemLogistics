@@ -1,0 +1,120 @@
+// The lists of items (#65 step 10b, stock/list.ts): what the search finds and in which order, the reusable items, and
+// what a scanned code stands for (the scan cases of LocationTests, ClientNumberTests and ScanMoveTests of the .NET app).
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { openDb, type Db } from '../src/db/sqlite.ts';
+import { toJson, type Json } from '../src/lib/dotnet-json.ts';
+import { idBySku, reusableItems, scanned, searchItems } from '../src/stock/list.ts';
+import { signinDb, write } from './signin-helpers.ts';
+import { add, addClient, addItem, addPart, addTag, CONSUMABLE, KIT, REUSABLE } from './stock-read-helpers.ts';
+
+function database(t: TestContext): { file: string; db: Db } {
+    const file = signinDb(t);
+    const db = openDb(file, { readOnly: true });
+    t.after(() => db.close());
+    return { file, db };
+}
+
+const plain = (value: Json): any => JSON.parse(toJson(value, 'relaxed'));
+const names = (rows: Json): string[] => plain(rows).map((r: { name: string }) => r.name);
+const scan = (db: Db, code: string, canMove = true) => plain(scanned(db, code, canMove));
+
+test('the search looks in name, SKU, location, description, category and tags', (t) => {
+    const { file, db } = database(t);
+    add(file, 'Categories', { Id: 1, Name: 'Hand Tools', Color: '#111111', LocationRequired: 0 });
+    addItem(file, 1, REUSABLE, { Name: 'Drill', Quantity: 5, CheckedOutCount: 2, SKU: 'W-1', Location: 'Shelf A', Description: 'With battery', CategoryId: 1 });
+    addItem(file, 2, CONSUMABLE, { Name: 'Tape', CategoryId: 77 });
+    addTag(file, 1, 'Zebra', 1);
+    addTag(file, 2, 'äh', 1);
+    for (const q of ['dRILL', 'w-1', 'shelf', 'BATTERY', 'hand t', 'zebr']) assert.deepEqual(names(searchItems(db, q)), ['Drill'], q);
+    assert.equal(JSON.stringify(plain(searchItems(db, 'drill'))), JSON.stringify([{
+        id: 1, name: 'Drill', location: 'Shelf A', sku: 'W-1', itemType: 1, availableQuantity: 3, categoryName: 'Hand Tools', categoryColor: '#111111',
+        tags: ['äh', 'Zebra'],
+    }]));
+    assert.deepEqual(plain(searchItems(db, 'tape'))[0].tags, []);
+    for (const q of ['nothing', '%', '_', "'", ' drill']) assert.deepEqual(searchItems(db, q), [], q);
+});
+
+test('the search is in binary order of the names, then by Id, and lowers only A to Z in the stored text', (t) => {
+    const { file, db } = database(t);
+    ['b item', 'Ä item', 'a item', 'B item', 'a item'].forEach((Name, i) => addItem(file, i + 1, CONSUMABLE, { Name }));
+    assert.deepEqual(plain(searchItems(db, 'ITEM')).map((r: { id: number }) => r.id), [4, 3, 5, 1, 2]);
+    assert.deepEqual(names(searchItems(db, 'ä')), [], 'the stored Ä is not lowered');
+    write(file, ["UPDATE InventoryItems SET Name = 'ä item' WHERE Id = 2"]);
+    assert.deepEqual(names(searchItems(db, 'Ä')), ['ä item'], 'the query is');
+    // In German and English the capital dotted I becomes i, as in the .NET app
+    addItem(file, 6, CONSUMABLE, { Name: 'Istanbul Regal' });
+    addItem(file, 7, CONSUMABLE, { Name: 'İzmir', SKU: 'İ-1' });
+    assert.deepEqual(names(searchItems(db, 'İstanbul')), ['Istanbul Regal']);
+    assert.deepEqual([names(searchItems(db, 'İzmir')), idBySku(db, 'İ-1')], [[], null], 'the stored İ is not lowered');
+});
+
+test('a kit in a list is counted by its members', (t) => {
+    const { file, db } = database(t);
+    addItem(file, 1, KIT, { Name: 'Kit' });
+    addItem(file, 2, REUSABLE, { Name: 'Lamp', Quantity: 7, CheckedOutCount: 1 });
+    addItem(file, 3, CONSUMABLE, { Name: 'Tape', Quantity: 10 });
+    addItem(file, 4, KIT, { Name: 'Kit empty' });
+    addPart(file, 1, 2, 2);
+    addPart(file, 1, 3, 4);
+    assert.deepEqual(plain(searchItems(db, 'kit')).map((r: { availableQuantity: number }) => r.availableQuantity), [2, 0]);
+});
+
+test('the reusable items are in the order people sort them', (t) => {
+    const { file, db } = database(t);
+    ['Zebra', 'äpfel', 'b', 'Apfel'].forEach((Name, i) => addItem(file, i + 1, REUSABLE, { Name, Quantity: 2, CheckedOutCount: i, MinimumQuantity: 1 }));
+    addItem(file, 9, CONSUMABLE, { Name: 'a consumable' });
+    addItem(file, 10, KIT, { Name: 'a kit' });
+    assert.deepEqual(names(reusableItems(db)), ['Apfel', 'äpfel', 'b', 'Zebra']);
+    assert.equal(JSON.stringify(plain(reusableItems(db))[1]), JSON.stringify({
+        id: 2, name: 'äpfel', location: null, sku: null, availableQuantity: 1, categoryName: null, categoryColor: null, isLowStock: true,
+    }));
+});
+
+test('the item of a SKU: the first the search finds by name whose whole SKU it is', (t) => {
+    const { file, db } = database(t);
+    addItem(file, 1, CONSUMABLE, { Name: 'B', SKU: 'dup' });
+    addItem(file, 2, CONSUMABLE, { Name: 'A', SKU: 'DUP' });
+    addItem(file, 3, CONSUMABLE, { Name: '1', SKU: 'DUP-2', Description: 'dup' });
+    assert.equal(idBySku(db, 'Dup'), 2);
+    assert.equal(idBySku(db, 'DUP-2'), 3);
+    for (const sku of ['du', ' dup', 'x']) assert.equal(idBySku(db, sku), null, sku);
+});
+
+test('a scan finds every item with the SKU, ignoring case for every letter and spaces around it', (t) => {
+    const { file, db } = database(t);
+    for (const [id, Name, SKU] of [[1, 'Saw', 'ä-1'], [2, 'Drill', 'Ä-1'], [3, 'Other', 'Ä-10']] as const) addItem(file, id, REUSABLE, { Name, SKU });
+    const found = scan(db, ' Ä-1 ');
+    assert.deepEqual([names(found.items), found.location, found.client, found.locationGone], [['Drill', 'Saw'], null, null, false]);
+    assert.equal(JSON.stringify(scan(db, 'Ä')), JSON.stringify({ location: null, client: null, locationGone: false, items: [] }));
+});
+
+test('a scanned label gives the location with exactly its items, beside an item with the same code', (t) => {
+    const { file, db } = database(t);
+    write(file, ["INSERT INTO Locations (Id, Name) VALUES (12, 'Shelf A')"]);
+    addItem(file, 1, REUSABLE, { Name: 'Drill', Location: 'Shelf A' });
+    addItem(file, 2, REUSABLE, { Name: 'Saw', Location: 'shelf a' });
+    addItem(file, 3, REUSABLE, { Name: 'Odd', SKU: 'LOC00012' });
+    const found = scan(db, ' loc00012');
+    assert.deepEqual([names(found.items), names(found.location.contents), found.locationGone], [['Odd'], ['Drill'], false]);
+    const { contents: _, ...place } = found.location;
+    assert.equal(JSON.stringify(place), JSON.stringify({ id: 12, name: 'Shelf A', code: 'LOC00012', canMove: true }));
+    assert.equal(scan(db, 'LOC00012', false).location.canMove, false);
+    // The name as it is now, also after a rename
+    write(file, ["UPDATE Locations SET Name = 'Rack 1'"], ["UPDATE InventoryItems SET Location = 'Rack 1' WHERE Id = 1"]);
+    assert.deepEqual([scan(db, 'LOC00012').location.name, names(scan(db, 'LOC00012').location.contents)], ['Rack 1', ['Drill']]);
+});
+
+test('the label of a location that is gone says so; a text that is no label does not', (t) => {
+    const { db } = database(t);
+    for (const [code, gone] of [['LOC00013', true], ['LOC99999999999999', true], ['LOC00000', true], ['LOC13', false], ['x', false]] as const)
+        assert.deepEqual([scan(db, code).location, scan(db, code).locationGone], [null, gone], code);
+});
+
+test('a code of an item and a client gives both', (t) => {
+    const { file, db } = database(t);
+    addItem(file, 1, REUSABLE, { Name: 'Drill', SKU: 'K-7' });
+    addClient(file, 4, 'Hans', 'Müller', { Number: 'k-7' });
+    const found = scan(db, 'K-7');
+    assert.deepEqual([names(found.items), found.client], [['Drill'], { id: 4, displayName: 'Hans Müller', number: 'k-7' }]);
+});

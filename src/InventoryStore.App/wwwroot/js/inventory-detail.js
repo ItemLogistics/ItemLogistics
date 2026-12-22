@@ -57,7 +57,7 @@ async function openItemModal(id) {
 
 async function refreshModal() {
     try {
-        const res = await fetch(`/Inventory?handler=ItemStatus&id=${_currentItemId}`);
+        const res = await fetch(`/api/inventory/item/${_currentItemId}`);
         if (!res.ok) throw new Error('Failed to load item');
         const status = await res.json();
         populateView(status);

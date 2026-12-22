@@ -57,13 +57,6 @@ public class CheckoutService : ICheckoutService
         return await BuildStatusDtoAsync(item);
     }
 
-    public async Task<ItemStatusDto?> GetItemStatusBySkuAsync(string sku)
-    {
-        var items = await _inventoryRepo.SearchAsync(sku);
-        var item  = items.FirstOrDefault(i => string.Equals(i.SKU, sku, StringComparison.OrdinalIgnoreCase));
-        return item is null ? null : await BuildStatusDtoAsync(item);
-    }
-
     public Task<CheckoutRecordDto> CheckOutAsync(CheckOutItemDto dto, int userId, string username) => _stock.RunAsync(async () =>
     {
         StockQuantity.EnsurePositive(dto.Quantity);

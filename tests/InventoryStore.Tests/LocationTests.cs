@@ -28,7 +28,6 @@ public class LocationTests : IAsyncLifetime
     private Task AddLocationsInUse() => new FakeDatabaseSetup().SetUpAsync(_db.File, forRestore: false);
     private Task<int> Id(string name) => _db.Read(db => db.Locations.Where(l => l.Name == name).Select(l => l.Id).SingleAsync());
     private async Task<string?> PlaceOf(int item) => (await _db.ItemAsync<InventoryItem>(item)).Location;
-    private Task<ScanResultDto> Scan(string code) => _db.Use<IScanService, ScanResultDto>(s => s.FindAsync(code));
 
     private async Task<string> List() => string.Join(", ",
         (await _db.Use<ILocationService, IReadOnlyList<LocationSummaryDto>>(l => l.GetAllAsync())).Select(l => $"{l.Name} {l.Count}"));
@@ -92,18 +91,16 @@ public class LocationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AfterARename_TheItemsFollowAndTheOldLabelStillWorks()
+    public async Task AfterARename_TheItemsFollowAndTheIdOfTheLabelStays()
     {
         var item = await Item("Drill", "Shelf A");
         await AddLocationsInUse();
-        var label = LocationLabel.Of(await Id("Shelf A"));
+        var id = await Id("Shelf A");
 
-        await Rename(await Id("Shelf A"), "SHELF A");
+        await Rename(id, "SHELF A");
         await Rename(await Id("SHELF A"), "Rack 1");
 
-        Assert.Equal("Rack 1", await PlaceOf(item));
-        var found = (await Scan(label.ToLowerInvariant())).Location!;
-        Assert.Equal(("Rack 1", "Drill"), (found.Name, Assert.Single(found.Contents).Name));
+        Assert.Equal(("Rack 1", id), (await PlaceOf(item), await Id("Rack 1")));
     }
 
     [Fact]
@@ -121,8 +118,7 @@ public class LocationTests : IAsyncLifetime
 
         Assert.Equal(("Shelf A", "Shelf A"), (await PlaceOf(a), await PlaceOf(b)));
         Assert.Equal("Shelf A 2", await List());
-        Assert.True((await Scan(LocationLabel.Of(gone))).LocationGone);
-        Assert.Equal(2, (await Scan(LocationLabel.Of(target))).Location!.Contents.Count);
+        Assert.Equal(target, await _db.Read(db => db.Locations.Select(l => l.Id).SingleAsync()));
     }
 
     [Fact]
@@ -133,10 +129,7 @@ public class LocationTests : IAsyncLifetime
         await Change((ILocationService l) => l.DeleteAsync(id, 0, 1, "alex"));
         await Create("Shelf B");
 
-        var found = await Scan(LocationLabel.Of(id));
-
-        Assert.True(found.LocationGone);
-        Assert.Null(found.Location);
+        Assert.NotEqual(id, await Id("Shelf B"));
         await AssertRefused<KeyNotFoundException>("This location no longer exists.", () => Rename(id, "Shelf C"));
     }
 
@@ -204,32 +197,6 @@ public class LocationTests : IAsyncLifetime
         Assert.Equal(1, await _db.Read(db => db.ActivityLogs.CountAsync(l => l.Action == "LocationChanged")));
         await AssertRefused<KeyNotFoundException>("This location no longer exists.", () => Change((IInventoryService s) => s.MoveItemAsync(item, 99, 1, "alex")));
     }
-
-    [Fact]
-    public async Task AScan_FindsEveryItemWithTheSku_AndTheLocation()
-    {
-        await Create("Shelf A");
-        var label = LocationLabel.Of(await Id("Shelf A"));
-        await Item("Drill", null, "Ä-1");
-        await Item("Saw", null, "ä-1");
-        await Item("Odd", null, label);
-
-        Assert.Equal(["Drill", "Saw"], (await Scan(" Ä-1 ")).Items.Select(i => i.Name));
-        var both = await Scan(label);
-        Assert.Equal(("Shelf A", "Odd"), (both.Location!.Name, Assert.Single(both.Items).Name));
-        var nothing = await Scan("Ä");
-        Assert.Equal((null, false, 0), (nothing.Location, nothing.LocationGone, nothing.Items.Count));
-    }
-
-    [Theory]
-    [InlineData("LOC00012", 12)]
-    [InlineData(" loc00012 ", 12)]
-    [InlineData("LOC123456", 123456)]
-    [InlineData("LOC99999999999999", 0)]
-    [InlineData("LOC12", null)]
-    [InlineData("LOC-00012", null)]
-    [InlineData("XLOC00012", null)]
-    public void OnlyARealLabel_IsReadAsALocation(string code, int? id) => Assert.Equal(id, LocationLabel.IdOf(code));
 
     [Theory]
     [InlineData(12, "LOC00012")]

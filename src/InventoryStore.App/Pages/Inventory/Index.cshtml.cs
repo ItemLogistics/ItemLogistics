@@ -102,12 +102,6 @@ public class IndexModel : PageModel
         }
     }
 
-    public async Task<IActionResult> OnGetItemStatusAsync(int id)
-    {
-        var status = await _checkoutService.GetItemStatusAsync(id);
-        return new JsonResult(status, AppJsonOptions.Web);
-    }
-
     public async Task<IActionResult> OnGetAddItemDataAsync()
     {
         var categories = (await _categoryService.GetAllAsync()).Select(c => new { c.Id, c.Name, c.Color, c.LocationRequired, c.NumberTemplateId });
