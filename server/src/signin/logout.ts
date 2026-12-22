@@ -32,7 +32,8 @@ export interface Form {
     readonly names: readonly string[];
     readonly files: readonly string[];
 }
-const NO_FORM: Form = Object.assign(() => [], { names: [], files: [] });
+/** The form of a request without one. */
+export const NO_FORM: Form = Object.assign(() => [], { names: [], files: [] });
 
 /**
  * The values of a name in a form body as ASP.NET Core's FormPipeReader reads it (Request.ReadFormAsync, which MVC

@@ -9,6 +9,7 @@ import {
 import { join } from 'node:path';
 import { run, type Context } from '../src/update/cli.ts';
 import type { Layout } from '../src/update/paths.ts';
+import { releaseProblem, startedFiles } from '../src/update/prune.ts';
 import { newKey, trust, workFolder } from './update-helpers.ts';
 import {
     DB, fakeService, healthAnswer, healthServer, installRelease, makeRoot, migrated, NEW, NEWER, OLD, releaseEntries,
@@ -299,6 +300,32 @@ test('rollback: refused without a set or with one that does not fit; --yes resto
     t.out.length = 0;
     await t.run('status');
     assert.match(t.out.join('\n'), /previous:  27\.0115\.0930-il \(rollback with backup set 27\.0115\.0930-il-to-27\.0101\.1200-il-/);
+});
+
+test('a previous release without the program its own unit starts is refused before anything stops', async () => {
+    const t = setup();
+    assert.equal(await t.run('apply', good.path), 0, t.err.join('\n'));
+    t.fake.calls.length = 0;
+    t.out.length = 0;
+    const old = t.l.release(OLD);
+    rmSync(join(old, 'InventoryStore.App'));
+    await t.run('status');
+    assert.match(t.out.join('\n'), /previous:  27\.0101\.1200-il \(.*; not possible: releases\/27\.0101\.1200-il lacks InventoryStore\.App\)/);
+    assert.equal(await t.run('rollback', '--yes'), 1);
+    assert.match(t.err.join('\n'), /cannot go back to 27\.0101\.1200-il with .*: releases\/27\.0101\.1200-il lacks InventoryStore\.App/);
+    assert.deepEqual(t.fake.calls.filter((c) => /^(stop|start)/.test(c)), [], 'nothing was stopped');
+    assert.equal(readlinkSync(t.l.current), `releases/${NEW}`);
+    assert.equal(readdirSync(t.l.backups).length, 1, 'no further backup set');
+
+    // A release whose unit starts Node does not need the old name, but the files its unit names.
+    const unit = (script: string) => writeFileSync(join(old, 'system/itemlogistics.service'),
+        `[Service]\nExecStart=/opt/itemlogistics/current/node/node --some-flag /opt/itemlogistics/current/${script} start\n`);
+    unit('node/server.mjs');
+    assert.equal(await releaseProblem(t.l, OLD), null);
+    unit('node/other.mjs');
+    assert.equal(await releaseProblem(t.l, OLD), `releases/${OLD} lacks node/other.mjs`);
+    // The unit in the repository is written in a way this finds.
+    assert.notDeepEqual(startedFiles(readFileSync(new URL('../../linux/system/itemlogistics.service', import.meta.url), 'utf8')), []);
 });
 
 test('rollback --keep-data keeps the current database; a previous release that fails brings the current one back', async () => {

@@ -3,8 +3,8 @@ const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pat
 const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
 const {browser,page,context}=await open(port,{locale:'de-DE'}); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
 // w: a short wait, then until every request of the page is answered (up to 10 s), so that a busy machine does not turn a late booking into a failure
-let busy=0; page.on('request',()=>busy++); for(const e of ['requestfinished','requestfailed'])page.on(e,()=>busy--);
-const w=async(ms=500)=>{await page.waitForTimeout(ms); for(let i=0;i<100&&busy>0;i++)await page.waitForTimeout(100);}; const shot=n=>page.screenshot({path:dir+n+'.png'});
+const busy=new Set(); page.on('request',r=>busy.add(r)); for(const e of ['requestfinished','requestfailed'])page.on(e,r=>busy.delete(r)); /* a set, not a counter: the end of a request from before does not count */
+const w=async(ms=500)=>{await page.waitForTimeout(ms); for(let i=0;i<100&&busy.size;i++)await page.waitForTimeout(100);}; const shot=n=>page.screenshot({path:dir+n+'.png'});
 // Clients page
 await page.goto('/Clients'); const add=async(first,nr)=>{await page.evaluate(()=>openClientEdit(null)); await w(); await page.fill('#edit-firstname',first); await page.fill('#edit-number',nr); if(nr==='K-100')await shot('c-edit'); const reload=page.waitForNavigation({waitUntil:'load'}).catch(()=>{}); await page.click('#btn-save-client'); await Promise.race([reload, page.waitForSelector('#edit-alert:not(.d-none)').catch(()=>{})]);}; // a save reloads the page and a refusal shows the alert: wait for either, not a fixed time
 await add('Müller GmbH','K-100'); ok(db("select Number n from Clients where FirstName='Müller GmbH'")[0]?.n==='K-100','saved with number');

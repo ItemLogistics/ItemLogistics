@@ -248,6 +248,9 @@ test('staging copies and checks the package; the tree check wants VERSION, COMMI
     writeFileSync(copy, bytes);
     await assert.rejects(stagePackage(l, copy, manifest), isRefused(/sha256 .* the package was changed/, 5));
 
+    // The program's old name is no longer asked for; node/node is.
+    rmSync(join(incoming, 'InventoryStore.App'));
+    await checkTree(incoming, manifest);
     rmSync(join(incoming, 'COMMIT'));
     await assert.rejects(checkTree(incoming, manifest), isRefused(/lacks app\/COMMIT/, 6));
     writeFileSync(join(incoming, 'COMMIT'), `${'0'.repeat(40)}\n`);

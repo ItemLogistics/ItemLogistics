@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { all, openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
-import { moduleOn, setSwitch, setting, switchOn } from '../src/lib/settings.ts';
+import { deleteSetting, moduleOn, setSwitch, setting, setValue, switchOn } from '../src/lib/settings.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 
 function current(t: { after(fn: () => void): void }): Db {
@@ -55,4 +55,19 @@ test('setSwitch: adds the row, then changes Value and UpdatedAt of the same row,
     assert.deepEqual(rows(db, key), [{ Key: key, Value: 'true', UpdatedAt: '2026-05-08 01:02:03.5' }]);
     // Other rows untouched
     assert.deepEqual(rows(db, 'usage.prompt.resolved'), [{ Key: 'usage.prompt.resolved', Value: 'true', UpdatedAt: '2000-01-01T00:00:00.0000000Z' }]);
+});
+
+test('setValue with null keeps the row with a NULL value; deleteSetting takes the row away', (t) => {
+    const db = current(t);
+    const key = 'general.timezone';
+    setValue(db, key, null, new Date('2026-05-06T07:08:09.120Z'));
+    assert.deepEqual(rows(db, key), [{ Key: key, Value: null, UpdatedAt: '2026-05-06 07:08:09.12' }], 'a new row');
+    setValue(db, key, 'Europe/Berlin', new Date('2026-05-07T00:00:00.000Z'));
+    setValue(db, key, null, new Date('2026-05-08T00:00:00.000Z'));
+    assert.deepEqual(rows(db, key), [{ Key: key, Value: null, UpdatedAt: '2026-05-08 00:00:00' }]);
+    assert.equal(setting(db, key), null);
+    deleteSetting(db, key);
+    assert.equal(setting(db, key), undefined);
+    deleteSetting(db, key); // nothing there: nothing happens
+    assert.equal(rows(db, 'usage.prompt.resolved').length, 1);
 });

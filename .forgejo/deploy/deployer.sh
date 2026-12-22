@@ -101,7 +101,7 @@ fetch() {
   done
   (cd "$tmp" && sha256sum -c --quiet "$tarball.sha256") || { log "checksum of ${tarball} is wrong"; return 1; }
   tar -xzf "$tmp/$tarball" -C "$tmp" || { log "${tarball} could not be unpacked"; return 1; }
-  [ -x "$tmp/app/InventoryStore.App" ] && [ "$(cat "$tmp/app/COMMIT" 2>/dev/null)" = "$sha" ] \
+  [ "$(cat "$tmp/app/COMMIT" 2>/dev/null)" = "$sha" ] \
     || { log "${tarball} does not hold release ${sha}"; return 1; }
   [ -x "$tmp/app/node/node" ] && [ -f "$tmp/app/node/server.mjs" ] \
     || { log "${tarball} has no runnable Node server (node/node, node/server.mjs)"; return 1; }

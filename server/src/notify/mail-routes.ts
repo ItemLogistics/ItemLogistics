@@ -7,7 +7,8 @@
 // shows the card only to that one: the others could else send the reset links through a server of their own. While the
 // email module is off, all three answer 404 (#85). The .NET app checks the sign-in, the role and the token first. Saved settings, and a test mail that got through, open the mail server for the queue (mailUp).
 import type { Context, Hono } from 'hono';
-import { firstAdmin, isHosted } from '../activity/recent.ts';
+import { mayManageProtected } from '../accounts/protected.ts';
+import { isHosted } from '../activity/recent.ts';
 import { mailUp } from '../db/notify-queue.ts';
 import { empty, jsonError, ok } from '../lib/answers.ts';
 import type { DbAccess } from '../lib/db-access.ts';
@@ -56,7 +57,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         if (stop !== null) return stop;
         if (isHosted()) {
             const user = sessions === null ? null : sessionUser(c.req.header('Cookie'), sessions);
-            if (user === null || user !== db!.read(firstAdmin)) return empty(c, 403);
+            if (!db!.read((d) => mayManageProtected(d, user))) return empty(c, 403);
         }
         return db!.read((d) => moduleOn(d, 'email')) ? null : empty(c, 404);
     };

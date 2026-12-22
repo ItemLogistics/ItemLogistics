@@ -14,7 +14,7 @@
 //   - Written in the same BEGIN IMMEDIATE as the ProductMetadata or SafetyDataSheets write, inside a savepoint, so a
 //     cache error rolls back the cache's part only.
 //   - At most 5,000 rows and 16 MiB of Query and Result in all (a chemical name has no length limit): the hourly prune
-//     (main.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
+//     (start-parts.ts) deletes expired rows, rows of another Version, then the oldest by FetchedAt until both limits hold.
 //   - A cache error is logged (one line until the cache works again) and never fails a request.
 // Nothing of a query (a barcode or a chemical name) is ever logged.
 import { errorText } from '../../log.ts';
