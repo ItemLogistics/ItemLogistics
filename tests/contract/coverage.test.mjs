@@ -74,6 +74,8 @@ test('cases: well formed and each on a route of the app', () => {
             assert.ok(c.offOnly === undefined || (c.offOnly === true && c.module), `${at}: offOnly is true, with a module`);
             assert.ok(c.bytes === undefined || (c.bytes === true && c.method === 'GET' && !c.statusOnly && !c.fingerprint),
                 `${at}: bytes is true, on a GET, without statusOnly or fingerprint`);
+            assert.ok(c.firstBytes === undefined || (Number.isInteger(c.firstBytes) && c.firstBytes > 0 && c.method === 'GET'
+                && !c.bytes && !c.statusOnly && !c.fingerprint), `${at}: firstBytes is a count, on a GET, alone`);
             assert.ok(c.maskColumns === undefined || (c.bytes && Array.isArray(c.maskColumns) && c.maskColumns.length > 0
                 && c.maskColumns.every(n => typeof n === 'string')), `${at}: maskColumns is a list of column names, with bytes`);
             assert.ok(c.lenient === undefined || (c.lenient === true && c.route), `${at}: lenient is true, with a route`);
@@ -101,7 +103,7 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
 // The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs, those of phase B
 // (expected/writes-*.json) in writes.test.mjs, the header records (expected/headers.json), the asset versions
 // (expected/assets.json), the first-run page (expected/first-run.json) and the fingerprint parts below.
-const OWN_FILES = ['assets.json', 'first-run.json', 'headers.json'];
+const OWN_FILES = ['assets.json', 'first-run.json', 'headers.json', 'hosting.json'];
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
     const files = readdirSync(new URL('expected/', import.meta.url))
         .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-') && !OWN_FILES.includes(f)).sort();

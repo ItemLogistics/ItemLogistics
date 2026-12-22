@@ -55,6 +55,14 @@ export default [
     ...pair('save-cost-settings', 'SaveCostSettings', { currency: ' € ' }, { currency: '$' }),
     ...pair('save-forecast-settings', 'SaveForecastSettings', { windowDays: '45' }, { windowDays: '30' }),
     ...pair('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false', mode: 'remain' }, { reconcileEnabled: 'true', mode: 'used' }),
+    // No field at all: each saves all the same; the German case puts the values of the seed back where they changed
+    ...pair('save-general-none', 'SaveGeneral', {}, { timeZoneId: 'Europe/Berlin' }),
+    post('save-public-base-url-none', 'SavePublicBaseUrl', {}),
+    ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true', updates: 'true', tunnels: 'true' }),
+    post('save-notifications-none', 'SaveNotifications', {}),
+    post('save-cost-settings-none', 'SaveCostSettings', {}),
+    post('save-forecast-settings-none', 'SaveForecastSettings', {}),
+    ...pair('save-kits-settings-none', 'SaveKitsSettings', {}, { reconcileEnabled: 'true', mode: 'used' }),
     // Before the mail server is set up, so that no mail is on its way while they are read
     notify('mail-notify-save', mails),
     { name: 'mail-notify-saved', method: 'GET', path: '/api/mail/notify', after: 'mail-notify-save' },
@@ -89,4 +97,5 @@ export default [
     mail('mail-settings-keep', { ...server, port: 465, security: 'tls', password: '' }, saved),
     mail('mail-settings-no-login', { ...server, port: 25, security: 'none', user: '', password: '', fromName: '' }, { after: 'mail-settings-keep' }),
     ...pair('save-public-view', 'SavePublicViewSetting', { enabled: 'false' }, { enabled: 'true' }),
+    ...pair('save-public-view-none', 'SavePublicViewSetting', {}, { enabled: 'true' }),
 ];

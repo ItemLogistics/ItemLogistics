@@ -5,7 +5,7 @@
 // expected/fragments/, lib/fingerprint.mjs): it writes and keeps those a record names and the page bodies written by hand
 // that changes.mjs and changes-*.mjs name, also for an entry already applied, and removes the others. With "writes"
 // it records phase B instead: every write case once, its answer and what it changed in the database
-// (expected/writes-<area>.json, see lib/writes.mjs), every area but those of phase L; with area names after "writes"
+// (expected/writes-<area>.json, see lib/writes.mjs), every area but those of phase L and of the direct run (run-direct.sh); with area names after "writes"
 // only those areas (phase L: lookups-online, against the fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, see
 // lib/upstream.mjs). The diff of expected/ is what a reviewer reads. Needs BASE_URL and DATA_DIR; run it through run.sh
 // record.

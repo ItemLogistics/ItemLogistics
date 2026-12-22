@@ -1,0 +1,115 @@
+// t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
+// section opens without a script error and loads only its own file; then what the buttons do whose values come in data
+// attributes: edit and suspend a user, edit a category and a tag and put items into them, edit a number template, the
+// public view's switch, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules.
+import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary } from './lib.mjs';
+
+const port = +process.argv[2];
+const live = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
+const db = (sql, ...a) => {
+  const d = new DatabaseSync(live, { timeout: 20000 });
+  try { return d.prepare(sql).all(...a); } finally { d.close(); }
+};
+for (const m of ['sds', 'cost', 'forecast', 'webhooks', 'api', 'maintenance', 'numbers'])
+  db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', '2026-01-01 00:00:00')", `module.${m}.enabled`);
+
+const { browser, page } = await open(port, { locale: 'en-US' });
+const errors = [], asked = [];
+page.on('pageerror', e => errors.push(`${page.url()} ${e.message}`));
+let accept = true;
+page.on('dialog', d => { asked.push(d.message()); return accept ? d.accept() : d.dismiss(); });
+const go = where => page.goto(`/Settings?tab=${where}`);
+const files = () => page.evaluate(() => [...document.scripts].map(s => s.src.match(/\/js\/(settings-[a-z-]+)\.js\?v=/)?.[1]).filter(Boolean).join());
+const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: 5000 });
+// Whether the condition comes true within 8 s
+const soon = async check => { for (let i = 0; i < 80; i++) { if (await check()) return true; await page.waitForTimeout(100); } return false; };
+const submit = locator => Promise.all([page.waitForNavigation(), locator.click()]);
+
+for (const [where, file] of Object.entries({
+  account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
+  locations: 'settings-catalog', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
+  database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
+  'modules&section=sds': 'settings-modules', 'modules&section=cost': 'settings-modules', 'modules&section=forecast': 'settings-modules',
+  'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys',
+})) {
+  await go(where); await page.waitForLoadState('networkidle');
+  const got = await files(); ok(got === file, `${where}: its script`, got || 'none');
+}
+ok(!errors.length, 'no script error on any tab', errors.join(' | '));
+
+// Users: a user of this test's own
+await go('users');
+await page.evaluate(() => fetch('/Settings?handler=AddUser', { method: 'POST',
+  body: new URLSearchParams({ username: 'e2e-suspend', firstName: 'Su', lastName: "O'Spend", email: '', password: 'E2e-Suspend-1!', role: '3' }) }));
+const user = () => db("SELECT Id, IsActive, FirstName FROM Users WHERE Username='e2e-suspend'")[0];
+ok(!!user(), 'the user of the test is there');
+await go('users');
+const row = page.locator('tr', { has: page.locator('.js-edit-user[data-username="e2e-suspend"]') });
+await row.locator('.js-edit-user').click(); await modal('editUserModal');
+ok(await page.inputValue('#editUserId') === String(user().Id) && await page.inputValue('#editLastName') === "O'Spend" && await page.isChecked('#editIsActive'), 'the edit window has the values of the user');
+await go('users'); accept = false; asked.length = 0;
+await row.locator('.js-suspend-user button').click(); await page.waitForTimeout(500);
+ok(asked.join() === 'Suspend e2e-suspend? They will be unable to log in.' && user().IsActive === 1, 'suspending asks first, and Cancel changes nothing', asked.join(' | '));
+accept = true; asked.length = 0; await submit(row.locator('.js-suspend-user button'));
+ok(asked.length === 1 && user().IsActive === 0, 'OK suspends');
+asked.length = 0; await submit(row.locator('.js-suspend-user button'));
+ok(asked.join() === 'Reactivate e2e-suspend?' && user().IsActive === 1, 'the other question reactivates', asked.join(' | '));
+
+// Categories and tags: the windows, and an item put in and taken out again
+await go('tags');
+await page.evaluate(() => fetch('/Settings?handler=AddTag', { method: 'POST', body: new URLSearchParams({ name: 'e2e-tag' }) }));
+await page.evaluate(() => fetch('/Settings?handler=AddCategory', { method: 'POST', body: new URLSearchParams({ name: 'e2e "cat"', color: '#dc3545', locationRequired: 'true' }) }));
+for (const [tab, kind, name, prefix] of [['categories', 'category', 'e2e "cat"', 'cat'], ['tags', 'tag', 'e2e-tag', 'tag']]) {
+  const item = db('SELECT Id FROM InventoryItems ORDER BY Id LIMIT 1')[0].Id;
+  await go(tab); await page.evaluate(p => pgSz(p, 100), `${prefix}s-pg`);
+  const at = k => page.locator(`.js-${k}-${kind}[data-name='${name}']`);
+  await at('edit').click(); await modal(kind === 'tag' ? 'editTagModal' : 'editCategoryModal');
+  ok(await page.inputValue(kind === 'tag' ? '#editTagName' : '#editCatName') === name, `${tab}: the edit window has the name`);
+  if (kind === 'category') ok(await page.isChecked('#editCatLocationRequired') && await page.inputValue('#editCatColor') === '#dc3545', 'categories: and the colour and the location switch');
+  await go(tab); await page.evaluate(p => pgSz(p, 100), `${prefix}s-pg`);
+  const before = db('SELECT CategoryId FROM InventoryItems WHERE Id=?', item)[0].CategoryId;
+  await at('manage').click(); await page.locator(`#mgr-${prefix}-content:not(.d-none)`).waitFor({ timeout: 8000 });
+  await page.selectOption(`#mgr-${prefix}-add-select`, String(item)); await page.locator(`button[onclick="mgr${prefix === 'cat' ? 'Cat' : 'Tag'}AddItem()"]`).click();
+  ok(await soon(async () => await page.locator(`#mgr-${prefix}-in-list button`).count() === 1), `${tab}: an item is put in`);
+  await page.locator(`#mgr-${prefix}-in-list button`).click();
+  ok(await soon(async () => await page.locator(`#mgr-${prefix}-in-list button`).count() === 0), `${tab}: and taken out again`);
+  if (kind === 'category') db('UPDATE InventoryItems SET CategoryId=? WHERE Id=?', before, item);
+}
+
+// Number templates
+await go('numbers');
+await page.evaluate(() => fetch('/Settings?handler=AddNumberTemplate', { method: 'POST', body: new URLSearchParams({ kind: 'Item', next: 'E2E-0017' }) }));
+await go('numbers');
+const edit = page.locator('button[onclick^=openEditNumberTemplate][data-next="E2E-0017"]');
+await edit.click(); await modal('editNumberTemplateModal');
+ok(await page.inputValue('#edit-template-id') === await edit.getAttribute('data-id') && await page.inputValue('#edit-template-next') === 'E2E-0017', 'the template window has the values of the template');
+
+// Public view: the switch saves, and the counter follows
+db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('public.view.enabled', 'true', '2026-01-01 00:00:00')");
+await go('publicview');
+const toggle = page.locator('.public-item-toggle').first(), was = await toggle.isChecked(), id = await toggle.getAttribute('data-item-id');
+const shown = () => page.locator('.public-item-toggle:checked').count(), n = await shown();
+await Promise.all([page.waitForResponse(r => r.url().includes('TogglePublicItem')), toggle.click()]);
+ok(await soon(async () => (await page.locator('.card-header .text-muted.small').first().innerText()).startsWith(String(n + (was ? -1 : 1)))), 'the counter of the public view follows the switch');
+await go('publicview'); ok(await page.locator(`.public-item-toggle[data-item-id="${id}"]`).isChecked() !== was, 'and the switch is saved');
+
+// Vendors, webhooks and the tables of the modules
+await go('vendors'); await page.locator('button[onclick="openVendorEdit(null)"]').click(); await modal('vendorEditModal');
+await page.fill('#vendor-name', 'E2E <b>Vendor</b>'); await page.click('#vendor-save-btn');
+const vendor = page.locator('#vendors-tbody tr', { hasText: 'E2E <b>Vendor</b>' });
+ok(await soon(async () => await vendor.count() === 1), 'a vendor is added, its name only text');
+await vendor.locator('button[onclick*="Delete"], button.btn-outline-danger').first().click(); await modal('vendorDeleteModal');
+await page.locator('button[onclick="deleteVendor()"]').click(); ok(await soon(async () => await vendor.count() === 0), 'and deleted');
+await go('modules&section=webhooks'); await page.fill('#wh-url', 'http://127.0.0.1:9/e2e-hook'); await page.locator('button[onclick="addWebhook()"]').click();
+const hook = page.locator('#wh-tbody tr', { hasText: 'e2e-hook' });
+ok(await soon(async () => await hook.count() === 1), 'a webhook endpoint is added');
+asked.length = 0; await hook.locator('button[onclick^="deleteWebhook"]').click();
+ok(await soon(async () => await hook.count() === 0) && asked.join() === 'Delete this endpoint?', 'and deleted after the question', asked.join());
+for (const [section, table] of [['sds', 'sds-table'], ['cost', 'val'], ['forecast', 'fc']]) {
+  await go(`modules&section=${section}`);
+  ok(await soon(async () => await page.locator(`#${table}-tbody tr`).count() > 0 || await page.locator(`#${table}-empty:not(.d-none)`).count() === 1)
+    && await page.locator(`#${table}-error:not(.d-none)`).count() === 0, `${section}: the table is filled, or says that it is empty`);
+}
+ok(!errors.length, 'no script error', errors.join(' | '));
+await browser.close(); summary();

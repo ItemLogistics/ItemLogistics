@@ -40,7 +40,7 @@ for (const [tab,h] of [['categories','AddCategory'],['tags','AddTag']]) {
   await page.request.post('/Settings?handler='+h,{form:{name:`');alert(1);('<i>`+tab,color:'#ff0000',__RequestVerificationToken:tok}});
   await page.goto('/Settings?tab='+tab); dlg=[];
   await page.locator('[data-name*="alert(1)"]').first().click(); await page.waitForTimeout(400);
-  const e=page.locator('[onclick*="openEdit"][data-name*="alert(1)"]'); await page.goto('/Settings?tab='+tab);
+  const e=page.locator('[class*="js-edit-"][data-name*="alert(1)"]'); await page.goto('/Settings?tab='+tab);
   await e.click(); await page.waitForTimeout(400); const inp=await page.locator('.modal.show input[type=text], .modal.show input:not([type])').first().inputValue(); ok(inp.includes("');alert(1)"),tab+': edit shows the name',inp); await page.goto('/Settings?tab='+tab);
   const f=page.locator(`form[data-name*="alert(1)"] button`); await f.click(); await page.waitForTimeout(300);
   ok(dlg.length===1&&dlg[0].includes("');alert(1);('<i>"),tab+': name is only text',JSON.stringify(dlg));

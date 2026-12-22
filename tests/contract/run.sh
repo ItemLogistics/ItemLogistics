@@ -19,6 +19,11 @@
 #      its https proxy, trusting only that CA; then the write area lookups-online, the lookups with sources that answer,
 #      as in step 5 (CONTRACT_AREAS=lookups-online, or record.mjs writes lookups-online). UPSTREAM_PORT picks the
 #      upstream's port on 127.0.0.1 (default: a free one). The test CA and the copy are removed at the end of the run.
+#   7. phase H (#65 step 12): stops the app and runs hosting.sh, the front door records (hosting.mjs), with "record" too;
+#      it starts the app itself, on port 5051, once per setting. expected/hosting.json holds what .NET answered.
+#   8. the direct run (#65 step 11, run-direct.sh): stops the app and compares or records the write area settings-network
+#      against an app of its own without the reverse proxy in front, where the network tab of Settings has its forms
+#      Both take ports of their own and share nothing with the phases before; HOSTING=0 leaves them out: CI runs them beside this script.
 # Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
 # log-<port>-phase-a and log-<port>-phase-b (CI keeps log-* of a failed run).
 # The app runs without a locale (LC_ALL=C.UTF-8), as in CI: .NET sorts the /api/v1 list by the process culture.
@@ -40,6 +45,7 @@ case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CO
 target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
+[ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "run.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
 failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
@@ -91,5 +97,10 @@ if [ "$mode" = record ]; then
   node "$H/record.mjs" writes lookups-online
 else
   CONTRACT_AREAS=lookups-online node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
+fi
+"$E/app.sh" stop "$port"
+if [ "${HOSTING:-1}" != 0 ]; then
+  "$H/hosting.sh" "$mode" || failed=$?
+  PORT=$port "$H/run-direct.sh" "$mode" || failed=$?
 fi
 exit $failed

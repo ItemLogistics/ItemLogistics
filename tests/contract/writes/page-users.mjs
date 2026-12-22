@@ -24,6 +24,13 @@ const reset = (name, who, lang) => ({
     ...about(who, { password: password[who], verify: 'password-set' }),
 });
 
+// The user of the cases of the active box, added by the first of them
+const BOX = 'p-box';
+const box = (more = {}) => ({ user: BOX, password: password.added, verify: 'user-added', ...more });
+const boxEdit = fields => ({
+    'edit.UserId': '<add-user-box:Users:1>', 'edit.FirstName': '', 'edit.LastName': 'Box', 'edit.Email': '', 'edit.Role': 'Viewer', ...fields,
+});
+
 export default [
     settings('add-user-en', 'AddUser', {
         'add.Username': ' p-added-en ', 'add.FirstName': 'Added', 'add.LastName': 'English', 'add.Email': 'added@example.test',
@@ -35,6 +42,23 @@ export default [
     settings('edit-user-name-en', 'EditUser', edit('nameEn', { 'edit.FirstName': 'Nina', 'edit.Email': 'nina@example.test' }),
         about('nameEn', { verify: 'session-kept' })),
     settings('edit-user-name-de', 'EditUser', edit('nameDe', { 'edit.FirstName': 'Nora' }), { ...de, ...about('nameDe', { verify: 'session-kept' }) }),
+
+    // The right current password and no other field
+    {
+        name: 'change-password-only-current', path: '/Settings?handler=ChangePassword', owner: '/Settings', identity: username.nameEn,
+        form: { currentPassword: PASSWORD },
+    },
+    // The active box of the form, on a user of its own
+    settings('add-user-box', 'AddUser', { 'add.Username': BOX, 'add.Password': password.added, 'add.Role': 'Viewer' }, box()),
+    settings('edit-user-box-1', 'EditUser', boxEdit({ 'edit.FirstName': 'One' }), box({ after: 'add-user-box' })),
+    settings('edit-user-box-2', 'EditUser', boxEdit({ 'edit.FirstName': 'One', 'edit.IsActive': 'false' }), box({ after: 'edit-user-box-1' })),
+    settings('edit-user-box-3', 'EditUser', boxEdit({ 'edit.FirstName': 'Two', 'edit.IsActive': 'false' }), box({ after: 'edit-user-box-2' })),
+    settings('edit-user-box-4', 'EditUser', boxEdit({ 'edit.FirstName': 'Three' }), box({ after: 'edit-user-box-3' })),
+    // A new password that is too short, with another change in the same form
+    settings('edit-user-short-password-en', 'EditUser', boxEdit({ 'edit.FirstName': 'Four', 'edit.NewPassword': 'short' }),
+        box({ after: 'edit-user-box-4' })),
+    settings('edit-user-short-password-de', 'EditUser', boxEdit({ 'edit.FirstName': 'Five', 'edit.NewPassword': 'short' }),
+        { ...de, ...box({ after: 'edit-user-short-password-en' }) }),
 
     // From here on each case ends a sign-in of its user
     settings('edit-user-role-en', 'EditUser', edit('roleEn', { 'edit.Role': 'Manager' }), about('roleEn', { verify: 'role-changed' })),

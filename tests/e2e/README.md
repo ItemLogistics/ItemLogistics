@@ -70,6 +70,16 @@ module is on again. It puts back the settings and items it changes.
 Its checks are the same whether a page or its frame comes from .NET or from the Node server.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.
+`t-settings` checks the scripts of the Settings page (`wwwroot/js/settings-*.js`, #65 step 11): every tab and module section
+opens without a script error and loads only its own file; then the windows and questions whose values come in data
+attributes (edit and suspend a user, categories and tags with their items, a number template), the switch of the public
+view, vendors, webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast.
+`t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
+app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
+below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens
+there). With a stand-in for `cloudflared` it starts and stops a tunnel by the buttons, checks the address and the QR code,
+uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
+started it, and the test starts it again).
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.

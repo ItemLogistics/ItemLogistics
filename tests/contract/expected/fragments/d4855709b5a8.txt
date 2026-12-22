@@ -1,0 +1,2 @@
+<script src="/js/settings-database.js?v=<v>">
+</script>

@@ -16,6 +16,9 @@
 # cd server && npm ci && npm run build, else server/src/main.ts, which needs cd server && npm ci); relative paths count
 # from the worktree. The start then waits for /health?node=1, so Node must answer too; APP_HEALTH replaces that path.
 # ITEMLOGISTICS_NODE_MODE=off leaves Node out only for a worktree of steps 3b-3f, which still has the .NET handlers.
+# NOPROXY=1 runs the app as installed, without the reverse proxy in front: it listens on 5051 whatever the port, which
+# then only names the data, log and pid (the contract's direct run, tests/contract/run-direct.sh, takes a name of its own).
+# SUPERVISED=1 starts the app as systemd would (SYSTEMD_EXEC_PID): it offers "Restart Service", which only stops it here.
 # stop waits until the app and every process it started are gone.
 set -euo pipefail
 export PATH="$HOME/.dotnet:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1
@@ -52,7 +55,7 @@ case $1 in
 stop) stop "$2" ;;
 build) build "$(cd "$2" && pwd)" ;;
 start)
-  wt=$(cd "$2" && pwd) port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
+  wt=$(cd "$2" && pwd) port=$3; pp=$port at=$3; [ -n "${NOPROXY:-}" ] && pp= at=5051; stop "$port"
   health=/health
   # A version from before #65 step 3 has no server/ and knows no Node mode, so it is started as it is, with plain
   # /health. For steps 3b-3f (the .NET handlers of the moved routes are still there) only "off" leaves Node out, as
@@ -79,16 +82,17 @@ start)
   build "$wt" || exit 1
   cd "$wt/src/InventoryStore.App"
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
+  supervised=(); [ -z "${SUPERVISED:-}" ] || supervised=(sh -c 'SYSTEMD_EXEC_PID=$$ exec "$@"' sh)
   # The log file goes into the run's folder, as for a user who cannot write /var/log/cozart: as root (CI) it would go
   # there, outside the run, where t-lookup's log check does not look.
   INVENTORYSTORE_DATA="$D/$port" COZART_LOG_DIR="$D/$port/logs" INVENTORYSTORE_PROXY_PORT=$pp \
     ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
-    env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
+    env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup "${supervised[@]}" dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
   for _ in $(seq 300); do
-    [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }
+    [ "$(curl -s -m 3 "http://127.0.0.1:$at$health" || true)" = Healthy ] && { echo "up on http://localhost:$at, db in $D/$port"; exit 0; }
     # An app that ended (e.g. the database could not be set up) does not come up later
     kill -0 "$(cat "$D/pid-$port")" 2>/dev/null || { echo "app.sh: the app ended" >&2; rm -f "$D/pid-$port"; break; }
     sleep 0.2

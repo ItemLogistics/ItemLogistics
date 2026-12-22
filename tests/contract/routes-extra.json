@@ -4,6 +4,8 @@
 {"method":"HEAD","path":"/Inventory/Edit","kind":"head","source":"src/InventoryStore.App/Pages/Inventory/Edit.cshtml.cs:11","notes":"As /Inventory: the GET handler, which sends to the list with the item opened."},
 {"method":"HEAD","path":"/Inventory/Index","kind":"head","source":"src/InventoryStore.App/Pages/Inventory/Index.cshtml.cs:65","notes":"The alias of /Inventory."},
 {"method":"POST","path":"/Reports","kind":"unrouted","source":"src/InventoryStore.App/Node/NodeForwarding.cs:40","notes":"No route takes it: the page is mapped for GET and HEAD only, so it answers 405, or 400 without a valid token. Kept for its negative cases."},
+{"method":"HEAD","path":"/Settings","kind":"head","source":"src/InventoryStore.App/Pages/Settings/Index.cshtml.cs:168","notes":"Razor Pages answers HEAD with the GET handler."},
+{"method":"HEAD","path":"/Settings/Index","kind":"head","source":"src/InventoryStore.App/Pages/Settings/Index.cshtml.cs:168","notes":"The other address of /Settings."},
 {"method":"GET","path":"/api/docs","kind":"middleware","source":"src/InventoryStore.App/Program.cs:340","notes":"Swagger UI, redirects to /api/docs/index.html. 404 while the api module is off (Program.cs:330-339)."},
 {"method":"GET","path":"/api/docs/{**file}","kind":"middleware","source":"src/InventoryStore.App/Program.cs:340","notes":"Swagger UI: index.html and its scripts and styles; the document it shows, v1/openapi.json, is a route Node answers (routes.json). 404 while the api module is off (Program.cs:330-339)."},
 {"method":"GET","path":"/{**file}","kind":"static","source":"src/InventoryStore.App/Program.cs:308","notes":"Static files from src/InventoryStore.App/wwwroot, no sign-in needed."}

@@ -1,11 +1,12 @@
-// The pages that moved to Node in #65 steps 8 and 10f, and /Account (#13), answer HEAD and their /Index aliases too (decision 51). Razor Pages
-// answered HEAD with the GET handler, so these HEADs had no row of their own; each page's Node entry now gives
-// routes.json a HEAD row (kind minimal) for it, and routes-extra.json keeps head rows only for a page that has not moved
-// yet (/Inventory, in inventory-page.mjs). Each HEAD is recorded by status, type and Location, anonymous and as admin;
-// the aliases by their digest, as every identity. The anonymous HEAD
+// The pages that moved to Node in #65 steps 8 and 10f, /Account (#13) and Settings (step 11), answer HEAD and their /Index aliases
+// too (decision 51). Razor Pages answered HEAD with the GET handler, so these HEADs had no row of their own; each page's Node
+// entry now gives routes.json a HEAD row (kind minimal) for it, and routes-extra.json keeps head rows only for a page that has
+// not moved yet (Settings, and /Inventory in inventory-page.mjs). Each HEAD is recorded by
+// status, type and Location, anonymous and as admin; the aliases by their digest, as every identity. The anonymous HEAD
 // of /Auth/Setup and /Auth/ForgotPassword gets the redirect of a contract run, as their GET cases in auth.mjs do.
 const PAGES = ['/', '/Index', '/Public', '/Public/Index', '/UserGuide', '/UserGuide/Index', '/Offline', '/Auth/Login',
-    '/Auth/ForgotPassword', '/Auth/ResetPassword', '/Auth/Setup', '/Account', '/Clients', '/Clients/Index', '/Terminal', '/Terminal/Index'];
+    '/Auth/ForgotPassword', '/Auth/ResetPassword', '/Auth/Setup', '/Account', '/Clients', '/Clients/Index', '/Terminal', '/Terminal/Index',
+    '/Settings', '/Settings/Index'];
 const nameOf = path => (path === '/' ? 'root' : path.slice(1).toLowerCase().replace(/\//g, '-'));
 
 export default [
@@ -17,4 +18,5 @@ export default [
     { name: 'alias-public', path: '/Public/Index' },
     { name: 'alias-clients', path: '/Clients/Index' },
     { name: 'alias-terminal', path: '/Terminal/Index' },
+    { name: 'alias-settings', path: '/Settings/Index' },
 ];

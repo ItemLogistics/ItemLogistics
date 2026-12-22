@@ -22,6 +22,8 @@ public static partial class NodeHostRules
 
     /// <summary>Answered by Node, only in Development; the process tests use it.</summary>
     public const string TestPath = "/test/node-echo";
+    /// <summary>Only in Development: more entries for the table, as its JSON, for a process test's own routes.</summary>
+    public const string TestRoutesSetting = "ITEMLOGISTICS_TEST_ROUTES";
 
     /// <summary>The user guide's files (#65 step 8f): the one catch-all Node answers, looked up there in a fixed list.</summary>
     public const string GuidePattern = "/guide/{**path}";
@@ -61,21 +63,25 @@ public static partial class NodeHostRules
     /// a .NET stand-in (NodeForwarding.MapRoutes), so the app matches, signs in and checks the roles and the token, and
     /// forwards it; it answers 503 while Node cannot. One entry is one route per method and pattern (step 8d): a page
     /// gets the shell context, a GET page also answers HEAD, and each alias is a route of its own for the main pattern.</summary>
-    public static IReadOnlyList<NodeRoute> Routes(bool development) => [.. Table.Value, .. development ? new[] { new NodeRoute("GET", TestPath) } : []];
+    public static IReadOnlyList<NodeRoute> Routes(bool development) => [.. Table.Value, .. development ? new[] { new NodeRoute("GET", TestPath) } : [],
+        .. development && Environment.GetEnvironmentVariable(TestRoutesSetting) is { Length: > 0 } rows ? Read(System.Text.Json.JsonDocument.Parse(rows)) : []];
 
     private static readonly Lazy<NodeRoute[]> Table = new(() =>
+        Read(System.Text.Json.JsonDocument.Parse(typeof(NodeHostRules).Assembly.GetManifestResourceStream("forwarded-routes.json")!)));
+
+    private static NodeRoute[] Read(System.Text.Json.JsonDocument table)
     {
-        using var table = System.Text.Json.JsonDocument.Parse(typeof(NodeHostRules).Assembly.GetManifestResourceStream("forwarded-routes.json")!);
-        return [.. table.RootElement.EnumerateArray().SelectMany(Expand)];
-    });
+        using (table) return [.. table.RootElement.EnumerateArray().SelectMany(Expand)];
+    }
 
     /// <summary>The routes of one entry of the table (NodeHostRulesTests).</summary>
     public static IEnumerable<NodeRoute> Expand(System.Text.Json.JsonElement r)
     {
         var (method, pattern, page) = (r.GetProperty("method").GetString()!, r.GetProperty("pattern").GetString()!, r.TryGetProperty("page", out var p) && p.GetBoolean());
         string[] aliases = r.TryGetProperty("aliases", out var a) ? [.. a.EnumerateArray().Select(x => x.GetString()!)] : [];
+        var upload = r.TryGetProperty("upload", out var u) ? new NodeUpload(u.GetProperty("handler").GetString()!, u.GetProperty("roles").GetString()!, u.GetProperty("maxBody").GetInt64()) : null;
         return from each in (string[])[pattern, .. aliases] from m in page && method == "GET" ? ["GET", "HEAD"] : new[] { method }
-               select new NodeRoute(m, each, r.GetProperty("roles").GetString()) { Shell = page, Target = pattern };
+               select new NodeRoute(m, each, r.GetProperty("roles").GetString()) { Shell = page, Target = pattern, Upload = upload };
     }
 
     /// <summary>The path Node gets: the pattern's literal parts as written (ASP.NET matched them ignoring case and a
@@ -103,6 +109,10 @@ public sealed record NodeTarget(string Prefix, string Key, int ProcessId)
     public override string ToString() => $"NodeTarget {{ Prefix = {Prefix}, Key = <key>, ProcessId = {ProcessId} }}";
 }
 
+/// <summary>The upload of a route: a request with this ?handler=, from a visitor with one of these roles, may send a body of up
+/// to MaxBody bytes, and Node may take long to answer it (NodeForwarding). Every other request keeps the usual limits.</summary>
+public sealed record NodeUpload(string Handler, string Roles, long MaxBody);
+
 /// <summary>A route Node answers. Node's own /internal/ routes are only for the app and are never forwarded. Roles: the
 /// roles the app requires before it forwards (as [Authorize(Roles = ...)]), "*" for any signed-in visitor, null for none.
 /// Shell: a page, which gets the shell context (NodeShell); Target: the pattern whose path Node gets (an alias's main one).</summary>
@@ -113,6 +123,7 @@ public sealed record NodeRoute
     public string? Roles { get; }
     public bool Shell { get; init; }
     public string Target { get; init; }
+    public NodeUpload? Upload { get; init; }
 
     public NodeRoute(string method, string pattern, string? roles = null)
     {

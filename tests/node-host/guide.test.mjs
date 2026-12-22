@@ -14,7 +14,7 @@
 //     as every signed-in request
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -45,21 +45,23 @@ const FRAMING = new Set(['date', 'connection', 'keep-alive']);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const source = path => readFileSync(join(root, 'docs', path));
 
-function app(command, env = {}, ...rest) {
-    const run = spawnSync(join(root, 'tests/e2e/app.sh'), [command, ...(command === 'start' ? [root, port, ...rest] : [port])],
-        { env: { ...process.env, ...env }, encoding: 'utf8' });
-    assert.equal(run.status, 0, `app.sh ${command}: ${run.stdout}${run.stderr}`);
+// Not spawnSync: while that blocks, this process does not see that the stopped app closed its connections, and the next
+// fetch would take one of them ("other side closed")
+async function app(command, env = {}, ...rest) {
+    const args = [command, ...(command === 'start' ? [root, port, ...rest] : [port])];
+    await new Promise((done, failed) => execFile(join(root, 'tests/e2e/app.sh'), args, { env: { ...process.env, ...env }, encoding: 'utf8' },
+        (error, stdout, stderr) => (error ? failed(new Error(`app.sh ${command}: ${stdout}${stderr}`)) : done())));
 }
 
 let jar;
 test.before(async () => {
-    app('start', {}, 'fresh');
+    await app('start', {}, 'fresh');
     const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], { env: { ...process.env, BASE_URL: base }, encoding: 'utf8' });
     assert.equal(first.status, 0, first.stdout + first.stderr);
     jar = await signIn(base, USERS.admin.username);
 });
-test.after(() => {
-    app('stop');
+test.after(async () => {
+    await app('stop');
     rmSync(work, { recursive: true, force: true });
 });
 
@@ -231,13 +233,13 @@ test('the sign-in page and its POST with a ReturnUrl at the request-line limit a
 test('while Node cannot answer: the guide and the Reports page signed in are the sign-in check\'s 503, not signed in the sign-in redirect', async () => {
     const gone = join(work, 'gone-node.sh');
     writeFileSync(gone, `#!/bin/sh\n[ "$3" = migrate ] && exec "${process.env.ITEMLOGISTICS_NODE_EXE}" "$@"\nexit 127\n`, { mode: 0o755 });
-    app('stop');
-    app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
+    await app('stop');
+    await app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
     for (const path of ['/guide/index.html', '/guide/theme.css', '/Reports?tab=activity', '/Reports?handler=ExportCsv']) {
         const anonymous = await get(path);
         assert.equal(`${anonymous.status} ${anonymous.headers.location}`, `302 http://127.0.0.1:${port}/Auth/Login?ReturnUrl=${encodeURIComponent(path)}`, path);
         const signed = await get(path, { headers: signedIn() });
         assert.equal(`${signed.status} ${signed.body}`, '503 Signing in is not possible just now. Try again in a minute.', path);
     }
-    app('stop');
+    await app('stop');
 });

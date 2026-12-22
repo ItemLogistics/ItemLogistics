@@ -6,7 +6,7 @@
 // ActivityLogs, so the checks run only after the rows were read again, and their sign-ins are in no record.
 // renewSignIn makes the server renew a sign-in before a case (renew), in the table Sessions, which no record holds.
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Jar, send } from './http.mjs';
 import { signIn } from './identities.mjs';
@@ -52,8 +52,8 @@ export function copyJar(jar) {
 }
 
 // The checks of the page writes, merged into CHECKS of lib/writes.mjs. Each gets
-// { res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c }: jar is the case's own jar (a user of its
-// own or a new one), jarBefore a copy of it from before the request, jarUnrenewed one from before the renewal of its
+// { res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c, dataDir }: jar is the case's own jar (a user of its
+// own or a new one), dataDir the data folder, jarBefore a copy of it from before the request, jarUnrenewed one from before the renewal of its
 // sign-in (renew: true), watch the second jar of c.user signed in before the request (watch: true), c the case with
 // c.user and c.password (the new password it sets).
 export const PAGE_CHECKS = {
@@ -93,6 +93,14 @@ export const PAGE_CHECKS = {
         oldCookieStillSignsIn: await signedIn(baseUrl, jarBefore),
         renewedCopyStillSignsIn: await signedIn(baseUrl, jarUnrenewed),
     }),
+    // The certificate file of the HTTPS forms (run-direct.sh): whether it exists, its mode, and whether it is the file the
+    // case sent, byte for byte
+    'cert-file': ({ dataDir, c }) => {
+        const file = join(dataDir, 'https.pfx');
+        if (!existsSync(file)) return { exists: false };
+        const sent = (typeof c.files === 'function' ? c.files({ dataDir }) : c.files)?.certFile;
+        return { exists: true, mode: (statSync(file).mode & 0o777).toString(8), ...(sent ? { isSentFile: readFileSync(file).equals(Buffer.from(sent.content)) } : {}) };
+    },
     // The restore: the restoring device stays signed in (its account is in the backup), every other sign-in ends, as
     // every account gets a new stamp (left out of the record, see ignore)
     'restored': async ({ baseUrl, jar, watch, before, after }) => {

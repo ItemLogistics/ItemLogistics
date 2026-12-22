@@ -1,0 +1,2 @@
+<script src="/js/settings-modules.js?v=<v>">
+</script>

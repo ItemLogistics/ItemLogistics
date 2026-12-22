@@ -1,6 +1,7 @@
 using System.Net;
 using InventoryStore.Application.Localization;
 using InventoryStore.Application.Services;
+using Microsoft.AspNetCore.Http.Features;
 using Yarp.ReverseProxy.Forwarder;
 
 namespace InventoryStore.App.Node;
@@ -23,6 +24,9 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
         Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact,
         ActivityTimeout = TimeSpan.FromSeconds(15),
     };
+
+    // For the upload of a route (NodeUpload): Node sends nothing while it works on the file
+    private static readonly ForwarderRequestConfig UploadConfig = Config with { ActivityTimeout = TimeSpan.FromMinutes(20) };
 
     private readonly IReadOnlyList<NodeRoute> _routes = NodeHostRules.Routes(environment.IsDevelopment());
 
@@ -54,7 +58,12 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
         if (node.Target is { } target && (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText is { } pattern
             && NodeHostRules.Forwarded(_routes, context.Request.Method, pattern) is { } route)
         {
-            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, Config, new Transformer(target.Key, route));
+            var upload = route.Upload is { } u && u.Handler.Equals(context.Request.Query["handler"].FirstOrDefault(), StringComparison.OrdinalIgnoreCase)
+                && u.Roles.Split(',').Any(context.User.IsInRole) ? u : null;
+            // The limit can no longer be set once something has begun to read the body: then the usual one stays
+            if (upload is not null && context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+                size.MaxRequestBodySize = upload.MaxBody;
+            var error = await forwarder.SendAsync(context, target.Prefix, NodeServer.Client, upload is null ? Config : UploadConfig, new Transformer(target.Key, route));
             // Nothing sent yet: what Node may have set is cleared, and the stand-in answers 503.
             if (error == ForwarderError.None || context.Response.HasStarted) return;
             context.Response.Clear();
@@ -111,8 +120,11 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
             CancellationToken cancel)
         {
             var proxied = await base.TransformResponseAsync(context, response, cancel);
-            // Node stored the app's time zone (the setup page, #65 step 8j): the cached one is read again
-            if (context.Response.Headers["X-Internal-Reload"] == "timezone") context.RequestServices.GetRequiredService<Services.AppTimeZone>().Reload();
+            // What the app keeps in memory and Node changed, separated by commas: the stored time zone is read again, a running
+            // tunnel is stopped before the answer goes on (tunnels were switched off)
+            foreach (var what in context.Response.Headers["X-Internal-Reload"].ToString().Split(',', StringSplitOptions.TrimEntries))
+                if (what == "timezone") context.RequestServices.GetRequiredService<Services.AppTimeZone>().Reload();
+                else if (what == "tunnels") await context.RequestServices.GetRequiredService<Services.TunnelService>().StopAsync();
             foreach (var name in context.Response.Headers.Keys.Where(NodeHostRules.IsInternal).ToList())
                 context.Response.Headers.Remove(name);
             return proxied;

@@ -18,6 +18,12 @@ export default withoutCsrf([
     post('change-password-wrong', 'ChangePassword', { currentPassword: password, newPassword: password, confirmPassword: password }),
 
     post('add-user-taken', 'AddUser', { 'add.Username': 'c-mgr', 'add.Password': password, 'add.Role': 'Viewer' }),
+    // No field at all: refused like the empty form, or for a user 0, whom nobody has
+    post('change-password-none', 'ChangePassword', {}, ['admin', 'manager', 'viewer']),
+    post('add-user-none', 'AddUser', {}, ADMIN),
+    post('edit-user-none', 'EditUser', {}, ADMIN),
+    post('toggle-suspend-none', 'ToggleSuspend', {}, ADMIN),
+    post('delete-user-none', 'DeleteUser', {}, ADMIN),
     // The server asks for a username of at least 3 characters and a password of at least 8, like Setup (#83).
     post('add-user-empty', 'AddUser', { 'add.Username': '', 'add.Password': '', 'add.Role': 'Viewer' }, ADMIN),
     post('add-user-short-name', 'AddUser', { 'add.Username': ' ab ', 'add.Password': password, 'add.Role': 'Viewer' }, ADMIN),

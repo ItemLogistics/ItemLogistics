@@ -103,7 +103,8 @@ jobs:
       - name: .NET SDK
         run: sh .forgejo/scripts/dotnet-sdk.sh
 
-      # openssl: the test CA of phase L of the contract test (tests/contract/lib/upstream.mjs, #65 step 7c)
+      # openssl: the test CA of phase L of the contract test (tests/contract/lib/upstream.mjs, #65 step 7c) and the
+      # certificate of its direct run (tests/contract/writes/settings-network.mjs, step 11)
       - name: Tools
         run: |
           apt-get update -qq
@@ -133,6 +134,10 @@ jobs:
       #   here, with fetch and no browser. app.sh starts the bundle beside the app, Node alone answers the routes of
       #   NodeHostRules.Routes since #65 step 3g, and every record, the header records made from the .NET handlers too,
       #   must stay the same.
+      # hosting, ports 5051, 80, 443 and 8443 of this container: the last two phases of the contract run, the front door (#65 step 12)
+      #   and the direct run without a reverse proxy (step 11). They take ports of their own, so they run beside it here, one
+      #   after the other (HOSTING=0 leaves them out there).
+      # The app is built once for all four (app.sh build, then APP_BUILT=1).
       # node-host, port 7155: the app starts, restarts and stops the Node server, and forwards to it; the moved routes
       #   answer 503 while Node cannot, and Node gives the answers recorded from the .NET handlers
       #   (tests/node-host/moved.json).
@@ -145,16 +150,19 @@ jobs:
           export HOME=/root
           out=$(mktemp -d)
           run() { name=$1; shift; "$@" >"$out/$name" 2>&1 && echo 0 >"$out/$name.rc" || echo $? >"$out/$name.rc"; }
-          run contract env PORT=7153 CHECK_WRITES=1 tests/contract/run.sh &
+          tests/e2e/app.sh build .
+          export APP_BUILT=1
+          run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
+          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; exit $rc' &
           run node-host env PORT=7155 tests/node-host/run.sh &
           run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
           wait
           bad=0
-          for name in contract node-host shared-db; do
+          for name in contract hosting node-host shared-db; do
             echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
             [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
           done
-          for name in contract node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          for name in contract hosting node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
           exit $bad
 
       # Only the app logs: never .data/<port>/, which holds a database and keys

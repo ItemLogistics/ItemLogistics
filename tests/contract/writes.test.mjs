@@ -7,9 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
-import { LANGS, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { LANGS, loadCases, loadRoutes, matchCase, refusedBy, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
-import { CHECKS, LAST_AREAS, NO_WRITE_CASE, PHASE_L_AREAS, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, caseHeaders, loadWrites,
+import { CHECKS, DIRECT_AREAS, LAST_AREAS, NO_WRITE_CASE, PHASE_L_AREAS, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, caseHeaders, loadWrites,
     numberLexemes, phaseAreas, writeKey, writesArea } from './lib/writes.mjs';
 import { labelCases } from './lib/write-ids.mjs';
 import { PAGE_USERS } from './lib/page-fixtures.mjs';
@@ -144,6 +144,25 @@ test('every unsafe /api route and every page post has a write case or a reason i
     assert.deepEqual(problems, []);
 });
 
+// #65 step 11: every form of Settings is on record without any field, sent by a role that may use it, in phase A where it
+// writes nothing, else as a write case, and in phase A sent by every role it refuses. The locations have their own page
+// for that from step 10 on.
+const LOCATION_FORMS = ['CreateLocation', 'RenameLocation', 'DeleteLocation', 'SetItemLocation'];
+test('every POST handler of Settings has a case without any field, and one for the roles below Admin', async () => {
+    const phaseA = (await loadCases()).flatMap(a => a.cases), all = [...phaseA, ...areas.flatMap(a => a.cases)];
+    const handlers = routes.filter(r => r.method === 'POST' && r.path.startsWith('/Settings?handler=')).map(r => r.path.split('=')[1]);
+    assert.ok(handlers.length > 20);
+    const of = (list, handler) => list.filter(c => c.method === 'POST' && c.path === `/Settings?handler=${handler}`);
+    const problems = handlers.filter(h => !LOCATION_FORMS.includes(h)).flatMap(h => {
+        const empty = of(all, h).some(c => c.form && !c.files && c.csrf !== false && !Object.keys(c.form).length
+            && (c.identity ? c.identity === 'admin' : (c.identities ?? ['admin']).includes('admin')));
+        const sent = new Set(of(phaseA, h).filter(c => c.csrf !== false).flatMap(c => c.identities ?? IDENTITIES));
+        return [...empty ? [] : [`${h}: no case without a field`],
+            ...refusedBy(['admin']).filter(i => !sent.has(i)).map(i => `${h}: not sent as ${i}`)];
+    });
+    assert.deepEqual(problems, []);
+});
+
 test('the writes that end a sign-in run in the last areas, and only on users of their own', () => {
     for (const { area, cases } of areas)
         for (const c of cases.filter(c => SESSION_ENDING.has(c.verify))) {
@@ -154,15 +173,15 @@ test('the writes that end a sign-in run in the last areas, and only on users of 
     assert.deepEqual(WRITE_AREAS.slice(-LAST_AREAS.length), LAST_AREAS);
 });
 
-test('pages-data and reads are the first areas; the phase L areas are areas, outside the last areas; phaseAreas picks phase B or the named ones', () => {
+test('pages-data and reads are the first areas; the areas of phase L and of the direct run are areas, outside the last areas; phaseAreas picks phase B or the named ones', () => {
     assert.deepEqual(WRITE_AREAS.slice(0, 2), ['pages-data', 'reads']);
     assert.equal(WRITE_AREAS[WRITE_AREAS.length - LAST_AREAS.length - 1], 'signin-brake');
-    for (const area of PHASE_L_AREAS) {
+    for (const area of [...PHASE_L_AREAS, ...DIRECT_AREAS]) {
         assert.ok(WRITE_AREAS.includes(area), area);
         assert.ok(!LAST_AREAS.includes(area), area);
     }
     const names = list => list.map(a => a.area);
-    assert.deepEqual(names(phaseAreas(areas)), WRITE_AREAS.filter(a => !PHASE_L_AREAS.includes(a)));
+    assert.deepEqual(names(phaseAreas(areas)), WRITE_AREAS.filter(a => ![...PHASE_L_AREAS, ...DIRECT_AREAS].includes(a)));
     assert.deepEqual(names(phaseAreas(areas, PHASE_L_AREAS)), PHASE_L_AREAS);
     assert.throws(() => phaseAreas(areas, ['nothing']), /no write area nothing/);
 });

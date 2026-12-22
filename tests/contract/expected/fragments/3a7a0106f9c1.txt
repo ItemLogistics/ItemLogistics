@@ -1,0 +1,212 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Settings"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option selected="selected" value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Change Password"
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"General"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Users"
+</a>
+<a class="nav-link" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Network"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Public View"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Database"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Notifications"
+</a>
+<a class="nav-link active" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Modules"
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Categories"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Tags"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Number Templates"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Vendors"
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="mb-3">
+<a class="text-decoration-none small" href="/Settings?tab=modules">
+<i class="bi bi-arrow-left me-1">
+</i>
+"Modules"
+</a>
+</div>
+<div class="card mb-3" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+<i class="bi bi-cash-coin me-2">
+</i>
+"Cost & Valuation"
+</div>
+<div class="card-body">
+<form action="/Settings?handler=SaveCostSettings" class="row g-2 align-items-end" method="post">
+<div class="col-auto">
+<label class="form-label small mb-1">
+"Currency symbol"
+</label>
+<input class="form-control" maxlength="8" name="currency" style="width:120px" type="text" value="$">
+</div>
+<div class="col-auto">
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<div class="card" style="max-width: 1080px;">
+<div class="card-header d-flex align-items-center justify-content-between">
+<span class="fw-semibold">
+"Valuation summary"
+</span>
+<button class="btn btn-sm btn-outline-secondary" onclick="loadValuation()" title="Reload" type="button">
+<i class="bi bi-arrow-repeat">
+</i>
+</button>
+</div>
+<div class="card-body">
+<div class="alert alert-danger d-none" id="val-error">
+</div>
+<div class="row g-3 mb-3" id="val-summary">
+</div>
+<div class="text-center text-muted py-3 d-none" id="val-empty">
+"No item costs recorded yet. Add a unit cost on an item's edit panel."
+</div>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+<thead>
+<tr>
+<th>
+"Item"
+</th>
+<th>
+"Category"
+</th>
+<th class="text-end">
+"Qty"
+</th>
+<th class="text-end">
+"Unit Cost"
+</th>
+<th class="text-end">
+"Line Value"
+</th>
+<th class="text-end">
+"Book Value"
+</th>
+</tr>
+</thead>
+<tbody id="val-tbody">
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>

@@ -21,6 +21,10 @@ export default [
             identity === 'admin' ? { times: true } : {}))),
     // The format "datetime": the last sign-in in the user list of Settings, which stays .NET's (its answer as status only)
     { name: 'utc-times-datetime', method: 'GET', path: '/Settings?tab=users', identity: 'admin', lang: 'en', statusOnly: true, times: true },
+    // Settings on rows the base seed has not: suspended users (lib/page-fixtures.mjs), a category whose items need a
+    // location, and the hostile texts; before the hostile user signs in
+    ...['users', 'categories'].flatMap(tab => ['en', 'de'].map(lang =>
+        page(`settings-${tab}${lang === 'de' ? '-de' : ''}`, `/Settings?tab=${tab}`, 'admin', lang))),
     page('public', '/Public', 'anonymous', 'en', { whole: true, maskTimes: true }),
     page('public-de', '/Public', 'anonymous', 'de', { whole: true, maskTimes: true }),
     page('hostile-frame', '/Error', 'd-hostile', 'en', undefined, { setting: HOSTILE_CURRENCY }),

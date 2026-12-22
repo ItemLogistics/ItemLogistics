@@ -12,6 +12,8 @@
 //   form, json  the body; owner, csrf, tokenOf: see identities.mjs (tokenOf: the -wrong-csrf cases of wrongCsrf)
 //   statusOnly  true: record status, content type and Location, but not the body (a database backup, a file that
 //               changes with every build or is too large for one line); see answerDigest in digest.mjs
+//   firstBytes  a number: a download too large to keep (the database backup) is recorded by its status, type, the headers
+//               a browser saves it by (the stamp in the file name as <stamp>) and its first bytes, see startAnswer
 //   noCsrfAs    the identities withoutCsrf sends the request as without the token, when they are not the signed-in
 //               identities of the case: a page route sent only to the identities it refuses still checks the token of
 //               the allowed ones before the handler runs, and the sign-in pages check it for anonymous too
@@ -35,6 +37,8 @@ import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest, contentType } from './digest.mjs';
 import { bytesAnswer } from './csv-records.mjs';
 import { fingerprintAnswer } from './fingerprint.mjs';
+import { withoutDropped } from './hosting-changes.mjs';
+import hostingChanges from '../changes-hosting.mjs';
 
 export const LANGS = ['de', 'en'];
 const dir = new URL('../', import.meta.url);
@@ -163,15 +167,30 @@ export function expand(c, off = false) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, json, owner, csrf, tokenOf, statusOnly, bytes } = c;
+    const { method, path, json, owner, csrf, tokenOf, statusOnly } = c;
+    const bytes = c.bytes || !!c.firstBytes;
     const form = typeof c.form === 'function' ? c.form({ lang }) : c.form;
     const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf, bytes });
     return caseRecord(res, c, statusOnly ? { ...options, statusOnly } : options);
 }
 
-// caseRecord(res, c, options): the record of a case's answer: byte for byte with bytes, else pageRecord. Phase B
-// (lib/writes.mjs) records its answers the same way.
-export const caseRecord = (res, c, options) => (c.bytes
+// startAnswer(res, count, options): the record of a download by its start: the status, the type, Content-Disposition,
+// Cache-Control and Vary (null where missing), whether Content-Length is the length of the body, and the first count
+// bytes as text (latin1, so any byte shows). Any answer without Content-Disposition is recorded as usual.
+export function startAnswer(res, count, options) {
+    const disposition = res.headers.get('content-disposition');
+    if (disposition === null) return answerDigest(res, options);
+    return {
+        status: res.status, type: res.headers.get('content-type'), disposition: disposition.replace(/\d{8}_\d{6}/g, '<stamp>'),
+        cache: res.headers.get('cache-control'), vary: res.headers.get('vary'),
+        lengthFits: Number(res.headers.get('content-length')) === res.bytes.length,
+        start: res.bytes.subarray(0, count).toString('latin1'),
+    };
+}
+
+// caseRecord(res, c, options): the record of a case's answer: byte for byte with bytes, by its start with firstBytes,
+// else pageRecord. Phase B (lib/writes.mjs) records its answers the same way.
+export const caseRecord = (res, c, options) => (c.firstBytes ? startAnswer(res, c.firstBytes, options) : c.bytes
     ? bytesAnswer(res, { ...options, maskColumns: c.maskColumns }) : pageRecord(res, c.fingerprint, options));
 
 // pageRecord(res, fingerprint, options): the fingerprint record of a page answered 200 as text/html when the case asks
@@ -183,9 +202,12 @@ export function pageRecord(res, fingerprint, options) {
 
 const expectedUrl = area => new URL(`expected/${area}.json`, dir);
 
+// The records of expected/<area>.json. With APP_FRONT=node the header lists in them lose the headers that front never
+// sends (changes-hosting.mjs); expected/hosting.json is judged record by record (live/hosting.test.mjs).
 export function readExpected(area) {
     try {
-        return JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
+        const records = JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
+        return process.env.APP_FRONT === 'node' && area !== 'hosting' ? withoutDropped(hostingChanges, records) : records;
     } catch (e) {
         if (e.code === 'ENOENT') return {};
         throw e;

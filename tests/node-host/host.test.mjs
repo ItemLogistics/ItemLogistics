@@ -3,7 +3,7 @@
 // The tests run in order and share one database: the first one creates the admin, so no request is sent to setup.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,19 +28,20 @@ const spyDir = mkdtempSync(join(tmpdir(), 'node-host-spy-'));
 const POISON = { NODE_OPTIONS: '--require /nonexistent/node-host-poison.js', NODE_PATH: '/nonexistent' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test.after(() => {
-    app('stop');
+test.after(async () => {
+    await app('stop');
     for (const dir of [logs, spyDir]) rmSync(dir, { recursive: true, force: true });
 });
 
 // Runs app.sh; a variable given as undefined is removed from the environment.
-function app(command, env = {}, ...rest) {
+// Not spawnSync: while that blocks, this process does not see that the stopped app closed its connections, and the next
+// fetch would take one of them ("other side closed")
+async function app(command, env = {}, ...rest) {
     const merged = { ...process.env, COZART_LOG_DIR: logs, ...env };
     for (const [name, value] of Object.entries(merged)) if (value === undefined) delete merged[name];
-    const run = spawnSync(appSh, [command, ...(command === 'start' ? [root, port, ...rest] : [port])], {
-        env: merged, encoding: 'utf8',
-    });
-    assert.equal(run.status, 0, `app.sh ${command}: ${run.stdout}${run.stderr}`);
+    const args = [command, ...(command === 'start' ? [root, port, ...rest] : [port])];
+    await new Promise((done, failed) => execFile(appSh, args, { env: merged, encoding: 'utf8' },
+        (error, stdout, stderr) => (error ? failed(new Error(`app.sh ${command}: ${stdout}${stderr}`)) : done())));
 }
 const appPid = () => Number(readFileSync(join(data, `pid-${port}`), 'utf8'));
 const alive = pid => existsSync(`/proc/${pid}`) && !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, 'utf8'));
@@ -117,7 +118,7 @@ function files(dir) {
 }
 
 test('Node starts clean, listens on loopback only and answers through the app', async () => {
-    app('start', { ITEMLOGISTICS_NODE_MODE: undefined, ...POISON }, 'fresh');
+    await app('start', { ITEMLOGISTICS_NODE_MODE: undefined, ...POISON }, 'fresh');
     const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], {
         env: { ...process.env, BASE_URL: base }, encoding: 'utf8',
     });
@@ -197,24 +198,24 @@ test('Node killed: the moved routes answer 503 until Node is back, the rest of t
 
 test('app stopped: Node stops with it', async () => {
     const node = await theNode();
-    app('stop'); // waits until the app and its children are gone, else kills them and says so
+    await app('stop'); // waits until the app and its children are gone, else kills them and says so
     assert.equal(alive(node), false);
     assert.match(appLog(), /"reason":"stdin closed"/);
     assert.match(appLog(), /The Node server stopped\n/);
 });
 
 test('app killed: Node stops when its stdin closes', async () => {
-    app('start');
+    await app('start');
     const node = await theNode();
     process.kill(appPid(), 'SIGKILL');
     await waitFor('Node gone after the app was killed', () => !alive(node), 6_000);
-    app('stop');
+    await app('stop');
 });
 
 test('the key: new at every start of Node, only on its stdin, never in a log', async () => {
     const keys = join(spyDir, 'keys.txt'); // not under logs, which appLog reads
     const spy = { SPY_NODE: nodeExe, SPY_KEYS: keys, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/spy-node.sh') };
-    app('start', spy);
+    await app('start', spy);
     const read = () => (existsSync(keys) ? readFileSync(keys, 'utf8').trim().split('\n') : []);
     const node = await theNode();
     process.kill(node, 'SIGKILL');
@@ -226,7 +227,7 @@ test('the key: new at every start of Node, only on its stdin, never in a log', a
     assert.notEqual(one, two);
     const now = await theNode();
     assert.ok(!cmdline(now).join(' ').includes(two) && !environ(now).join(' ').includes(two));
-    app('stop');
+    await app('stop');
     const log = appLog();
     assert.match(log, /The Node server is ready/);
     for (const key of [one, two]) {
@@ -237,32 +238,32 @@ test('the key: new at every start of Node, only on its stdin, never in a log', a
 
 test('much on stderr before Node starts: the app reads it from the start and logs it as warnings', async () => {
     const noisy = { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/noisy-node.sh') };
-    app('start', { ...noisy, APP_HEALTH: '/health' });
+    await app('start', { ...noisy, APP_HEALTH: '/health' });
     // Unread, the 300 kB would fill the pipe: the shim would block and Node would never be ready.
     await waitFor('/health?node=1 healthy', async () => (await health('/health?node=1')) === '200 Healthy');
     assert.match(appLog(), /warn: InventoryStore\.App\.Node\.NodeServer\[0\]\n\s+Node: node-host stderr marker\n/);
-    app('stop');
+    await app('stop');
 });
 
 test('ITEMLOGISTICS_NODE_MODE is no longer read (#65 step 3g): with off, Node starts too, and the log says so', async () => {
-    app('start', { ITEMLOGISTICS_NODE_MODE: 'off' });
+    await app('start', { ITEMLOGISTICS_NODE_MODE: 'off' });
     await theNode();
     assert.equal(await health('/health?node=1'), '200 Healthy');
     assert.equal(JSON.parse((await get('/test/node-echo')).text).server, 'node');
     assert.match(appLog(), /ITEMLOGISTICS_NODE_MODE is no longer read: the Node server always runs/);
-    app('stop');
+    await app('stop');
 });
 
 test('a hung Node: a forwarded GET gets the 503 after 15 s, not 100 s', async () => {
     const hung = { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh') };
-    app('start', hung);
+    await app('start', hung);
     const started = Date.now();
     const res = await get('/test/node-echo');
     const seconds = (Date.now() - started) / 1000;
     assert.equal(`${res.status} ${res.text} ${res.headers.get('cache-control')}`, DOWN[0]);
     assert.ok(seconds >= 14 && seconds < 30, `answered after ${seconds} s`);
     assert.equal(await health('/health?node=1'), '200 Healthy', 'Node itself still answers');
-    app('stop');
+    await app('stop');
 });
 
 // Node sets up the database before the start (#65 step 4): without it the app cannot know its tables are right.
@@ -282,14 +283,14 @@ test('a missing Node: the app does not start, and the log says why', () => {
 test('Node gone after the start: the moved routes answer 503, the rest of the app answers, the deep check and the log say why', async () => {
     const gone = join(spyDir, 'gone-node.sh');
     writeFileSync(gone, `#!/bin/sh\n[ "$3" = migrate ] && exec "${nodeExe}" "$@"\necho 'node-host: gone' >&2\nexit 127\n`, { mode: 0o755 });
-    app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
+    await app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
     assert.equal(await health(), '200 Healthy');
     assert.equal(await health('/health?node=1'), '503 Node server unavailable');
     assert.deepEqual(await unavailable(), DOWN);
     await withoutNode();
     await waitFor('the reason in the log', () => /node-host: gone/.test(appLog()));
     assert.deepEqual(nodeChildren(appPid()), []);
-    app('stop');
+    await app('stop');
 });
 
 // The routes Node answers (NodeHostRules.Routes, #65 step 3c), with the paths ASP.NET matches loosely (case, a trailing
@@ -353,7 +354,7 @@ test('the moved routes: Node gives the answers recorded from the .NET handlers (
     const seed = spawnSync(process.execPath, [join(root, 'tests/contract/seed-contract.mjs'), join(data, port)], { encoding: 'utf8' });
     assert.equal(seed.status, 0, seed.stdout + seed.stderr); // the users of every role
 
-    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mark-node.sh') });
+    await app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mark-node.sh') });
     const answers = await movedAnswers();
     assert.deepEqual(Object.entries(answers).filter(([, a]) => a.served !== 'node').map(([k]) => k), [], 'answered by Node');
     for (const answer of Object.values(answers)) delete answer.served;
@@ -373,14 +374,14 @@ test('the moved routes: Node gives the answers recorded from the .NET handlers (
     const spoofed = await get('/manifest.webmanifest', { 'X-Internal-Roles': 'Viewer' });
     assert.equal(spoofed.headers.get(MARK), 'node');
     assert.ok(JSON.parse(spoofed.text).shortcuts.some(s => s.url === '/Terminal'), 'not signed in: the Terminal is there');
-    app('stop');
+    await app('stop');
 });
 
 // While Node does not answer the sign-in check (#65 step 5c) nobody is signed out: what needs a sign-in answers 503 with
 // Retry-After once NodeSessions gives up (3 s), no cookie is touched, and the same cookie counts again when Node answers.
 test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-After, not a sign-out', async () => {
     const flag = join(spyDir, 'hang-check');
-    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_CHECK: flag });
+    await app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_CHECK: flag });
     const jar = await signIn(base, USERS.admin.username);
     assert.match(jar.header, /(^|; )inv_session=[A-Za-z0-9_-]{43}(;|$)/);
     const asAdmin = path => get(path, { Cookie: jar.header, 'Accept-Language': 'en' });
@@ -404,7 +405,7 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
 
     rmSync(flag);
     assert.equal((await asAdmin('/Inventory')).status, 200, 'still signed in once Node answers');
-    app('stop');
+    await app('stop');
 });
 
 // While Node takes the notification routes and the test mail and never answers (#65 step 6c, #12): the Test buttons of
@@ -414,7 +415,7 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
 // messages, which wait in the database until Node sends them.
 test('a hung Node: the notification tests and the test mail get 503, a stock change still queues', async () => {
     const flag = join(spyDir, 'hang-notify');
-    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
+    await app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
     const db = new DatabaseSync(join(data, port, 'inventory-dev.db'), { timeout: 5000 });
     const sql = (text, ...values) => db.prepare(text).all(...values);
     try {
@@ -484,6 +485,6 @@ test('a hung Node: the notification tests and the test mail get 503, a stock cha
     } finally {
         db.close();
         rmSync(flag, { force: true });
-        app('stop');
+        await app('stop');
     }
 });

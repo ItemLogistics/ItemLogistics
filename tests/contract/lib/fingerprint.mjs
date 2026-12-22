@@ -28,6 +28,7 @@
 //                 (sortOldCheckouts)
 //   dropOptions   the id or name of a <select> whose options are left out (the time zones of the setup page and of
 //                 Settings: from the machine, labelled and ordered by the offset of the day)
+//   maskPort      a text of four or five digits only is <port>: the listening port on the network tab of Settings
 //   maskDays, relative, keepYear, relativeExpiry  dates and counts relative to the day of the run (lib/report-masks.mjs)
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -159,6 +160,7 @@ export function normalize(html, options = {}) {
         if (dropping) continue;
         let text = tok.t === 'raw' ? mask(tok.text) : mask(maskReport(collapse(decode(tok.text)), options, stack));
         if (!text) continue;
+        if (options.maskPort && /^\d{4,5}$/.test(text)) text = '<port>';
         if (inside(s => s.name === 'footer')) text = text.replace(/\b(?:19|20)\d{2}\b/g, '<year>');
         if (options.maskTimes) {
             if (inside(s => s.name === 'time' && hasClass(s, 'js-dt'))) text = '<time>';

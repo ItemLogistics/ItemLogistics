@@ -1,0 +1,195 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Einstellungen"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Passwort ändern"
+</option>
+<option value="/Settings?tab=general">
+"Allgemein"
+</option>
+<option value="/Settings?tab=users">
+"Benutzer"
+</option>
+<option value="/Settings?tab=network">
+"Netzwerk"
+</option>
+<option value="/Settings?tab=publicview">
+"Öffentliche Ansicht"
+</option>
+<option value="/Settings?tab=database">
+"Datenbank"
+</option>
+<option value="/Settings?tab=notifications">
+"Benachrichtigungen"
+</option>
+<option selected="selected" value="/Settings?tab=modules">
+"Module"
+</option>
+<option value="/Settings?tab=categories">
+"Kategorien"
+</option>
+<option value="/Settings?tab=tags">
+"Schlagwörter"
+</option>
+<option value="/Settings?tab=locations">
+"Lagerorte"
+</option>
+<option value="/Settings?tab=numbers">
+"Nummernvorlagen"
+</option>
+<option value="/Settings?tab=vendors">
+"Dienstleister"
+</option>
+<option value="/Settings?tab=info">
+"App-Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Passwort ändern"
+</a>
+<div class="page-sidenav-section">
+"Administration"
+</div>
+<a class="nav-link" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"Allgemein"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Benutzer"
+</a>
+<a class="nav-link" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Netzwerk"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Öffentliche Ansicht"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Datenbank"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Benachrichtigungen"
+</a>
+<a class="nav-link active" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Module"
+</a>
+<div class="page-sidenav-section">
+"Inventar"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Kategorien"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Schlagwörter"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Lagerorte"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Nummernvorlagen"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Dienstleister"
+</a>
+<div class="page-sidenav-section">
+"Über"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App-Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="mb-3">
+<a class="text-decoration-none small" href="/Settings?tab=modules">
+<i class="bi bi-arrow-left me-1">
+</i>
+"Module"
+</a>
+</div>
+<div class="card" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+<i class="bi bi-box-seam me-2">
+</i>
+"Kits & Sets"
+</div>
+<div class="card-body">
+<form action="/Settings?handler=SaveKitsSettings" method="post">
+<div class="form-check form-switch mb-3">
+<input checked="" class="form-check-input" id="kits-reconcile" name="reconcileEnabled" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="kits-reconcile">
+"Verbrauchsartikel bei der Rückgabe abgleichen"
+</label>
+<div class="form-text">
+"Bei der Rückgabe eines Kits wird gefragt, wie viele Verbrauchsartikel verbraucht wurden. Der unverbrauchte Rest kommt zurück in den Bestand. Ein Kit lässt sich auch ohne Zählen zurückgeben. Es steht dann unter"
+<strong>
+"Berichte → Abgleich"
+</strong>
+"und kann später gezählt werden."
+</div>
+</div>
+<div class="mb-3">
+<label class="form-label small mb-1">
+"Bei der Rückgabe wird gezählt:"
+</label>
+<div class="form-check">
+<input checked="" class="form-check-input" id="kits-mode-used" name="mode" type="radio" value="used">
+<label class="form-check-label" for="kits-mode-used">
+<strong>
+"Verbraucht"
+</strong>
+"– was verbraucht wurde"
+</label>
+</div>
+<div class="form-check">
+<input class="form-check-input" id="kits-mode-remain" name="mode" type="radio" value="remain">
+<label class="form-check-label" for="kits-mode-remain">
+<strong>
+"Übrig"
+</strong>
+"– was unverbraucht zurückkam"
+</label>
+</div>
+<div class="form-text">
+"Beim späteren Abgleich wird immer gezählt, was übrig ist."
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>

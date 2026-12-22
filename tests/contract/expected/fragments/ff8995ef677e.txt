@@ -1,0 +1,4 @@
+<script src="/lib/qrcode/qrcode.js">
+</script>
+<script src="/js/settings-network.js?v=<v>">
+</script>

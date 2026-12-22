@@ -50,14 +50,16 @@ test('forwarded-routes.json is the table (npm run routes writes it)', () => {
     assert.equal(new Set(rows.map((r) => `${r.method} ${r.pattern}`)).size, rows.length, 'an entry twice');
 });
 
-test('the handlers and the module of an entry are written after its aliases, and only where it has them', () => {
+test('the handlers, the upload and the module of an entry are written after its aliases, and only where it has them', () => {
     assert.equal(routesJson([
         { module: 'reports', handlers: ['ExportCsv', 'ExportLostCsv'], aliases: ['/B/Index'], page: true, method: 'GET', pattern: '/B', roles: 'Admin' },
         { method: 'GET', pattern: '/A', roles: null, module: 'kits' },
         { method: 'GET', pattern: '/C', roles: '*' },
+        { method: 'POST', pattern: '/C', roles: '*', module: 'c', upload: { maxBody: 5, roles: 'Admin', handler: 'Take' }, handlers: ['Take'] },
     ]), '[\n{"method":"GET","pattern":"/A","roles":null,"module":"kits"},\n'
         + '{"method":"GET","pattern":"/B","roles":"Admin","page":true,"aliases":["/B/Index"],"handlers":["ExportCsv","ExportLostCsv"],"module":"reports"},\n'
-        + '{"method":"GET","pattern":"/C","roles":"*"}\n]\n');
+        + '{"method":"GET","pattern":"/C","roles":"*"},\n'
+        + '{"method":"POST","pattern":"/C","roles":"*","handlers":["Take"],"upload":{"handler":"Take","roles":"Admin","maxBody":5},"module":"c"}\n]\n');
 });
 
 test('every entry has its route in the app', () => {
@@ -69,6 +71,14 @@ test('every route of the app is in the table, but /internal/ and the test route'
         && !FORWARDED.some((f) => f.method === r.method && covers(f.pattern, r.path)));
     assert.deepEqual(outside.map((r) => `${r.method} ${r.path}`), []);
     assert.ok(appRoutes.some((r) => r.method === 'POST' && r.path === '/internal/layout'));
+});
+
+test('an upload names a handler of its own page and only roles the entry lets in', () => {
+    for (const { method, pattern, roles, handlers, upload } of FORWARDED.filter((r) => r.upload !== undefined)) {
+        assert.ok(method === 'POST' && handlers?.includes(upload!.handler), `${method} ${pattern}: ${upload!.handler}`);
+        assert.deepEqual(upload!.roles.split(',').filter((r) => !(roles === '*' ? ROLE_NAMES : (roles ?? '').split(',')).includes(r)), [], pattern);
+        assert.ok(Number.isSafeInteger(upload!.maxBody) && upload!.maxBody > 0, pattern);
+    }
 });
 
 test('each pattern passes the NodeRoute rule and the roles are the app\'s', () => {
