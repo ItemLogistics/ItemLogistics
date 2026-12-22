@@ -3,8 +3,10 @@
 //   app saves the same item SAVES times through /Inventory?handler=EditItem, each time with another minimum. EF writes
 //   every column of the item, CheckedOutCount too, so a save that read before a checkout and wrote after it would lose the
 //   checkout. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one checkout push and one item.checkout
-//   webhook each, the last minimum in place, every answer within 10 s. With UNSAFE=1 a save that reads outside the lock
-//   takes the place of the app's, so the check must find lost checkouts (to see that it can).
+//   webhook each, the last minimum in place, every answer within 10 s. All the while the item's category and a tag change
+//   (step 11), in turn through the Settings page and by the function of the new page (server/src/stock/item-fields.ts) on a
+//   connection of its own. Wanted: a row in the activity log for each change, and the last one in place. With UNSAFE=1 a
+//   save that reads outside the lock takes the place of the app's, so the check must find lost checkouts (to see that it can).
 // scans (step 10c): LISTS lists of "Scan several" to a person (POST /api/scan/move), each sent twice at the same time, as a page
 //   does that got no answer, every third one also asked about (GET, which discards a list that is not booked), and every
 //   fourth brought back by another list, beside the same saves of the item. Wanted: both copies and the question agree, a
@@ -16,8 +18,12 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afToken, send } from '../contract/lib/http.mjs';
 import { signIn } from '../contract/lib/identities.mjs';
+import { dbAccess } from '../../server/src/lib/db-access.ts';
+import { bookStock } from '../../server/src/stock/change.ts';
+import { setItemCategory, setItemTag } from '../../server/src/stock/item-fields.ts';
 
 export const DRILL = 'Shared drill race';
+const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
 const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
@@ -28,6 +34,8 @@ export function seedDrill(db, now, userId) {
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType, CheckedOutCount, LostCount, OutForMaintenanceCount)
         VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 1, 0, 0, 0)`).run(DRILL, START, now, now, userId);
+    for (const name of CATEGORIES) db.prepare('INSERT INTO Categories (Name, LocationRequired) VALUES (?, 0)').run(name);
+    db.prepare('INSERT INTO Tags (Name) VALUES (?)').run(TAG);
 }
 
 // A signed-in browser: post(path, { json | form | files }) with the antiforgery token of its sign-in
@@ -63,12 +71,37 @@ async function saveUnsafe(file, itemId, minimum) {
     return { status: 200, text: '{"success":true}', ms: 0, at: performance.now() };
 }
 
+// Changes the item's category and its tag, the nth time: category 1 or 2 and the tag on or off in turn, through the page or by Node's function
+function fieldChanges(file, visitor, itemId) {
+    const db = open(file);
+    const [one, two] = CATEGORIES.map(name => db.prepare('SELECT Id FROM Categories WHERE Name = ?').get(name).Id);
+    const tag = db.prepare('SELECT Id FROM Tags WHERE Name = ?').get(TAG).Id;
+    db.close();
+    const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
+    const book = async body => {
+        const s = performance.now();
+        try {
+            await bookStock(access, { id: null, username: 'race' }, text, Date.now, body, { request: null });
+            return { status: 200, text: '{"success":true}', ms: performance.now() - s };
+        } catch (e) { return { status: 0, text: e.message, ms: performance.now() - s }; }
+    };
+    const page = (handler, form) => visitor.post(`/Settings?handler=${handler}`, { form });
+    return async n => {
+        const category = n % 2 ? two : one, assigned = n % 2 === 1;
+        return n % 4 < 2
+            ? [await page('SetItemCategory', { itemId: String(itemId), newCategoryId: String(category) }),
+                await page('SetItemTag', { itemId: String(itemId), tagId: String(tag), assigned: String(assigned) })]
+            : [await book(change => setItemCategory(change, itemId, category)), await book(change => setItemTag(change, itemId, tag, assigned))];
+    };
+}
+
 export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     const db = open(file), problems = [];
     const itemId = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(DRILL).Id;
     const state = () => ({
         ...db.prepare('SELECT Quantity, CheckedOutCount AS out, MinimumQuantity AS minimum FROM InventoryItems WHERE Id = ?').get(itemId),
         records: db.prepare('SELECT count(*) AS n FROM CheckoutRecords WHERE InventoryItemId = ?').get(itemId).n,
+        fields: db.prepare(`SELECT count(*) AS n FROM ActivityLogs WHERE EntityId = ? AND Action IN ('CategoryChanged', 'TagAdded', 'TagRemoved')`).get(itemId).n,
     });
     const before = state(), seen = got.length;
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
@@ -85,12 +118,22 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
         }
         return answers;
     }));
+    const change = fieldChanges(file, visitor, itemId), changed = [];
+    const changing = (async () => {
+        for (let k = 0; saving || next < bookings; k++) changed.push(...await change(k));
+        return changed.length;
+    })();
     for (let i = 1; i <= SAVES; i++) {
         last = n * 100 + i;
         saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last) : await saveItem(visitor, itemId, last));
     }
     saving = false;
-    const answers = (await booking).flat(), end = performance.now(), after = state();
+    const answers = (await booking).flat(), end = performance.now(), changedBeside = await changing;
+    // The last two changes: the second category and the tag. They come after the saves, whose form names neither
+    changed.push(...await change(n % 2 ? 1 : 3));
+    const after = state();
+    const fields = db.prepare(`SELECT (SELECT Name FROM Categories WHERE Id = i.CategoryId) AS category,
+        (SELECT count(*) FROM InventoryItemTags WHERE InventoryItemId = i.Id) AS tags FROM InventoryItems i WHERE i.Id = ?`).get(itemId);
     const lastBooked = Math.max(...answers.map(r => r.at)), during = saves.filter(r => r.at < lastBooked).length;
     const rows = db.prepare('SELECT Kind, Name FROM Notifications WHERE Id > ?').all(mark);
     const queued = (kind, name) => rows.filter(r => r.Kind === kind && r.Name === name).length;
@@ -108,6 +151,11 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     for (const r of bad.slice(0, 3)) problems.push(`answer ${r.status}: ${r.text.slice(0, 200)}`);
     if (after.records - before.records !== booked) problems.push(`${after.records - before.records} records for ${booked} checkouts`);
     if (after.out - before.out !== booked) problems.push(`CheckedOutCount ${before.out} -> ${after.out} for ${booked} checkouts: lost changes`);
+    const done = changed.filter(r => r.status === 200 && /"success":true/.test(r.text)).length;
+    for (const r of changed.filter(r => !/"success":true/.test(r.text)).slice(0, 3)) problems.push(`change of category or tag ${r.status}: ${r.text.slice(0, 200)}`);
+    if (changedBeside < 8) problems.push(`only ${changedBeside} changes of category and tag beside the checkouts`);
+    if (after.fields - before.fields !== done) problems.push(`${after.fields - before.fields} rows in the activity log for ${done} changes of category and tag`);
+    if (fields.category !== CATEGORIES[1] || fields.tags !== 1) problems.push(`the last change of category and tag is not in place: ${JSON.stringify(fields)}`);
     if (after.Quantity !== START) problems.push(`quantity ${after.Quantity}, expected ${START}`);
     if (after.minimum !== last) problems.push(`minimum ${after.minimum}, the last one saved is ${last}`);
     if (queued('notice', 'checkout') !== booked || checkouts !== booked)
@@ -115,9 +163,9 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     const keys = new Set(sent('/hook').map(r => r.key));
     if (sent('/hook').length !== hooks || keys.size !== hooks) problems.push(`${sent('/hook').length} webhooks with ${keys.size} delivery keys for ${hooks} events`);
     if (sent('/ntfy/race').length !== booked) problems.push(`${sent('/ntfy/race').length} pushes for ${booked} checkouts`);
-    if ([...answers, ...saves].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves])} ms`);
+    if ([...answers, ...saves, ...changed].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...changed])} ms`);
     console.log(`round ${n}, over HTTP: ${booked} checkouts by Node (max ${slowest(answers)} ms), ${saved} saves of the item by `
-        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'} (max ${slowest(saves)} ms), ${during} of them before the last checkout; checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
+        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'} (max ${slowest(saves)} ms), ${during} of them before the last checkout, ${done} changes of category and tag (max ${slowest(changed)} ms); checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
 }
