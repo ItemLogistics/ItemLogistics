@@ -404,7 +404,7 @@ level. Without a Node that can do this, the app does not start, and a restore is
   `module.ai.enabled`, `module.ai.apiKey` and `module.ai.model` (event `assistant-removed` with the counts, never the
   text), with `secure_delete` on, and asks for the wipe. Without `module.ai.enabled` an older release sees the module
   off. `m0007_lookup_cache` (#65 step 7f) adds `LookupCache` (not in EF's model), the saved answers of the lookup
-  services (the misses of the barcode sources and of PubChem for a day, PubChem's complete sheets for 30 days), which Node prunes every hour; an older release ignores it. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
+  services (the misses of the barcode sources and of PubChem for a day, PubChem's complete sheets for 30 days), which Node prunes every hour; an older release ignores it. `m0008_activity_timestamp` (#65 step 9c) adds the index `IX_ActivityLogs_Timestamp`, which the activity log is read by, and changes no row; an older release keeps it up to date and does not need it, but refuses a backup made with it. A migration's `drops` name the tables it drops: the check before `COMMIT` accepts those gone when their rows are
   declared, and no others. Its `settings` name the `AppSettings` keys it deletes. A shipped migration never changes
   (`test/db-schema-file.test.ts` pins them): a change of the tables is a new migration at the end of `index.ts`, then
   `npm run schema` and a new migration test.

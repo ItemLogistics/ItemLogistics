@@ -16,6 +16,7 @@
 import { all, type Db, type Row } from '../../db/sqlite.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
+import { moment } from '../../lib/ef-date.ts';
 import { recentActivity, type ActivityRow } from '../../activity/recent.ts';
 import { allItems, Availability, byNameThenId, int32, isLowStock, kitMembers } from '../../stock/items.ts';
 
@@ -70,40 +71,6 @@ export interface SummaryOptions {
 
 const DAY_MS = 86_400_000;
 export const RECENT = 10;
-
-/** A DateTime column as EF reads it: its text (date, time, a fraction up to 100 ns), with T or a space between. */
-const DATE = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,7}))?)?)?Z?$/;
-
-export interface Moment {
-    /** Sorts as the DateTime does, to the 100 ns: yyyy-MM-dd HH:mm:ss.fffffff */
-    readonly key: string;
-    /** ms since 1970, the fraction below 1 ms dropped */
-    readonly ms: number;
-}
-
-/** Julian day of 1970-01-01, as SQLite counts a REAL or INTEGER date */
-const UNIX_JULIAN = 2_440_587.5;
-
-export function moment(value: unknown): Moment {
-    const m = String(value).match(DATE);
-    if (m === null) return lenient(value);
-    const [y, mo, d, h, mi, s] = [1, 2, 3, 4, 5, 6].map((i) => m[i] ?? '00') as [string, string, string, string, string, string];
-    const fraction = (m[7] ?? '').padEnd(7, '0');
-    const whole = new Date(0);
-    whole.setUTCFullYear(Number(y), Number(mo) - 1, Number(d));
-    whole.setUTCHours(Number(h), Number(mi), Number(s), Number(fraction.slice(0, 3)));
-    return { key: `${y}-${mo}-${d} ${h}:${mi}:${s}.${fraction}`, ms: whole.getTime() };
-}
-
-/** A date EF did not write, read as Microsoft.Data.Sqlite's GetDateTime would: a number as a julian day, other text
- * as DateTime.Parse (an offset, single-digit parts); only text that is no date at all is an error. */
-function lenient(value: unknown): Moment {
-    const n = typeof value === 'bigint' ? Number(value) : value;
-    const date = typeof n === 'number' ? new Date((n - UNIX_JULIAN) * DAY_MS) : new Date(String(value));
-    if (Number.isNaN(date.getTime())) throw new RangeError('a date column holds no date');
-    const iso = date.toISOString();
-    return { key: `${iso.slice(0, 10)} ${iso.slice(11, 23)}0000`, ms: date.getTime() };
-}
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 

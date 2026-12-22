@@ -22,6 +22,10 @@ export interface Forwarded {
     readonly page?: true;
     /** Other patterns .NET maps to the same route, as /Index (#65 step 8d). */
     readonly aliases?: readonly string[];
+    /** The names Node reads from ?handler= on this page (pages/handlers.ts); the .NET app does not read them. */
+    readonly handlers?: readonly string[];
+    /** The module that switches the route off (lib/guard.ts moduleRefused); the .NET app does not read it. */
+    readonly module?: string;
 }
 
 const ADMIN = 'Admin';
@@ -103,7 +107,7 @@ const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The text of server/forwarded-routes.json: a JSON array, one entry per line, sorted by pattern, then method (ordinal),
- * each with its fields in the order of Forwarded; page and aliases only where set.
+ * each with its fields in the order of Forwarded; page, aliases, handlers and module only where set.
  */
 export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
     const lines = [...table]
@@ -112,6 +116,8 @@ export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
             method: r.method, pattern: r.pattern, roles: r.roles,
             ...(r.page === true ? { page: true } : {}),
             ...(r.aliases !== undefined ? { aliases: r.aliases } : {}),
+            ...(r.handlers !== undefined ? { handlers: r.handlers } : {}),
+            ...(r.module !== undefined ? { module: r.module } : {}),
         }));
     return `[\n${lines.join(',\n')}\n]\n`;
 }

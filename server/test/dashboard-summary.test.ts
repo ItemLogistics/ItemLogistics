@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isHosted } from '../src/activity/recent.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { checkedSum, dashboardSummary, displayName, moment } from '../src/modules/dashboard/summary.ts';
+import { moment } from '../src/lib/ef-date.ts';
+import { checkedSum, dashboardSummary, displayName } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -84,7 +85,10 @@ test('the parts: the time of a column to 100 ns, the checked sum, the client\'s 
     assert.throws(() => moment('yesterday'), RangeError);
     // A date EF did not write is read as GetDateTime would, not failing the page: an offset, single digits, a julian day
     assert.deepEqual(moment('2025-03-01T08:00:00+01:00'), { key: '2025-03-01 07:00:00.0000000', ms: Date.UTC(2025, 2, 1, 7) });
-    assert.equal(moment('2025-3-1 08:00:00').ms, new Date('2025-3-1 08:00:00').getTime());
+    assert.equal(moment('2025-3-1 08:00:00').ms, Date.UTC(2025, 2, 1, 8));
+    // More digits than 100 ns are rounded
+    assert.deepEqual(moment('2025-03-01T08:00:00.12345678'), { key: '2025-03-01 08:00:00.1234568', ms: Date.UTC(2025, 2, 1, 8, 0, 0, 123) });
+    assert.deepEqual(moment('2025-03-01 08:59:59.99999999'), { key: '2025-03-01 09:00:00.0000000', ms: Date.UTC(2025, 2, 1, 9) });
     assert.deepEqual(moment(2_460_735.5), { key: '2025-03-01 00:00:00.0000000', ms: Date.UTC(2025, 2, 1) });
     // An int column as EF reads it: a REAL cut toward 0, a TEXT by its leading whole number or 0, the int range checked
     assert.deepEqual([12.0000001, -2.9, '7 pcs', '', 'x', 5n].map((v) => int32(v, 'Quantity')), [12, -2, 7, 0, 0, 5]);

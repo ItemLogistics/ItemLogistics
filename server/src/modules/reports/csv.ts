@@ -1,0 +1,70 @@
+// The files of the Reports page (#65 step 9) as text, in parts of about 1,000 rows with the event loop free between
+// them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
+// Their headers, types and states are English in every language. The inventory file is what the import reads, so it
+// keeps rules of its own: always commas, and quotes only where the import needs them.
+import { csvLine, csvNumber, csvSeparator, csvTime } from '../../lib/csv.ts';
+import { spanMs } from '../../lib/zone.ts';
+import { endedAt } from '../../stock/checkouts.ts';
+import { turn, type ReportItem } from '../../stock/items.ts';
+import type { CheckoutRow } from './data/checkout-list.ts';
+import type { JobSummary } from './data/jobs.ts';
+import type { LostRow } from './data/lost.ts';
+import { typeName } from './data/stock.ts';
+
+const PART = 1_000;
+
+async function parts(header: string, lines: Iterable<string>): Promise<string[]> {
+    const out: string[] = [];
+    let part = [header];
+    for (const line of lines) {
+        part.push(line);
+        if (part.length < PART) continue;
+        out.push(part.join(''));
+        part = [];
+        await turn();
+    }
+    if (part.length > 0) out.push(part.join(''));
+    return out;
+}
+
+export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string): Promise<string[]> {
+    const separator = csvSeparator(lang);
+    return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit'], separator),
+        rows.values().map((r) => csvLine([r.clientName, r.checkedOutBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
+            csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName], separator)));
+}
+
+function* jobLines(jobs: readonly JobSummary[]): Generator<(string | null)[]> {
+    for (const { jobNumber, consumables, reusables } of jobs) {
+        for (const used of consumables)
+            yield [jobNumber, used.itemName, 'Consumable', csvNumber(used.quantityUsed), '', '', '', '', '', used.client];
+        for (const { itemName, checkouts } of reusables)
+            for (const c of checkouts)
+                yield [jobNumber, itemName, 'Reusable', csvNumber(c.quantity), c.who, csvTime(c.checkedOutAt), csvTime(c.endedAt),
+                    csvNumber(Math.trunc(spanMs(c.duration) / 60_000)), c.standing, c.client];
+    }
+}
+
+export function jobsCsv(jobs: readonly JobSummary[], lang: string): Promise<string[]> {
+    const separator = csvSeparator(lang);
+    return parts(csvLine(['Job', 'Item', 'Type', 'Quantity', 'Who', 'CheckedOut (UTC)', 'Ended (UTC)', 'MinutesOut', 'Status', 'Client'], separator),
+        jobLines(jobs).map((cells) => csvLine(cells, separator)));
+}
+
+export function lostCsv(rows: readonly LostRow[], lang: string): Promise<string[]> {
+    const separator = csvSeparator(lang);
+    return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes'], separator),
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.lastCheckedOutBy, r.clientName, r.jobNumber,
+            csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes], separator)));
+}
+
+const inventoryCell = (text: string | null): string => (text !== null && /[,"\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text ?? '');
+
+/** Every item by Name and then Id, with its tags joined by "; ". */
+export const inventoryCsv = (items: readonly ReportItem[], tags: ReadonlyMap<number, readonly string[]>): Promise<string[]> =>
+    parts('Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n',
+        items.values().map((i) => `${[typeName(i.type), i.name, csvNumber(i.quantity), csvNumber(i.minimum), i.sku, i.location, i.category, i.expiry,
+            i.description, i.scanWarning, (tags.get(i.id) ?? []).join('; ')].map(inventoryCell).join(',')}\n`));
+
+/** The name of a file with the day it was made. */
+export const fileName = (kind: 'inventory' | 'jobs' | 'checkouts' | 'lost' | 'written-off', day: string): string => `${kind}-${day}.csv`;

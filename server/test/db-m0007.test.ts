@@ -77,6 +77,6 @@ test('a migrator of step 7b finds the result newer: it starts and changes nothin
     const was = digestOf(file);
     const result = migrateIn(file, 'start', STEP7B);
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.equal(result.lines.find((l) => l.event === 'newer')?.unknown, MIGRATIONS.slice(STEP7B.length).map((m) => m.id).join(','));
+    assert.equal(result.lines.find((l) => l.event === 'newer')?.unknown, UPTO7.slice(STEP7B.length).map((m) => m.id).join(','));
     assert.deepEqual(digestOf(file), was);
 });

@@ -1,0 +1,154 @@
+// The Jobs report (#65 step 9) as JobReportService built it: for each job number, any case (the first spelling is
+// shown), the consumables used, less what came back unused, and the reusables with each of their checkouts; the job
+// with the last activity first. The texts of the filter are searched for anywhere, ignoring case.
+import type { Db } from '../../../db/sqlite.ts';
+import { ascending, cultureCompare, descending, sortBy } from '../../../lib/collate.ts';
+import { containsIgnoreCase, upperOrdinal } from '../../../lib/dotnet-case.ts';
+import { efTicks, msToTicks } from '../../../lib/zone.ts';
+import { jobCheckouts, standing, timeOut, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { turn } from '../../../stock/items.ts';
+import { kitCheckouts, type KitCheckout } from '../../../stock/kits.ts';
+import { jobMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
+import { checkedSum } from '../../dashboard/summary.ts';
+import type { JobLines } from '../query.ts';
+import { clientNames, itemNames } from './lookups.ts';
+
+export interface JobFilter {
+    readonly client: string | null;
+    readonly jobNumber: string | null;
+    readonly item: string | null;
+    readonly show: JobLines;
+}
+export const NO_JOB_FILTER: JobFilter = { client: null, jobNumber: null, item: null, show: 'All' };
+export const isEmptyFilter = (f: JobFilter): boolean => f.client === null && f.jobNumber === null && f.item === null && f.show === 'All';
+
+export interface JobConsumable {
+    readonly itemName: string;
+    readonly quantityUsed: number;
+    readonly client: string | null;
+}
+
+export interface JobCheckout {
+    readonly who: string;
+    readonly quantity: number;
+    /** The times as stored (UTC); ended when it came back or was marked lost */
+    readonly checkedOutAt: string;
+    readonly endedAt: string | null;
+    /** In ticks, up to now while it is out */
+    readonly duration: bigint;
+    readonly standing: Standing;
+    readonly client: string | null;
+}
+
+export interface JobReusable {
+    readonly itemName: string;
+    readonly checkouts: readonly JobCheckout[];
+}
+
+export interface JobSummary {
+    readonly jobNumber: string;
+    /** As stored (UTC) */
+    readonly lastActivityAt: string;
+    readonly consumables: readonly JobConsumable[];
+    readonly reusables: readonly JobReusable[];
+}
+
+/** The pieces of an item that were lost or written off for the job; as every sum of the reports within an int. */
+export const units = (item: JobReusable, state: 'Lost' | 'Written off'): number =>
+    checkedSum(item.checkouts.filter((c) => c.standing === state).map((c) => c.quantity));
+export const jobUnits = (job: JobSummary, state: 'Lost' | 'Written off'): number => checkedSum(job.reusables.map((r) => units(r, state)));
+/** The time all checkouts of an item took together, in ticks. */
+export const totalTimeOut = (item: JobReusable): bigint => item.checkouts.reduce((sum, c) => sum + c.duration, 0n);
+
+export interface JobOptions {
+    readonly lang: string;
+    /** The clock, ms since 1970 */
+    readonly now: number;
+}
+
+/** Rows by a key, in the order the keys come first (ToLookup, GroupBy). */
+function groupBy<T, K>(rows: Iterable<T>, keyOf: (row: T) => K): Map<K, T[]> {
+    const groups = new Map<K, T[]>();
+    for (const row of rows) {
+        const key = keyOf(row);
+        const group = groups.get(key);
+        if (group === undefined) groups.set(key, [row]);
+        else group.push(row);
+    }
+    return groups;
+}
+
+const JOBS_SLICE = 250;
+const matches = (wanted: string | null, text: string | null): boolean => wanted === null || (text !== null && containsIgnoreCase(text, wanted));
+
+const isShown = (c: CheckoutRecord, show: JobLines): boolean => {
+    if (show === 'All' || show === 'Reusable') return true;
+    const state = standing(c);
+    return (show === 'Out' && state === 'Checked out') || (show === 'Returned' && state === 'Returned')
+        || (show === 'Lost' && state === 'Lost') || (show === 'WrittenOff' && state === 'Written off');
+};
+
+export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOptions): Promise<JobSummary[]> {
+    const jobOf = (row: { jobNumber: string | null }): string => upperOrdinal(row.jobNumber!);
+    const checkouts = groupBy(await jobCheckouts(db), jobOf);
+    const movements = groupBy(await jobMovements(db), jobOf);
+    const kits = groupBy([...(await kitCheckouts(db)).values()].filter((k) => k.jobNumber !== null), jobOf);
+    const [items, clients] = [await itemNames(db), clientNames(db)];
+    const byText = cultureCompare(lang);
+    const nowTicks = msToTicks(now);
+
+    const nameOf = (itemId: number): string => items.get(itemId)?.name ?? 'Deleted item';
+    const clientOf = (clientId: number | null): string | null => (clientId === null ? null : clients.get(clientId)?.name ?? null);
+    const isItem = (itemId: number): boolean => matches(filter.item, nameOf(itemId)) || matches(filter.item, items.get(itemId)?.sku ?? null);
+    const isClient = (who: string | null, clientId: number | null): boolean => {
+        const client = clientId === null ? undefined : clients.get(clientId);
+        return matches(filter.client, who) || (client !== undefined && (matches(filter.client, client.name) || matches(filter.client, client.number)));
+    };
+    const isUsedByClient = (m: StockMovement): boolean => isClient(m.usedBy, m.clientId);
+
+    const consumables = (rows: readonly StockMovement[]): JobConsumable[] => {
+        const client = (m: StockMovement): string | null => (m.clientId === null ? null : clientOf(m.clientId) ?? m.usedBy);
+        const used = [...groupBy(rows, (m) => JSON.stringify([m.itemId, m.clientId, client(m)])).values()].map((group) => ({
+            itemName: nameOf(group[0]!.itemId), quantityUsed: checkedSum(group.map(usedPieces)), client: client(group[0]!),
+        }));
+        return sortBy(used, (a, b) => byText(a.itemName, b.itemName), (a, b) => byText(a.client, b.client));
+    };
+    const reusables = (rows: readonly CheckoutRecord[]): JobReusable[] => {
+        const taken = [...groupBy(rows, (c) => c.itemId)].map(([itemId, group]) => ({
+            itemName: nameOf(itemId),
+            checkouts: sortBy(group.map((c) => ({ c, out: efTicks(c.checkedOutAt) })), (a, b) => ascending(a.out, b.out)).map(({ c }) => ({
+                who: c.checkedOutBy, quantity: c.quantity, checkedOutAt: c.checkedOutAt, endedAt: c.checkedInAt, duration: timeOut(c, nowTicks),
+                standing: standing(c), client: clientOf(c.clientId),
+            })),
+        }));
+        return sortBy(taken, (a, b) => byText(a.itemName, b.itemName));
+    };
+
+    const jobs: { job: JobSummary; last: bigint }[] = [];
+    let seen = 0;
+    for (const key of new Set([...checkouts.keys(), ...movements.keys()])) {
+        if (++seen % JOBS_SLICE === 0) await turn();
+        const [out, moved, taken]: [CheckoutRecord[], StockMovement[], KitCheckout[]] = [checkouts.get(key) ?? [], movements.get(key) ?? [], kits.get(key) ?? []];
+        const jobNumber = (out[0] ?? moved[0]!).jobNumber!;
+        if (!matches(filter.jobNumber, jobNumber)) continue;
+
+        const shownCheckouts = out.filter((c) => isShown(c, filter.show) && isClient(c.checkedOutBy, c.clientId) && isItem(c.itemId));
+        // Used items without a client of their own belong to the client only if the whole job does. A kit of used items
+        // only has no checkout records, its client is stored with the kit.
+        const takers = filter.client === null ? [] : [
+            ...out.map((c) => isClient(c.checkedOutBy, c.clientId)), ...taken.map((k) => isClient(k.checkedOutBy, k.clientId)),
+            ...moved.filter((m) => m.usedBy !== null).map(isUsedByClient),
+        ];
+        const isWholeJob = filter.client === null || (takers.length > 0 && takers.every((yes) => yes));
+        const shownMovements = filter.show === 'All' || filter.show === 'Used'
+            ? moved.filter((m) => isItem(m.itemId) && (isWholeJob || isUsedByClient(m))) : [];
+        if (shownCheckouts.length === 0 && shownMovements.length === 0) continue;
+
+        const times = [...out.map((c) => c.checkedInAt ?? c.checkedOutAt), ...moved.map((m) => m.timestamp)].map((at) => ({ at, ticks: efTicks(at) }));
+        const last = times.reduce((a, b) => (b.ticks > a.ticks ? b : a));
+        jobs.push({
+            job: { jobNumber, lastActivityAt: last.at, consumables: consumables(shownMovements), reusables: reusables(shownCheckouts) }, last: last.ticks,
+        });
+    }
+    return sortBy(jobs, (a, b) => descending(a.last, b.last)).map(({ job }) => job);
+}
