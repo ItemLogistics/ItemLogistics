@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
-import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { LANGS, expand, loadCases, matchCase, loadRoutes, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
 import { HEADER_CASES, headerRuns } from './lib/headers.mjs';
 import { FIRST_RUN_ASSETS, PART_DIRS, referencedParts, wantedParts } from './lib/fingerprint.mjs';
@@ -27,7 +27,7 @@ function lines(name, open, close) {
     return body.length;
 }
 
-const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
+const routes = loadRoutes();
 // Every path a route answers on (handler and aliases included) leads to the route; see routeIndex in lib/cases.mjs.
 const index = routeIndex(routes);
 

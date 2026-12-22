@@ -2,9 +2,9 @@
 // them are decided for step 9 (the owner's decision O2: the bugs found while the page moves are fixed in the move).
 //
 // The new body of a page is a part file in expected/fragments/, written by hand: the recorded one with exactly the fix
-// applied, so a diff of the two files is the change (page and written below take its hash). A page that turns into
-// one recorded elsewhere is taken from that record (like), and so are the texts of a file, a list of tabs, alerts or
-// buttons: the recorded value with the change applied, which throws when the record no longer holds what it changes.
+// applied, so a diff of the two files is the change (page and written below take its hash). The texts of a file, a list
+// of tabs, alerts or buttons are the recorded value with the change applied, which throws when the record no longer
+// holds what it changes.
 // Where one record shows several fixes of one pull request, one entry covers it with all of them.
 import { whole } from './lib/changes.mjs';
 import { readExpected } from './lib/cases.mjs';
@@ -31,11 +31,6 @@ const each = (addresses, expect) => Object.fromEntries(addresses.map(address => 
 // Pages: the hash of the new body, for a record of phase A (page) and one of the write areas (written)
 const page = body => ({ fingerprint: { body } });
 const written = body => ({ answer: page(body) });
-// The body, the scripts and the title of another recorded page
-const like = address => {
-    const { body, scripts, page: { title } } = recorded(address).fingerprint;
-    return { fingerprint: { body, scripts, page: { title } } };
-};
 // A list of the page digest (lib/digest.mjs)
 const digest = (field, change) => address => ({ body: { [field]: changed(address, recorded(address).body[field], change) } });
 
@@ -57,40 +52,12 @@ const outSentence = alerts => alerts.map(text => text
     .replace(/^1 items currently checked out across (\d+) records\.$/, '1 piece currently checked out (checkouts: $1).'));
 
 // The odd ways to ask for the checkout report that show the list of what is out, as asked for plainly
-const SAME_LIST = 'show-lower,show-twice-empty,show-number-unknown,show-space,client-text,client-twice,overdue-upper,overdue-twice';
+const SAME_LIST = 'show-lower,show-twice-empty,show-number-unknown,show-space,show-list,show-twice,client-text,client-twice,'
+    + 'overdue-upper,overdue-twice';
 
 const step9 = (id, summary, answers, note) => ({ id, issue: 65, summary, level: 'must', step: 9, answers, note });
 
 export default [
-    // With the page itself (9d)
-    step9('reports-unknown-tab', 'A tab is found in any case, and an unknown one shows the stock report', {
-        ...Object.fromEntries(LANGS.flatMap(lang => [
-            [`reports-odd|tab-{unknown,plural,title-case,empty,space,leading-space,twice-empty}|admin|${lang}`,
-                like(`fingerprints|reports|admin|${lang}`)],
-            [`reports-odd|tab-upper|admin|${lang}`, like(`fingerprints|reports-checkout|admin|${lang}`)],
-            ...READERS.flatMap(who => [
-                [`writes-reports-data|rd-jobs-upper-off-${who}-${lang}|${who}|${lang}`,
-                    { answer: like(`writes-reports-data|rd-jobs-off-${who}-${lang}|${who}|${lang}`) }],
-                [`writes-reports-data|rd-valuation-upper-${who}-${lang}|${who}|${lang}`,
-                    { answer: like(`writes-reports-data|rd-valuation-${who}-${lang}|${who}|${lang}`) }],
-            ]),
-        ])),
-    }, 'O2: today such a tab shows the menu without a report, titled "Reports". The module and the role are checked on the '
-        + 'name found, so a tab behind them falls back to the stock report as in its own spelling.'),
-    step9('reports-show-list', 'A show with a comma, or given twice, falls back to the default of the report', {
-        ...Object.fromEntries(LANGS.flatMap(lang => [
-            [`reports-odd|checkout-show-{list,twice}|admin|${lang}`, like(`fingerprints|reports-checkout|admin|${lang}`)],
-            [`reports-odd|jobs-show-list|admin|${lang}`, like(`fingerprints|reports-jobs|admin|${lang}`)],
-        ])),
-    }, 'O2: today the names are added up as flags and give a state nobody asked for.'),
-    step9('reports-post', 'POST /Reports, which no handler takes, answers 405, and 400 without a valid token', {
-        'reports-odd|post|{anonymous,apikey,tray}|en': whole({ status: 400, type: '' }),
-        'reports-odd|post|{admin,manager,viewer}|en': { status: 405, type: '' },
-        'reports-odd|post|staff|en': whole({ status: 405, type: '' }),
-        'reports-odd|post-no-csrf|staff|en': whole({ status: 400, type: '' }),
-    }, 'Decided for step 9: the moved page has no POST route, so the answers are those of the pages moved in step 8 (POST / '
-        + 'and POST /UserGuide give exactly these). Today the page is shown, or the sign-in page for whom it refuses.'),
-
     // With the fixes (9e)
     step9('reports-reconcile-viewer', 'A viewer sees the kits that wait for a count without the Action column', {
         'fingerprints|reports-reconcile|viewer|de': page('e0f5fe4d4856'),
@@ -117,8 +84,10 @@ export default [
         'writes-reports-data|rd-lost-viewer-en|viewer|en': written('7931e2a3d31f'),
         'fingerprints|reports-checkout|{admin,manager}|de': page('8b22d5bcba6c'),
         [`reports-odd|checkout-{${SAME_LIST}}|admin|de`]: page('8b22d5bcba6c'),
+        'reports-odd|tab-upper|admin|de': page('8b22d5bcba6c'),
         'fingerprints|reports-checkout|{admin,manager}|en': page('41eebb22d0ab'),
         [`reports-odd|checkout-{${SAME_LIST}}|admin|en`]: page('41eebb22d0ab'),
+        'reports-odd|tab-upper|admin|en': page('41eebb22d0ab'),
         'fingerprints|reports-checkout|viewer|de': page('79ade8623417'),
         'fingerprints|reports-checkout|viewer|en': page('ea93a6d8db13'),
         'reports-odd|checkout-{client-space,client-plus}|admin|de': page('cf9084f428ff'),

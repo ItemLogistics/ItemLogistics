@@ -11,8 +11,10 @@
 // C# counts in ints without an overflow check, so the subtraction wraps as there. A column is read as EF reads it
 // (GetInt32, a checked cast of SQLite's int64 value): a REAL cut toward 0, a TEXT by its leading whole number or 0, and
 // only a value outside the int range is an error.
+import type { SQLInputValue } from 'node:sqlite';
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
 import { moment } from '../lib/ef-date.ts';
+import { sortInTurns, turn } from '../lib/event-loop.ts';
 
 export const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 export type ItemType = typeof CONSUMABLE | typeof REUSABLE | typeof KIT;
@@ -136,19 +138,27 @@ export function kitMembers(db: Db): KitMember[] {
 }
 
 const PAGE = 1_000;
-export const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+const signals = new WeakMap<Db, AbortSignal>();
+/** Lets the reads in pages on this connection stop, with the signal's reason, once the request is given up. */
+export const stopWith = (db: Db, signal: AbortSignal): void => void signals.set(db, signal);
+
+async function betweenPages(db: Db): Promise<void> {
+    await turn();
+    signals.get(db)?.throwIfAborted();
+}
 
 /**
  * Every row of a query in pages by Id ("i"."Id" > ? ORDER BY "i"."Id" LIMIT ?), with the event loop free between the
- * pages, inside the caller's read transaction (DbAccess.readPaged).
+ * pages, inside the caller's read transaction (DbAccess.readPaged). params: the values between the Id and the limit.
  */
-export async function pagedRows(db: Db, query: string, take: (row: Row) => void): Promise<void> {
+export async function pagedRows(db: Db, query: string, take: (row: Row) => void, ...params: SQLInputValue[]): Promise<void> {
     for (let last: number = -Infinity; ;) {
-        const rows = all(db, query, last, int(PAGE));
+        const rows = all(db, query, last, ...params, int(PAGE));
         rows.forEach(take);
         if (rows.length < PAGE) return;
         last = Number(rows[rows.length - 1]!['Id']);
-        await turn();
+        await betweenPages(db);
     }
 }
 
@@ -216,18 +226,28 @@ export async function reportItems(db: Db): Promise<ReportItems> {
         });
     });
     const members = kitMembers(db).filter((m) => byId.has(m.item));
-    return { items: [...byId.values()].sort(byNameThenId), byId, available: new Availability(byId, members), members };
+    return { items: await sortInTurns(byId.values(), byNameThenId), byId, available: new Availability(byId, members), members };
 }
 
-/** The names of each item's tags, by the tag's Id, as EF loaded them. */
-export function itemTags(db: Db): Map<number, string[]> {
+/**
+ * The names of each item's tags, by the tag's Id, as EF loaded them; read in pages along the table's key. CROSS JOIN
+ * keeps SQLite from starting with Tags, which would sort every row for each page.
+ */
+export async function itemTags(db: Db): Promise<Map<number, string[]>> {
     const tags = new Map<number, string[]>();
-    for (const r of all(db, `SELECT "i"."InventoryItemId", "t"."Name" FROM "InventoryItemTags" AS "i"
-        INNER JOIN "Tags" AS "t" ON "i"."TagId" = "t"."Id" ORDER BY "i"."InventoryItemId", "i"."TagId"`)) {
-        const id = int32(r['InventoryItemId'], 'InventoryItemId');
-        const names = tags.get(id);
-        if (names === undefined) tags.set(id, [String(r['Name'])]);
-        else names.push(String(r['Name']));
+    for (let last: SQLInputValue[] = [-Infinity, -Infinity]; ;) {
+        const rows = all(db, `SELECT "i"."InventoryItemId", "i"."TagId", "t"."Name" FROM "InventoryItemTags" AS "i"
+            CROSS JOIN "Tags" AS "t" ON "i"."TagId" = "t"."Id" WHERE ("i"."InventoryItemId", "i"."TagId") > (?, ?)
+            ORDER BY "i"."InventoryItemId", "i"."TagId" LIMIT ?`, ...last, int(PAGE));
+        for (const r of rows) {
+            const id = int32(r['InventoryItemId'], 'InventoryItemId');
+            const names = tags.get(id);
+            if (names === undefined) tags.set(id, [String(r['Name'])]);
+            else names.push(String(r['Name']));
+        }
+        if (rows.length < PAGE) return tags;
+        const { InventoryItemId, TagId } = rows[rows.length - 1]!;
+        last = [int(InventoryItemId as number), int(TagId as number)];
+        await betweenPages(db);
     }
-    return tags;
 }

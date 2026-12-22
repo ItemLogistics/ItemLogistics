@@ -1,6 +1,7 @@
 // Four tabs over the items (#65 step 9) as ReportService and the page built them: Stock Levels, Take Inventory,
 // Incomplete Kits and Expiry.
 import { ascending, cultureCompare, sortBy } from '../../../lib/collate.ts';
+import { sortInTurns } from '../../../lib/event-loop.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { isLowStock, KIT, REUSABLE, type ItemType, type ReportItem, type ReportItems } from '../../../stock/items.ts';
 import { membersByKit, shortfalls, type Shortfall } from '../../../stock/kits.ts';
@@ -37,9 +38,9 @@ export function stockReport(stock: ReportItems): StockReport {
 }
 
 /** Take Inventory: by location and then name in the language, items without a location first. */
-export function takeInventory(stock: ReportItems, lang: string): { item: ReportItem; available: number }[] {
+export async function takeInventory(stock: ReportItems, lang: string): Promise<{ item: ReportItem; available: number }[]> {
     const byText = cultureCompare(lang);
-    return sortBy(stock.items, (a, b) => byText(a.location, b.location), (a, b) => byText(a.name, b.name))
+    return (await sortInTurns(stock.items, (a, b) => byText(a.location, b.location), (a, b) => byText(a.name, b.name)))
         .map((item) => ({ item, available: stock.available.of(item) }));
 }
 

@@ -82,6 +82,9 @@ test('the parts: the time of a column to 100 ns, the checked sum, the client\'s 
     assert.deepEqual(moment('2025-11-30 21:07:00.1234567'), { key: '2025-11-30 21:07:00.1234567', ms: Date.UTC(2025, 10, 30, 21, 7, 0, 123) });
     assert.deepEqual(moment('2025-11-30T21:07:00Z'), { key: '2025-11-30 21:07:00.0000000', ms: Date.UTC(2025, 10, 30, 21, 7) });
     assert.equal(moment('0001-01-01 00:00:00').key, '0001-01-01 00:00:00.0000000');
+    // .NET's DateTime.MinValue and a year Date.UTC would read as 1999
+    assert.equal(moment('0001-01-01 00:00:00').ms, -62_135_596_800_000);
+    assert.equal(moment('0099-12-31 12:30:00').ms, Date.parse('0099-12-31T12:30:00Z'));
     assert.throws(() => moment('yesterday'), RangeError);
     // A date EF did not write is read as GetDateTime would, not failing the page: an offset, single digits, a julian day
     assert.deepEqual(moment('2025-03-01T08:00:00+01:00'), { key: '2025-03-01 07:00:00.0000000', ms: Date.UTC(2025, 2, 1, 7) });

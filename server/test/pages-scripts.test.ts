@@ -4,7 +4,8 @@
 // Scripts part counts as changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
 // The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything. The public
 // page (step 8g) has no frame either: site.js before public-view.js, after app-config.js (tests/scripts/scripts.test.mjs
-// kept that while it was a Razor page).
+// kept that while it was a Razor page). The Reports page (step 9) links the script of its tab and then reports.js, all
+// after site.js.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,6 +14,9 @@ import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
+import { reportQuery } from '../src/modules/reports/query.ts';
+import { TABS } from '../src/modules/reports/tabs.ts';
+import { reportsFrame } from '../src/modules/reports/view/page.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { allOn, context, REPOSITORY_WEBROOT, texts, type ContextOptions } from './pages-helpers.ts';
 
@@ -92,4 +96,22 @@ test('the public page loads app-config.js, site.js and public-view.js in that or
             });
             assert.deepEqual(scripts, [...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/js/app-config.js', '/js/site.js', '/js/public-view.js']);
         }
+});
+
+test('the Reports page: the script of the tab and reports.js after site.js, none waits and none is inline', () => {
+    const gates = { roles: ['Admin'], modules: allOn(), reconcile: true };
+    const own: Readonly<Record<string, string>> = { reconcile: 'reports-reconcile', valuation: 'reports-valuation', forecast: 'reports-forecast' };
+    for (const { name } of TABS) {
+        const page = reportsFrame(context({ user: {} }), reportQuery(`http://node/Reports?tab=${name}`, gates, '2026-12-22'))(html``).toString();
+        const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+            assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+            assert.ok(inline === '' || /type="application\/json"/.test(attributes!), `${name}: an inline script`);
+            return attributes!.match(/src="([^"?]+)/)?.[1];
+        });
+        const site = scripts.indexOf('/js/site.js');
+        const reports = scripts.filter((src) => src?.startsWith('/js/reports'));
+        assert.deepEqual(reports, [...(name in own ? [`/js/${own[name]}.js`] : []), '/js/reports.js'], name);
+        assert.deepEqual(scripts.slice(-reports.length), reports, name);
+        assert.ok(site >= 0 && site < scripts.length - reports.length, name);
+    }
 });

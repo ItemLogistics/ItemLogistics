@@ -79,3 +79,16 @@ export function reportDb(t: { after(fn: () => void): void }): Seed {
 export const at = (ms: number): string => efDate(new Date(ms));
 export const LANGUAGES = ['en', 'de'] as const;
 export const textsOf = (lang: string): PageTexts => pageTexts(repositoryTexts(), lang);
+
+/** How often the event loop came round while the work ran. */
+export async function rounds(work: () => Promise<unknown>): Promise<number> {
+    let count = 0, on = true;
+    const tick = (): void => {
+        count++;
+        if (on) setImmediate(tick);
+    };
+    setImmediate(tick);
+    await work();
+    on = false;
+    return count;
+}

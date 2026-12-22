@@ -7,7 +7,8 @@
 // entries without a user stay.
 import { int, type Db, type Row } from '../db/sqlite.ts';
 import { efBound, type DayRange } from '../lib/zone.ts';
-import { int32, turn } from '../stock/items.ts';
+import { int32 } from '../stock/items.ts';
+import { turn } from '../lib/event-loop.ts';
 import { firstAdmin } from './recent.ts';
 
 export interface LogEntry {

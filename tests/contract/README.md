@@ -72,7 +72,8 @@ nor an entry with a reason in `skip.json`, when `skip.json` names a route that h
 matches no route, and when `expected/` does not hold exactly the keys the cases ask for. A case matches a route by
 method, path template and page handler: `/Settings?handler=AddUser` covers `POST /Settings?handler=AddUser` only, while
 other query parameters such as `?tab=network` do not change the route. An alias such as `/Settings/Index` stands only
-for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`).
+for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`). The handlers of a page Node
+answers are no routes of the app any more: `loadRoutes()` adds them from `handlers` in `server/forwarded-routes.json`.
 
 ## What is recorded
 

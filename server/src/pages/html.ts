@@ -6,13 +6,16 @@
 //   - num: a number inside an on* handler
 //   - localUrl: an address from data, kept only when it is local
 //   - tHtml: a translated sentence that holds markup, its values escaped (HtmlTexts.THtml)
+//   - renderParts, partsResponse: a page with many rows, rendered and sent in parts
 // The rules every template keeps are in test/pages-lint.test.ts.
+import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { html as honoHtml, raw } from 'hono/html';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
 import { format } from '../lib/texts.ts';
 import { isLocalUrl } from '../signin/local-url.ts';
+import { turn } from '../lib/event-loop.ts';
 
 /** Markup that is escaped already: the result of html`...` and of the helpers here. */
 export type Html = ReturnType<typeof raw>;
@@ -82,4 +85,51 @@ export const PAGE_TYPE = 'text/html; charset=utf-8';
 
 export function pageResponse(c: Context, body: Html, answer: PageAnswer = {}): Response {
     return c.body(body.toString(), answer.status ?? 200, { ...answer.headers, 'Content-Type': PAGE_TYPE });
+}
+
+/** The pieces (a table row each, mostly) rendered in one go: 500 take a few milliseconds. */
+const PIECES = 500;
+
+/**
+ * A large page as bytes, in parts that are never joined into one text: frame renders everything around the body, body
+ * gives the body's markup in pieces. After every 500 pieces the event loop is free, and a request given up (signal)
+ * stops the work with the signal's reason. The body's place in the frame is a comment with a random name: escaped text
+ * holds no "<" and nobody can know the name, so it is there exactly once; if not, the page fails.
+ */
+export async function renderParts(frame: (body: Html) => Html, body: Iterable<Html>, signal?: AbortSignal): Promise<Uint8Array[]> {
+    const mark = `<!--rows:${randomUUID()}-->`;
+    const around = frame(raw(mark)).toString();
+    const at = around.indexOf(mark);
+    if (at === -1 || at !== around.lastIndexOf(mark)) throw new Error('the frame holds the place of the body not exactly once');
+    const utf8 = new TextEncoder();
+    const parts = [utf8.encode(around.slice(0, at))];
+    let pieces: string[] = [];
+    for (const piece of body) {
+        pieces.push(piece.toString());
+        if (pieces.length < PIECES) continue;
+        parts.push(utf8.encode(pieces.join('')));
+        pieces = [];
+        await turn();
+        signal?.throwIfAborted();
+    }
+    parts.push(utf8.encode(pieces.join('')), utf8.encode(around.slice(at + mark.length)));
+    return parts;
+}
+
+/**
+ * The parts of renderParts as an answer, one after the other, with the event loop free before each: a client that reads
+ * fast would otherwise take them all in one step.
+ */
+export function partsResponse(c: Context, parts: readonly Uint8Array[], answer: PageAnswer = {}): Response {
+    let next = 0;
+    const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+            await turn();
+            if (next < parts.length) controller.enqueue(parts[next++]!);
+            else controller.close();
+        },
+    });
+    return c.body(body, answer.status ?? 200, {
+        ...answer.headers, 'Content-Type': PAGE_TYPE, 'Content-Length': String(parts.reduce((sum, part) => sum + part.byteLength, 0)),
+    });
 }

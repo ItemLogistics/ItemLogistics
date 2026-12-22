@@ -4,9 +4,9 @@
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, cultureCompare, descending, sortBy } from '../../../lib/collate.ts';
 import { containsIgnoreCase, upperOrdinal } from '../../../lib/dotnet-case.ts';
+import { inTurns, turn } from '../../../lib/event-loop.ts';
 import { efTicks, msToTicks } from '../../../lib/zone.ts';
 import { jobCheckouts, standing, timeOut, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
-import { turn } from '../../../stock/items.ts';
 import { kitCheckouts, type KitCheckout } from '../../../stock/kits.ts';
 import { jobMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import { checkedSum } from '../../dashboard/summary.ts';
@@ -78,7 +78,21 @@ function groupBy<T, K>(rows: Iterable<T>, keyOf: (row: T) => K): Map<K, T[]> {
     return groups;
 }
 
-const JOBS_SLICE = 250;
+/** Lines after which the event loop is free; one job is one step, whatever it holds. */
+const LINES = 500;
+
+/** groupBy for every line of the report, with turns. */
+async function byJob<T extends { readonly jobNumber: string | null }>(rows: readonly T[]): Promise<Map<string, T[]>> {
+    const groups = new Map<string, T[]>();
+    await inTurns(rows, (row) => {
+        const key = upperOrdinal(row.jobNumber!);
+        const group = groups.get(key);
+        if (group === undefined) groups.set(key, [row]);
+        else group.push(row);
+    });
+    return groups;
+}
+
 const matches = (wanted: string | null, text: string | null): boolean => wanted === null || (text !== null && containsIgnoreCase(text, wanted));
 
 const isShown = (c: CheckoutRecord, show: JobLines): boolean => {
@@ -89,10 +103,9 @@ const isShown = (c: CheckoutRecord, show: JobLines): boolean => {
 };
 
 export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOptions): Promise<JobSummary[]> {
-    const jobOf = (row: { jobNumber: string | null }): string => upperOrdinal(row.jobNumber!);
-    const checkouts = groupBy(await jobCheckouts(db), jobOf);
-    const movements = groupBy(await jobMovements(db), jobOf);
-    const kits = groupBy([...(await kitCheckouts(db)).values()].filter((k) => k.jobNumber !== null), jobOf);
+    const checkouts = await byJob(await jobCheckouts(db));
+    const movements = await byJob(await jobMovements(db));
+    const kits = await byJob([...(await kitCheckouts(db)).values()].filter((k) => k.jobNumber !== null));
     const [items, clients] = [await itemNames(db), clientNames(db)];
     const byText = cultureCompare(lang);
     const nowTicks = msToTicks(now);
@@ -125,10 +138,13 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOpt
     };
 
     const jobs: { job: JobSummary; last: bigint }[] = [];
-    let seen = 0;
+    let lines = 0;
     for (const key of new Set([...checkouts.keys(), ...movements.keys()])) {
-        if (++seen % JOBS_SLICE === 0) await turn();
         const [out, moved, taken]: [CheckoutRecord[], StockMovement[], KitCheckout[]] = [checkouts.get(key) ?? [], movements.get(key) ?? [], kits.get(key) ?? []];
+        if ((lines += out.length + moved.length) >= LINES) {
+            lines = 0;
+            await turn();
+        }
         const jobNumber = (out[0] ?? moved[0]!).jobNumber!;
         if (!matches(filter.jobNumber, jobNumber)) continue;
 

@@ -68,7 +68,7 @@ test('a frame Node does not give: a page answers 503 after the 3 s wait, the err
     writeFileSync(flag, '');
     // Pages .NET still renders, in two languages (the anonymous pages are Node's own: since step 8i all but the first-run
     // setup, since 8j that too)
-    for (const [path, headers] of [['/Settings', admin], ['/Reports', { ...admin, 'Accept-Language': 'de' }]]) {
+    for (const [path, headers] of [['/Settings', admin], ['/Inventory', { ...admin, 'Accept-Language': 'de' }]]) {
         const res = await timed(path, headers);
         unavailable(res, path);
         assert.ok(res.seconds >= 2.5 && res.seconds < 4 + page, `${path} answered after ${res.seconds} s, the framed page after ${page} s`);

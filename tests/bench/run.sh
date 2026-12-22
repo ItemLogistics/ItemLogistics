@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # run.sh <baseline worktree>: sessions.mjs, notify.mjs, valuation.mjs (#65 step 7e), v1.mjs (step 7h), pages.mjs
-# (step 8d) and dashboard.mjs (step 8g) for this worktree against another build, e.g. master's (git worktree add <dir>
+# (step 8d), dashboard.mjs (step 8g) and reports.mjs (step 9) for this worktree against another build, e.g. master's (git worktree add <dir>
 # <commit>). Both need their server bundle: cd server && npm ci && npm run build in each.
 # tests/e2e/app.sh builds and starts both (Debug, as every test here runs the app): the baseline on BENCH_PORT (default
 # 7181), this worktree on the next port, each on a fresh database with the same data: the first admin
 # (tests/contract/first-admin.mjs), then the contract seed (tests/contract/seed-contract.mjs, with the app stopped).
-# Node runs under loop-node.sh, which measures its event loop for notify.mjs and dashboard.mjs
+# Node runs under loop-node.sh, which measures its event loop for notify.mjs, dashboard.mjs and reports.mjs
 # (BENCH_LOOP_DIR=<data dir>/loop), with the sender at the installed pace (ITEMLOGISTICS_NODE_NOTIFY_MS=1000 unless
 # set; app.sh's 100 gives ten ticks a second). Both are stopped and their databases removed at the end. The exit code is 1 when either script missed a
 # limit. Linux only, as app.sh.
+# On a desktop with ananicy a program called node runs with SCHED_IDLE, behind everything else at work: then give a copy
+# of node under another name as ITEMLOGISTICS_NODE_EXE (chrt -p <pid> shows SCHED_OTHER).
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$H/../.." && pwd)
@@ -49,4 +51,6 @@ node "$H/valuation.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "
 node "$H/v1.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
 # after valuation.mjs has filled both databases up to 20,000 items
 node "$H/dashboard.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
+# last: it adds more than 400,000 rows
+node "$H/reports.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
 exit $failed

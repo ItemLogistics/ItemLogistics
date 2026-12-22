@@ -9,7 +9,7 @@ H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-shell t-lookup t-errs t-restore t-restore-signin
   t-bridge t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
-  t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page
+  t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs
 )
 mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"
 # The next test of the list, taken by one worker only

@@ -30,7 +30,8 @@ test('a missing or unreadable header and another version are ShellErrors', () =>
     const bad = [undefined, '', 'not base64!', b64('{'), b64('[]'), b64('null'), Buffer.from([0xff, 0xfe]).toString('base64url'),
         b64(JSON.stringify({ ...good, v: 2 })), b64(JSON.stringify({ ...good, v: undefined })), b64(JSON.stringify({ ...good, year: '2026' })),
         b64(JSON.stringify({ ...good, year: 2026.5 })), b64(JSON.stringify({ ...good, https: 'false' })), b64(JSON.stringify({ ...good, user: {} })),
-        b64(JSON.stringify({ ...good, update: { version: 1, url: 'x' } })), b64(JSON.stringify({ ...good, tz: undefined }))];
+        b64(JSON.stringify({ ...good, update: { version: 1, url: 'x' } })), b64(JSON.stringify({ ...good, tz: undefined })),
+        b64(JSON.stringify({ ...good, zone: undefined })), b64(JSON.stringify({ ...good, zone: null }))];
     for (const header of bad) assert.throws(() => decodeShell(header), ShellError, String(header));
 });
 

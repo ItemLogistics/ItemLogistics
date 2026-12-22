@@ -2,11 +2,9 @@
 // node --test tests/contract/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { matchCase, routeIndex, splitTarget } from './lib/cases.mjs';
+import { loadRoutes, matchCase, routeIndex, splitTarget } from './lib/cases.mjs';
 
-const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
-const index = routeIndex([...read('routes.json'), ...read('routes-extra.json')]);
+const index = routeIndex(loadRoutes());
 const match = c => matchCase(index, { method: 'GET', ...c });
 
 test('splitTarget keeps only the handler of the query', () => {
@@ -52,7 +50,7 @@ test('a lenient case: another case, a slash at the end and a handler no route ha
     const odd = c => match({ lenient: true, ...c });
     assert.deepEqual(odd({ path: '/reports', route: '/Reports' }), { route: 'GET /Reports' });
     assert.deepEqual(odd({ path: '/Reports/', route: '/Reports' }), { route: 'GET /Reports' });
-    assert.deepEqual(odd({ path: '/REPORTS/INDEX', route: '/Reports/Index' }), { route: 'GET /Reports' });
+    assert.deepEqual(odd({ path: '/REPORTS/INDEX', route: '/Reports/Index' }), { route: 'GET /Reports/Index' });
     assert.deepEqual(odd({ path: '/Reports?handler=exportcsv', route: '/Reports?handler=ExportCsv' }), { route: 'GET /Reports?handler=ExportCsv' });
     assert.deepEqual(odd({ path: '/Reports?handler=ExportCsv&handler=ExportLostCsv', route: '/Reports?handler=ExportCsv' }),
         { route: 'GET /Reports?handler=ExportCsv' });

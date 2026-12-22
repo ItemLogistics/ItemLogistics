@@ -1,5 +1,5 @@
 // Reports > Kit Reconciliation: the window that books what came back of a kit checked in without a count. Loaded by
-// Pages/Reports/Index.cshtml on that tab only.
+// server/src/modules/reports/view/page.ts on that tab only.
 // Reconciling from the report always counts what remains (the kit is physically back).
 var _recKitCheckoutId = null;
 function recEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}

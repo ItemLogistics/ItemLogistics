@@ -80,9 +80,9 @@ and forwards the routes that have moved (the list: `server/forwarded-routes.json
 | Node answers or does | Still .NET |
 |---|---|
 | setting up the database at every start | the network side: ports, HTTPS, proxy mode, tunnels |
-| the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the content of the Inventory, Clients, Reports, Settings and Terminal pages |
+| the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the content of the Inventory, Clients, Settings and Terminal pages |
 | the frame of the pages (menu, header, scan and item windows) | bookings of kits and maintenance, the item form |
-| the dashboard, My Account, the public page, the user guide and the offline page | clients, kits, jobs, maintenance and number templates |
+| the dashboard, My Account, the reports with their CSV files, the public page, the user guide and the offline page | clients, kits, jobs, maintenance and number templates |
 | pushes, webhooks and mail | users, settings, backup and restore in the browser |
 | vendors, item costs, valuation, forecast, the online lookups, safety data sheets | the error page and `/health` |
 | bookings of one item: check out, return, lost, found, write off, use, restock, move; lists of scanned items ("Scan several"); what the item window, the scanner and the search of items and clients read | |

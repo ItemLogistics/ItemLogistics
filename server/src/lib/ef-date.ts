@@ -17,12 +17,13 @@ const UNIX_JULIAN = 2_440_587.5;
 export function moment(value: unknown): Moment {
     const m = String(value).match(DATE);
     if (m === null) return lenient(value);
-    const [y, mo, d, h, mi, s] = [1, 2, 3, 4, 5, 6].map((i) => m[i] ?? '00') as [string, string, string, string, string, string];
+    const [y, mo, d, h, mi, s] = [m[1]!, m[2]!, m[3]!, m[4] ?? '00', m[5] ?? '00', m[6] ?? '00'];
     const fraction = (m[7] ?? '').padEnd(7, '0');
-    const whole = new Date(0);
-    whole.setUTCFullYear(Number(y), Number(mo) - 1, Number(d));
-    whole.setUTCHours(Number(h), Number(mi), Number(s), Number(fraction.slice(0, 3)));
-    return { key: `${y}-${mo}-${d} ${h}:${mi}:${s}.${fraction}`, ms: whole.getTime() };
+    const time = [Number(h), Number(mi), Number(s), Number(fraction.slice(0, 3))] as const;
+    // Date.UTC reads the years 0 to 99 as 1900 to 1999
+    const ms = Number(y) >= 100 ? Date.UTC(Number(y), Number(mo) - 1, Number(d), ...time)
+        : new Date(new Date(0).setUTCFullYear(Number(y), Number(mo) - 1, Number(d))).setUTCHours(...time);
+    return { key: `${y}-${mo}-${d} ${h}:${mi}:${s}.${fraction}`, ms };
 }
 
 /** An offset after a time */

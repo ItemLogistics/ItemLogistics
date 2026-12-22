@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { loadRoutes } from './lib/cases.mjs';
 
 const root = new URL('../../', import.meta.url);
 const text = name => readFileSync(new URL(`tests/contract/${name}`, root), 'utf8');
@@ -73,6 +74,16 @@ test('routes-extra.json: what the dump cannot see, each with the place in the co
         const [, file, line] = r.source.match(/^(src\/[^:]+):(\d+)$/) ?? [];
         assert.ok(file && existsSync(new URL(file, root)), `${at}: source ${r.source}`);
         assert.ok(Number(line) <= readFileSync(new URL(file, root), 'utf8').split('\n').length, `${at}: source ${r.source}`);
+    }
+});
+
+test('the handlers of a page Node answers are no rows of the lists: the app does not list them, and they are kept in one place', () => {
+    const listed = new Set([...rows('routes.json'), ...rows('routes-extra.json')].map(r => `${r.method} ${r.path}`));
+    const derived = loadRoutes().filter(r => r.derived);
+    assert.ok(derived.length > 0);
+    for (const r of derived) {
+        assert.ok(!listed.has(`${r.method} ${r.path}`), `${r.method} ${r.path} is derived from server/forwarded-routes.json and listed too`);
+        assert.ok(listed.has(`${r.method} ${r.path.split('?')[0]}`), `${r.method} ${r.path}: its page is no route`);
     }
 });
 

@@ -3,8 +3,9 @@
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
 // checkout and item or single movement, less what came back unused.
 import type { Db } from '../../../db/sqlite.ts';
-import { ascending, descending, sortBy } from '../../../lib/collate.ts';
+import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
+import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
 import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
@@ -78,7 +79,7 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
 
 export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown }: ListOptions): Promise<CheckoutRow[]> {
     const { show, clientId, text } = filter;
-    const records = clientId !== null ? clientCheckouts(db, clientId) : show === 'Out' ? activeCheckouts(db) : await allCheckouts(db);
+    const records = clientId !== null ? clientCheckouts(db, clientId) : await (show === 'Out' ? activeCheckouts(db) : allCheckouts(db));
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
     const nowTicks = msToTicks(now);
     const { start, end } = dayRange(zone, filter.from, filter.to);
@@ -92,29 +93,34 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
             clientId: client, clientName: client === null ? null : clients.get(client)?.name ?? null,
         };
     };
-    const rows: CheckoutRow[] = records.filter((r) => show === 'All' || standing(r) === standingOf(show)).map((r) => ({
-        id: r.id, ...about(r), checkedOutBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
-        writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
-        standing: standing(r), daysOut: daysOut(r, nowTicks),
-    }));
+    const found = (row: CheckoutRow): boolean => text === null
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber]
+            .some((value) => value !== null && containsIgnoreCase(value, text));
+    const listed: { row: CheckoutRow; out: bigint; ended: bigint | null }[] = [];
+    const add = (row: CheckoutRow): void => {
+        const at = endedAt(row), ended = at === null ? null : efTicks(at);
+        if ((ended === null || (ended >= start && ended <= end)) && (!filter.onlyOverdue || isOverdue(row)) && found(row))
+            listed.push({ row, out: efTicks(row.checkedOutAt), ended });
+    };
+    await inTurns(records, (r) => {
+        const state = standing(r);
+        if (show === 'All' || state === standingOf(show)) add({
+            id: r.id, ...about(r), checkedOutBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+            writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
+            standing: state, daysOut: daysOut(r, nowTicks),
+        });
+    });
     if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
         for (const { first, used } of uses(clientMovements(db, clientId))) {
             const names = about(first);
-            rows.push({
+            add({
                 id: first.id, ...names, checkedOutBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
                 writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0,
             });
         }
 
-    const found = (row: CheckoutRow): boolean => text === null
-        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber]
-            .some((value) => value !== null && containsIgnoreCase(value, text));
-    const listed = rows.map((row) => {
-        const ended = endedAt(row);
-        return { row, out: efTicks(row.checkedOutAt), ended: ended === null ? null : efTicks(ended) };
-    }).filter(({ row, ended }) => (ended === null || (ended >= start && ended <= end)) && (!filter.onlyOverdue || isOverdue(row)) && found(row));
-
-    return (show === 'Out'
-        ? sortBy(listed, (a, b) => ascending(a.out, b.out))
-        : sortBy(listed, (a, b) => descending(a.ended ?? MAX_TICKS, b.ended ?? MAX_TICKS), (a, b) => descending(a.out, b.out))).map(({ row }) => row);
+    const sorted = show === 'Out'
+        ? await sortInTurns(listed, (a, b) => ascending(a.out, b.out))
+        : await sortInTurns(listed, (a, b) => descending(a.ended ?? MAX_TICKS, b.ended ?? MAX_TICKS), (a, b) => descending(a.out, b.out));
+    return sorted.map(({ row }) => row);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { jobReport, jobUnits, NO_JOB_FILTER, totalTimeOut, units, type JobSummary } from '../src/modules/reports/data/jobs.ts';
 import { spanMs } from '../src/lib/zone.ts';
-import { at, LANGUAGES, reportDb, reusable, type Seed } from './report-helpers.ts';
+import { at, LANGUAGES, reportDb, reusable, rounds, type Seed } from './report-helpers.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const MONDAY = Date.UTC(2026, 2, 2, 9);
@@ -138,4 +138,12 @@ test('a job on more than a page of rows is read whole', async (t) => {
     const found = await seed.report();
     assert.equal(found.length, 500);
     assert.ok(found.every((j) => j.consumables[0]!.quantityUsed === 5));
+});
+
+test('the event loop is free while the jobs are built', async (t) => {
+    // Under 1,000 rows of each kind: the reads and the grouping have no turn of their own, all come from the jobs
+    const seed = jobs(t);
+    seed.addAll('StockMovements', Array.from({ length: 900 }, (_, i) => ({ InventoryItemId: SCREWS, JobNumber: `J-${i % 300}` })));
+    seed.addAll('CheckoutRecords', Array.from({ length: 900 }, (_, i) => ({ InventoryItemId: DRILL, JobNumber: `J-${i % 300}` })));
+    assert.ok(await rounds(() => seed.report()) >= 3);
 });

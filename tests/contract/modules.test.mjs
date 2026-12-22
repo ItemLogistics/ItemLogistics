@@ -8,10 +8,10 @@
 //   routes  routes the module changes whose check the scan cannot tie to them: a helper method, the middleware of
 //           /api/docs, a route Node answers or checks (its check is in server/src, which the scan does not read: the
 //           webhook test of #65 step 6c, the webhook endpoints of step 6d, the vendors, costs and forecast of step 7e,
-//           the API keys and the Public API of step 7h)
+//           the API keys and the Public API of step 7h, the Reports page and its export of step 9)
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
-// The route of a check is found by routeOf (a minimal API route, or a page handler such as OnGetExportJobsCsvAsync);
+// The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostCreateItemAsync);
 // it and every route in `routes` must be covered by a case tagged with the module (`module` in cases/*.mjs) or by a
 // page in `pages`.
 import test from 'node:test';
@@ -20,12 +20,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { loadCases, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
 import { routeOf, scanChecks } from './lib/module-checks.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
+const routes = loadRoutes();
 const index = routeIndex(routes);
 const routeIds = new Set(routes.map(r => `${r.method} ${r.path}`));
 const modules = readModules();

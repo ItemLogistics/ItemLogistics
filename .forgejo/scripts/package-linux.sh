@@ -156,6 +156,12 @@ guide() { curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-ti
 [ "$(guide lib/fontawesome/webfonts/fa-solid-900.woff2)" = "200 font/woff2" ] || fail "the guide's icon font is missing"
 [ "$(guide user-guide.html)" = "404 " ] || fail "/guide/user-guide.html is served"
 [ "$(guide '')" = "400 " ] && [ ! -s "$tmp/guide.out" ] || fail "/guide/ is not 400 with no body"
+# The Reports page and one of its files with the sign-in (#65 step 9)
+reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --max-time 10 -b "$tmp/signin.jar" "http://127.0.0.1:$port/Reports$1"; }
+[ "$(reports '')" = "200 text/html; charset=utf-8" ] && grep -q 'id="stock-tbody"' "$tmp/reports.out" \
+  || { cat "$tmp/out.log" >&2; fail "/Reports is not the stock report"; }
+[ "$(reports '?handler=ExportCsv')" = "200 text/csv" ] && grep -q 'Type,Name,Quantity' "$tmp/reports.out" \
+  || { cat "$tmp/out.log" >&2; fail "the inventory file of /Reports is missing"; }
 stop
 [ -n "$app_version" ] || { cat "$tmp/out.log" >&2; fail "the Terminal links no German texts"; }
 [ "$node_folder" = "$rel_path/node/texts" ] \
@@ -176,7 +182,7 @@ while node_runs; do
   [ "$tries" -gt 0 ] || fail "Node still runs after the app stopped"
   sleep 1
 done
-echo "[package] smoke start: /health?node=1 is Healthy, setup, sign-in and the user guide work, Node's German texts are $app_version" >&2
+echo "[package] smoke start: /health?node=1 is Healthy, setup, sign-in, the user guide and the reports work, Node's German texts are $app_version" >&2
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 
 # Node's migrate brings the oldest tables of the history (server/test/fixtures/db) up to date at the start (#65 step 4)

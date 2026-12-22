@@ -1,5 +1,5 @@
 // Reports > Inventory Valuation: fills the totals and the table from /api/cost/valuation. Loaded by
-// Pages/Reports/Index.cshtml on that tab only, while the cost module is on.
+// server/src/modules/reports/view/page.ts on that tab only, while the cost module is on.
 function modEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function money(cur,n){ if(n==null||isNaN(n)) return '-'; return modEsc(cur) + Number(n).toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}); }
 (async function(){

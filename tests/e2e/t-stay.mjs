@@ -196,7 +196,7 @@ if (phase === 'revoke') {
 }
 
 if (phase === 'roles') {
-  const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports?tab=checkouts', '/Settings?tab=account', '/Settings?tab=users', '/UserGuide', '/Public'];
+  const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports?tab=checkout', '/Settings?tab=account', '/Settings?tab=users', '/UserGuide', '/Public'];
   for (const [n, stay] of [['testadmin', true], ['mgr', true], ['vic', false], ['sam', true]]) {
     const { ctx, page } = await login(n, stay);
     const errors = [];
