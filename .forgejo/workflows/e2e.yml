@@ -4,8 +4,8 @@
 # it, from the bundle that ships (tests/e2e/app.sh).
 #
 # The contract test, the Node host tests and the shared database test run in a second job beside it, "Contract and Node
-# host", so the two halves take about 19 minutes side by side instead of 34 one after the other. It has to be green for
-# a merge as well. Each job builds the app itself; their ports do not overlap (7150-7152 here, 7153-7155 there).
+# host". It has to be green for a merge as well. Each job builds the app itself; their ports do not overlap (7160-7165
+# here, 7153-7155 there).
 
 name: Browser tests
 
@@ -18,7 +18,6 @@ on:
   workflow_dispatch:
 
 env:
-  DOTNET_SDK: "11.0.101"
   DOTNET_NOLOGO: "1"
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   # app.sh and the tests look for dotnet in ~/.dotnet
@@ -33,15 +32,14 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
       image: node:26.15.0-trixie
-      # Chromium needs more shared memory than the default 64 MB
-      options: --shm-size=1g
+      # Each Chromium needs more shared memory than the default 64 MB
+      options: --shm-size=2g
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ env.DOTNET_SDK }}
+      - name: .NET SDK
+        run: sh .forgejo/scripts/dotnet-sdk.sh
 
       - name: Tools
         run: |
@@ -49,7 +47,7 @@ jobs:
           apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl >/dev/null
           nproc; free -m | head -2
 
-      # app.sh builds offline, so the packages are restored here first; the build here makes the shards' builds quick
+      # app.sh builds offline, so the packages are restored here first; the build here makes the workers' builds quick
       - name: Restore and build
         run: |
           export HOME=/root
@@ -75,7 +73,7 @@ jobs:
         working-directory: tests/e2e
         run: |
           export HOME=/root
-          ./ci.sh
+          BASE_PORT=7160 WORKERS=6 ./ci.sh
 
       # Only the test output and the app logs: never .data/<port>/, which holds a database and keys
       - name: Keep the output
@@ -102,9 +100,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ env.DOTNET_SDK }}
+      - name: .NET SDK
+        run: sh .forgejo/scripts/dotnet-sdk.sh
 
       # openssl: the test CA of phase L of the contract test (tests/contract/lib/upstream.mjs, #65 step 7c)
       - name: Tools
@@ -131,33 +128,34 @@ jobs:
       - name: Node trusts the test CA
         run: UPSTREAM_TEST_REQUIRED=1 node --test tests/contract/upstream.test.mjs
 
-      # The contract test (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
-      # here, with fetch and no browser. Port 7153, next to the 7150-7152 of ci.sh. app.sh starts the bundle beside the
-      # app, Node alone answers the routes of NodeHostRules.Routes since #65 step 3g (translation files, language
-      # switch, app manifests), and every record, the header records made from the .NET handlers too, must stay the
-      # same.
-      - name: Contract test
+      # Three tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
+      # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
+      #   here, with fetch and no browser. app.sh starts the bundle beside the app, Node alone answers the routes of
+      #   NodeHostRules.Routes since #65 step 3g, and every record, the header records made from the .NET handlers too,
+      #   must stay the same.
+      # node-host, port 7155: the app starts, restarts and stops the Node server, and forwards to it; the moved routes
+      #   answer 503 while Node cannot, and Node gives the answers recorded from the .NET handlers
+      #   (tests/node-host/moved.json).
+      # shared-db, port 7154: .NET and Node book one item at the same time on one database file (#65, step 2): no change
+      #   may be lost and no side may see "database is locked"; with ntfy and a webhook on, every booking's webhook
+      #   arrives once, within 10 s (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200
+      #   within 10 s (step 8h). The app runs with the Node server beside it, as always.
+      - name: Contract, Node host and shared database
         run: |
           export HOME=/root
-          PORT=7153 CHECK_WRITES=1 tests/contract/run.sh
-
-      # The app starts, restarts and stops the Node server, and forwards to it; the moved routes answer 503 while Node
-      # cannot, and Node gives the answers recorded from the .NET handlers (tests/node-host/moved.json). Port 7155.
-      - name: Node host
-        if: ${{ !cancelled() }}
-        run: |
-          export HOME=/root
-          PORT=7155 tests/node-host/run.sh
-
-      # .NET and Node book one item at the same time on one database file (#65, step 2): no change may be lost and no
-      # side may see "database is locked"; with ntfy and a webhook on, every booking's webhook arrives once, within 10 s
-      # (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200 within 10 s (step 8h). The app
-      # runs with the Node server beside it, as always. Port 7154; also after a failed contract test.
-      - name: Shared database
-        if: ${{ !cancelled() }}
-        run: |
-          export HOME=/root
-          PORT=7154 SIGNINS=10 tests/shared-db/run.sh
+          out=$(mktemp -d)
+          run() { name=$1; shift; "$@" >"$out/$name" 2>&1 && echo 0 >"$out/$name.rc" || echo $? >"$out/$name.rc"; }
+          run contract env PORT=7153 CHECK_WRITES=1 tests/contract/run.sh &
+          run node-host env PORT=7155 tests/node-host/run.sh &
+          run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
+          wait
+          bad=0
+          for name in contract node-host shared-db; do
+            echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
+            [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
+          done
+          for name in contract node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          exit $bad
 
       # Only the app logs: never .data/<port>/, which holds a database and keys
       - name: Keep the logs

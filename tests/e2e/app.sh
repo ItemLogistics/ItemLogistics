@@ -24,12 +24,15 @@ D="$H/.data"
 tree() { ps -e -o pid= -o ppid= | awk -v root="$1" '{ parent[$1] = $2 } END { keep[root] = 1
   do { more = 0; for (p in parent) if (!(p in keep) && (parent[p] in keep)) { keep[p] = 1; more = 1 } } while (more)
   for (p in keep) print p }'; }
+# Whether a process still runs. One that has ended can stay in the list as a zombie, where nothing collects it: in a
+# container whose first process is no init, as in the CI, kill -0 finds it for good
+alive() { case $(ps -o stat= -p "$1" 2>/dev/null) in ''|Z*) return 1 ;; esac; }
 stop() {
   [ -f "$D/pid-$1" ] || return 0
   local pid all left
   pid=$(cat "$D/pid-$1"); all=$(tree "$pid")
   kill "$pid" 2>/dev/null || true
-  for _ in $(seq 100); do left=$(for p in $all; do if kill -0 "$p" 2>/dev/null; then echo "$p"; fi; done); [ -z "$left" ] && break; sleep 0.2; done
+  for _ in $(seq 100); do left=$(for p in $all; do if alive "$p"; then echo "$p"; fi; done); [ -z "$left" ] && break; sleep 0.2; done
   if [ -n "$left" ]; then echo "app.sh: still running after 20 s, killed: $left" >&2; kill -9 $left 2>/dev/null || true; fi
   rm -f "$D/pid-$1"; return 0
 }
