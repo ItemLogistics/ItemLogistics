@@ -112,12 +112,20 @@ export const renewDue = (row: SessionRow, now: number): boolean => now - row.Ren
 // its folders; the notifications use them too (notify/render.ts), and lib/dotnet-case.ts passes them on.
 export const NET_SPACE = '\\t-\\r \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const BLANK = new RegExp(`^[${NET_SPACE}]*$`);
-const EDGES = new RegExp(`^[${NET_SPACE}]+|[${NET_SPACE}]+$`, 'g');
+const SPACE = new RegExp(`[${NET_SPACE}]`);
 
 /** string.IsNullOrWhiteSpace. */
 export const isBlank = (text: string | null | undefined): boolean => text === null || text === undefined || BLANK.test(text);
+/** The text without the characters at both ends that match, read from the ends: the time grows with the length only. */
+export function trimEnds(text: string, one: RegExp): string {
+    let start = 0;
+    let end = text.length;
+    while (start < end && one.test(text[start]!)) start++;
+    while (end > start && one.test(text[end - 1]!)) end--;
+    return text.slice(start, end);
+}
 /** string.Trim(). */
-export const trimNet = (text: string): string => text.replace(EDGES, '');
+export const trimNet = (text: string): string => trimEnds(text, SPACE);
 
 /**
  * User.DisplayName of the C# domain: first and last name, or the username when both are blank, with .NET's white space
