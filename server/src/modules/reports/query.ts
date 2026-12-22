@@ -1,0 +1,79 @@
+// The query of the Reports page and its exports (#65 step 9), read once, so the page, its print and its file show the
+// same. Each key is read as the .NET app read it: ?tab= counts by its first value; the filters by all values joined
+// with commas, empty ones left out; and a switch (show=writtenoff, overdue=true) only as the one value of its key.
+import { queryValues } from '../../lib/aspnet-query.ts';
+import { parseDateInput } from '../../lib/date-input.ts';
+import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
+import { reportChoice } from '../../lib/dotnet-enum.ts';
+import { tryParseInt } from '../../lib/dotnet-number.ts';
+import { addDays } from '../../lib/zone.ts';
+import type { CheckoutFilter } from './data/checkout-list.ts';
+import type { JobFilter } from './data/jobs.ts';
+import { tabOf, type Gates, type Tab } from './tabs.ts';
+
+/** The states of a checkout list, in the order of .NET's enum, whose numbers a query may name too. */
+export const CHECKOUT_STATES = ['Out', 'Returned', 'Lost', 'WrittenOff', 'Used', 'All'] as const;
+export type CheckoutState = (typeof CHECKOUT_STATES)[number];
+/** The lines of the Jobs report, in the order of .NET's enum. */
+export const JOB_LINES = ['All', 'Reusable', 'Out', 'Returned', 'Lost', 'WrittenOff', 'Used'] as const;
+export type JobLines = (typeof JOB_LINES)[number];
+
+/** The days the lists of what ended go back when the address names no first day. */
+const DEFAULT_DAYS = 30;
+
+/** Days yyyy-MM-dd; null for an open side. */
+export interface Days {
+    readonly from: string | null;
+    readonly to: string | null;
+}
+
+export interface ReportQuery {
+    readonly tab: Tab;
+    readonly checkouts: CheckoutFilter;
+    readonly jobs: JobFilter;
+    /** Lost Items: what was written off, in a period, instead of what is lost */
+    readonly lost: Days & { readonly writtenOff: boolean };
+    /** Barcode Sheet: locations instead of items, and the Id to tick */
+    readonly labels: { readonly locations: boolean; readonly pick: string };
+    readonly activity: Days;
+}
+
+/** StringValues.ToString: the values joined with commas, empty ones left out; '' without the key. */
+const joined = (url: string, name: string): string => queryValues(url, name).filter((v) => v !== '').join(',');
+/** A text to search for: trimmed, null for none. */
+const text = (url: string, name: string): string | null => trimNet(joined(url, name)) || null;
+/** Exactly one value, exactly this one. */
+function exact(url: string, name: string, value: string): boolean {
+    const values = queryValues(url, name);
+    return values.length === 1 && values[0] === value;
+}
+const day = (url: string, name: string): string | null => parseDateInput(joined(url, name));
+const days = (url: string): Days => ({ from: day(url, 'from'), to: day(url, 'to') });
+
+function checkouts(url: string, today: string): CheckoutFilter {
+    const show = reportChoice(joined(url, 'show'), CHECKOUT_STATES, 'Out');
+    const shared = { clientId: tryParseInt(joined(url, 'client')), text: text(url, 'q') };
+    // What was used is no checkout; its lines are only in the window of a client
+    if (show === 'Out' || show === 'Used')
+        return { show: 'Out', ...shared, from: null, to: null, onlyOverdue: exact(url, 'overdue', 'true'), withUsed: false };
+    // Without a first day in the address the last 30 days, or the list would hold everything that ever came back
+    const from = queryValues(url, 'from').length > 0 ? day(url, 'from') : addDays(today, -DEFAULT_DAYS);
+    return { show, ...shared, from, to: day(url, 'to'), onlyOverdue: false, withUsed: false };
+}
+
+/** today: the day in the site's time zone. */
+export function reportQuery(url: string, gates: Gates, today: string): ReportQuery {
+    const tab = queryValues(url, 'tab')[0];
+    const writtenOff = exact(url, 'show', 'writtenoff');
+    return {
+        tab: tabOf(isBlank(tab) ? null : tab!, gates),
+        checkouts: checkouts(url, today),
+        jobs: {
+            client: text(url, 'client'), jobNumber: text(url, 'job'), item: text(url, 'item'),
+            show: reportChoice(joined(url, 'show'), JOB_LINES, 'All'),
+        },
+        lost: { writtenOff, ...(writtenOff ? days(url) : { from: null, to: null }) },
+        labels: { locations: exact(url, 'show', 'locations'), pick: joined(url, 'pick') },
+        activity: days(url),
+    };
+}

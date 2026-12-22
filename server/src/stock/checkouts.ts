@@ -1,0 +1,77 @@
+// The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
+// a record stands for: out, returned, lost or written off. Records of the same time keep the order of their Ids; no
+// tie-break is added. Large reads go in pages by Id, with the event loop free between them.
+import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
+import { int32, pagedRows } from './items.ts';
+
+export interface CheckoutRecord {
+    readonly id: number;
+    readonly itemId: number;
+    readonly checkedOutBy: string;
+    readonly quantity: number;
+    /** The times as stored (EF's text, UTC) */
+    readonly checkedOutAt: string;
+    readonly checkedInAt: string | null;
+    readonly lost: boolean;
+    readonly notes: string | null;
+    readonly clientId: number | null;
+    readonly jobNumber: string | null;
+    readonly writtenOffAt: string | null;
+    readonly writtenOffBy: string | null;
+    readonly kitCheckoutId: number | null;
+}
+
+/** CheckoutStanding.Of, the untranslated text. */
+export type Standing = 'Checked out' | 'Returned' | 'Lost' | 'Written off' | 'Used';
+
+export const textColumn = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+export const idColumn = (value: unknown, what: string): number | null => (value === null || value === undefined ? null : int32(value, what));
+
+function record(r: Row): CheckoutRecord {
+    return {
+        id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
+        quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textColumn(r['CheckedInAt']),
+        lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
+        jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
+        kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
+    };
+}
+
+const SELECT = 'SELECT "i".* FROM "CheckoutRecords" AS "i"';
+
+async function byId(db: Db, where = ''): Promise<CheckoutRecord[]> {
+    const records: CheckoutRecord[] = [];
+    await pagedRows(db, `${SELECT} WHERE "i"."Id" > ?${where} ORDER BY "i"."Id" LIMIT ?`, (r) => void records.push(record(r)));
+    return records;
+}
+
+/** Every record, by Id. */
+export const allCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db);
+/** Every record with a job number, by Id. */
+export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AND "i"."JobNumber" IS NOT NULL');
+/** What is out, the newest first. */
+export const activeCheckouts = (db: Db): CheckoutRecord[] =>
+    all(db, `${SELECT} WHERE "i"."CheckedInAt" IS NULL AND NOT ("i"."IsLost") ORDER BY "i"."CheckedOutAt" DESC`).map(record);
+/** A client's records, the newest first. */
+export const clientCheckouts = (db: Db, client: number): CheckoutRecord[] =>
+    all(db, `${SELECT} WHERE "i"."ClientId" = ? ORDER BY "i"."CheckedOutAt" DESC`, int(client)).map(record);
+/** What is lost, the newest by the time it was marked first; a piece written off is no longer lost. */
+export const lostCheckouts = (db: Db): CheckoutRecord[] =>
+    all(db, `${SELECT} WHERE "i"."IsLost" ORDER BY "i"."CheckedInAt" DESC`).map(record);
+/** What was written off in the time span, the newest first. */
+export const writtenOffCheckouts = (db: Db, { start, end }: DayRange): CheckoutRecord[] =>
+    all(db, `${SELECT} WHERE "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ? ORDER BY "i"."WrittenOffAt" DESC`, efBound(start), efBound(end)).map(record);
+
+export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt'>): Standing =>
+    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : 'Checked out';
+
+/** When it came back, was marked lost or written off; null while it is out. */
+export const endedAt = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'checkedInAt'>): string | null => r.writtenOffAt ?? r.checkedInAt;
+
+const TICKS_PER_DAY = 864_000_000_000n;
+/** How long it was out, up to now while it is, in ticks. */
+export const timeOut = (r: Pick<CheckoutRecord, 'checkedInAt' | 'checkedOutAt'>, now: bigint): bigint =>
+    (r.checkedInAt === null ? now : efTicks(r.checkedInAt)) - efTicks(r.checkedOutAt);
+/** The whole days of it, cut toward 0. */
+export const daysOut = (r: Pick<CheckoutRecord, 'checkedInAt' | 'checkedOutAt'>, now: bigint): number => Number(timeOut(r, now) / TICKS_PER_DAY);

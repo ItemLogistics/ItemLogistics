@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, KEY_HEADER } from '../src/app.ts';
-import { isLocalUrl, urlEncode } from '../src/signin/local-url.ts';
+import { urlEncode } from '../src/lib/url-encode.ts';
+import { isLocalUrl } from '../src/signin/local-url.ts';
 import { bridgeToken, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, START_LIMIT_MS, type SessionStore } from '../src/signin/store.ts';
 import { ALEX, clock, DAY, HOUR, holdLock, NOW, open, sessions, signinDb } from './signin-helpers.ts';

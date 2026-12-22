@@ -1,0 +1,120 @@
+// The checkouts of Reports > Checked Out and of a client's window (#65 step 9), with one filter for both, as
+// CheckoutListService listed them: what is out the longest first; in every other list what is still out first, then
+// from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
+// checkout and item or single movement, less what came back unused.
+import type { Db } from '../../../db/sqlite.ts';
+import { ascending, descending, sortBy } from '../../../lib/collate.ts';
+import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
+import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
+import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { kitCheckouts } from '../../../stock/kits.ts';
+import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
+import { checkedSum } from '../../dashboard/summary.ts';
+import type { CheckoutState } from '../query.ts';
+import { clientNames, itemNames } from './lookups.ts';
+
+export interface CheckoutFilter {
+    readonly show: CheckoutState;
+    readonly clientId: number | null;
+    readonly text: string | null;
+    /** The days yyyy-MM-dd a checkout ended in; what is still out is always listed */
+    readonly from: string | null;
+    readonly to: string | null;
+    readonly onlyOverdue: boolean;
+    readonly withUsed: boolean;
+}
+
+export interface CheckoutRow {
+    readonly id: number;
+    readonly itemId: number;
+    readonly itemName: string;
+    readonly itemLocation: string | null;
+    readonly sku: string | null;
+    readonly kitName: string | null;
+    readonly checkedOutBy: string;
+    readonly clientId: number | null;
+    readonly clientName: string | null;
+    readonly quantity: number;
+    /** The times as stored (UTC) */
+    readonly checkedOutAt: string;
+    readonly checkedInAt: string | null;
+    readonly writtenOffAt: string | null;
+    readonly writtenOffBy: string | null;
+    readonly jobNumber: string | null;
+    readonly notes: string | null;
+    readonly standing: Standing;
+    readonly daysOut: number;
+}
+
+export interface ListOptions {
+    readonly zone: string;
+    /** The clock, ms since 1970 */
+    readonly now: number;
+    /** The request's text for an item whose row is gone */
+    readonly unknown: string;
+}
+
+export const OVERDUE_DAYS = 7;
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.daysOut > OVERDUE_DAYS;
+
+const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
+    Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
+};
+/** CheckoutStanding.Of a state, the untranslated text. */
+export const standingOf = (state: Exclude<CheckoutState, 'All'>): Standing => STANDINGS[state];
+
+/** The movements of one use: those of a kit checkout and an item together, any other one alone. */
+function uses(movements: readonly StockMovement[]): { first: StockMovement; used: number }[] {
+    const groups = new Map<string, StockMovement[]>();
+    for (const m of movements) {
+        const key = m.kitCheckoutId === null ? `m${m.id}` : `k${m.kitCheckoutId}/${m.itemId}`;
+        const group = groups.get(key);
+        if (group === undefined) groups.set(key, [m]);
+        else group.push(m);
+    }
+    // The movements come by Id, so the first of a group is the one it began with
+    return [...groups.values()].map((group) => ({ first: group[0]!, used: checkedSum(group.map(usedPieces)) })).filter(({ used }) => used > 0);
+}
+
+export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown }: ListOptions): Promise<CheckoutRow[]> {
+    const { show, clientId, text } = filter;
+    const records = clientId !== null ? clientCheckouts(db, clientId) : show === 'Out' ? activeCheckouts(db) : await allCheckouts(db);
+    const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
+    const nowTicks = msToTicks(now);
+    const { start, end } = dayRange(zone, filter.from, filter.to);
+
+    const about = ({ itemId, kitCheckoutId, clientId: client }: Pick<CheckoutRecord, 'itemId' | 'kitCheckoutId' | 'clientId'>) => {
+        const item = items.get(itemId);
+        const kit = kitCheckoutId === null ? undefined : kits.get(kitCheckoutId);
+        return {
+            itemId, itemName: item?.name ?? unknown, itemLocation: item?.location ?? null, sku: item?.sku ?? null,
+            kitName: kit === undefined ? null : items.get(kit.kitItemId)?.name ?? null,
+            clientId: client, clientName: client === null ? null : clients.get(client)?.name ?? null,
+        };
+    };
+    const rows: CheckoutRow[] = records.filter((r) => show === 'All' || standing(r) === standingOf(show)).map((r) => ({
+        id: r.id, ...about(r), checkedOutBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+        writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
+        standing: standing(r), daysOut: daysOut(r, nowTicks),
+    }));
+    if (filter.withUsed && clientId !== null && (show === 'All' || show === 'Used'))
+        for (const { first, used } of uses(clientMovements(db, clientId))) {
+            const names = about(first);
+            rows.push({
+                id: first.id, ...names, checkedOutBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
+                writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0,
+            });
+        }
+
+    const found = (row: CheckoutRow): boolean => text === null
+        || [row.itemName, row.kitName, row.sku, row.itemLocation, row.checkedOutBy, row.clientName, row.jobNumber]
+            .some((value) => value !== null && containsIgnoreCase(value, text));
+    const listed = rows.map((row) => {
+        const ended = endedAt(row);
+        return { row, out: efTicks(row.checkedOutAt), ended: ended === null ? null : efTicks(ended) };
+    }).filter(({ row, ended }) => (ended === null || (ended >= start && ended <= end)) && (!filter.onlyOverdue || isOverdue(row)) && found(row));
+
+    return (show === 'Out'
+        ? sortBy(listed, (a, b) => ascending(a.out, b.out))
+        : sortBy(listed, (a, b) => descending(a.ended ?? MAX_TICKS, b.ended ?? MAX_TICKS), (a, b) => descending(a.out, b.out))).map(({ row }) => row);
+}

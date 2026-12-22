@@ -12,6 +12,7 @@
 // (GetInt32, a checked cast of SQLite's int64 value): a REAL cut toward 0, a TEXT by its leading whole number or 0, and
 // only a value outside the int range is an error.
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { moment } from '../lib/ef-date.ts';
 
 export const CONSUMABLE = 0, REUSABLE = 1, KIT = 2;
 export type ItemType = typeof CONSUMABLE | typeof REUSABLE | typeof KIT;
@@ -175,4 +176,58 @@ export function codePointOrder(a: string, b: string): number {
         if (x > 0xffff) i++;
     }
     return a.length - b.length;
+}
+
+/** An item with what the reports show of it. */
+export interface ReportItem extends StockItem {
+    readonly sku: string | null;
+    readonly category: string | null;
+    /** yyyy-MM-dd */
+    readonly expiry: string | null;
+    readonly description: string | null;
+    readonly scanWarning: string | null;
+}
+
+export interface ReportItems {
+    /** By Name and then Id, as EF's GetAllAsync gave them */
+    readonly items: readonly ReportItem[];
+    readonly byId: ReadonlyMap<number, ReportItem>;
+    readonly available: Availability;
+    /** The kits' member lines whose item is there, as EF loaded them */
+    readonly members: readonly KitMember[];
+}
+
+/** A DateOnly column: its day, yyyy-MM-dd; a day EF did not write is read as the DateTime columns are. */
+export function dayColumn(value: unknown): string | null {
+    if (value === null || value === undefined) return null;
+    return String(value).match(/^\d{4}-\d\d-\d\d$/)?.[0] ?? moment(value).key.slice(0, 10);
+}
+
+/** Every item for the reports (#65 step 9), read in pages. */
+export async function reportItems(db: Db): Promise<ReportItems> {
+    const byId = new Map<number, ReportItem>();
+    await pagedRows(db, `SELECT ${ITEM_COLUMNS}, "i"."SKU", "i"."ExpiryDate", "i"."Description", "i"."ScanWarning", "c"."Name" AS "Category"
+        FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id"
+        WHERE "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`, (r) => {
+        const item = stockItem(r);
+        byId.set(item.id, {
+            ...item, sku: text(r['SKU']), category: text(r['Category']), expiry: dayColumn(r['ExpiryDate']),
+            description: text(r['Description']), scanWarning: text(r['ScanWarning']),
+        });
+    });
+    const members = kitMembers(db).filter((m) => byId.has(m.item));
+    return { items: [...byId.values()].sort(byNameThenId), byId, available: new Availability(byId, members), members };
+}
+
+/** The names of each item's tags, by the tag's Id, as EF loaded them. */
+export function itemTags(db: Db): Map<number, string[]> {
+    const tags = new Map<number, string[]>();
+    for (const r of all(db, `SELECT "i"."InventoryItemId", "t"."Name" FROM "InventoryItemTags" AS "i"
+        INNER JOIN "Tags" AS "t" ON "i"."TagId" = "t"."Id" ORDER BY "i"."InventoryItemId", "i"."TagId"`)) {
+        const id = int32(r['InventoryItemId'], 'InventoryItemId');
+        const names = tags.get(id);
+        if (names === undefined) tags.set(id, [String(r['Name'])]);
+        else names.push(String(r['Name']));
+    }
+    return tags;
 }

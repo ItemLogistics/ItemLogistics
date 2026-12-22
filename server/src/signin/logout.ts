@@ -11,9 +11,10 @@
 import type { Context, Hono } from 'hono';
 import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import { empty } from '../lib/answers.ts';
+import { urlEncode } from '../lib/url-encode.ts';
 import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
 import { busyAnswer } from './internal-routes.ts';
-import { isLocalUrl, urlEncode } from './local-url.ts';
+import { isLocalUrl } from './local-url.ts';
 import { bridgeToken, isToken } from './rules.ts';
 import type { Log, SessionStore } from './store.ts';
 

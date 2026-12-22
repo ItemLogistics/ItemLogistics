@@ -3,6 +3,7 @@
 // the sign-in and the role before it forwarded (NodeHostRules.Routes, as [Authorize]); Node checks the role again, as
 // the notification routes do (notify/endpoints.ts).
 import type { Context } from 'hono';
+import { isOn } from '../modules/registry.ts';
 import { roles } from '../visitor.ts';
 import { empty } from './answers.ts';
 import type { DbAccess } from './db-access.ts';
@@ -19,4 +20,13 @@ export function refused(c: Context, db: DbAccess | null, allowed: readonly strin
     const has = roles(c);
     if (has === null) return empty(c, 403);
     return allowed === SIGNED_IN || has.some((r) => allowed.includes(r)) ? null : empty(c, 403);
+}
+
+/**
+ * null while the module is on; else the answer: 503 without the database, as refused, and an empty 404 while the
+ * module is off. A module without a stored switch counts as its registry says (modules/registry.ts).
+ */
+export function moduleRefused(c: Context, db: DbAccess | null, key: string): Response | null {
+    if (db === null) return empty(c, 503);
+    return db.read((d) => isOn(d, key)) ? null : empty(c, 404);
 }

@@ -50,6 +50,16 @@ test('forwarded-routes.json is the table (npm run routes writes it)', () => {
     assert.equal(new Set(rows.map((r) => `${r.method} ${r.pattern}`)).size, rows.length, 'an entry twice');
 });
 
+test('the handlers and the module of an entry are written after its aliases, and only where it has them', () => {
+    assert.equal(routesJson([
+        { module: 'reports', handlers: ['ExportCsv', 'ExportLostCsv'], aliases: ['/B/Index'], page: true, method: 'GET', pattern: '/B', roles: 'Admin' },
+        { method: 'GET', pattern: '/A', roles: null, module: 'kits' },
+        { method: 'GET', pattern: '/C', roles: '*' },
+    ]), '[\n{"method":"GET","pattern":"/A","roles":null,"module":"kits"},\n'
+        + '{"method":"GET","pattern":"/B","roles":"Admin","page":true,"aliases":["/B/Index"],"handlers":["ExportCsv","ExportLostCsv"],"module":"reports"},\n'
+        + '{"method":"GET","pattern":"/C","roles":"*"}\n]\n');
+});
+
 test('every entry has its route in the app', () => {
     assert.deepEqual(FORWARDED.filter((r) => !served(r.method, r.pattern)).map((r) => `${r.method} ${r.pattern}`), []);
 });

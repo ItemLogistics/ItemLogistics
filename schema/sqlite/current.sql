@@ -356,6 +356,8 @@ CREATE TABLE "WebhookEndpoints" (
     "LastSentAt" TEXT NULL
 );
 
+CREATE INDEX "IX_ActivityLogs_Timestamp" ON "ActivityLogs" ("Timestamp");
+
 CREATE UNIQUE INDEX "IX_ApiKeys_KeyHash" ON "ApiKeys" ("KeyHash");
 
 CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key");
@@ -446,3 +448,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0004_notify', '2000
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0005_no_usage_id', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0006_no_assistant', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0007_lookup_cache', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0008_activity_timestamp', '2000-01-01 00:00:00');
