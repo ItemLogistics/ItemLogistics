@@ -22,6 +22,7 @@ import type { Context, Hono } from 'hono';
 import { efDate, int, run, scalar, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
+import { RELOAD_HEADER } from '../../lib/reload.ts';
 import { setValue } from '../../lib/settings.ts';
 import type { TimeZones } from '../../lib/time-zones.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
@@ -42,8 +43,6 @@ import { setupPage, type FieldView, type SetupView } from './views.ts';
 export const SETUP_PATH = '/Auth/Setup';
 /** The setting of the app's time zone (AppTimeZone.SettingKey). */
 export const ZONE_SETTING = 'general.timezone';
-/** Tells the .NET app what to read again after the answer (NodeForwarding); never reaches the client. */
-export const RELOAD_HEADER = 'X-Internal-Reload';
 
 const EMPTY: FieldView = { value: '', error: null };
 const PASSWORD: FieldView = { value: null, error: null };

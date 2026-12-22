@@ -6,6 +6,7 @@
 // stays out, or is at most a 'may' entry that pins only what is decided.
 import { ANY, prefix, whole } from './lib/changes.mjs';
 import reports from './changes-reports.mjs';
+import settings from './changes-settings.mjs';
 
 // The refusal of a role by the item handlers of the Settings page (set-item-category-missing records it)
 const ITEM_FORBIDDEN = {
@@ -22,7 +23,8 @@ export default [
     // Step 9: reports (changes-reports.mjs)
     ...reports,
 
-    // Step 11: settings, users
+    // Step 11: settings, users (more in changes-settings.mjs)
+    ...settings,
     {
         id: 'toggle-public-item-missing',
         issue: 83,

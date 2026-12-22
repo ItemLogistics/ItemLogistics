@@ -22,6 +22,8 @@
 // since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
 // the Terminal (modules/terminal).
+// The Settings page of step 11 (modules/settings) is served once routes/forwarded.ts has its entries; what a save changes that
+// the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -42,6 +44,8 @@ import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
+import { SETTINGS_PATH } from './modules/settings/answer.ts';
+import { NO_HOST, registerSettings } from './modules/settings/index.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
 import { registerScanRoutes } from './modules/stock/scan-routes.ts';
@@ -52,10 +56,13 @@ import { registerMailNotifyRoutes } from './notify/mail-notify-routes.ts';
 import { registerMailRoutes } from './notify/mail-routes.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
+import type { HostState } from './hosting/host-state.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
+import { registerReload } from './lib/reload.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
+import { FORWARDED } from './routes/forwarded.ts';
 import { registerPauseRoute } from './routes/pause.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
@@ -99,6 +106,8 @@ export interface AppOptions {
     readonly zones?: TimeZones;
     /** The sign-in pages' brake, hash turns, address rules, hashes and times (signin/pages/login.ts); the tests set some. */
     readonly signin?: Partial<SignInParts>;
+    /** What the server knows about itself and its tunnel (hosting/host-state.ts); without it, NO_HOST. */
+    readonly host?: HostState | null;
 }
 
 const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
@@ -118,6 +127,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         }
         await next();
     });
+    registerReload(app, options.db ?? null);
 
     app.get('/internal/health', (c) => c.text('ok'));
     registerPauseRoute(app);
@@ -164,6 +174,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerForgotPage(app, pages, log, signin, notify, now);
     registerResetPage(app, pages, log, signin, now);
     registerSetupPage(app, pages, sessions, options.zones ?? NO_ZONES, log, signin, now);
+    const host = options.host ?? NO_HOST;
+    if (FORWARDED.some((r) => r.pattern === SETTINGS_PATH))
+        registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
 

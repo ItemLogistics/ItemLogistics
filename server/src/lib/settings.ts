@@ -19,12 +19,17 @@ export const switchOn = (db: Db, key: string): boolean => setting(db, key) !== '
 
 /**
  * Writes a value as SettingsService.SetAsync writes it through EF: the row added, or its Value and UpdatedAt changed
- * (EF's date text). Called inside the caller's BEGIN IMMEDIATE.
+ * (EF's date text). null keeps the row, its Value NULL: read as if nothing was set. Called inside the caller's BEGIN IMMEDIATE.
  */
-export function setValue(db: Db, key: string, value: string, now: Date = new Date()): void {
+export function setValue(db: Db, key: string, value: string | null, now: Date = new Date()): void {
     run(db, 'INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?) '
         + 'ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value, UpdatedAt = excluded.UpdatedAt', key, value, efDate(now));
 }
 
 /** Writes a switch, "true" or "false", as setValue. */
 export const setSwitch = (db: Db, key: string, on: boolean, now: Date = new Date()): void => setValue(db, key, on ? 'true' : 'false', now);
+
+/** Takes the row away: for a key that belongs to something deleted (email.off.<id> of a user). A setting is cleared with null. */
+export function deleteSetting(db: Db, key: string): void {
+    run(db, 'DELETE FROM AppSettings WHERE Key = ?', key);
+}
