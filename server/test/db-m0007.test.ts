@@ -54,9 +54,11 @@ for (const mode of ['start', 'restore'] as const)
         assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
         assert.ok(result.lines.some((l) => l.event === 'migrated'), JSON.stringify(result.lines));
         const after = digestOf(file);
-        // A restore gives every account a new stamp (the sign-ins of the copy end), so Users is left out there
-        const { Users: _a, ...rest } = after.tables;
-        const { Users: _b, ...was } = before.tables;
+        // A restore gives every account a new stamp (the sign-ins of the copy end) and sets the mark of the mails (a row
+        // of NodeState more), so Users and NodeState are left out there
+        const { Users: _a, NodeState: marks, ...rest } = after.tables;
+        const { Users: _b, NodeState: had, ...was } = before.tables;
+        assert.equal(marks!.rows, had!.rows + (mode === 'restore' ? 1 : 0));
         assert.deepEqual(mode === 'start' ? after.tables : rest, { ...(mode === 'start' ? before.tables : was), LookupCache: EMPTY });
         assert.deepEqual(after.sequences, before.sequences);
         if (UPTO7.length === MIGRATIONS.length) withDb(file, (db) => assert.equal(shapeOf(db), currentShape()));

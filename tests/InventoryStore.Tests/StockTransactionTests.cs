@@ -146,12 +146,12 @@ public class StockTransactionTests : IAsyncLifetime
     {
         var drill = await _db.AddAsync(new ReusableItem { Name = "Drill", Quantity = 5 });
 
-        await CheckOut(drill);
-        Assert.Equal(["push.checkout", "item.checkout"], _db.Messages.Queued);
+        await CheckIn((await CheckOut(drill, 2)).Id);
+        Assert.Equal(["push.checkout:2", "item.checkout", "push.checkin:2", "item.checkin"], _db.Messages.Queued);
 
         _db.Messages.Fails = true;
         await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => CheckOut(drill));
-        Assert.Equal(1, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
+        Assert.Equal(0, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
     }
 
     [Theory]
@@ -235,7 +235,7 @@ public class StockTransactionTests : IAsyncLifetime
         await CheckOutKit(kit, 2);
         var checkout = await _db.Read(db => db.KitCheckouts.SingleAsync());
         await _db.Use<IKitService>(s => s.MarkKitLostAsync(checkout.Id, 1, "alex"));
-
+        Assert.Equal(["push.checkout:2", "push.lost:2"], _db.Messages.Queued.Where(m => m.StartsWith("push.")));
         await _db.Use<IInventoryService>(s => s.DeleteItemAsync(kit, 1, "alex"));
 
         Assert.Equal(0, await _db.Read(db => db.KitCheckouts.CountAsync()));
@@ -255,7 +255,7 @@ public class StockTransactionTests : IAsyncLifetime
         await _db.Use<IInventoryService>(s => s.ConvertItemTypeAsync(screws, 1, "alex"));
 
         await _db.Use<IKitService>(s => s.CheckInKitAsync(checkout.Id, [new KitConsumableUsageDto(screws, 1)], false, 1, "alex"));
-
+        Assert.Equal(["push.checkout:2", "push.checkin:2"], _db.Messages.Queued.Where(m => m.StartsWith("push.")));
         Assert.Equal(19, (await _db.ItemAsync<ReusableItem>(screws)).Quantity);
     }
 

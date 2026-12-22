@@ -18,9 +18,9 @@ public class RecordingMessages : IWebhookService, INtfyService
     }
 
     public Task DispatchAsync(string eventName, object payload) => Add(eventName);
-    public Task NotifyCheckoutAsync(string itemName, string checkedOutBy, string? clientName) => Add("push.checkout");
-    public Task NotifyCheckinAsync(string itemName, string checkedInBy) => Add("push.checkin");
+    public Task NotifyCheckoutAsync(string itemName, string checkedOutBy, string? clientName, int quantity) => Add($"push.checkout:{quantity}");
+    public Task NotifyCheckinAsync(string itemName, string checkedInBy, int quantity) => Add($"push.checkin:{quantity}");
     public Task NotifyBatchAsync(IReadOnlyList<ItemPush> pushes) => Add($"push.batch:{pushes.Count}");
-    public Task NotifyLostAsync(string itemName, string checkedOutBy) => Add("push.lost");
+    public Task NotifyLostAsync(string itemName, string checkedOutBy, int quantity) => Add($"push.lost:{quantity}");
     public Task NotifyLowStockAsync(int itemId, string itemName, int available, int minimum) => Add($"push.lowstock:{itemId}");
 }

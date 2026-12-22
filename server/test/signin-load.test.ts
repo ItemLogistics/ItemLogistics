@@ -134,6 +134,8 @@ test('the forgot page with its brake full, 500 requests a second with new inputs
     assert.ok(forgotMap.size <= MAX_KEYS);
     const p99 = delay.percentile(99) / 1e6;
     t.diagnostic(`${Math.round(5_000 / seconds)} forgot requests a second over ${seconds.toFixed(1)} s, event-loop delay p99 ${p99.toFixed(1)} ms`);
-    assert.ok(p99 < 20, `event-loop delay p99 ${p99} ms`);
+    // 7 to 10 ms on a fast machine, up to 22 ms on a busy CI runner; a password hash on the loop would hold it for 50 ms.
+    // A scan of all keys per request is what signin-brake.test.ts catches
+    assert.ok(p99 < 40, `event-loop delay p99 ${p99} ms`);
     assert.ok(p95(checks) < 50, `session checks p95 ${p95(checks)} ms`);
 });

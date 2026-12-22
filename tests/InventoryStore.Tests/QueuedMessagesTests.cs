@@ -15,7 +15,7 @@ public class QueuedMessagesTests : IAsyncLifetime
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     [Theory]
-    [InlineData("checkout", 2, """notice checkout {"item":"Drill","by":"Sam","client":null}|event item.checkout {"item":{"id":1,"name":"Drill","sku":null,"quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":2}""")]
+    [InlineData("checkout", 2, """notice checkout {"item":"Drill","by":"Sam","client":null,"quantity":2}|event item.checkout {"item":{"id":1,"name":"Drill","sku":null,"quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":2}""")]
     [InlineData("list", 3, """event item.checkout {"item":{"id":1,"name":"Drill","sku":null,"quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":2}|event item.checkout {"item":{"id":2,"name":"Saw","sku":null,"quantity":5},"actor":"alex","checkedOutBy":"Sam","quantity":1}|notice batch {"pushes":[{"out":true,"item":"Drill","who":"Sam","quantity":2},{"out":true,"item":"Saw","who":"Sam","quantity":1}]}""")]
     [InlineData("event refused", 0, null)]   // refused only once the notice is in the table: both go with the change
     [InlineData("no table", 0, null)]   // the first row cannot be written: the change fails
