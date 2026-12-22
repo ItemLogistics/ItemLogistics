@@ -3,7 +3,8 @@
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
 // signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
 // notifications (#65 step 6, notify/routes.ts) answer the two Test buttons, notify/endpoints.ts the list, create and
-// delete of the webhook endpoints (step 6d), and notify/mail-routes.ts the mail settings and the test mail (#12).
+// delete of the webhook endpoints (step 6d), notify/mail-routes.ts the mail settings and the test mail (#12), and
+// notify/mail-notify-routes.ts who gets mails about what (#13); pages/account.ts is the page of the personal switches.
 // The simple APIs of step 7 work on the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
 // forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
@@ -33,6 +34,7 @@ import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
+import { registerMailNotifyRoutes } from './notify/mail-notify-routes.ts';
 import { registerMailRoutes } from './notify/mail-routes.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
@@ -49,6 +51,7 @@ import { registerSetupPage } from './signin/pages/setup.ts';
 import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
+import { registerAccountPage } from './pages/account.ts';
 import { errorAnswer } from './pages/error-page.ts';
 import { registerLayoutRoute } from './pages/layout-route.ts';
 import { registerOfflinePage } from './pages/offline.ts';
@@ -110,7 +113,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerEndpointRoutes(app, notify, texts, log);
     const db = options.db ?? null;
     const now = options.now ?? Date.now;
-    registerMailRoutes(app, { db, notify, sessions, texts, log, now });
+    const mail = { db, notify, sessions, texts, log, now };
+    registerMailRoutes(app, mail);
+    registerMailNotifyRoutes(app, mail);
     registerVendorRoutes(app, db, texts, now);
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);
@@ -127,6 +132,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
     registerLayoutRoute(app, pages, log);
     registerUserGuidePage(app, pages);
+    registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
     // One brake, one set of hash turns for the four pages

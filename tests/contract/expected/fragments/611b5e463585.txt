@@ -1,0 +1,25 @@
+<div style="max-width: 520px;">
+<h1 class="h3 mb-4">
+"Mein Konto"
+</h1>
+<div class="card mb-3">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Meine E-Mails"
+</h2>
+<div class="card-body">
+<p class="text-muted mb-0">
+"Dieses Konto erhält zurzeit keine E-Mails."
+</p>
+</div>
+</div>
+<div class="card">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Passwort"
+</h2>
+<div class="card-body">
+<p class="text-muted mb-0">
+"Ein Administrator kann ein neues Passwort setzen."
+</p>
+</div>
+</div>
+</div>

@@ -1,0 +1,73 @@
+// What writes the mails of #13 as deliveries: the plan (mail-plan.ts, on its timer) and "Send summary now" of the card
+// "Email notifications" (mail-notify-routes.ts). Each function runs on the caller's connection, those that write inside
+// the caller's BEGIN IMMEDIATE; the sender (sender.ts) then sends, retries, expires and drops the rows.
+import { enqueue, newKey } from '../db/notify-queue.ts';
+import { int, run, type Db } from '../db/sqlite.ts';
+import type { DbAccess } from '../lib/db-access.ts';
+import { moduleOn, setting } from '../lib/settings.ts';
+import type { Texts } from '../modules/texts/catalog.ts';
+import { PUBLIC_BASE_URL_KEY } from '../signin/reset-mail.ts';
+import { isBlank } from '../signin/rules.ts';
+import { mailReady } from './adapters/mail/index.ts';
+import { mailLanguage, mailRecipients, type MailRecipient } from './mail-options.ts';
+import { localTime, summaryData, type SummaryData } from './mail-summary.ts';
+import { accountLink, summaryMail, type Footer, type MailTexts, type Rendered } from './mail-text.ts';
+import { MAX_AGE_S, ms } from './rules.ts';
+import { mailSettings } from './settings.ts';
+
+const INSERT = `INSERT OR IGNORE INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, GroupKey, Body, State, Attempts,
+    NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`;
+
+/** Whether a mail can go out at all: the module on, the mail server set up. */
+export const canSend = (db: Db): boolean => moduleOn(db, 'email') && mailReady(mailSettings(db));
+export const zoneOf = (db: Db): string | null => setting(db, 'general.timezone')?.trim() ?? null;
+
+/** The end of a mail to a user: the link to the personal switches needs a public base URL. */
+export function footerOf(db: Db): Footer {
+    const base = setting(db, PUBLIC_BASE_URL_KEY);
+    return { link: isBlank(base) ? null : accountLink(base!) };
+}
+
+export function mailTexts(db: Db, texts: Texts): MailTexts {
+    const lang = mailLanguage(db);
+    return { lang, t: texts.translator(lang), tn: texts.plural(lang) };
+}
+
+/** Queues one mail to one address; second: the length of the sender's second (rules.ts). */
+export function insertMail(db: Db, notification: number, group: string, to: MailRecipient, mail: Rendered, now: number, second: number): void {
+    run(db, INSERT, int(notification), newKey(), to.target, to.user === null ? null : int(to.user), group,
+        JSON.stringify({ to: to.address, ...mail }), int(now), int(now + ms(MAX_AGE_S.mail, second)), int(now));
+}
+
+/** Who gets the summary: nobody while mail is off or not set up. */
+export const summaryPeople = (db: Db): MailRecipient[] => (canSend(db) ? mailRecipients(db).filter((to) => !to.off.has('summary')) : []);
+
+/** Queues the summary for these people, with a row of its own in Notifications; how many get it, 0 with nothing to report. */
+export function writeSummary(db: Db, data: SummaryData, date: string, people: readonly MailRecipient[], texts: Texts, now: number, second: number): number {
+    const p = mailTexts(db, texts);
+    const [withFooter, without] = [summaryMail(p, data, footerOf(db)), summaryMail(p, data, null)];
+    if (withFooter === null || without === null || people.length === 0) return 0;
+    const id = enqueue(db, 'mail', 'summary', '{}', now);
+    for (const to of people) insertMail(db, id, `summary:${date}`, to, to.user === null ? without : withFooter, now, second);
+    return people.length;
+}
+
+/** How long "Send summary now" waits for the write lock: with the reading before it, below the forwarder's 15 s. */
+const NOW_LOCK_MS = 5_000;
+
+/**
+ * The summary at once, whatever its mode and without moving the mark of the regular one: how many addresses get it, 0
+ * with nothing to report, null when nobody would get it.
+ */
+export async function summaryNow(access: DbAccess, texts: Texts, now: number, second: number): Promise<number | null> {
+    const read = await access.readPaged(async (db) => {
+        if (summaryPeople(db).length === 0) return null;
+        const { date } = localTime(now, zoneOf(db));
+        return { date, data: await summaryData(db, date, moduleOn(db, 'maintenance')) };
+    });
+    if (read === null) return null;
+    return access.write((db) => {
+        const people = summaryPeople(db); // again: a role or the module can be off since
+        return people.length === 0 ? null : writeSummary(db, read.data, read.date, people, texts, now, second);
+    }, { deadlineMs: NOW_LOCK_MS });
+}

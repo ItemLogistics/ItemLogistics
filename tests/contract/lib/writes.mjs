@@ -291,7 +291,7 @@ export function keepSent(record, c, sent, late) {
 // notify.expanded-to has reached the newest Notifications row) and no delivery is due or being sent, so that whatever
 // a case made the server send has reached the receiver and its status is written (the sender writes the status of a
 // webhook delivery with its result). Due as the sender sees it: a row of a target that is paused, or down until a
-// later retryAt (NodeState notify.targets), waits for its target. Throws after timeout ms. Without the queue tables
+// later retryAt (NodeState notify.targets), waits for its target; all mail is one target, mail:server. Throws after timeout ms. Without the queue tables
 // (an older server) it returns.
 export async function queueDrained(dataDir, timeout = 8000) {
     const end = Date.now() + timeout;
@@ -307,7 +307,7 @@ export async function queueDrained(dataDir, timeout = 8000) {
                     > coalesce((SELECT CAST(Value AS INTEGER) FROM NodeState WHERE Key = 'notify.expanded-to'), 0) AS behind,
                 (SELECT count(*) FROM NotificationDeliveries WHERE State = 'sending') AS sending`).get();
             left.due = db.prepare("SELECT Channel, Target FROM NotificationDeliveries WHERE State = 'pending' AND NextAt <= ?").all(now)
-                .filter((r) => !waits(targets[`${r.Channel}:${r.Target}`])).length;
+                .filter((r) => !waits(targets[r.Channel === 'mail' ? 'mail:server' : `${r.Channel}:${r.Target}`])).length;
         } finally {
             db.close();
         }

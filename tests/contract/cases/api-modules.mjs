@@ -18,6 +18,7 @@ export default [
     { name: 'tunnel-status', path: '/api/tunnel/status' },
     // The switches of the lookup services (#65 step 7f): no module check, recorded from Node, as .NET never had them
     { name: 'lookup-sources', path: '/api/lookup/sources' },
-    // The mail server's card (#12)
+    // The mail server's card (#12) and who gets mails about what (#13)
     { name: 'mail-settings', module: 'email', path: '/api/mail/settings' },
+    { name: 'mail-notify', module: 'email', path: '/api/mail/notify' },
 ];

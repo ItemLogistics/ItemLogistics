@@ -28,7 +28,7 @@
 }
 
 <select class="form-select page-sidenav-select" onchange="location.href=this.value">
-    <option value="/Settings?tab=account"  selected="@(Model.Tab=="account")">@T("My Account")</option>
+    <option value="/Settings?tab=account"  selected="@(Model.Tab=="account")">@T("Change Password")</option>
     @if (User.IsInRole("Admin"))
     {
         <option value="/Settings?tab=general"    selected="@(Model.Tab=="general")">@T("General")</option>
@@ -59,7 +59,7 @@
 <div class="page-layout">
 <nav class="page-sidenav">
     <a href="/Settings?tab=account" class="nav-link @(Model.Tab == "account" ? "active" : "")">
-        <i class="bi bi-person"></i> @T("My Account")
+        <i class="bi bi-person"></i> @T("Change Password")
     </a>
     @if (User.IsInRole("Admin"))
     {
@@ -195,8 +195,8 @@
                     <div class="card-header fw-semibold">@T("Public Base URL")</div>
                     <div class="card-body">
                         <p class="text-muted small mb-3">
-                            @T("The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails).")
-                            @THtml("<strong>Set this if the app is reachable over the internet</strong> (including via a tunnel) or through a proxy. Without it, these emails are only sent if the app was opened with the name or IP address of this computer.")
+                            @T("The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails).")
+                            @THtml("<strong>Set this if the app is reachable over the internet</strong> (including via a tunnel) or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.")
                         </p>
                         <form method="post" asp-page-handler="SavePublicBaseUrl">
                             <div class="mb-3">
@@ -1497,6 +1497,8 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
             <span id="ntfy-test-result" class="ms-1 small align-self-center"></span>
         </div>
     </form>
+    <div id="mail-notify" class="mt-4" data-module="@(Model.IsModuleEnabled("email") ? "on" : "off")" style="max-width:560px"></div>
+    <script src="~/js/notifications.js" asp-append-version="true"></script>
 }
 
 @if (Model.Tab == "info")
@@ -2441,37 +2443,6 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('ak-base').textContent = location.origin + '/api/v1';
     loadApiKeys();
 });
-</script>
-}
-@if (Model.Tab == "notifications")
-{
-<script>
-function testNtfy() {
-    var btn = document.getElementById('btn-test-ntfy');
-    var res = document.getElementById('ntfy-test-result');
-    btn.disabled = true;
-    res.textContent = t('Sending…');
-    fetch('/api/ntfy/test', { method: 'POST', headers: { 'RequestVerificationToken': document.getElementById('af-token').value } })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-            res.textContent  = d.ok ? t('✓ Sent (HTTP {0})', d.code) : t('✗ Failed (HTTP {0})', d.code);
-            res.className    = 'ms-1 small ' + (d.ok ? 'text-success' : 'text-danger');
-        })
-        .catch(function() { res.textContent = t('✗ Network error'); res.className = 'ms-1 small text-danger'; })
-        .finally(function() { btn.disabled = false; });
-}
-function clearToken() {
-    if (!confirm(t('Clear the stored ntfy auth token?'))) return;
-    var form = document.createElement('form');
-    form.method = 'post';
-    form.action = '/Settings?handler=ClearNtfyToken';
-    var tok = document.createElement('input');
-    tok.type = 'hidden'; tok.name = '__RequestVerificationToken';
-    tok.value = document.getElementById('af-token').value;
-    form.appendChild(tok);
-    document.body.appendChild(form);
-    form.submit();
-}
 </script>
 }
 @if (Model.Tab == "network")

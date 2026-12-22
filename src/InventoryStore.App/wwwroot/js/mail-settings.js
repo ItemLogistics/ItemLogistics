@@ -78,7 +78,7 @@
         var smtp = saved.smtp;
         box.textContent = '';
         var settings = box.appendChild(card(t('Email Delivery'), 'bi-envelope'));
-        settings.body.appendChild(el('p', 'text-muted small', t("Sends password-reset links by email through your own mail server or your provider's.")));
+        settings.body.appendChild(el('p', 'text-muted small', t("Sends emails through your own mail server or your provider's: password reset links, notifications and the summary.")));
         var form = settings.body.appendChild(el('form', ''));
         form.id = 'mail-form';
 

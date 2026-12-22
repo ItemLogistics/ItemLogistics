@@ -1,10 +1,10 @@
-// The pages that move to Node in #65 step 8 answer HEAD and their /Index aliases too (decision 51). Razor Pages
+// The pages that move to Node in #65 step 8, and /Account (#13), answer HEAD and their /Index aliases too (decision 51). Razor Pages
 // answered HEAD with the GET handler, so these HEADs had no row of their own; each page's Node entry now gives
 // routes.json a HEAD row (kind minimal) for it, and routes-extra.json has no head row left. Each HEAD is recorded by
 // status, type and Location, anonymous and as admin; the aliases by their digest, as every identity. The anonymous HEAD
 // of /Auth/Setup and /Auth/ForgotPassword gets the redirect of a contract run, as their GET cases in auth.mjs do.
 const PAGES = ['/', '/Index', '/Public', '/Public/Index', '/UserGuide', '/UserGuide/Index', '/Offline', '/Auth/Login',
-    '/Auth/ForgotPassword', '/Auth/ResetPassword', '/Auth/Setup'];
+    '/Auth/ForgotPassword', '/Auth/ResetPassword', '/Auth/Setup', '/Account'];
 const nameOf = path => (path === '/' ? 'root' : path.slice(1).toLowerCase().replace(/\//g, '-'));
 
 export default [

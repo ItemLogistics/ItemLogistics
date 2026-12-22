@@ -1,0 +1,50 @@
+<div style="max-width: 520px;">
+<h1 class="h3 mb-4">
+"Mein Konto"
+</h1>
+<div class="card mb-3">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Meine E-Mails"
+</h2>
+<div class="card-body">
+<p class="text-muted small">
+"Nur was hier eingeschaltet ist, kommt per E-Mail an."
+</p>
+<form action="/Account" id="account-mails" method="post">
+<input name="shown" type="hidden" value="lost,login,summary">
+<div class="form-check form-switch mb-2">
+<input checked="" class="form-check-input" id="mail-lost" name="lost" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="mail-lost">
+"Artikel als verloren gemeldet"
+</label>
+</div>
+<div class="form-check form-switch mb-2">
+<input checked="" class="form-check-input" id="mail-login" name="login" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="mail-login">
+"Benutzeranmeldung"
+</label>
+</div>
+<div class="form-check form-switch mb-2">
+<input checked="" class="form-check-input" id="mail-summary" name="summary" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="mail-summary">
+"Zusammenfassung, montags um <time>"
+</label>
+</div>
+<button class="btn btn-primary mt-2" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<div class="card">
+<h2 class="card-header h6 fw-semibold mb-0">
+"Passwort"
+</h2>
+<div class="card-body">
+<a class="btn btn-outline-primary" href="/Settings?tab=account">
+"Passwort ändern"
+</a>
+</div>
+</div>
+</div>

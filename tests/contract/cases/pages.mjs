@@ -15,6 +15,7 @@ export default [
     { name: 'clients-search', path: '/Clients?q=ada' },
     { name: 'terminal', path: '/Terminal' },
     { name: 'user-guide', path: '/UserGuide' },
+    { name: 'account', path: '/Account' },
     { name: 'public', path: '/Public' },
     { name: 'error', path: '/Error' },
     { name: 'offline', path: '/Offline' },

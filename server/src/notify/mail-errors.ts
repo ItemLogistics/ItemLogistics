@@ -1,16 +1,20 @@
 // Why a mail did not go out, as a sentence for an admin (#12): after a test mail with the mail server's own words (masked
-// by the adapter, smtp.ts), and for a stored result, which is only the code. Host and port come from the settings.
+// by the adapter, smtp.ts), and for a stored result, which is only the code. Host and port come from the settings; without
+// them (a visitor who may not see the mail server) no sentence that needs them is made.
 import type { Translate } from '../modules/texts/catalog.ts';
 import type { MailResult } from './adapters/mail/index.ts';
 import type { MailSettings } from './settings.ts';
 
-/** The sentence of a code that needs no words of the server, or null for the four that have them. */
-function sentence(t: Translate, code: string, s: MailSettings): string | null {
-    const host = s.smtp.host ?? '', port = String(s.smtp.port ?? '');
+/** The sentence of a code that needs no words of the server, or null for the four that have them, and for one that names host or port without settings. */
+function sentence(t: Translate, code: string, s: MailSettings | null): string | null {
     switch (code) {
         case 'timeout': return t('The mail server did not answer in time. Check port and encryption: TLS usually uses port 465, STARTTLS port 587.');
         case 'stalled': return t('The mail server did not finish taking the mail in time.');
         case 'closed': return t('The mail server closed the connection. Check port and encryption.');
+    }
+    if (s === null) return null;
+    const host = s.smtp.host ?? '', port = String(s.smtp.port ?? '');
+    switch (code) {
         case 'dns': return t('The server name {0} was not found.', host);
         case 'no-server': return t('No mail server can be reached at {0}, port {1}.', host, port);
         case 'no-starttls': return t('The mail server offers no STARTTLS on port {0}.', port);
@@ -38,8 +42,8 @@ export function testText(t: Translate, r: MailResult, s: MailSettings): string {
     }
 }
 
-/** What became of the last mail of the queue: its LastResult, or the reason its mail server is down or paused. */
-export function statusText(t: Translate, result: string, s: MailSettings): string {
+/** What became of the last mail of the queue: its LastResult, or the reason its mail server is down or paused; s null: without host and port. */
+export function statusText(t: Translate, result: string, s: MailSettings | null): string {
     const known = sentence(t, result, s);
     if (known !== null) return known;
     switch (result) {

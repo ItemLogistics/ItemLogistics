@@ -6,7 +6,8 @@
 // token, the mail password) are recorded as <secret>; whether each was stored as sent is checked before
 // (secrets). Nothing here reaches outside: no tunnel runs, ntfy is only asked by other routes,
 // and the mails (two test mails and the forgotten password, while email delivery is set up, #12) go to port 9 of this
-// computer, where nothing listens. The card's routes are here too: they save the same table. The forms
+// computer, where nothing listens. The card's routes are here too: they save the same table; so are who gets mails
+// about what and the switches of My Account (#13), which show while mail is set up. The forms
 // with an effect outside the database have a reason in NO_WRITE_CASE (lib/writes.mjs); the refusals are in
 // cases/unsafe-pages-admin.mjs.
 import { P } from '../lib/page-fixtures.mjs';
@@ -26,6 +27,12 @@ const server = {
     fromName: 'P Inventory',
 };
 const saved = { after: 'mail-settings-save' };
+
+const notify = (name, json, more = {}) => ({ name, path: '/api/mail/notify', json, ...more });
+const mails = { roles: 'Staff,Viewer', recipients: ' ops@example.test ,OPS@example.test', checkout: false, checkin: false, lost: true, lowstock: false,
+    login: true, summary: 'weekly' };
+// The viewer has an address in the seed and a ticked role
+const account = (name, more = {}) => ({ name, path: '/Account', owner: '/Account', identity: 'viewer', after: 'mail-notify-save', ...more });
 
 export const setUp = ({ dataDir }) => () => noMail(dataDir);
 
@@ -48,11 +55,25 @@ export default [
     ...pair('save-cost-settings', 'SaveCostSettings', { currency: ' € ' }, { currency: '$' }),
     ...pair('save-forecast-settings', 'SaveForecastSettings', { windowDays: '45' }, { windowDays: '30' }),
     ...pair('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false', mode: 'remain' }, { reconcileEnabled: 'true', mode: 'used' }),
+    // Before the mail server is set up, so that no mail is on its way while they are read
+    notify('mail-notify-save', mails),
+    { name: 'mail-notify-saved', method: 'GET', path: '/api/mail/notify', after: 'mail-notify-save' },
+    notify('mail-notify-wrong-address', { ...mails, recipients: 'ops@example.test, nobody' }, { after: 'mail-notify-save' }),
+    notify('mail-notify-wrong-address-de', { ...mails, recipients: 'ops@example.test, nobody' }, { lang: 'de', after: 'mail-notify-save' }),
     mail('mail-settings-save', server, { secrets: { 'module.email.smtpPassword': secret.mail } }),
     { name: 'mail-settings-saved', method: 'GET', path: '/api/mail/settings', ...saved },
     // The test mail: nobody listens there. It writes nothing
     { name: 'mail-test', path: '/api/mail/test', json: { to: 'someone@example.test' }, ...saved },
     { name: 'mail-test-de', path: '/api/mail/test', json: { to: 'someone@example.test' }, lang: 'de', ...saved },
+    // The person's own switches: the page, a save (what was not shown stays), and all on again, which keeps no row
+    account('account-page', { method: 'GET', fingerprint: true }),
+    account('account-page-de', { method: 'GET', fingerprint: true, lang: 'de' }),
+    account('account-save', { form: { shown: 'lost,login', login: 'true' } }),
+    account('account-page-saved', { method: 'GET', path: '/Account?success=saved', fingerprint: true, after: 'account-save' }),
+    account('account-save-all-on', { form: { shown: 'lost,login,summary', lost: 'true', login: 'true', summary: 'true' }, after: 'account-save' }),
+    // The summary now: queued once a minute
+    { name: 'mail-summary-now', path: '/api/mail/summary', after: 'mail-notify-save' },
+    { name: 'mail-summary-too-soon-de', path: '/api/mail/summary', lang: 'de', after: 'mail-summary-now' },
     // While email delivery is set up, the forgotten password of a user with an address: the user's unused code is
     // marked used and a new one saved (its hash and times masked); the mail then reaches no server,
     // so no PasswordResetRequested row is written and the page answers as for any name. A mail that goes out

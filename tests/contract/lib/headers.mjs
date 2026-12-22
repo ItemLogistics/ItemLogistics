@@ -52,6 +52,7 @@ export const HEADER_CASES = [
     { name: 'inventory', path: '/Inventory', identities: ['admin'], langs: ['en'] },
     { name: 'settings', path: '/Settings', identities: ['admin'], langs: ['en'] },
     { name: 'user-guide', path: '/UserGuide', identities: ['viewer'], langs: ['de'] },
+    { name: 'account', path: '/Account', identities: ['staff'], langs: ['de'] },
     { name: 'error', path: '/Error', identities: ['anonymous', 'admin'], langs: ['en'] },
     { name: 'offline', path: '/Offline', identities: anonymous, langs: ['en'] },
     { name: 'login-signed-in', path: '/Auth/Login', identities: ['admin'], langs: ['en'] },
