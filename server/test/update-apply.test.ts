@@ -1,5 +1,5 @@
 // apply, rollback, status and prune as commands (cli.ts run()), in-process against a root folder with a stand-in for
-// systemctl and a real /health server on a port from 7550 to 7599 (docs/offline-updates.md, sections 4.2, 4.4, 5).
+// systemctl and a real /health server on a free port (docs/offline-updates.md, sections 4.2, 4.4, 5).
 import { TRUSTED_KEYS } from '../src/update/trusted-keys.ts';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
