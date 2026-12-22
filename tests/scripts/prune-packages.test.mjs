@@ -181,8 +181,8 @@ test('a failing list deletes nothing and only warns', async () => {
         notJson.closeAllConnections();
         await new Promise((resolve) => notJson.close(resolve));
     }
-    // Nothing listens any more on the port just closed: connection refused.
-    const { code, out } = await run(`http://127.0.0.1:${port}/api/v1`);
+    // Connection refused: the stand-ins listen on 127.0.0.1 only, so a parallel run that takes the port just closed does not answer here.
+    const { code, out } = await run(`http://127.0.0.2:${port}/api/v1`);
     assert.equal(code, 0);
     assert.match(out, /::warning::prune: listing .* request failed \(ECONNREFUSED\)/);
 });
