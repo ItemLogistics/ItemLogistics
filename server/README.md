@@ -493,6 +493,9 @@ PORT=7191 tests/shared-db/run.sh              # both servers write one item at o
 The Node scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.
 
 `run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2
-pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves it 30 times (`race-http.mjs`), and
-kits go out, come back and are lost while .NET saves their members (`race-kits.mjs`): counters, records and messages must add up. Then a backup is restored three times during checkouts: each confirmed one
-must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.
+pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves it 30 times and its category and tag
+change, through the Settings page and by Node's functions in turn (`race-http.mjs`), and kits go out, come back and are
+lost while .NET saves their members (`race-kits.mjs`): counters, records and messages must add up, with one row in the
+activity log for each change of category or tag and the last change in place. Then a backup is restored three times during
+checkouts: each confirmed one must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and
+the check must fail.

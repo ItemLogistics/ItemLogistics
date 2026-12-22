@@ -8,7 +8,8 @@
 // 5. An href, src or action that starts with a value takes it through localUrl() or the asset versions; the one
 //    external address is the update link's release address, written as .NET wrote it; serverUrl() is the app's own. A value after literal text, or
 //    whatever follows such a first value, needs a literal start that keeps the address on this site.
-// 6. No src or href to an http(s) literal (also in internet-hosts.test.ts).
+// 6. No src or href to an http(s) literal (also in internet-hosts.test.ts), but the links of FOLLOWED: pages of others that
+//    a visitor opens by a click, in a tab of its own.
 // Rules 2, 3 and 5 read the attributes as a browser does: in double, single or no quotes, with or without spaces at =.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -157,7 +158,11 @@ function address(value: string): boolean {
 }
 const addressValues = (t: string): string[] => attributes(t)
     .filter((a) => ['href', 'src', 'action'].includes(a.name) && a.value.includes('${') && !address(a.value)).map((a) => a.text);
-const internetAddresses = (text: string): string[] => [...text.matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)].map((m) => m[0]);
+// The project behind the push messages, on the tab "Notifications" of the Settings page
+const FOLLOWED = ['https://ntfy.sh'];
+const followed = new RegExp(`<a href=(["'])(?:${FOLLOWED.map((url) => url.replaceAll('.', '\\.')).join('|')})\\1 target=\\1_blank\\1`, 'g');
+const internetAddresses = (text: string): string[] =>
+    [...text.replace(followed, '').matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)].map((m) => m[0]);
 
 const problems = (check: (template: string) => string[]): string[] =>
     pages.flatMap(({ file, text }) => templates(text).flatMap((t) => check(t).map((found) => `${file}: ${found}`)));
@@ -228,8 +233,9 @@ test('the rules catch what they are for, and pass what is allowed', () => {
             ['<a href="${localUrl(x)}">', '<a href="/language/${code}?r=${u}">', '<a href="?page=${n}">', '<a href="#${id}">',
                 '<link href="${ctx.assets.asset(\'/css/a.css\')}">', '<a href="${update.url}">', "<a href='${localUrl(x)}'>", '<a href="${serverUrl(host, port)}">',
                 '<a href="${localUrl(x)}?r=${u}">', '<a title="${x}">', '<a href="/x">']],
-        [internetAddresses, ['<script src="https://cdn.example/x.js">', '<a href=//other.example>', "<img SRC = 'http://x'>"],
-            ['<a href="/x">', '<a title="https://x">']],
+        [internetAddresses, ['<script src="https://cdn.example/x.js">', '<a href=//other.example>', "<img SRC = 'http://x'>",
+            '<a href="https://ntfy.sh">', '<a href="https://ntfy.sh.example" target="_blank">', '<img src="https://ntfy.sh">'],
+            ['<a href="/x">', '<a title="https://x">', '<a href="https://ntfy.sh" target="_blank">']],
     ];
     for (const [rule, bad, good] of cases) {
         for (const t of bad) assert.notDeepEqual(rule(t), [], `${rule.name} misses ${t}`);

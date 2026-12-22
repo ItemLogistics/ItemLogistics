@@ -1,7 +1,18 @@
 // The intended changes of the Settings page (#65 step 11), part of the list in changes.mjs, which holds the rules; those of the
 // item handlers that were decided before step 11 stay there. Each pull request has a block of its own under its comment.
-
+import { readExpected } from './lib/cases.mjs';
 import { whole } from './lib/changes.mjs';
+
+// 11f: the time zones. The refusal of a zone, the row of a save that has another zone before it, and a report of a day in a
+// zone: the frame as recorded for that zone, the body written by hand
+const ZONE_REFUSED = { answer: { location: '/Settings?tab=general&error=Please%20choose%20a%20valid%20time%20zone.' }, db: whole({}) };
+const zoneSaved = (before, after) => ({ db: { AppSettings: { changed: [
+    { Id: 17, Key: 'general.timezone', Value: [before, after], UpdatedAt: ['<ts>', '<ts>'] }] } } });
+const dayIn = (recordedReport, body) => {
+    const { shell } = readExpected('writes-reports-zones')[`${recordedReport}|admin|en`].answer.fingerprint;
+    return { answer: { fingerprint: { shell, body } } };
+};
+
 
 // 11d: a redirect of the page, where the record has none; and the ActivityLogs row of a change about a user, by its id and name
 const toTab = (tab, message) => ({ status: 302, type: '', location: `/Settings?tab=${tab}&${message}`, body: '' });
@@ -125,8 +136,75 @@ export default [
     },
 
     // 11e-1: categories, tags
+    {
+        id: 'delete-category-tag-none',
+        issue: 83,
+        summary: 'DeleteCategory and DeleteTag without an id answer like one that does not exist instead of a success',
+        level: 'must',
+        step: 11,
+        answers: {
+            'unsafe-pages-settings|delete-category-none|{admin,manager}|en': { location: '/Settings?tab=categories&error=Category%200%20not%20found.' },
+            'unsafe-pages-settings|delete-category-none|{admin,manager}|de': { location: '/Settings?tab=categories&error=Kategorie%200%20nicht%20gefunden.' },
+            'unsafe-pages-settings|delete-tag-none|{admin,manager}|en': { location: '/Settings?tab=tags&error=Tag%200%20not%20found.' },
+            'unsafe-pages-settings|delete-tag-none|{admin,manager}|de': { location: '/Settings?tab=tags&error=Schlagwort%200%20nicht%20gefunden.' },
+        },
+        note: '#83 item 3 (delete-unknown-category-tag): a missing id is 0, as for EditCategory and EditTag.',
+    },
+    {
+        id: 'set-item-category-unknown',
+        issue: 65,
+        summary: 'SetItemCategory with a category that does not exist says so instead of naming an error of the database',
+        level: 'must',
+        step: 11,
+        answers: {
+            'unsafe-pages-settings|set-item-category-unknown|{admin,manager}|en':
+                { body: { error: 'This category no longer exists. Choose another one.' } },
+            'unsafe-pages-settings|set-item-category-unknown|{admin,manager}|de':
+                { body: { error: 'Diese Kategorie gibt es nicht mehr. Eine andere wählen.' } },
+        },
+        note: 'The text of the item form. The item stays as it is, as before.',
+    },
+    {
+        id: 'category-template-unknown',
+        issue: 65,
+        summary: 'A category with a number template that does not exist is not saved at all; the message is as recorded',
+        level: 'must',
+        step: 11,
+        keys: ['writes-page-catalog|{add-category-template-unknown,edit-category-template-unknown}|manager|en'],
+        expect: { db: whole({}) },
+        note: 'The message is an error, but the rest of the form was saved. A form is one change now: all of it or nothing.',
+    },
+    {
+        id: 'settings-catalog-scripts',
+        issue: 65,
+        summary: 'The script of the categories and tags tabs is loaded only with the tab, not for a role without it',
+        level: 'must',
+        step: 11,
+        keys: ['fingerprints|{settings-categories,settings-tags}|viewer|*'],
+        expect: { fingerprint: { scripts: '01ba4719c80b' } },
+        note: 'Such a page has only the navigation, so the script had nothing to do. 01ba4719c80b: no script beside those of the frame.',
+    },
 
     // 11e-2: numbers, public view, locations
+
+    // 11f: general
+    {
+        id: 'time-zone-of-the-list',
+        issue: 65,
+        summary: 'Saving a time zone takes only the ids the page offers, no Windows id and no other spelling',
+        level: 'must',
+        step: 11,
+        answers: {
+            'writes-reports-zones|rz-save-{windows-id,lower-case-id}|admin|en': ZONE_REFUSED,
+            // The zone before stays: Kolkata, then none, which is UTC in a run
+            'writes-reports-zones|rz-windows-id-activity|admin|en': dayIn('rz-kolkata-0520-activity', '91f06a4a575b'),
+            'writes-reports-zones|rz-save-unset-again|admin|de': zoneSaved('Asia/Kolkata', null),
+            'writes-reports-zones|rz-lower-case-id-activity|admin|en': dayIn('rz-unset-0620-activity', '9e65896bdc22'),
+            'writes-reports-zones|rz-save-back|admin|de': zoneSaved(null, 'Europe/Berlin'),
+        },
+        note: 'The list of the page has every zone, so only a request made by hand sends such an id. Node does not know the '
+            + 'Windows ids and would count the days in the time zone of the process.',
+    },
 
     // 11h: network
 

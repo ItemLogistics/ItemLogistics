@@ -38,7 +38,7 @@ public partial class TextCatalogTests
         var texts = new Dictionary<string, string>();
         foreach (var file in SourceFiles())
         {
-            var source = DocComment().Replace(File.ReadAllText(file), "");
+            var source = DocComment().Replace(File.ReadAllText(file), "").Replace(file.EndsWith(".ts") ? @"\\'" : "\0", @"\'");
             foreach (var match in UsedText().Matches(source).Concat(UsedPlural().Matches(source)).Concat(Validation().Matches(source)))
                 foreach (var group in match.Groups.Values.Skip(1).Where(g => g.Success))
                     texts.TryAdd(Unescape(group.Value), Path.GetFileName(file));
@@ -46,7 +46,7 @@ public partial class TextCatalogTests
         return texts;
     });
 
-    // Also the TypeScript server (#65), whose texts use t('...') and tn(...) with whole literals too.
+    // Also the TypeScript server (#65), whose texts use t('...') and tn(...) with whole literals too; a script in its templates writes \' as \\'.
     private static IEnumerable<string> SourceFiles([CallerFilePath] string here = "")
     {
         var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
