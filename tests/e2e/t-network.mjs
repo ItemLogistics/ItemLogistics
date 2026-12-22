@@ -77,7 +77,7 @@ const down = async () => { for (let i = 0; i < 300; i++) { if (!await fetch('htt
 let stopped = false, refused = 0;
 await page.route('**/api/admin/restart', async r => {
   const response = await r.fetch(); stopped = response.ok() && await down();
-  execFileSync('sleep', ['75']);  app('start', { SUPERVISED: '1' }); await r.fulfill({ response });
+  app('start', { SUPERVISED: '1' }); await r.fulfill({ response });
 }, { times: 1 });
 await page.route('**/health', r => { refused++; return r.abort('connectionrefused'); }, { times: 2 });
 await page.evaluate(() => { window.before = true; });

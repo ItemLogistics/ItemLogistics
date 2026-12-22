@@ -19,7 +19,8 @@ for spec in "$@"; do
   out=$(cd "$H" && timeout 600 "${run[@]}" "$port" $arg 2>&1); rc=$?; echo "$out" >"$O/${spec//:/-}.out"
   fails=$(echo "$out" | grep -c '^FAIL')
   echo "$spec rc=$rc ok=$(echo "$out" | grep -cE '^ *(ok|PASS)\b') fail=$fails"
-  echo "$out" | grep -E '^FAIL|Error' | head -5 | cut -c1-200
+  # The failed checks, the message of an error, what it waited for and where
+  echo "$out" | grep -E '^FAIL|Error|Timeout [0-9]+ms|waiting for|at .*/tests/e2e/' | head -8 | cut -c1-200
   { [ "$rc" != 0 ] || [ "$fails" != 0 ]; } && failed=$((failed + 1))
   "$H/app.sh" stop "$port" >/dev/null 2>&1
 done
