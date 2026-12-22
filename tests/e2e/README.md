@@ -24,7 +24,8 @@ own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one f
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium; the list is in the script) with `WORKERS`
 workers side by side (default 5), each on a port of its own from `BASE_PORT` (default 7150) on. Each takes the next test
 of the list as soon as its last one is done, the long ones first. It prints the lines of each test (also in
-`.data/ci-<test>.txt`) and exits with 1 if any test failed or did not run. Left out: `rv-regression-upd` and `t-restore9`,
+`.data/ci-<test>.txt`) and exits with 1 if any test failed or did not run. It builds the worktree once at the start and
+sets `APP_BUILT=1`, with which `app.sh start` does not build. Left out: `rv-regression-upd` and `t-restore9`,
 which need a build of an older version (see below).
 
 ```bash
