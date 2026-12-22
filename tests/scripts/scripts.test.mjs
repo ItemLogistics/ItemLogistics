@@ -230,21 +230,22 @@ test('every page whose scripts change something loads site.js before them', () =
     }
 });
 
-// The pages that move to Node in #65 step 8, with every partial they render, keep their scripts in wwwroot/js; the
+// The pages that move to Node in #65 steps 8 and 9, with every partial they render, keep their scripts in wwwroot/js; the
 // values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
 // stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
 // to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
 // dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
 // forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
-// server/test/signin-setup.test.ts).
-test('the step-8 pages load their scripts from files', () => {
+// server/test/signin-setup.test.ts). The Reports page is on the list since step 9a.
+test('the pages that move to Node load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Error.cshtml']
+    const pages = ['Error.cshtml', 'Reports/Index.cshtml']
         .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
         for (const [, name] of readFileSync(page, 'utf8').matchAll(/<partial name="(\w+)"|PartialAsync\("(\w+)"\)/g).map(([, a, b]) => [, a ?? b])) {
-            const partial = new URL(`Pages/Shared/${name}.cshtml`, app);
+            const own = new URL(`${name}.cshtml`, page);      // beside the page, else shared
+            const partial = existsSync(own) ? own : new URL(`Pages/Shared/${name}.cshtml`, app);
             assert.ok(existsSync(partial), `${page.pathname}: the partial ${name} is missing`);
             if (!pages.some(p => p.href === partial.href)) pages.push(partial);
         }

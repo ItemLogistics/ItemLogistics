@@ -2297,7 +2297,7 @@ document.addEventListener('DOMContentLoaded', loadSdsTable);
 {
 <script>
 function modEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function money(cur,n){ if(n==null||isNaN(n)) return '-'; return cur + Number(n).toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function money(cur,n){ if(n==null||isNaN(n)) return '-'; return modEsc(cur) + Number(n).toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}); }
 async function loadValuation() {
     var err=document.getElementById('val-error'), empty=document.getElementById('val-empty');
     var sum=document.getElementById('val-summary'), tbody=document.getElementById('val-tbody');

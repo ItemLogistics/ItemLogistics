@@ -1,0 +1,4 @@
+<script src="/js/reports-forecast.js?v=<v>">
+</script>
+<script src="/js/reports.js?v=<v>">
+</script>
