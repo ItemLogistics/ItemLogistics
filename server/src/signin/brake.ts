@@ -11,15 +11,16 @@
 // every other end (no hash turn, a busy database, an error) gives it back. A slot has no time limit, as every await
 // after it is bounded.
 //
-// One map per kind (sign-in, and "forgot password" from 8i), each at most 50,000 keys. A full map never refuses a new
-// key (that would let one client hold back everybody): it drops the key with the fewest failures, the oldest among
-// equals, a waiting key only when every other key waits, and never a key with open slots. The choice costs O(1): the
-// keys without open slots sit in buckets by failure count. A key's old failures and ended wait are dropped when it is
-// read; a sweep every 60 s drops the rest, so no address stays in memory long past its 15 minutes. The clock is
-// monotonic (performance.now), so a jump of the wall clock neither ends nor extends a wait.
+// One map per kind (sign-in, "forgot password" from 8i, and the own current password from 11d), each at most 50,000 keys. A
+// full map never refuses a new key (that would let one client hold back everybody): it drops the key with the fewest
+// failures, the oldest among equals, a waiting key only when every other key waits, and never a key with open slots. The
+// choice costs O(1): the keys without open slots sit in buckets by failure count. A key's old failures and ended wait are
+// dropped when it is read; a sweep every 60 s drops the rest, so no address stays in memory long past its 15 minutes. The
+// clock is monotonic (performance.now), so a jump of the wall clock neither ends nor extends a wait.
 import type { Log } from './store.ts';
 
-export type Kind = 'login' | 'forgot';
+/** password: the current password on the page that changes the own one (#65 step 11d); its key is the account's Id. */
+export type Kind = 'login' | 'forgot' | 'password';
 export const LIMIT = 5;
 export const WINDOW_MS = 15 * 60_000;
 export const WAIT_MS = 15 * 60_000;

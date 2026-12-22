@@ -1,6 +1,28 @@
 // The intended changes of the Settings page (#65 step 11), part of the list in changes.mjs, which holds the rules; those of the
 // item handlers that were decided before step 11 stay there. Each pull request has a block of its own under its comment.
 
+import { whole } from './lib/changes.mjs';
+
+// 11d: a redirect of the page, where the record has none; and the ActivityLogs row of a change about a user, by its id and name
+const toTab = (tab, message) => ({ status: 302, type: '', location: `/Settings?tab=${tab}&${message}`, body: '' });
+const userRow = (id, username, action, details) => ({
+    Id: '<new:ActivityLogs:1>', UserId: id, Username: username, Action: action, EntityType: 'User', EntityId: id, Details: details,
+    Timestamp: '<ts>',
+});
+const userLog = (...row) => ({ ActivityLogs: { added: [userRow(...row)] } });
+const BOX = '<add-user-box:Users:1>', BOX_UPDATED = userLog(BOX, 'p-box', 'Updated', "User 'p-box' updated");
+const SUSPENDED = { signsIn: false };
+// The forms of the tab "Users": the sign-out, two for each of the five other accounts, a new account, an edit
+const field = '__RequestVerificationToken';
+const form = (action, ...fields) => ({ method: 'post', action, fields: [...fields, field] });
+const usersForms = [
+    form('/Auth/Logout'),
+    ...Array(5).fill([form('/Settings?handler=ToggleSuspend', 'userId', 'suspend'), form('/Settings?handler=DeleteUser', 'userId')]).flat(),
+    form('/Settings?handler=AddUser', 'Add.FirstName', 'Add.LastName', 'Add.Username', 'Add.Email', 'Add.Password', 'Add.Role'),
+    form('/Settings?handler=EditUser', 'Edit.UserId', 'Edit.FirstName', 'Edit.LastName', 'Edit.Email', 'Edit.Role', 'Edit.NewPassword',
+        'Edit.IsActive', 'Edit.IsActive'),
+];
+
 export default [
     // 11c-2: info, the update check
     {
@@ -20,6 +42,87 @@ export default [
     },
 
     // 11d: account, users, the local reset
+    {
+        id: 'edit-user-short-password',
+        issue: 65,
+        summary: 'An edit with a new password that is too short changes nothing',
+        level: 'must',
+        step: 11,
+        keys: ['writes-page-users|edit-user-short-password-*|admin|*'],
+        expect: { db: whole({}), checks: SUSPENDED },
+        note: 'The answer is as recorded. The state of the account is the one of the case before (edit-user-active-unticked).',
+    },
+    {
+        id: 'edit-user-active-unticked',
+        issue: 65,
+        summary: 'The box "Active" works in both directions, and an edit form without it leaves the account as it is',
+        level: 'must',
+        step: 11,
+        answers: {
+            'writes-page-users|edit-user-box-2|admin|en': { db: userLog(BOX, 'p-box', 'Suspended', "User 'p-box' suspended") },
+            // A form without the box: only the name changes
+            'writes-page-users|edit-user-box-4|admin|en':
+                { db: { ...BOX_UPDATED, Users: { changed: [{ Id: BOX, FirstName: ['Two', 'Three'] }] } }, checks: SUSPENDED },
+        },
+        note: 'The active box in the user form works: the form has a hidden field "false" before the box, and the last value counts. '
+            + 'Suspending in the edit writes the row the button writes.',
+    },
+    {
+        id: 'edit-user-active-field',
+        issue: 65,
+        summary: 'The edit form of the users has a hidden field for the box "Active" without its tick',
+        level: 'must',
+        step: 11,
+        answers: {
+            'fingerprints|settings-users|admin|en': { fingerprint: { body: '68111c2a5fff' } },
+            'fingerprints|settings-users|admin|de': { fingerprint: { body: '7c41c9b1d722' } },
+            'writes-pages-data|settings-users|admin|en': { answer: { fingerprint: { body: 'c71cb11f453a' } } },
+            'writes-pages-data|settings-users-de|admin|de': { answer: { fingerprint: { body: 'b8b80beddf2d' } } },
+            'settings|settings-users|admin|*': { body: { forms: usersForms } },
+        },
+        note: 'The page part of edit-user-active-unticked. The new bodies are the recorded ones with that one line.',
+    },
+    {
+        id: 'edit-user-activity',
+        issue: 65,
+        summary: 'An edit of a user is in the activity log when it changed the name, the address or the role',
+        level: 'must',
+        step: 11,
+        answers: {
+            'writes-page-users|edit-user-name-en|admin|en': { db: userLog(7, 'p-name-en', 'Updated', "User 'p-name-en' updated") },
+            'writes-page-users|edit-user-name-de|admin|de': { db: userLog(8, 'p-name-de', 'Updated', "User 'p-name-de' updated") },
+            'writes-page-users|edit-user-box-1|admin|en': { db: BOX_UPDATED },
+            'writes-page-users|edit-user-box-3|admin|en': { db: BOX_UPDATED },
+            'writes-page-users|edit-user-role-en|admin|en':
+                { db: userLog(9, 'p-role-en', 'Updated', "User 'p-role-en' updated, role changed from Viewer to Manager") },
+            'writes-page-users|edit-user-role-de|admin|de':
+                { db: userLog(10, 'p-role-de', 'Updated', "User 'p-role-de' updated, role changed from Viewer to Admin") },
+        },
+        note: 'The row names the account, and the old and the new role when it changed.',
+    },
+    {
+        id: 'change-password-missing-fields',
+        issue: 65,
+        summary: 'A new own password with missing fields gives the message of the first one that is missing instead of 500',
+        level: 'must',
+        step: 11,
+        answers: {
+            'unsafe-pages-users|change-password-none|*|en': whole(toTab('account', 'error=Current%20password%20is%20incorrect.')),
+            'unsafe-pages-users|change-password-none|*|de': whole(toTab('account', 'error=Das%20aktuelle%20Passwort%20ist%20falsch.')),
+            'writes-page-users|change-password-only-current|p-name-en|en':
+                { answer: whole(toTab('account', 'error=Password%20must%20be%20at%20least%208%20characters.')) },
+        },
+    },
+    {
+        id: 'users-tab-script-for-admins',
+        issue: 65,
+        summary: 'The script of the tab "Users" is loaded only with the tab, which is only for admins',
+        level: 'must',
+        step: 11,
+        keys: ['fingerprints|settings-users|manager|*', 'fingerprints|settings-users|viewer|*'],
+        expect: { fingerprint: { scripts: '01ba4719c80b' } },
+        note: 'The .NET app loaded settings-users.js for every role. The page without the tab is as recorded.',
+    },
 
     // 11e-1: categories, tags
 

@@ -23,11 +23,12 @@
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
 // the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
 // (modules/stock/maintenance-routes.ts).
-// The Settings page of step 11 (modules/settings) and the update check (lib/update-check.ts) are served once
-// routes/forwarded.ts has their entries; what a save changes that
+// The Settings page of step 11 (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
+// password on the server (accounts/local-reset.ts) are served once routes/forwarded.ts has their entries; what a save changes that
 // the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
 
 import { Hono } from 'hono';
+import { registerLocalReset, RESET_ADMIN_PATH } from './accounts/local-reset.ts';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
@@ -187,6 +188,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     if (FORWARDED.some((r) => r.pattern === SETTINGS_PATH))
         registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
     if (FORWARDED.some((r) => r.pattern === UPDATE_CHECK_PATH)) registerUpdateCheck(app, db, texts, host.app);
+    if (FORWARDED.some((r) => r.pattern === RESET_ADMIN_PATH)) registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     if (options.hosting === true) {
