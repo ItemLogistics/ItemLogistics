@@ -49,7 +49,8 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
 - **Scripts** that send a sign-in cookie copied from a browser get 400 on every changing request (they have no token).
   Use the Public API under `/api/v1` with a key instead (README, "API"; it covers consumables).
 - **While Node is not up** (starting or stopped, no answer within 3 s, a write that found the database locked for
-  2 s), pages that need a sign-in answer 503 "Signing in is not possible just now. Try again in a minute." Nobody is
+  2 s), pages that need a sign-in answer a signed-in browser 503 "Signing in is not possible just now. Try again in a
+  minute." (a browser that is not signed in is sent to the sign-in page, which answers as below). Nobody is
   signed out: a sign-out answers 503 too and keeps the cookies. From the release with #65 step 8 on, Node writes the
   frame of every page. While it is down, the pages that need no sign-in (sign-in, first-run setup, forgot and reset
   password; before, they opened and only signing in failed), and any page whose frame does not come within 3 s,
@@ -64,7 +65,11 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   from that address, also for the right password. The account itself is never locked: other addresses, and a browser
   that signed in to the account since this update, still sign in. A new password set by an admin (Settings or
   `reset-admin-password.sh`) does not end a wait; it runs out within 15 minutes, or a restart of the service ends it.
-  A new password set through the mailed reset link ends it at once (from step 8i on).
+  A new password set through the mailed reset link ends it at once (from step 8i on). The brake counts per address
+  the app sees: behind a reverse proxy turn on proxy mode and list only the reverse proxy's address in
+  `Proxy__TrustedProxies` (below), so it sees each visitor's own address. Without proxy mode every visitor has the
+  proxy's address and they share one count per account; behind more than one proxy (a CDN in front of the reverse proxy) visitors
+  share the address of the outer proxy.
 - **Reset requests make a wait too** (from #65 step 8i on). Every request on the forgot-password page counts: after 5
   for one entered name or e-mail address from one address within 15 minutes, the page answers "Too many reset
   requests. Try again in 15 minutes." for that entry from that address, and no mail is sent. A browser that signed in
@@ -80,13 +85,27 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   in over plain HTTP on the same host name, whatever the port (`https://server` and `http://server:5050` share their
   cookies), until they are gone: use one address, or delete the site's cookies in that browser.
 - **Behind a reverse proxy** (proxy mode, README "HTTPS and reverse proxy"), the scheme comes from the proxy's
-  `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is
-  empty, the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set
-  the scheme, host and address the app sees for its own requests. Block the port in the firewall or set the proxy's
-  address there, as this server sees it: single addresses separated by commas. A range such as `10.0.0.0/24` is not
-  understood and is left out without a message, and with no valid entry every sender counts again. A request from an
-  address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing in through the proxy
-  works and that the browser marks `inv_session` as Secure.
+  `X-Forwarded-Proto`, and it decides whether the sign-in cookies are `Secure`. While `Proxy__TrustedProxies` is empty,
+  the app takes `X-Forwarded-*` from whoever reaches its port, so a client that goes around the proxy can set the
+  scheme, host and address the app sees for its own requests. Block the port in the firewall for every address but the
+  proxy's, and set the proxy's address there, as this server sees it: single addresses separated by commas. A range such
+  as `10.0.0.0/24` is not understood and is left out without a message, and with no valid entry every sender counts
+  again. A request from an address not on the list is taken as it arrives (plain HTTP), so check afterwards that signing
+  in through the proxy works and that the browser marks `inv_session` as Secure.
+
+**Pages over updates and rollbacks** (#65 step 8; `n1-pages` and `n1-pages-setup` of docs/linux-tests.md check, with
+`v26.1218.0849-il`, the release before: each page's answer per role after the update, the rollback and forward again,
+the setup page's account and zone, a password set by Node's reset page, a reset token row in the text form this
+release writes taken by the release before, and a last sign-in written by this release shown there. The fields and
+buttons are checked by the contract tests, the 405 by the browser tests). Step 8 adds no table or column, and no setting an admin has to set.
+
+| Going | What happens |
+|---|---|
+| update from the release before | Step 8 changes no page's address, buttons or fields, for any role (step 7's changes are in the sections above). A page left open over the update gets 405 on its lookup buttons: its barcode window shows "Lookup failed. Please try again." until the page is reloaded. |
+| back with `--keep-data` | The release before renders its own pages. Accounts made by the setup page, passwords set through a reset link (within its 30 minutes a link mailed by this release works there too), last sign-ins and the time zone are in its formats and work. It ignores `NodeState`, `zones.json` and the `inv_known` cookie; the brake is gone with the memory. |
+| forward again after it | As the first row. |
+| back with the data, or a backup of the release before restored | Nothing of step 8 to undo; the key of `inv_known` is made again at its first use, so older cookies stop counting. |
+| the user guide | Its files ship in the release folder (`app/node/guide/`), not in the data folder: each release serves its own copy. |
 
 ## Notifications after the update to #65 step 6
 

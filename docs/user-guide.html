@@ -286,7 +286,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <h2><i class="fa-solid fa-key"></i> First Login</h2>
       <p>Open <strong>http://localhost:5050</strong> in a browser. You will see a one-time setup page - create your admin username and password (minimum 8 characters). This page disappears permanently once an account is created.</p>
       <p>To share access with your team, create additional user accounts in <strong>Settings → User Management</strong>.</p>
-      <p>On the sign-in page, <strong>Stay signed in on this device</strong> keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password.</p>
+      <p>On the sign-in page, <strong>Stay signed in on this device</strong> keeps you signed in for 30 days from the last use, also after closing the browser or the app. Leave it off on a shared device: then the sign-in ends when the browser is closed, or after 8 hours without use. Signing out ends the sign-in on this device. A new password, a suspended account or a changed role ends the sign-in on all other devices at once; the device where the change was made stays signed in. To end the sign-in on a lost device, change the password. After 5 failed sign-ins for one account from one network address within 15 minutes, the sign-in page asks to wait 15 minutes before that account can be tried again from there, also with the right password; it says how long. The account itself is never locked: other addresses, and a browser that has signed in to the account through the sign-in page since this version was installed, can still sign in. A new password set through the emailed link ends the wait at once.</p>
     </section>
 
     <section id="phone-app">
@@ -1178,7 +1178,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        Make sure your proxy passes on the original web address and visitor details (the <code>X-Forwarded-For</code>, <code>X-Forwarded-Proto</code>, and <code>X-Forwarded-Host</code> headers - most proxies do this by default). Without them, sign-in redirects and links can point back at the internal address rather than the one your users typed.
+        Make sure your proxy passes on the original web address and visitor details (the <code>X-Forwarded-For</code>, <code>X-Forwarded-Proto</code>, and <code>X-Forwarded-Host</code> headers - most proxies do this by default). Without them, sign-in redirects and links can point back at the internal address rather than the one your users typed. Also add <code>Environment=Proxy__TrustedProxies=</code> with the proxy's own address, as this server sees it, and only that address (a single address: a range or a host name is left out), and block the app's port in the firewall for every address but the proxy's. While the list is empty, the app takes these headers from whoever reaches its port, so a client that goes around the proxy can set the address the app sees, also the one the sign-in limit counts. With the list set, the sign-in limit sees each visitor's own address. Without proxy mode every visitor has the proxy's address, and failed sign-ins for one account from all visitors count together.
       </div>
     </section>
 
@@ -1269,7 +1269,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
 
     <section id="password-reset">
       <h2><i class="fa-solid fa-envelope"></i> Email &amp; Password Reset</h2>
-      <p>Forgot your password? On the login screen, click <strong>Forgot password?</strong> and enter your username. If your account has an email address on file and the app has been set up to send email, you'll get a message with a link to choose a new password. The link expires after a short time and can only be used once.</p>
+      <p>Forgot your password? On the login screen, click <strong>Forgot password?</strong> and enter your username. If your account has an email address on file and the app has been set up to send email, you'll get a message with a link to choose a new password. The link expires after a short time and can only be used once. The same name or email address can be entered at most 5 times within 15 minutes from one network address; after that the page asks to wait.</p>
       <p>If email hasn't been set up yet, ask an Admin to reset your password for you from <strong>Settings → User Management</strong> instead.</p>
 
       <h3>Setting up email (Admin)</h3>
@@ -1347,7 +1347,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <h2><i class="fa-solid fa-key"></i> Reset the Admin Password</h2>
       <p>An admin can set a new password for any other user in <strong>Settings → User Management</strong>. If the admin password itself is lost and email is not set up for <strong>Forgot your password?</strong>, set a new one on the server while the service runs:</p>
       <pre><code>sudo sh /opt/itemlogistics/current/system/reset-admin-password.sh</code></pre>
-      <p>The script asks for the new password twice. It also signs the admin account out on every device. It comes with the package. If the service has another name than <code>itemlogistics</code>, give the name as the first argument.</p>
+      <p>The script asks for the new password twice. It also signs the admin account out on every device. It comes with the package. If the service has another name than <code>itemlogistics</code>, give the name as the first argument. A wait after failed sign-ins is not ended by a new password set here or in <strong>Settings → User Management</strong>: it runs out within 15 minutes, or restart the service.</p>
     </section>
 
     <section id="roles">

@@ -23,11 +23,15 @@ Environment=Proxy__Port=8080
 # already does the redirect (HostRouter does).
 Environment=Proxy__RedirectToTls=false
 
-# Optional: restrict which upstream may set X-Forwarded-* headers. Comma
-# separated. When unset, forwarded headers are accepted from any upstream --
-# fine when Proxy__Port is reachable only by the proxy, worth pinning when the
-# port is exposed more widely.
-#Environment=Proxy__TrustedProxies=127.0.0.1,10.0.0.5
+# The reverse proxy's own address, as this server sees it, and only that
+# address (single addresses, comma separated). A range such as 10.0.0.0/24 or
+# a host name is left out without a message, and with no valid entry left the
+# list counts as unset. While unset, X-Forwarded-* is taken from whoever
+# reaches the port, so a client that goes around the proxy can set the scheme,
+# host and address the app sees, also the address the sign-in limit counts.
+# Block the port in the firewall for every address but the proxy's, and set
+# this, so that limit sees each visitor's own address (docs/updating.md).
+#Environment=Proxy__TrustedProxies=10.0.0.5
 
 # Forwarded headers without a port change (proxy forwards to the default 5050).
 #Environment=Proxy__Enabled=true
