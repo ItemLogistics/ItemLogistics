@@ -101,7 +101,7 @@ test('every route has a case or a reason in skip.json, and skip.json lists only 
 // The module-off records (expected/modules-off-*.json) are checked in modules.test.mjs, those of phase B
 // (expected/writes-*.json) in writes.test.mjs, the header records (expected/headers.json), the asset versions
 // (expected/assets.json), the first-run page (expected/first-run.json) and the fingerprint parts below.
-const OWN_FILES = ['assets.json', 'first-run.json', 'headers.json'];
+const OWN_FILES = ['assets.json', 'first-run.json', 'headers.json', 'hosting.json'];
 test('expected/: one file per case file, one record per line, exactly the keys the cases ask for', () => {
     const files = readdirSync(new URL('expected/', import.meta.url))
         .filter(f => f.endsWith('.json') && !f.startsWith('modules-off-') && !f.startsWith('writes-') && !OWN_FILES.includes(f)).sort();

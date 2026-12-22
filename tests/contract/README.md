@@ -13,6 +13,7 @@ tests/contract/run.sh record      # rewrite expected/ with today's answers, then
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
+tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them
 ```
 
 `run.sh` builds and starts the app on a fresh database with `tests/e2e/app.sh`, creates the first admin `c-admin`
@@ -24,7 +25,8 @@ switched off in turn (see "Modules switched off"). That is phase A, which writes
 stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again (the Users counter back to 4;
 it fails if they are not the last users) and adds the rows of the allowed writes, the app starts again and
 `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
-Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B. The app runs without a
+Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B; then phase H, the front
+door (see "The front door"), with starts and a database of its own. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153. Known gap: .NET sorts the
 `/api/v1` list (`OrderBy(Name)`) and lowers the by-SKU search term (`ToLower()`) with the culture of the process, so the
@@ -120,6 +122,13 @@ X-Frame-Options: the sign-in page (`SAMEORIGIN`, never cached, the token cookie 
 keeps its own `ALLOWALL`. After the records `live/headers.test.mjs` checks the token of a page: two renders give two
 tokens and both are accepted, signed in (a client that does not exist is deleted, 200) and on the sign-in page (a user
 that does not exist, refused with its message); neither writes anything. Since #65 step 8 also the pages of step 8 (mail ready: `keepHeaders`).
+
+## The front door
+
+`expected/hosting.json` holds what the server answers before a route's own code runs, or without one (#65 step 12):
+paths, methods, static files, sign-in, token, limits, the headers of a proxy, redirects, HTTPS and the first run.
+`hosting.sh` starts the app for it, once per setting; with `APP_FRONT=node` the intended changes of
+`changes-hosting.mjs` count. [hosting.md](hosting.md) describes the run, the records and the changes.
 
 ## Page fingerprints
 

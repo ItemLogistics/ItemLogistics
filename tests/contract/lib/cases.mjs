@@ -35,6 +35,8 @@ import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest, contentType } from './digest.mjs';
 import { bytesAnswer } from './csv-records.mjs';
 import { fingerprintAnswer } from './fingerprint.mjs';
+import { withoutDropped } from './hosting-changes.mjs';
+import hostingChanges from '../changes-hosting.mjs';
 
 export const LANGS = ['de', 'en'];
 const dir = new URL('../', import.meta.url);
@@ -183,9 +185,12 @@ export function pageRecord(res, fingerprint, options) {
 
 const expectedUrl = area => new URL(`expected/${area}.json`, dir);
 
+// The records of expected/<area>.json. With APP_FRONT=node the header lists in them lose the headers that front never
+// sends (changes-hosting.mjs); expected/hosting.json is judged record by record (live/hosting.test.mjs).
 export function readExpected(area) {
     try {
-        return JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
+        const records = JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
+        return process.env.APP_FRONT === 'node' && area !== 'hosting' ? withoutDropped(hostingChanges, records) : records;
     } catch (e) {
         if (e.code === 'ENOENT') return {};
         throw e;
