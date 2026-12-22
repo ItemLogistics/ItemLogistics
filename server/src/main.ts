@@ -11,8 +11,8 @@
 // 2. Opens the sign-ins in the database file of --db (signin/store.ts) and starts their clean-up. Without --db, or
 //    without the Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
 //    Sets the proxy of the environment (lib/outbound/proxy.ts).
-//    With the queue tables there, starts the notification sender (notify/sender.ts); it stops first when the server
-//    stops, writing the results that came.
+//    With the queue tables there, starts the notification sender (notify/sender.ts) and the plan of the mails
+//    (notify/mail-plan.ts); they stop first when the server stops, the sender writing the results that came.
 // 3. Listens on 127.0.0.1, on ITEMLOGISTICS_NODE_PORT or a free port.
 // 4. Prints one JSON line with "event":"ready" and the port.
 // 5. Stops when stdin closes (the parent is gone), on SIGTERM and on SIGINT.
@@ -36,6 +36,7 @@ import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
 import { notifyCommand } from './notify/cli.ts';
+import { startMailPlan } from './notify/mail-plan.ts';
 import { useProxy } from './lib/outbound/proxy.ts';
 import { openNotify, startSender } from './notify/sender.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp } from './signin/store.ts';
@@ -105,6 +106,7 @@ if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
 useProxy(process.env, log);
 const notify = sessions === null ? null : openNotify(serveArgs.db, log, notifyTimes);
 const sender = notify === null ? null : startSender(notify, cleanUp ?? CLEANUP_TIMES);
+const mailPlan = notify === null ? null : startMailPlan(notify, texts);
 // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
 // session store, that is without --db, without the file or without its tables.
 const db = stepDbAccess(serveArgs.db, sessions);
@@ -130,6 +132,7 @@ function stop(reason: string): void {
     stopping = true;
     log('info', 'stopping', { reason });
     // Claims no more and writes the results that came; a send still in flight is cut and sent again after its lease.
+    mailPlan?.stop();
     sender?.stop();
     setTimeout(() => {
         log('error', `not stopped within ${STOP_TIMEOUT_MS} ms`);

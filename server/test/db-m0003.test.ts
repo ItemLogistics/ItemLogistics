@@ -167,7 +167,7 @@ test('after an older release ran (MetadataSource is back): live sign-ins deleted
     assert.equal(shapeOf(db), currentShape());
     db.close();
     assert.deepEqual(read(file, 'SELECT Id FROM Sessions ORDER BY Id'), ['a-ended', 'b-ended-bridged']);
-    assert.deepEqual(read(file, 'SELECT Key FROM NodeState ORDER BY Key'), ['notify.expanded-to', 'other.fact']);
+    assert.deepEqual(read(file, 'SELECT Key FROM NodeState ORDER BY Key'), ['mail.planned-to', 'notify.expanded-to', 'other.fact']);
     // The next start has nothing to do and deletes nothing
     write(file, session('c-live', 1, null));
     assert.deepEqual(events(migrateProcess(['--db', file])), ['migrate-start', 'up-to-date']);

@@ -85,14 +85,14 @@ export function signInDb(file: string, rows: Rows): void {
 }
 
 /**
- * Every Sessions row of a database file, by Id, and its NodeState facts but those of the notifications (notify.*,
+ * Every Sessions row of a database file, by Id, and its NodeState facts but those of the notifications (notify.* and mail.*,
  * m0004): a carry file never holds them, and db-m0004.test.ts checks what applying one does to the queue.
  */
 export function signInsOf(file: string): { sessions: CarrySession[]; facts: Record<string, string> } {
     const db = new DatabaseSync(file);
     try {
         const sessions = db.prepare('SELECT * FROM Sessions ORDER BY Id').all().map((r) => ({ ...r }) as unknown as CarrySession);
-        const facts = Object.fromEntries(db.prepare("SELECT Key, Value FROM NodeState WHERE Key NOT LIKE 'notify.%' ORDER BY Key").all()
+        const facts = Object.fromEntries(db.prepare("SELECT Key, Value FROM NodeState WHERE Key NOT LIKE 'notify.%' AND Key NOT LIKE 'mail.%' ORDER BY Key").all()
             .map((r) => [r.Key, r.Value]));
         return { sessions, facts: facts as Record<string, string> };
     } finally {

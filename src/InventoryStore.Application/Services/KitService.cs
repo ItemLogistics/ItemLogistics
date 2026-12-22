@@ -189,7 +189,7 @@ public class KitService : IKitService
 
         await LogAsync(userId, username, "KitCheckOut", kit.Id,
             $"'{borrower}' checked out {qty}x kit '{kit.Name}'" + JobNumberFormat.Suffix(jobNumber));
-        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(kit.Name, borrower, null));
+        _stock.AfterCommit(() => _ntfy.NotifyCheckoutAsync(kit.Name, borrower, null, qty));
         Webhook("kit.checkout",
             new { kit = new { id = kit.Id, name = kit.Name }, actor = username, checkedOutBy = borrower, quantity = qty });
 
@@ -225,7 +225,7 @@ public class KitService : IKitService
         var kit = await _inventoryRepo.GetByIdAsync(kitCheckout.KitItemId);
         await LogAsync(userId, username, "KitCheckIn", kitCheckout.KitItemId,
             $"'{kitCheckout.CheckedOutBy}' checked in kit '{kit?.Name ?? kitCheckout.KitItemId.ToString()}'");
-        _stock.AfterCommit(() => _ntfy.NotifyCheckinAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy));
+        _stock.AfterCommit(() => _ntfy.NotifyCheckinAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy, kitCheckout.Quantity));
     });
 
     // ── Consumable reconciliation ──────────────────────────────────────
@@ -353,7 +353,7 @@ public class KitService : IKitService
         var kit = await _inventoryRepo.GetByIdAsync(kitCheckout.KitItemId);
         await LogAsync(userId, username, "KitLost", kitCheckout.KitItemId,
             $"Kit '{kit?.Name ?? kitCheckout.KitItemId.ToString()}' (checked out by '{kitCheckout.CheckedOutBy}') marked as lost");
-        _stock.AfterCommit(() => _ntfy.NotifyLostAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy));
+        _stock.AfterCommit(() => _ntfy.NotifyLostAsync(kit?.Name ?? "Kit", kitCheckout.CheckedOutBy, kitCheckout.Quantity));
     });
 
     // ── Helpers ────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@ import { m0001 } from '../src/db/migrations/m0001-adopt.ts';
 import { m0002 } from '../src/db/migrations/m0002-normalize.ts';
 import { m0003 } from '../src/db/migrations/m0003-signin.ts';
 import type { Migration } from '../src/db/migrations/types.ts';
-import { dropOpen, EXPANDED_TO, logDropped } from '../src/db/notify-data.ts';
+import { dropOpen, EXPANDED_TO, logDropped, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../src/db/notify-data.ts';
 import { applyCarry, CARRY_APPLYING, CARRY_FILE, carryText } from '../src/db/sessions-carry-file.ts';
 import { int, openDb, run } from '../src/db/sqlite.ts';
 import { onDb, session, sid, signInDb, signInsOf, type Account } from './carry-helpers.ts';
@@ -54,6 +54,9 @@ function read(file: string, sql: string): Line[] {
 const deliveries = (file: string): Line[] => read(file, 'SELECT * FROM NotificationDeliveries ORDER BY Id');
 const markOf = (file: string): unknown => read(file, `SELECT Value FROM NodeState WHERE Key = '${EXPANDED_TO}'`)[0]?.Value;
 
+const mailMarks = (file: string): Line[] =>
+    read(file, `SELECT Key, Value FROM NodeState WHERE Key IN ('${MAIL_PLANNED_TO}', '${MAIL_SUMMARY_DAY}') ORDER BY Key`);
+
 // Four notifications, the first two fanned out (mark 2), and deliveries in every state and channel: ids 1-4 open
 // (pending or sending, two of them mails), 5-8 done.
 const NOTIFICATIONS = [1, 2, 3, 4].map((id) => [id, id % 2 ? 'notice' : 'event', id % 2 ? 'checkout' : 'item.checkout', '{}', 'dotnet', 1_000 * id]);
@@ -86,6 +89,16 @@ function seedQueue(db: DatabaseSync): void {
     db.prepare('UPDATE NodeState SET Value = ? WHERE Key = ?').run('2', EXPANDED_TO);
 }
 
+/** Every combination of the three marks a drop moves or deletes. */
+const ALL_MARKS = [EXPANDED_TO, MAIL_PLANNED_TO, MAIL_SUMMARY_DAY]
+    .reduce<string[][]>((sets, key) => [...sets, ...sets.map((set) => [...set, key])], [[]]);
+
+function seedMailMarks(db: DatabaseSync, marks: readonly string[]): void {
+    const add = db.prepare('INSERT INTO NodeState (Key, Value) VALUES (?, ?)');
+    if (marks.includes(MAIL_PLANNED_TO)) add.run(MAIL_PLANNED_TO, '1');
+    if (marks.includes(MAIL_SUMMARY_DAY)) add.run(MAIL_SUMMARY_DAY, 'daily 2026-12-22');
+}
+
 /** A database of this release with two accounts, a live sign-in and the queue; its folder. */
 function queueDb(t: { after(fn: () => void): void }): { file: string; folder: string } {
     const folder = tempFolder(t);
@@ -115,6 +128,7 @@ function assertDropped(file: string, before: Line[], reason: string, from: numbe
         }
     }
     assert.equal(markOf(file), '4');
+    assert.deepEqual(mailMarks(file), [{ Key: MAIL_PLANNED_TO, Value: '4' }], 'no old event is mailed, no second summary');
     assert.equal(read(file, 'SELECT count(*) AS n FROM Notifications')[0]?.n, 4, 'no notification is deleted');
     const dropped = lines.filter((l) => l.event === 'notify-dropped' && l.reason === reason);
     assert.deepEqual(dropped.map((l) => [l.level, l.deliveries, l.notifications]), [['warn', 4, 2]]);
@@ -349,12 +363,15 @@ test('no carry file, no drop: a start of this release leaves the open deliveries
 });
 
 test('after an older release ran (MetadataSource is back): the open deliveries are dropped with the repair', (t) => {
-    for (const markLost of [false, true]) {
+    // With and without each of the marks: the migrator refuses a change in NodeState it was not told of
+    for (const marks of ALL_MARKS) {
+        const markLost = !marks.includes(EXPANDED_TO);
         const { file } = queueDb(t);
         onDb(file, (db) => {
             run(db, 'ALTER TABLE InventoryItems ADD COLUMN MetadataSource TEXT NULL');
             // A mark that is gone comes back (declared as a row more, or the migrator would refuse the change)
             if (markLost) run(db, 'DELETE FROM NodeState WHERE Key = ?', EXPANDED_TO);
+            seedMailMarks(db, marks);
         });
         const before = deliveries(file);
         // --check rolls the repair back: no drop is reported for it
@@ -370,6 +387,22 @@ test('after an older release ran (MetadataSource is back): the open deliveries a
         assert.deepEqual(dropped.map((l) => [l.reason, l.deliveries, l.notifications]), [['older-release', 4, markLost ? 4 : 2]]);
         if (!markLost) assertDropped(file, before, 'older-release', from, lines);
         assert.equal(markOf(file), '4');
+        assert.deepEqual(mailMarks(file), [{ Key: MAIL_PLANNED_TO, Value: '4' }], marks.join());
+    }
+});
+
+test('a restore moves the mark of the mails to the highest notification and forgets the day of the summary', (t) => {
+    for (const marks of ALL_MARKS) {
+        const { file } = queueDb(t);
+        onDb(file, (db) => {
+            if (!marks.includes(EXPANDED_TO)) run(db, 'DELETE FROM NodeState WHERE Key = ?', EXPANDED_TO);
+            seedMailMarks(db, marks);
+            const before = Number(db.prepare('SELECT count(*) AS n FROM NodeState').get()!['n']);
+            const dropped = dropOpen(db, 'restore')!;
+            assert.equal(Number(db.prepare('SELECT count(*) AS n FROM NodeState').get()!['n']) - before, dropped.rows.get('NodeState'), marks.join());
+        });
+        assert.deepEqual([markOf(file), mailMarks(file)], ['4', [{ Key: MAIL_PLANNED_TO, Value: '4' }]], marks.join());
+        assert.equal(migrateIn(file, 'restore').code, 0, marks.join());
     }
 });
 
