@@ -75,6 +75,9 @@ other query parameters such as `?tab=network` do not change the route. An alias 
 for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`). The handlers of a page Node
 answers are no routes of the app any more: `loadRoutes()` adds them from `handlers` in `server/forwarded-routes.json`.
 
+`sh .forgejo/scripts/dump-routes.sh --check --front node` compares `routes.json` with the route tables of the server, all
+fields but `kind` and `handler`, and prints how many routes the .NET app still answers besides those of the hosting.
+
 ## What is recorded
 
 Per key `case|identity|lang`: status, content type without charset, `Location`, and the body:

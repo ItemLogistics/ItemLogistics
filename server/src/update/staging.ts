@@ -98,13 +98,19 @@ export async function stagePackage(l: Layout, source: string, manifest: Manifest
     return target;
 }
 
-/** The files install.sh needs in a release; the first two must be executable. */
+/**
+ * The files install.sh needs in a release; node/node must be executable. Up to 26.1222.0735-il the list also held
+ * InventoryStore.App, executable, and those updaters refuse a package without it. So the start script of that name
+ * (linux/start/InventoryStore.App) stays in the product package until .forgejo/min-from-version is at least the first
+ * release without the old list. Only the commit that raises that file may drop it. The old lists are kept in
+ * tests/fixtures/old-updaters.json; a release tagged with the old list is added there by hand.
+ */
 export const REQUIRED_FILES = [
-    'InventoryStore.App', 'node/node', 'node/server.mjs', 'node/update.mjs', 'VERSION', 'COMMIT',
+    'node/node', 'node/server.mjs', 'node/update.mjs', 'VERSION', 'COMMIT',
     'system/install.sh', 'system/itemlogistics.service', 'system/itemlogistics-update-resume.service',
     'system/lan-check.mjs', 'system/itemlogistics-update', 'system/itemlogistics-cert',
 ];
-const EXECUTABLE = ['InventoryStore.App', 'node/node'];
+const EXECUTABLE = ['node/node'];
 
 /** Check 6 on an unpacked release: VERSION and COMMIT as signed, every file install.sh needs, the programs runnable. */
 export async function checkTree(dir: string, manifest: Manifest): Promise<void> {

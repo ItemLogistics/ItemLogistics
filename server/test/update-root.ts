@@ -31,7 +31,7 @@ export function releaseFiles(version: string, commit = commitOf(version)): Recor
         'node/server.mjs': ['// server\n', 0o644],
         'node/update.mjs': ['// updater\n', 0o644],
         'system/install.sh': ['#!/bin/sh\n', 0o755],
-        'system/itemlogistics.service': [`[Service]\n# unit of ${version}\n`, 0o644],
+        'system/itemlogistics.service': [`[Service]\n# unit of ${version}\nExecStart=/opt/itemlogistics/current/InventoryStore.App\n`, 0o644],
         'system/itemlogistics-update-resume.service': [`[Service]\n# resume unit of ${version}\n`, 0o644],
         'system/lan-check.mjs': ['// lan\n', 0o644],
         'system/itemlogistics-update': ['#!/bin/sh\n# update wrapper\n', 0o755],

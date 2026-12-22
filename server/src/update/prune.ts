@@ -19,9 +19,19 @@ import { UpdateRefused } from './verify.ts';
 export const KEEP_SETS = 5;
 export const KEEP_LOGS = 20;
 
-/** Why a release on disk cannot be gone back to, or null when it can (its files are there, VERSION fits). */
+/** The files below current/ that a unit's ExecStart names: the program systemd starts, and its script when it is Node. */
+export function startedFiles(unit: string): string[] {
+    return [...unit.matchAll(/^ExecStart=.*$/gm)]
+        .flatMap(([line]) => [...line.matchAll(/\/opt\/itemlogistics\/current\/(\S+)/g)].map((m) => m[1]!));
+}
+
+/**
+ * Why a release on disk cannot be gone back to, or null when it can (its files are there, VERSION fits). The program
+ * its own unit starts is asked for too: REQUIRED_FILES no longer holds InventoryStore.App, which older units start.
+ */
 export async function releaseProblem(l: Layout, version: string): Promise<string | null> {
-    for (const file of REQUIRED_FILES) {
+    const unit = await readSmall(join(l.release(version), 'system/itemlogistics.service')).catch(() => null);
+    for (const file of [...REQUIRED_FILES, ...startedFiles(unit ?? '')]) {
         if (!(await lstatOrNull(join(l.release(version), file)))?.isFile()) return `releases/${version} lacks ${file}`;
     }
     const written = (await readSmall(join(l.release(version), 'VERSION')))?.trim();
