@@ -860,6 +860,7 @@
   "Print as": "Drucken als",
   "Print label": "Etikett drucken",
   "Print this page and walk the warehouse to confirm quantities.": "Diese Seite drucken und die Mengen im Lager prüfen.",
+  "Printer resolution": "Auflösung des Druckers",
   "Proceed with available": "Mit verfügbarer Menge fortfahren",
   "Process exited (code {0}) with no output.": "Der Prozess wurde ohne Ausgabe beendet (Code {0}).",
   "Product Details": "Produktdetails",

@@ -124,6 +124,11 @@ both languages, while the browser that signed in before still gets the confirmat
   while a later change waits for its fan-out (written into the queue directly, as the kill has to come within the
   send's 1 s timeout; both sent after the restart, the first with the same key), a restore
   that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
+- `t-labels.mjs`, `t-labels2.mjs` and `t-labels-firefox.mjs` print the Barcode Sheet to PDF and read the codes back, the
+  last one in Firefox and at 203 and 300 dpi (#14). They need `zbarimg`, `pdfinfo` and `pdftoppm`, and CI installs only
+  Chromium, so they run by hand, before a change of `labels.js` or its print styles is merged. Playwright cannot print
+  in Firefox, so `firefox-print.mjs` starts the same Firefox and drives it over Marionette, Firefox's own remote
+  protocol: `openFirefox(port, token)` gives `go(path)`, `run(script)`, `pdf(file, page)` and `close()`.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
   `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
   script), `t-mail.sh` (the reset page with each kind of host name; it turns mail on with a dummy
