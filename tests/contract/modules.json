@@ -6,6 +6,11 @@
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
+    "node": [
+      "modules/sds/routes.ts",
+      "modules/settings/internet-list.ts",
+      "modules/settings/module-sections.ts"
+    ],
     "routes": [
       "GET /api/sds",
       "GET /api/sds/item/{itemId:int}",
@@ -23,6 +28,11 @@
     "module": "cost",
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
+    ],
+    "node": [
+      "modules/cost/routes.ts",
+      "modules/reports/tabs.ts",
+      "modules/settings/module-sections.ts"
     ],
     "routes": [
       "GET /Reports",
@@ -42,6 +52,11 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
+    "node": [
+      "modules/forecast/routes.ts",
+      "modules/reports/tabs.ts",
+      "modules/settings/module-sections.ts"
+    ],
     "routes": [
       "GET /Reports",
       "GET /api/forecast"
@@ -59,6 +74,12 @@
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
+    "node": [
+      "modules/settings/internet-list.ts",
+      "notify/deliver.ts",
+      "notify/endpoints.ts",
+      "notify/routes.ts"
+    ],
     "routes": [
       "GET /api/webhooks",
       "POST /api/webhooks",
@@ -75,6 +96,11 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Program.cs: ConfigureApp"
+    ],
+    "node": [
+      "front/api-docs.ts",
+      "modules/public-api/check.ts",
+      "modules/public-api/keys.ts"
     ],
     "routes": [
       "GET /api/apikeys",
@@ -101,6 +127,14 @@
     "checks": [
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
+    ],
+    "node": [
+      "modules/reports/tabs.ts",
+      "modules/settings/module-sections.ts",
+      "modules/stock/item-routes.ts",
+      "modules/stock/kit-routes.ts",
+      "modules/stock/read-routes.ts",
+      "stock/kit-count.ts"
     ],
     "routes": [
       "GET /Reports",
@@ -132,6 +166,13 @@
   {
     "module": "jobs",
     "checks": [],
+    "node": [
+      "modules/reports/routes.ts",
+      "modules/reports/tabs.ts",
+      "modules/stock/read-routes.ts",
+      "modules/terminal/view.ts",
+      "pages/layout/flags.ts"
+    ],
     "routes": [
       "GET /Reports",
       "GET /Reports?handler=ExportJobsCsv",
@@ -153,6 +194,18 @@
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
       "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
+    ],
+    "node": [
+      "modules/clients/routes.ts",
+      "modules/clients/store.ts",
+      "modules/settings/categories.ts",
+      "modules/settings/nav.ts",
+      "modules/settings/tabs.ts",
+      "modules/stock/read-routes.ts",
+      "pages/layout/flags.ts",
+      "stock/categories.ts",
+      "stock/names.ts",
+      "stock/numbers.ts"
     ],
     "routes": [
       "GET /api/number-templates",
@@ -178,6 +231,16 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
+    ],
+    "node": [
+      "modules/reports/tabs.ts",
+      "modules/settings/module-sections.ts",
+      "modules/settings/nav.ts",
+      "modules/settings/tabs.ts",
+      "modules/stock/maintenance-routes.ts",
+      "modules/vendors/routes.ts",
+      "notify/mail-plan.ts",
+      "notify/mail-write.ts"
     ],
     "routes": [
       "DELETE /api/vendors/{id:int}",
@@ -210,9 +273,21 @@
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
+    "node": [
+      "modules/settings/internet-list.ts",
+      "modules/settings/module-sections.ts",
+      "modules/settings/notifications.ts",
+      "notify/deliver.ts",
+      "notify/mail-notify-routes.ts",
+      "notify/mail-routes.ts",
+      "notify/mail-write.ts",
+      "signin/pages/forgot.ts",
+      "signin/pages/login.ts"
+    ],
     "routes": [
       "GET /Auth/ForgotPassword",
       "POST /Auth/ForgotPassword",
+      "GET /Auth/Login",
       "GET /api/mail/settings",
       "POST /api/mail/settings",
       "POST /api/mail/test",
@@ -233,6 +308,11 @@
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
+    "node": [
+      "modules/lookup/routes.ts",
+      "modules/settings/internet-list.ts",
+      "pages/layout/flags.ts"
+    ],
     "routes": [
       "GET /api/metadata",
       "POST /api/barcode-lookup",
@@ -251,6 +331,13 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/_Locations.cshtml: view"
+    ],
+    "node": [
+      "modules/reports/routes.ts",
+      "modules/settings/module-sections.ts",
+      "pages/layout/flags.ts",
+      "routes/forwarded.ts",
+      "stock/kit-count.ts"
     ],
     "routes": [
       "GET /Reports",

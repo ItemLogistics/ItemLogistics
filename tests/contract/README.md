@@ -13,6 +13,7 @@ tests/contract/run.sh record      # rewrite expected/ with today's answers, then
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
+tests/contract/run-fresh.sh       # only the fresh run, on a database without an account
 tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them
 ```
 
@@ -25,7 +26,8 @@ switched off in turn (see "Modules switched off"). That is phase A, which writes
 stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong-de` again (the Users counter back to 4;
 it fails if they are not the last users) and adds the rows of the allowed writes, the app starts again and
 `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
-Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B; then phase H, the front
+Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B; then the fresh run
+(`run-fresh.sh`, live/fresh-*.test.mjs: the first-run setup, the guide's files, the routes that moved first, the largest request, one API key's limits); then phase H, the front
 door (see "The front door"), and the direct run (`run-direct.sh`, see below: the forms the lock of the reverse proxy stops, against an app without
 one), each with starts and a database of its own. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
@@ -160,9 +162,9 @@ and the two app manifests, #65 step 3c). Since step 3g these have no .NET handle
 `expected/`, `expected/headers.json` too, were made from the .NET handlers and are now the reference Node is held to. A
 later `run.sh record` records Node's own answers instead, so do not record these routes again unless one of their
 answers is meant to change. That the moved routes give the bytes the .NET handlers gave (the contract compares parsed
-bodies and only the status of `/i18n/{code}.js`) is checked by `tests/node-host` against `tests/node-host/moved.json`;
+bodies and only the status of `/i18n/{code}.js`) is checked by the fresh run (`live/fresh-moved.test.mjs`) and by `tests/node-host` against `tests/fixtures/moved-routes.json`;
 what they answer while Node cannot (503) is checked there too. When a manifest text or header is meant to change,
-`RECORD_MOVED=1 tests/node-host/run.sh` records that file again, from Node.
+`RECORD_MOVED=1 tests/contract/run-fresh.sh` records that file again.
 
 ## Modules switched off
 

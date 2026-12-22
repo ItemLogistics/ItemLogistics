@@ -179,8 +179,9 @@ test('the pages link no script, style sheet or page on the internet', () => {
     assert.deepEqual(found, []);
 });
 
-test('no script, style or page of wwwroot loads anything from another server', () => {
-    assert.deepEqual(ownWeb().flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LOADING)].map((m) => `${relative(ROOT, file)}: ${m[0]}`)), []);
+test('no page of the server and no script, style or page of wwwroot loads anything from another server', () => {
+    const pages = files(SRC).filter((file) => !file.startsWith(join(SRC, 'lib/outbound/')));
+    assert.deepEqual([...pages, ...ownWeb()].flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LOADING)].map((m) => `${relative(ROOT, file)}: ${m[0]}`)), []);
 });
 
 // It is written for the website, and the app shows it, too. Only its pictures are left out there.
@@ -193,6 +194,9 @@ test('neither does the user guide', () => {
 
 test('loading is found', () => {
     for (const source of ['<script src="https://cdn.example.net/a.js">', '<link rel="stylesheet" href="//cdn.example.net/a.css">', "<iframe class=\"a\" src='https://example.net/'>",
-        '@import "https://example.net/a.css";', 'background: url(https://example.net/a.png)', "fetch('https://example.net/a')", "new WebSocket('wss://example.net/a')"])
+        '@import "https://example.net/a.css";', 'background: url(https://example.net/a.png)', "fetch('https://example.net/a')", "new WebSocket('wss://example.net/a')",
+        'image.src = `//example.net/a.png`'])
         assert.equal([...source.matchAll(LOADING)].length, 1, source);
+    for (const source of ['<link rel="canonical" href="https://example.net/">', '<a href="https://example.net/">', "fetch('/api/x')", 'url(/img/a.png)'])
+        assert.equal([...source.matchAll(LOADING)].length, 0, source);
 });

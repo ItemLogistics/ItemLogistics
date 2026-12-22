@@ -1,5 +1,5 @@
 // /manifest.webmanifest and /terminal.webmanifest, answered as the .NET app answered them until #65 step 3g deleted its
-// handlers (recorded in tests/contract/expected/ and tests/node-host/moved.json). Open to everyone, because the browser
+// handlers (recorded in tests/contract/expected/ and tests/fixtures/moved-routes.json). Open to everyone, because the browser
 // asks for the manifest on the login page too. The link in the page asks with the sign-in cookie, so the .NET app in
 // front knows the language and the role and passes both on (visitor.ts).
 

@@ -1,4 +1,4 @@
-// The modules (modules/registry.ts) against ModuleRegistry.cs, read as text: the same keys in the same order with the
+// The modules (modules/registry.ts), on their own and against ModuleRegistry.cs, read as text: the same keys in the same order with the
 // same defaults, names, descriptions, icons and Configure buttons. The key of the numbers module is NumberTemplateService.ModuleKey.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -25,10 +25,20 @@ function dotnetModules(): Module[] {
     });
 }
 
+// Goes with the C# (step 14)
 test('the modules, their order, defaults and what the list shows of them are those of ModuleRegistry.cs', () => {
     assert.deepEqual(MODULES, dotnetModules());
-    assert.equal(MODULES.length, 12);
+});
+
+test('twelve modules, each key once in lower case, with a name, a description and an icon; two are on by default', () => {
+    assert.deepEqual(MODULES.map((m) => m.key),
+        ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports']);
+    for (const m of MODULES) {
+        assert.ok(m.name.trim() !== '' && m.description.trim() !== '', m.key);
+        assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);
+    }
     assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports']);
+    assert.deepEqual(MODULES.filter((m) => !m.configure).map((m) => m.key), ['jobs', 'numbers', 'lookup', 'reports']);
 });
 
 test('enabledMap and isOn read module.<key>.enabled as ModuleSwitch.IsOn', () => {

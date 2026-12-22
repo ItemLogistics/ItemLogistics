@@ -305,7 +305,7 @@ const MOVED = [
     '/manifest.webmanifest', '/terminal.webmanifest', '/Manifest.WebManifest/',
 ];
 const MARK = 'x-node-host-served'; // set by mark-node.sh on everything Node answers
-const RECORDED = join(root, 'tests/node-host/moved.json');
+const RECORDED = join(root, 'tests/fixtures/moved-routes.json'); // also read by tests/contract/live/fresh-moved.test.mjs
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 
 // The version of the German texts the pages link (/i18n/de.js?v=<version>), the hash of the texts the
@@ -348,9 +348,9 @@ async function movedAnswers() {
     return answers;
 }
 
-// moved.json was recorded from the .NET handlers before #65 step 3g deleted them (Node gave the same bytes then).
-// RECORD_MOVED=1 tests/node-host/run.sh records it again, from Node: needed only when a text of a manifest changes.
-test('the moved routes: Node gives the answers recorded from the .NET handlers (moved.json)', async () => {
+// moved-routes.json was recorded from the .NET handlers before #65 step 3g deleted them (Node gave the same bytes then).
+// RECORD_MOVED=1 tests/contract/run-fresh.sh records it again (tests/contract/live/fresh-moved.test.mjs).
+test('the moved routes: Node gives the answers recorded from the .NET handlers (moved-routes.json)', async () => {
     const seed = spawnSync(process.execPath, [join(root, 'tests/contract/seed-contract.mjs'), join(data, port)], { encoding: 'utf8' });
     assert.equal(seed.status, 0, seed.stdout + seed.stderr); // the users of every role
 
@@ -362,8 +362,6 @@ test('the moved routes: Node gives the answers recorded from the .NET handlers (
     const terminal = who => answers[`/manifest.webmanifest ${who} {"Accept-Language":"de"}`].body;
     assert.equal(terminal('anonymous'), terminal('admin'));
     assert.notEqual(terminal('admin'), terminal('viewer'), 'a Viewer has no Terminal shortcut');
-    if (process.env.RECORD_MOVED)
-        writeFileSync(RECORDED, `{\n${Object.entries(answers).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')}\n}\n`);
     const recorded = JSON.parse(readFileSync(RECORDED, 'utf8'));
     assert.deepEqual(Object.keys(answers), Object.keys(recorded));
     for (const key of Object.keys(recorded)) assert.deepEqual(answers[key], recorded[key], key);

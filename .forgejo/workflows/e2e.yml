@@ -148,7 +148,7 @@ jobs:
       # The app is built once for all four (app.sh build, then APP_BUILT=1).
       # node-host, port 7155: the app starts, restarts and stops the Node server, and forwards to it; the moved routes
       #   answer 503 while Node cannot, and Node gives the answers recorded from the .NET handlers
-      #   (tests/node-host/moved.json).
+      #   (tests/fixtures/moved-routes.json).
       # shared-db, port 7154: .NET and Node book one item at the same time on one database file (#65, step 2): no change
       #   may be lost and no side may see "database is locked"; with ntfy and a webhook on, every booking's webhook
       #   arrives once, within 10 s (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200

@@ -21,7 +21,7 @@ export default [
     guide('guide-missing', '/guide/nope.css'),
     // The guide page's own resource (user-guide.html, outside the guide/ prefix since #65 step 7b) is not served raw
     guide('guide-raw', '/guide/user-guide.html'),
-    // Its bytes are compared in tests/node-host/guide.test.mjs (tests/fixtures/guide-files.json)
+    // Its bytes are compared in live/fresh-guide.test.mjs (tests/fixtures/guide-files.json)
     guide('guide-css', '/guide/theme.css', { statusOnly: true }),
     guide('guide-upper', '/GUIDE/favicon.svg'),
     { name: 'guide-index-upper', path: '/guide/INDEX.HTML', route: '/guide/index.html' },

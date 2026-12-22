@@ -5,11 +5,10 @@
 // modules.json holds one record per module:
 //   checks  the owners of the module's checks in src/, exactly as lib/module-checks.mjs finds them; a new check fails
 //           here until it is listed, which is the moment to give its route a case
-//   routes  routes the module changes whose check the scan cannot tie to them: a helper method, the middleware of
-//           /api/docs, a route Node answers or checks (its check is in server/src, which the scan does not read: the
-//           webhook test of #65 step 6c, the webhook endpoints of step 6d, the vendors, costs and forecast of step 7e,
-//           the API keys and the Public API of step 7h, the Reports page and its export of step 9, the
-//           Clients page and the Terminal of step 10f)
+//   node    the same for Node: the files under server/src that check the module (lib/node-module-checks.mjs)
+//   routes  every route of Node the module changes, and those of C# whose check the scan cannot tie to them (a helper
+//           method). A check in the file that registers the route is found by the scan, and the gate asks for the route here;
+//           one in another file (a view, the check of an API key, a handler of a page) is added by hand
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
 // The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostKitLinkAsync);
@@ -24,6 +23,10 @@ import { join } from 'node:path';
 import { loadCases, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
 import { routeOf, scanChecks } from './lib/module-checks.mjs';
+import { HELPERS, nodeChecksIn, nodeRouteChecks, scanNodeChecks } from './lib/node-module-checks.mjs';
+import { MODULES as REGISTRY } from '../../server/src/modules/registry.ts';
+import { contractRows, readSources } from '../../server/src/routes/contract-list.ts';
+import { FORWARDED } from '../../server/src/routes/forwarded.ts';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const routes = loadRoutes();
@@ -36,25 +39,134 @@ const routeOfCase = c => matchCase(index, c).route;
 
 test('modules.json: one record per module of the app, in the run order, written as JSON.stringify(_, null, 2)', () => {
     assert.equal(read('modules.json'), `${JSON.stringify(modules, null, 2)}\n`);
-    const registry = readFileSync(new URL('../../src/InventoryStore.App/Modules/ModuleRegistry.cs', import.meta.url), 'utf8');
-    const keys = [...registry.matchAll(/new ModuleDescriptor\((?:"(\w+)"|NumberTemplateService\.(ModuleKey))/g)]
-        .map(m => m[1] ?? 'numbers');
-    assert.deepEqual([...keys].sort(), [...MODULES].sort(), 'MODULES in lib/modules.mjs and ModuleRegistry.cs');
+    assert.deepEqual(REGISTRY.map(m => m.key).sort(), [...MODULES].sort(), 'MODULES in lib/modules.mjs and server/src/modules/registry.ts');
     assert.deepEqual(modules.map(m => m.module), MODULES);
     for (const m of modules) {
-        assert.deepEqual(Object.keys(m), ['module', 'checks', 'routes', 'pages'], m.module);
-        assert.deepEqual(m.checks, [...m.checks].sort(), `${m.module}: checks sorted`);
+        assert.deepEqual(Object.keys(m).filter(k => k !== 'checks'), ['module', 'node', 'routes', 'pages'], m.module);
         assert.equal(new Set(m.routes).size, m.routes.length, `${m.module}: a route twice`);
         assert.equal(new Set(m.pages).size, m.pages.length, `${m.module}: a page twice`);
     }
 });
 
-test('modules.json lists every module check in src/, and only those', () => {
+// The C# half: this test, `checks` and lib/module-checks.mjs go with the last C#
+test('modules.json lists every module check in src/, and only those; the modules are those of ModuleRegistry.cs', () => {
+    const registry = readFileSync(new URL('../../src/InventoryStore.App/Modules/ModuleRegistry.cs', import.meta.url), 'utf8');
+    const keys = [...registry.matchAll(/new ModuleDescriptor\((?:"(\w+)"|NumberTemplateService\.(ModuleKey))/g)]
+        .map(m => m[1] ?? 'numbers');
+    assert.deepEqual(keys.sort(), [...MODULES].sort(), 'MODULES in lib/modules.mjs and ModuleRegistry.cs');
     const found = scanChecks(MODULES);
     for (const m of modules)
         assert.deepEqual(m.checks, found[m.module] ?? [],
             `${m.module}: the checks in src/ changed; list them in modules.json and give their routes a case (modules.md)`);
     assert.deepEqual(Object.keys(found).filter(k => !MODULES.includes(k)), [], 'checks of modules the app does not have');
+});
+
+const ofNode = scanNodeChecks(contractRows(readSources(new URL('../../server/src/', import.meta.url).pathname)));
+
+test('modules.json lists every file of Node that checks a module, and only those', () => {
+    const { found, unread } = ofNode;
+    for (const m of modules)
+        assert.deepEqual(m.node, found[m.module] ?? [],
+            `${m.module}: the files under server/src that check it changed; list them in modules.json ("node") and give their routes a case (modules.md)`);
+    assert.deepEqual(Object.keys(found).filter(k => !MODULES.includes(k)), [], 'checks of modules the app does not have');
+    assert.deepEqual(unread, Object.fromEntries(Object.entries(HELPERS).map(([file, h]) => [file, h.unread])),
+        'checks that do not name their module: write the key as text, or add the place and its helper to HELPERS of lib/node-module-checks.mjs');
+});
+
+test('the scan of Node finds each way to ask for a module, not one in a comment, and tells what it cannot read', () => {
+    const scan = (text, file = 'modules/x/routes.ts') => {
+        const { checks, unread } = nodeChecksIn(file, text);
+        return { keys: [...new Set(checks.map(c => c.key))].sort(), unread };
+    };
+    for (const [text, keys, file] of [
+        ["db!.read((d) => moduleOn(d, 'cost', true)); moduleRefused(c, deps.db, 'reports'); isOn(db, 'jobs');", ['cost', 'jobs', 'reports']],
+        ["moduleOn(this.db(), 'cost'); moduleRefused(c, open(a, ')'), 'kits'); isOn(\n  db,\n  `sds`,\n);", ['cost', 'kits', 'sds']],
+        ['moduleOn(db, "cost")', ['cost']],
+        ["ctx.modules['kits'] === true && modules.sds && ctx.modules?.jobs && modules?.['cost'] && modules![\"api\"];", ['api', 'cost', 'jobs', 'kits', 'sds']],
+        ["enabledMap(db)['cost'] && enabledMap(open(db)).kits;", ['cost', 'kits']],
+        ["const { kits, jobs: on, sds = false } = ctx.modules; if (kits) x();", ['jobs', 'kits', 'sds']],
+        ["const { cost } = db.read((d) => enabledMap(d));", ['cost']],
+        ["const { modules: { kits } } = ctx; const f = ({ modules: { jobs } }: Ctx) => jobs; const g = ({ api }: ModuleMap) => api;", ['api', 'jobs', 'kits']],
+        ["setting(db, 'module.email.enabled');", ['email']],
+        ["import { isOn, takeMany } from '../../stock/numbers.ts';\nconst t = isOn(this.db) ? 1 : 0;", ['numbers']],
+        ["// moduleOn(d, 'cost')\n/* modules['kits'] */ import x from '../modules/api.ts'; asset('/js/settings-modules.js');", []],
+        ['export function view({ t, modules: { kits, jobs = false } }: PageContext): Html { return kits ? a : b; }', ['jobs', 'kits']],
+        ["const { modules } = ctx; f({ modules: { a, b: 1 } }, { ...ctx.modules }); const g = (modules: ModuleMap) => modules;", []],
+        // Objects and types, not patterns
+        ['if (f({ modules: map })) { g(late ? { modules: map } : null, { modules: { a: 1 } }); }', []],
+        ["const g = (ctx: { modules: ModuleMap }, modules: PageContext['modules']): { modules: ModuleMap } => ({ modules: ctx.modules });", []],
+        ["f({ modules: enabledMap(db) }); const modules = db.read((d) => enabledMap(d));", []],
+        ["const jobs = whileOn('jobs', body);", ['jobs'], 'modules/stock/read-routes.ts'],
+        ["{ method: 'GET', pattern: '/x', roles: null, module: 'reports' }", ['reports'], 'routes/forwarded.ts'],
+    ]) assert.deepEqual(scan(text, file), { keys, unread: [] }, text);
+    for (const [text, unread, file] of [
+        ['moduleOn(open(db), key)', ['moduleOn(open(db), key)']],
+        ['moduleRefused(c, db, module)', ['moduleRefused(c, db, module)']],
+        ["isOn(db, late ? 'jobs' : 'kits')", ["isOn(db, late ? 'jobs' : 'kits')"]],
+        ['modules[key] === true', ['modules[key]']],
+        ['enabledMap(db)[key]', ['enabledMap(db)[key]']],
+        ['Object.entries(enabledMap(db))', ['enabledMap(db)']],
+        ['const all = enabledMap(db);', ['enabledMap(db)']],
+        ['const all = ctx.modules;', ['modules']],
+        ['const { modules: all } = ctx;', ['modules: all']],
+        ["export function view({ modules: on, t }: PageContext): Html { return on['kits'] === true ? a : b; }", ['modules: on']],
+        ['const f = ({ modules: on }: PageContext) => on.kits === true;', ['modules: on']],
+        ['async function f(c: Context, { ctx: { modules: on = none } }: Parts) { return on.kits; }', ['modules: on']],
+        ['list.map(({ modules: on }) => on.kits); const page = { view({ modules: all }) { return all.kits; } };', ['modules: all', 'modules: on']],
+        ['for (const { modules: on } of list) f(on); ({ modules: all } = ctx);', ['modules: all', 'modules: on']],
+        ["const show = (on: Readonly<Record<string, boolean>>) => on['kits'] === true; show(ctx.modules);", ['on: Readonly<Record<string, boolean>>']],
+        ["const show = (on: PageContext['modules']) => on.kits;", ["['modules']"]],
+        ['let on; on = ctx.modules; f({ all: ctx.modules });', ['all: ctx.modules', 'on = ctx.modules']],
+        ['const { kits: _, ...rest } = ctx.modules;', ['...rest']],
+        ['const f = (all: ModuleMap) => all;', ['all: ModuleMap']],
+        ["import { moduleOn as on } from '../lib/settings.ts'; const ask = isOn;", ['isOn', 'moduleOn as on']],
+        ['setting(db, `module.${key}.enabled`)', ['`module.${key}.enabled`']],
+        ["setting(db, 'module.' + key + '.enabled')", ["'module.' +"]],
+        // A second helper beside the known one
+        ["const a = (m) => moduleOn(d, module); const gate = (m) => moduleOn(d, m); whileOn(m, body);",
+            ['moduleOn(d, m)', 'moduleOn(d, module)', 'whileOn(m, body)'], 'modules/stock/read-routes.ts'],
+    ]) assert.deepEqual(scan(text, file).unread, unread, text);
+});
+
+test('the scan of Node ties a check to the routes that use it, also through a helper of the file, and tells one it cannot tie', () => {
+    const source = `const PAGE = '/Things';
+        const text = \`(\${name}{\`; const odd = /[({]/;
+        const ready = (d: Db): boolean => isOn(d, 'email');
+        async function page(c: Context): Promise<{ a: number }> {
+            const on = ready(d);
+            return on;
+        }
+        const unused = (d: Db): boolean => isOn(d, 'sds');
+        export function registerThings(app: Hono): void {
+            const moduleOff = (c: Context): Response | null => (moduleOn(open(), 'cost') ? null : empty(c, 404));
+            const { answer } = { answer: () => moduleOff(c) };
+            const ofItem = (path: string, body: Body): void => void app.get(path, (c) => body(c));
+            app.get('/api/things', (c) => { const off = moduleOff(c); return off; });
+            app.post('/api/things', (c) => { const off = null; return x.moduleOff ?? off; });
+            app.put('/api/things/:id', (c) => ok(c, { ...answer() }));
+            ofItem('/api/things/:id', (c, id) => (isOn(d, 'kits') ? id : null));
+            for (const action of ['a', 'b']) app.post(\`/api/things/:id/\${action}\`, (c) => isOn(d, 'jobs'));
+            app.get(PAGE, page);
+        }`;
+    const row = r => { const [method, path] = r.split(' '); return { method, path }; };
+    const { tied, loose } = nodeRouteChecks('modules/x/routes.ts', source, ['GET /api/things', 'POST /api/things', 'PUT /api/things/{id:int}',
+        'GET /api/things/{id:int}', 'POST /api/things/{id:int}/a', 'GET /Things'].map(row));
+    assert.deepEqual(tied.map(t => `${t.key}: ${t.route}`), ['cost: GET /api/things', 'cost: PUT /api/things/{id:int}',
+        'kits: GET /api/things/{id:int}', 'jobs: POST /api/things/{id:int}/a', 'email: GET /Things']);
+    assert.deepEqual(loose, ['sds']);
+});
+
+test('a route of Node whose handler checks a module, or that has one in the route table, is listed in "routes"', () => {
+    const { routes: tied, loose } = ofNode;
+    const listed = new Map(modules.map(m => [m.module, m.routes]));
+    const problems = loose.map(({ key, file }) => `${key}: no route of server/src/${file} reaches its check: tie it to one, or move it to another file`);
+    for (const { key, route, file } of tied)
+        if (!listed.get(key)?.includes(route)) problems.push(`${key}: ${route} checks the module in server/src/${file}, list it in "routes"`);
+    for (const r of FORWARDED.filter(r => r.module))
+        for (const path of [r.pattern, ...r.aliases ?? []])
+            if (!listed.get(r.module)?.includes(`${r.method} ${path}`)) problems.push(`${r.module}: ${r.method} ${path} has the module in the route table, list it in "routes"`);
+    assert.deepEqual(problems, []);
+    assert.ok(tied.length >= 40, `only ${tied.length} routes with a check found`);
 });
 
 test('every route a module changes has a case that is sent with the module off', () => {
