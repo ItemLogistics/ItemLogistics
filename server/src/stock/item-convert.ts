@@ -1,0 +1,28 @@
+// A consumable item made reusable and back (#65 step 10i), with the rules of the .NET app's InventoryService: not a kit, and
+// not while pieces are out, lost or in maintenance, because a consumable has no counters for them.
+import { int, run } from '../db/sqlite.ts';
+import { Refused, type StockChange } from './change.ts';
+import { CONSUMABLE, KIT, REUSABLE } from './items.ts';
+import { itemOr, itemPayload } from './records.ts';
+
+/** Turns the item into the other kind, which is the answer. UpdatedAt stays, as in the .NET app. */
+export function convertItem(change: StockChange, id: number): 'Consumable' | 'Reusable' {
+    const { t } = change;
+    const tn = (count: number, one: string, many: string): string => t(count === 1 ? one : many, count);
+    const item = itemOr(change, id);
+    if (item.type === KIT) throw new Refused(t('Kits cannot be converted to another item type.'));
+    // The counters of a consumable are read as 0
+    if (item.checkedOut > 0)
+        throw new Refused(tn(item.checkedOut, 'Cannot convert: {0} unit is currently checked out.', 'Cannot convert: {0} units are currently checked out.'));
+    if (item.lost > 0) throw new Refused(tn(item.lost, 'Cannot convert: {0} unit is marked as lost.', 'Cannot convert: {0} units are marked as lost.'));
+    if (item.maintenance > 0)
+        throw new Refused(tn(item.maintenance, 'Cannot convert: {0} unit is in maintenance.', 'Cannot convert: {0} units are in maintenance.'));
+    const [from, to] = item.type === REUSABLE ? (['Reusable', 'Consumable'] as const) : (['Consumable', 'Reusable'] as const);
+    // Older versions allowed converting while maintenance was open, so that count comes from the visits
+    run(change.db, `UPDATE "InventoryItems" SET "ItemType" = ?2, "CheckedOutCount" = 0, "LostCount" = 0, "OutForMaintenanceCount" =
+        (SELECT coalesce(sum("Quantity"), 0) FROM "MaintenanceVisits" WHERE "InventoryItemId" = ?1 AND "ReturnedAt" IS NULL) WHERE "Id" = ?1`,
+    int(id), int(to === 'Reusable' ? REUSABLE : CONSUMABLE));
+    change.log('TypeConverted', id, `Converted '${item.name}' from ${from} to ${to}`);
+    change.event('item.updated', { item: itemPayload(item), actor: change.actor.username });
+    return to;
+}

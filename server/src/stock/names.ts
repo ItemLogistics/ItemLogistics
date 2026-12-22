@@ -1,0 +1,157 @@
+// The names an item is saved with (#65 step 10i): its tags and its category, with the rules of the .NET app's TagRepository
+// and CategoryService. A name typed in another case means the one that is there; both sides are compared here, as SQLite
+// ignores the case only for A to Z.
+import { all, int, run, type Db } from '../db/sqlite.ts';
+import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
+import { Refused, type StockChange } from './change.ts';
+import { flag, intOrNull } from './dto.ts';
+import { int32 } from './items.ts';
+import { allNumbersInUse, isOn, ITEM_NUMBER, numberTemplates } from './numbers.ts';
+
+/** Rows found by their name: the one written so, else the first that differs only in upper and lower case. */
+export class Spellings<T extends { readonly name: string }> {
+    private readonly exact = new Map<string, T>();
+    private readonly folded = new Map<string, T>();
+    private readonly fold: (name: string) => string;
+    constructor(rows: readonly T[], fold: (name: string) => string) {
+        this.fold = fold;
+        rows.forEach((row) => this.add(row));
+    }
+
+    find(name: string): T | undefined {
+        return this.exact.get(name) ?? this.folded.get(this.fold(name));
+    }
+
+    add(row: T): void {
+        if (!this.exact.has(row.name)) this.exact.set(row.name, row);
+        const folded = this.fold(row.name);
+        if (!this.folded.has(folded)) this.folded.set(folded, row);
+    }
+}
+
+export interface CategoryRow {
+    readonly id: number;
+    readonly name: string;
+    readonly locationRequired: boolean;
+    /** The number template for the SKUs of its items. */
+    readonly templateId: number | null;
+}
+
+/**
+ * The names of one stock change, each table read once, when it is first asked for: so that an import of thousands of rows
+ * does not read a table thousands of times. Make it inside the change (a busy database runs the change again), and give it
+ * to every function that adds a name, which then adds it here too.
+ */
+export class Names {
+    private readonly db: Db;
+    private ofCategories: { readonly byName: Spellings<CategoryRow>; readonly byId: Map<number, CategoryRow> } | null = null;
+    private ofTags: Spellings<{ readonly id: number; readonly name: string }> | null = null;
+    private ofLocations: Spellings<{ readonly name: string }> | null = null;
+    private ofTemplates: ReadonlySet<number> | null | undefined;
+    private inUse: Set<string> | null = null;
+    constructor(db: Db) {
+        this.db = db;
+    }
+
+    private get allCategories() {
+        if (this.ofCategories === null) {
+            const rows = all(this.db, 'SELECT "Id", "Name", "LocationRequired", "NumberTemplateId" FROM "Categories" ORDER BY "Id"').map((r): CategoryRow => ({
+                id: int32(r['Id'], 'Id'), name: String(r['Name']), locationRequired: flag(r['LocationRequired']),
+                templateId: intOrNull(r['NumberTemplateId'], 'NumberTemplateId'),
+            }));
+            this.ofCategories = { byName: new Spellings(rows, upperOrdinal), byId: new Map(rows.map((c) => [c.id, c])) };
+        }
+        return this.ofCategories;
+    }
+
+    category(id: number): CategoryRow | null {
+        return this.allCategories.byId.get(id) ?? null;
+    }
+
+    categoryNamed(name: string): CategoryRow | null {
+        return this.allCategories.byName.find(trimNet(name)) ?? null;
+    }
+
+    addCategory(row: CategoryRow): void {
+        const { byName, byId } = this.allCategories;
+        byName.add(row);
+        byId.set(row.id, row);
+    }
+
+    get tags(): Spellings<{ readonly id: number; readonly name: string }> {
+        return this.ofTags ??= new Spellings(all(this.db, 'SELECT "Id", "Name" FROM "Tags" ORDER BY "Id"')
+            .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) })), toLowerNet);
+    }
+
+    get locations(): Spellings<{ readonly name: string }> {
+        return this.ofLocations ??= new Spellings(all(this.db, 'SELECT "Name" FROM "Locations" ORDER BY "Id"')
+            .map((r) => ({ name: String(r['Name']) })), upperOrdinal);
+    }
+
+    /** The Ids of the templates that give SKUs; null while the module is off. */
+    get itemTemplates(): ReadonlySet<number> | null {
+        if (this.ofTemplates === undefined)
+            this.ofTemplates = isOn(this.db) ? new Set(numberTemplates(this.db).filter((n) => n.kind === ITEM_NUMBER).map((n) => n.id)) : null;
+        return this.ofTemplates;
+    }
+
+    /** Every number in use, in upper case (allNumbersInUse), and those given to addNumber since. */
+    numbers(): ReadonlySet<string> {
+        return this.inUse ??= allNumbersInUse(this.db);
+    }
+
+    /** A number about to be saved. Before the first numbers() nothing is kept: that reads it from the database. */
+    addNumber(number: string): void {
+        this.inUse?.add(upperOrdinal(number));
+    }
+}
+
+/** The Ids of the tags with these names, those that are not there yet made. Blank ones and repeated ones are left out. */
+export function findOrCreateTags(change: StockChange, wanted: readonly string[], names = new Names(change.db)): number[] {
+    const ids = new Map<string, number>();
+    for (const name of wanted.map(trimNet)) {
+        const lower = toLowerNet(name);
+        if (name === '' || ids.has(lower)) continue;
+        let tag = names.tags.find(name);
+        if (tag === undefined) {
+            tag = { id: Number(change.db.prepare('INSERT INTO "Tags" ("Name") VALUES (?)').run(name).lastInsertRowid), name };
+            names.tags.add(tag);
+        }
+        ids.set(lower, tag.id);
+    }
+    return [...ids.values()];
+}
+
+/** Gives an item exactly these tags. */
+export function setTags(change: StockChange, itemId: number, ids: readonly number[]): void {
+    const { db } = change;
+    const has = new Set(all(db, 'SELECT "TagId" FROM "InventoryItemTags" WHERE "InventoryItemId" = ?', int(itemId)).map((r) => int32(r['TagId'], 'TagId')));
+    const wanted = new Set(ids);
+    for (const id of has)
+        if (!wanted.has(id)) run(db, 'DELETE FROM "InventoryItemTags" WHERE "InventoryItemId" = ? AND "TagId" = ?', int(itemId), int(id));
+    for (const id of wanted)
+        if (!has.has(id)) run(db, 'INSERT INTO "InventoryItemTags" ("InventoryItemId", "TagId") VALUES (?, ?)', int(itemId), int(id));
+}
+
+/** Whether another row of the table has this name, ignoring case; exceptId: the row that may have it. */
+export function nameTaken(db: Db, table: 'Categories' | 'Tags', name: string, exceptId?: number): boolean {
+    const wanted = toLowerNet(trimNet(name));
+    return all(db, `SELECT "Id", "Name" FROM "${table}"`)
+        .some((r) => int32(r['Id'], 'Id') !== exceptId && toLowerNet(trimNet(String(r['Name']))) === wanted);
+}
+
+/** Stores a category whose name has been checked; its Id. */
+export function insertCategory(change: StockChange, name: string, color: string | null, names?: Names): number {
+    const id = Number(change.db.prepare('INSERT INTO "Categories" ("Name", "Color", "LocationRequired") VALUES (?, ?, 0)').run(name, color).lastInsertRowid);
+    names?.addCategory({ id, name, locationRequired: false, templateId: null });
+    return id;
+}
+
+/** Makes a category, refused without a name and when there is one with it. */
+export function createCategory(change: StockChange, name: string | null, color: string | null): { id: number; name: string; color: string | null } {
+    if (isBlank(name)) throw new Refused(change.t('Category name is required.'));
+    const trimmed = trimNet(name!);
+    if (nameTaken(change.db, 'Categories', trimmed)) throw new Refused(change.t("A category named '{0}' already exists.", trimmed));
+    const stored = isBlank(color) ? null : trimNet(color!);
+    return { id: insertCategory(change, trimmed, stored), name: trimmed, color: stored };
+}

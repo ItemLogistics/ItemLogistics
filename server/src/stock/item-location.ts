@@ -1,10 +1,11 @@
-// The usual place of an item (#65 step 10c), with the rules of the .NET app's InventoryService and LocationService: an item
-// or its category may need one, a name typed in another case means the location that is there, a new name makes one.
+// The usual place of an item (#65 steps 10c and 10i), with the rules of the .NET app's InventoryService and LocationService:
+// an item or its category may need one, a name typed in another case means the location that is there, a new name makes one.
 import { all, get, int, run } from '../db/sqlite.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
-import { itemById, type StockItem } from './item-row.ts';
-import { int32, KIT } from './items.ts';
+import { itemById } from './item-row.ts';
+import { int32, KIT, type ItemType } from './items.ts';
+import type { Names } from './names.ts';
 
 export interface Place {
     readonly id: number;
@@ -18,8 +19,15 @@ export function placeOr(change: StockChange, id: number): Place {
     return { id: int32(row['Id'], 'Id'), name: String(row['Name']) };
 }
 
+/** What decides whether an item needs a place; the category is the one it has, or will have after the change. */
+export interface PlaceNeed {
+    readonly type: ItemType;
+    readonly locationRequired: boolean;
+    readonly category: { readonly name: string; readonly locationRequired: boolean } | null;
+}
+
 /** Refuses an empty place where the item or its category needs one. A kit holds no stock of its own, so it never does. */
-function ensureLocation(change: StockChange, item: StockItem, location: string | null): void {
+export function ensureLocation(change: StockChange, item: PlaceNeed, location: string | null): void {
     if (item.type === KIT || !isBlank(location)) return;
     if (item.locationRequired) throw new Refused(change.t('Location is required for this item.'));
     if (item.category?.locationRequired === true)
@@ -28,14 +36,21 @@ function ensureLocation(change: StockChange, item: StockItem, location: string |
 
 /**
  * The name of the location a text stands for: the one written so, else the first that differs only in upper and lower
- * case (compared here, as SQLite ignores the case only for A to Z), else a new one.
+ * case (compared here, as SQLite ignores the case only for A to Z); null when there is none yet. names: the cache of an import.
  */
-function findOrCreateLocation(change: StockChange, entered: string): string {
+export function findLocation(change: StockChange, entered: string, names?: Names): string | null {
     const { db } = change, name = trimNet(entered);
+    if (names !== undefined) return names.locations.find(name)?.name ?? null;
     if (get(db, 'SELECT "Id" FROM "Locations" WHERE "Name" = ?', name) !== undefined) return name;
     const known = all(db, 'SELECT "Name" FROM "Locations" ORDER BY "Id"').find((r) => equalsIgnoreCase(String(r['Name']), name));
-    if (known !== undefined) return String(known['Name']);
-    run(db, 'INSERT INTO "Locations" ("Name") VALUES (?)', name);
+    return known === undefined ? null : String(known['Name']);
+}
+
+/** Makes the location of a text findLocation knows none for; its name. */
+export function addLocation(change: StockChange, entered: string, names?: Names): string {
+    const name = trimNet(entered);
+    run(change.db, 'INSERT INTO "Locations" ("Name") VALUES (?)', name);
+    names?.locations.add({ name });
     return name;
 }
 
@@ -45,7 +60,8 @@ export function setItemLocation(change: StockChange, itemId: number, location: s
     if (item === null) throw new Refused(change.t('Item {0} not found.', itemId));
     ensureLocation(change, item, location);
     const old = item.location;
-    const place = isBlank(location) ? null : old !== null && trimNet(location!) === trimNet(old) ? old : findOrCreateLocation(change, location!);
+    const place = isBlank(location) ? null : old !== null && trimNet(location!) === trimNet(old) ? old
+        : findLocation(change, location!) ?? addLocation(change, location!);
     if (place === old) return;
     run(change.db, 'UPDATE "InventoryItems" SET "Location" = ?, "UpdatedAt" = ? WHERE "Id" = ?', place, change.at, int(item.id));
     change.log('LocationChanged', item.id, `'${item.name}' location changed from '${old ?? 'none'}' to '${place ?? 'none'}'`);

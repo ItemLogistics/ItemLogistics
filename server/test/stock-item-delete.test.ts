@@ -1,0 +1,114 @@
+// Items deleted (src/stock/item-delete.ts, #65 step 10i): a kit that is out, the records of a kit's members, and that no row
+// of any table that hangs on an item is left, found by following the references of the database itself.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
+import { KIT } from '../src/stock/items.ts';
+import { checkOut, markLost } from '../src/stock/records.ts';
+import { CONSUMABLE, items, rows } from './item-helpers.ts';
+import { refusal, sql } from './stock-helpers.ts';
+import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
+
+type Items = ReturnType<typeof items>;
+const kitCheckout = (s: Items, kit: number, more: Cells = {}): number => s.insert('KitCheckouts',
+    { KitItemId: kit, CheckedOutBy: 'Bea', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0, NeedsReconciliation: 0, ...more });
+
+/** For each table that hangs on an item: a row for that item. A new table needs one here, and its place in ITEM_TABLES. */
+const RECIPES: Record<string, (s: Items, item: number) => void> = {
+    CheckoutRecords: (s, item) => s.insert('CheckoutRecords', { InventoryItemId: item, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0 }),
+    InventoryItemTags: (s, item) => addTag(s.file, 100 + item, `tag ${item}`, item),
+    ItemCosts: (s, item) => s.insert('ItemCosts', { InventoryItemId: item, UnitCost: '1.50', UpdatedAt: AT }),
+    KitCheckouts: (s, item) => kitCheckout(s, item),
+    KitComponents: (s, item) => {
+        addPart(s.file, item, 900, 1);
+        addPart(s.file, 901, item, 1);
+    },
+    KitConsumableAllocations: (s, item) => s.insert('KitConsumableAllocations',
+        { KitCheckoutId: kitCheckout(s, item), ConsumableItemId: 900, AllocatedQuantity: 1, UsedQuantity: 0 }),
+    MaintenanceSchedules: (s, item) => s.insert('MaintenanceSchedules', { InventoryItemId: item, IntervalValue: 1, IntervalUnit: 1, UpdatedAt: AT }),
+    MaintenanceVisits: (s, item) => s.insert('MaintenanceVisits', { InventoryItemId: item, Quantity: 1, OutForMaintenanceAt: AT, ReturnedAt: AT }),
+    SafetyDataSheets: (s, item) => s.insert('SafetyDataSheets', { InventoryItemId: item, Source: 'test', ChemicalName: 'Water', FetchedAt: AT }),
+    StockMovements: (s, item) => s.insert('StockMovements', { InventoryItemId: item, ChangeType: 'Consume', Quantity: -1, Timestamp: AT }),
+};
+
+/** Every table that hangs on an item: a column that names one, or a reference to a table that hangs on one, to the end. */
+function hangingTables(file: string): string[] {
+    const tables = rows(file, "SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r['name']));
+    const found = new Set(['InventoryItems', ...tables.filter((name) => rows(file, `PRAGMA table_info("${name}")`).some((c) => /ItemId$/.test(String(c['name']))))]);
+    for (let before = 0; before < found.size;) {
+        before = found.size;
+        for (const name of tables) if (rows(file, `PRAGMA foreign_key_list("${name}")`).some((k) => found.has(String(k['table'])))) found.add(name);
+    }
+    found.delete('InventoryItems');
+    return [...found].sort();
+}
+
+test('every table that hangs on an item is emptied of it, and of nothing else', async (t) => {
+    const s = items(t);
+    const tables = hangingTables(s.file);
+    assert.ok(tables.includes('KitConsumableAllocations') && tables.includes('CheckoutRecords') && tables.includes('ItemCosts'), 'the search finds what it must');
+    assert.deepEqual(Object.keys(RECIPES).sort(), tables, 'a table without a recipe, or a recipe without its table');
+    assert.deepEqual(Object.keys(ITEM_TABLES).sort(), tables, 'a table is missing in ITEM_TABLES, or no longer there');
+    addItem(s.file, 900, CONSUMABLE);
+    addItem(s.file, 901, KIT);
+    for (const id of [1, 2]) {
+        addItem(s.file, id, KIT);
+        for (const recipe of Object.values(RECIPES)) recipe(s, id);
+    }
+    const counts = (): number[] => tables.map((name) => Number(rows(s.file, `SELECT count(*) AS n FROM "${name}"`)[0]!['n']));
+    const both = counts();
+    assert.ok(both.every((n) => n >= 2 && n % 2 === 0), JSON.stringify(both));
+    await s.book((c) => deleteItem(c, 1));
+    assert.deepEqual(counts(), both.map((n) => n / 2), 'the rows of the other item stay');
+    s.sound();
+    await s.book((c) => deleteItem(c, 2));
+    assert.deepEqual(counts(), both.map(() => 0));
+    assert.deepEqual(rows(s.file, 'SELECT Id FROM InventoryItems ORDER BY Id').map((r) => r['Id']), [900, 901]);
+    assert.equal(s.names('Tags').length, 2, 'a tag stays without its items');
+    s.sound();
+});
+
+test('the log and the event of a deleted item, which is told as it was; one that is gone is refused', async (t) => {
+    const s = items(t);
+    const id = s.reusable('Drill', 5, 'DR-1');
+    await s.book((c) => deleteItem(c, id));
+    assert.deepEqual([s.logs().map((l) => [l['Username'], l['Action'], l['EntityType'], l['EntityId'], l['Details']]), s.messages()],
+        [[['alex', 'Deleted', 'InventoryItem', id, "Deleted item 'Drill'"]], [['event', 'item.deleted', { item: { id, name: 'Drill', sku: 'DR-1', quantity: 5 }, actor: 'alex' }]]]);
+    const before = s.whole();
+    assert.equal(await refusal(s.book((c) => deleteItem(c, id))), 'Item not found.');
+    assert.equal(s.whole(), before);
+});
+
+test('a kit that is out is refused; back or lost it goes, and the records and counters of its members stay', async (t) => {
+    const s = items(t);
+    const drill = s.reusable('Drill', 5), box = s.consumable('Box', 3);
+    addItem(s.file, 50, KIT);
+    addPart(s.file, 50, drill, 1);
+    const checkout = kitCheckout(s, 50, { CheckedInAt: null });
+    addRecord(s.file, 1, drill, { Quantity: 2, KitCheckoutId: checkout });
+    sql(s.file, 'UPDATE InventoryItems SET CheckedOutCount = 2 WHERE Id = ?', drill);
+    s.insert('KitConsumableAllocations', { KitCheckoutId: checkout, ConsumableItemId: box, AllocatedQuantity: 1, UsedQuantity: 0 });
+    const before = s.whole();
+    assert.equal(await refusal(s.book((c) => deleteItem(c, 50))), 'This kit is currently checked out. Check it in before deleting.');
+    assert.equal(s.whole(), before);
+    await s.book((c) => markLost(c, 1, null));
+    sql(s.file, 'UPDATE KitCheckouts SET IsLost = 1 WHERE Id = ?', checkout);
+    await s.book((c) => deleteItem(c, 50));
+    const [record] = s.records();
+    assert.deepEqual([record!['InventoryItemId'], record!['Quantity'], record!['IsLost'], record!['KitCheckoutId']], [drill, 2, 1, null]);
+    assert.deepEqual([s.counters(drill), rows(s.file, 'SELECT * FROM KitCheckouts'), rows(s.file, 'SELECT * FROM KitConsumableAllocations')],
+        [{ quantity: 5, checkedOut: 0, lost: 2 }, [], []]);
+    s.sound();
+});
+
+test('an item that is out goes with its records; what another kit took of a deleted consumable stays with that checkout', async (t) => {
+    const s = items(t);
+    const drill = s.reusable('Drill', 5), box = s.consumable('Box', 3);
+    addItem(s.file, 50, KIT);
+    addPart(s.file, 50, box, 1);
+    s.insert('KitConsumableAllocations', { KitCheckoutId: kitCheckout(s, 50, { CheckedInAt: null }), ConsumableItemId: box, AllocatedQuantity: 1, UsedQuantity: 0 });
+    await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 2, notes: null }));
+    await s.book((c) => { deleteItem(c, drill); deleteItem(c, box); });
+    assert.deepEqual([s.records(), rows(s.file, 'SELECT * FROM KitComponents'), rows(s.file, 'SELECT ConsumableItemId AS n FROM KitConsumableAllocations').map((r) => r['n'])], [[], [], [box]]);
+    s.sound();
+});
