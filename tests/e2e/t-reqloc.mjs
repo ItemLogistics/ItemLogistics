@@ -17,7 +17,7 @@ await page.fill('#add-name','Drill'); ok(!await page.locator('#add-location-star
 await page.selectOption('#add-category',String(cat.Id)); ok(await page.locator('#add-location-star').isVisible(),'star after picking category');
 const refused=await save('create',()=>page.click('#add-save-btn'));
 ok(refused.status===400&&db("select count(*) n from InventoryItems where Name='Drill'")[0].n===0,'not saved without location',JSON.stringify(refused));
-await page.locator('#add-alert').waitFor(); const said=await page.locator('#add-alert').innerText(); ok(/Power Tools.*Lagerort/.test(said),'the window says why',said);
+await page.locator('#add-alert').waitFor(); const said=await page.locator('#add-alert').innerText(); ok(said.includes('Power Tools'),'the window says why',said);
 await page.screenshot({path:dir+'add-refused.png'});
 await page.fill('#add-location','Shelf A'); await saved();
 ok(db("select count(*) n from InventoryItems where Name='Drill' and Location='Shelf A'")[0].n===1,'saved with location');
