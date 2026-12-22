@@ -138,9 +138,9 @@ public class DatabaseBackupTests : IAsyncLifetime
 
         using var stop = new CancellationTokenSource();
         var changes = 0;
-        async Task Repeat(Func<Task> change)
+        async Task Repeat(Func<Task> change) // with a pause: SQLite's lock has no queue, and without one a writer can wait for ever
         {
-            while (!stop.IsCancellationRequested) { await change(); Interlocked.Increment(ref changes); }
+            while (!stop.IsCancellationRequested) { await change(); Interlocked.Increment(ref changes); await Task.Delay(20); }
         }
         // Stock changes wait for a restore. Everything else does not, like the activity log.
         Task Log() => _db.Use<AppDbContext>(db => { db.ActivityLogs.Add(new ActivityLog { Action = "New", Username = "alex" }); return db.SaveChangesAsync(); });

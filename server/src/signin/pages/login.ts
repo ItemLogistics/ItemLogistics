@@ -93,12 +93,15 @@ const plain = (c: Context, status: 400 | 429 | 503, text: string, headers: Recor
 /** 503 "Signing in is not possible just now ...": no database, no hash turn, the lock held to the deadline. */
 const notNow = (c: Context, t: PageTexts['t']): Response => plain(c, 503, t('Signing in is not possible just now. Try again in a minute.'));
 
-/** 429 with the rest of the wait in minutes (1 to 15) and Retry-After in seconds, both rounded up. */
-function tooMany(c: Context, texts: PageTexts, waitMs: number): Response {
+/** The text of a try the brake refused, with the rest of the wait in minutes (1 to 15), rounded up. */
+export function waitText(tn: PageTexts['tn'], waitMs: number): string {
     const minutes = Math.min(15, Math.max(1, Math.ceil(waitMs / 60_000)));
-    const text = texts.tn(minutes, 'Too many failed sign-ins. Try again in {0} minute.', 'Too many failed sign-ins. Try again in {0} minutes.');
-    return plain(c, 429, text, { 'Retry-After': String(Math.max(1, Math.ceil(waitMs / 1000))) });
+    return tn(minutes, 'Too many failed sign-ins. Try again in {0} minute.', 'Too many failed sign-ins. Try again in {0} minutes.');
 }
+
+/** 429 with that text and Retry-After in seconds, rounded up. */
+const tooMany = (c: Context, texts: PageTexts, waitMs: number): Response =>
+    plain(c, 429, waitText(texts.tn, waitMs), { 'Retry-After': String(Math.max(1, Math.ceil(waitMs / 1000))) });
 
 interface UserFound {
     readonly Id: number;

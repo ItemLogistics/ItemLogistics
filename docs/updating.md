@@ -102,10 +102,14 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   for one entered name or e-mail address from one address within 15 minutes, the page answers "Too many reset
   requests. Try again in 15 minutes." for that entry from that address, and no mail is sent. A browser that signed in
   to the account counts on its own for its username. The page now waits for the mail, at most 10 seconds.
-- The log names each wait: `sign-in brake: login from <address> waits 15 min`, and `forgot from <address>` for reset
-  requests. A browser with its own counter writes `from known browser` and a request without a readable address `from
-  unknown`, after `login` or `forgot` alike: these lines are never for banning. Feed fail2ban or CrowdSec from the lines
-  with an address only
+- **Changing the own password makes a wait too** (from #65 step 11j on). After 5 wrong current passwords for one account
+  within 15 minutes, the tab "Change Password" of the settings answers "Too many failed sign-ins. Try again in 15
+  minutes.", also for the right password and in every browser of that account. Signing in is not held back by it. The
+  wait runs out within 15 minutes, or a restart of the service ends it.
+- The log names each wait: `sign-in brake: login from <address> waits 15 min`, `forgot from <address>` for reset
+  requests, and `password from account <id>` for the own password. A browser with its own counter writes
+  `from known browser` and a request without a readable address `from unknown`, after `login` or `forgot` alike. The
+  lines without an address are never for banning. Feed fail2ban or CrowdSec from the lines with an address only
   in two setups: direct access without a reverse proxy and without proxy mode, or a reverse proxy on another computer
   whose address is the only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every
   visitor is locked out.
