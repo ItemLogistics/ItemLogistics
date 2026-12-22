@@ -26,17 +26,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
         services.AddScoped<IAppSettingRepository, AppSettingRepository>();
         services.AddScoped<ICheckoutRepository, CheckoutRepository>();
-        services.AddScoped<IClientRepository, ClientRepository>();
         services.AddScoped<ISafetyDataSheetRepository, SafetyDataSheetRepository>();
-        services.AddScoped<IStockMovementRepository, StockMovementRepository>();
         services.AddScoped<IKitRepository, KitRepository>();
-        services.AddScoped<IVendorRepository, VendorRepository>();
         services.AddScoped<IMaintenanceRepository, MaintenanceRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
         services.AddScoped<IStockTransaction, StockTransaction>();
-        services.AddScoped<INtfyService, QueuedMessages>();
         services.AddScoped<IWebhookService, QueuedMessages>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<ILocationService, LocationService>();
@@ -46,8 +42,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserAuthService, AuthenticationService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
-        services.AddScoped<IKitService, KitService>();
-        services.AddScoped<IMaintenanceService, MaintenanceService>();
 
         // Needs an IDatabaseSetup, which the app registers (NodeMigrate)
         services.AddScoped<DatabaseBackup>();

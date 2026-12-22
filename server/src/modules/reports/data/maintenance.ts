@@ -5,6 +5,7 @@ import { ascending, descending, sortBy } from '../../../lib/collate.ts';
 import { addDays } from '../../../lib/zone.ts';
 import { idColumn } from '../../../stock/checkouts.ts';
 import { dayColumn, int32 } from '../../../stock/items.ts';
+import { nextDueDateOrFail } from '../../../stock/maintenance-due.ts';
 import { itemNames } from './lookups.ts';
 
 /** Due soon: within so many days from today. */
@@ -32,33 +33,11 @@ export interface MaintenanceReport {
     readonly outCount: number;
 }
 
-/** DateOnly.AddMonths: a day the month does not have becomes its last one. */
-function addMonths(day: string, months: number): string {
-    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-    const first = new Date(0);
-    first.setUTCFullYear(y, m - 1 + months, 1);
-    const [year, month] = [first.getUTCFullYear(), first.getUTCMonth()];
-    first.setUTCFullYear(year, month + 1, 0);
-    first.setUTCDate(Math.min(d, first.getUTCDate()));
-    return first.toISOString().slice(0, 10);
-}
-
-/** The unit of an interval, as stored. */
-const DAYS = 0, MONTHS = 1, YEARS = 2;
-
-/** The day the next maintenance is due; null without a last one or an interval. Past the year 9999 it fails, as in .NET. */
-export function nextDueDate(last: string | null, value: number, unit: number): string | null {
-    if (last === null || value <= 0 || (unit !== DAYS && unit !== MONTHS && unit !== YEARS)) return null;
-    const next = unit === DAYS ? addDays(last, value) : addMonths(last, unit === MONTHS ? value : value * 12);
-    if (!/^\d{4}-/.test(next)) throw new RangeError('the next maintenance is past the last day a date can hold');
-    return next;
-}
-
 export async function maintenanceReport(db: Db, today: string): Promise<MaintenanceReport> {
     const schedules = new Map(all(db, 'SELECT "s"."InventoryItemId", "s"."LastMaintainedDate", "s"."IntervalValue", "s"."IntervalUnit" FROM "MaintenanceSchedules" AS "s" ORDER BY "s"."Id"')
         .map((r) => {
             const last = dayColumn(r['LastMaintainedDate']);
-            const next = nextDueDate(last, int32(r['IntervalValue'], 'IntervalValue'), int32(r['IntervalUnit'], 'IntervalUnit'));
+            const next = nextDueDateOrFail(last, int32(r['IntervalValue'], 'IntervalValue'), int32(r['IntervalUnit'], 'IntervalUnit'));
             return [int32(r['InventoryItemId'], 'InventoryItemId'), { last, next }];
         }));
     // The first open visit of an item counts

@@ -81,11 +81,11 @@ and forwards the routes that have moved (the list: `server/forwarded-routes.json
 |---|---|
 | setting up the database at every start | the network side: ports, HTTPS, proxy mode, tunnels |
 | the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the content of the Inventory and Settings pages |
-| the frame of the pages (menu, header, scan and item windows) | bookings of kits and maintenance, the item form |
-| the dashboard, My Account, the clients, the Terminal, the reports with their CSV files, the public page, the user guide and the offline page | kits, maintenance and number templates, the history of a client |
+| the frame of the pages (menu, header, scan and item windows) | the item form and the import |
+| the dashboard, My Account, the clients, the Terminal, the reports with their CSV files, the public page, the user guide and the offline page | number templates |
 | pushes, webhooks and mail | users, settings, backup and restore in the browser |
 | vendors, item costs, valuation, forecast, the online lookups, safety data sheets | the error page and `/health` |
-| bookings of one item: check out, return, lost, found, write off, use, restock, move; lists of scanned items ("Scan several"); what the item window, the scanner and the search of items and clients read | |
+| bookings of one item: check out, return, lost, found, write off, use, restock, move; lists of scanned items ("Scan several"); kits and their members; maintenance; what the item window, the scanner and the search of items and clients read | |
 | the Public API and its keys; translations, language switch, app manifests | |
 
 The C# handlers of these routes are deleted when Node takes them over, and there is no switching back; the way back is

@@ -32,7 +32,7 @@ export function scans(t: { after(fn: () => void): void }) {
             sql(s.file, 'INSERT INTO Locations (Name) VALUES (?)', name);
             return lastId('Locations');
         },
-        /** A kit of these items that Bea has, as the .NET app's KitService writes it; with its Ids. */
+        /** A kit of these items that Bea has, as kit-book.ts writes it; with its Ids. */
         kitOut: (name: string, parts: readonly number[], quantity = 1): { kit: number; checkout: number } => {
             const kit = s.reusable(name, 0);
             sql(s.file, 'UPDATE InventoryItems SET ItemType = ? WHERE Id = ?', KIT, kit);

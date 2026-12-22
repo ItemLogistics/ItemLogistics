@@ -576,13 +576,13 @@
             .catch(function () { doKitCheckin(kit, kitCheckoutId, null); });
     };
 
-    // Builds a touch-first modal listing each consumable with a big +/- stepper. The user counts up
-    // from zero. "used" mode counts what got used; "remain" mode counts what came back unused.
+    // Builds a touch-first modal listing each consumable with a big +/- stepper. The user counts up from zero, what got
+    // used or what came back unused (mode). A skipped count is made from the reports, so without them there is no Skip.
     function showKitReconcileModal(kit, kitCheckoutId, mode, lines) {
         var existing = $('term-recon-modal');
         if (existing) existing.parentNode.removeChild(existing);
 
-        var remainMode = (mode === 'remain');
+        var remainMode = (mode === 'remain'), canSkip = !(window.modules && window.modules.reports === false);
         var title = remainMode ? t('How many came back unused?') : t('How many did you use?');
 
         // Each consumable gets its own full-width stepper row. The name/allocated sit above the
@@ -606,7 +606,7 @@
             '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="' + esc(t('Close')) + '"></button></div>' +
             '<div class="modal-body">' + rows + '</div>' +
             '<div class="modal-footer">' +
-            '<button type="button" class="btn btn-outline-secondary term-btn" id="term-recon-skip">' + t('Skip for now') + '</button>' +
+            (canSkip ? '<button type="button" class="btn btn-outline-secondary term-btn" id="term-recon-skip">' + t('Skip for now') + '</button>' : '') +
             '<button type="button" class="btn btn-primary term-btn" id="term-recon-confirm">' + esc(t('Confirm & check in')) + '</button>' +
             '</div></div></div></div>';
 
@@ -628,7 +628,7 @@
             modal.hide();
             doKitCheckin(kit, kitCheckoutId, usage);
         };
-        $('term-recon-skip').onclick = function () { modal.hide(); doKitCheckin(kit, kitCheckoutId, null); };
+        if (canSkip) $('term-recon-skip').onclick = function () { modal.hide(); doKitCheckin(kit, kitCheckoutId, null); };
 
         modal.show();
     }

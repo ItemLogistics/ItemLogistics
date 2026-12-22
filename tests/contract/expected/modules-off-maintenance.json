@@ -329,10 +329,10 @@
 "settings/settings-modules-maintenance|apikey|en|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
 "settings/settings-modules-maintenance|tray|de|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
 "settings/settings-modules-maintenance|tray|en|off:maintenance": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dmaintenance","body":""},
-"fingerprints/terminal|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"5006b574b116","body":"","scripts":""}},
-"fingerprints/terminal|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"c7cf35107f2b","body":"","scripts":""}},
-"fingerprints/terminal|manager|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"3e221aca7359","body":"","scripts":""}},
-"fingerprints/terminal|manager|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"6e3788c9ed7c","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"2d40d09287ad","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"919e59fbdf69","body":"","scripts":""}}
+"fingerprints/terminal|admin|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"18f5150c01ea","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"da3cabe50ffd","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"ef58948c8814","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"c3816130e9e0","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"69d5bd486eed","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:maintenance": {"status":200,"type":"text/html","fingerprint":{"shell":"d1693a280a6e","body":"","scripts":""}}
 }

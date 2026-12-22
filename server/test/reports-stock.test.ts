@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { itemLabels, locationCode, locationLabels } from '../src/modules/reports/data/labels.ts';
-import { maintenanceReport, nextDueDate } from '../src/modules/reports/data/maintenance.ts';
+import { maintenanceReport } from '../src/modules/reports/data/maintenance.ts';
+import { nextDueDateOrFail } from '../src/stock/maintenance-due.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from '../src/modules/reports/data/stock.ts';
 import { dayColumn, reportItems, type ReportItems } from '../src/stock/items.ts';
 import { pendingReconciliations } from '../src/stock/kits.ts';
@@ -161,11 +162,11 @@ test('the next maintenance is the last one and the interval, cut to the last day
     const DAYS = 0, MONTHS = 1, YEARS = 2;
     for (const [last, value, unit, next] of [['2024-01-31', 1, MONTHS, '2024-02-29'], ['2024-02-29', 1, YEARS, '2025-02-28'], ['2024-02-29', 4, YEARS, '2028-02-29'],
         ['2025-12-31', 2, MONTHS, '2026-02-28'], ['2023-11-30', 3, MONTHS, '2024-02-29'], ['2024-01-31', 30, DAYS, '2024-03-01']] as const)
-        assert.equal(nextDueDate(last, value, unit), next);
+        assert.equal(nextDueDateOrFail(last, value, unit), next);
     for (const [last, value, unit] of [[null, 1, DAYS], ['2024-01-31', 0, DAYS], ['2024-01-31', -1, MONTHS], ['2024-01-31', 1, 3]] as const)
-        assert.equal(nextDueDate(last, value, unit), null);
-    assert.throws(() => nextDueDate('2024-01-31', 8_000, YEARS), RangeError);
-    assert.throws(() => nextDueDate('2024-01-31', 2_147_483_647, DAYS), RangeError);
+        assert.equal(nextDueDateOrFail(last, value, unit), null);
+    assert.throws(() => nextDueDateOrFail('2024-01-31', 8_000, YEARS), RangeError);
+    assert.throws(() => nextDueDateOrFail('2024-01-31', 2_147_483_647, DAYS), RangeError);
 });
 
 for (const lang of LANGUAGES)

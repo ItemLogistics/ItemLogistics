@@ -1,6 +1,6 @@
 // The data the inventory and Terminal pages load: the page handlers of /Inventory and the /api/inventory, /api/scan
 // and /api/jobs routes (cookie sign-in only). item-status was the page handler ItemStatus until #65 step 10b; its answer
-// is the same.
+// is the same. kit-components was one too, KitComponents, until step 10e.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const { item, sku } = F;
@@ -11,7 +11,7 @@ export default [
     { name: 'add-item-data', path: '/Inventory?handler=AddItemData' },
     { name: 'edit-item-data', path: `/Inventory?handler=EditItemData&id=${item.tester}` },
     { name: 'edit-item-data-missing', path: `/Inventory?handler=EditItemData&id=${F.missing}` },
-    { name: 'kit-components', module: 'kits', path: `/Inventory?handler=KitComponents&id=${item.kit}` },
+    { name: 'kit-components', module: 'kits', path: `/api/inventory/kit/${item.kit}/components`, route: '/api/inventory/kit/{id:int}/components' },
     { name: 'available', path: '/api/inventory/available' },
     { name: 'search', path: '/api/inventory/search?q=cable' },
     { name: 'search-empty', path: '/api/inventory/search' },

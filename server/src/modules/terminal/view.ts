@@ -274,7 +274,7 @@ export function terminalPage(ctx: PageContext): Html {
 
     </div>
 
-    ${jsonData('app-config', { tz: ctx.shell.tz, modules: { jobs, kits: ctx.modules['kits'] === true, maintenance: ctx.modules['maintenance'] === true } })}
+    ${jsonData('app-config', { tz: ctx.shell.tz, modules: { ...ctx.modules } })}
     <script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
     <script src="${a.asset('/js/app-config.js')}"></script>
     <script src="${a.asset('/js/barcode-scanner.js')}"></script>

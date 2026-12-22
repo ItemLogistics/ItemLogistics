@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb } from '../src/db/sqlite.ts';
-import { addDays, addMonths, currentSlot, localTime, nextDue, summaryData, summaryStep, type SummaryData } from '../src/notify/mail-summary.ts';
+import { addDays, currentSlot, localTime, summaryData, summaryStep, type SummaryData } from '../src/notify/mail-summary.ts';
+import { nextDueDate } from '../src/stock/maintenance-due.ts';
 import { item } from './mail-helpers.ts';
 import { notifyDb, sql } from './notify-helpers.ts';
 
@@ -52,8 +53,8 @@ test('the next maintenance: a shorter month ends at its last day', () => {
         ['2026-12-31', 2, 1, '2027-02-28'], ['2028-02-29', 1, 2, '2029-02-28'], ['2026-11-30', 13, 1, '2027-12-30'], ['2026-12-22', 10, 0, '2027-01-01'],
         ['2026-12-22', 0, 0, null], ['2026-12-22', -1, 1, null], ['2026-12-22', 1, 7, null], ['2026-12-22', 9_000, 2, null], ['2026-12-22', 2_147_483_647, 0, null],
         ['not a date', 1, 0, null], ['2026-13-45', 1, 1, null]];
-    for (const [last, value, unit, due] of cases) assert.equal(nextDue(last, value, unit), due, `${last} + ${value} (${unit})`);
-    assert.deepEqual([addDays('2026-03-01', -1), addMonths('2026-01-15', 12)], ['2026-02-28', '2027-01-15']);
+    for (const [last, value, unit, due] of cases) assert.equal(nextDueDate(last, value, unit), due, `${last} + ${value} (${unit})`);
+    assert.equal(addDays('2026-03-01', -1), '2026-02-28');
 });
 
 async function collect(file: string, today: string, maintenance = true): Promise<SummaryData> {

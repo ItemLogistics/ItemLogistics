@@ -21,7 +21,8 @@
 // Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
 // since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
-// the Terminal (modules/terminal).
+// the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
+// (modules/stock/maintenance-routes.ts).
 // The Settings page of step 11 (modules/settings) is served once routes/forwarded.ts has its entries; what a save changes that
 // the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
 
@@ -47,6 +48,8 @@ import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { SETTINGS_PATH } from './modules/settings/answer.ts';
 import { NO_HOST, registerSettings } from './modules/settings/index.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
+import { registerKitRoutes } from './modules/stock/kit-routes.ts';
+import { registerMaintenanceRoutes } from './modules/stock/maintenance-routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
 import { registerScanRoutes } from './modules/stock/scan-routes.ts';
 import { registerTerminalPage } from './modules/terminal/routes.ts';
@@ -149,6 +152,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerForecastRoutes(app, db, now);
     registerBookRoutes(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);
+    registerKitRoutes(app, db, texts, now, log);
+    registerMaintenanceRoutes(app, db, texts, now, log);
     registerClientReadRoutes(app, db);
     registerClientHistoryRoutes(app, db, texts, now);
     registerScanRoutes(app, db, texts, now, log);

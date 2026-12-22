@@ -69,10 +69,10 @@
 "fingerprints/error|apikey|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"c802cb296c61","body":"700247493701","scripts":"01ba4719c80b","page":{"title":"Error - Inventory Store","active":[],"returnUrl":null}}},
 "fingerprints/error|tray|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"d31ea096c0a0","body":"c8ccf4a46c72","scripts":"01ba4719c80b","page":{"title":"Fehler - Inventory Store","active":[],"returnUrl":null}}},
 "fingerprints/error|tray|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"c802cb296c61","body":"700247493701","scripts":"01ba4719c80b","page":{"title":"Error - Inventory Store","active":[],"returnUrl":null}}},
-"fingerprints/terminal|admin|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"36bfcae6e461","body":"","scripts":""}},
-"fingerprints/terminal|admin|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"07882ab9f3a3","body":"","scripts":""}},
-"fingerprints/terminal|manager|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"c10f6165b468","body":"","scripts":""}},
-"fingerprints/terminal|manager|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"904bb546db1e","body":"","scripts":""}},
-"fingerprints/terminal|staff|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"ef1376d4d4b2","body":"","scripts":""}},
-"fingerprints/terminal|staff|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"7f10f4506019","body":"","scripts":""}}
+"fingerprints/terminal|admin|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"6c2a09f5b704","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"83506cbdbc91","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"37e2b6c36b1f","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"48878761a45b","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"3f2feb0ce154","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:jobs": {"status":200,"type":"text/html","fingerprint":{"shell":"dd9e4538378e","body":"","scripts":""}}
 }

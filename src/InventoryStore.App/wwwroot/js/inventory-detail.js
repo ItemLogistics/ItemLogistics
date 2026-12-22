@@ -569,7 +569,7 @@ window.handleKitCheckin = async function (kitCheckoutId) {
 
 // Modal listing each consumable with a +/- stepper. The user counts up from zero. "used" mode
 // counts what got used; "remain" mode counts what came back unused. Confirm reconciles inline;
-// Skip checks in and flags the kit for the reconciliation report.
+// Skip checks in and flags the kit for the reconciliation report, so without the reports nothing can be skipped.
 function showKitReconcileModal(kitCheckoutId, mode, lines) {
     const existing = document.getElementById('kit-recon-modal');
     if (existing) existing.parentNode.removeChild(existing);
@@ -594,7 +594,7 @@ function showKitReconcileModal(kitCheckoutId, mode, lines) {
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${esc(t('Close'))}"></button></div>
                 <div class="modal-body">${rows}</div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" id="kit-recon-skip">${t('Skip for now')}</button>
+                    ${window.modules?.reports === false ? '' : `<button type="button" class="btn btn-outline-secondary" id="kit-recon-skip">${t('Skip for now')}</button>`}
                     <button type="button" class="btn btn-primary" id="kit-recon-confirm">${esc(t('Confirm & check in'))}</button>
                 </div></div></div></div>`;
 
@@ -616,7 +616,7 @@ function showKitReconcileModal(kitCheckoutId, mode, lines) {
         modal.hide();
         doKitCheckin(kitCheckoutId, usage);
     };
-    document.getElementById('kit-recon-skip').onclick = () => { modal.hide(); doKitCheckin(kitCheckoutId, null); };
+    document.getElementById('kit-recon-skip')?.addEventListener('click', () => { modal.hide(); doKitCheckin(kitCheckoutId, null); });
 
     modal.show();
 }
@@ -984,11 +984,16 @@ function renderKitMembers(components) {
 }
 
 async function refreshKitMembers() {
-    try {
-        const res = await fetch(`/Inventory?handler=KitComponents&id=${_editItemId}`);
-        const data = await res.json();
-        if (data.success) renderKitMembers(data.components || []);
-    } catch { /* leave the current list in place on a transient error */ }
+    // Without an answer the current list stays
+    const kit = await kitApiGet(_editItemId + '/components').catch(() => null);
+    if (kit) renderKitMembers(kit.components);
+}
+
+// Changes the kit in the edit window and shows its members again, also when refused: another window may have changed them.
+async function changeKit(path, member, failed) {
+    try { await kitApiPost(path, { kitId: _editItemId, ...member }); }
+    catch (msg) { showEditAlert(msg || failed, 'danger'); }
+    await refreshKitMembers();
 }
 
 var _kitSearchTimer = null;
@@ -1026,23 +1031,13 @@ function hideKitDd() {
 window.addKitMember = async function (componentItemId) {
     hideKitDd();
     document.getElementById('edit-kit-search').value = '';
-    const res = await apiPost('KitLink', { kitId: _editItemId, componentItemId, quantity: 1 });
-    if (res.success) { await refreshKitMembers(); }
-    else { showEditAlert(res.error || t('Could not add item to kit.'), 'danger'); }
+    await changeKit('link', { componentItemId, quantity: 1 }, t('Could not add item to kit.'));
 };
 
-window.removeKitMember = async function (componentItemId) {
-    const res = await apiPost('KitUnlink', { kitId: _editItemId, componentItemId });
-    if (res.success) { await refreshKitMembers(); }
-    else { showEditAlert(res.error || t('Could not remove item.'), 'danger'); }
-};
+window.removeKitMember = componentItemId => changeKit('unlink', { componentItemId }, t('Could not remove item.'));
 
-window.changeKitMemberQty = async function (componentItemId, value) {
-    const qty = Math.max(1, parseInt(value) || 1);
-    const res = await apiPost('KitSetQty', { kitId: _editItemId, componentItemId, quantity: qty });
-    if (res.success) { await refreshKitMembers(); }
-    else { showEditAlert(res.error || t('Could not update quantity.'), 'danger'); }
-};
+window.changeKitMemberQty = (componentItemId, value) =>
+    changeKit('quantity', { componentItemId, quantity: Math.max(1, parseInt(value) || 1) }, t('Could not update quantity.'));
 
 async function saveEditItem() {
     const saveBtn = document.getElementById('edit-save-btn');

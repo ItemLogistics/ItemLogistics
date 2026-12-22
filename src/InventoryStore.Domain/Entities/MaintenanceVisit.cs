@@ -12,6 +12,4 @@ public class MaintenanceVisit
     public DateTime OutForMaintenanceAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReturnedAt { get; set; }
     public string? Notes { get; set; }
-
-    public bool IsOut => !ReturnedAt.HasValue;
 }

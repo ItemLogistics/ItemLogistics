@@ -59,13 +59,13 @@ function reusableOf(change: StockChange, record: RecordRow): StockItem {
 }
 
 /** The pieces of an item that are out, never below 0; a number that would leave the range of an int is an error. */
-function setCheckedOut(change: StockChange, item: StockItem, checkedOut: number): void {
+export function setCheckedOut(change: StockChange, item: StockItem, checkedOut: number): void {
     run(change.db, 'UPDATE "InventoryItems" SET "CheckedOutCount" = ?, "UpdatedAt" = ? WHERE "Id" = ?',
         int(int32(Math.max(0, checkedOut), 'CheckedOutCount')), change.at, int(item.id));
 }
 
 /** The pieces that are out and those that are lost, in the same way. */
-function setCounters(change: StockChange, item: StockItem, checkedOut: number, lost: number): void {
+export function setCounters(change: StockChange, item: StockItem, checkedOut: number, lost: number): void {
     run(change.db, 'UPDATE "InventoryItems" SET "CheckedOutCount" = ?, "LostCount" = ?, "UpdatedAt" = ? WHERE "Id" = ?',
         int(int32(Math.max(0, checkedOut), 'CheckedOutCount')), int(int32(Math.max(0, lost), 'LostCount')), change.at, int(item.id));
 }
@@ -73,7 +73,7 @@ function setCounters(change: StockChange, item: StockItem, checkedOut: number, l
 const recordEvent = (change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity): void =>
     change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity });
 
-function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>): RecordRow {
+export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>): RecordRow {
     const { db } = change;
     const id = db.prepare(`INSERT INTO "CheckoutRecords" ("InventoryItemId", "CheckedOutBy", "Quantity", "CheckedOutAt", "CheckedInAt",
         "IsLost", "Notes", "ClientId", "JobNumber", "WrittenOffAt", "WrittenOffBy", "KitCheckoutId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

@@ -14,19 +14,6 @@ public class CheckoutRepository : ICheckoutRepository
         _context = context;
     }
 
-    public async Task<CheckoutRecord> CreateAsync(CheckoutRecord record)
-    {
-        _context.CheckoutRecords.Add(record);
-        await _context.SaveChangesAsync();
-        return record;
-    }
-
-    public async Task UpdateAsync(CheckoutRecord record)
-    {
-        _context.CheckoutRecords.Update(record);
-        await _context.SaveChangesAsync();
-    }
-
     public async Task<IEnumerable<CheckoutRecord>> GetActiveByItemAsync(int inventoryItemId) =>
         await _context.CheckoutRecords
             .Where(r => r.InventoryItemId == inventoryItemId && r.CheckedInAt == null && !r.IsLost)

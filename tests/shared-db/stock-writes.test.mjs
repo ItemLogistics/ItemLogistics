@@ -34,13 +34,13 @@ test('the search finds the stock writes it must know', () => {
     const all = findStockWrites(root);
     const inside = all.filter(w => w.inside).map(w => w.key);
     // A few that RunAsync guards today, so a broken search cannot pass by finding nothing
-    for (const key of ['KitService.cs :: RecordConsumeAsync :: StockMovementRepository.AddAsync',
+    for (const key of ['InventoryService.cs :: UpdateItemAsync :: InventoryRepository.UpdateAsync',
         'InventoryService.cs :: ConvertItemTypeAsync :: InventoryRepository.ConvertTypeAsync',
-        'KitService.cs :: CheckOutKitAsync :: KitRepository.AddAllocationAsync',
-        'MaintenanceService.cs :: MarkOutAsync :: MaintenanceRepository.CreateVisitAsync'])
+        'InventoryService.cs :: DeleteItemAsync :: KitRepository.DeleteByKitItemIdAsync',
+        'LocationService.cs :: RenameAsync :: InventoryRepository.BulkUpdateLocationAsync'])
         assert.ok(inside.some(k => k.endsWith(key)), key);
-    // 48 after step 10c; it falls with every booking that moves to Node
-    assert.ok(all.length > 40, `${all.length} writes found`);
+    // 31 after step 10e; it falls with every write that moves to Node
+    assert.ok(all.length > 25, `${all.length} writes found`);
 });
 
 test('every Node write to a stock table is allowed, with a reason, and the list holds no stale entry', t => {
@@ -61,7 +61,7 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         assert.ok(found.some(w => w.key === key), key);
     for (const key of ['records.ts :: CheckoutRecords :: INSERT', 'records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
         'consume.ts :: StockMovements :: INSERT', 'item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
-        'scan-requests.ts :: ScanRequests :: INSERT'])
+        'scan-requests.ts :: ScanRequests :: INSERT', 'kit-book.ts :: KitConsumableAllocations :: INSERT', 'maintenance.ts :: MaintenanceVisits :: INSERT'])
         assert.ok(found.some(w => w.booked && w.key === `server/src/stock/${key}`), key);
 });
 

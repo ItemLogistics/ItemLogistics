@@ -159,6 +159,21 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'] },
     { method: 'POST', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'], handlers: ['ImportCsv'] },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
+    // Kits and maintenance (step 10e)
+    { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/inventory/kit/link', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/kit/unlink', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/kit/quantity', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/kit/checkout', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/kit/checkin', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/kit/lost', roles: WRITERS },
+    { method: 'GET', pattern: '/api/inventory/kit/reconcile/meta/{kitCheckoutId:int}', roles: 'Admin,Manager,Staff' },
+    { method: 'GET', pattern: '/api/inventory/kit/reconcile/pending', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/kit/reconcile', roles: WRITERS },
+    { method: 'GET', pattern: '/api/inventory/maintenance/status/{id:int}', roles: SIGNED_IN },
+    { method: 'POST', pattern: '/api/inventory/maintenance/schedule', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/maintenance/out', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/maintenance/return', roles: 'Admin,Manager,Staff' },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

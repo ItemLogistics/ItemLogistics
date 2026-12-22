@@ -6,7 +6,7 @@ import type { Json } from '../src/lib/dotnet-json.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import type { Db } from '../src/db/sqlite.ts';
 import { bookStock, type Actor, type StockChange } from '../src/stock/change.ts';
-import { CONSUMABLE, REUSABLE } from '../src/stock/items.ts';
+import { CONSUMABLE, KIT, REUSABLE } from '../src/stock/items.ts';
 import { addItem, NOW, rows, sql } from './step7-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -39,6 +39,15 @@ export function stock(t: { after(fn: () => void): void }) {
             sql(file, 'UPDATE InventoryItems SET MinimumQuantity = ? WHERE Id = ?', minimum, id);
             return id;
         },
+        /** A kit of these items, each with how many of it one kit takes. */
+        kit: (name: string, parts: readonly (readonly [item: number, perKit: number])[], allowPartial = false): number => {
+            const id = addItem(file, name, { quantity: 1, type: KIT });
+            sql(file, 'UPDATE InventoryItems SET AllowPartial = ? WHERE Id = ?', allowPartial ? 1 : 0, id);
+            for (const [part, perKit] of parts) sql(file, 'INSERT INTO KitComponents (KitItemId, ComponentItemId, Quantity) VALUES (?, ?, ?)', id, part, perKit);
+            return id;
+        },
+        /** Items that are gone while rows still name them, as a file from an older version can hold. */
+        gone: (...ids: number[]): Promise<void> => access.write((db) => ids.forEach((id) => db.prepare('DELETE FROM InventoryItems WHERE Id = ?').run(BigInt(id)))),
         client: (id: number, number: string | null, first: string, last: string | null): void =>
             sql(file, `INSERT INTO Clients (Id, Number, FirstName, LastName, CreatedAt, UpdatedAt)
                 VALUES (?, ?, ?, ?, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, id, number, first, last),
@@ -59,7 +68,8 @@ export function stock(t: { after(fn: () => void): void }) {
             i.CheckedOutCount <> (SELECT coalesce(sum(r.Quantity), 0) FROM CheckoutRecords r WHERE r.InventoryItemId = i.Id AND r.CheckedInAt IS NULL)
             OR i.LostCount <> (SELECT coalesce(sum(r.Quantity), 0) FROM CheckoutRecords r WHERE r.InventoryItemId = i.Id AND r.IsLost = 1))`),
         /** Everything a booking writes, to show that a refused one wrote nothing. */
-        everything: (): string => JSON.stringify(['InventoryItems', 'CheckoutRecords', 'StockMovements', 'ActivityLogs', 'Notifications']
+        everything: (): string => JSON.stringify(['InventoryItems', 'CheckoutRecords', 'StockMovements', 'ActivityLogs', 'Notifications',
+            'KitComponents', 'KitCheckouts', 'KitConsumableAllocations', 'MaintenanceSchedules', 'MaintenanceVisits']
             .map((table) => rows(file, `SELECT * FROM ${table} ORDER BY Id`))),
     };
 }

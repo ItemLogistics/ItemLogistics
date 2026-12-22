@@ -18,7 +18,7 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
 `src/modules/public-api` (the API keys, the Public API, since 10a with its stock changes, and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`; since 10b also its reads: status, search, scan, jobs, number templates) and `src/modules/clients` (its reads; since step 9 also what a client had with its file, since 10f all of the clients: their changes, the page and the CSV import), since 10f `src/modules/terminal` (the Terminal page); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default); since step 11 `src/modules/settings` (the Settings page: `tabs.ts` and `handlers.ts` list its parts; not forwarded yet). The server without .NET in front (#65 step 12, `server.mjs start`, not available yet) goes into `src/front` (what a request passes before the app) and `src/hosting` (ports, certificates, tunnels); its routes are in `src/routes/hosting.ts`. Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings, rules in `src/stock`: of one item, since 10c of scanned lists, since 10e of kits and maintenance; since 10b also its reads: status, search, scan, jobs, number templates) and `src/modules/clients` (its reads; since step 9 also what a client had with its file, since 10f all of the clients: their changes, the page and the CSV import), since 10f `src/modules/terminal` (the Terminal page); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default); since step 11 `src/modules/settings` (the Settings page: `tabs.ts` and `handlers.ts` list its parts; not forwarded yet). The server without .NET in front (#65 step 12, `server.mjs start`, not available yet) goes into `src/front` (what a request passes before the app) and `src/hosting` (ports, certificates, tunnels); its routes are in `src/routes/hosting.ts`. Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -471,10 +471,11 @@ level. Without a Node that can do this, the app does not start, and a restore is
 
 ## One database file
 
-Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node the bookings of one item
-(`src/modules/stock/book-routes.ts`, rules in `src/stock`), the lists of scanned items (`scan-routes.ts` there, step
-10c) and the clients (`src/modules/clients`, step 10f), .NET the rest (kits, maintenance, the item form). Both give
-numbers from the number templates, Node those of the clients and .NET those of the items, each in its stock change. Node reads them in one read transaction for each answer. The file
+Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node every booking (the routes in
+`src/modules/stock`, rules in `src/stock`: one item, since 10c scanned lists, since 10e kits and maintenance) and the
+clients (`src/modules/clients`, step 10f), .NET the item form and the import. Both give numbers from the number templates,
+Node those of the clients and .NET those of the items, each in its stock change. Node reads the stock tables in one read
+transaction for each answer. The file
 runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
@@ -486,12 +487,12 @@ writers with a connection of their own (sign-ins, the notification sender and it
 node --test tests/shared-db/*.test.mjs        # each stock write runs in RunAsync or takes a StockChange, or is listed
                                               # with its reason (stock-writes-allowed.json, stock-writes-node-allowed.json)
 node tests/shared-db/stock-writes.mjs --all   # the list of all of them, the Node ones last
-PORT=7191 tests/shared-db/run.sh              # both servers book one item at once, lists sent twice too, then a restore under load
+PORT=7191 tests/shared-db/run.sh              # both servers write one item at once, lists and kits too, then a restore under load
 ```
 
 The Node scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.
 
 `run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2
-pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves it 30 times (`race-http.mjs`): the
-counters, records and messages must add up. Then a backup is restored three times during checkouts: each confirmed one
+pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves it 30 times (`race-http.mjs`), and
+kits go out, come back and are lost while .NET saves their members (`race-kits.mjs`): counters, records and messages must add up. Then a backup is restored three times during checkouts: each confirmed one
 must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.

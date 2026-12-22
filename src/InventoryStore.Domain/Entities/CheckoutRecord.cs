@@ -22,5 +22,4 @@ public class CheckoutRecord
     public int? KitCheckoutId { get; set; }
 
     public bool IsCheckedIn => CheckedInAt.HasValue;
-    public bool IsOut => !CheckedInAt.HasValue && !IsLost;
 }

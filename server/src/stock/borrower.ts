@@ -1,5 +1,5 @@
 // Who takes a piece and for which job (#65 step 10, read only): a client by Id or by the number that can be scanned like a
-// SKU (ClientRepository), the name typed at a checkout (Borrower.cs) and the job number (JobNumberFormat.cs).
+// SKU (ClientRepository), the name typed at a checkout and the job number, with the rules of the .NET app.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { displayName } from '../modules/dashboard/summary.ts';

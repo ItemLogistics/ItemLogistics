@@ -24,7 +24,6 @@ public class AppDbContext : DbContext
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<KitComponent> KitComponents => Set<KitComponent>();
     public DbSet<KitCheckout> KitCheckouts => Set<KitCheckout>();
-    public DbSet<KitConsumableAllocation> KitConsumableAllocations => Set<KitConsumableAllocation>();
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
     public DbSet<MaintenanceVisit> MaintenanceVisits => Set<MaintenanceVisit>();
@@ -118,25 +117,11 @@ public class AppDbContext : DbContext
             e.HasKey(k => k.Id);
             e.HasIndex(k => k.KitItemId);
             e.Property(k => k.CheckedOutBy).IsRequired().HasMaxLength(200);
-            e.Ignore(k => k.IsCheckedIn);
-            e.Ignore(k => k.IsOut);
 
-            e.HasMany(k => k.ComponentCheckouts)
+            e.HasMany<CheckoutRecord>()
              .WithOne()
              .HasForeignKey(r => r.KitCheckoutId)
              .OnDelete(DeleteBehavior.Cascade);
-
-            e.HasMany(k => k.ConsumableAllocations)
-             .WithOne()
-             .HasForeignKey(a => a.KitCheckoutId)
-             .OnDelete(DeleteBehavior.Cascade);
-        });
-
-        modelBuilder.Entity<KitConsumableAllocation>(e =>
-        {
-            e.HasKey(a => a.Id);
-            e.HasIndex(a => a.KitCheckoutId);
-            e.HasIndex(a => a.ConsumableItemId);
         });
 
         modelBuilder.Entity<User>(e =>
@@ -167,7 +152,6 @@ public class AppDbContext : DbContext
             e.HasKey(c => c.Id);
             e.Property(c => c.CheckedOutBy).IsRequired().HasMaxLength(200);
             e.Ignore(c => c.IsCheckedIn);
-            e.Ignore(c => c.IsOut);
         });
 
         modelBuilder.Entity<ProductMetadata>(e =>
@@ -251,7 +235,6 @@ public class AppDbContext : DbContext
         {
             e.HasKey(v => v.Id);
             e.HasIndex(v => v.InventoryItemId);
-            e.Ignore(v => v.IsOut);
             e.HasOne<InventoryItem>()
              .WithMany()
              .HasForeignKey(v => v.InventoryItemId)

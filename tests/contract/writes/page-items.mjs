@@ -1,5 +1,5 @@
 // Phase B, the page handlers of the inventory list that make, change and delete items, kits and their members
-// (/Inventory?handler=...), each on rows of its own (lib/page-fixtures.mjs), as Admin or Manager. The answers are JSON
+// (/Inventory?handler=..., the members since #65 step 10e /api/inventory/kit), each on rows of its own (lib/page-fixtures.mjs), as Admin or Manager. The answers are JSON
 // without a message, so English only, except the CSV import: it redirects with its message in the query, and as the
 // rows it writes do not depend on the language it is sent in both, with a file of its own each. The refusals are in
 // cases/unsafe-pages-inventory.mjs.
@@ -9,6 +9,7 @@ import { P } from '../lib/page-fixtures.mjs';
 const { item, template } = P;
 const post = (name, handler, form, more = {}) =>
     ({ name, path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', identity: 'manager', ...more });
+const member = (name, action, json) => ({ name, path: `/api/inventory/kit/${action}`, json, owner: '/Inventory', identity: 'manager' });
 const csv = (name, rows) => ({
     csvFile: { name, type: 'text/csv', content: ['Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags', ...rows, ''].join('\n') },
 });
@@ -45,11 +46,11 @@ export default [
     post('delete-kit', 'Delete', { id: String(item.removeKit) }),
     post('convert-consumable', 'ConvertItemType', { id: String(item.convertC) }),
     post('convert-reusable', 'ConvertItemType', { id: String(item.convertR) }),
-    post('kit-link', 'KitLink', { kitId: String(item.linkKit), componentItemId: String(item.linkPart), quantity: '3' }),
+    member('kit-link', 'link', { kitId: item.linkKit, componentItemId: item.linkPart, quantity: 3 }),
     // Already a member: the quantity is set instead
-    post('kit-link-existing', 'KitLink', { kitId: String(item.relinkKit), componentItemId: String(item.relinkPart), quantity: '4' }),
-    post('kit-unlink', 'KitUnlink', { kitId: String(item.unlinkKit), componentItemId: String(item.unlinkPart) }),
-    post('kit-set-qty', 'KitSetQty', { kitId: String(item.setQtyKit), componentItemId: String(item.setQtyPart), quantity: '5' }),
+    member('kit-link-existing', 'link', { kitId: item.relinkKit, componentItemId: item.relinkPart, quantity: 4 }),
+    member('kit-unlink', 'unlink', { kitId: item.unlinkKit, componentItemId: item.unlinkPart }),
+    member('kit-set-qty', 'quantity', { kitId: item.setQtyKit, componentItemId: item.setQtyPart, quantity: 5 }),
     post('create-category', 'CreateCategory', { name: 'P Quick Category', color: '#123456' }),
     // A row with a SKU and a new tag, a row without one in a category whose template gives it a number (at a new
     // location), and a kit, which is refused: the message counts and names the failed row
