@@ -50,7 +50,7 @@ in `src/update/trusted-keys.ts`; see `docs/update-signing.md`.
 
 ```bash
 node --disable-sigusr1 --use-system-ca src/main.ts serve --db <file>     # development
-node --disable-sigusr1 --use-system-ca server.mjs serve --db <file> --wwwroot <the app's web root> --zones <zones.json>   # the bundle
+node --disable-sigusr1 --use-system-ca server.mjs serve --db <file> --wwwroot <the app's web root> --zones <zones.json> --app <JSON>   # the bundle
 ```
 
 The .NET app removes every `NODE_*` variable from Node's environment, and `--disable-sigusr1` keeps other programs from

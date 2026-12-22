@@ -1,5 +1,5 @@
 // Entry point: node src/main.ts serve (development) or node server.mjs serve --db <file> [--wwwroot <folder>]
-// [--zones <file>] (the bundle, as the .NET app starts it). `server.mjs https ...` sets the app's HTTPS settings for
+// [--zones <file>] [--app <JSON>] (the bundle, as the .NET app starts it). `server.mjs https ...` sets the app's HTTPS settings for
 // the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
 // src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts);
@@ -9,6 +9,7 @@
 //    pages' scripts and style sheets (pages/assets.ts, --wwwroot): without them, a warning and links without versions.
 //    Reads the user guide's files (modules/guide/files.ts): one warning for each that is missing, which answers 404.
 //    Reads the time zones of the setup page (lib/time-zones.ts, --zones): without them, a warning and none to choose.
+//    What the app knows about itself for the Settings page comes from --app (lib/app-info.ts); without it, NO_HOST's.
 // 2. Opens the parts behind the routes (start-parts.ts): the sign-ins in the database file of --db (signin/store.ts), whose
 //    clean-up it starts. Without --db, or without the Sessions table, the session routes and the routes of #65 step 7
 //    answer 503 (lib/db-access.ts stepDbAccess).
@@ -29,11 +30,13 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 import { startServer } from './front/start.ts';
+import { hostUnderDotnet } from './hosting/under-dotnet.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
 import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
+import { NO_HOST } from './modules/settings/index.ts';
 import { LANGUAGES, loadTexts, textsFolder, type Texts } from './modules/texts/catalog.ts';
 import { notifyCommand } from './notify/cli.ts';
 import { loadAssets, webrootFolder } from './pages/assets.ts';
@@ -51,10 +54,10 @@ if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slic
 if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
 // The server without .NET in front, which takes no arguments (front/start.ts); it never comes back here
 if (process.argv[2] === 'start' && process.argv.length === 3) await startServer(process.env);
-// serve, with --db <absolute database file>, --wwwroot <absolute folder> and --zones <absolute file> in any order (serve-args.ts)
+// serve, with --db <absolute database file>, --wwwroot <absolute folder>, --zones <absolute file> and --app <JSON> in any order (serve-args.ts)
 const serveArgs = parseServeArgs(process.argv.slice(3));
 if (process.argv[2] !== 'serve' || serveArgs === null) {
-    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>] [--zones <absolute file>]   (the internal key is the first line on stdin)\n'
+    process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>] [--zones <absolute file>] [--app <JSON>]   (the internal key is the first line on stdin)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
@@ -104,7 +107,7 @@ parts.begin();
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the
 // .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB.
-const app = createApp(key, texts, log, { sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets, guide, zones });
+const app = createApp(key, texts, log, { sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets, guide, zones, host: hostUnderDotnet(serveArgs.app ?? NO_HOST.app) });
 const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072 } }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;

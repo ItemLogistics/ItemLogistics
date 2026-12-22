@@ -23,7 +23,8 @@
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
 // the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
 // (modules/stock/maintenance-routes.ts).
-// The Settings page of step 11 (modules/settings) is served once routes/forwarded.ts has its entries; what a save changes that
+// The Settings page of step 11 (modules/settings) and the update check (lib/update-check.ts) are served once
+// routes/forwarded.ts has their entries; what a save changes that
 // the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
 
 import { Hono } from 'hono';
@@ -63,6 +64,7 @@ import type { HostState } from './hosting/host-state.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerReload } from './lib/reload.ts';
+import { registerUpdateCheck, UPDATE_CHECK_PATH } from './lib/update-check.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
 import { FORWARDED } from './routes/forwarded.ts';
@@ -184,6 +186,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const host = options.host ?? NO_HOST;
     if (FORWARDED.some((r) => r.pattern === SETTINGS_PATH))
         registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
+    if (FORWARDED.some((r) => r.pattern === UPDATE_CHECK_PATH)) registerUpdateCheck(app, db, texts, host.app);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     if (options.hosting === true) {
