@@ -33,7 +33,7 @@ the newest green master commit (`fetch`), unpacks it to `releases/<sha>` and swa
 database stays as the new version left it), no signature, no version order and no power-loss handling.
 `linux/update.sh` and `deploy/autoupdate.sh` fetch from the original project on GitHub and are not used here.
 
-## 2. First installation (precondition; the full guide goes into the README / user guide)
+## 2. First installation (precondition; the full guide: [install.md](install.md) and the user guide)
 
 Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64 with SSE4.2 (the CPU check in
 `linux/system/install.sh`). The online window is used for exactly three things:

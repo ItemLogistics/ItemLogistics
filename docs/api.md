@@ -1,0 +1,24 @@
+# API
+
+Turn on the Public API module and create a key under Settings > Modules > Public API. Keys have names and can be
+rotated with a grace period, turned off and deleted. A new key is shown only once; the app keeps only a hash of it.
+Send the key as `X-Api-Key: <key>` or `Authorization: Bearer <key>`. A key can record usage and add stock, so treat it
+like a password. The API covers consumables only.
+
+| Request | Does |
+|---|---|
+| `GET /api/v1/consumables` | list consumables; `q` filters by name, SKU or location, `lowStock=true` |
+| `GET /api/v1/consumables/{id}` | one consumable |
+| `GET /api/v1/consumables/by-sku/{sku}` | one consumable by SKU |
+| `POST /api/v1/consumables/{id}/consume` | record usage, body `{"quantity": 2, "notes": "..."}` |
+| `POST /api/v1/consumables/{id}/restock` | add stock |
+
+Errors come back with a code, for example `INSUFFICIENT_QUANTITY` (409). Each key may send 600 requests at once, then
+20 a second; above that every route answers 429 `RATE_LIMITED`, with `Retry-After` in seconds. The interactive
+documentation is at `/api/docs`, the OpenAPI file at `/api/docs/v1/openapi.json`. Both exist only while the module is
+on.
+
+## Health check and other addresses
+
+`GET /health` answers `Healthy` (200) when the database answers, else 503. `/health?node=1` also needs the Node
+server. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.
