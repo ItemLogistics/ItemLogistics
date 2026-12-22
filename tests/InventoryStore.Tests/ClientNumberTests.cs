@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InventoryStore.Tests;
 
-// Customer numbers, and consumables that are used for a client
+// The client of a customer number, and consumables that are used for a client
 public class ClientNumberTests : IAsyncLifetime
 {
     private readonly StockDatabase _db = new();
@@ -27,11 +27,12 @@ public class ClientNumberTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
-    private Task<ClientDto> Add(string name, string? number) =>
-        _db.Use<IClientService, ClientDto>(c => c.CreateAsync(new CreateClientDto(name, null, null, null, null, null, null, number)));
-
-    private Task Change(ClientDto client, string? number) =>
-        _db.Use<IClientService>(c => c.UpdateAsync(client.Id, new UpdateClientDto(client.FirstName, null, null, null, null, null, null, number)));
+    private async Task<Client> Add(string name, string? number)
+    {
+        var client = new Client { FirstName = name, Number = number };
+        await _db.Use<AppDbContext>(async db => { db.Clients.Add(client); await db.SaveChangesAsync(); });
+        return client;
+    }
 
     private Task<Client?> Owner(string number) => _db.Use<IClientRepository, Client?>(c => c.GetByNumberAsync(number));
 
@@ -39,85 +40,13 @@ public class ClientNumberTests : IAsyncLifetime
     private Task<string[]> Movements(int client) => _db.Read(db => db.StockMovements.Where(m => m.ClientId == client).OrderBy(m => m.Id)
         .Select(m => m.ChangeType + " " + m.Quantity + (m.InventoryItemId == _screws ? " Screws" : "") + (m.KitCheckoutId == null ? "" : " Case")).ToArrayAsync());
 
-    [Theory]
-    [InlineData("K-100")]
-    [InlineData(" k-100 ")]
-    public async Task ANumber_BelongsToOneClientOnly(string number)
-    {
-        await Add("Müller", "K-100");
-        var acme = await Add("Acme", null);
-
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => Add("Other", number));
-        Assert.Contains("Müller", refused.Message);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Change(acme, number));
-    }
-
     [Fact]
     public async Task UpperAndLowerCase_AreTheSameForEveryLetter()
     {
         await Add("Müller", "Ä-1");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Add("Other", "ä-1"));
-        Assert.Equal("Müller", (await Owner("ä-1"))?.DisplayName);
-    }
-
-    [Fact]
-    public async Task AClient_KeepsOrLosesItsOwnNumber()
-    {
-        var client = await Add("Müller", "K-100");
-
-        await Change(client, "k-100");
-        Assert.Equal("k-100", (await Owner("K-100"))?.Number);
-        await Change(client, " ");
-        Assert.Null(await Owner("K-100"));
-        await Add("Acme", "K-100");
-    }
-
-    [Fact]
-    public async Task ManyClients_HaveNoNumber()
-    {
-        await Add("Müller", null);
-        await Add("Acme", "");
-
-        Assert.Equal(2, await _db.Read(async db => db.Clients.Count(c => c.Number == null)));
-    }
-
-    [Theory]
-    [InlineData("k-10", "Özdemir GmbH")]
-    [InlineData("öz", "Özdemir GmbH")]
-    [InlineData("özdemir g", "Özdemir GmbH")]
-    [InlineData("555", "Acme")]
-    public async Task TheSearch_FindsNameNumberAndPhone(string text, string expected)
-    {
-        await _db.Use<IClientService>(async c =>
-        {
-            await c.CreateAsync(new CreateClientDto("Özdemir", "GmbH", null, null, null, null, null, "K-100"));
-            await c.CreateAsync(new CreateClientDto("Acme", null, "0555 1", null, null, null, null));
-        });
-
-        var found = await _db.Use<IClientService, IEnumerable<ClientDto>>(c => c.SearchAsync(text));
-        Assert.Equal(expected, Assert.Single(found).DisplayName);
-    }
-
-    [Theory]
-    [InlineData("Özgür", "Ärger", "özgür ärger")]
-    [InlineData("Hans Peter", "Müller", "Hans Peter Müller")]
-    [InlineData("Muster GmbH", null, "Muster GmbH")]
-    public async Task AKnownName_GivesNoSecondClient(string firstName, string? lastName, string typed)
-    {
-        var known = await _db.Use<IClientService, ClientDto>(c =>
-            c.CreateAsync(new CreateClientDto(firstName, lastName, null, null, null, null, null, "K-1")));
-
-        Assert.Equal(known.Id, (await _db.Use<IClientService, ClientDto>(c => c.QuickCreateAsync(typed))).Id);
-        var import = await _db.Use<AppDbContext, ClientImportResultDto>(db => Import(db, $"Name,Number\n{typed},K-2"));
-        Assert.Equal((0, 1), (import.Imported, import.Skipped));
-    }
-
-    private static Task<ClientImportResultDto> Import(AppDbContext db, string csv)
-    {
-        var transaction = new StockTransaction(db);
-        var numbers = new NumberTemplateService(new NumberTemplateRepository(db), new SettingsService(new AppSettingRepository(db)), transaction);
-        return new ClientImportService(new ClientRepository(db), transaction, numbers).ImportAsync(new StringReader(csv));
+        Assert.Equal("Müller", (await Owner(" ä-1 "))?.DisplayName);
+        Assert.Null(await Owner("ä-10"));
     }
 
     // The button can be pressed before the page has looked the number up
@@ -142,21 +71,5 @@ public class ClientNumberTests : IAsyncLifetime
 
         Assert.Equal(["Consume 20 Screws Case", "Restock 16 Screws Case"], await Movements(client.Id));
         Assert.All(await _db.Read(async db => db.StockMovements.ToList()), m => Assert.Equal((client.Id, "Müller"), (m.ClientId, m.UsedBy)));
-    }
-
-    // Everybody else has to wait while it runs, so it may not read or save once for each row
-    [Fact]
-    public async Task AnImport_SavesOnceForAllRows()
-    {
-        var rows = string.Join('\n', Enumerable.Range(1, 3000).Select(i => $"Client {i},N-{i}"));
-        var saves = 0;
-        var result = await _db.Use<AppDbContext, ClientImportResultDto>(async db =>
-        {
-            db.SavedChanges += (_, _) => saves++;
-            return await Import(db, "Name,Number\n" + rows);
-        });
-
-        Assert.Equal((3000, 1), (result.Imported, saves));
-        Assert.Equal("Client 2999", (await Owner("n-2999"))?.DisplayName);
     }
 }

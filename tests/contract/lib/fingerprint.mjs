@@ -7,7 +7,7 @@
 // white space in texts and attribute values collapsed, empty texts dropped, attributes sorted by name (a bare one is
 // name=""), a "/" at the end of a tag ignored; the bodies of <script> and <style> are kept with their white space
 // collapsed. Every text and value is masked as an answer is (lib/mask.mjs), and also: the footer's year (<year>), the
-// request id of the error page (<trace>) and the values of data-account and data-keep (<acct>). One token per line:
+// request id of the error page (<trace>) and the values of data-account, data-keep and data-forget (<acct>). One token per line:
 // `<tag a="v">`, `</tag>`, or a text as a JSON string.
 //
 // Split: the shell is everything but the inside of the first <main> ({{body}}) and what follows the last script of the
@@ -104,7 +104,7 @@ export function tokenize(html) {
 const collapse = s => s.replace(/[ \t\n\f\r]+/g, ' ').replace(/^ | $/g, '');
 const quote = v => JSON.stringify(v).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const TRACE = /\b[0-9A-Z]{13}:[0-9A-F]{8}\b/g;
-const ACCOUNT_ATTRS = new Set(['data-account', 'data-keep']);
+const ACCOUNT_ATTRS = new Set(['data-account', 'data-keep', 'data-forget']);
 const attrOf = (token, name) => token.attrs?.find(([n]) => n === name)?.[1] ?? null;
 const hasClass = (token, cls) => (attrOf(token, 'class') ?? '').split(/\s+/).includes(cls);
 const byName = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);

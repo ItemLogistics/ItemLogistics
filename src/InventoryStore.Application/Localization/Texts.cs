@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace InventoryStore.Application.Localization;
 
-public sealed record Language(string Code, string Name);
+public sealed record Language(string Code);
 
 /// <summary>
 /// Translates user-facing text into the language of the current request (CurrentUICulture). The English
@@ -18,11 +17,10 @@ public sealed record Language(string Code, string Name);
 /// </summary>
 public static class Texts
 {
-    // To add a language, add its line here and its json file.
-    public static readonly IReadOnlyList<Language> Languages = [new("en", "English"), new("de", "Deutsch")];
+    // To add a language, add it here and in server/src/modules/texts/catalog.ts, with its json file.
+    public static readonly IReadOnlyList<Language> Languages = [new("en"), new("de")];
 
     private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, string>> _catalogs = new();
-    private static readonly ConcurrentDictionary<string, string> _catalogVersions = new();
 
     public static Language Current =>
         Languages.FirstOrDefault(l => l.Code == CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? Languages[0];
@@ -52,8 +50,4 @@ public static class Texts
             ? new Dictionary<string, string>()
             : JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
     });
-
-    /// <summary>Changes whenever the translations change, so browsers can keep the file until then.</summary>
-    public static string CatalogVersion(string code) => _catalogVersions.GetOrAdd(code, static c =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Catalog(c))))[..12].ToLowerInvariant());
 }

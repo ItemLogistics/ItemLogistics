@@ -38,15 +38,31 @@ export function clientById(db: Db, id: number): ClientRow | null {
     return r === undefined ? null : clientRow(r);
 }
 
+const NUMBERS = 'SELECT "c"."Id", "c"."Number" FROM "Clients" AS "c" WHERE';
+const NOT_ASCII = /[^\x00-\x7f]/;
+/** SQLite refuses a LIKE pattern over 50,000 bytes. */
+const PATTERN = 1000;
+
 /**
- * The client with this number, without the spaces around the text. Compared here and not in SQL, because SQLite ignores
- * the case only for the letters A to Z; the statement is EF's, so of two equal numbers the same one is found.
+ * The client with this number, without the spaces around the text. SQLite ignores the case only for the letters A to Z,
+ * so for a number of ASCII characters it finds the client by the index (no other character has one of ASCII as its upper
+ * case). For any other it gives those that differ from the text at most in the characters beyond ASCII, and the numbers
+ * are compared here. Of two equal numbers the first of the index is found, as in the .NET app: by NOCASE, then by Id.
  */
 export function clientByNumber(db: Db, text: string): ClientRow | null {
     const number = trimNet(text);
-    const found = all(db, 'SELECT "c"."Id", "c"."Number" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL')
-        .find((r) => equalsIgnoreCase(String(r['Number']), number));
+    const candidates = NOT_ASCII.test(number)
+        ? all(db, `${NUMBERS} "c"."Number" LIKE ? ESCAPE '\\' ORDER BY "c"."Number" COLLATE NOCASE, "c"."Id"`, likePattern(number))
+        : all(db, `${NUMBERS} "c"."Number" = ? COLLATE NOCASE ORDER BY "c"."Id"`, number);
+    const found = candidates.find((r) => equalsIgnoreCase(String(r['Number']), number));
     return found === undefined ? null : clientById(db, int32(found['Id'], 'Id'));
+}
+
+/** A LIKE pattern for the number, any character in the place of one beyond ASCII. */
+function likePattern(number: string): string {
+    const start = Array.from(number).slice(0, PATTERN);
+    const pattern = start.map((ch) => (NOT_ASCII.test(ch) ? '_' : /[%_\\]/.test(ch) ? `\\${ch}` : ch)).join('');
+    return start.length < number.length ? `${pattern}%` : pattern;
 }
 
 export interface Borrower {

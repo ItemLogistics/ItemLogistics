@@ -7,7 +7,7 @@
 # Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
-  t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-shell t-lookup t-errs t-restore t-restore-signin
+  t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-shell t-lookup t-errs t-restore t-restore-signin
   t-bridge t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
   t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs
 )

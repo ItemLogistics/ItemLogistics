@@ -34,13 +34,14 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
   (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9; a new or moved
   check there is added to `"routes"` by hand, nothing fails when it is missing), the mail settings (#12), the reads of
-  kits, jobs and number templates (10b). Views (the layout, the Terminal) have no route of their own; the pages that
-  show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes
-  reach, and their effect only shows on an allowed write. Phase B records two of them: ClientService.QuickCreateAsync
-  (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of Node's sender (a consume with the
-  webhooks module on and off). The page writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers
-  module on and off, EditCategory with it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import
-  with it on and off, EditItem and the item import with it on).
+  kits, jobs and number templates (10b), the Clients page and the Terminal (10f). Views (the layout) have no route of
+  their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and
+  services that write routes reach, and their effect only shows on an allowed write. Phase B records two of them: the
+  quick create of a client in Node (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of
+  Node's sender (a consume with the webhooks module on and off). The page writes record the others:
+  SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with it on) and
+  NumberTemplateService.TakeManyAsync (CreateItem with it on and off, EditItem and the item import with it on), and of
+  Node's takeMany the client import with it on and off.
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;

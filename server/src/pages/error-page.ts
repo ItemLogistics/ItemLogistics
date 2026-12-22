@@ -26,7 +26,7 @@ const ERROR_PATH = '/Error';
 
 /**
  * The shell of the error page: .NET runs /Error with the failing request's query, so the language links return to
- * /Error and that query (_LanguageLinks.cshtml), not to the page that failed.
+ * /Error and that query, not to the page that failed.
  */
 export function errorShell(shell: ShellContext): ShellContext {
     const typed = unescapeDataString(shell.returnUrl);

@@ -140,7 +140,7 @@ test('every ?v= of each recorded frame equals the one .NET wrote for that path',
 });
 
 test('the scan list of a signed-in frame keeps its bookings under the account as .NET writes it', () => {
-    // SignInRules.AccountKey: the user's id and the ticks of the sign-in in hex (ClaimsPrincipalExtensions.ScanKeepKey)
+    // SignInRules.AccountKey: the user's id and the ticks of the sign-in in hex
     const account = `7-${(BigInt(Date.UTC(2026, 11, 1, 8, 30)) * 10_000n + 621_355_968_000_000_000n).toString(16)}`;
     const ctx = context({ lang: 'en', user: { displayName: 'Kim Doe', name: 'kim doe', account }, roles: ['Staff'] });
     const page = layout(ctx, { title: 'Inventory', active: 'Inventory', body: html`<p>body</p>` }).toString();

@@ -21,7 +21,6 @@ using InventoryStore.App.Middleware;
 namespace InventoryStore.App;
 
 internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
-internal record QuickCreateClientRequest(string Name);
 internal record MaintenanceOutRequest(int ItemId, int Quantity = 1, int? VendorId = null, string? Notes = null);
 internal record MaintenanceReturnRequest(int ItemId, string? Notes = null);
 internal record MaintenanceScheduleRequest(int ItemId, string? LastMaintainedDate, int IntervalValue, int IntervalUnit, string? Notes);
@@ -581,41 +580,6 @@ internal class Program
                 {
                     return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
                 }
-            });
-
-            // ── Clients API ───────────────────────────────────────────────
-            endpoints.MapPost("/api/clients", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IClientService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.CreateClientDto>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.FirstName))
-                    return Results.BadRequest(new { error = T("FirstName is required.") });
-                try { return Results.Ok(await svc.CreateAsync(dto)); }
-                catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
-            });
-
-            endpoints.MapPut("/api/clients/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, HttpContext ctx, IClientService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<Application.DTOs.UpdateClientDto>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.FirstName))
-                    return Results.BadRequest(new { error = T("FirstName is required.") });
-                try { await svc.UpdateAsync(id, dto); return Results.Ok(); }
-                catch (KeyNotFoundException) { return Results.NotFound(); }
-                catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); }
-            });
-
-            endpoints.MapDelete("/api/clients/{id:int}", [Authorize(Roles = "Admin,Manager")] async (int id, IClientService svc) =>
-            {
-                await svc.DeleteAsync(id);
-                return Results.Ok();
-            });
-
-            endpoints.MapPost("/api/clients/quick-create", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IClientService svc) =>
-            {
-                var body = await ctx.Request.ReadFromJsonAsync<QuickCreateClientRequest>();
-                if (body is null || string.IsNullOrWhiteSpace(body.Name))
-                    return Results.BadRequest(new { error = T("Name is required.") });
-                var client = await svc.QuickCreateAsync(body.Name);
-                return Results.Ok(client);
             });
 
             // ── Maintenance module ────────────────────────────────────────

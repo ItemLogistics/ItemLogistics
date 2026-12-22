@@ -57,9 +57,6 @@ public class NumberTemplateService : INumberTemplateService
         await _templates.SetCategoryTemplateAsync(categoryId, templateId);
     });
 
-    public async Task<string?> TakeAsync(int? templateId, NumberKind kind) =>
-        (await TakeManyAsync(templateId, kind, 1, [])).FirstOrDefault();
-
     public async Task<IReadOnlyList<string>> TakeManyAsync(int? templateId, NumberKind kind, int count, IReadOnlyCollection<string> alsoInUse)
     {
         if (templateId is not { } id || count <= 0 || !await IsOnAsync()) return [];

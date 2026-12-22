@@ -32,10 +32,6 @@ public class NumberTemplateTests : IAsyncLifetime
     private Task<IReadOnlyList<NumberTemplateDto>> Templates() =>
         _db.Use<INumberTemplateService, IReadOnlyList<NumberTemplateDto>>(n => n.GetAllAsync());
 
-    private async Task<string?> Client(int? template, string? typed = null, string name = "Sam") =>
-        (await _db.Use<IClientService, ClientDto>(c =>
-            c.CreateAsync(new CreateClientDto(name, null, null, null, null, null, null, typed, template)))).Number;
-
     private async Task<string?> Item(int? template, string? typed = null, ItemType type = ItemType.Consumable, int? category = null) =>
         (await _db.Use<IInventoryService, InventoryItemDto>(i => i.CreateItemAsync(
             new CreateInventoryItemDto("Water", 1, null, "Shelf", typed, 0, type, null, category, null, NumberTemplateId: template), 1, "alex"))).SKU;
@@ -57,41 +53,32 @@ public class NumberTemplateTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => NumberTemplateText.Parse(text));
 
     [Fact]
-    public async Task NewClients_GetOneNumberAfterTheOther()
-    {
-        var x = await Template(NumberKind.Client, "X-1");
-
-        Assert.Equal(["X-1", "X-2"], [await Client(x.Id), await Client(x.Id)]);
-        Assert.Equal("X-3", Assert.Single(await Templates()).Next);
-    }
-
-    [Fact]
     public async Task LeadingZeros_Stay()
     {
-        var k = await Template(NumberKind.Client, "K-0099");
+        var k = await Template(NumberKind.Item, "K-0099");
 
-        Assert.Equal(["K-0099", "K-0100"], [await Client(k.Id), await Client(k.Id)]);
+        Assert.Equal(["K-0099", "K-0100"], [await Item(k.Id), await Item(k.Id)]);
         Assert.Equal("K-10000", NumberTemplateText.Format("K-", 10000, 4));
     }
 
     [Fact]
     public async Task TwoTemplates_CountEachOnItsOwn()
     {
-        var x = await Template(NumberKind.Client, "X-1");
-        var abc = await Template(NumberKind.Client, "ABC-12");
+        var x = await Template(NumberKind.Item, "X-1");
+        var abc = await Template(NumberKind.Item, "ABC-12");
 
-        Assert.Equal(["X-1", "ABC-12", "X-2", "ABC-13"], [await Client(x.Id), await Client(abc.Id), await Client(x.Id), await Client(abc.Id)]);
+        Assert.Equal(["X-1", "ABC-12", "X-2", "ABC-13"], [await Item(x.Id), await Item(abc.Id), await Item(x.Id), await Item(abc.Id)]);
     }
 
     [Fact]
     public async Task ATypedNumber_ComesFirstAndIsSkippedLater_IgnoringCase()
     {
-        var x = await Template(NumberKind.Client, "X-1");
+        var x = await Template(NumberKind.Item, "X-1");
         await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "X-3" });
 
-        Assert.Equal("x-2", await Client(x.Id, typed: "x-2"));
+        Assert.Equal("x-2", await Item(x.Id, typed: "x-2"));
         Assert.Equal("X-1", (await Templates())[0].Next);
-        Assert.Equal(["X-1", "X-4"], [await Client(x.Id), await Client(x.Id)]);
+        Assert.Equal(["X-1", "X-4"], [await Item(x.Id), await Item(x.Id)]);
     }
 
     [Fact]
@@ -155,11 +142,11 @@ public class NumberTemplateTests : IAsyncLifetime
     [Fact]
     public async Task SavingAtTheSameTime_GivesDifferentNumbers()
     {
-        var x = await Template(NumberKind.Client, "X-1");
+        var x = await Template(NumberKind.Item, "X-1");
         var h20 = await Template(NumberKind.Item, "H20-1");
 
         var numbers = await Task.WhenAll(Enumerable.Range(0, 40).Select(i => Task.Run(() =>
-            i % 2 == 0 ? Client(x.Id, name: $"Client {i}") : Item(h20.Id))));
+            i % 2 == 0 ? Item(x.Id) : Item(h20.Id))));
 
         Assert.Equal(40, numbers.Distinct().Count());
         Assert.Equal(Enumerable.Range(1, 20).Select(i => $"X-{i}").Order(), numbers.Where(n => n!.StartsWith('X')).Order());
@@ -193,43 +180,13 @@ public class NumberTemplateTests : IAsyncLifetime
     [Fact]
     public async Task WithTheModuleOff_NoNumberIsGiven_AndTheGivenOnesStay()
     {
-        var x = await Template(NumberKind.Client, "X-1");
-        Assert.Equal("X-1", await Client(x.Id));
+        var x = await Template(NumberKind.Item, "X-1");
+        Assert.Equal("X-1", await Item(x.Id));
 
         await SwitchModule(false);
 
-        Assert.Null(await Client(x.Id, name: "Other"));
-        Assert.Equal(1, await _db.Read(db => db.Clients.CountAsync(c => c.Number == "X-1")));
-        Assert.Null((await _db.Use<IClientService, ClientDto>(c => c.QuickCreateAsync("Quick"))).Number);
-    }
-
-    [Fact]
-    public async Task QuickCreate_UsesTheTemplateOnlyIfThereIsExactlyOne()
-    {
-        var quick = (string name) => _db.Use<IClientService, ClientDto>(c => c.QuickCreateAsync(name));
-        Assert.Null((await quick("Nobody")).Number);
-        await Template(NumberKind.Item, "H20-1");
-        var x = await Template(NumberKind.Client, "X-1");
-
-        Assert.Equal("X-1", (await quick("Anna")).Number);
-        Assert.Equal("X-1", (await quick("anna")).Number);
-        await Template(NumberKind.Client, "Y-1");
-        Assert.Null((await quick("Ben")).Number);
-        Assert.Equal("X-2", (await Templates()).Single(t => t.Id == x.Id).Next);
-    }
-
-    [Fact]
-    public async Task TheClientImport_GivesNumbersOnlyWhenAsked_AndKeepsTypedOnes()
-    {
-        var x = await Template(NumberKind.Client, "X-1");
-        var import = (string csv, int? template) => _db.Use<IClientImportService, ClientImportResultDto>(i => i.ImportAsync(new StringReader(csv), template));
-
-        await import("Name,Number\nAnna,\n", null);
-        var result = await import("Name,Number\nBen,\nCarla,X-1\nDora,\n", x.Id);
-
-        Assert.Equal(3, result.Imported);
-        var clients = await _db.Read(db => db.Clients.OrderBy(c => c.Id).ToListAsync());
-        Assert.Equal(["Anna ", "Ben X-2", "Carla X-1", "Dora X-3"], clients.Select(c => $"{c.FirstName} {c.Number}"));
+        Assert.Null(await Item(x.Id));
+        Assert.Equal(1, await _db.Read(db => db.InventoryItems.CountAsync(i => i.SKU == "X-1")));
     }
 
     [Fact]
@@ -283,10 +240,9 @@ public class NumberTemplateTests : IAsyncLifetime
 
         Assert.Equal((0, 1), (imported, failed));
         Assert.Contains("This number template no longer exists.", Assert.Single(errors));
-        foreach (var save in new Func<Task>[] { () => Item(h20.Id), () => Client(h20.Id), () => Item(x.Id), () => Item(99999),
-                     () => _db.Use<IClientImportService, ClientImportResultDto>(i => i.ImportAsync(new StringReader("Name\nAnna\n"), h20.Id)) })
+        foreach (var save in new Func<Task>[] { () => Item(h20.Id), () => Item(x.Id), () => Item(99999) })
             Assert.StartsWith("This number template no longer exists.", (await Assert.ThrowsAsync<InvalidOperationException>(save)).Message);
-        Assert.Equal(0, await _db.Read(db => db.Clients.CountAsync()) + await _db.Read(db => db.InventoryItems.CountAsync()));
+        Assert.Equal(0, await _db.Read(db => db.InventoryItems.CountAsync()));
     }
 
     [Fact]
@@ -309,24 +265,25 @@ public class NumberTemplateTests : IAsyncLifetime
     [Fact]
     public async Task OtherLettersThanAToZ_AreAlsoSkippedIgnoringTheCase()
     {
-        var u = await Template(NumberKind.Client, "Ü-1");
+        var u = await Template(NumberKind.Item, "Ü-1");
         await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "ü-1" });
+        await _db.Use<AppDbContext>(async db => { db.Clients.Add(new Client { FirstName = "Sam", Number = "ü-2" }); await db.SaveChangesAsync(); });
 
-        Assert.Equal("Ü-2", await Client(u.Id));
+        Assert.Equal("Ü-3", await Item(u.Id));
     }
 
     [Fact]
     public async Task ARestoredBackup_GoesOnFromTheNumbersGivenSince()
     {
         await _db.Use<AppDbContext>(async db => { db.Users.Add(new User { Username = "alex", PasswordHash = "x" }); await db.SaveChangesAsync(); });
-        var x = await Template(NumberKind.Client, "X-1");
+        var x = await Template(NumberKind.Item, "X-1");
         var z = await Template(NumberKind.Item, "Z-0001");
         var onlyInBackup = await Template(NumberKind.Item, "B-7");
         var file = Path.Combine(Path.GetTempPath(), $"numbers-{Guid.NewGuid():N}.db");
         try
         {
             await _db.Use<DatabaseBackup>(b => b.CreateAsync(file));
-            Assert.Equal(["X-1", "X-2"], [await Client(x.Id, name: "A"), await Client(x.Id, name: "B")]);
+            Assert.Equal(["X-1", "X-2"], [await Item(x.Id), await Item(x.Id)]);
             // Made again under another id, and with lower case letters
             await _db.Use<INumberTemplateService>(n => n.DeleteAsync(z.Id));
             await Template(NumberKind.Item, "z-0040");
@@ -335,7 +292,7 @@ public class NumberTemplateTests : IAsyncLifetime
             await _db.Use<DatabaseBackup>(b => b.RestoreAsync(file));
 
             Assert.Equal(["X-3", "Z-0040", "B-7"], (await Templates()).OrderBy(t => t.Id).Select(t => t.Next));
-            Assert.Equal("X-3", await Client(x.Id, name: "C"));
+            Assert.Equal("X-3", await Item(x.Id));
         }
         finally
         {

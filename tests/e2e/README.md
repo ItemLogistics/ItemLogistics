@@ -119,6 +119,9 @@ both languages, while the browser that signed in before still gets the confirmat
   (the forwarder gives up at 15 s). The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
   test. It also turns the `sds` module on for a while, and at the end greps
   .NET's output and log file for the barcodes and chemical names it looked up.
+- `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
+  the name), the CSV import with its messages shown once, a name full of markup, the quick client of the Terminal, and
+  what a Viewer and Staff see. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a

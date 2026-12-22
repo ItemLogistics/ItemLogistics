@@ -207,36 +207,24 @@ test('labels on A4 stay inside the printable area', () => {
         }
 });
 
-// site.js wraps fetch so that every changing request to the site carries the antiforgery token (#65 step 5). So a page
-// loads it before any script of its own that changes something; a script that sends the token itself needs it not.
-// Here the pages without the frame; the frame comes from Node since #65 step 8d (server/test/pages-scripts.test.ts).
-test('every page whose scripts change something loads site.js before them', () => {
-    const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const read = path => readFileSync(new URL(path, app), 'utf8');
-    const changes = text => /method\s*:|apiSend\(|apiFetch\(/.test(text) && !text.includes('RequestVerificationToken');
-    const pages = readdirSync(new URL('Pages', app), { recursive: true }).filter(f => f.endsWith('.cshtml')).map(f => `Pages/${f}`)
-        .filter(f => read(f).includes('Layout = null'));
-    // The offline page is Node's since #65 step 8f, the public page since 8g (server/test/pages-scripts.test.ts)
-    assert.deepEqual(pages.sort(), ['Pages/Terminal/Index.cshtml']);
-    for (const page of pages) {
-        // In the order the page loads them
-        const scripts = [...read(page).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>|RenderSectionAsync\("Scripts"/g)].map(([tag, attributes, inline]) => {
-            const file = (attributes ?? '').match(/src="~\/js\/([^"]+)"/)?.[1];
-            return tag.startsWith('Render') ? { name: 'section Scripts', changes: true }
-                : { name: file ?? 'an inline script', changes: changes(file ? read(`wwwroot/js/${file}`) : inline ?? '') };
-        });
-        const [site, first] = [scripts.findIndex(s => s.name === 'site.js'), scripts.findIndex(s => s.changes && s.name !== 'site.js')];
-        assert.ok(first < 0 || (site >= 0 && site < first), `${page}: ${scripts[first]?.name} comes before site.js`);
-    }
+// The pages without the frame (the offline page, the public page, the Terminal) are all Node's; server/test/pages-scripts.test.ts
+// keeps the order of their scripts and of the frame's, site.js before the first one that changes something. A Razor page
+// without the frame would load scripts nobody checks.
+test('every Razor page that is left has the frame', () => {
+    const pages = new URL('../../src/InventoryStore.App/Pages/', import.meta.url);
+    const views = readdirSync(pages, { recursive: true }).filter(f => f.endsWith('.cshtml'));
+    assert.ok(views.includes('Inventory/Index.cshtml'), 'the pages are read');
+    assert.deepEqual(views.filter(f => /Layout\s*=\s*null/.test(readFileSync(new URL(f, pages), 'utf8'))), []);
 });
 
-// The pages that move to Node in #65 steps 8 and 9, with every partial they render, keep their scripts in wwwroot/js; the
+// The pages that move to Node in #65 steps 8 to 11, with every partial they render, keep their scripts in wwwroot/js; the
 // values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
 // stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
 // to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
 // dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
 // forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
-// server/test/signin-setup.test.ts), the Reports page since step 9 (modules/reports/view, server/test/pages-scripts.test.ts).
+// server/test/signin-setup.test.ts), the Reports page since step 9 (modules/reports/view), the Clients page
+// and the Terminal since step 10f (modules/clients, modules/terminal; server/test/pages-scripts.test.ts).
 test('the pages that move to Node load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
     const pages = ['Error.cshtml']

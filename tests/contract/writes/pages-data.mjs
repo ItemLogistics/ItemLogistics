@@ -1,4 +1,4 @@
-// Phase B, first area (#65 step 8): the dashboard and the public page on the rows of lib/data-fixtures.mjs, added when
+// Phase B, first area (#65 steps 8 and 10f): the dashboard, the public page, the Clients page and the Terminal on the rows of lib/data-fixtures.mjs, added when
 // the area starts and removed when it ends (setUp), so no other area sees them and they see no other area: the
 // dashboard shows global state (every low-stock item, every open and lost checkout, the newest 10 activity rows), so
 // this area runs before any other changes stock. The pages are recorded as fingerprints with the times masked
@@ -24,5 +24,11 @@ export default [
     page('public', '/Public', 'anonymous', 'en', { whole: true, maskTimes: true }),
     page('public-de', '/Public', 'anonymous', 'de', { whole: true, maskTimes: true }),
     page('hostile-frame', '/Error', 'd-hostile', 'en', undefined, { setting: HOSTILE_CURRENCY }),
+    // The Clients page and the Terminal (step 10f): the list with every field filled, hostile texts too, and without the map link
+    page('clients-rows', '/Clients', 'viewer', 'en'),
+    page('clients-rows-de', '/Clients', 'manager', 'de'),
+    page('clients-no-maps', '/Clients', 'staff', 'en', undefined, { setting: { 'privacy.maps': 'false' } }),
+    page('hostile-clients', '/Clients?q=C-%22%3E', 'd-hostile', 'de'),
+    page('hostile-terminal', '/Terminal', 'd-hostile', 'de', { whole: true }),
     page('hostile-dashboard', '/', 'd-hostile', 'de', undefined, { setting: HOSTILE_CURRENCY }),
 ];

@@ -1,11 +1,11 @@
 // site.js wraps fetch so that every changing request carries the antiforgery token (#65 step 5), so a page loads it
-// before any script that changes something (tests/scripts/scripts.test.mjs keeps the rule for the Razor pages without
-// the frame). Node's frame keeps it too, for every role, language and module state, anonymous included; the page's
+// before any script that changes something. Node's frame keeps it, for every role, language and module state, anonymous included; the page's
 // Scripts part counts as changing. Every script the frame links exists in wwwroot, and none waits (defer, async).
 // The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything. The public
 // page (step 8g) has no frame either: site.js before public-view.js, after app-config.js (tests/scripts/scripts.test.mjs
 // kept that while it was a Razor page). The Reports page (step 9) links the script of its tab and then reports.js, all
-// after site.js.
+// after site.js, the Clients page (step 10f) clients.js. The Terminal (step 10f) has no frame and its own order, which
+// tests/scripts/scripts.test.mjs kept while it was a Razor page.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,10 +13,12 @@ import { test } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
+import { clientsPage } from '../src/modules/clients/view.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { TABS } from '../src/modules/reports/tabs.ts';
 import { reportsFrame } from '../src/modules/reports/view/page.ts';
+import { terminalPage } from '../src/modules/terminal/view.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { allOn, context, REPOSITORY_WEBROOT, texts, type ContextOptions } from './pages-helpers.ts';
 
@@ -114,4 +116,41 @@ test('the Reports page: the script of the tab and reports.js after site.js, none
         assert.deepEqual(scripts.slice(-reports.length), reports, name);
         assert.ok(site >= 0 && site < scripts.length - reports.length, name);
     }
+});
+
+test('the Clients page: clients.js last, after its values and site.js; none waits and none is inline', () => {
+    for (const roles of [['Admin'], ['Viewer']]) {
+        const view = { canManage: roles[0] === 'Admin', query: null, count: 0, open: null, mapLinks: true, templates: [], imported: null, problem: null };
+        const page = clientsPage(context({ user: {}, roles }), view, html``).toString();
+        const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+            assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+            assert.ok(inline === '' || /type="application\/json"/.test(attributes!), 'an inline script');
+            return attributes!.match(/(?:src|id)="([^"?]+)/)?.[1];
+        });
+        assert.deepEqual(scripts.slice(-2), ['clients-page', '/js/clients.js']);
+        assert.ok(scripts.includes('/js/site.js'));
+    }
+});
+
+// terminal.js uses what the scripts before it define, and each of those the ones before itself
+test('the Terminal: its scripts in their order, site.js before every one that changes something, none waits and none is inline', () => {
+    for (const lang of ['en', 'de'])
+        for (const role of ['Admin', 'Manager', 'Staff']) {
+            const page = terminalPage(context({ lang, user: {}, roles: [role] })).toString();
+            const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+                assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+                const src = attributes!.match(/src="([^"?]+)/)?.[1];
+                if (src === undefined) {
+                    assert.match(attributes!, /type="application\/json"/);
+                    assert.ok(!changes(inline!));
+                    return 'json';
+                }
+                return src.startsWith('/i18n/') ? 'i18n' : src;
+            });
+            assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
+                ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'client-pick', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
+                    'scan-several', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
+            for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
+                assert.equal(changes(readFileSync(join(REPOSITORY_WEBROOT, src), 'utf8')), false, src);
+        }
 });

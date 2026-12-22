@@ -8,7 +8,8 @@
 //   routes  routes the module changes whose check the scan cannot tie to them: a helper method, the middleware of
 //           /api/docs, a route Node answers or checks (its check is in server/src, which the scan does not read: the
 //           webhook test of #65 step 6c, the webhook endpoints of step 6d, the vendors, costs and forecast of step 7e,
-//           the API keys and the Public API of step 7h, the Reports page and its export of step 9)
+//           the API keys and the Public API of step 7h, the Reports page and its export of step 9, the
+//           Clients page and the Terminal of step 10f)
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
 // The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostCreateItemAsync);

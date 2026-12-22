@@ -25,8 +25,4 @@ internal static class ClaimsPrincipalExtensions
     // every request from the account in the database, not from what an old cookie says.
     internal static string AccountKey(this ClaimsPrincipal user) =>
         user.FindFirstValue(SignInRules.AccountClaimType) ?? "";
-
-    // The key under which a device keeps the account's open "Scan several" bookings (scan-list-core.js). The sign-out
-    // forms name it, so that signing out forgets them.
-    internal static string ScanKeepKey(this ClaimsPrincipal user) => "it-scan-open-" + user.AccountKey();
 }

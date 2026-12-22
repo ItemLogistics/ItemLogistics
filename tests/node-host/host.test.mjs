@@ -307,8 +307,8 @@ const MARK = 'x-node-host-served'; // set by mark-node.sh on everything Node ans
 const RECORDED = join(root, 'tests/node-host/moved.json');
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 
-// The version of the German texts the pages link (/i18n/de.js?v=<version>), computed by .NET from its own copy of the
-// texts (English links no file), read from the Terminal (Admin, Manager, Staff), whose head .NET writes still (8d).
+// The version of the German texts the pages link (/i18n/de.js?v=<version>), the hash of the texts the
+// server reads (English links no file), read from the Terminal (Admin, Manager, Staff).
 async function germanVersion(jar) {
     const page = await get('/Terminal', { 'Accept-Language': 'de', Cookie: jar.header });
     const version = page.text.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];

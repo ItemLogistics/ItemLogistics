@@ -1,5 +1,4 @@
 {
-  "src/InventoryStore.Application/Services/ClientService.cs :: DeleteAsync :: ClientRepository.DeleteAsync": "Deletes one client row by id, one statement in its own transaction: nothing is read and written back, so no change of another writer can be lost.",
   "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepLocationLabelsAsync :: ExecuteNonQuery": "Restore: writes the uploaded copy, not the live database (the live one is only attached to be read).",
   "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepNumbersGoingForwardAsync :: ExecuteNonQuery": "Restore: writes the uploaded copy, not the live database.",
   "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepPreviousAsync :: BackupDatabase": "Restore: copies the live database into <db>.bak; the live one is only read.",

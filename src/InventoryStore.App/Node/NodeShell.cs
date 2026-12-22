@@ -31,8 +31,8 @@ internal sealed class NodeShell(NodeServer node, IAntiforgery antiforgery, ILogg
     {
         var (request, user, services) = (http.Request, http.User, http.RequestServices);
         var update = services.GetRequiredService<UpdateInfo>();
-        // The language links come back here, without the messages in the old language (as _LanguageLinks.cshtml)
-        var query = QueryString.Create(request.Query.Where(q => q.Key is not ("success" or "error" or "importResult")));
+        // The language links come back here, without the messages in the old language (server/src/pages/layout/nav.ts languageLinks)
+        var query = QueryString.Create(request.Query.Where(q => q.Key is not ("success" or "error" or "importResult" or "imported" or "problem")));
         return new
         {
             v = 1, path = (request.PathBase + request.Path).Value ?? "", returnUrl = Uri.EscapeDataString(request.PathBase + request.Path + query),

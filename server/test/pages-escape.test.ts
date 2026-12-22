@@ -9,6 +9,7 @@ import { layout } from '../src/pages/layout/index.ts';
 import { languageLinks } from '../src/pages/layout/nav.ts';
 import { utcTime } from '../src/pages/utc-time.ts';
 import { loginPage } from '../src/signin/pages/views.ts';
+import { clientRows, clientsPage, type ClientsView } from '../src/modules/clients/view.ts';
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
 import type { LostRow } from '../src/modules/reports/data/lost.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
@@ -24,6 +25,8 @@ import { maintenanceTab } from '../src/modules/reports/view/maintenance.ts';
 import { reportsBody } from '../src/modules/reports/view/page.ts';
 import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
 import { stockTab } from '../src/modules/reports/view/stock.ts';
+import { terminalPage } from '../src/modules/terminal/view.ts';
+import type { ClientRow } from '../src/stock/borrower.ts';
 import type { ReportItem } from '../src/stock/items.ts';
 import { allOn, context, fingerprintLib, type ContextOptions } from './pages-helpers.ts';
 
@@ -160,6 +163,55 @@ test('the Reports page (#65 step 9): no text of a tab, a filter or the export li
         for (const v of hostile) {
             assert.deepEqual(structure(page(v)), plain, `${tab}: ${v}`);
             assert.ok(values(page(v)).includes(readBack(v)), `${tab}: ${v}`);
+        }
+    }
+});
+
+// The values of the Clients page (#65 step 10f), one at a time
+const CLIENT: ClientRow = {
+    id: 1, number: 'n', firstName: 'f', lastName: null, phone: 'p', email: 'e', dateOfBirth: '1990-04-02', address: 'a', notes: 'x',
+    createdAt: '2026-01-01 00:00:00', updatedAt: '2026-01-01 00:00:00', displayName: 'd',
+};
+const VIEW: ClientsView = {
+    canManage: true, query: 'q', count: 1, open: 1, mapLinks: true, templates: [{ id: 1, next: 'K-1' }, { id: 2, next: 'X-1' }], imported: 'i', problem: 'p',
+};
+const CLIENTS: Record<string, (v: string) => { client?: Partial<ClientRow>; view?: Partial<ClientsView> }> = {
+    displayName: (v) => ({ client: { displayName: v } }),
+    number: (v) => ({ client: { number: v } }),
+    phone: (v) => ({ client: { phone: v } }),
+    address: (v) => ({ client: { address: v } }),
+    query: (v) => ({ view: { query: v } }),
+    template: (v) => ({ view: { templates: [{ id: 1, next: v }, { id: 2, next: 'X-1' }] } }),
+    imported: (v) => ({ view: { imported: v } }),
+    problem: (v) => ({ view: { problem: v } }),
+};
+
+test('the Clients page (#65 step 10f): no text of a client, the search or a message adds structure, and each reads back', () => {
+    for (const [field, change] of Object.entries(CLIENTS)) {
+        const page = (v: string): string => {
+            const { client, view } = change(v);
+            const rows = join([...clientRows(ctx, true, [{ ...CLIENT, ...client }])]);
+            return clientsPage(ctx, { ...VIEW, ...view }, rows).toString();
+        };
+        const plain = structure(page(PLAIN));
+        for (const v of hostile) {
+            assert.deepEqual(structure(page(v)), plain, `${field}: ${v}`);
+            assert.ok(values(page(v)).includes(readBack(v)), `${field}: ${v}`);
+        }
+    }
+});
+
+test('the Terminal (#65 step 10f): no name, account, address or zone adds structure, and each reads back', () => {
+    const FIELDS_SHOWN: Record<string, (v: string) => ContextOptions> = {
+        name: (v) => ({ user: { name: v } }), returnUrl: (v) => ({ user: {}, returnUrl: v }), tz: (v) => ({ user: {}, tz: v }), account: (v) => ({ user: { account: v } }),
+    };
+    for (const [field, options] of Object.entries(FIELDS_SHOWN)) {
+        const page = (v: string): string => terminalPage(context(options(v))).toString();
+        const plain = structure(page(PLAIN));
+        for (const v of hostile) {
+            assert.deepEqual(structure(page(v)), plain, `${field}: ${v}`);
+            // The account is masked by the fingerprint (<acct>), the zone is JSON
+            if (field === 'name') assert.ok(values(page(v)).includes(readBack(v)), `${field}: ${v}`);
         }
     }
 });

@@ -97,7 +97,7 @@ export function templateRegex(template) {
 export function loadRoutes() {
     const read = path => JSON.parse(readFileSync(new URL(path, dir), 'utf8'));
     const derived = read('../../server/forwarded-routes.json').filter(r => r.page && r.handlers).flatMap(r => r.handlers.map(handler =>
-        ({ method: 'GET', path: `${r.pattern}?handler=${handler}`, kind: 'page', roles: r.roles, aliases: [], derived: true })));
+        ({ method: r.method, path: `${r.pattern}?handler=${handler}`, kind: 'page', roles: r.roles, aliases: [], derived: true })));
     return [...read('routes.json'), ...read('routes-extra.json'), ...derived];
 }
 

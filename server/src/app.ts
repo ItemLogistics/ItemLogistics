@@ -19,7 +19,9 @@
 // (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), and POST
 // /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
 // Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
-// since step 9 the Reports page (modules/reports), which its module switches off, and what a client had (modules/clients/history.ts).
+// since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
+// (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
+// the Terminal (modules/terminal).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -27,6 +29,7 @@ import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import { registerClientHistoryRoutes } from './modules/clients/history.ts';
 import { registerClientReadRoutes } from './modules/clients/read.ts';
+import { registerClientRoutes } from './modules/clients/routes.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerDashboardPage } from './modules/dashboard/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
@@ -42,6 +45,7 @@ import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
 import { registerScanRoutes } from './modules/stock/scan-routes.ts';
+import { registerTerminalPage } from './modules/terminal/routes.ts';
 import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerMailNotifyRoutes } from './notify/mail-notify-routes.ts';
@@ -152,6 +156,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
     registerReportsRoutes(app, pages, now);
+    registerClientRoutes(app, pages, texts, now, log);
+    registerTerminalPage(app, pages);
     // One brake, one set of hash turns for the four pages
     const signin = signInParts(log, options.signin);
     registerLoginPage(app, pages, sessions, log, signin, now);

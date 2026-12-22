@@ -11,14 +11,15 @@ const post = (name, action, json, more = {}) =>
     ({ name, method: 'POST', path: `/api/inventory/${action}`, json, owner: '/Inventory', ...more });
 const writers = (name, action, json) => post(name, action, json, { identities: WRITERS });
 
-// The client import keeps its message in TempData (a cookie) for the next view of /Clients, so each language posts and
-// then shows the list once, and the cookie is gone again for the later cases.
+// The client import answers with its message in the address of /Clients (since #65 step 10f; before, it was kept in a cookie
+// for the next view), so each language posts and then opens the address it got.
+const NO_FILE = { de: 'Eine CSV-Datei mit höchstens 2 MB auswählen.', en: 'Choose a CSV file no larger than 2 MB.' };
 const clientImport = lang => [
     {
         name: `clients-import-empty-${lang}`, method: 'POST', path: '/Clients?handler=ImportCsv', form: {}, owner: '/Clients',
         identities: WRITERS, langs: [lang],
     },
-    { name: `clients-import-empty-${lang}-shown`, path: '/Clients', identities: WRITERS, langs: [lang] },
+    { name: `clients-import-empty-${lang}-shown`, path: `/Clients?problem=${encodeURIComponent(NO_FILE[lang])}`, identities: WRITERS, langs: [lang] },
 ];
 
 export default withoutCsrf([
@@ -45,6 +46,9 @@ export default withoutCsrf([
         name: 'clients-import-refused', method: 'POST', path: '/Clients?handler=ImportCsv', form: {}, owner: '/Clients',
         identities: ['anonymous', 'viewer', 'staff', 'apikey', 'tray'],
     },
+    // A post that names no handler of the page changes nothing
+    ...['/Clients', '/Clients/Index'].map((path, i) => (
+        { name: `clients-post-plain${i === 0 ? '' : '-alias'}`, method: 'POST', path, form: {}, owner: '/Clients', identities: ['admin'], langs: ['en'] })),
     ...clientImport('de'),
     ...clientImport('en'),
 ]);

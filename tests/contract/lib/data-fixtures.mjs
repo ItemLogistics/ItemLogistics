@@ -7,7 +7,7 @@
 // The dashboard lists every low-stock item, every open and lost checkout and the newest 10 activity rows; the public
 // page every public item by category. So the rows are:
 //   - a checkout 3 days old and one 10 days old (the "> 7 days" row), one whose item row is gone ("Unknown"), one to a
-//     client whose last name is only white space
+//     client whose last name is only white space; that one has a number, a phone, an address and a date of birth
 //   - two lost checkouts, with and without CheckedInAt, on fixed dates (UTC_TIMES)
 //   - a kit of two components where one limits how many can be built, a kit with a per-kit quantity of 0, a
 //     consumable at -3 inside a kit, a public kit, a public item without a category
@@ -82,8 +82,13 @@ function addRows(db, now) {
 
     const drill = item('D Drill', REUSABLE, 3, { CategoryId: cats.werkzeug, CheckedOutCount: 3 });
     const lantern = item('D Lantern', REUSABLE, 2, { CategoryId: cats.zubehor, LostCount: 2 });
-    const client = add('Clients', { FirstName: 'Dora', LastName: '   ', CreatedAt: T, UpdatedAt: T });
-    const hostileClient = add('Clients', { FirstName: HOSTILE.url, LastName: HOSTILE.lineSeparator, CreatedAt: T, UpdatedAt: T });
+    const client = add('Clients', {
+        FirstName: 'Dora', LastName: '   ', Number: 'D-0001', Phone: '0555 1', Address: 'Hauptstraße 1', DateOfBirth: '1985-03-09', CreatedAt: T, UpdatedAt: T,
+    });
+    const hostileClient = add('Clients', {
+        FirstName: HOSTILE.url, LastName: HOSTILE.lineSeparator, Number: `C-${HOSTILE.attribute}`, Phone: HOSTILE.single, Address: HOSTILE.scriptEnd,
+        CreatedAt: T, UpdatedAt: T,
+    });
     checkout(drill, ago(3 * DAY + HOUR));
     checkout(drill, ago(10 * DAY + HOUR));
     checkout(drill, ago(5 * DAY), { ClientId: client });

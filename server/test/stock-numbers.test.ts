@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { labelledId, locationLabel } from '../src/stock/location-label.ts';
-import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates, type NumberTemplate } from '../src/stock/numbers.ts';
+import { CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates, takeMany, type NumberTemplate } from '../src/stock/numbers.ts';
 import { signinDb } from './signin-helpers.ts';
+import { setting } from './step7-helpers.ts';
+import { refusal, rows, stock } from './stock-helpers.ts';
 import { add, addClient, addItem, CONSUMABLE } from './stock-read-helpers.ts';
 
 const template = (prefix: string, next: number, digits: number): NumberTemplate => ({ id: 1, kind: ITEM_NUMBER, prefix, next, digits });
@@ -37,6 +39,37 @@ test('numbers of clients and items are left out, ignoring case', (t) => {
     assert.deepEqual(numbers(db, template('Ä-', 1, 1)), ['Ä-3'], 'letters beyond A to Z');
     assert.deepEqual(numbers(db, template('BUSY', 1, 1), 12), Array.from({ length: 12 }, (_, i) => `BUSY${26 + i}`));
     assert.deepEqual(numbers(db, template('FULL', 1, 1)), ['FULL12'], 'the first number of the second look');
+});
+
+test('numbers not saved yet are left out too, ignoring case', (t) => {
+    const file = signinDb(t);
+    addClient(file, 1, 'Ada', null, { Number: 'K-2' });
+    const db = openDb(file, { readOnly: true });
+    t.after(() => db.close());
+    const free = (prefix: string, ...taken: string[]) => freeNumbers(db, template(prefix, 1, 1), 2, new Set(taken)).map((n) => n.number);
+    assert.deepEqual(free('k-', 'K-1', 'K-4'), ['k-3', 'k-5']);
+    assert.deepEqual(free('ü-', 'Ü-1'), ['ü-2', 'ü-3']);
+    assert.deepEqual(free('N', ...Array.from({ length: 30 }, (_, i) => `N${i + 1}`)), ['N31', 'N32'], 'a whole look of them');
+});
+
+test('takeMany gives numbers away: the template goes on after the last one; nothing without a template, a count or the module', async (t) => {
+    const s = stock(t);
+    add(s.file, 'NumberTemplates', { Id: 1, Kind: CLIENT_NUMBER, Prefix: 'C-', NextNumber: 9, Digits: 2 });
+    add(s.file, 'NumberTemplates', { Id: 2, Kind: ITEM_NUMBER, Prefix: 'I-', NextNumber: 1, Digits: 1 });
+    const take = (id: number | null, count: number, kind = CLIENT_NUMBER) => s.book((change) => takeMany(change, id, kind, count));
+    const next = () => rows(s.file, 'SELECT NextNumber FROM NumberTemplates ORDER BY Id').map((r) => r['NextNumber']);
+    assert.equal(s.access.read(isOn), false);
+    assert.deepEqual([await take(1, 2), next()], [[], [9, 1]], 'off');
+    setting(s.file, 'module.numbers.enabled', 'true');
+    assert.equal(s.access.read(isOn), true);
+    s.client(1, 'c-10', 'Ada', null);
+    assert.deepEqual([await take(1, 2), next()], [['C-09', 'C-11'], [12, 1]]);
+    assert.deepEqual([await take(2, 1, ITEM_NUMBER), next()], [['I-1'], [12, 2]]);
+    assert.deepEqual([await take(null, 5), await take(1, 0), await take(99, 0), next()], [[], [], [], [12, 2]]);
+    for (const id of [2, 99]) assert.equal(await refusal(take(id, 1)), 'This number template no longer exists. Choose another one or type a number.');
+    // A change that fails after all gives nothing away
+    await refusal(s.book((change) => { takeMany(change, 1, CLIENT_NUMBER, 3); throw new Error('no'); }));
+    assert.deepEqual(next(), [12, 2]);
 });
 
 test('the templates of the clients come first, each kind by Id', (t) => {

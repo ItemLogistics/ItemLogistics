@@ -105,7 +105,6 @@
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostKitSetQtyAsync",
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostKitUnlinkAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
       "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}",
       "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/pending",
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/checkin",
@@ -115,7 +114,8 @@
     ],
     "routes": [
       "GET /Reports",
-      "GET /api/inventory/kit/status/{id:int}"
+      "GET /api/inventory/kit/status/{id:int}",
+      "GET /Terminal"
     ],
     "pages": [
       "pages/inventory",
@@ -123,34 +123,33 @@
       "reports/reports-kits",
       "reports/reports-reconcile",
       "settings/settings-modules",
-      "settings/settings-modules-kits"
+      "settings/settings-modules-kits",
+      "fingerprints/terminal"
     ]
   },
   {
     "module": "jobs",
-    "checks": [
-      "InventoryStore.App/Pages/Terminal/Index.cshtml: view"
-    ],
+    "checks": [],
     "routes": [
       "GET /Reports",
       "GET /Reports?handler=ExportJobsCsv",
-      "GET /api/jobs/item/{id:int}"
+      "GET /api/jobs/item/{id:int}",
+      "GET /Terminal"
     ],
     "pages": [
       "reports/reports",
       "reports/reports-jobs",
-      "fingerprints/error"
+      "fingerprints/error",
+      "fingerprints/terminal"
     ]
   },
   {
     "module": "numbers",
     "checks": [
-      "InventoryStore.App/Pages/Clients/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
-      "InventoryStore.Application/Services/ClientService.cs: QuickCreateAsync",
       "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
     ],
     "routes": [
@@ -158,7 +157,8 @@
       "GET /Settings",
       "POST /Settings?handler=AddNumberTemplate",
       "POST /Settings?handler=DeleteNumberTemplate",
-      "POST /Settings?handler=EditNumberTemplate"
+      "POST /Settings?handler=EditNumberTemplate",
+      "GET /Clients"
     ],
     "pages": [
       "pages/clients",
@@ -166,7 +166,8 @@
       "smoke/settings",
       "settings/settings-numbers",
       "settings/settings-modules",
-      "fingerprints/error"
+      "fingerprints/error",
+      "fingerprints/clients"
     ]
   },
   {
@@ -174,7 +175,6 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
       "InventoryStore.App/Program.cs: GET /api/inventory/maintenance/status/{id:int}",
       "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/out",
       "InventoryStore.App/Program.cs: POST /api/inventory/maintenance/return",
@@ -188,7 +188,8 @@
       "GET /api/vendors/{id:int}",
       "POST /api/vendors",
       "POST /api/vendors/quick-create",
-      "PUT /api/vendors/{id:int}"
+      "PUT /api/vendors/{id:int}",
+      "GET /Terminal"
     ],
     "pages": [
       "reports/reports",
@@ -196,7 +197,8 @@
       "smoke/settings",
       "settings/settings-vendors",
       "settings/settings-modules",
-      "settings/settings-modules-maintenance"
+      "settings/settings-modules-maintenance",
+      "fingerprints/terminal"
     ]
   },
   {

@@ -52,6 +52,8 @@ export const HEADER_CASES = [
     { name: 'dashboard', path: '/', identities: ['admin'], langs: ['en'] },
     { name: 'inventory', path: '/Inventory', identities: ['admin'], langs: ['en'] },
     { name: 'settings', path: '/Settings', identities: ['admin'], langs: ['en'] },
+    { name: 'clients', path: '/Clients', identities: ['admin'], langs: ['en'] },
+    { name: 'terminal', path: '/Terminal', identities: ['staff'], langs: ['en'] },
     { name: 'user-guide', path: '/UserGuide', identities: ['viewer'], langs: ['de'] },
     { name: 'account', path: '/Account', identities: ['staff'], langs: ['de'] },
     { name: 'reports', path: '/Reports', identities: ['admin'], langs: ['en'] },
