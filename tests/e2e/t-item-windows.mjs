@@ -90,5 +90,15 @@ db(`create trigger EndSignIn after insert on InventoryItems begin ${end}; end`);
 await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: 15000 }); db('drop trigger EndSignIn');
 ok(count() === 2, 'import while the sign-in ends: saved, and on to the sign-in page', page.url());
 await signIn(); ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import while the sign-in ends: the result is shown after signing in', page.url());
+// Typing or scanning while the add window still opens: every digit stays in its field; without that the cursor waits in the name
+for (const wait of [0, 50, 150]) {
+  await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal()); await page.locator('#add-sku').waitFor(); await page.waitForTimeout(wait);
+  await page.locator('#add-sku').focus(); await page.keyboard.type('4000000000024', { delay: 40 });
+  const typed = await page.evaluate(() => [document.getElementById('add-sku').value, document.getElementById('add-name').value]);
+  ok(typed[0] === '4000000000024' && typed[1] === '', `add: a number typed ${wait} ms after the window shows stays whole`, JSON.stringify(typed));
+}
+await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal());
+ok(await page.waitForFunction(() => document.activeElement?.id === 'add-name', null, { timeout: 10000 }).then(() => true, () => false), 'add: the cursor starts in the name');
+
 ok(errors.length === 0, 'no script error in the windows', errors.join(' | '));
 await browser.close(); summary();
