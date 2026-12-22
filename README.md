@@ -288,8 +288,8 @@ sudo cp /opt/itemlogistics/current/system/hosted.conf.sample /etc/systemd/system
 sudo systemctl daemon-reload && sudo systemctl restart itemlogistics
 ```
 
-The proxy port listens on all addresses. Block it in the firewall or set `Proxy__TrustedProxies` to the proxy's
-address. With the air-gap drop-in, a proxy on another computer must be in one of its networks.
+The proxy port listens on all addresses. Block it in the firewall except for the proxy, and set `Proxy__TrustedProxies`
+to the proxy's address only. With the air-gap drop-in, a proxy on another computer must be in one of its networks.
 
 **Tunnels.** Settings > Network can also open a Cloudflare tunnel, a Serveo tunnel (needs `openssh-client`) or
 localtunnel for remote access. They need internet and make the app reachable from outside; turn them off under

@@ -252,9 +252,9 @@ internal class Program
                                  | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost
             };
             // The defaults trust loopback only, which silently drops the headers when the
-            // proxy runs on another host. Clearing accepts them from any upstream -- fine
-            // when the app port is reachable only by the proxy. Set Proxy:TrustedProxies
-            // to pin it to the proxy's address when the port is more widely exposed.
+            // proxy runs on another host. Clearing accepts them from any upstream until
+            // Proxy:TrustedProxies names the proxy's address (docs/updating.md: block the
+            // port and set it). Entries that are not single addresses are left out.
             forwarded.KnownIPNetworks.Clear();
             forwarded.KnownProxies.Clear();
             foreach (var ip in proxy.TrustedProxies)

@@ -12,6 +12,8 @@ set -u
 # The simple APIs of #65 step 7 over updates and rollbacks, and their lookups without internet, in their own files.
 . /root/ctest/simple-apis.sh
 . /root/ctest/lookups-airgap.sh
+# The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
+. /root/ctest/pages.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -480,6 +482,10 @@ case ${1:-} in
   lookups-airgap) s_lookups_airgap ;;
   lookups-dns-hang) s_lookups_dns_hang ;;
   lookups-airgap-named) s_lookups_airgap_named ;;
+  n1-pages) s_n1_pages ;;
+  n1-pages-setup) s_n1_pages_setup ;;
+  pages-airgap) s_pages_airgap ;;
+  n1-reset-hosts) s_n1_reset_hosts ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish
