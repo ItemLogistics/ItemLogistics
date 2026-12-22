@@ -6,6 +6,8 @@ const MIN_BAR = 0.25, MIN_SQUARE = 0.4;
 const BAR_QUIET = 10, QR_QUIET = 4;
 // The list has four columns on A4. Its codes get this much room.
 const LIST = { width: 40, qr: 28, minBar: 0.2 };
+// One dot of a label printer, by its resolution (8 dots per mm are sold as 203 dpi)
+const DOTS = { 203: 0.125, 300: 25.4 / 300 };
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -24,27 +26,27 @@ function qrSquares(text) {
     } catch { return null; } // longer than a QR code can hold
 }
 
-// The widest bar or square that fits. Whole dots of a 203 dpi label printer (0.125 mm) stay sharp.
-function moduleSize(room, count, smallest, largest) {
-    const size = room / count;
+// The widest bar or square that fits. Whole dots of the label printer stay sharp.
+function moduleSize(room, count, smallest, largest, dpi = 203) {
+    const size = Math.min(largest, room / count);
     if (size < smallest) return 0;
-    const dots = Math.floor(size / 0.125 + 1e-6) * 0.125;
-    return Math.min(largest, dots >= smallest ? dots : size);
+    const dots = Math.floor(size / DOTS[dpi] + 1e-6) * DOTS[dpi];
+    return dots >= smallest ? dots : size;
 }
 
 // Where everything goes on one label. Without module the code does not fit and only the text is printed.
 // The code is more important than the text, so a small label goes without the place, then without the name.
 // The smallest ones hold nothing but a QR code.
-function labelLayout(item, size, code) {
+function labelLayout(item, size, code, dpi) {
     const drawing = code === 'qr' ? qrSquares(item.code) : barcodeBars(item.code);
     const places = item.place && size.height >= 22 ? [true, false] : [false];
     const layouts = [...places.map(place => ({ name: true, place, letters: true })), { name: false, place: false, letters: true },
         ...(code === 'qr' ? [{ name: false, place: false, letters: false }] : [])]
-        .map(texts => arrangeLabel(drawing, size, code, texts));
+        .map(texts => arrangeLabel(drawing, size, code, texts, dpi));
     return layouts.find(layout => layout.module > 0) || layouts[0];
 }
 
-function arrangeLabel(drawing, size, code, texts) {
+function arrangeLabel(drawing, size, code, texts, dpi) {
     const pad  = texts.letters ? clamp(size.height * 0.06, 1, 3) : 0;
     const font = clamp(size.height * 0.12, 2, 4.5);
     const line = font * 1.2;
@@ -55,13 +57,13 @@ function arrangeLabel(drawing, size, code, texts) {
         layout.squares = drawing;
         layout.beside = size.width >= size.height * 1.5;
         const room = layout.beside ? Math.min(size.height, size.width * 0.6) : Math.min(size.width, size.height - textHeight - 2 * pad);
-        if (drawing) layout.module = moduleSize(room, drawing.size + 2 * QR_QUIET, MIN_SQUARE, 2);
+        if (drawing) layout.module = moduleSize(room, drawing.size + 2 * QR_QUIET, MIN_SQUARE, 2, dpi);
         const used = layout.beside || !drawing ? 0 : (drawing.size + 2 * QR_QUIET) * layout.module;
         layout.nameLines = clamp(1 + Math.floor((size.height - 2 * pad - textHeight - used) / line), 1, 4);
     } else {
         layout.bars = drawing;
         layout.barHeight = Math.min(30, size.height - textHeight - 2 * pad - 1);
-        if (drawing && layout.barHeight >= 5) layout.module = moduleSize(size.width, drawing.length + 2 * BAR_QUIET, MIN_BAR, 0.5);
+        if (drawing && layout.barHeight >= 5) layout.module = moduleSize(size.width, drawing.length + 2 * BAR_QUIET, MIN_BAR, 0.5, dpi);
     }
     return layout;
 }
@@ -105,8 +107,8 @@ function qrSvg({ size, data }, module) {
     return codeSvg(all, all, path, all * module, all * module);
 }
 
-function buildLabel(item, size, code) {
-    const layout = labelLayout(item, size, code);
+function buildLabel(item, size, code, dpi) {
+    const layout = labelLayout(item, size, code, dpi);
     const part = (className, text, font) => {
         const element = document.createElement('div');
         element.className = className;
@@ -159,6 +161,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const $ = id => document.getElementById(id);
     const paper = $('label-paper'), code = $('label-code'), width = $('label-width'), height = $('label-height');
+    // The resolution, only for a label printer
+    const dpiBox = document.createElement('div');
+    const dpiLabel = dpiBox.appendChild(document.createElement('label')), dpi = dpiBox.appendChild(document.createElement('select'));
+    dpiLabel.className = 'form-label small mb-1';
+    dpiLabel.htmlFor = dpi.id = 'label-dpi';
+    dpiLabel.textContent = t('Printer resolution');
+    dpi.className = 'form-select form-select-sm';
+    dpi.autocomplete = 'off';
+    for (const value of Object.keys(DOTS)) dpi.add(new Option(value + ' dpi', value));
+    height.parentElement.after(dpiBox);
     const cards = Array.from(grid.querySelectorAll('.barcode-card'));
     const item  = card => ({ name: card.dataset.name, place: card.dataset.location, code: card.dataset.skuVal });
     const ticked = () => cards.filter(card => card.classList.contains('ticked'));
@@ -175,6 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const saved = JSON.parse(localStorage.getItem(storeKey)) || {};
         if (['list', 'a4', 'printer'].includes(saved.paper)) paper.value = saved.paper;
         if (['barcode', 'qr'].includes(saved.code)) code.value = saved.code;
+        if (Object.keys(DOTS).includes(saved.dpi)) dpi.value = saved.dpi;
         if (saved.width && saved.height) size = { width: +saved.width, height: +saved.height };
     } catch { /* nothing saved or not allowed */ }
     width.value = size.width;
@@ -199,6 +212,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function draw() {
         const labels = paper.value !== 'list';
         document.querySelectorAll('.label-size').forEach(box => box.classList.toggle('d-none', !labels));
+        dpiBox.classList.toggle('d-none', paper.value !== 'printer');
         const valid = !labels || readSize();
         $('print-report').disabled = !valid;
         if (!valid) return false;
@@ -214,7 +228,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const picture = card.querySelector('.barcode-picture');
             let fits;
             if (labels) {
-                const built = buildLabel(item(card), size, code.value);
+                const built = buildLabel(item(card), size, code.value, paper.value === 'printer' ? +dpi.value : 203);
                 picture.replaceChildren(built.label);
                 fits = built.fits;
             } else {
@@ -244,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
         wait = 0;
         // Only what could be drawn is remembered, or the next visit would start with an error
         if (!draw()) return;
-        try { localStorage.setItem(storeKey, JSON.stringify({ paper: paper.value, code: code.value, ...size })); } catch { /* private window */ }
+        try { localStorage.setItem(storeKey, JSON.stringify({ paper: paper.value, code: code.value, dpi: dpi.value, ...size })); } catch { /* private window */ }
     }
 
     function showTicked() {
@@ -260,7 +274,7 @@ document.addEventListener('DOMContentLoaded', function () {
         card.querySelector('.barcode-tick').checked = on;
     }
 
-    [paper, code].forEach(select => select.addEventListener('change', apply));
+    [paper, code, dpi].forEach(select => select.addEventListener('change', apply));
     [width, height].forEach(input => input.addEventListener('input', () => {
         clearTimeout(wait);
         wait = setTimeout(apply, 300);
