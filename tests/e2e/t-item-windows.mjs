@@ -100,5 +100,23 @@ for (const wait of [0, 50, 150]) {
 await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal());
 ok(await page.waitForFunction(() => document.activeElement?.id === 'add-name', null, { timeout: 10000 }).then(() => true, () => false), 'add: the cursor starts in the name');
 
+// "Edit" after a booking in the window of an item: the edit window opens, and the list is loaded again when it closes
+const stock = () => db('select Quantity q from InventoryItems where Id=?', item.id)[0].q, editButton = page.locator('#itemDetailModal.show #btn-switch-edit');
+for (const way of ['cancelled', 'saved']) {
+  await page.goto('/Inventory?open=' + item.id); await editButton.waitFor(); await page.evaluate(() => { window.sameDocument = true; });
+  const before = stock(); await page.locator('#itemDetailModal button[onclick="handleRestock()"]').click();
+  await page.locator('#modal-stat-qty', { hasText: new RegExp(`^${before + 1}$`) }).waitFor(); await editButton.click();
+  const opened = await page.locator('#editItemModal.show #edit-form').waitFor({ timeout: 10000 }).then(() => true, () => false);
+  ok(opened, `edit after a booking: the edit window opens (${way})`); if (!opened) continue;
+  if (way === 'saved') {
+    await page.locator('#edit-save-btn').click(); await editButton.waitFor();
+    ok(await page.evaluate(() => window.sameDocument === true), 'edit after a booking: saving leads back to the item');
+    await page.locator('#itemDetailModal .btn-close').first().click();
+  } else await page.locator('#editItemModal [data-bs-dismiss=modal]').last().click();
+  await page.waitForFunction(() => !window.sameDocument && document.readyState === 'complete', null, { timeout: 15000 }).catch(() => {});
+  const row = await page.locator(`.inventory-row[data-item-id="${item.id}"]`).innerText();
+  ok(stock() === before + 1 && row.split(/\s+/).includes(String(before + 1)), `edit after a booking: the list shows the new stock (${way})`, row.replace(/\s+/g, ' '));
+}
+
 ok(errors.length === 0, 'no script error in the windows', errors.join(' | '));
 await browser.close(); summary();
