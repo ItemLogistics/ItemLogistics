@@ -746,7 +746,7 @@ public partial class IndexModel : PageModel
         {
             await using (var upload = System.IO.File.Create(tempPath))
                 await backupFile.CopyToAsync(upload);
-            await _backup.RestoreAsync(tempPath);
+            await _backup.RestoreAsync(tempPath, sessions.HoldNodeAsync);
             // Kept in memory, so it would stay the one from before.
             _appTimeZone.Set(await _settingsService.GetAsync(AppTimeZone.SettingKey));
             // The switches may have been different when the backup was made.

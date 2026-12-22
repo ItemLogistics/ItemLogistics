@@ -17,6 +17,8 @@ public static partial class NodeHostRules
     public const string CultureHeader = "X-Internal-Culture";
     /// <summary>Only for a signed-in visitor: the roles of the sign-in, separated by commas (empty when it has none).</summary>
     public const string RolesHeader = "X-Internal-Roles";
+    /// <summary>Only for a signed-in visitor: base64url of the JSON {id, username, account} (server/src/visitor.ts).</summary>
+    public const string UserHeader = "X-Internal-User";
 
     /// <summary>Answered by Node, only in Development; the process tests use it.</summary>
     public const string TestPath = "/test/node-echo";

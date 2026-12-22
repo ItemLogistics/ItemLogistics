@@ -35,7 +35,8 @@ public class DatabaseBackup
 
     // Replaces all data with the backup. The given file is changed on the way, so pass a copy.
     // Throws InvalidDataException if it is not an intact backup of this app. The data stays as it is then.
-    public async Task RestoreAsync(string file)
+    // holdNode holds Node's writes back (true) around the copying, and throws when Node does not confirm it.
+    public async Task RestoreAsync(string file, Func<bool, Task>? holdNode = null)
     {
         if (!await IsIntactAsync(file))
             throw new InvalidDataException("Not an intact backup of this app.");
@@ -49,10 +50,20 @@ public class DatabaseBackup
 
         await StockTransaction.PauseAsync(async () =>
         {
-            await KeepLocationLabelsAsync(file, hadLocations);
-            await KeepNumbersGoingForwardAsync(file);
-            await ReplaceAsync(file);
-            await ForgetOwedWipeAsync();
+            try
+            {
+                if (holdNode is not null) await holdNode(true);
+                await KeepLocationLabelsAsync(file, hadLocations);
+                await KeepNumbersGoingForwardAsync(file);
+                await ReplaceAsync(file);
+                await ForgetOwedWipeAsync();
+            }
+            finally
+            {
+                // Also when the pause was not confirmed: Node may hold its writes all the same. The hold ends by itself.
+                try { if (holdNode is not null) await holdNode(false); }
+                catch (Exception ex) { _loggers.CreateLogger<DatabaseBackup>().LogWarning(ex, "Node's writes were not released after the restore."); }
+            }
         });
 
         // What this request read before is the old data; reading it again must give the restored data.

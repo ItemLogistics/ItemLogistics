@@ -1,14 +1,15 @@
-// race.mjs: .NET and Node book the same item at the same time, on one database file (#65, step 2). See server/README.md, "One database file".
+// race.mjs: several writers book the same item at the same time, on one database file (#65, step 2). See server/README.md, "One database file".
 //   node race.mjs seed <data dir>              adds an API key and the item; the app must be stopped
 //   node race.mjs run <data dir> <base url>    the race, against the running app; ROUNDS (5), BOOKINGS (60), WORKERS (10),
 //                                              SIGNINS (0)
-// In each round the app consumes 1 piece BOOKINGS times through /api/v1 (CheckoutService.ConsumeAsync, inside
-// StockTransaction.RunAsync), while WORKERS worker threads of Node restock 2 pieces BOOKINGS times together, each with
-// its own connection, the way a Node server will write: BEGIN IMMEDIATE, read the quantity, write it and a
-// StockMovements row, COMMIT, with a short busy timeout and retries. The different amounts show which side lost a
-// change. With UNSAFE=1 Node reads before BEGIN, so the check must find lost changes (to see that it can).
+// In each round the app consumes 1 piece BOOKINGS times through /api/v1 (its Node server since step 10a, one change of
+// server/src/stock/change.ts each), while WORKERS worker threads here restock 2 pieces BOOKINGS times together, each with
+// its own connection: BEGIN IMMEDIATE, read the quantity, write it and a StockMovements row, COMMIT, with a short busy
+// timeout and retries. The different amounts show which side lost a change. With UNSAFE=1 the workers read before
+// BEGIN, so the check must find lost changes (to see that it can). Then .NET saves an item while Node checks it out over
+// HTTP, and after the rounds a backup is restored under load (race-http.mjs, step 10a).
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
-// here. Each booking of .NET queues one notification (item.consumed) with its change; per round the check wants as many
+// here. Each consume of the app queues one notification (item.consumed) with its change; per round the check wants as many
 // new rows as bookings, one webhook per row with a delivery key of its own, each within 10 s after the last booking,
 // and no push (the item never runs low, and a consume pushes nothing else). The 10 s hold at app.sh's pace (the sender
 // ten times as fast) and at the installed one (ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
@@ -30,6 +31,8 @@ import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
+import { PASSWORD, USERS } from '../contract/lib/fixtures.mjs';
+import { httpRound, restoreUnderLoad, seedDrill } from './race-http.mjs';
 
 export const API_KEY = 'inv_sharedDbRaceKey' + '0'.repeat(24);
 const ITEM = 'Shared stock race';
@@ -105,6 +108,7 @@ function seed(dir) {
         ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
+    seedDrill(db, now, admin?.Id ?? 1);
     if (admin) addAccounts(db, now);
     run(db, 'COMMIT');
     console.log(`seeded ${dbFile(dir)}: API key and "${ITEM}" with ${START} pieces${admin ? '' : ', no accounts yet'}, `
@@ -275,7 +279,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     go(start);
     const signedIn = signIns(baseUrl, signinCount);
     const reset = signinCount ? resetOnce(file, baseUrl, n) : null;
-    const dotnet = await Promise.all(Array.from({ length: bookings }, async () => {
+    const app = await Promise.all(Array.from({ length: bookings }, async () => {
         const s = performance.now();
         try {
             const res = await fetch(`${baseUrl}/api/v1/consumables/${id}/consume`, {
@@ -306,17 +310,17 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     const turns = sides.filter((t, i) => i > 0 && t !== sides[i - 1]).length;
     db.close();
 
-    const okNet = dotnet.filter(r => r.ok).length, okNode = node.filter(r => r.ok).length;
-    const errors = [...dotnet, ...node, ...logins].filter(r => r.error).map(r => r.error);
-    const expected = before.quantity - okNet + 2 * okNode;
+    const okApp = app.filter(r => r.ok).length, okNode = node.filter(r => r.ok).length;
+    const errors = [...app, ...node, ...logins].filter(r => r.error).map(r => r.error);
+    const expected = before.quantity - okApp + 2 * okNode;
     const problems = [];
-    if (okNet !== bookings) problems.push(`.NET booked ${okNet} of ${bookings}`);
-    if (okNode !== bookings) problems.push(`Node booked ${okNode} of ${bookings}`);
-    if (after.quantity !== expected) problems.push(`quantity ${after.quantity}, expected ${expected} (${before.quantity} - ${okNet} + 2 x ${okNode}): lost changes`);
-    if (after.consumes - before.consumes !== okNet) problems.push(`${after.consumes - before.consumes} Consume movements for ${okNet} bookings`);
+    if (okApp !== bookings) problems.push(`the app booked ${okApp} of ${bookings}`);
+    if (okNode !== bookings) problems.push(`the workers booked ${okNode} of ${bookings}`);
+    if (after.quantity !== expected) problems.push(`quantity ${after.quantity}, expected ${expected} (${before.quantity} - ${okApp} + 2 x ${okNode}): lost changes`);
+    if (after.consumes - before.consumes !== okApp) problems.push(`${after.consumes - before.consumes} Consume movements for ${okApp} bookings`);
     if (after.restocks - before.restocks !== okNode) problems.push(`${after.restocks - before.restocks} Restock movements for ${okNode} bookings`);
     if (errors.some(e => /locked|busy/i.test(e))) problems.push('"database is locked" seen');
-    if (rows.length !== okNet || rows.some(r => r !== 'item.consumed')) problems.push(`${rows.length} notifications queued for ${okNet} bookings`);
+    if (rows.length !== okApp || rows.some(r => r !== 'item.consumed')) problems.push(`${rows.length} notifications queued for ${okApp} bookings`);
     if (keys.size !== rows.length || delivered.length !== rows.length || delivered.some(r => !/^[0-9a-f]{32}$/.test(r.key ?? '')))
         problems.push(`${delivered.length} webhooks with ${keys.size} delivery keys for ${rows.length} notifications`);
     if (latest > 10_000) problems.push(`the last webhook ${latest.toFixed(0)} ms after the last booking`);
@@ -326,8 +330,8 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     if (loginRows !== okLogins) problems.push(`${loginRows} login rows queued for ${okLogins} sign-ins`);
     for (const e of [...new Set(errors)].slice(0, 5)) problems.push(`error: ${e}`);
     const retries = node.reduce((s, r) => s + r.tries, 0);
-    console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; .NET ${ms(dotnet.map(r => r.ms))}; ` +
-        `Node ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}; ` +
+    console.log(`round ${n}: ${took.toFixed(0)} ms for ${bookings} + ${bookings} bookings; the app ${ms(app.map(r => r.ms))}; ` +
+        `the workers ${ms(node.map(r => r.ms))}, ${retries} retries; ${turns} turns between the sides; quantity ${before.quantity} -> ${after.quantity}; ` +
         `${keys.size} webhooks, the last ${latest.toFixed(0)} ms after the last booking` +
         (logins.length ? `; ${logins.length} sign-ins, ${ms(logins.map(r => r.ms))}` : '') +
         (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
@@ -346,6 +350,7 @@ async function race(dir, baseUrl) {
     const fresh = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const noAccounts = fresh.prepare('SELECT count(*) AS n FROM Users').get().n === 0;
     fresh.close();
+    const admin = noAccounts ? { username: 'race-admin', password: SIGNIN_PASSWORD } : { username: USERS.admin.username, password: PASSWORD };
     let setupFailed = false;
     if (noAccounts) {
         setupFailed = !await setupDuringBookings(file, baseUrl, item.Id, bookings, workers);
@@ -370,13 +375,18 @@ async function race(dir, baseUrl) {
     if (mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
     // busy runner that can happen. The run fails when the sides never really took turns.
-    let mostTurns = 0;
+    let mostTurns = 0, mostSaves = 0;
     for (let n = 1; n <= rounds; n++) {
         const r = await round(file, baseUrl, item.Id, n, bookings, workers, deliveries.got, signinCount);
         if (!r.ok) failed = true;
         mostTurns = Math.max(mostTurns, r.turns);
+        const h = await httpRound(file, baseUrl, admin, n, bookings, deliveries.got);
+        if (!h.ok) failed = true;
+        mostSaves = Math.max(mostSaves, h.during);
     }
+    if (mostSaves < 10) { console.log(`FAIL .NET hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
+    for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();
     if (process.env.APP_LOG && codes.length) {
         const log = readFileSync(process.env.APP_LOG, 'utf8');

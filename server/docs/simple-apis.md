@@ -14,7 +14,7 @@ measured. The details of each route are in the header of its file.
 | forecast | `GET /api/forecast` | `src/modules/forecast` |
 | lookup | `POST /api/barcode-lookup?barcode=`, `GET /api/metadata`, `POST /api/metadata/{id}/refresh`, `/delete`; the switches `GET`/`POST /api/lookup/sources` and `POST /api/lookup/cache/clear` (Admin) | `src/modules/lookup`, `src/lib/outbound` |
 | sds | `GET /api/sds/item/{itemId}`, `POST /api/sds/lookup?itemId=&name=`, `GET /api/sds`, `POST /api/sds/{id}/delete` | `src/modules/sds` |
-| api | `GET`/`POST /api/apikeys`, `POST /api/apikeys/{id}/{rotate,enabled,delete}`; `GET /api/v1/consumables`, `/{id}`, `/by-sku/{sku}`; `/internal/apikey/check` for the stock POSTs that stay in .NET; `GET /api/docs/v1/openapi.json` | `src/modules/public-api` |
+| api | `GET`/`POST /api/apikeys`, `POST /api/apikeys/{id}/{rotate,enabled,delete}`; `GET /api/v1/consumables`, `/{id}`, `/by-sku/{sku}`; `POST /api/v1/consumables/{id}/{consume,restock}` (step 10a); `GET /api/docs/v1/openapi.json` | `src/modules/public-api` |
 
 Gone: the AI assistant (7b: its tables, settings and NVIDIA key are deleted and the file rebuilt, `docs/updating.md`)
 and the usage message to PostHog (7a: `usage.installid` deleted by m0005). The lookups changed from GET to POST (7c),
@@ -73,8 +73,7 @@ both the `lookup` and the `sds` module (`docs/updating.md`).
 
 `inv_` and 32 random bytes in base64url; only the SHA-256 and the first 8 characters are stored, as .NET stored them,
 so a key made under N works under N-1 and the other way round, and a key rotated under N works under N-1 within its
-grace. The check, the rate limit and the reads are described in `../README.md`, "Public API". The stock POSTs stay in
-.NET and run only on Node's yes (`/internal/apikey/check`).
+grace. The check, the rate limit, the reads and the stock changes are described in `../README.md`, "Public API".
 
 ## Over updates and rollbacks
 

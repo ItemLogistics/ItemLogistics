@@ -15,7 +15,7 @@ import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
-import { bindBody, isJsonType, mediaType, utf8Body, type Fields } from '../../lib/json-body.ts';
+import { bindBody, isJsonNull, type Fields } from '../../lib/json-body.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
 import { moduleOn } from '../../lib/settings.ts';
 import type { Texts } from '../texts/catalog.ts';
@@ -31,22 +31,6 @@ const QUICK_INPUT = { name: 'string?' } as const;
 const WRITERS = ['Admin', 'Manager'];
 
 const trimmed = (value: string | null): string | null => (value === null ? null : trimNet(value));
-
-/**
- * Whether the body is the JSON null, which ReadFromJsonAsync reads as no object (a null dto). Only JSON's whitespace
- * (space, tab, CR, LF) may stand around it, after at most one BOM (the decoder keeps it, so a second one is seen); any
- * other (a no-break space, a vertical tab, a second BOM) fails .NET's read, as the binder does.
- */
-async function isJsonNull(c: Context): Promise<boolean> {
-    const type = c.req.header('Content-Type');
-    if (!isJsonType(type) || /^0+$/.test(c.req.header('Content-Length') ?? '')) return false;
-    try {
-        const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(utf8Body(new Uint8Array(await c.req.arrayBuffer()), mediaType(type)!.charset));
-        return /^\uFEFF?[ \t\r\n]*null[ \t\r\n]*$/.test(body);
-    } catch {
-        return false;
-    }
-}
 
 export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
     const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'maintenance')) ? null : empty(c, 404));

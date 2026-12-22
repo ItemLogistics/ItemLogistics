@@ -1,5 +1,4 @@
-// The key check of every /api/v1 route (#65 step 7h, 11.3): Node's v1 reads (v1.ts) run it themselves, and the .NET
-// app's two stock POSTs (consume, restock; PublicApiFilter) ask POST /internal/apikey/check before their handler. The
+// The key check of every /api/v1 route (#65 step 7h, 11.3): the reads and, since step 10a, the two stock POSTs (v1.ts). The
 // checks, in this order (decision 8; .NET checked the module first):
 //   1. no key: 401 MISSING_API_KEY; an unknown key, or a previous key past its grace: 401 INVALID_API_KEY
 //   2. a disabled key: 403 API_KEY_DISABLED
@@ -10,13 +9,8 @@
 // visitor's language. The key is read as PublicApiFilter read it: the X-Api-Key value trimmed, else a Bearer token of
 // Authorization (any letter case); never a cookie. No log line holds a key or its hash: an invalid key gives one warning
 // a minute, with the count.
-//
-// /internal/apikey/check takes {"apiKey": <X-Api-Key as .NET joined it>, "authorization": <Authorization>} and answers
-// with the HTTP status: 200 {"ok": true, "name": <the key's name>} to run the handler, else the refusal itself, exactly
-// as a v1 GET gets it (status, envelope, Retry-After). The .NET side runs the handler only on that 200 (fail closed).
-import type { Context, Hono } from 'hono';
+import type { Context } from 'hono';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
-import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -26,15 +20,15 @@ import type { Log } from '../../signin/store.ts';
 import { hashKey } from './keys.ts';
 import { RateLimit } from './rate.ts';
 
-export const CHECK_PATH = '/internal/apikey/check';
 const TOUCH_INTERVAL_MS = 60_000;
 const TOUCH_DEADLINE_MS = 200;
 const WARN_EVERY_MS = 60_000;
 const BEARER = 'Bearer ';
 
-/** An answer of the Public API's error envelope (PublicApi.Error: Results.Json, the minimal API's relaxed encoder). */
-export function apiError(c: Context, status: 401 | 403 | 404 | 409 | 429 | 500, code: string, message: string, headers: Record<string, string> = {}): Response {
-    return c.body(toJson({ error: { code, message } }, 'relaxed'), status, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+/** An answer of the Public API's error envelope, with the minimal API's relaxed encoder; more: the numbers of INSUFFICIENT_QUANTITY. */
+export function apiError(c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503, code: string, message: string, headers: Record<string, string> = {},
+    more: { readonly requested?: number; readonly available?: number } = {}): Response {
+    return c.body(toJson({ error: { code, message, ...more } }, 'relaxed'), status, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
 }
 
 /** The key of a request: the X-Api-Key value trimmed, else a Bearer token; null when there is none. */
@@ -116,29 +110,4 @@ export class KeyCheck {
         this.log('warn', 'Public API requests with a key that is not valid', { count: this.invalid });
         [this.invalid, this.warned] = [0, at];
     }
-}
-
-/** The body of /internal/apikey/check: two texts or nulls; anything else is null (400). */
-async function checkBody(c: Context): Promise<{ apiKey: string | null; authorization: string | null } | null> {
-    let value: unknown;
-    try {
-        value = await c.req.json();
-    } catch {
-        return null;
-    }
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-    const { apiKey = null, authorization = null } = value as Record<string, unknown>;
-    const text = (v: unknown) => v === null || typeof v === 'string';
-    return text(apiKey) && text(authorization) ? { apiKey: apiKey as string | null, authorization: authorization as string | null } : null;
-}
-
-export function registerCheckRoute(app: Hono, keys: KeyCheck | null): void {
-    app.post(CHECK_PATH, async (c) => {
-        if (keys === null) return empty(c, 503);
-        const body = await checkBody(c);
-        if (body === null) return empty(c, 400);
-        const result = await keys.check(c, body.apiKey, body.authorization);
-        return result instanceof Response ? result
-            : c.body(toJson({ ok: true, name: result.name }, 'default'), 200, { 'Content-Type': 'application/json; charset=utf-8' });
-    });
 }

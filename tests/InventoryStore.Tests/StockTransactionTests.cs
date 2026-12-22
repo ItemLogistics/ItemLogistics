@@ -20,7 +20,6 @@ public class StockTransactionTests : IAsyncLifetime
         s => s.CheckOutAsync(new CheckOutItemDto(item, "Sam", quantity, null), 1, "alex"));
     private Task CheckIn(int record) => _db.Use<ICheckoutService>(s => s.CheckInAsync(new CheckInItemDto(record, null), 1, "alex"));
     private Task Consume(int item, int quantity = 1) => _db.Use<ICheckoutService>(s => s.ConsumeAsync(new ConsumeItemDto(item, quantity, null), 1, "alex"));
-    private Task Restock(int item, int quantity = 1) => _db.Use<ICheckoutService>(s => s.RestockAsync(new RestockItemDto(item, quantity, null), 1, "alex"));
     private Task<KitActionResultDto> CheckOutKit(int kit, int quantity = 1) => _db.Use<IKitService, KitActionResultDto>(
         s => s.CheckOutKitAsync(new KitActionDto(kit, quantity, "Sam"), 1, "alex"));
     private Task SendToMaintenance(int item, int quantity) => _db.Use<IMaintenanceService>(
@@ -91,13 +90,12 @@ public class StockTransactionTests : IAsyncLifetime
             () => CheckOut(drill),
             () => _db.Use<IInventoryService>(s => s.SetItemLocationAsync(drill, $"Shelf {i}", 1, "alex")),
             () => _db.Use<IInventoryService>(s => s.SetItemCategoryAsync(drill, i % 2 == 0 ? category.Id : null, 1, "alex")),
-            () => Restock(screws, 3),
             () => Consume(screws, 2),
             () => _db.Use<IInventoryService>(s => s.SetItemPublicAsync(screws, i % 2 == 0))
         }));
 
         Assert.Equal(15, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
-        Assert.Equal(115, (await _db.ItemAsync<ConsumableItem>(screws)).Quantity);
+        Assert.Equal(70, (await _db.ItemAsync<ConsumableItem>(screws)).Quantity);
         Assert.Empty(await _db.DifferencesAsync());
     }
 
@@ -111,7 +109,7 @@ public class StockTransactionTests : IAsyncLifetime
 
         Func<Task>[] actions =
         [
-            () => CheckOut(drill), () => CheckIn(open), () => CheckOutKit(kit), () => Consume(screws), () => Restock(screws), () => SendToMaintenance(drill, 1)
+            () => CheckOut(drill), () => CheckIn(open), () => CheckOutKit(kit), () => Consume(screws), () => SendToMaintenance(drill, 1)
         ];
         foreach (var action in actions) await Assert.ThrowsAsync<IOException>(action);
 
@@ -190,7 +188,7 @@ public class StockTransactionTests : IAsyncLifetime
 
         Func<Task>[] actions =
         [
-            () => CheckOut(drill, quantity), () => Consume(screws, quantity), () => Restock(screws, quantity),
+            () => CheckOut(drill, quantity), () => Consume(screws, quantity),
             () => CheckOutKit(kit, quantity), () => SendToMaintenance(drill, quantity)
         ];
         foreach (var action in actions)
@@ -240,10 +238,10 @@ public class StockTransactionTests : IAsyncLifetime
 
         Assert.Equal(0, await _db.Read(db => db.KitCheckouts.CountAsync()));
         Assert.Empty(await _db.DifferencesAsync());
+        // The record stays without its kit, so Node can still book the piece as found (server/test/stock-records.test.ts)
         var record = await _db.Read(db => db.CheckoutRecords.SingleAsync());
-        await _db.Use<ICheckoutService>(s => s.MarkFoundAsync(new MarkFoundDto(record.Id, null), 1, "alex"));
-        await CheckIn(record.Id);
-        Assert.Equal(5, (await _db.ItemAsync<ReusableItem>(drill)).AvailableQuantity);
+        Assert.Equal((drill, 2, true, null), (record.InventoryItemId, record.Quantity, record.IsLost, record.KitCheckoutId));
+        Assert.Equal(3, (await _db.ItemAsync<ReusableItem>(drill)).AvailableQuantity);
     }
 
     [Fact]

@@ -51,7 +51,7 @@ public class DatabaseBackupTests : IAsyncLifetime
         return command.ExecuteScalar();
     }
 
-    private Task RestoreAsync(string file) => _db.Use<DatabaseBackup>(b => b.RestoreAsync(file));
+    private Task RestoreAsync(string file, Func<bool, Task>? holdNode = null) => _db.Use<DatabaseBackup>(b => b.RestoreAsync(file, holdNode));
     private Task Consume(string? job = null) => _db.Use<ICheckoutService>(
         s => s.ConsumeAsync(new ConsumeItemDto(_screws, 1, null, job), 1, "alex"));
     private async Task<int> Stock() => (await _db.ItemAsync<ConsumableItem>(_screws)).Quantity;
@@ -179,6 +179,40 @@ public class DatabaseBackupTests : IAsyncLifetime
         Assert.Equal(Plenty - 1, await Stock());
         Assert.False(File.Exists(_db.File + ".bak.new"));
         Directory.Delete(_db.File + ".bak");
+    }
+
+    // #65 step 10: Node books too, so its writes are held back from before the first step until the restore is over
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NodesWritesAreHeldAroundTheRestore_AlsoWhenItFails(bool fails)
+    {
+        var backup = await BackupAsync();
+        await Consume();
+        if (fails) Directory.CreateDirectory(_db.File + ".bak");
+        var calls = new List<(bool On, bool Kept, int Stock)>();
+
+        var failure = await Record.ExceptionAsync(() => RestoreAsync(backup, async on => calls.Add((on, File.Exists(_db.File + ".bak"), await Stock()))));
+
+        Assert.Equal(fails, failure is not null);
+        Assert.Equal([(true, false, Plenty - 1), (false, !fails, fails ? Plenty - 1 : Plenty)], calls);
+        if (fails) Directory.Delete(_db.File + ".bak");
+    }
+
+    [Fact]
+    public async Task IfNodeDoesNotConfirmThePause_NothingChanges()
+    {
+        var (backup, calls) = (await BackupAsync(), new List<bool>());
+        await Consume();
+
+        await Assert.ThrowsAsync<IOException>(() => RestoreAsync(backup, on => { calls.Add(on); throw new IOException("no answer"); }));
+
+        Assert.Equal([true, false], calls);
+        Assert.Equal(Plenty - 1, await Stock());
+        Assert.False(File.Exists(_db.File + ".bak"));
+        // A release that fails is only logged: the restore itself is done
+        await RestoreAsync(backup, on => on ? Task.CompletedTask : throw new IOException("no answer"));
+        Assert.Equal(Plenty, await Stock());
     }
 
     [Theory]

@@ -30,7 +30,7 @@ public class NodeHostRulesTests
     [Fact]
     public void ClientsCannotSendInternalOrProxyHeadersToNode()
     {
-        foreach (var name in new[] { "X-Internal-Key", "x-internal-culture", "X-INTERNAL-Anything", "X-Forwarded-For",
+        foreach (var name in new[] { "X-Internal-Key", "x-internal-culture", "X-Internal-User", "X-INTERNAL-Anything", "X-Forwarded-For",
                      "x-forwarded-proto", "X-Original-For", "Forwarded" })
             Assert.True(NodeHostRules.IsKeptFromNode(name), name);
         foreach (var name in new[] { "Cookie", "Accept-Language", "X-Api-Key", "X-Local-Secret", "X-Internals", "Forwarded-For" })

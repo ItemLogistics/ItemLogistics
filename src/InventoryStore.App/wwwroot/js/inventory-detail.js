@@ -334,7 +334,7 @@ async function handleCheckOut() {
     }
     err.classList.add('d-none');
 
-    const res = await apiPost('CheckOutItem', { itemId: _currentItemId, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
+    const res = await bookItem('checkout', { itemId: _currentItemId, checkedOutBy: by, clientId, quantity: qty, notes, jobNumber: jobNumberFrom('co-job') });
     if (res.success) {
         document.getElementById('co-by').value = '';
         document.getElementById('co-client-id').value = '';
@@ -350,62 +350,35 @@ async function handleCheckOut() {
     }
 }
 
-async function handleCheckIn(recordId) {
-    const notes = (document.getElementById(`ci-notes-${recordId}`)?.value || '').trim();
-    const res = await apiPost('CheckInItem', { recordId, notes });
+// Books on one record with the note typed beside it (field: ci-notes- or found-notes-), then shows what is true now.
+async function bookRecord(action, recordId, field, done, failed) {
+    const notes = (document.getElementById(field + recordId)?.value || '').trim();
+    const res = await bookItem(action, { recordId, notes });
     if (res.success) {
-        showAlert('modal-alert', t('Checked in successfully.'), 'success');
+        showAlert('modal-alert', done, 'success');
         _needsReload = true;
         await refreshModal();
     } else {
-        showAlert('modal-alert', res.error || t('Check in failed.'), 'danger');
+        showAlert('modal-alert', res.error || failed, 'danger');
     }
 }
 
-async function handleMarkLost(recordId) {
-    const notes = (document.getElementById(`ci-notes-${recordId}`)?.value || '').trim();
-    const res = await apiPost('MarkLostItem', { recordId, notes });
-    if (res.success) {
-        showAlert('modal-alert', t('Marked as lost.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } else {
-        showAlert('modal-alert', res.error || t('Action failed.'), 'danger');
-    }
-}
-
-async function handleMarkFound(recordId) {
-    const notes = (document.getElementById(`found-notes-${recordId}`)?.value || '').trim();
-    const res = await apiPost('MarkFoundItem', { recordId, notes });
-    if (res.success) {
-        showAlert('modal-alert', t('Marked as found.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } else {
-        showAlert('modal-alert', res.error || t('Action failed.'), 'danger');
-    }
-}
+function handleCheckIn(recordId) { return bookRecord('checkin', recordId, 'ci-notes-', t('Checked in successfully.'), t('Check in failed.')); }
+function handleMarkLost(recordId) { return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.')); }
+function handleMarkFound(recordId) { return bookRecord('found', recordId, 'found-notes-', t('Marked as found.'), t('Action failed.')); }
 
 async function handleWriteOff(recordId, quantity) {
     const before = _currentItemData.quantity;
     if (!confirm(tn(quantity, 'Write off {0} lost piece for good? The quantity goes from {1} to {2}.',
         'Write off {0} lost pieces for good? The quantity goes from {1} to {2}.', before, Math.max(0, before - quantity)))) return;
-    const notes = (document.getElementById(`found-notes-${recordId}`)?.value || '').trim();
-    const res = await apiPost('WriteOffItem', { recordId, notes });
-    if (res.success) {
-        showAlert('modal-alert', t('Written off.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } else {
-        showAlert('modal-alert', res.error || t('Action failed.'), 'danger');
-    }
+    await bookRecord('writeoff', recordId, 'found-notes-', t('Written off.'), t('Action failed.'));
 }
 
 // Consume (−) and restock (+) share one quantity/notes control in the detail modal.
 async function handleConsume() {
     const qty   = parseInt(document.getElementById('adjust-qty').value) || 1;
     const notes = document.getElementById('adjust-notes').value.trim();
-    const res = await apiPost('ConsumeItem', { itemId: _currentItemId, quantity: qty, notes, jobNumber: jobNumberFrom('adjust-job') });
+    const res = await bookItem('consume', { itemId: _currentItemId, quantity: qty, notes, jobNumber: jobNumberFrom('adjust-job') });
     if (res.success) {
         document.getElementById('adjust-notes').value = '';
         clearJobNumber('adjust-job');
@@ -423,7 +396,7 @@ async function handleConsume() {
 async function handleRestock() {
     const qty   = parseInt(document.getElementById('adjust-qty').value) || 1;
     const notes = document.getElementById('adjust-notes').value.trim();
-    const res = await apiPost('RestockItem', { itemId: _currentItemId, quantity: qty, notes });
+    const res = await bookItem('restock', { itemId: _currentItemId, quantity: qty, notes });
     if (res.success) clearJobNumber('adjust-job');
     if (res.success) {
         document.getElementById('adjust-notes').value = '';
@@ -663,6 +636,13 @@ window.handleKitLost = async function (kitCheckoutId) {
         await refreshModal();
     } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
 };
+
+// A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has.
+async function bookItem(action, data) {
+    for (const name of ['notes', 'jobNumber']) if (data[name] === '') data[name] = null;
+    try { await apiSend('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg }; }
+    return { success: true };
+}
 
 async function apiPost(handler, data) {
     const token = document.getElementById('af-token').value;

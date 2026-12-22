@@ -1,0 +1,148 @@
+// The booking routes of one item (src/modules/stock/book-routes.ts, #65 step 10a): the roles, who books (X-Internal-User,
+// 503 without a readable one), the bodies, the answers, a refusal as plain text in the visitor's language, and a database
+// that stays busy, and a request the .NET app has given up (as processes: tests/node-host/apikey.test.mjs).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
+import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { answer, JSON_TYPE, rows, sentAgo, stepApp, type Call } from './step7-helpers.ts';
+import { stock } from './stock-helpers.ts';
+
+const encode = (value: unknown): string => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+const KIM = { id: 7, username: 'kim-ü', account: '7:2026' };
+
+function fixture(t: { after(fn: () => void): void }) {
+    const s = stock(t);
+    const drill = s.reusable('Drill', 5, 'DR-1'), screws = s.consumable('Screws', 20);
+    const lines: unknown[] = [];
+    const { call } = stepApp(s.file, undefined, undefined, { log: (level, msg) => lines.push([level, msg]) });
+    const post = (action: string, body: unknown, more: Call & { user?: string | null } = {}) => call(`/api/inventory/${action}`, {
+        method: 'POST', body, ...more, headers: { ...more.headers, ...(more.user === null ? {} : { [USER_HEADER]: more.user ?? encode(KIM) }) },
+    }).then(answer);
+    return { ...s, drill, screws, post, lines, call };
+}
+type Fixture = ReturnType<typeof fixture>;
+const taken = async (f: Fixture, quantity = 1): Promise<number> =>
+    (JSON.parse((await f.post('checkout', { itemId: f.drill, checkedOutBy: 'Sam', quantity }))[2]) as { id: number }).id;
+
+test('all seven book as the visitor, each with its answer', async (t) => {
+    const f = fixture(t);
+    const [status, type, text] = await f.post('checkout', { itemId: f.drill, checkedOutBy: 'Sam', quantity: 2, notes: 'süß', jobNumber: 'J-1' });
+    const at = '2026-12-15T12:00:00.000Z';
+    assert.deepEqual([status, type, text], [200, JSON_TYPE, `{"id":1,"inventoryItemId":${f.drill},"itemName":"Drill","checkedOutBy":"Sam","quantity":2,`
+        + `"checkedOutAt":"${at}","checkedInAt":null,"isLost":false,"notes":"süß","clientId":null,"jobNumber":"J-1","writtenOffAt":null,"writtenOffBy":null}`]);
+    const record = async (action: string) => JSON.parse((await f.post(action, { recordId: 1, notes: null }))[2]) as Record<string, unknown>;
+    const lost = await record('lost');
+    assert.deepEqual([lost['isLost'], lost['checkedInAt'], lost['notes']], [true, at, 'süß']);
+    assert.deepEqual((await record('found'))['checkedInAt'], null);
+    assert.equal((await record('checkin'))['checkedInAt'], at);
+    const second = await taken(f);
+    await f.post('lost', { recordId: second });
+    const gone = JSON.parse((await f.post('writeoff', { recordId: second, notes: 'river' }))[2]) as Record<string, unknown>;
+    assert.deepEqual([gone['writtenOffBy'], gone['writtenOffAt'], gone['notes']], ['kim-ü', at, 'river']);
+    assert.deepEqual(await f.post('consume', { itemId: f.screws, quantity: 3, notes: null }), [200, null, '']);
+    assert.deepEqual(await f.post('restock', { itemId: f.screws, quantity: 5, notes: null }), [200, null, '']);
+    assert.deepEqual([f.counters(f.drill), f.counters(f.screws).quantity], [{ quantity: 4, checkedOut: 0, lost: 0 }, 22]);
+    assert.deepEqual([...new Set(f.logs().map((l) => `${String(l['UserId'])} ${String(l['Username'])}`))], ['7 kim-ü'], 'the login name, never the display name');
+    assert.deepEqual(f.logs().map((l) => l['Action']), ['CheckOut', 'Lost', 'Found', 'CheckIn', 'CheckOut', 'Lost', 'WriteOff', 'Consume', 'Restock']);
+});
+
+test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
+    const f = fixture(t);
+    const before = f.everything();
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock']) {
+        const staff = ['checkout', 'checkin', 'consume'].includes(action);
+        for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
+            const [status, , text] = await f.post(action, {}, { roles });
+            assert.deepEqual([status, text !== ''], allowed ? [400, true] : [403, false], `${action} ${roles}`);
+        }
+        assert.equal((await stepApp(null).call(`/api/inventory/${action}`, { method: 'POST', body: {} })).status, 503, 'no database');
+    }
+    assert.equal(f.everything(), before);
+});
+
+test('without a readable user 503, and nothing is booked', async (t) => {
+    const f = fixture(t);
+    const before = f.everything();
+    const body = { itemId: f.drill, checkedOutBy: 'Sam', quantity: 1 };
+    const broken = [null, '', '%%%', '{"id":1}', encode('nope'), encode('null'), encode([1]), encode({ ...KIM, id: 0 }), encode({ ...KIM, id: -1 }),
+        encode({ ...KIM, id: 1.5 }), encode({ ...KIM, id: '7' }), encode({ id: 7, account: 'a' }), encode({ ...KIM, username: '' }), encode({ id: 7, username: 'kim' }),
+        Buffer.from([0xff, 0xfe]).toString('base64url'), `${encode(KIM)}=`, `${encode(KIM)}, ${encode(KIM)}`];
+    for (const user of broken) assert.deepEqual(await f.post('checkout', body, { user }), [503, null, ''], String(user));
+    assert.equal(f.everything(), before);
+    assert.deepEqual(f.lines[0], ['error', 'a booking without a readable user was not made']);
+    assert.equal((await f.post('checkout', body))[0], 200);
+});
+
+test('bodies: null is 400 empty, one that cannot be read 400 with the text; missing members are 0 or none', async (t) => {
+    const f = fixture(t);
+    const invalid = [400, JSON_TYPE, '{"error":"The request is not valid."}'];
+    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock']) {
+        assert.deepEqual(await f.post(action, 'null'), [400, null, ''], action);
+        for (const bad of ['', '{', '[]', '{"notes":5}', '{"itemId":"x","recordId":"x"}']) assert.deepEqual(await f.post(action, bad), invalid, `${action} ${bad}`);
+        assert.deepEqual(await f.post(action, '{}', { type: 'text/plain' }), invalid);
+        assert.deepEqual(await f.post(action, '{}', { culture: 'de' }), [400, 'text/plain',
+            ['checkout', 'consume', 'restock'].includes(action) ? 'Die Menge muss mindestens 1 sein.' : 'Ausleihe nicht gefunden.'], action);
+    }
+    assert.deepEqual(await f.post('checkout', '{"itemId":2147483648,"quantity":1}'), invalid);
+});
+
+test('a refusal: 400 with its text as text/plain, in the language of the visitor', async (t) => {
+    const f = fixture(t);
+    const body = { itemId: f.drill, checkedOutBy: 'Sam', quantity: 6 };
+    assert.deepEqual(await f.post('checkout', body), [400, 'text/plain', 'Only 5 available. Cannot check out 6.']);
+    assert.deepEqual((await f.post('checkout', { ...body, itemId: 999 }, { culture: 'de' })), [400, 'text/plain', 'Artikel nicht gefunden.']);
+    const id = await taken(f);
+    await f.post('checkin', { recordId: id });
+    assert.deepEqual(await f.post('checkin', { recordId: id }), [400, 'text/plain', 'This item is already checked in.']);
+    assert.deepEqual(await f.post('consume', { itemId: f.screws, quantity: 21 }), [400, 'text/plain', 'Only 20 in stock. Cannot consume 21.']);
+    assert.deepEqual(await f.post('restock', { itemId: f.screws, quantity: 2_147_483_647 }), [400, 'text/plain', 'Quantity must be at most 2147483647.']);
+});
+
+test('a database that stays busy: 503 with the text, nothing booked; any other error is a 500', async (t) => {
+    const s = stock(t);
+    const drill = s.reusable('Drill', 5);
+    const body = { itemId: drill, checkedOutBy: 'Sam', quantity: 1 }, headers = { [USER_HEADER]: encode(KIM) };
+    const failing = (error: Error) => stepApp(s.file, undefined, (db) => ({ ...db, write: () => Promise.reject(error) }));
+    const busy = failing(Object.assign(new Error('database is locked'), { errcode: 5 }));
+    const send = (app: ReturnType<typeof stepApp>, culture: string) => app.call('/api/inventory/checkout', { method: 'POST', body, headers, culture }).then(answer);
+    assert.deepEqual(await send(busy, 'en'), [503, JSON_TYPE, '{"error":"The data is in use right now. Nothing was booked. Try again."}']);
+    assert.deepEqual(await send(busy, 'de'), [503, JSON_TYPE, '{"error":"Die Daten werden gerade verwendet. Es wurde nichts gebucht. Bitte erneut versuchen."}']);
+    assert.deepEqual(await send(failing(new Error('disk')), 'en'), [500, null, '']);
+    assert.equal(rows(s.file, 'SELECT count(*) AS n FROM CheckoutRecords')[0]!['n'], 0);
+});
+
+test('a request the .NET app has given up is not booked by any of the seven, also when it was waiting for the lock', async (t) => {
+    t.after(releaseWrites);
+    const f = fixture(t);
+    const out = await taken(f), lost = await taken(f);
+    await f.post('lost', { recordId: lost });
+    const before = f.everything();
+    const bodies = { checkout: { itemId: f.drill, checkedOutBy: 'Sam', quantity: 1 }, checkin: { recordId: out }, lost: { recordId: out }, found: { recordId: lost },
+        writeoff: { recordId: lost }, consume: { itemId: f.screws, quantity: 1 }, restock: { itemId: f.screws, quantity: 1 } };
+    for (const [action, body] of Object.entries(bodies)) {
+        assert.equal((await f.post(action, body, { signal: AbortSignal.abort() }))[0], 503, action);
+        // Sent on 12 s ago or more, with the connection still open: the app may answer before it closes. Without the time too.
+        for (const headers of [sentAgo(12_000), sentAgo(60_000), { [SENT_HEADER]: '' }, { [SENT_HEADER]: '-1' }, { [SENT_HEADER]: '1, 2' }])
+            assert.equal((await f.post(action, body, { headers }))[0], 503, `${action} ${headers[SENT_HEADER]}`);
+        const request = new AbortController();
+        holdWrites(60_000);
+        const waiting = f.post(action, body, { signal: request.signal });
+        await sleep(20);
+        request.abort();
+        releaseWrites();
+        assert.equal((await waiting)[0], 503, `${action}, waiting`);
+        assert.equal(f.everything(), before, action);
+    }
+    // What is left of the 12 s is the time a booking waits
+    holdWrites(60_000);
+    const started = performance.now();
+    assert.equal((await f.post('consume', bodies.consume, { headers: sentAgo(11_900) }))[0], 503);
+    assert.ok(performance.now() - started < 5_000);
+    releaseWrites();
+    assert.equal(f.everything(), before);
+    // The same bodies are booked for a request that is still there
+    for (const action of ['checkout', 'found', 'consume', 'restock'] as const)
+        assert.equal((await f.post(action, bodies[action], { signal: new AbortController().signal }))[0], 200, action);
+});

@@ -268,6 +268,17 @@ test('a booking without an answer does not claim it was not sent', async () => {
     assert.doesNotMatch(window.noAnswer(), /Not sent/);
 });
 
+test('a refused booking shows the text of its answer: plain, or the error of a JSON answer', async () => {
+    const refusal = (status, text) => siteScript({ network: async () => ({ ok: false, status, url: 'http://localhost/api/inventory/checkout', text: async () => text }) })
+        .window.apiSend('/api/inventory/checkout', { itemId: 1 }).then(() => 'booked', message => message);
+    assert.equal(await refusal(400, 'Only 5 available. Cannot check out 6.'), 'Only 5 available. Cannot check out 6.');
+    assert.equal(await refusal(503, '{"error":"The data is in use right now."}'), 'The data is in use right now.');
+    assert.equal(await refusal(400, '{"error":"The request is not valid."}\n'), 'The request is not valid.');
+    // Braces that hold no error text are shown as they are, an error page never
+    for (const text of ['{"message":"x"}', '{Drill} is not available.']) assert.equal(await refusal(400, text), text);
+    assert.equal(await refusal(500, '<html></html>'), 'Something went wrong ({0}).');
+});
+
 test('without a network a booking is not sent at all, and says so', async () => {
     const { window, calls } = siteScript({ online: false });
     await assert.rejects(window.apiSend('/api/inventory/checkout', { itemId: 1 }), message => message === window.noConnection());

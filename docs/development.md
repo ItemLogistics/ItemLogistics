@@ -81,18 +81,20 @@ and forwards the routes that have moved (the list: `server/forwarded-routes.json
 |---|---|
 | setting up the database at every start | the network side: ports, HTTPS, proxy mode, tunnels |
 | the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the content of the Inventory, Clients, Reports, Settings and Terminal pages |
-| the frame of the pages (menu, header, scan and item windows) | bookings of stock, also those of the Public API |
+| the frame of the pages (menu, header, scan and item windows) | the other bookings of stock: kits, scan lists, moves, the item form |
 | the dashboard, My Account, the public page, the user guide and the offline page | clients, kits, jobs, maintenance and number templates |
 | pushes, webhooks and mail | users, settings, backup and restore in the browser |
 | vendors, item costs, valuation, forecast, the online lookups, safety data sheets | the error page and `/health` |
-| API keys and the reads of the Public API; translations, language switch, app manifests | |
+| bookings of one item: check out, return, lost, found, write off, use, restock | |
+| the Public API and its keys; translations, language switch, app manifests | |
 
 The C# handlers of these routes are deleted when Node takes them over, and there is no switching back; the way back is
 `itemlogistics-update rollback --keep-data` to the previous release. While Node is not ready (just after a start, or
 after a crash until it is started again after 1, 2, 4 … 60 s), these routes, `/health?node=1`, the framed pages and
 Node's own pages answer 503 "Node server unavailable" (a page that needs a sign-in: the sign-in check's 503); the error
-page, `/health` and static files work. Node sets up the tables before the app answers; both share one database file, the
-stock counts are .NET's (`tests/shared-db`).
+page, `/health` and static files work. Node sets up the tables before the app answers; both share one database file
+and both write the stock counts, each booking in one `BEGIN IMMEDIATE` transaction (`server/README.md`, "One database file";
+tested by `tests/shared-db`).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
 C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

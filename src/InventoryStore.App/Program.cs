@@ -22,17 +22,12 @@ using System.Security.Claims;
 
 namespace InventoryStore.App;
 
-internal record CheckOutRequest(int ItemId, string CheckedOutBy, int Quantity, string? Notes, int? ClientId = null, string? JobNumber = null);
 internal record MoveItemRequest(int ItemId, int LocationId);
 internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
 internal record QuickCreateClientRequest(string Name);
 internal record MaintenanceOutRequest(int ItemId, int Quantity = 1, int? VendorId = null, string? Notes = null);
 internal record MaintenanceReturnRequest(int ItemId, string? Notes = null);
 internal record MaintenanceScheduleRequest(int ItemId, string? LastMaintainedDate, int IntervalValue, int IntervalUnit, string? Notes);
-internal record CheckInRequest(int RecordId, string? Notes);
-internal record MarkLostRequest(int RecordId, string? Notes);
-internal record ConsumeRequest(int ItemId, int Quantity, string? Notes, string? JobNumber = null, int? ClientId = null);
-internal record RestockRequest(int ItemId, int Quantity, string? Notes);
 internal record KitActionRequest(int KitId, int Quantity = 1, string? CheckedOutBy = null, int? ClientId = null, string? Notes = null, bool AllowPartialFallback = false, string? JobNumber = null);
 internal record KitCheckoutRefRequest(int KitCheckoutId);
 internal record KitConsumableUsageInput(int ConsumableItemId, int UsedQuantity);
@@ -356,9 +351,6 @@ internal class Program
             endpoints.MapScanMoves();
             endpoints.MapRazorPages();
 
-            // ── Public API: its two stock POSTs (the key check, the reads and the keys are Node's) ────────────
-            endpoints.MapPublicApi();
-
             // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder) ────────
             endpoints.MapGet("/api/local/status", (HttpContext ctx, LocalApiSecret secret, TunnelService tunnel) =>
             {
@@ -544,86 +536,6 @@ internal class Program
                     return Results.Ok(await checkout.GetItemStatusAsync(created.Id));
                 }
                 catch (InvalidOperationException ex)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
-            endpoints.MapPost("/api/inventory/checkout", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, ICheckoutService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<CheckOutRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    var record = await svc.CheckOutAsync(new Application.DTOs.CheckOutItemDto(dto.ItemId, dto.CheckedOutBy, dto.Quantity, dto.Notes, dto.ClientId, dto.JobNumber), uid, uname);
-                    return Results.Ok(record);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
-            endpoints.MapPost("/api/inventory/checkin", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, ICheckoutService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<CheckInRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    var record = await svc.CheckInAsync(new Application.DTOs.CheckInItemDto(dto.RecordId, dto.Notes), uid, uname);
-                    return Results.Ok(record);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
-            endpoints.MapPost("/api/inventory/lost", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, ICheckoutService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<MarkLostRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    var record = await svc.MarkLostAsync(new Application.DTOs.MarkLostDto(dto.RecordId, dto.Notes), uid, uname);
-                    return Results.Ok(record);
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
-            endpoints.MapPost("/api/inventory/consume", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, ICheckoutService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<ConsumeRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    await svc.ConsumeAsync(new Application.DTOs.ConsumeItemDto(dto.ItemId, dto.Quantity, dto.Notes, dto.JobNumber, dto.ClientId), uid, uname);
-                    return Results.Ok();
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
-            endpoints.MapPost("/api/inventory/restock", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, ICheckoutService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<RestockRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    await svc.RestockAsync(new Application.DTOs.RestockItemDto(dto.ItemId, dto.Quantity, dto.Notes), uid, uname);
-                    return Results.Ok();
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
                 {
                     return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
                 }

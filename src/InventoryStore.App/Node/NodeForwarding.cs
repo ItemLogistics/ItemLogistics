@@ -91,14 +91,19 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
                 request.Headers.Remove(name);
             request.RequestUri = new Uri(destinationPrefix.TrimEnd('/')
                 + NodeHostRules.CanonicalPath(route.Target, context.Request.RouteValues) + context.Request.QueryString);
-            // A repeated key header as .NET and PublicApiFilter read it (StringValues.ToString(): no empties, joined by ',')
+            // A repeated key header as .NET reads it (StringValues.ToString(): no empties, joined by ',')
             foreach (var name in (string[])["X-Api-Key", "Authorization"])
                 if (context.Request.Headers[name] is { Count: > 1 } value && request.Headers.Remove(name))
                     request.Headers.TryAddWithoutValidation(name, value.ToString());
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
-            if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole
+            // The monotonic clock, in ns: 12 s after it Node books nothing, so never after the 503 of Config (guard.ts bookingTime)
+            request.Headers.Add("X-Internal-Sent", $"{System.Diagnostics.Stopwatch.GetTimestamp()}");
+            if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole, and who it is
+            {
                 request.Headers.TryAddWithoutValidation(NodeHostRules.RolesHeader, NodeShell.Roles(context.User));
+                request.Headers.TryAddWithoutValidation(NodeHostRules.UserHeader, NodeShell.User(context.User));
+            }
             if (route.Shell) request.Headers.TryAddWithoutValidation(NodeShell.Header, NodeShell.Encode(context));
         }
 

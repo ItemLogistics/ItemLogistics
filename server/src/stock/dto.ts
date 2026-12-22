@@ -1,0 +1,63 @@
+// A checkout record as the bookings and the item status answer it (#65 step 10): the row as it is stored, and its JSON with
+// the members of CheckoutRecordDto in their order.
+import type { Row } from '../db/sqlite.ts';
+import { apiDate } from '../lib/answers.ts';
+import type { Json } from '../lib/dotnet-json.ts';
+import { int32 } from './items.ts';
+
+/** A row of CheckoutRecords. The times are the stored texts (UTC, as EF writes them; efDate for a new one). */
+export interface RecordRow {
+    readonly id: number;
+    readonly itemId: number;
+    readonly checkedOutBy: string;
+    readonly quantity: number;
+    readonly checkedOutAt: string;
+    readonly checkedInAt: string | null;
+    readonly isLost: boolean;
+    readonly notes: string | null;
+    readonly clientId: number | null;
+    readonly jobNumber: string | null;
+    readonly writtenOffAt: string | null;
+    readonly writtenOffBy: string | null;
+    /** The kit checkout this record is a member of; not part of the JSON. */
+    readonly kitCheckoutId: number | null;
+}
+
+/** The columns recordRow reads, for a SELECT from "CheckoutRecords" AS "r". */
+export const RECORD_COLUMNS = '"r"."Id", "r"."InventoryItemId", "r"."CheckedOutBy", "r"."Quantity", "r"."CheckedOutAt", "r"."CheckedInAt", '
+    + '"r"."IsLost", "r"."Notes", "r"."ClientId", "r"."JobNumber", "r"."WrittenOffAt", "r"."WrittenOffBy", "r"."KitCheckoutId"';
+
+/** A TEXT column that may be NULL. */
+export const textOrNull = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+
+/** An int column that may be NULL. */
+export const intOrNull = (value: unknown, what: string): number | null =>
+    (value === null || value === undefined ? null : int32(value, what));
+
+/** A bool column; NULL (only a kit has AllowPartial) is false. */
+export const flag = (value: unknown): boolean => Number(value ?? 0) !== 0;
+
+/** A DateOnly column as the API writes it: yyyy-MM-dd, without a time somebody stored behind it. */
+export function dateOnly(value: unknown): string | null {
+    const text = textOrNull(value);
+    return text === null ? null : (text.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? text);
+}
+
+export function recordRow(r: Row): RecordRow {
+    return {
+        id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
+        quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textOrNull(r['CheckedInAt']),
+        isLost: flag(r['IsLost']), notes: textOrNull(r['Notes']), clientId: intOrNull(r['ClientId'], 'ClientId'),
+        jobNumber: textOrNull(r['JobNumber']), writtenOffAt: textOrNull(r['WrittenOffAt']), writtenOffBy: textOrNull(r['WrittenOffBy']),
+        kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'),
+    };
+}
+
+/** CheckoutRecordDto (CheckoutService.MapRecord). */
+export function recordJson(record: RecordRow, itemName: string): Json {
+    return {
+        id: record.id, inventoryItemId: record.itemId, itemName, checkedOutBy: record.checkedOutBy, quantity: record.quantity,
+        checkedOutAt: apiDate(record.checkedOutAt), checkedInAt: apiDate(record.checkedInAt), isLost: record.isLost, notes: record.notes,
+        clientId: record.clientId, jobNumber: record.jobNumber, writtenOffAt: apiDate(record.writtenOffAt), writtenOffBy: record.writtenOffBy,
+    };
+}

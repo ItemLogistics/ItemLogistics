@@ -1,6 +1,6 @@
 // stock-writes.mjs: finds every .NET write to the stock tables that does not run inside StockTransaction.RunAsync (#65).
-// Node may only write these tables once every .NET write to them waits for the same database lock (BEGIN IMMEDIATE,
-// which RunAsync takes). Run it by hand to see the list: node tests/shared-db/stock-writes.mjs
+// Node writes these tables too, so every .NET write to them must wait for the same database lock (BEGIN IMMEDIATE, which
+// RunAsync takes). Run it by hand to see the list: node tests/shared-db/stock-writes.mjs
 //
 // How it works, on the C# source with comments and strings blanked out:
 // 1. A write method is a method of a repository (src/*/Repositories) that saves (SaveChanges, ExecuteUpdate,
@@ -294,7 +294,8 @@ export const stockWriteMethods = root => writeMethods(scan(root));
 // follows, as "update ${x}" is also English). Its key is "<file> :: <table> :: <keyword>", the table and keyword as
 // stockTables and SQL write them, an UPDATE with its SET columns sorted ("UPDATE(VendorId)"; a column from a variable,
 // or a clause not known to its end, is <dynamic>), so the same file writing another column later is a new key.
-// tests/shared-db/stock-writes-node-allowed.json lists the keys allowed, with the reason.
+// tests/shared-db/stock-writes-node-allowed.json lists the keys allowed, with the reason; the bookings of
+// server/src/stock/ need no entry (booked).
 
 // Replaces // and /* */ comments of TypeScript with spaces, keeping strings, template literals (with ${ } inside) and
 // regular expressions as they are, and every offset and line. strings, when given, gets the span of each string and
@@ -397,8 +398,20 @@ function setColumns(code, from, span) {
 // The source files of Node the scan reads: TypeScript and JavaScript in each module flavour (not .d.ts declarations)
 export const NODE_SOURCE = /\.[cm]?[jt]s$/;
 
-// Every write of Node to a stock table: { key, file, line, table, write }. Several places of a file with one key are
-// reported once, at the first.
+// Whether the code at `at` of a file under server/src/stock/ lies in a top-level function whose first parameter is a
+// StockChange of change.ts (#65 step 10a). Only bookStock makes one, inside BEGIN IMMEDIATE, so such a write needs no
+// entry. Read by the layout of the source: the last line before it that starts in the first column (a line that starts
+// with ")" goes on with a signature) must be the function's; anything else counts as not booked.
+const takesChange = /^(?:export\s+)?(?:async\s+)?function\s+\w+\s*(?:<[^()]*>)?\(\s*\w+\s*:\s*StockChange\s*[,)]/;
+const importsChange = /^import\s+(?:type\s+)?\{[^}]*\bStockChange\b(?!\s+as\b)[^}]*\}\s+from\s+'(?:\.\/|(?:\.\.\/)+)change\.ts'/m;
+function booked(file, code, at) {
+    if (!file.startsWith('server/src/stock/') || !importsChange.test(code)) return false;
+    const start = [...code.slice(0, at).matchAll(/^[^\s)]/gm)].at(-1)?.index;
+    return start !== undefined && takesChange.test(code.slice(start, at));
+}
+
+// Every write of Node to a stock table: { key, file, line, table, write, booked }. Several places of a file with one key
+// are reported once, at the first that is not booked, else at the first.
 export function findNodeStockWrites(root) {
     const found = new Map();
     const walk = dir => {
@@ -422,7 +435,8 @@ export function findNodeStockWrites(root) {
                 const span = strings.filter(([start, end]) => start < set && set < end).sort((a, b) => b[0] - a[0])[0];
                 const write = keyword === 'UPDATE' && m[2] !== undefined && after ? `UPDATE(${setColumns(code, set, span).join(',')})` : keyword;
                 const key = `${file} :: ${table} :: ${write}`;
-                if (!found.has(key)) found.set(key, { key, file, line: lineOf(code, m.index), table, write });
+                const place = { key, file, line: lineOf(code, m.index), table, write, booked: booked(file, code, m.index) };
+                if (!found.has(key) || (found.get(key).booked && !place.booked)) found.set(key, place);
             }
         }
     };
@@ -437,5 +451,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     else for (const w of all.filter(w => !w.inside)) console.log(`${w.file}:${w.line}  ${w.member}  ${w.write}`);
     const methods = [...new Set(stockWriteMethods(root).values())].reduce((n, w) => n + w.names.size, 0);
     console.log(`${methods} repository methods write stock tables; ${all.length} places write, ${all.filter(w => !w.inside).length} of them outside a stock transaction`);
-    for (const w of findNodeStockWrites(root)) console.log(`node  ${w.file}:${w.line}  ${w.key}`);
+    for (const w of findNodeStockWrites(root)) console.log(`${w.booked ? 'booked' : 'node  '}  ${w.file}:${w.line}  ${w.key}`);
 }

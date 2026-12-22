@@ -4,8 +4,8 @@ const q=(s,...a)=>{const d=new DatabaseSync(live,{timeout:20000}); const r=d.pre
 const item=q("select Id,Name,Quantity,CheckedOutCount c,LostCount l,OutForMaintenanceCount m from InventoryItems where ItemType in (1,'Reusable') and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=3 limit 1")[0]; console.log('     item',JSON.stringify(item));
 const client=q('select Id,FirstName from Clients limit 1')[0];
 const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; page.on('pageerror',e=>errs.push(e.message)); const asks=[]; let answer=false; page.on('dialog',d=>{asks.push(d.message()); answer?d.accept():d.dismiss();});
-await page.goto('/Inventory'); const api=(h,d)=>page.evaluate(([h,d])=>apiPost(h,d),[h,d]);
-await api('CheckOutItem',{itemId:item.Id,checkedOutBy:client.FirstName,clientId:client.Id,quantity:2,notes:'',jobNumber:''}); let rec=q('select max(Id) i from CheckoutRecords')[0].i; await api('MarkLostItem',{recordId:rec,notes:''});
+await page.goto('/Inventory'); const api=(h,d)=>page.evaluate(([h,d])=>bookItem(h,d),[h,d]);
+await api('checkout',{itemId:item.Id,checkedOutBy:client.FirstName,clientId:client.Id,quantity:2,notes:'',jobNumber:''}); let rec=q('select max(Id) i from CheckoutRecords')[0].i; await api('lost',{recordId:rec,notes:''});
 await page.goto('/Inventory?open='+item.Id); await page.waitForTimeout(900); const visible=await page.locator('#lost-checkouts-section').isVisible(); if(!visible){await page.evaluate(i=>openItemModal?.(i),item.Id).catch(()=>{}); await page.waitForTimeout(900);} 
 const btn=page.locator(`#lost-checkouts-list button[onclick^="handleWriteOff(${rec},"]`); ok(await btn.isVisible(),'button next to found'); await page.locator('#lost-checkouts-section').scrollIntoViewIfNeeded(); await page.screenshot({path:O+'wo-item.png'});
 await btn.click(); await page.waitForTimeout(300); ok(asks.length===1&&q('select Quantity x from InventoryItems where Id=?',item.Id)[0].x===item.Quantity,'cancel changes nothing',asks[0]);
@@ -13,7 +13,7 @@ answer=true; await page.fill(`#found-notes-${rec}`,'In den Fluss gefallen, <b>we
   const now=q('select Quantity x,LostCount l,CheckedOutCount c from InventoryItems where Id=?',item.Id)[0];
   ok(now.x===item.Quantity-2&&now.l===item.l,'quantity lowered, not lost any more',JSON.stringify(now)); ok(!await btn.isVisible(),'gone from the lost list');
   ok(await page.locator('#modal-stat-qty, #modal-stat-total').first().innerText().then(t=>true),'stats',await page.locator('#modal-alert').innerText());
-let r=await api('MarkFoundItem',{recordId:rec,notes:''}); ok(!r.success,'found is refused',r.error); r=await api('WriteOffItem',{recordId:rec,notes:''}); ok(!r.success,'second time is refused',r.error);
+let r=await api('found',{recordId:rec,notes:''}); ok(!r.success,'found is refused',r.error); r=await api('writeoff',{recordId:rec,notes:''}); ok(!r.success,'second time is refused',r.error);
 await page.goto('/Clients'); await page.evaluate(i=>openClientView(i),client.Id); await page.waitForTimeout(900);
   const t=await page.locator('#view-modal-body').innerText();
   ok(/Abgeschrieben\s+.*testadmin/.test(t),'client history says who and when',t.match(/Abgeschrieben[^\n]*\n[^\n]*/)?.[0].replace('\n',' | '));
@@ -32,8 +32,8 @@ await page.setViewportSize({width:390,height:800}); await page.goto('/Reports?ta
 for(const [role,name] of [[2,'viewer'],[3,'staff']]){ await api; q('update Users set Role=? where Username=?',role,'testadmin');
   const v=await open(port,{locale:'de-DE'});
   const res=await v.page.evaluate(async i=>{const tok=document.querySelector('[name=__RequestVerificationToken]')?.value||document.getElementById('af-token')?.value||'';
-  const r=await fetch('/Inventory?handler=WriteOffItem',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','RequestVerificationToken':tok},body:'recordId='+i});
+  const r=await fetch('/api/inventory/writeoff',{method:'POST',headers:{'Content-Type':'application/json','RequestVerificationToken':tok},body:JSON.stringify({recordId:i,notes:null})});
   return r.status+' '+r.url.replace(location.origin,'')+' '+(await r.text()).slice(0,80);},rec); if(name==='viewer'){await v.page.goto('/Inventory');
-  console.log('     viewer with token:',JSON.stringify(await v.page.evaluate(i=>apiPost('WriteOffItem',{recordId:i,notes:''}),rec)));
-  } ok(!res.startsWith('200 /Inventory')||res.includes('false'),name+' refused',res.slice(0,90).replace(/\s+/g,' ')); await v.browser.close(); }
+  console.log('     viewer with token:',JSON.stringify(await v.page.evaluate(i=>bookItem('writeoff',{recordId:i,notes:''}),rec)));
+  } ok(res.startsWith('403 '),name+' refused',res.slice(0,90).replace(/\s+/g,' ')); await v.browser.close(); }
 q("update Users set Role=0 where Username='testadmin'"); ok(!errs.length,'no script errors',errs.join('|')); await browser.close(); console.log(bad?bad+' FAILED':'all ok');

@@ -29,10 +29,11 @@ export default [
         summary: 'A body that is not JSON, or JSON of the wrong types, gets 400 with a short JSON error instead of 500',
         level: 'must',
         step: 10,
-        keys: ['unsafe-inventory|{move-form,checkout-wrong-type}|*|*'],
+        keys: ['unsafe-inventory|move-form|*|*'],
         expect: { status: 400, type: 'application/json', body: { error: ANY } },
-        note: '#80 item 2, decided: 400 with a short, translated JSON error {"error": "..."}; the text is not pinned. The '
-            + 'variants without the token answer 400, empty, as recorded: the token is checked before the body.',
+        note: '#80 item 2, decided: 400 with a short, translated JSON error {"error": "..."}; the text is not pinned. '
+            + 'checkout-wrong-type answers so since step 10a. The variants without the token answer 400, empty, as '
+            + 'recorded: the token is checked before the body.',
     },
     {
         id: 'client-delete-unlinks-records',

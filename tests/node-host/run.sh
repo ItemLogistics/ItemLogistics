@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# run.sh: the app with the Node server beside it, as processes (host.test.mjs, and apikey.test.mjs: the Public API's
-# key check fails closed, passes Node's 429 on and reads a repeated X-Api-Key or Authorization alike on every route;
+# run.sh: the app with the Node server beside it, as processes (host.test.mjs, and apikey.test.mjs: a
+# booking while Node cannot answer, Node's 429, a repeated X-Api-Key or Authorization on every route, who a booking is by;
 # frame.test.mjs: a page whose frame Node does not give answers 503, the error page a frame of its own;
 # fixtures.test.mjs: the token and hash fixtures of tests/fixtures, RECORD=1 writes them;
 # guide.test.mjs: the user guide's files against tests/fixtures/guide-files.json, the guide page and the sign-in page

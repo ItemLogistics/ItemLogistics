@@ -3,8 +3,8 @@
 // api module on and one key. Then per
 // server, after 5 that warm up: BENCH_V1_LISTS (default 20) GET /api/v1/consumables one after the other (every second
 // one with q=consumable 1, which most items hold, so the filter is measured too), and then
-// BENCH_V1_POSTS (default 100) POST .../consume of one, each one a key check (in Node since 7h: .NET asks
-// /internal/apikey/check first). Prints p50 and p95 in ms per server of the list and the consume, and the event loop
+// BENCH_V1_POSTS (default 100) POST .../consume of one, each one a key check and a booking (both in Node
+// since step 10a). Prints p50 and p95 in ms per server of the list and the consume, and the event loop
 // delay of Node during the lists (p99 and max, from loop-delay.mjs, when the server runs under loop-node.sh with
 // BENCH_LOOP_DIR=<data dir>/loop, as run.sh starts it). With a second server, the first is the baseline: the two lists
 // must be equal byte for byte but for the item ids, and the run exits 1 when they differ, the loop delay p99 of the

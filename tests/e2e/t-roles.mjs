@@ -1,8 +1,8 @@
 // t-roles.mjs <port>: what each role may do (#25, #47). One user per role with the test admin's password (made here),
 // the public view on, a long item name. The tunnel API answers 403 for every role but Admin; a Viewer gets 403 for a
 // checkout, Manager and Staff get the quantity refused; every role can open the client list. Then, as Admin: the refusal
-// messages of the item page, a kit that is out cannot be deleted, the Terminal's maintenance warnings, and no sideways
-// scrolling at 390 px.
+// messages of the item page, a return keeps the old note, a kit that is out cannot be deleted, the Terminal's maintenance
+// warnings, and no sideways scrolling at 390 px.
 import { open, ok, summary, PASS, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -37,10 +37,18 @@ for (const [n, , role] of users) {
 // the refusals of the item page say why
 await page.goto('/Inventory');
 const msg = await page.evaluate(async () => [
-  await apiPost('CheckOutItem', { itemId: 1, checkedOutBy: 'x', quantity: 9999, notes: '' }), await apiPost('RestockItem', { itemId: 1, quantity: -5, notes: '' }),
-  await apiPost('ConsumeItem', { itemId: 999999, quantity: 1, notes: '' }), await apiPost('CheckInItem', { recordId: 99999, notes: '' }),
-  await apiPost('MarkFoundItem', { recordId: 1, notes: '' }), await apiPost('MarkLostItem', { recordId: 99999, notes: '' })]);
+  await bookItem('checkout', { itemId: 1, checkedOutBy: 'x', quantity: 9999, notes: '' }), await bookItem('restock', { itemId: 1, quantity: -5, notes: '' }),
+  await bookItem('consume', { itemId: 999999, quantity: 1, notes: '' }), await bookItem('checkin', { recordId: 99999, notes: '' }),
+  await bookItem('found', { recordId: 1, notes: '' }), await bookItem('lost', { recordId: 99999, notes: '' })]);
 ok(msg.every(m => m && m.success === false && m.error), 'item page: six wrong requests refused, each with a reason', msg.map(m => m?.error).join(' | '));
+// an item returned without typing a note keeps the note it went out with (#65 step 10a)
+const item = db('select Id id from InventoryItems where ItemType=1 and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=1 limit 1')[0].id;
+const out1 = await page.evaluate(id => bookItem('checkout', { itemId: id, checkedOutBy: 'Sam', quantity: 1, notes: 'Koffer mit Schramme', jobNumber: '' }), item);
+const rec = db('select max(Id) id from CheckoutRecords')[0].id;
+await page.goto('/Inventory?open=' + item); const giveBack = page.locator(`button[onclick^="handleCheckIn(${rec})"]`);
+await giveBack.click(); await giveBack.waitFor({ state: 'detached', timeout: 20000 }).catch(() => {}); // gone once booked and shown
+const back = db('select Notes, JobNumber, CheckedInAt from CheckoutRecords where Id=?', rec)[0];
+ok(out1.success && back.CheckedInAt && back.Notes === 'Koffer mit Schramme' && back.JobNumber === null, 'returned without a new note: the old one stays', JSON.stringify(back));
 // a kit that is out cannot be deleted, one that is in can
 const kits = db('select i.Id id, i.Name name, exists(select 1 from KitCheckouts k where k.KitItemId=i.Id and k.CheckedInAt is null) out from InventoryItems i where i.ItemType=2');
 for (const k of kits) {

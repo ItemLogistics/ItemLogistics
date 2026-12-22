@@ -140,7 +140,7 @@ test('Node starts clean, listens on loopback only and answers through the app', 
     assert.deepEqual(addresses.filter(a => !a.startsWith('127.0.0.1:')), [], 'only on 127.0.0.1');
 
     // The client's internal and proxy headers (the shell context too) are replaced or removed; the language is the app's.
-    const spoof = { 'X-Internal-Key': 'spoofed-key-spoofed-key-spoofed-key', 'X-Internal-Culture': 'xx', 'X-Internal-User': '1',
+    const spoof = { 'X-Internal-Key': 'spoofed-key-spoofed-key-spoofed-key', 'X-Internal-Culture': 'xx', 'X-Internal-User': '1', 'X-Internal-Sent': '1',
         'X-Internal-Shell': 'eyJ2IjoxfQ', 'X-Forwarded-For': '10.9.8.7', 'X-Forwarded-Host': 'evil.test', Forwarded: 'for=10.9.8.7' };
     for (const [headers, culture] of [[{ 'Accept-Language': 'de' }, 'de'], [{ 'Accept-Language': 'en' }, 'en'],
         [{ 'Accept-Language': 'en', Cookie: '.AspNetCore.Culture=c%3Dde%7Cuic%3Dde' }, 'de']]) {
@@ -149,7 +149,7 @@ test('Node starts clean, listens on loopback only and answers through the app', 
         // execArgv: the flags reached the Node the app started, and this Node took them (a flag it did not know would
         // have stopped it)
         assert.deepEqual(JSON.parse(res.text),
-            { server: 'node', culture, internal: ['x-internal-culture', 'x-internal-key'], proxy: [], execArgv: flags });
+            { server: 'node', culture, internal: ['x-internal-culture', 'x-internal-key', 'x-internal-sent'], proxy: [], execArgv: flags });
         assert.deepEqual([...res.headers.keys()].filter(h => h.startsWith('x-internal-')), [], 'Node\'s internal header');
     }
     assert.equal((await get('/internal/health')).status, 404, 'Node\'s own routes are not forwarded');

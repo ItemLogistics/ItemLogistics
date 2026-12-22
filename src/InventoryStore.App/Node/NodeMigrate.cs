@@ -82,6 +82,7 @@ internal sealed class NodeMigrate(IConfiguration config, ILogger<NodeMigrate> lo
             r.Details),
         DatabaseSetupException { Code: "restore-wipe-failed" } => T(
             "The uploaded backup could not be rebuilt. Restore it again; the server's log names the reason. The data in use was not changed."),
+        DatabaseSetupException { Code: "restore-not-paused" } => T("Bookings could not be paused, so nothing was changed. Try again."),
         _ => null,
     };
 
