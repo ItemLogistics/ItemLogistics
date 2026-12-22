@@ -21,7 +21,6 @@ using InventoryStore.App.Middleware;
 
 namespace InventoryStore.App;
 
-internal record MoveItemRequest(int ItemId, int LocationId);
 internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
 internal record QuickCreateClientRequest(string Name);
 internal record MaintenanceOutRequest(int ItemId, int Quantity = 1, int? VendorId = null, string? Notes = null);
@@ -345,7 +344,6 @@ internal class Program
             endpoints.MapHealthEndpoint();
             // The routes Node answers (and in Development the process tests' route): 503 while Node cannot.
             InventoryStore.App.Node.NodeForwarding.MapRoutes(endpoints, env.IsDevelopment());
-            endpoints.MapScanMoves();
             endpoints.MapRazorPages();
 
             // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder) ────────
@@ -453,22 +451,6 @@ internal class Program
             });
 
             // ── Inventory API ─────────────────────────────────────────────
-            endpoints.MapPost("/api/inventory/move", [Authorize(Roles = "Admin,Manager,Staff")] async (HttpContext ctx, IInventoryService svc) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<MoveItemRequest>();
-                if (dto is null) return Results.BadRequest();
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                try
-                {
-                    await svc.MoveItemAsync(dto.ItemId, dto.LocationId, uid, uname);
-                    return Results.Ok();
-                }
-                catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
-            });
-
             endpoints.MapPost("/api/inventory/quick-add", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IInventoryService inv, ICheckoutService checkout) =>
             {
                 var dto = await ctx.Request.ReadFromJsonAsync<QuickAddRequest>();

@@ -91,6 +91,10 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/inventory/writeoff', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/consume', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/restock', roles: WRITERS },
+    // Scan lists and moves (step 10c). Every role: Node first answers a page of another account (409), then the role (403)
+    { method: 'POST', pattern: '/api/inventory/move', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/scan/move', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/scan/move/{requestId}', roles: SIGNED_IN },
     // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all
     // (NodeHostRules.GuidePattern): Node looks its value up in a fixed list (modules/guide)
     { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },

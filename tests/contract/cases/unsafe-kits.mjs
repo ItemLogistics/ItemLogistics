@@ -1,7 +1,7 @@
 // The unsafe routes of kits, maintenance and the Terminal's "Scan several" (/api/inventory/kit, /api/inventory/maintenance,
 // /api/scan/move), sent so that nothing is changed, the same way as cases/unsafe-inventory.mjs: the first case of a
 // route goes to all seven identities, the further ones only to the roles that are let through, and every body is
-// refused before the handler writes (see Program.cs and Api/ScanEndpoints.cs). withoutCsrf adds each unsafe request
+// refused before the handler writes (see Program.cs and server/src/modules/stock/scan-routes.ts). withoutCsrf adds each unsafe request
 // once more without the antiforgery token. The cases tagged with a module are sent with it off too (modules.json): every
 // case of the maintenance routes and of kit check-in and reconciliation, the first case of the other kit routes.
 import { FIXTURES as F } from '../lib/fixtures.mjs';

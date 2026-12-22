@@ -11,7 +11,7 @@ public class InventoryImportTests
     {
         var inventory = new FakeInventoryRepository();
         var service = new InventoryService(inventory, new SilentActivityLogRepository(), new FakeCategoryRepository(), null!, null!,
-            new FakeKitRepository(), null!, null!, new SilentWebhookService(), new FakeStockTransaction(), null!);
+            new FakeKitRepository(), null!, new SilentWebhookService(), new FakeStockTransaction(), null!);
         var csv = "Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate\n"
                 + "Consumable,Glue,1,0,,,,31.12.2026\nConsumable,Paint,1,0,,,,31/12/2026\nConsumable,Screws,1,0,,,,\n";
 

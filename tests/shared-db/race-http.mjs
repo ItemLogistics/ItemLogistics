@@ -5,6 +5,10 @@
 //   checkout. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one checkout push and one item.checkout
 //   webhook each, the last minimum in place, every answer within 10 s. With UNSAFE=1 a save that reads outside the lock
 //   takes the place of the app's, so the check must find lost checkouts (to see that it can).
+// scans (step 10c): LISTS lists of "Scan several" to a person (POST /api/scan/move), each sent twice at the same time, as a page
+//   does that got no answer, every third one also asked about (GET, which discards a list that is not booked), and every
+//   fourth brought back by another list, beside the same saves of the item. Wanted: both copies and the question agree, a
+//   list is booked once or never, and the counter, the records and the messages count each list once.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (.NET holds Node's writes back through /internal/pause, server/src/lib/db-access.ts). Every checkout carries a note
 //   of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
@@ -14,7 +18,7 @@ import { afToken, send } from '../contract/lib/http.mjs';
 import { signIn } from '../contract/lib/identities.mjs';
 
 export const DRILL = 'Shared drill race';
-const START = 100_000, AT_ONCE = 10, SAVES = 30, LIMIT_MS = 10_000, AFTER_MS = 20_000;
+const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
 const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
@@ -31,6 +35,7 @@ async function browser(baseUrl, { username, password }) {
     const jar = await signIn(baseUrl, username, password);
     const visitor = { jar, token: null };
     visitor.renew = async () => { visitor.token = afToken((await send(baseUrl, { path: '/', jar })).text); };
+    visitor.get = path => visitor.post(path, { method: 'GET' });
     visitor.post = async (path, body) => {
         const s = performance.now();
         const res = await send(baseUrl, { method: 'POST', path, jar, headers: { RequestVerificationToken: visitor.token ?? '' }, ...body });
@@ -41,6 +46,11 @@ async function browser(baseUrl, { username, password }) {
 }
 const checkOut = (visitor, itemId, notes) =>
     visitor.post('/api/inventory/checkout', { json: { itemId, checkedOutBy: 'Race', quantity: 1, notes } });
+
+// The .NET app saves the item with another minimum
+const saveItem = (visitor, itemId, minimum) => visitor.post('/Inventory?handler=EditItem', {
+    form: { id: String(itemId), name: DRILL, quantity: String(START), openingQuantity: String(START), minimumQuantity: String(minimum) },
+});
 
 // The item's counter as an update without the lock writes it: read, something else happens, written back
 async function saveUnsafe(file, itemId, minimum) {
@@ -77,9 +87,7 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     }));
     for (let i = 1; i <= SAVES; i++) {
         last = n * 100 + i;
-        saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last) : await visitor.post('/Inventory?handler=EditItem', {
-            form: { id: String(itemId), name: DRILL, quantity: String(START), openingQuantity: String(START), minimumQuantity: String(last) },
-        }));
+        saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last) : await saveItem(visitor, itemId, last));
     }
     saving = false;
     const answers = (await booking).flat(), end = performance.now(), after = state();
@@ -114,14 +122,71 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     return { ok: problems.length === 0, during };
 }
 
-// The notes of an item's records, and where its counters differ from its open and lost records (as StockCounterCheck.cs)
+export async function scanRound(file, baseUrl, admin, n, got) {
+    const db = open(file), problems = [];
+    const itemId = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(DRILL).Id;
+    const before = db.prepare('SELECT CheckedOutCount AS out FROM InventoryItems WHERE Id = ?').get(itemId).out;
+    const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id, seen = got.length;
+    const visitor = await browser(baseUrl, admin);
+    const lists = [], saves = [];
+    let next = 0, booking = true, last = 0;
+    const move = (requestId, row, to) => visitor.post('/api/scan/move', { json: { requestId, rows: [{ itemId, quantity: 1, ...row }], to } });
+    const book = async k => {
+        const id = `race-${n}-${k}`, who = `Scan ${n}-${k}`;
+        const twice = [move(id, {}, who), move(id, {}, who)];
+        if (k % 3 === 0) twice.push(visitor.get(`/api/scan/move/${id}`));
+        const answers = await Promise.all(twice), records = () => db.prepare('SELECT Id, Quantity, CheckedInAt FROM CheckoutRecords WHERE CheckedOutBy = ?').all(who);
+        const booked = records().length === 1, final = booked ? /^200 .*"rows":1/ : /^400 .*"discarded":true|^200 \{"booked":false/;
+        const wrong = answers.filter(r => !final.test(`${r.status} ${r.text}`));
+        if (wrong.length || records().length > 1) problems.push(`list ${id}, ${records().length} records: ${answers.map(r => `${r.status} ${r.text}`).join(' | ').slice(0, 400)}`);
+        if (!booked && k % 3) problems.push(`list ${id} was not booked`);
+        const back = booked && k % 4 === 0;
+        if (back) {
+            const [a, b] = await Promise.all([1, 2].map(() => move(`${id}-back`, { recordId: records()[0].Id })));
+            answers.push(a, b);
+            if (a.status !== 200 || b.status !== 200 || records()[0].CheckedInAt === null) problems.push(`return of ${id}: ${a.status} ${a.text} | ${b.status} ${b.text}`);
+        }
+        lists.push({ booked, back, answers });
+    };
+    const all = Promise.all(Array.from({ length: AT_ONCE / 2 }, async () => {
+        while (next < LISTS) {
+            const k = next++;
+            // Spread over the saves, as in httpRound; the saves go on until the last list is answered
+            while (saves.length < Math.floor(k * SCAN_SAVES / LISTS) - 3) await sleep(1);
+            await book(k);
+        }
+    })).finally(() => { booking = false; });
+    while (booking) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last = n * 100 + 50 + saves.length) : await saveItem(visitor, itemId, last = n * 100 + 50 + saves.length));
+    await all;
+    const end = performance.now(), booked = lists.filter(l => l.booked).length, back = lists.filter(l => l.back).length;
+    const after = db.prepare('SELECT CheckedOutCount AS out, MinimumQuantity AS minimum FROM InventoryItems WHERE Id = ?').get(itemId);
+    const rows = db.prepare('SELECT Kind, Name FROM Notifications WHERE Id > ?').all(mark);
+    const queued = name => rows.filter(r => r.Name === name).length, sent = path => got.slice(seen).filter(r => r.path === path).length;
+    const hooks = rows.filter(r => r.Kind === 'event').length;
+    while ((sent('/hook') < hooks || sent('/ntfy/race') < queued('batch')) && performance.now() - end < LIMIT_MS) await sleep(50);
+    await sleep(300); // a delivery sent twice would come now, not in the next round
+    db.close();
+    if (after.out - before !== booked - back) problems.push(`CheckedOutCount ${before} -> ${after.out} for ${booked} lists out and ${back} back: lost changes`);
+    if (after.minimum !== last) problems.push(`minimum ${after.minimum}, the last one saved is ${last}`);
+    const messages = [queued('item.checkout'), queued('item.checkin'), queued('batch'), sent('/hook'), sent('/ntfy/race')].join();
+    const wanted = [booked, back, booked + back, hooks, booked + back].join();
+    if (messages !== wanted) problems.push(`item.checkout, item.checkin, batch, webhooks, pushes: ${messages}, expected ${wanted}`);
+    for (const r of saves.filter(r => !/"success":true/.test(r.text)).slice(0, 3)) problems.push(`save ${r.status}: ${r.text.slice(0, 200)}`);
+    const answers = lists.flatMap(l => l.answers), lastAnswer = Math.max(...answers.map(r => r.at)), during = saves.filter(r => r.at < lastAnswer).length;
+    if ([...answers, ...saves].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves])} ms`);
+    console.log(`round ${n}, scanned lists: ${booked} of ${LISTS} booked once, ${LISTS - booked} discarded, ${back} brought back (max ${slowest(answers)} ms), ${saves.length} saves of the item, `
+        + `${during} of them before the last list; checked out ${before} -> ${after.out}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    return { ok: problems.length === 0, during };
+}
+
+// The notes of an item's records (those of a scanned list have none), and where its counters differ from its open and lost records (as StockCounterCheck.cs)
 function stockOf(file, itemId) {
     const db = open(file);
     try {
         const item = db.prepare('SELECT CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Id = ?').get(itemId);
         const sum = where => db.prepare(`SELECT coalesce(sum(Quantity), 0) AS n FROM CheckoutRecords WHERE InventoryItemId = ? AND ${where}`).get(itemId).n;
         const records = { out: sum('CheckedInAt IS NULL AND IsLost = 0'), lost: sum('IsLost = 1') };
-        const notes = db.prepare('SELECT Notes FROM CheckoutRecords WHERE InventoryItemId = ?').all(itemId).map(r => r.Notes);
+        const notes = db.prepare('SELECT Notes FROM CheckoutRecords WHERE InventoryItemId = ? AND Notes IS NOT NULL').all(itemId).map(r => r.Notes);
         return { notes, differs: item.out === records.out && item.lost === records.lost ? null : `counters ${JSON.stringify(item)}, records ${JSON.stringify(records)}`,
             intact: db.prepare('PRAGMA integrity_check').get().integrity_check };
     } finally { db.close(); }

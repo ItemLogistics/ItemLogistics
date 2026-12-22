@@ -6,7 +6,7 @@ import { isInRole, type PageContext } from '../context.ts';
 export interface FrameFlags {
     /** Admin or Manager: the booking and editing fields */
     readonly canWrite: boolean;
-    /** The roles that may book a list (MoveService.Roles): "Scan several" */
+    /** The roles that may book a list: "Scan several" */
     readonly canBookList: boolean;
     readonly jobsOn: boolean;
     readonly lookupOn: boolean;
@@ -14,7 +14,7 @@ export interface FrameFlags {
     readonly numbersOn: boolean;
 }
 
-/** MoveService.Roles */
+/** The roles that may check out, return, use and move one item: they may book a list (modules/stock/scan-routes.ts), and SessionCsrf.cs asks them for the token. */
 export const BOOK_LIST_ROLES = ['Admin', 'Manager', 'Staff'] as const;
 
 export function frameFlags(ctx: PageContext): FrameFlags {

@@ -1,0 +1,57 @@
+// The usual place of an item (#65 step 10c), with the rules of the .NET app's InventoryService and LocationService: an item
+// or its category may need one, a name typed in another case means the location that is there, a new name makes one.
+import { all, get, int, run } from '../db/sqlite.ts';
+import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
+import { Refused, type StockChange } from './change.ts';
+import { itemById, type StockItem } from './item-row.ts';
+import { int32, KIT } from './items.ts';
+
+export interface Place {
+    readonly id: number;
+    readonly name: string;
+}
+
+/** The location with this Id; refused when it is gone. */
+export function placeOr(change: StockChange, id: number): Place {
+    const row = get(change.db, 'SELECT "Id", "Name" FROM "Locations" WHERE "Id" = ?', int(id));
+    if (row === undefined) throw new Refused(change.t('This location no longer exists.'));
+    return { id: int32(row['Id'], 'Id'), name: String(row['Name']) };
+}
+
+/** Refuses an empty place where the item or its category needs one. A kit holds no stock of its own, so it never does. */
+function ensureLocation(change: StockChange, item: StockItem, location: string | null): void {
+    if (item.type === KIT || !isBlank(location)) return;
+    if (item.locationRequired) throw new Refused(change.t('Location is required for this item.'));
+    if (item.category?.locationRequired === true)
+        throw new Refused(change.t("Location is required for items in category '{0}'.", item.category.name));
+}
+
+/**
+ * The name of the location a text stands for: the one written so, else the first that differs only in upper and lower
+ * case (compared here, as SQLite ignores the case only for A to Z), else a new one.
+ */
+function findOrCreateLocation(change: StockChange, entered: string): string {
+    const { db } = change, name = trimNet(entered);
+    if (get(db, 'SELECT "Id" FROM "Locations" WHERE "Name" = ?', name) !== undefined) return name;
+    const known = all(db, 'SELECT "Name" FROM "Locations" ORDER BY "Id"').find((r) => equalsIgnoreCase(String(r['Name']), name));
+    if (known !== undefined) return String(known['Name']);
+    run(db, 'INSERT INTO "Locations" ("Name") VALUES (?)', name);
+    return name;
+}
+
+/** Gives an item its usual place, or none (blank). A name that was not changed stays as it is written. */
+export function setItemLocation(change: StockChange, itemId: number, location: string | null): void {
+    const item = itemById(change.db, itemId);
+    if (item === null) throw new Refused(change.t('Item {0} not found.', itemId));
+    ensureLocation(change, item, location);
+    const old = item.location;
+    const place = isBlank(location) ? null : old !== null && trimNet(location!) === trimNet(old) ? old : findOrCreateLocation(change, location!);
+    if (place === old) return;
+    run(change.db, 'UPDATE "InventoryItems" SET "Location" = ?, "UpdatedAt" = ? WHERE "Id" = ?', place, change.at, int(item.id));
+    change.log('LocationChanged', item.id, `'${item.name}' location changed from '${old ?? 'none'}' to '${place ?? 'none'}'`);
+}
+
+/** Makes a location the usual place of an item. What is checked out stays checked out. */
+export function moveItem(change: StockChange, itemId: number, locationId: number): void {
+    setItemLocation(change, itemId, placeOr(change, locationId).name);
+}

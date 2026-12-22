@@ -7,7 +7,8 @@
 // its own connection: BEGIN IMMEDIATE, read the quantity, write it and a StockMovements row, COMMIT, with a short busy
 // timeout and retries. The different amounts show which side lost a change. With UNSAFE=1 the workers read before
 // BEGIN, so the check must find lost changes (to see that it can). Then .NET saves an item while Node checks it out over
-// HTTP, and after the rounds a backup is restored under load (race-http.mjs, step 10a).
+// HTTP and books lists of scanned items that are sent twice (step 10c), and after the rounds a backup is restored under
+// load (race-http.mjs, step 10a).
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
 // here. Each consume of the app queues one notification (item.consumed) with its change; per round the check wants as many
 // new rows as bookings, one webhook per row with a delivery key of its own, each within 10 s after the last booking,
@@ -32,7 +33,7 @@ import http from 'node:http';
 import { join } from 'node:path';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { PASSWORD, USERS } from '../contract/lib/fixtures.mjs';
-import { httpRound, restoreUnderLoad, seedDrill } from './race-http.mjs';
+import { httpRound, restoreUnderLoad, scanRound, seedDrill } from './race-http.mjs';
 
 export const API_KEY = 'inv_sharedDbRaceKey' + '0'.repeat(24);
 const ITEM = 'Shared stock race';
@@ -375,7 +376,7 @@ async function race(dir, baseUrl) {
     if (mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
     // busy runner that can happen. The run fails when the sides never really took turns.
-    let mostTurns = 0, mostSaves = 0;
+    let mostTurns = 0, mostSaves = 0, mostScanSaves = 0;
     for (let n = 1; n <= rounds; n++) {
         const r = await round(file, baseUrl, item.Id, n, bookings, workers, deliveries.got, signinCount);
         if (!r.ok) failed = true;
@@ -383,8 +384,12 @@ async function race(dir, baseUrl) {
         const h = await httpRound(file, baseUrl, admin, n, bookings, deliveries.got);
         if (!h.ok) failed = true;
         mostSaves = Math.max(mostSaves, h.during);
+        const s = await scanRound(file, baseUrl, admin, n, deliveries.got);
+        if (!s.ok) failed = true;
+        mostScanSaves = Math.max(mostScanSaves, s.during);
     }
     if (mostSaves < 10) { console.log(`FAIL .NET hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
+    if (mostScanSaves < 10) { console.log(`FAIL .NET hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();

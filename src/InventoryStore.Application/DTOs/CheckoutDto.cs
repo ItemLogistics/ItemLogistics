@@ -51,25 +51,3 @@ public record ItemStatusDto(
     DateOnly? NextMaintenanceDue = null,
     bool MaintenanceOut = false
 );
-
-public record CheckOutItemDto(
-    int InventoryItemId,
-    string CheckedOutBy,
-    int Quantity,
-    string? Notes,
-    int? ClientId = null,
-    string? JobNumber = null
-);
-
-public record CheckInItemDto(
-    int CheckoutRecordId,
-    string? Notes
-);
-
-public record ConsumeItemDto(
-    int InventoryItemId,
-    int Quantity,
-    string? Notes,
-    string? JobNumber = null,
-    int? ClientId = null
-);

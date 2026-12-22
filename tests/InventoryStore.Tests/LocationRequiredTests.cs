@@ -29,7 +29,7 @@ public class LocationRequiredTests
         _locations = new LocationService(_places, _inventory, _activity, new FakeStockTransaction());
         // The tag and checkout repositories are only used for tags and deletes, and number templates for own numbers, which these tests never do.
         _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(),
-            _locations, _places, new SilentWebhookService(), new FakeStockTransaction(), null!);
+            _locations, new SilentWebhookService(), new FakeStockTransaction(), null!);
     }
 
     private async Task DeleteLocation(string name)
@@ -233,21 +233,6 @@ public class LocationRequiredTests
         Assert.Equal((3, 1), (imported, failed));
         Assert.Equal($"Row 2: {ToolsMessage}", Assert.Single(errors));
         Assert.Equal(["Saw", "Screws", "Glue"], _inventory.Items.Select(i => i.Name));
-    }
-
-    [Fact]
-    public async Task ItemsWithoutALocation_CanStillBeCheckedOutAndReturned()
-    {
-        var item = Existing(new ReusableItem { Quantity = 1 }, category: _tools);
-        var records = new RecordingCheckoutRepository();
-        var checkouts = new CheckoutService(_inventory, records, _activity, new RecordingStockMovementRepository(),
-            new FakeKitRepository(), null!, new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
-
-        await checkouts.CheckOutAsync(new CheckOutItemDto(item.Id, "Sam", 1, null), 1, "alex");
-        Assert.Equal(1, item.CheckedOutCount);
-
-        await checkouts.CheckInAsync(new CheckInItemDto(Assert.Single(records.Records).Id, null), 1, "alex");
-        Assert.Equal(0, item.CheckedOutCount);
     }
 
     [Fact]

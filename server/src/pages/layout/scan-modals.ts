@@ -1,5 +1,5 @@
 // The scan window and the product details window (_Layout.cshtml, "Global scanner modal", "Metadata Info Modal");
-// scanner.js fills them. "Scan several" is for the roles that may book a list (MoveService.Roles); the job number
+// scanner.js fills them. "Scan several" is for the roles that may book a list (BOOK_LIST_ROLES in flags.ts); the job number
 // fields only while the jobs module is on, the online lookup button only while the lookup module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';

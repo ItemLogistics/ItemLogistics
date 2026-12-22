@@ -1,0 +1,18 @@
+// One of several threads that send the same lists at the same time, each with its own connections (stock-scan-requests.test.ts).
+import { workerData } from 'node:worker_threads';
+import { dbAccess } from '../src/lib/db-access.ts';
+import { bookStock } from '../src/stock/change.ts';
+import { bookList, discardUnlessBooked } from '../src/stock/move.ts';
+import { list, row } from './scan-helpers.ts';
+import { ALEX, english } from './stock-helpers.ts';
+
+const { file, item, ids, ask, start, out } = workerData as { file: string; item: number; ids: string[]; ask: boolean; start: SharedArrayBuffer; out: SharedArrayBuffer };
+const access = dbAccess(file), gate = new Int32Array(start), answers = new Int32Array(out);
+Atomics.add(gate, 1, 1);
+Atomics.wait(gate, 0, 0);
+for (const [i, id] of ids.entries()) {
+    // 1: booked, 2: discarded or refused as discarded
+    answers[i] = await bookStock(access, ALEX, english, Date.now, (c) =>
+        (ask ? discardUnlessBooked(c, id) !== null : bookList(c, list([row(item)], { requestId: id, to: 'Anna' })).rows === 1) ? 1 : 2,
+    { request: null, batch: true }).catch((error: Error) => error.message === 'This list was discarded.' ? 2 : 3);
+}

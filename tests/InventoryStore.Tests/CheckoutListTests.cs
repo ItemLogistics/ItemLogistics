@@ -6,6 +6,7 @@ using InventoryStore.Domain.Entities;
 using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Tests.Fakes;
+using Microsoft.EntityFrameworkCore;
 
 namespace InventoryStore.Tests;
 
@@ -124,6 +125,27 @@ public class CheckoutListTests : IAsyncLifetime
 
         Assert.Equal([null, "Install kit"], rows.Select(r => r.KitName));
         Assert.Equal([400, 2], rows.Select(r => r.DaysOut));
+    }
+
+    // As Node leaves the records when 2 of 5 pieces come back (server/src/stock/move.ts): a copy that is returned, and the rest
+    [Fact]
+    public async Task AfterAPartialReturn_TheJobReportAndTheClientHistoryStillAddUp()
+    {
+        await _db.Use<AppDbContext>(db => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, CheckedInAt, IsLost, ClientId, JobNumber)
+                SELECT i.Id, 'Müller GmbH', p.column1, '2026-03-30 08:00:00', p.column2, 0, {_other}, 'J-100'
+                FROM InventoryItems i, (VALUES (3, NULL), (2, '2026-03-31 08:00:00')) p WHERE i.Name = 'Drill'
+            """));
+
+        var job = Assert.Single(await _db.Use<IJobReportService, IReadOnlyList<JobSummaryDto>>(s => s.GetAsync(new JobReportFilter(JobNumber: "J-100"))));
+        var lines = Assert.Single(job.Reusables).Checkouts;
+        Assert.Equal([("Checked out", 3), ("Returned", 2)], lines.Select(l => (l.Standing, l.Quantity)).Order());
+        Assert.All(lines, l => Assert.Equal("Müller GmbH", l.Client));
+
+        var history = (await List(new CheckoutFilter(CheckoutState.All, _other))).Where(r => r.JobNumber == "J-100").ToList();
+        Assert.Equal([2, 3], history.Select(r => r.Quantity).Order());
+        Assert.All(history, r => Assert.Equal("Müller GmbH", r.ClientName));
+        Assert.Equal(3, Assert.Single(await List(new CheckoutFilter(CheckoutState.Out, _other))).Quantity);
     }
 
     [Fact]

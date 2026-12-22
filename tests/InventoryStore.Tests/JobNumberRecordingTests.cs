@@ -27,29 +27,8 @@ public class JobNumberRecordingTests
         _inventory.Items.AddRange([_drill, _screws, kit]);
     }
 
-    // The maintenance repository is only read when building item status, which these tests never do.
-    private CheckoutService Checkouts() => new(_inventory, _checkouts, _activity, _movements, _kits, null!,
-        new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
-
     private KitService Kits() => new(_inventory, _kits, _checkouts, _activity, _movements,
         new SilentNtfyService(), new SilentWebhookService(), new FakeStockTransaction(), new FakeClientRepository());
-
-    [Fact]
-    public async Task CheckingOut_StoresTheJobNumber()
-    {
-        await Checkouts().CheckOutAsync(new CheckOutItemDto(DrillId, "Sam", 1, null, JobNumber: " J-7 "), 1, "alex");
-
-        Assert.Equal("J-7", Assert.Single(_checkouts.Records).JobNumber);
-        Assert.Contains("job J-7", Assert.Single(_activity.Logs).Details);
-    }
-
-    [Fact]
-    public async Task UsingStock_StoresTheJobNumber()
-    {
-        await Checkouts().ConsumeAsync(new ConsumeItemDto(ScrewsId, 4, null, "J-8"), 1, "alex");
-
-        Assert.Equal("J-8", Assert.Single(_movements.Movements).JobNumber);
-    }
 
     [Fact]
     public async Task CheckingOutAKit_PutsTheJobNumberOnEveryMember()

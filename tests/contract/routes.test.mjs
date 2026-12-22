@@ -79,7 +79,7 @@ test('routes-extra.json: what the dump cannot see, each with the place in the co
 // The static gate of the token check (#65 step 5): every unsafe route a sign-in reaches checks the antiforgery token,
 // a page by its filter, every other route by SessionCsrf.CheckApi. A route without it fails here unless it is named in
 // UNCHECKED, as 'METHOD /path': why. None today. scan/move is not one: its row is checked; only a user without the
-// booking roles (MoveService.Roles) passes without the token, as its handler refuses them (409, 403) before anything.
+// booking roles (BOOK_LIST_ROLES, server/src/pages/layout/flags.ts) passes without the token, as Node refuses them (409, 403) before anything.
 const UNCHECKED = {};
 
 test('routes.json: every unsafe route that needs a sign-in checks the antiforgery token', () => {

@@ -188,8 +188,8 @@ is compared in fixed time.
   the cookie routes under `/api`, the forwarded `POST /Auth/Logout` (also anonymous, so a sibling site's form cannot
   delete the cookie) and any such route added later.
 - **Exempt:** GET, HEAD, OPTIONS and TRACE; `/api/v1/*` (API key) and `/api/local/*` (local secret); Node's
-  `/internal/*`, which .NET never forwards; `POST /api/scan/move` for a user whose role may not book, whom its handler
-  refuses before it reads anything.
+  `/internal/*`, which .NET never forwards; `POST /api/scan/move` for a user whose role may not book, whom Node
+  refuses before it reads anything (`src/modules/stock/scan-routes.ts`).
 - **No grace:** from the update to this release on, every changing request needs the token. A page left open over the
   update fails every save with 400 until it is reloaded (its own "Something went wrong (400)." or the browser's error
   page; a sign-in page says "Login failed. Please try again."). A script outside the app that reuses a copied sign-in
@@ -471,8 +471,9 @@ level. Without a Node that can do this, the app does not start, and a restore is
 ## One database file
 
 Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node the bookings of one item
-(`src/modules/stock/book-routes.ts`, rules in `src/stock`), .NET the rest (kits, scans, moves, the item form). Node reads
-them in one read transaction for each answer. The file runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
+(`src/modules/stock/book-routes.ts`, rules in `src/stock`) and the lists of scanned items (`scan-routes.ts` there, step
+10c), .NET the rest (kits, maintenance, the item form). Node reads them in one read transaction for each answer. The file
+runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
 `StockChange` every booking function takes first; the log rows and messages are in the same transaction. In a restore .NET
@@ -483,7 +484,7 @@ writers with a connection of their own (sign-ins, the notification sender and it
 node --test tests/shared-db/*.test.mjs        # each stock write runs in RunAsync or takes a StockChange, or is listed
                                               # with its reason (stock-writes-allowed.json, stock-writes-node-allowed.json)
 node tests/shared-db/stock-writes.mjs --all   # the list of all of them, the Node ones last
-PORT=7191 tests/shared-db/run.sh              # both servers book one item at once, then a restore under load
+PORT=7191 tests/shared-db/run.sh              # both servers book one item at once, lists sent twice too, then a restore under load
 ```
 
 The Node scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.

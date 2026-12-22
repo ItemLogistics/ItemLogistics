@@ -19,7 +19,7 @@ export default [...withoutCsrf([
     post('move-empty', '/api/inventory/move', {}),
     post('move-null', '/api/inventory/move', null, { identities: BOOKERS }),
     post('move-item-missing', '/api/inventory/move', { itemId: missing, locationId: 1 }, { identities: BOOKERS }),
-    // A form body to a JSON route: the reader throws, 500 (only the status is kept).
+    // A form body to a JSON route: 400 with a JSON error (#80)
     { name: 'move-form', method: 'POST', path: '/api/inventory/move', form: { itemId: '1' }, identities: BOOKERS },
 
     post('quick-add-empty', '/api/inventory/quick-add', {}),
