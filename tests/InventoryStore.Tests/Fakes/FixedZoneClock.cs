@@ -2,11 +2,7 @@ using InventoryStore.Application.Interfaces.Services;
 
 namespace InventoryStore.Tests.Fakes;
 
-public class FixedZoneClock(string id) : IAppTimeZone
+public class FixedZoneClock : IAppTimeZone
 {
-    public string Id => id;
-    public TimeZoneInfo Zone { get; } = TimeZoneInfo.FindSystemTimeZoneById(id);
-    public DateTime Now() => throw new NotSupportedException();
     public DateOnly Today() => new(2026, 1, 2);
-    public void Set(string? newId) => throw new NotSupportedException();
 }

@@ -44,6 +44,9 @@ public class ModuleRegistry : IModuleRegistry
         new ModuleDescriptor("lookup", N("Online Product Lookup"),
             N("Look up barcodes in public product databases and show product pictures from them."),
             "bi-search", HasConfigure: false, EnabledByDefault: true),
+        new ModuleDescriptor("reports", N("Reports"),
+            N("Reports on stock, checkouts, lost and written-off items, jobs, expiry, maintenance and the activity log, with printing and CSV export. The barcode label sheet and the list of kits waiting to be reconciled are part of it."),
+            "bi-bar-chart", HasConfigure: false, EnabledByDefault: true),
     };
 
     public ModuleRegistry(ISettingsService settings) => _settings = settings;

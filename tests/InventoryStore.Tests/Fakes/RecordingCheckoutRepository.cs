@@ -13,19 +13,9 @@ public class RecordingCheckoutRepository : ICheckoutRepository
         return Task.FromResult(record);
     }
 
-    public Task<IEnumerable<CheckoutRecord>> GetWithJobNumberAsync() =>
-        Task.FromResult<IEnumerable<CheckoutRecord>>(Records.Where(r => r.JobNumber is not null).ToList());
-
-    public Task<CheckoutRecord?> GetByIdAsync(int id) => Task.FromResult(Records.FirstOrDefault(r => r.Id == id));
     public Task UpdateAsync(CheckoutRecord record) => Task.CompletedTask;
 
     public Task<IEnumerable<CheckoutRecord>> GetActiveByItemAsync(int inventoryItemId) => throw new NotSupportedException();
     public Task<IEnumerable<CheckoutRecord>> GetLostByItemAsync(int inventoryItemId) => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetAllByItemAsync(int inventoryItemId) => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetAllActiveAsync() => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetAllLostAsync() => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetAllAsync() => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetWrittenOffAsync(DateTime fromUtc, DateTime toUtc) => throw new NotSupportedException();
-    public Task<IEnumerable<CheckoutRecord>> GetByClientIdAsync(int clientId) => throw new NotSupportedException();
     public Task DeleteByInventoryItemIdAsync(int inventoryItemId) => throw new NotSupportedException();
 }

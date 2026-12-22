@@ -189,7 +189,7 @@ test('POST /internal/layout of a signed-in frame: roles from the header, modules
     setting(file, 'module.cost.currency', HOSTILE_CURRENCY['module.cost.currency']!);
     const key = 'layout-test-'.padEnd(43, 'k');
     const app = createApp(key, texts, () => {}, { assets, db: dbAccess(file) });
-    const modules = Object.fromEntries(MODULES.map((m) => [m.key, m.key === 'jobs']));
+    const modules = Object.fromEntries(MODULES.map((m) => [m.key, m.key === 'jobs' || m.key === 'reports']));
     const body = html`<p>body</p>`;
     for (const [role, lang] of [['Viewer', 'en'], ['Admin', 'de'], ['Staff', 'en']] as const) {
         const signedIn = shell({ user: { displayName: 'Kim Doe', name: 'kim doe' }, returnUrl: '%2FInventory' });

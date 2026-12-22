@@ -3,7 +3,7 @@
 Step 8 moved the frame of the pages (menu, header, the item, scan and install windows, the scripts every page loads)
 and the first pages to this server: the dashboard, the public stock page, the user guide page and the guide's files,
 the offline page, and the sign-in, password reset and first-run setup pages. Step 9 moved the Reports page with its CSV
-files (`src/modules/reports`). The .NET pages that are left (Inventory, Clients, Settings, the error page) still render their own body and get the frame from Node. The Terminal
+files (`src/modules/reports`), which its module switches off (`moduleRefused`, `src/lib/guard.ts`). The .NET pages that are left (Inventory, Clients, Settings, the error page) still render their own body and get the frame from Node. The Terminal
 (`Pages/Terminal/Index.cshtml`, `Layout = null`) writes its own head and has no frame: the records hold it as one whole
 page (`fingerprints.mjs`, `whole: true`), `layout-shell.test.ts` does not cover it, and its move does not use
 `layout()`. This page says how the page kit works and how to move the next page with it (steps 9 to 11). The details

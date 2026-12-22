@@ -1,5 +1,5 @@
-// The checkouts of Reports > Checked Out and of a client's window (#65 step 9), with one filter for both, as
-// CheckoutListService listed them: what is out the longest first; in every other list what is still out first, then
+// The checkouts of Reports > Checked Out and of a client's window (#65 step 9, modules/clients/history.ts), with one
+// filter for both: what is out the longest first; in every other list what is still out first, then
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
 // checkout and item or single movement, less what came back unused.
 import type { Db } from '../../../db/sqlite.ts';
@@ -10,7 +10,6 @@ import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
 import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
-import { checkedSum } from '../../dashboard/summary.ts';
 import type { CheckoutState } from '../query.ts';
 import { clientNames, itemNames } from './lookups.ts';
 
@@ -61,7 +60,7 @@ export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null &&
 const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
     Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
 };
-/** CheckoutStanding.Of a state, the untranslated text. */
+/** The standing of a state, the untranslated text. */
 export const standingOf = (state: Exclude<CheckoutState, 'All'>): Standing => STANDINGS[state];
 
 /** The movements of one use: those of a kit checkout and an item together, any other one alone. */
@@ -74,7 +73,7 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
         else group.push(m);
     }
     // The movements come by Id, so the first of a group is the one it began with
-    return [...groups.values()].map((group) => ({ first: group[0]!, used: checkedSum(group.map(usedPieces)) })).filter(({ used }) => used > 0);
+    return [...groups.values()].map((group) => ({ first: group[0]!, used: group.reduce((sum, m) => sum + usedPieces(m), 0) })).filter(({ used }) => used > 0);
 }
 
 export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown }: ListOptions): Promise<CheckoutRow[]> {

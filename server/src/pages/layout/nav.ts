@@ -1,9 +1,11 @@
 // The top bar and the phone menu of a signed-in visitor's frame (_Layout.cshtml), and the language links
-// (_LanguageLinks.cshtml). Reports and Settings are not for Staff; the Terminal is for Admin and Manager only.
+// (_LanguageLinks.cshtml). Reports and Settings are not for Staff, and Reports is there only while its module is on; the
+// Terminal is for Admin and Manager only.
 import { LANGUAGES } from '../../modules/texts/catalog.ts';
 import { html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';
 import { FIELD_NAME, mask } from '../../signin/csrf.ts';
+import { frameFlags } from './flags.ts';
 
 /** The name each language shows itself by (Texts.Languages). */
 export const LANGUAGE_NAMES: Readonly<Record<string, string>> = { en: 'English', de: 'Deutsch' };
@@ -29,6 +31,7 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
     const user = ctx.shell.user!;
     const update = ctx.shell.update;
     const notStaff = !isInRole(ctx, 'Staff');
+    const reports = frameFlags(ctx).reportsOn;
     const terminal = isInRole(ctx, 'Admin') || isInRole(ctx, 'Manager');
     return html`
     <div id="app-wrapper">
@@ -47,10 +50,10 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
                 <a href="/Clients" class="topnav-link ${activeClass(active, 'Clients')}">
                     <i class="bi bi-people"></i> ${t('Clients')}
                 </a>
-                ${notStaff ? html`
+                ${notStaff ? html`${reports ? html`
                     <a href="/Reports" class="topnav-link ${activeClass(active, 'Reports')}">
                         <i class="bi bi-bar-chart"></i> ${t('Reports')}
-                    </a>
+                    </a>` : ''}
                     <a href="/Settings" class="topnav-link ${activeClass(active, 'Settings')}">
                         <i class="bi bi-sliders"></i> ${t('Settings')}
                     </a>` : ''}
@@ -107,10 +110,10 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
             <a href="/Clients" class="${activeClass(active, 'Clients')}">
                 <i class="bi bi-people"></i> ${t('Clients')}
             </a>
-            ${notStaff ? html`
+            ${notStaff ? html`${reports ? html`
                 <a href="/Reports" class="${activeClass(active, 'Reports')}">
                     <i class="bi bi-bar-chart"></i> ${t('Reports')}
-                </a>
+                </a>` : ''}
                 <a href="/Settings" class="${activeClass(active, 'Settings')}">
                     <i class="bi bi-sliders"></i> ${t('Settings')}
                 </a>` : ''}

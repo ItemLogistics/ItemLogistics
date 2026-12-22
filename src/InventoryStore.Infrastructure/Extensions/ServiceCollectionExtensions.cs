@@ -44,14 +44,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IUserAuthService, AuthenticationService>();
-        services.AddScoped<IReportService, ReportService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
         services.AddScoped<IClientService, ClientService>();
         services.AddScoped<IClientImportService, ClientImportService>();
-        services.AddSingleton(TimeProvider.System);
-        services.AddScoped<IJobReportService, JobReportService>();
-        services.AddScoped<ICheckoutListService, CheckoutListService>();
         services.AddScoped<IKitService, KitService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();
 

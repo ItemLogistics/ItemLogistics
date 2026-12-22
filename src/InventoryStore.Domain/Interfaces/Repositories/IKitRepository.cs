@@ -17,10 +17,6 @@ public interface IKitRepository
     Task<KitCheckout?> GetCheckoutAsync(int id);
     Task UpdateCheckoutAsync(KitCheckout checkout);
     Task<IEnumerable<KitCheckout>> GetActiveByKitAsync(int kitItemId);
-    Task<IEnumerable<KitCheckout>> GetAllActiveAsync();
-    Task<IEnumerable<KitCheckout>> GetWithJobNumberAsync();
-    // The kit of every kit checkout, by the id of the checkout.
-    Task<IReadOnlyDictionary<int, int>> GetKitItemIdsAsync();
     // Deletes a kit's own checkout groups (its member CheckoutRecords are cleared separately).
     Task DeleteByKitItemIdAsync(int kitItemId);
 

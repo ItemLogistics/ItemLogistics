@@ -6,6 +6,7 @@ using InventoryStore.Domain.Interfaces.Repositories;
 using InventoryStore.Infrastructure.Data;
 using InventoryStore.Infrastructure.Repositories;
 using InventoryStore.Tests.Fakes;
+using Microsoft.EntityFrameworkCore;
 
 namespace InventoryStore.Tests;
 
@@ -34,13 +35,9 @@ public class ClientNumberTests : IAsyncLifetime
 
     private Task<Client?> Owner(string number) => _db.Use<IClientRepository, Client?>(c => c.GetByNumberAsync(number));
 
-    private Task Consume(int quantity, int? client) => _db.Use<IServiceProvider>(s => s.Consume(_screws, quantity, client));
-
-    private async Task<string[]> Window(int client) => (await _db.Use<AppDbContext, IReadOnlyList<CheckoutRow>>(db =>
-            new CheckoutListService(new CheckoutRepository(db), new InventoryRepository(db), new ClientRepository(db), new KitRepository(db),
-                new StockMovementRepository(db), new FixedZoneClock("UTC"), TimeProvider.System)
-                .GetAsync(new CheckoutFilter(CheckoutState.All, client, WithUsed: true))))
-        .Select(r => $"{r.Quantity} {r.ItemName} {r.Standing} {r.KitName}".Trim()).ToArray();
+    // The window of a client is Node's (server/src/modules/clients/history.ts); here the rows it is made of
+    private Task<string[]> Movements(int client) => _db.Read(db => db.StockMovements.Where(m => m.ClientId == client).OrderBy(m => m.Id)
+        .Select(m => m.ChangeType + " " + m.Quantity + (m.InventoryItemId == _screws ? " Screws" : "") + (m.KitCheckoutId == null ? "" : " Case")).ToArrayAsync());
 
     [Theory]
     [InlineData("K-100")]
@@ -123,17 +120,6 @@ public class ClientNumberTests : IAsyncLifetime
         return new ClientImportService(new ClientRepository(db), transaction, numbers).ImportAsync(new StringReader(csv));
     }
 
-    [Fact]
-    public async Task UsedItems_AppearInTheWindowOfTheirClientOnly()
-    {
-        var (mueller, acme) = (await Add("Müller", "K-100"), await Add("Acme", null));
-        await Consume(3, mueller.Id);
-        await Consume(5, null);
-
-        Assert.Equal(["3 Screws Used"], await Window(mueller.Id));
-        Assert.Empty(await Window(acme.Id));
-    }
-
     // The button can be pressed before the page has looked the number up
     [Fact]
     public async Task ANumberInTheNameField_StandsForItsClient()
@@ -141,20 +127,20 @@ public class ClientNumberTests : IAsyncLifetime
         var client = await Add("Müller", "K-100");
         await _db.Use<IKitService>(k => k.CheckOutKitAsync(new KitActionDto(_kit, 1, " K-100", null, null), 1, "alex"));
 
-        Assert.Equal(["10 Screws Used Case"], await Window(client.Id));
+        Assert.Equal(["Consume 10 Screws Case"], await Movements(client.Id));
     }
 
     [Fact]
-    public async Task WhatComesBackUnusedWithAKit_IsNotCounted()
+    public async Task WhatComesBackUnusedWithAKit_IsBookedForTheClientToo()
     {
         var client = await Add("Müller", "K-100");
         await _db.Use<IKitService>(k => k.CheckOutKitAsync(new KitActionDto(_kit, 2, "Müller", client.Id, null, false, "J-1"), 1, "alex"));
-        Assert.Equal(["20 Screws Used Case"], await Window(client.Id));
+        Assert.Equal(["Consume 20 Screws Case"], await Movements(client.Id));
 
         var checkout = await _db.Read(async db => db.KitCheckouts.Single().Id);
         await _db.Use<IKitService>(k => k.CheckInKitAsync(checkout, [new KitConsumableUsageDto(_screws, 4)], false, 1, "alex"));
 
-        Assert.Equal(["4 Screws Used Case"], await Window(client.Id));
+        Assert.Equal(["Consume 20 Screws Case", "Restock 16 Screws Case"], await Movements(client.Id));
         Assert.All(await _db.Read(async db => db.StockMovements.ToList()), m => Assert.Equal((client.Id, "Müller"), (m.ClientId, m.UsedBy)));
     }
 

@@ -1,6 +1,7 @@
 // GET /Reports (alias /Reports/Index, HEAD by Hono), the Reports page and its four files (#65 step 9; Index.cshtml.cs
 // before): for Admin, Manager and Viewer, read only. ?handler= names a file (tabs.ts HANDLERS); with none, or with a
-// name the page does not have, the page answers, showing the tab of ?tab=.
+// name the page does not have, the page answers, showing the tab of ?tab=. While the Reports module is off, the page and
+// its files are an empty 404.
 //
 // One request reads in one read transaction, only what its tab or file shows; the transaction ends before anything is
 // rendered. The tables that grow with the stock and its use (items, tags, checkouts, movements, activity) are read in
@@ -16,7 +17,7 @@ import type { Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import { csvDownload } from '../../lib/csv.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
-import { refused } from '../../lib/guard.ts';
+import { moduleRefused, refused } from '../../lib/guard.ts';
 import { setting } from '../../lib/settings.ts';
 import { today, zoneOfPage } from '../../lib/zone.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
@@ -146,7 +147,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
 
 export function registerReportsRoutes(app: Hono, deps: PageDeps, now: () => number): void {
     app.get('/Reports', (c: Context) => {
-        const no = refused(c, deps.db, READERS);
+        const no = refused(c, deps.db, READERS) ?? moduleRefused(c, deps.db, 'reports');
         if (no !== null) return no;
         const handler = pageHandler(c, HANDLERS);
         return handler === null ? page(c, deps, deps.db!, now()) : download(c, deps, deps.db!, handler, now());

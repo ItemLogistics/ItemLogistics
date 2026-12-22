@@ -12,6 +12,7 @@ export interface FrameFlags {
     readonly lookupOn: boolean;
     /** The numbers module (NumberTemplateService.ModuleKey): own-number.js */
     readonly numbersOn: boolean;
+    readonly reportsOn: boolean;
 }
 
 /** The roles that may check out, return, use and move one item: they may book a list (modules/stock/scan-routes.ts), and SessionCsrf.cs asks them for the token. */
@@ -24,6 +25,7 @@ export function frameFlags(ctx: PageContext): FrameFlags {
         jobsOn: ctx.modules['jobs'] === true,
         lookupOn: ctx.modules['lookup'] === true,
         numbersOn: ctx.modules['numbers'] === true,
+        reportsOn: ctx.modules['reports'] === true,
     };
 }
 

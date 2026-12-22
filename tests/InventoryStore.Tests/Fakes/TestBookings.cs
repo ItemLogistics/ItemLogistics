@@ -1,6 +1,7 @@
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
 using InventoryStore.Domain.Interfaces.Repositories;
+using InventoryStore.Infrastructure.Data;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace InventoryStore.Tests.Fakes;
@@ -24,23 +25,22 @@ public static class TestBookings
 
     public static Task CheckIn(this IServiceProvider services, int recordId) => services.GetRequiredService<IStockTransaction>().RunAsync(async () =>
     {
-        var records = services.GetRequiredService<ICheckoutRepository>();
-        var record = (await records.GetByIdAsync(recordId))!;
+        var record = (await services.GetRequiredService<AppDbContext>().CheckoutRecords.FindAsync(recordId))!;
         if (record.IsCheckedIn) throw new InvalidOperationException("already checked in");
         record.CheckedInAt = DateTime.UtcNow;
-        await records.UpdateAsync(record);
+        await services.GetRequiredService<ICheckoutRepository>().UpdateAsync(record);
         var drill = await services.Item<ReusableItem>(record.InventoryItemId);
         drill.CheckedOutCount -= record.Quantity;
         await services.Save(drill, "CheckIn");
     });
 
-    public static Task Consume(this IServiceProvider services, int item, int quantity = 1, int? client = null, string? job = null) =>
+    public static Task Consume(this IServiceProvider services, int item, int quantity = 1) =>
         services.GetRequiredService<IStockTransaction>().RunAsync(async () =>
         {
             var screws = await services.Item<ConsumableItem>(item);
             screws.Quantity -= quantity;
             await services.GetRequiredService<IStockMovementRepository>().AddAsync(new()
-                { InventoryItemId = item, ChangeType = "Consume", Quantity = quantity, Username = "alex", ClientId = client, JobNumber = job, Timestamp = DateTime.UtcNow });
+                { InventoryItemId = item, ChangeType = "Consume", Quantity = quantity, Username = "alex", Timestamp = DateTime.UtcNow });
             await services.Save(screws, "Consume");
         });
 

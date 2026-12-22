@@ -947,6 +947,7 @@
   "Rename Tag": "Schlagwort umbenennen",
   "Replace the current database with this backup? All data since the backup will be lost.": "Aktuelle Datenbank durch diese Sicherung ersetzen? Alle Daten seit der Sicherung gehen verloren.",
   "Reports": "Berichte",
+  "Reports on stock, checkouts, lost and written-off items, jobs, expiry, maintenance and the activity log, with printing and CSV export. The barcode label sheet and the list of kits waiting to be reconciled are part of it.": "Berichte zu Beständen, Ausleihen, verlorenen und abgeschriebenen Artikeln, Aufträgen, Ablaufdaten, Wartung und zum Protokoll, mit Druck und CSV-Export. Der Barcode-Bogen und die Liste der noch abzugleichenden Kits gehören dazu.",
   "Request a new link": "Neuen Link anfordern",
   "Request failed.": "Anfrage fehlgeschlagen.",
   "Request ID: <code>{0}</code>": "Anfrage-ID: <code>{0}</code>",

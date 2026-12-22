@@ -106,7 +106,7 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },
     // The Reports page and its files (step 9)
     {
-        method: 'GET', pattern: '/Reports', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Reports/Index'],
+        method: 'GET', pattern: '/Reports', roles: 'Admin,Manager,Viewer', page: true, module: 'reports', aliases: ['/Reports/Index'],
         handlers: ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'],
     },
     // The sign-in page with its brake (step 8h); the .NET app checks the POST's token first (SessionCsrf.CheckApi)
@@ -142,6 +142,9 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/api/number-templates', roles: WRITERS },
     { method: 'GET', pattern: '/api/clients/search', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/clients/{id:int}', roles: SIGNED_IN },
+    // What a client had, and its file (step 9)
+    { method: 'GET', pattern: '/api/clients/{id:int}/history', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/clients/{id:int}/history.csv', roles: SIGNED_IN },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

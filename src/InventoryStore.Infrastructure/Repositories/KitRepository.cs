@@ -68,13 +68,6 @@ public class KitRepository : IKitRepository
             .OrderByDescending(k => k.CheckedOutAt)
             .ToListAsync();
 
-    public async Task<IEnumerable<KitCheckout>> GetAllActiveAsync() =>
-        await _context.KitCheckouts
-            .Include(k => k.ComponentCheckouts)
-            .Where(k => k.CheckedInAt == null && !k.IsLost)
-            .OrderByDescending(k => k.CheckedOutAt)
-            .ToListAsync();
-
     public async Task DeleteByKitItemIdAsync(int kitItemId)
     {
         var checkouts = _context.KitCheckouts.Where(k => k.KitItemId == kitItemId);
@@ -98,12 +91,6 @@ public class KitRepository : IKitRepository
         _context.KitConsumableAllocations.Update(allocation);
         await _context.SaveChangesAsync();
     }
-
-    public async Task<IEnumerable<KitCheckout>> GetWithJobNumberAsync() =>
-        await _context.KitCheckouts.AsNoTracking().Where(k => k.JobNumber != null).ToListAsync();
-
-    public async Task<IReadOnlyDictionary<int, int>> GetKitItemIdsAsync() =>
-        await _context.KitCheckouts.ToDictionaryAsync(k => k.Id, k => k.KitItemId);
 
     public async Task<IEnumerable<KitCheckout>> GetPendingReconciliationsAsync() =>
         await _context.KitCheckouts

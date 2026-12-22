@@ -18,12 +18,14 @@
 // first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
 // (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), and POST
 // /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
-// Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts).
+// Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
+// since step 9 the Reports page (modules/reports), which its module switches off, and what a client had (modules/clients/history.ts).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
+import { registerClientHistoryRoutes } from './modules/clients/history.ts';
 import { registerClientReadRoutes } from './modules/clients/read.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerDashboardPage } from './modules/dashboard/routes.ts';
@@ -132,6 +134,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerBookRoutes(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);
     registerClientReadRoutes(app, db);
+    registerClientHistoryRoutes(app, db, texts, now);
     registerScanRoutes(app, db, texts, now, log);
     // One cache log for both, so a broken LookupCache is one line, not one a module
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };

@@ -9,6 +9,7 @@
 //   - the user guide page signed in with a query at the request-line limit and a cookie that brings the request's
 //     headers near the limit of all headers: the page, not 431; the same for the sign-in page and its POST (step 8h),
 //     which also takes a multipart form and refuses one over 64 KB
+//   - the Reports page with its module off (step 9): an empty 404 in every spelling of its address
 //   - while Node cannot answer: the guide not signed in is the sign-in redirect, signed in the 503 of the sign-in check,
 //     as every signed-in request
 import test from 'node:test';
@@ -19,6 +20,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { signIn } from '../contract/lib/identities.mjs';
 import { USERS } from '../contract/lib/fixtures.mjs';
 
@@ -169,6 +171,26 @@ test('the Reports page with a query at the request-line limit and a cookie near 
         const head = await get(target, { method: 'HEAD', headers: signedIn() });
         assert.equal(`${head.status} ${head.body.length}`, '200 0', target);
     }
+});
+
+test('the Reports page with its module off: signed in an empty 404 in every spelling, for its files and HEAD too; not signed in the sign-in redirect', async () => {
+    const db = new DatabaseSync(join(root, 'tests/e2e/.data', port, 'inventory-dev.db'), { timeout: 5000 });
+    const ask = async (target, method) => {
+        const res = await get(target, { method, headers: signedIn() });
+        return `${res.status} ${res.headers['content-type'] ?? ''} ${res.body.length}`;
+    };
+    const targets = ['/Reports', '/Reports/Index', '/REPORTS/INDEX', '/reports/', '/Reports?tab=activity', '/Reports?handler=ExportCsv', '/reports/index?handler=exportlostcsv'];
+    try {
+        db.prepare("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.reports.enabled', 'false', '2026-01-01 00:00:00')").run();
+        for (const target of targets)
+            for (const method of ['GET', 'HEAD']) assert.equal(await ask(target, method), '404  0', `${method} ${target}`);
+        assert.equal((await get('/Reports')).headers.location, `${base}/Auth/Login?ReturnUrl=%2FReports`);
+        assert.equal((await get('/api/clients/1/history.csv', { headers: signedIn() })).status, 200, 'the history of a client stays');
+    } finally {
+        db.prepare("DELETE FROM AppSettings WHERE Key = 'module.reports.enabled'").run();
+        db.close();
+    }
+    for (const target of targets) assert.match(await ask(target, 'GET'), /^200 text\/(?:html|csv)/, target);
 });
 
 // The sign-in page is Node's since step 8h: its GET and its POST carry the shell context with the same address

@@ -63,7 +63,9 @@ window by itself, and there is no update link; the user guide's frame shows its 
 makes under `/guide/` answers 200 and none goes to another host; Admin and Manager add and delete a client, and for
 every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed out: the sign-in,
 reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
-while email is off, and the sign-in and public pages set only APP_TZ. It puts back the settings and items it changes.
+while email is off, and the sign-in and public pages set only APP_TZ. Last it switches the Reports module off on the
+Settings page (#65 step 9): no page links to the reports, their page and files answer 404, and all of it is back when the
+module is on again. It puts back the settings and items it changes.
 Its checks are the same whether a page or its frame comes from .NET or from the Node server.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.

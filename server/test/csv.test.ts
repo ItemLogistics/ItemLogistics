@@ -1,5 +1,5 @@
-// lib/csv.ts (#65 step 9): the cells, lines and the download of a CSV file. The cells were checked against CsvRow on
-// .NET 11, whose answers they are, in both languages.
+// lib/csv.ts (#65 step 9): the cells, lines and the download of a CSV file. The cells were checked against the .NET app
+// on .NET 11, but for the guarded line ends and full-width signs, which are new.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
@@ -11,11 +11,14 @@ test('the separator is the one of the language', () => {
     assert.equal(csvSeparator('en'), ',');
 });
 
-test('a text that starts with =, +, -, @ or a tab gets an apostrophe, so spreadsheets show it as text; a whole number stays', () => {
+test('a text that starts with =, +, -, @, a tab or a line end gets an apostrophe, so spreadsheets show it as text; a whole number stays', () => {
     const cells: [string, string][] = [
         ['=1+1', "'=1+1"], ['@x', "'@x"], ['+49 30', "'+49 30"], ['-', "'-"], ['+', "'+"], ['=', "'="], ['--5', "'--5"], ['-5-', "'-5-"], ['- 5', "'- 5"],
         ['-5,0', '"\'-5,0"'], ['\tx', "'\tx"], ['-5', '-5'], ['-5 ', '-5 '], ['\t5', '\t5'], ['\t-5', '\t-5'], ['\t\v5', '\t\v5'],
         ['\t\u00a05', "'\t\u00a05"], ['-\uff15', "'-\uff15"],
+        ['\rx', '"\'\rx"'], ['\nx', '"\'\nx"'], ['\r\n=1', '"\'\r\n=1"'], ['\r5', '"\r5"'], ['\n-5', '"\n-5"'],
+        // The full-width forms
+        ['\uff1d1+1', "'\uff1d1+1"], ['\uff0b1', "'\uff0b1"], ['\uff0d5', "'\uff0d5"], ['\uff20x', "'\uff20x"],
         // long.TryParse takes NUL characters after the digits and the white space, and nothing after them
         ['-5\0', '-5\0'], ['+5\0\0', '+5\0\0'], ['\t5 \0', '\t5 \0'], ['-5\0x', "'-5\0x"], ['-5 \0 ', "'-5 \0 "],
         // 64 bits
@@ -28,7 +31,7 @@ test('a text that starts with =, +, -, @ or a tab gets an apostrophe, so spreads
 });
 
 test('a cell with a separator of either language, a quote or a line end stands in quotes', () => {
-    for (const [text, cell] of [['a;b', '"a;b"'], ['a,b', '"a,b"'], ['a"b', '"a""b"'], ['two\nlines', '"two\nlines"'], ['\rx', '"\rx"'], ['\nx', '"\nx"'], ['a b', 'a b']] as const)
+    for (const [text, cell] of [['a;b', '"a;b"'], ['a,b', '"a,b"'], ['a"b', '"a""b"'], ['two\nlines', '"two\nlines"'], ['a\rx', '"a\rx"'], ['a b', 'a b']] as const)
         assert.equal(csvCell(text), cell, JSON.stringify(text));
 });
 

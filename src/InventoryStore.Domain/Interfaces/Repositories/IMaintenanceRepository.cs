@@ -10,12 +10,6 @@ public interface IMaintenanceRepository
 
     // Out-for-maintenance visits.
     Task<MaintenanceVisit?> GetOpenVisitAsync(int inventoryItemId);
-    Task<MaintenanceVisit?> GetVisitAsync(int visitId);
-    Task<IEnumerable<MaintenanceVisit>> GetVisitsByItemAsync(int inventoryItemId);
     Task<MaintenanceVisit> CreateVisitAsync(MaintenanceVisit visit);
     Task UpdateVisitAsync(MaintenanceVisit visit);
-
-    // All schedules + open visits, for the Maintenance Due report.
-    Task<IReadOnlyList<MaintenanceSchedule>> GetAllSchedulesAsync();
-    Task<IReadOnlyList<MaintenanceVisit>> GetAllOpenVisitsAsync();
 }

@@ -2,8 +2,8 @@
 
 Part of [README.md](README.md): what the run sends while a module is off, and how `modules.json` and the tags stay complete.
 
-Each of the eleven modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
-email, lookup) is switched off once, after the cases ran with every module on. While it is off, the run sends the
+Each of the twelve modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
+email, lookup, reports) is switched off once, after the cases ran with every module on. While it is off, the run sends the
 cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
@@ -14,7 +14,7 @@ The module part takes about 5 of the run's seconds.
 The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
 cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
 while the server runs: `"false"` turns any module off, whatever its default. Afterwards the row gets back its value,
-or is removed if the seed wrote none (lookup), so `CHECK_WRITES=1` needs no exception. The Settings page's
+or is removed if there was none (the seed writes all twelve), so `CHECK_WRITES=1` needs no exception. The Settings page's
 `ToggleModule` is not used: it writes a new `UpdatedAt`, and for a module that is off by default it stores no value
 instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
 way in for its test run.
@@ -32,7 +32,7 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
   check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
-  (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its jobs export (9d; a new or moved
+  (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9; a new or moved
   check there is added to `"routes"` by hand, nothing fails when it is missing), the mail settings (#12), the reads of
   kits, jobs and number templates (10b). Views (the layout, the Terminal) have no route of their own; the pages that
   show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes

@@ -13,11 +13,6 @@ public class RecordingStockMovementRepository : IStockMovementRepository
         return Task.CompletedTask;
     }
 
-    public Task<IEnumerable<StockMovement>> GetWithJobNumberAsync() =>
-        Task.FromResult<IEnumerable<StockMovement>>(Movements.Where(m => m.JobNumber is not null).ToList());
-
     public Task<IEnumerable<StockMovement>> GetByInventoryItemIdAsync(int inventoryItemId) =>
         Task.FromResult<IEnumerable<StockMovement>>(Movements.Where(m => m.InventoryItemId == inventoryItemId).ToList());
-
-    public Task<IEnumerable<StockMovement>> GetByClientIdAsync(int clientId) => throw new NotSupportedException();
 }

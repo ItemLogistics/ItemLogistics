@@ -253,9 +253,6 @@ public class InventoryService : IInventoryService
         Webhook("item.deleted", new { item = ItemPayload(item), actor = username });
     });
 
-    public async Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync()
-        => (await _inventoryRepository.GetLowStockAsync()).Select(MapToDto);
-
     public Task SetItemPublicAsync(int id, bool isPublic) => _stock.RunAsync(async () =>
     {
         var item = await _inventoryRepository.GetByIdAsync(id)
@@ -386,35 +383,6 @@ public class InventoryService : IInventoryService
             Details = $"'{item.Name}' tag '{tagName}' {(assigned ? "added" : "removed")}"
         });
     });
-
-    public async Task<string> ExportToCsvAsync()
-    {
-        var items = await _inventoryRepository.GetAllAsync();
-        var sb = new StringBuilder();
-        sb.AppendLine("Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags");
-        foreach (var item in items)
-        {
-            var type = item switch
-            {
-                ReusableItem => "Reusable",
-                KitItem      => "Kit",
-                _            => "Consumable"
-            };
-            sb.AppendLine(string.Join(",",
-                CsvEscape(type),
-                CsvEscape(item.Name),
-                item.Quantity.ToString(),
-                item.MinimumQuantity.ToString(),
-                CsvEscape(item.SKU),
-                CsvEscape(item.Location),
-                CsvEscape(item.Category?.Name),
-                CsvEscape(item.ExpiryDate?.ToString("yyyy-MM-dd")),
-                CsvEscape(item.Description),
-                CsvEscape(item.ScanWarning),
-                CsvEscape(string.Join("; ", item.Tags.Select(t => t.Name)))));
-        }
-        return sb.ToString();
-    }
 
     public async Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(
         Stream csvStream, int userId, string username, bool giveNumbers = false)
@@ -597,14 +565,6 @@ public class InventoryService : IInventoryService
         return MapToDto(updated!);
     });
 
-    private static string CsvEscape(string? value)
-    {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
-            return $"\"{value.Replace("\"", "\"\"")}\"";
-        return value;
-    }
-
     private static string[] ParseCsvLine(string line)
     {
         var fields = new List<string>();
@@ -636,6 +596,7 @@ public class InventoryService : IInventoryService
                 if (i < line.Length) i++;
             }
         }
-        return fields.ToArray();
+        // The export puts an apostrophe before a cell a spreadsheet would run (server/src/lib/csv.ts guarded)
+        return fields.Select(f => f.Length > 1 && f[0] == '\'' && "=+-@\t\r\n＝＋－＠".Contains(f[1]) ? f[1..] : f).ToArray();
     }
 }

@@ -12,7 +12,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { dashboardPage } from '../src/modules/dashboard/view.ts';
 import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
-import { assets, context, shell, texts } from './pages-helpers.ts';
+import { allOn, assets, context, shell, texts } from './pages-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -67,6 +67,21 @@ test('the body: the rows of the lists, an overdue row marked, the badges by thei
     assert.match(page, /<div class="stat-value">-2<\/div><div class="stat-label text-wrap">Auf Lager<\/div>/);
     for (const id of ['ls-pg', 'co-pg', 'lost-pg', 'act-pg'])
         assert.ok(page.includes(`onchange="pgSz('${id}',this.value)"`) && page.includes(`id="${id}-bar"`), id);
+});
+
+test('the links to the reports, in the cards and in the frame, are there while the Reports module is on', () => {
+    const page = (modules: ReturnType<typeof allOn>): string => dashboardPage(context({ user: {}, modules }), { ...EMPTY, lowStockCount: 5 }).toString();
+    const on = page(allOn()), off = page(allOn('reports'));
+    assert.deepEqual([...on.matchAll(/<a href="(\/Reports[^"]*)"/g)].map((m) => m[1]),
+        ['/Reports', '/Reports', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=lost', '/Reports?tab=activity']);
+    assert.doesNotMatch(off.replace(/window\.modules[^\n]*/, ''), /\/Reports/);
+    // The cards stay, as cards that lead nowhere
+    assert.match(off, /<div class="stat-card h-100 border-start border-warning border-4">\s*<div class="stat-icon text-warning"><i class="bi bi-exclamation-triangle"><\/i><\/div>\s*<div><div class="stat-value">5<\/div>/);
+    assert.match(off, /<div class="stat-card h-100 border-start border-info border-4">/);
+    assert.doesNotMatch(off, /style="cursor:pointer" title=/);
+    // The page is as before otherwise: the same tags open and close
+    for (const tag of ['div', 'a']) assert.equal(off.split(`<${tag} `).length + off.split(`<${tag}>`).length, off.split(`</${tag}>`).length + 1, tag);
+    assert.ok(off.includes('href="/Settings"'));
 });
 
 test('GET /: the page in the frame with the token\'s headers, as recorded', async (t) => {

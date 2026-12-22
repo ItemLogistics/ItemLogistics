@@ -31,15 +31,6 @@ public class MaintenanceRepository : IMaintenanceRepository
             .OrderByDescending(v => v.OutForMaintenanceAt)
             .FirstOrDefaultAsync();
 
-    public async Task<MaintenanceVisit?> GetVisitAsync(int visitId)
-        => await _context.MaintenanceVisits.FindAsync(visitId);
-
-    public async Task<IEnumerable<MaintenanceVisit>> GetVisitsByItemAsync(int inventoryItemId)
-        => await _context.MaintenanceVisits
-            .Where(v => v.InventoryItemId == inventoryItemId)
-            .OrderByDescending(v => v.OutForMaintenanceAt)
-            .ToListAsync();
-
     public async Task<MaintenanceVisit> CreateVisitAsync(MaintenanceVisit visit)
     {
         _context.MaintenanceVisits.Add(visit);
@@ -52,10 +43,4 @@ public class MaintenanceRepository : IMaintenanceRepository
         _context.MaintenanceVisits.Update(visit);
         await _context.SaveChangesAsync();
     }
-
-    public async Task<IReadOnlyList<MaintenanceSchedule>> GetAllSchedulesAsync()
-        => await _context.MaintenanceSchedules.ToListAsync();
-
-    public async Task<IReadOnlyList<MaintenanceVisit>> GetAllOpenVisitsAsync()
-        => await _context.MaintenanceVisits.Where(v => v.ReturnedAt == null).ToListAsync();
 }

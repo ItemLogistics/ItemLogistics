@@ -21,9 +21,6 @@ public class CheckoutRepository : ICheckoutRepository
         return record;
     }
 
-    public async Task<CheckoutRecord?> GetByIdAsync(int id) =>
-        await _context.CheckoutRecords.FindAsync(id);
-
     public async Task UpdateAsync(CheckoutRecord record)
     {
         _context.CheckoutRecords.Update(record);
@@ -41,42 +38,6 @@ public class CheckoutRepository : ICheckoutRepository
             .Where(r => r.InventoryItemId == inventoryItemId && r.IsLost)
             .OrderByDescending(r => r.CheckedInAt)
             .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetAllByItemAsync(int inventoryItemId) =>
-        await _context.CheckoutRecords
-            .Where(r => r.InventoryItemId == inventoryItemId)
-            .OrderByDescending(r => r.CheckedOutAt)
-            .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetAllAsync() =>
-        await _context.CheckoutRecords.AsNoTracking().ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetAllActiveAsync() =>
-        await _context.CheckoutRecords
-            .Where(r => r.CheckedInAt == null && !r.IsLost)
-            .OrderByDescending(r => r.CheckedOutAt)
-            .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetAllLostAsync() =>
-        await _context.CheckoutRecords
-            .Where(r => r.IsLost)
-            .OrderByDescending(r => r.CheckedInAt)
-            .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetWrittenOffAsync(DateTime fromUtc, DateTime toUtc) =>
-        await _context.CheckoutRecords
-            .Where(r => r.WrittenOffAt >= fromUtc && r.WrittenOffAt <= toUtc)
-            .OrderByDescending(r => r.WrittenOffAt)
-            .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetByClientIdAsync(int clientId) =>
-        await _context.CheckoutRecords
-            .Where(r => r.ClientId == clientId)
-            .OrderByDescending(r => r.CheckedOutAt)
-            .ToListAsync();
-
-    public async Task<IEnumerable<CheckoutRecord>> GetWithJobNumberAsync() =>
-        await _context.CheckoutRecords.AsNoTracking().Where(r => r.JobNumber != null).ToListAsync();
 
     public async Task DeleteByInventoryItemIdAsync(int inventoryItemId) =>
         await _context.CheckoutRecords

@@ -46,25 +46,3 @@ public record SaveMaintenanceScheduleDto(
     MaintenanceIntervalUnit IntervalUnit,
     string? Notes
 );
-
-// ── Maintenance Due report ────────────────────────────────────────────────────
-public record MaintenanceReportDto(
-    IReadOnlyList<MaintenanceReportRow> Items,
-    int OverdueCount,
-    int DueSoonCount,
-    int OutCount,
-    DateTime GeneratedAt
-);
-
-public record MaintenanceReportRow(
-    int InventoryItemId,
-    string Name,
-    string? SKU,
-    string? Location,
-    DateOnly? LastMaintainedDate,
-    DateOnly? NextDueDate,
-    bool IsOverdue,
-    bool IsDueSoon,
-    bool IsOut,
-    string? VendorName
-);

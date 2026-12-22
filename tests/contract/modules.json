@@ -239,5 +239,49 @@
       "pages/inventory",
       "fingerprints/error"
     ]
+  },
+  {
+    "module": "reports",
+    "checks": [
+      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
+      "InventoryStore.App/Pages/Settings/_Locations.cshtml: view"
+    ],
+    "routes": [
+      "GET /Reports",
+      "GET /Reports?handler=ExportCheckoutsCsv",
+      "GET /Reports?handler=ExportCsv",
+      "GET /Reports?handler=ExportJobsCsv",
+      "GET /Reports?handler=ExportLostCsv",
+      "GET /Reports/Index",
+      "HEAD /Reports",
+      "HEAD /Reports/Index"
+    ],
+    "pages": [
+      "pages/dashboard",
+      "reports/reports",
+      "reports/reports-checkout",
+      "reports/reports-activity",
+      "reports/reports-barcodes-locations",
+      "reports/reports-reconcile",
+      "reports/export-csv",
+      "reports/export-checkouts-csv",
+      "reports/export-jobs-csv",
+      "reports/export-lost-csv",
+      "reports-odd/reports-index",
+      "reports-odd/path-lower",
+      "reports-odd/path-slash",
+      "reports-odd/path-index-upper",
+      "reports-odd/handler-lower",
+      "reports-odd/handler-unknown",
+      "reports-odd/head-reports",
+      "reports-odd/head-reports-index",
+      "reports-odd/head-exportcsv",
+      "reports-odd/head-exportcheckoutscsv",
+      "reports-odd/head-exportjobscsv",
+      "reports-odd/head-exportlostcsv",
+      "settings/settings-locations",
+      "settings/settings-modules",
+      "settings/settings-modules-maintenance"
+    ]
   }
 ]

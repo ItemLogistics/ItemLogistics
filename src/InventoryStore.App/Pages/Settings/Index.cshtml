@@ -1938,7 +1938,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                     @T("Due and overdue items show a warning on scan, checkout, and the Terminal.")
                 </p>
                 <a href="/Settings?tab=vendors" class="btn btn-sm btn-outline-secondary"><i class="bi bi-truck me-1"></i>@T("Manage Vendors")</a>
+                @if (Model.IsModuleEnabled("reports"))
+                {
                 <a href="/Reports?tab=maintenance" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart me-1"></i>@T("Maintenance Due Report")</a>
+                }
             </div>
         </div>
     }

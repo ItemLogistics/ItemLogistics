@@ -8,18 +8,6 @@ namespace InventoryStore.Application.Interfaces.Services;
 /// </summary>
 public interface IAppTimeZone
 {
-    /// <summary>Configured IANA id, or empty when unset (server-local is then used for date math).</summary>
-    string Id { get; }
-
-    /// <summary>The configured zone (server-local when unset).</summary>
-    TimeZoneInfo Zone { get; }
-
-    /// <summary>Current wall-clock time in the configured zone (server-local when unset).</summary>
-    DateTime Now();
-
     /// <summary>Today's calendar date in the configured zone (server-local when unset).</summary>
     DateOnly Today();
-
-    /// <summary>Refreshes the cached zone after an admin changes the setting.</summary>
-    void Set(string? id);
 }
