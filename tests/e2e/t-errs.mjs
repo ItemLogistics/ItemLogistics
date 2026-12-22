@@ -7,6 +7,9 @@
 // the Terminal's list, checked in again afterwards (Admin, Manager, Staff), saving the time zone as it is (Admin), a new
 // tag (Admin, Manager), a password change with a wrong current password (Viewer), and signing out (all). The names of
 // the bookings and tags carry the time of the run, so the test can run again on the same data.
+// The setting that shows Reports > Kit Reconciliation is on during the test (kits is on in the demo data), so that its
+// tab is on the tour, and is put back at the end.
+// As Admin on the desktop also the searches of the two label sheets (Reports > Barcodes), each remembered on its own.
 // Console errors are listed for information; the failed load of /Activity (404) is expected.
 import { open, ok, summary, dbFile, session, apiPost } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -25,7 +28,7 @@ const checkedIn = who => db('select count(*) n from CheckoutRecords where Checke
 
 const settingsTabs = ['account', 'general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules',
   'categories', 'tags', 'locations', 'vendors', 'about', 'security', 'api'].map(t => '/Settings?tab=' + t);
-const reportTabs = ['stock', 'checkout', 'lost', 'inventory', 'kits', 'expiry', 'barcodes', 'activity', 'valuation',
+const reportTabs = ['stock', 'checkout', 'lost', 'inventory', 'kits', 'reconcile', 'expiry', 'barcodes', 'activity', 'valuation',
   'forecast', 'maintenance', 'jobs'].map(t => '/Reports?tab=' + t);
 const urls = ['/', '/Inventory', '/Inventory?open=1', '/Clients', '/Clients?open=1', '/Terminal', '/public', '/Activity',
   '/Reports', '/Reports?tab=barcodes&show=locations', ...reportTabs, ...settingsTabs];
@@ -74,10 +77,11 @@ async function inUserMenu(page, selector) {
 }
 
 async function tour(page, w) {
-  const done = new Set();
+  const done = new Set(); w.reconcile = false;
   for (const u of urls) {
     w.at = u; await page.goto(u).catch(() => {});
     const p = page.url().replace(/^https?:\/\/[^/]+/, ''); done.add(p); await page.waitForTimeout(250);
+    if (p === '/Reports?tab=reconcile') w.reconcile = await page.evaluate(() => typeof openReconcile === 'function');
     if (p.startsWith('/Inventory') && !u.includes('open')) {
       await page.evaluate(() => typeof openItemModal === 'function' && openItemModal(2)).catch(() => {}); await page.waitForTimeout(500);
     }
@@ -85,6 +89,20 @@ async function tour(page, w) {
   await page.goto('/Inventory'); w.at = 'scan window';
   await page.evaluate(() => window.openScannerModal && openScannerModal()).catch(() => {}); await page.waitForTimeout(500);
   return done.size;
+}
+
+// The searches of the item labels and of the location labels: neither fills the field of the other sheet, and each is
+// there again when its sheet opens the next time. Returns what the field held on each visit.
+async function labelSearches(page) {
+  const field = page.locator('#f-bc-q'), held = [];
+  const visit = async (sheet, search) => {
+    await page.goto('/Reports?tab=barcodes' + sheet); held.push(await field.inputValue());
+    if (!search) return;
+    await field.fill(search);      // remembered a moment after the last key
+    await page.waitForFunction(s => Object.values(sessionStorage).some(v => v.includes(s)), search, { timeout: 5000 });
+  };
+  await visit('', 'NB-14'); await visit('&show=locations', 'Workb'); await visit(''); await visit('&show=locations');
+  return held;
 }
 
 // The language link of the page or the user menu, to English and back to German: a GET that sets the language cookie.
@@ -215,6 +233,12 @@ async function run(view, role, name) {
     const { page } = await open(port, { ...views[view], onContext: c => { browser = c.browser(); watch(w, c, `http://localhost:${port}`, label); } });
     pages = await tour(page, w);
     console.log('     ', label, pages, 'different pages');
+    ok(w.reconcile === (name !== 'Staff'), `${label}: the tab of kits to reconcile ${name === 'Staff' ? 'is not reached' : 'opens'}`);
+    if (name === 'Admin' && view === 'desktop') {
+      w.at = 'label searches';
+      const held = await labelSearches(page);
+      ok(held.join() === ',,NB-14,Workb', `${label}: item labels and location labels remember a search of their own`, held);
+    }
     await actions(page, w, label, name, who);
   } catch (e) {
     ok(false, `${label}: the tour went through`, `at ${w.at}: ${e.message.split('\n')[0]}`);
@@ -227,9 +251,14 @@ async function run(view, role, name) {
   ok(!bad.length, `no answer 400 as ${label}`, bad.join(' | '));
 }
 
+const RECONCILE = 'module.kits.reconcile', reconcile = db('select Value from AppSettings where Key=?', RECONCILE)[0]?.Value;
+const setReconcile = value => value === undefined ? db('delete from AppSettings where Key=?', RECONCILE)
+  : db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", RECONCILE, value);
 try {
+  setReconcile('true');
   for (const view of Object.keys(views)) for (const [role, name] of roles) await run(view, role, name);
 } finally {
   db('update Users set Role=0 where Username=?', 'testadmin');
+  setReconcile(reconcile);
 }
 summary();

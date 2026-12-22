@@ -1,0 +1,4 @@
+<script src="/js/reports-valuation.js?v=<v>">
+</script>
+<script src="/js/reports.js?v=<v>">
+</script>
