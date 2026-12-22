@@ -1,0 +1,111 @@
+// A stock change (#65 step 10): everything one booking writes, in one BEGIN IMMEDIATE on the shared database file, so it
+// is saved whole or not at all, and no number it checked can change before it writes (server/README.md "One database
+// file"). The .NET app books the same way (StockTransaction.RunAsync) until its last stock writes have moved.
+//
+// Every function that books takes a StockChange first, and only bookStock makes one: the type is exported, the class is
+// not, so no write in this folder can run outside the transaction (tests/shared-db/stock-writes.test.mjs relies on it).
+//
+// The messages of a change (push notices, webhook events) are collected in order and written into the outbox of the
+// notifications after the body, before the commit: a message exists if and only if its change is saved.
+import { efDate, int, run, type Db } from '../db/sqlite.ts';
+import { enqueue, type Kind } from '../db/notify-queue.ts';
+import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
+import { toJson, type Json } from '../lib/dotnet-json.ts';
+import type { Translate } from '../modules/texts/catalog.ts';
+
+/** Who books: the account's Id (null for the Public API) and its login name, which logs and movements keep. */
+export interface Actor {
+    readonly id: number | null;
+    readonly username: string;
+}
+
+/** A push message about one item. A batch sends one message with a line for each. */
+export interface ItemPush {
+    readonly out: boolean;
+    readonly item: string;
+    readonly who: string;
+    readonly quantity: number;
+}
+
+type Payload = { readonly [key: string]: Json };
+interface Message {
+    readonly kind: Kind;
+    readonly name: string;
+    readonly payload: Payload;
+}
+
+/** A rule said no: nothing is written, and the message, in the language of the change, is the answer. */
+export class Refused extends Error {}
+
+/** Less in stock than was asked for. */
+export class NotEnough extends Refused {
+    readonly requested: number;
+    readonly available: number;
+    constructor(message: string, requested: number, available: number) {
+        super(message);
+        [this.requested, this.available] = [requested, available];
+    }
+}
+
+/** A stock change under way: only bookStock makes one, inside BEGIN IMMEDIATE. */
+class StockChange {
+    readonly db: Db;
+    readonly actor: Actor;
+    /** One time for the whole change. */
+    readonly now: Date;
+    /** now as EF writes a date. */
+    readonly at: string;
+    readonly t: Translate;
+    private readonly messages: Message[];
+    private readonly pushes: ItemPush[] | null;
+
+    constructor(db: Db, actor: Actor, now: Date, t: Translate, messages: Message[], pushes: ItemPush[] | null) {
+        [this.db, this.actor, this.now, this.at, this.t] = [db, actor, now, efDate(now), t];
+        [this.messages, this.pushes] = [messages, pushes];
+    }
+
+    /** A line of the activity log about an item; the details are English. */
+    log(action: string, itemId: number, details: string): void {
+        run(this.db, `INSERT INTO "ActivityLogs" ("UserId", "Username", "Action", "EntityType", "EntityId", "Details", "Timestamp")
+            VALUES (?, ?, ?, 'InventoryItem', ?, ?, ?)`, this.actor.id === null ? null : int(this.actor.id), this.actor.username, action,
+        int(itemId), details, this.at);
+    }
+
+    /** A push notice, sent when the change is saved. */
+    notice(name: string, payload: Payload): void {
+        this.messages.push({ kind: 'notice', name, payload });
+    }
+
+    /** A webhook event, sent when the change is saved. */
+    event(name: string, payload: Payload): void {
+        this.messages.push({ kind: 'event', name, payload });
+    }
+
+    /** A push message about one item: alone() queues it, or in a batch it becomes a line of the batch's one message. */
+    push(push: ItemPush, alone: () => void): void {
+        if (this.pushes === null) alone();
+        else this.pushes.push(push);
+    }
+}
+export type { StockChange };
+
+/**
+ * Books: runs body in one stock change, writes its messages and commits. Any throw rolls everything back. While the
+ * database is busy or writes are held (db-access.ts), it is tried again until the deadline, each time with a new change, so
+ * body must touch nothing outside; then the busy error is thrown (isBusy) and nothing is booked. request: guard.ts
+ * bookingTime(c), so that one the .NET app has given up is not booked, as its client may send it again (null: no request).
+ * batch: its pushes become one message (ItemPush).
+ */
+export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: () => number, body: (change: StockChange) => T,
+    options: { readonly request: WriteOptions | null; readonly batch?: boolean }): Promise<T> {
+    return access.write((db) => {
+        const at = now();
+        const messages: Message[] = [];
+        const pushes: ItemPush[] | null = options.batch === true ? [] : null;
+        const result = body(new StockChange(db, actor, new Date(at), t, messages, pushes));
+        if (pushes !== null && pushes.length > 0)
+            messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity }) => ({ out, item, who, quantity })) } });
+        for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
+        return result;
+    }, options.request ?? {});
+}

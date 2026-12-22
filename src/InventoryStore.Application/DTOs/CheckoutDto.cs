@@ -66,31 +66,10 @@ public record CheckInItemDto(
     string? Notes
 );
 
-public record MarkLostDto(
-    int CheckoutRecordId,
-    string? Notes
-);
-
-public record MarkFoundDto(
-    int CheckoutRecordId,
-    string? Notes
-);
-
-public record WriteOffDto(
-    int CheckoutRecordId,
-    string? Notes
-);
-
 public record ConsumeItemDto(
     int InventoryItemId,
     int Quantity,
     string? Notes,
     string? JobNumber = null,
     int? ClientId = null
-);
-
-public record RestockItemDto(
-    int InventoryItemId,
-    int Quantity,
-    string? Notes
 );

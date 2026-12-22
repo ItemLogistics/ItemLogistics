@@ -1,0 +1,74 @@
+// The stock functions (src/stock) on a database file of this release: items to book on, a booking as alex, and what it
+// left behind: the counters, the records, the log, the ledger, the messages, and whether counters and records agree
+// (the check the .NET app runs at its start, StockCounterCheck).
+import assert from 'node:assert/strict';
+import type { Json } from '../src/lib/dotnet-json.ts';
+import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import { bookStock, type Actor, type StockChange } from '../src/stock/change.ts';
+import { CONSUMABLE, REUSABLE } from '../src/stock/items.ts';
+import { addItem, NOW, rows, sql } from './step7-helpers.ts';
+import { signinDb } from './signin-helpers.ts';
+
+export { rows, sql };
+export const ALEX: Actor = { id: 1, username: 'alex' };
+/** NOW as EF writes it. */
+export const NOW_TEXT = '2026-12-15 12:00:00';
+/** The texts as they are, with their values. */
+export const english = (text: string, ...values: unknown[]): string => text.replace(/\{(\d)\}/g, (_, i: string) => String(values[Number(i)]));
+
+export interface Counters {
+    readonly quantity: number;
+    readonly checkedOut: number;
+    readonly lost: number;
+}
+
+export function stock(t: { after(fn: () => void): void }) {
+    const file = signinDb(t);
+    const access = dbAccess(file);
+    const item = (id: number) => rows(file, 'SELECT * FROM InventoryItems WHERE Id = ?', id)[0]!;
+    return {
+        file, access, item,
+        reusable: (name: string, quantity: number, sku: string | null = null): number => {
+            const id = addItem(file, name, { quantity, type: REUSABLE });
+            sql(file, 'UPDATE InventoryItems SET CheckedOutCount = 0, LostCount = 0, OutForMaintenanceCount = 0, SKU = ? WHERE Id = ?', sku, id);
+            return id;
+        },
+        consumable: (name: string, quantity: number, minimum = 0): number => {
+            const id = addItem(file, name, { quantity, type: CONSUMABLE });
+            sql(file, 'UPDATE InventoryItems SET MinimumQuantity = ? WHERE Id = ?', minimum, id);
+            return id;
+        },
+        client: (id: number, number: string | null, first: string, last: string | null): void =>
+            sql(file, `INSERT INTO Clients (Id, Number, FirstName, LastName, CreatedAt, UpdatedAt)
+                VALUES (?, ?, ?, ?, '2026-01-01 00:00:00', '2026-01-01 00:00:00')`, id, number, first, last),
+        /** Books on the tests' clock. */
+        book: <T>(body: (change: StockChange) => T, options: { actor?: Actor; batch?: boolean; access?: DbAccess; now?: number } = {}): Promise<T> =>
+            bookStock(options.access ?? access, options.actor ?? ALEX, english, () => options.now ?? NOW, body, { request: null, batch: options.batch ?? false }),
+        counters: (id: number): Counters => {
+            const r = item(id);
+            return { quantity: Number(r['Quantity']), checkedOut: Number(r['CheckedOutCount'] ?? 0), lost: Number(r['LostCount'] ?? 0) };
+        },
+        records: () => rows(file, 'SELECT * FROM CheckoutRecords ORDER BY Id'),
+        movements: () => rows(file, 'SELECT * FROM StockMovements ORDER BY Id'),
+        logs: () => rows(file, 'SELECT * FROM ActivityLogs ORDER BY Id'),
+        messages: (): [string, string, Json][] => rows(file, 'SELECT Kind, Name, Payload FROM Notifications ORDER BY Id')
+            .map((r) => [String(r['Kind']), String(r['Name']), JSON.parse(String(r['Payload'])) as Json]),
+        /** The items whose counters do not match their records. */
+        differences: () => rows(file, `SELECT i.Id FROM InventoryItems i WHERE i.ItemType = 1 AND (
+            i.CheckedOutCount <> (SELECT coalesce(sum(r.Quantity), 0) FROM CheckoutRecords r WHERE r.InventoryItemId = i.Id AND r.CheckedInAt IS NULL)
+            OR i.LostCount <> (SELECT coalesce(sum(r.Quantity), 0) FROM CheckoutRecords r WHERE r.InventoryItemId = i.Id AND r.IsLost = 1))`),
+        /** Everything a booking writes, to show that a refused one wrote nothing. */
+        everything: (): string => JSON.stringify(['InventoryItems', 'CheckoutRecords', 'StockMovements', 'ActivityLogs', 'Notifications']
+            .map((table) => rows(file, `SELECT * FROM ${table} ORDER BY Id`))),
+    };
+}
+
+/** The message a booking was refused with. */
+export async function refusal(booking: Promise<unknown>): Promise<string> {
+    let message = '';
+    await assert.rejects(booking, (error: Error) => {
+        message = error.message;
+        return true;
+    });
+    return message;
+}

@@ -1,7 +1,6 @@
 // The key check of the Public API in Node (src/modules/public-api/check.ts, #65 step 7h): the order (key, disabled,
-// rate, module; decision 8), the key as PublicApiFilter read it, the touch of LastUsedAt (at most once a minute, only
-// once the module check passed, never failing the request), and every answer shape of /internal/apikey/check, which the
-// .NET app's two stock POSTs ask (fail closed on their side, PublicApiFilter.cs CheckAnswer).
+// rate, module; decision 8), how the key is read, and the touch of LastUsedAt (at most once a minute, only once the
+// module check passed, never failing the request); the two stock changes run it before anything else.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readKey } from '../src/modules/public-api/check.ts';
@@ -11,7 +10,6 @@ import { addConsumable, addKey, DISABLED, INVALID, keyRow, MISSING, OFF_TEXT, sq
 import { answer, JSON_TYPE, NOW, setting } from './step7-helpers.ts';
 
 const efText = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
-const CHECK = '/internal/apikey/check';
 const json = (status: number, body: unknown) => [status, JSON_TYPE, JSON.stringify(body)];
 
 test('the key: X-Api-Key trimmed, else a Bearer token in any letter case; blank is none', () => {
@@ -57,7 +55,7 @@ test('LastUsedAt: touched when empty or older than a minute, never with the modu
     const get = () => call(`/api/v1/consumables/${item}`, { headers: { 'X-Api-Key': key } });
     const used = () => keyRow(file, id)!['LastUsedAt'];
     assert.equal((await get()).status, 404);
-    assert.equal((await call(CHECK, { method: 'POST', body: { apiKey: key, authorization: '' } })).status, 404);
+    assert.equal((await call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1 }, headers: { 'X-Api-Key': key } })).status, 404);
     assert.equal((await call('/api/v1/consumables', { headers: { 'X-Api-Key': key } })).status, 404);
     assert.equal(used(), null, 'the module was off');
     setting(file, 'module.api.enabled', 'true');
@@ -67,8 +65,8 @@ test('LastUsedAt: touched when empty or older than a minute, never with the modu
     await get();
     assert.equal(used(), efText(NOW), 'a minute is not more than a minute');
     time.add(1);
-    await call(CHECK, { method: 'POST', body: { apiKey: key, authorization: null } });
-    assert.equal(used(), efText(NOW + 60_001), 'the check of a stock POST touches too');
+    await call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 0 }, headers: { Authorization: `Bearer ${key}` } });
+    assert.equal(used(), efText(NOW + 60_001), 'a stock POST touches too');
     sql(file, "UPDATE ApiKeys SET LastUsedAt = 'garbage' WHERE Id = ?", id);
     await get();
     assert.equal(used(), efText(NOW + 60_001), 'a date that cannot be read is written anew');
@@ -93,28 +91,26 @@ test('a busy database does not fail the request: the touch gives up after 200 ms
     assert.equal(keyRow(file, id)!['LastUsedAt'], efText(NOW));
 });
 
-test('/internal/apikey/check: 200 {ok, name} or the v1 refusal itself; a broken body 400; no database 503', async (t) => {
-    const file = stepDb(t, 'api');
+test('the stock POSTs: the key check comes before the body, and a refused one changes nothing', async (t) => {
+    const file = stepDb(t, 'api', false);
     const { call } = stepApp(file);
-    const good = addKey(file, 'Lager "Süd"'), off = addKey(file, 'off', { enabled: false });
-    const check = (body: unknown) => call(CHECK, { method: 'POST', body }).then(answer);
-    const yes = [200, JSON_TYPE, '{"ok":true,"name":"Lager \\u0022S\\u00FCd\\u0022"}'];
-    assert.deepEqual(await check({ apiKey: good.key, authorization: '' }), yes);
-    assert.deepEqual(await check({ apiKey: '', authorization: `Bearer ${good.key}` }), yes);
-    assert.deepEqual(await check({ apiKey: '', authorization: '' }), json(401, MISSING));
-    assert.deepEqual(await check({}), json(401, MISSING));
-    assert.deepEqual(await check({ apiKey: 'inv_nope' }), json(401, INVALID));
-    assert.deepEqual(await check({ apiKey: off.key }), json(403, DISABLED));
-    setting(file, 'module.api.enabled', 'false');
-    assert.deepEqual(await check({ apiKey: good.key }), [404, JSON_TYPE, OFF_TEXT]);
+    const item = addConsumable(file, 'Glue');
+    const good = addKey(file, 'good'), off = addKey(file, 'off', { enabled: false });
+    const post = (action: string, headers: Record<string, string>) =>
+        call(`/api/v1/consumables/${item}/${action}`, { method: 'POST', body: '{', headers }).then(answer);
+    for (const action of ['consume', 'restock']) {
+        assert.deepEqual(await post(action, {}), json(401, MISSING));
+        assert.deepEqual(await post(action, { 'X-Api-Key': 'inv_nope' }), json(401, INVALID));
+        assert.deepEqual(await post(action, { 'X-Api-Key': off.key }), json(403, DISABLED));
+        assert.deepEqual(await post(action, { 'X-Api-Key': good.key }), [404, JSON_TYPE, OFF_TEXT]);
+    }
     setting(file, 'module.api.enabled', 'true');
-    // Three were taken above (the refusal of the module counts too); the clock stands still
-    for (let i = 3; i < BURST; i++) assert.equal((await check({ apiKey: good.key }))[0], 200, String(i));
-    const limited = await call(CHECK, { method: 'POST', body: { apiKey: good.key } });
-    assert.deepEqual([limited.status, limited.headers.get('retry-after'), await limited.json()], [429, '1',
-        { error: { code: 'RATE_LIMITED', message: 'Too many requests for this API key. Wait 1 seconds and try again.' } }]);
-    for (const body of ['{', '[]', 'null', '"x"', { apiKey: 5 }, { authorization: {} }])
-        assert.deepEqual(await check(body), [400, null, ''], JSON.stringify(body));
-    assert.deepEqual(await answer(await call(CHECK, { method: 'POST', body: {}, key: 'wrong' })), [401, null, ''], 'the internal key');
-    assert.deepEqual(await answer(await stepApp(null).call(CHECK, { method: 'POST', body: { apiKey: good.key } })), [503, null, '']);
+    // Two were taken above (the refusals of the module count too), and the GETs share the bucket; the clock stands still
+    for (let i = 2; i < BURST; i++) assert.equal((await call('/api/v1/consumables', { headers: { 'X-Api-Key': good.key } })).status, 200, String(i));
+    const limited = await call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1 }, headers: { 'X-Api-Key': good.key } });
+    assert.deepEqual([limited.status, limited.headers.get('retry-after')], [429, '1']);
+    const db = open(file);
+    assert.deepEqual([db.prepare('SELECT count(*) AS n FROM StockMovements').get()!['n'], db.prepare('SELECT Quantity AS n FROM InventoryItems').get()!['n']], [0, 5]);
+    db.close();
+    assert.equal((await stepApp(null).call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1 } })).status, 503);
 });

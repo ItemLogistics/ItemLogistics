@@ -9,7 +9,10 @@
 // - string: a JSON string (valid UTF-16) or null. int: a JSON integer within 32 bits, or a string holding one ("+30"
 //   and "030" too, no white space). bool: true or false, never a string. decimal: a JSON number with its digits and
 //   scale (1.250 stays 1.250), or a string holding one. null for int, bool or decimal: an error, unless the field is
-//   nullable (int?, bool?, decimal?).
+//   nullable (int?, bool?, decimal?). long: as int, within 64 bits; above 2^53 the number is the nearest one JavaScript
+//   has, which is enough to compare it with a limit.
+// - { type: 'list', of: fields } (#65 step 10, List<Record>?): a JSON array whose members bind as a body does; a null
+//   member stays null, null or a missing field is null, any other value is a binding error.
 // - Not .NET's: a field marked required that is missing or null is a binding error (only for new routes).
 // Each route says when the body is bound and how a binding error is answered:
 // - phase 'binding': a typed handler parameter, bound before the handler's module check; 'handler': ReadFromJsonAsync
@@ -23,8 +26,8 @@ import { equalsIgnoreCase } from './dotnet-case.ts';
 
 export type Phase = 'binding' | 'handler';
 export type OnError = 'aspnet' | 'json';
-export type FieldType = 'string' | 'string?' | 'int' | 'int?' | 'bool' | 'bool?' | 'decimal' | 'decimal?';
-type Value<T extends FieldType> = T extends 'int' ? number : T extends 'bool' ? boolean : T extends 'decimal' ? Decimal
+export type FieldType = 'string' | 'string?' | 'int' | 'int?' | 'long' | 'bool' | 'bool?' | 'decimal' | 'decimal?';
+type Value<T extends FieldType> = T extends 'int' | 'long' ? number : T extends 'bool' ? boolean : T extends 'decimal' ? Decimal
     : T extends 'int?' ? number | null : T extends 'bool?' ? boolean | null : T extends 'decimal?' ? Decimal | null : string | null;
 export interface FieldSpec {
     readonly type: FieldType;
@@ -33,9 +36,15 @@ export interface FieldSpec {
     /** Missing or null is a binding error (not .NET's). */
     readonly required?: boolean;
 }
-export type Fields = Readonly<Record<string, FieldType | FieldSpec>>;
-type TypeOf<F> = F extends FieldType ? F : F extends { readonly type: infer T extends FieldType } ? T : never;
-export type Bound<F extends Fields> = { -readonly [K in keyof F]: Value<TypeOf<F[K]>> };
+/** A list of records: each member binds to the fields `of`. */
+export interface ListSpec {
+    readonly type: 'list';
+    readonly of: Fields;
+}
+export type Fields = { readonly [name: string]: FieldType | FieldSpec | ListSpec };
+type ValueOf<F> = F extends { readonly type: 'list'; readonly of: infer O extends Fields } ? readonly (Bound<O> | null)[] | null
+    : F extends FieldType ? Value<F> : F extends { readonly type: infer T extends FieldType } ? Value<T> : never;
+export type Bound<F extends Fields> = { -readonly [K in keyof F]: ValueOf<F[K]> };
 
 /** System.Text.Json's default MaxDepth. */
 const MAX_DEPTH = 64;
@@ -70,6 +79,27 @@ function members(bytes: Uint8Array): { list: [string, Uint8Array][]; depth: numb
     return { list, depth: deepest };
 }
 
+/** The bytes of each element of a JSON array, read as members() reads an object. */
+function elements(bytes: Uint8Array): Uint8Array[] {
+    const list: Uint8Array[] = [];
+    let depth = 0, from = 0, any = false;
+    for (let i = 0; i < bytes.length; i++) {
+        const ch = bytes[i]!;
+        if (depth === 1 && ch > 0x20 && ch !== 0x5d) any = true;
+        if (ch === 0x22) { // "
+            for (i++; bytes[i] !== 0x22; i++) if (bytes[i] === 0x5c) i++;
+        } else if (ch === 0x7b || ch === 0x5b) { // { [
+            if (++depth === 1) from = i + 1;
+        } else if (ch === 0x7d || ch === 0x5d) { // } ]
+            if (depth-- === 1 && any) list.push(bytes.subarray(from, i));
+        } else if (depth === 1 && ch === 0x2c) { // ,
+            list.push(bytes.subarray(from, i));
+            from = i + 1;
+        }
+    }
+    return list;
+}
+
 const INT = /^[+-]?[0-9]+$/;
 const inInt32 = (n: number): boolean => n >= -2_147_483_648 && n <= 2_147_483_647;
 const BINDING_ERROR = Symbol('binding error');
@@ -96,6 +126,12 @@ function fieldValue(type: FieldType, text: string): unknown {
             const n = Number(digits) + 0;
             return inInt32(n) ? n : BINDING_ERROR;
         }
+        case 'long': {
+            const digits = typeof parsed === 'string' ? parsed : /^-?[0-9]+$/.test(text) ? text : null;
+            if (digits === null || !INT.test(digits)) return BINDING_ERROR;
+            const n = BigInt(digits.replace(/^\+/, ''));
+            return n === BigInt.asIntN(64, n) ? Number(n) : BINDING_ERROR;
+        }
         default: {
             // decimal: the number's own digits, or a string with a number and no white space
             const lexeme = typeof parsed === 'number' ? text : typeof parsed === 'string' && !/[^0-9+\-.eE]/.test(parsed) ? parsed : null;
@@ -104,10 +140,24 @@ function fieldValue(type: FieldType, text: string): unknown {
     }
 }
 
-const spec = (f: FieldType | FieldSpec): FieldSpec => (typeof f === 'string' ? { type: f } : f);
+/** A list's members, each bound to the fields; null for null, or BINDING_ERROR. */
+function listValue(raw: Uint8Array, text: string, of: Fields): unknown {
+    if (text === 'null') return null;
+    if (!text.startsWith('[')) return BINDING_ERROR;
+    const list: unknown[] = [];
+    for (const element of elements(raw)) {
+        const isNull = new TextDecoder('utf-8').decode(element).trim() === 'null';
+        const bound = isNull ? null : bindJson(element, of);
+        if (bound === null && !isNull) return BINDING_ERROR;
+        list.push(bound);
+    }
+    return list;
+}
 
-const typeDefault = (type: FieldType): unknown =>
-    type === 'int' ? 0 : type === 'bool' ? false : type === 'decimal' ? Decimal.fromInt(0) : null;
+const spec = (f: FieldType | FieldSpec | ListSpec): FieldSpec | ListSpec => (typeof f === 'string' ? { type: f } : f);
+
+const typeDefault = (type: FieldType | 'list'): unknown =>
+    type === 'int' || type === 'long' ? 0 : type === 'bool' ? false : type === 'decimal' ? Decimal.fromInt(0) : null;
 
 /** The fields of a JSON body (UTF-8) as the web defaults bind them; null for a binding error. */
 export function bindJson<F extends Fields>(bytes: Uint8Array, fields: F): Bound<F> | null {
@@ -132,15 +182,17 @@ export function bindJson<F extends Fields>(bytes: Uint8Array, fields: F): Bound<
         } catch {
             return null;
         }
-        const v = fieldValue(spec(fields[name]!).type, text);
+        const f = spec(fields[name]!);
+        const v = f.type === 'list' ? listValue(raw, text, f.of) : fieldValue(f.type, text);
         if (v === BINDING_ERROR) return null;
         given.set(name, v);
     }
     const bound: Record<string, unknown> = {};
     for (const name of names) {
         const f = spec(fields[name]!);
-        const v = given.has(name) ? given.get(name) : f.default !== undefined ? f.default : typeDefault(f.type);
-        if (f.required === true && (v === null || !given.has(name))) return null;
+        const more: Partial<FieldSpec> = f.type === 'list' ? {} : f;
+        const v = given.has(name) ? given.get(name) : more.default !== undefined ? more.default : typeDefault(f.type);
+        if (more.required === true && (v === null || !given.has(name))) return null;
         bound[name] = v;
     }
     return bound as Bound<F>;
@@ -206,6 +258,22 @@ export function utf8Body(bytes: Uint8Array, charset: string | null): Uint8Array 
     else if (LATIN1.has(name)) text = Buffer.from(bytes).toString('latin1');
     else throw new Error(`the request content type charset '${charset}' is not a known encoding`);
     return new TextEncoder().encode(text);
+}
+
+/**
+ * Whether the body is the JSON null, which ReadFromJsonAsync reads as no object (a null dto). Only JSON's whitespace
+ * (space, tab, CR, LF) may stand around it, after at most one BOM (the decoder keeps it, so a second one is seen); any
+ * other (a no-break space, a vertical tab, a second BOM) fails .NET's read, as the binder does.
+ */
+export async function isJsonNull(c: Context): Promise<boolean> {
+    const type = c.req.header('Content-Type');
+    if (!isJsonType(type) || /^0+$/.test(c.req.header('Content-Length') ?? '')) return false;
+    try {
+        const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(utf8Body(new Uint8Array(await c.req.arrayBuffer()), mediaType(type)!.charset));
+        return /^\uFEFF?[ \t\r\n]*null[ \t\r\n]*$/.test(body);
+    } catch {
+        return false;
+    }
 }
 
 /** The request's body bound to the fields: 400 without a body or for a binding error, 415 for a type that is not JSON. */

@@ -31,8 +31,8 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
   methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
   check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
-  costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and Public API, whose two
-  stock POSTs ask Node's key check (7h), the forgot page (8i), the mail settings (#12). Views (the layout, the Terminal) have
+  costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
+  (7h, its two stock POSTs since 10a), the forgot page (8i), the mail settings (#12). Views (the layout, the Terminal) have
   no route of their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
   numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page

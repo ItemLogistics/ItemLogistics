@@ -1,6 +1,6 @@
 // The rate limit of the Public API (src/modules/public-api/rate.ts, #65 step 7h, decision 9): 600 at once, then 20 a
 // second per key; 429 RATE_LIMITED with Retry-After, counted after the key and before the module; invalid keys are not
-// counted; the v1 reads and the check of the stock POSTs share one bucket per key.
+// counted; the v1 reads and the stock POSTs share one bucket per key.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BURST, PER_SECOND, RateLimit } from '../src/modules/public-api/rate.ts';
@@ -62,21 +62,22 @@ test('prune forgets only the full buckets; many keys stay bounded', () => {
     assert.equal(size(), 1);
 });
 
-test('the app: the module refusal counts, invalid keys do not; GETs and the stock check share the bucket', async (t) => {
+test('the app: the module refusal counts, invalid keys do not; GETs and stock POSTs share the bucket', async (t) => {
     const file = stepDb(t, 'api', false);
     const { call, time } = stepApp(file);
     const item = addConsumable(file, 'Glue');
     const { key } = addKey(file, 'busy');
     const headers = { 'X-Api-Key': key };
+    const consume = () => call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1 }, headers });
     for (let i = 0; i < 1_000; i++) assert.equal((await call('/api/v1/consumables', { headers: { 'X-Api-Key': 'inv_wrong' } })).status, 401);
     for (let i = 0; i < 300; i++) assert.equal((await call(`/api/v1/consumables/${item}`, { headers })).status, 404, 'module off');
     setting(file, 'module.api.enabled', 'true');
     for (let i = 0; i < 299; i++) assert.equal((await call('/api/v1/consumables', { headers })).status, 200, String(i));
-    assert.equal((await call('/internal/apikey/check', { method: 'POST', body: { apiKey: key } })).status, 200);
+    assert.equal((await consume()).status, 200);
     const limited = await call(`/api/v1/consumables/by-sku/x`, { headers });
     assert.deepEqual([limited.status, limited.headers.get('content-type'), limited.headers.get('retry-after'), await limited.text()],
         [429, JSON_TYPE, '1', '{"error":{"code":"RATE_LIMITED","message":"Too many requests for this API key. Wait 1 seconds and try again."}}']);
-    assert.equal((await call('/internal/apikey/check', { method: 'POST', body: { apiKey: key } })).status, 429);
+    assert.equal((await consume()).status, 429);
     time.add(1_000);
     assert.equal((await call(`/api/v1/consumables/${item}`, { headers })).status, 200);
 });

@@ -1,8 +1,10 @@
-// The reads of the Public API (#65 step 7h, 11.5), answered as the .NET handlers answered them (PublicApi.cs before 7h):
+// The Public API (#65 step 7h, 11.5; the stock changes step 10a), answered as the .NET handlers answered it (PublicApi.cs
+// before 7h and 10a). The two stock changes are in v1-stock.ts:
 //   GET /api/v1/consumables?q=&lowStock=        {count, items}: the consumables, q matched in name, SKU or location
 //                                               ignoring case (OrdinalIgnoreCase), lowStock=true only those at or
 //                                               below their minimum; ordered by name (below)
 //   GET /api/v1/consumables/{id:int}            one consumable; 404 ITEM_NOT_FOUND; another type 409 NOT_CONSUMABLE
+//   POST /api/v1/consumables/{id:int}/{consume,restock}   {"quantity", "notes"}: the quantity before and after
 //   GET /api/v1/consumables/by-sku/{sku}        the first item of the app's search for the SKU (name order) whose SKU
 //                                               equals it ignoring case; 404 when there is none or it is no consumable
 // The .NET app forwards them without a sign-in. The query is bound first, as the minimal API bound it before its filter
@@ -24,6 +26,7 @@ import { bindQuery } from '../../lib/query.ts';
 import type { Log } from '../../signin/store.ts';
 import { errorText } from '../../log.ts';
 import { apiError, type KeyCheck } from './check.ts';
+import { changeStock, itemNotFound, notConsumable } from './v1-stock.ts';
 
 const PAGE = 1_000;
 /** Comparisons, and items built or written, between two turns of the event loop (each slice about 2 ms). */
@@ -31,7 +34,6 @@ const SLICE = 16_000;
 const ITEMS_SLICE = 250;
 const ROWS_SLICE = 1_000;
 const LISTS = 2;
-const TYPE_NAMES: Readonly<Record<number, string>> = { 1: 'reusable', 2: 'kit' };
 const COLUMNS = `"i"."Id", "i"."Name", "i"."SKU", "i"."Quantity", "i"."MinimumQuantity", "i"."Location", "c"."Name" AS "Category",
     "i"."ExpiryDate", "i"."UpdatedAt", "i"."ItemType"`;
 const FROM = '"InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id"';
@@ -165,17 +167,15 @@ async function list(c: Context, db: DbAccess, q: string | null | undefined, lowS
     return c.body(`{"count":${items.length},"items":[${parts.join(',')}]}`, 200, { 'Content-Type': 'application/json; charset=utf-8' });
 }
 
-const itemNotFound = (c: Context): Response => apiError(c, 404, 'ITEM_NOT_FOUND', 'No item with that id or SKU exists.');
-
-export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck | null, log: Log): void {
+export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck | null, log: Log, now: () => number): void {
     const lists = new Slots(LISTS);
     // The key check, then the route; 503 without the database. A route that throws is 500 INTERNAL_ERROR, logged.
-    const checked = async (c: Context, route: (db: DbAccess) => Promise<Response> | Response): Promise<Response> => {
+    const checked = async (c: Context, route: (db: DbAccess, keyName: string) => Promise<Response> | Response): Promise<Response> => {
         if (db === null || keys === null) return empty(c, 503);
         const result = await keys.check(c, c.req.header('X-Api-Key'), c.req.header('Authorization'));
         if (result instanceof Response) return result;
         try {
-            return await route(db);
+            return await route(db, result.name);
         } catch (error) {
             log('error', 'Public API request failed', { path: c.req.path, error: errorText(error) });
             return apiError(c, 500, 'INTERNAL_ERROR', 'Something went wrong on the server. Check the server log.');
@@ -210,9 +210,14 @@ export function registerV1Routes(app: Hono, db: DbAccess | null, keys: KeyCheck 
             const row = d.read((x) => get(x, `SELECT ${COLUMNS} FROM ${FROM} WHERE "i"."Id" = ? LIMIT 1`, int(id)));
             if (row === undefined) return itemNotFound(c);
             const type = Number(row['ItemType']);
-            if (type !== 0)
-                return apiError(c, 409, 'NOT_CONSUMABLE', `'${String(row['Name'])}' is a ${TYPE_NAMES[type] ?? String(type)} item. The API only handles consumables.`);
-            return ok(c, consumableJson(row));
+            return type === 0 ? ok(c, consumableJson(row)) : notConsumable(c, String(row['Name']), type);
         });
     });
+
+    for (const change of ['consume', 'restock'] as const)
+        app.post(`/api/v1/consumables/:id/${change}`, async (c) => {
+            const id = routeInt(c.req.param('id'));
+            if (id === null) return empty(c, 404);
+            return checked(c, (d, keyName) => changeStock(c, d, { change, id, keyName, now, log }));
+        });
 }

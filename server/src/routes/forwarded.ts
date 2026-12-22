@@ -81,6 +81,16 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/api/v1/consumables/{id:int}', roles: null },
     { method: 'GET', pattern: '/api/v1/consumables/by-sku/{sku}', roles: null },
     { method: 'GET', pattern: '/api/docs/v1/openapi.json', roles: null },
+    // Its two stock changes and the bookings of one item (step 10a)
+    { method: 'POST', pattern: '/api/v1/consumables/{id:int}/consume', roles: null },
+    { method: 'POST', pattern: '/api/v1/consumables/{id:int}/restock', roles: null },
+    { method: 'POST', pattern: '/api/inventory/checkout', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/checkin', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/lost', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/found', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/writeoff', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/consume', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/restock', roles: WRITERS },
     // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all
     // (NodeHostRules.GuidePattern): Node looks its value up in a fixed list (modules/guide)
     { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },

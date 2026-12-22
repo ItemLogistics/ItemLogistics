@@ -21,41 +21,24 @@ public class WriteOffTests : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _db.DisposeAsync();
 
-    private async Task<int> LoseAsync(int quantity = 1, string? job = null)
+    // Node loses and writes off (server/src/stock/records.ts, #65 step 10a); here only what the reports read of it.
+    private Task<int> WrittenOffAsync(string? job = null, string? notes = null) => _db.Use<AppDbContext, int>(async db =>
     {
-        var record = await _db.Use<ICheckoutService, CheckoutRecordDto>(
-            s => s.CheckOutAsync(new CheckOutItemDto(_drill, "Sam", quantity, null, null, job), 1, "alex"));
-        await _db.Use<ICheckoutService>(s => s.MarkLostAsync(new MarkLostDto(record.Id, null), 1, "alex"));
-        return record.Id;
-    }
-
-    private Task<CheckoutRecordDto> WriteOff(int record, string? notes = null) =>
-        _db.Use<ICheckoutService, CheckoutRecordDto>(s => s.WriteOffAsync(new WriteOffDto(record, notes), 1, "kim"));
-    private Task<ReusableItem> Drill() => _db.ItemAsync<ReusableItem>(_drill);
+        var now = DateTime.UtcNow;
+        var record = db.CheckoutRecords.Add(new() { InventoryItemId = _drill, CheckedOutBy = "Sam", Quantity = 1, JobNumber = job, Notes = notes,
+            CheckedOutAt = now, CheckedInAt = now, WrittenOffAt = now, WrittenOffBy = "kim" });
+        await db.SaveChangesAsync();
+        return record.Entity.Id;
+    });
     private Task<LostItemsReportDto> Report(DateTime? from = null, DateTime? to = null) =>
         _db.Use<IReportService, LostItemsReportDto>(s => s.GetWrittenOffReportAsync(from, to));
 
     [Fact]
-    public async Task WritingOff_LowersTheQuantityAndKeepsTheAvailableNumber()
+    public async Task TheReports_NameWhoWroteItOff()
     {
-        var record = await LoseAsync(2);
-        Assert.Equal((5, 2, 3), ((await Drill()).Quantity, (await Drill()).LostCount, (await Drill()).AvailableQuantity));
+        await WrittenOffAsync("J-7", "fell into the river");
 
-        await WriteOff(record);
-
-        Assert.Equal((3, 0, 3), ((await Drill()).Quantity, (await Drill()).LostCount, (await Drill()).AvailableQuantity));
-        Assert.Empty(await _db.DifferencesAsync());
         Assert.Empty((await _db.Use<IReportService, LostItemsReportDto>(s => s.GetLostItemsReportAsync())).Items);
-        Assert.Equal(["push.checkout:2", "item.checkout", "push.lost:2", "item.lost", "item.writtenoff"], _db.Messages.Queued);
-    }
-
-    [Fact]
-    public async Task TheRecord_SaysWhoWroteItOffAndWhen()
-    {
-        var result = await WriteOff(await LoseAsync(job: "J-7"), "fell into the river");
-
-        Assert.Equal("kim", result.WrittenOffBy);
-        Assert.InRange(result.WrittenOffAt!.Value, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
         var row = Assert.Single((await Report()).Items);
         Assert.Equal(("Drill", "Sam", "J-7", "fell into the river", "kim"),
             (row.ItemName, row.LastCheckedOutBy, row.JobNumber, row.Notes, row.WrittenOffBy));
@@ -64,48 +47,9 @@ public class WriteOffTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OnlyALostPiece_CanBeWrittenOff_AndOnlyOnce()
-    {
-        var active = await _db.Use<ICheckoutService, CheckoutRecordDto>(
-            s => s.CheckOutAsync(new CheckOutItemDto(_drill, "Sam", 1, null), 1, "alex"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => WriteOff(active.Id));
-
-        var record = await LoseAsync();
-        await WriteOff(record);
-
-        var refused = new Func<ICheckoutService, Task>[]
-        {
-            s => s.WriteOffAsync(new WriteOffDto(record, null), 1, "alex"),
-            s => s.MarkFoundAsync(new MarkFoundDto(record, null), 1, "alex"),
-            s => s.MarkLostAsync(new MarkLostDto(record, null), 1, "alex"),
-            s => s.CheckInAsync(new CheckInItemDto(record, null), 1, "alex")
-        };
-        foreach (var action in refused)
-            Assert.StartsWith("This was written off.", (await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Use(action))).Message);
-        Assert.Equal(4, (await Drill()).Quantity);
-    }
-
-    [Fact]
-    public async Task SeveralPeopleAtTheSameTime_WriteItOffOnce()
-    {
-        var record = await LoseAsync();
-
-        var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(async () =>
-        {
-            try { await WriteOff(record); return true; }
-            catch (InvalidOperationException) { return false; }
-        })));
-
-        Assert.Single(results, done => done);
-        Assert.Equal(4, (await Drill()).Quantity);
-        Assert.Empty(await _db.DifferencesAsync());
-    }
-
-    [Fact]
     public async Task ThePeriod_CountsBothDaysInFull()
     {
-        var record = await LoseAsync();
-        await WriteOff(record);
+        var record = await WrittenOffAsync();
         await _db.Use<AppDbContext>(async db =>
         {
             (await db.CheckoutRecords.FindAsync(record))!.WrittenOffAt = new DateTime(2026, 3, 31, 23, 30, 0, DateTimeKind.Utc);

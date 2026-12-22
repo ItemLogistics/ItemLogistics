@@ -8,14 +8,15 @@
 // The simple APIs of step 7 work on the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
 // forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
-// of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
-// stock POSTs, which the .NET app asks over /internal/apikey/check (modules/public-api), since 7h. The page kit of
+// of options.outbound; the API keys, the Public API (/api/v1) and its document (modules/public-api), since 7h, its two stock
+// changes since 10a. The page kit of
 // step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET;
 // since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide); since 8g
 // the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only; since 8h the sign-in
 // page with its brake on failed sign-ins (signin/pages/login.ts); since 8i the forgot page, which sends the reset mail
 // itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
-// first-run setup page (signin/pages/setup.ts), its zones from options.zones.
+// first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
+// (modules/stock/book-routes.ts), and POST /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
 
 import { Hono } from 'hono';
 import { keyCheck } from './key.ts';
@@ -24,7 +25,7 @@ import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
 import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerDashboardPage } from './modules/dashboard/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
-import { KeyCheck, registerCheckRoute } from './modules/public-api/check.ts';
+import { KeyCheck } from './modules/public-api/check.ts';
 import { registerKeyRoutes } from './modules/public-api/keys.ts';
 import { registerOpenApiRoute } from './modules/public-api/openapi.ts';
 import { registerV1Routes } from './modules/public-api/v1.ts';
@@ -32,6 +33,7 @@ import { registerPublicViewPage } from './modules/public-view/routes.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
+import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
 import { registerMailNotifyRoutes } from './notify/mail-notify-routes.ts';
@@ -42,6 +44,7 @@ import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
+import { registerPauseRoute } from './routes/pause.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
 import { registerForgotPage } from './signin/pages/forgot.ts';
@@ -105,6 +108,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     });
 
     app.get('/internal/health', (c) => c.text('ok'));
+    registerPauseRoute(app);
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
     registerSessionRoutes(app, sessions, log);
@@ -119,6 +123,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerVendorRoutes(app, db, texts, now);
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);
+    registerBookRoutes(app, db, texts, now, log);
     // One cache log for both, so a broken LookupCache is one line, not one a module
     const lookupOptions = { db, lookups: options.outbound ?? null, texts, now, cacheLog: new CacheLog(log) };
     registerLookupRoutes(app, lookupOptions);
@@ -126,8 +131,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     // One key check, so a key's rate counts its v1 reads and its stock POSTs together
     const keys = db === null ? null : new KeyCheck(db, now, log);
     registerKeyRoutes(app, db, texts, now);
-    registerCheckRoute(app, keys);
-    registerV1Routes(app, db, keys, log);
+    registerV1Routes(app, db, keys, log, now);
     registerOpenApiRoute(app);
     const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
     registerLayoutRoute(app, pages, log);

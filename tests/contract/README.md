@@ -455,9 +455,9 @@ those answers, and it must not fail the contract for them either.
     already (`/api/mail/*`, `expected/modules-off-email.json`).
   - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not part
     of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
-  - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`, `kit/*`,
-    `/api/clients`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a
-    broken body.
+  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `kit/*`, `/api/clients`,
+    `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a broken body. The
+    bookings of one item answer 400 since step 10a (`server/test/stock-book-routes.test.ts`).
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
   silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's

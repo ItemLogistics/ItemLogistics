@@ -54,6 +54,10 @@ internal sealed class NodeShell(NodeServer node, IAntiforgery antiforgery, ILogg
     /// <summary>The roles of the sign-in as IsInRole reads them, separated by commas (the header X-Internal-Roles).</summary>
     public static string Roles(ClaimsPrincipal user) => string.Join(',', user.Identities.SelectMany(i => i.FindAll(i.RoleClaimType)).Select(c => c.Value));
 
+    /// <summary>Who is signed in, with the login name and never the display name (the header X-Internal-User).</summary>
+    public static string User(ClaimsPrincipal user) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(
+        new { id = user.GetIdentity().userId, user.GetIdentity().username, account = user.AccountKey() }));
+
     /// <summary>The frame of a Razor page around its title and active link; null when Node does not answer it.</summary>
     public async Task<LayoutParts?> PartsAsync(HttpContext http, ViewDataDictionary view)
     {

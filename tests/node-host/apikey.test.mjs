@@ -1,26 +1,27 @@
-// The key check of the Public API's stock POSTs fails closed (#65 step 7h, decision 55): the app runs the consume and
-// restock handlers only on Node's explicit yes from POST /internal/apikey/check (PublicApiFilter.cs, CheckAnswer). With
-// Node stopped (SIGSTOP: the check gets no answer within its 2 s) or killed (no connection), a v1 consume answers 503
-// "Node server unavailable", no-store, and the quantity stays. Node's 429 reaches the client of a stock POST with its
-// Retry-After, and a repeated X-Api-Key or Authorization reads the same on a forwarded GET as on a stock POST (empty
-// values left out, as .NET read it). Last, a Node that answers the check wrongly (answer-node.sh): every answer other than
-// a well-formed yes or refusal is 503 for consume and restock, nothing booked. Run by run.sh beside host.test.mjs (one
-// file at a time), on a fresh database of its own; Linux only (reads /proc).
+// The bookings Node makes for the app, as processes (#65 step 10a): the Public API's two stock changes and the bookings of
+// one item. With Node stopped (SIGSTOP) or killed (no connection) a booking answers 503 "Node server unavailable",
+// no-store, and the quantity stays, also once a stopped Node goes on: it does not book what the app gave up on, neither a
+// request that came while it stood still nor one that was waiting for the database's lock before (X-Internal-Sent). Node's 429
+// reaches the client of a stock POST with its Retry-After, and a repeated X-Api-Key or Authorization reads the same on a
+// GET as on a stock POST (empty values left out, as .NET reads it). A booking is made by the account of the sign-in,
+// whatever internal headers the client sends. Run by run.sh beside host.test.mjs (one file at a time), on a fresh
+// database of its own; Linux only (reads /proc).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { request } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { USERS } from '../contract/lib/fixtures.mjs';
+import { sendWithToken, signIn } from '../contract/lib/identities.mjs';
 
 const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 const data = join(root, 'tests/e2e/.data');
 const port = process.env.PORT ?? '7155';
 const base = `http://127.0.0.1:${port}`;
-const { ITEMLOGISTICS_NODE_EXE: nodeExe, ITEMLOGISTICS_NODE_SERVER: nodeServer } = process.env;
+const { ITEMLOGISTICS_NODE_SERVER: nodeServer } = process.env;
 const KEY = `inv_${'nodehost'.padEnd(43, 'k')}`;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -79,7 +80,7 @@ test.before(() => {
     sql(`INSERT INTO ApiKeys (Name, KeyHash, Prefix, Enabled, CreatedAt) VALUES ('node-host', ?, ?, 1, '2026-01-01 00:00:00')`,
         createHash('sha256').update(KEY).digest('hex'), KEY.slice(0, 8));
     sql(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched, CreatedAt,
-        UpdatedAt, CreatedByUserId, ItemType) VALUES ('node-host tape', 10, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 0)`);
+        UpdatedAt, CreatedByUserId, ItemType) VALUES ('node-host tape', 100, 0, 0, 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1, 0)`);
     item = sql("SELECT Id FROM InventoryItems WHERE Name = 'node-host tape'")[0].Id;
     quantity = () => sql('SELECT Quantity FROM InventoryItems WHERE Id = ?', item)[0].Quantity;
 });
@@ -95,12 +96,12 @@ test('a v1 consume: booked on Node\'s yes, refused as Node refuses, 503 and unch
 
     const yes = await consume();
     assert.equal(yes.status, 200, yes.text);
-    assert.equal(JSON.parse(yes.text).quantity, 9);
-    assert.equal(quantity(), 9);
+    assert.equal(JSON.parse(yes.text).quantity, 99);
+    assert.equal(quantity(), 99);
     const no = await consume('inv_wrong');
     assert.deepEqual([no.status, no.type, no.text], [401, 'application/json; charset=utf-8',
         '{"error":{"code":"INVALID_API_KEY","message":"The API key is not valid. It may have been rotated or deleted."}}']);
-    assert.equal(quantity(), 9);
+    assert.equal(quantity(), 99);
 
     const unavailable = { status: 503, type: 'text/plain; charset=utf-8', cache: 'no-store', text: 'Node server unavailable' };
     const node = theNode();
@@ -108,21 +109,52 @@ test('a v1 consume: booked on Node\'s yes, refused as Node refuses, 503 and unch
     process.kill(node, 'SIGSTOP');
     try {
         const started = Date.now();
-        assert.deepEqual(await consume(), unavailable, 'Node stopped');
+        // Several at once: the app answers some of them before it closes their connections to Node
+        for (const answer of await Promise.all(Array.from({ length: 20 }, () => consume()))) assert.deepEqual(answer, unavailable, 'Node stopped');
         const seconds = (Date.now() - started) / 1000;
-        assert.ok(seconds >= 1.5 && seconds < 10, `answered after ${seconds} s`);
+        assert.ok(seconds >= 14 && seconds < 30, `answered after ${seconds} s`);
     } finally {
         process.kill(node, 'SIGCONT');
     }
-    assert.equal(quantity(), 9, 'nothing booked while Node was stopped');
+    await until('Node goes on', async () => (await fetch(`${base}/health?node=1`)).status === 200);
+    await sleep(500);
+    assert.equal(quantity(), 99, 'nothing booked for a request the app had given up on');
 
     await until('Node answers again', async () => (await consume()).status === 200);
-    assert.equal(quantity(), 8);
+    assert.equal(quantity(), 98);
     process.kill(theNode(), 'SIGKILL');
     assert.deepEqual(await consume(), unavailable, 'Node gone');
-    assert.equal(quantity(), 8, 'nothing booked while Node was gone');
+    assert.equal(quantity(), 98, 'nothing booked while Node was gone');
     await until('Node is back', async () => (await consume()).status === 200);
-    assert.equal(quantity(), 7);
+    assert.equal(quantity(), 97);
+});
+
+test('Node stops while bookings wait for the lock: 503, and nothing is booked when it goes on with the lock free', async () => {
+    const jar = await signIn(base, USERS.admin.username);
+    const before = quantity(), node = theNode();
+    // The first use of the token, and the key's LastUsedAt, are done before the lock is taken
+    const book = () => sendWithToken(base, jar, {}, { method: 'POST', path: '/api/inventory/consume', json: { itemId: item, quantity: 1, notes: null } });
+    const api = () => send('POST', `/api/v1/consumables/${item}/consume`, ['X-Api-Key', KEY], '{"quantity":1}');
+    assert.deepEqual([(await book()).status, (await api()).status], [200, 200]);
+    db.exec('BEGIN IMMEDIATE');
+    let waiting;
+    try {
+        waiting = Promise.all([book(), api()]);
+        await sleep(1500);
+        process.kill(node, 'SIGSTOP');
+    } finally {
+        db.exec('ROLLBACK');
+    }
+    try {
+        for (const answer of await waiting) assert.deepEqual([answer.status, answer.text], [503, 'Node server unavailable']);
+    } finally {
+        process.kill(node, 'SIGCONT');
+    }
+    await until('Node goes on', async () => (await fetch(`${base}/health?node=1`)).status === 200);
+    await sleep(500);
+    assert.equal(quantity(), before - 2, 'only the two bookings before the lock');
+    assert.deepEqual([(await book()).status, (await api()).status], [200, 200]);
+    assert.equal(quantity(), before - 4);
 });
 
 for (const [name, key] of [['X-Api-Key', KEY], ['Authorization', `Bearer ${KEY}`]])
@@ -167,62 +199,19 @@ test('over the key\'s rate: a stock POST gets Node\'s 429 with its Retry-After, 
     assert.equal(quantity(), before - (consume.status === 200 ? 1 : 0));
 });
 
-// CheckAnswer.Decide in PublicApiFilter.cs, through the app: Node's answers that are neither a yes (200, application/json,
-// "ok": true and a string "name") nor a refusal (401, 403, 404 or 429 with the v1 envelope, a 429 with Retry-After).
-test('a Node that answers the check wrongly: consume and restock get 503, nothing booked', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'node-host-answer-'));
-    const file = join(dir, 'answer.json');
-    app('stop');
-    app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/answer-node.sh'), APIKEY_ANSWER: file });
-    try {
-        const post = async (what) => {
-            const res = await send('POST', `/api/v1/consumables/${item}/${what}`, ['X-Api-Key', KEY], '{"quantity":1}');
-            return [res.status, res.type, res.retry, res.text];
-        };
-        const answer = (status, type, body, retry = null) => writeFileSync(file, JSON.stringify({ status, type, retry, body }));
-        const JSON_TYPE = 'application/json; charset=utf-8';
-        const envelope = '{"error":{"code":"INVALID_API_KEY","message":"No."}}';
-        // The fake is reached: its yes books, its refusals pass as they are
-        answer(200, JSON_TYPE, '{"ok":true,"name":"fake"}');
+test('a booking is made by the account of the sign-in; the internal headers of the client never arrive', async () => {
+    const jar = await signIn(base, USERS.admin.username);
+    const forged = Buffer.from('{"id":999,"username":"forged","account":"x"}').toString('base64url');
+    for (const headers of [{}, { 'X-Internal-Sent': '1' }, { 'X-Internal-User': forged, 'X-Internal-Roles': 'Viewer', 'X-Internal-Key': 'x' }, { 'x-internal-user': '%%%' }]) {
         const before = quantity();
-        assert.equal((await post('consume'))[0], 200);
-        assert.equal(quantity(), before - 1, 'booked on the fake yes');
-        answer(429, JSON_TYPE, envelope, '7');
-        assert.deepEqual(await post('restock'), [429, JSON_TYPE, '7', envelope]);
-        answer(401, 'application/json', envelope);
-        assert.deepEqual(await post('consume'), [401, JSON_TYPE, null, envelope]);
-
-        const unavailable = [503, 'text/plain; charset=utf-8', null, 'Node server unavailable'];
-        const yes = '{"ok":true,"name":"fake"}';
-        const wrong = [
-            // Not a yes nor a refusal: an error, or a status the filter does not pass on
-            [500, null, ''], [500, JSON_TYPE, ''], [500, JSON_TYPE, envelope], [503, JSON_TYPE, envelope], [400, JSON_TYPE, envelope],
-            // A 200 that is not JSON, or not as JSON
-            [200, JSON_TYPE, 'not json'], [200, JSON_TYPE, ''], [200, 'text/plain', yes], [200, null, yes],
-            // A 200 without "ok": true or without a string "name"
-            [200, JSON_TYPE, '{"name":"fake"}'], [200, JSON_TYPE, '{"ok":"true","name":"fake"}'], [200, JSON_TYPE, '{"ok":1,"name":"fake"}'],
-            [200, JSON_TYPE, '{"ok":true}'], [200, JSON_TYPE, '{"ok":true,"name":5}'], [200, JSON_TYPE, '{"ok":true,"name":null}'],
-            [200, JSON_TYPE, `[${yes}]`], [200, JSON_TYPE, '"fake"'], [200, JSON_TYPE, '{}'],
-            // A 429 without Retry-After, and refusals that are not the envelope
-            [429, JSON_TYPE, envelope], [429, JSON_TYPE, '{"error":{"code":"RATE_LIMITED"}}', '5'],
-            [401, 'text/plain', 'Unauthorized'], [401, JSON_TYPE, 'Unauthorized'], [401, JSON_TYPE, '{"error":"INVALID_API_KEY"}'],
-            [403, JSON_TYPE, '{"code":"API_DISABLED","message":"Off."}'], [404, JSON_TYPE, '{"error":{"code":1,"message":"x"}}'],
-        ];
-        const stays = quantity();
-        const sent = () => readFileSync(`${file}.sent`, 'utf8').split('\n').length - 1;
-        const fakes = sent();
-        for (const [status, type, body, retry = null] of wrong) {
-            answer(status, type, body, retry);
-            for (const what of ['consume', 'restock'])
-                assert.deepEqual(await post(what), unavailable, `${what} on ${status} ${type} ${JSON.stringify(body)} Retry-After ${retry}`);
-        }
-        assert.equal(quantity(), stays, 'nothing booked on a wrong answer');
-        assert.equal(sent() - fakes, wrong.length * 2, 'each answer came from the fake');
-        rmSync(file);
-        assert.equal((await post('restock'))[0], 200, 'the real check again once the file is gone');
-        assert.equal(quantity(), stays + 1);
-    } finally {
-        app('stop');
-        rmSync(dir, { recursive: true, force: true });
+        const res = await sendWithToken(base, jar, {}, { method: 'POST', path: '/api/inventory/consume', json: { itemId: item, quantity: 1, notes: null }, headers });
+        assert.deepEqual([res.status, res.text], [200, '']);
+        assert.equal(quantity(), before - 1);
+        const admin = sql('SELECT Id FROM Users WHERE Username = ?', USERS.admin.username)[0].Id;
+        const log = sql('SELECT UserId, Username FROM ActivityLogs ORDER BY Id DESC LIMIT 1')[0];
+        assert.deepEqual({ ...log }, { UserId: admin, Username: USERS.admin.username });
     }
+    // Not signed in, the headers give nothing either
+    const res = await send('POST', '/api/inventory/consume', ['X-Internal-User', forged, 'X-Internal-Roles', 'Admin'], `{"itemId":${item},"quantity":1}`);
+    assert.equal(res.status, 401);
 });

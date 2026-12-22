@@ -129,3 +129,28 @@ test('query values as the minimal API binds them', () => {
     assert.deepEqual(named('?itemId=1&NAME=a+b&name=c'), { itemId: 1, name: 'a b,c' });
     assert.equal(named('?name=x'), null);
 });
+
+test('long: a whole number within 64 bits, also as text; above 2^53 the nearest number', () => {
+    const long = (json: string) => bindJson(new TextEncoder().encode(`{"n":${json}}`), { n: 'long' } as const);
+    for (const [json, n] of [['5', 5], ['-5', -5], ['"7"', 7], ['"+7"', 7], ['2147483648', 2_147_483_648], ['9007199254740991', Number.MAX_SAFE_INTEGER],
+        ['9223372036854775807', 2 ** 63], ['-9223372036854775808', -(2 ** 63)]] as const) assert.deepEqual(long(json), { n }, json);
+    for (const bad of ['9223372036854775808', '-9223372036854775809', '"9223372036854775808"', '1.5', '1e3', 'null', 'true', '""', '"x"', '[1]'])
+        assert.equal(long(bad), null, bad);
+    assert.deepEqual(bindJson(new TextEncoder().encode('{}'), { n: 'long' } as const), { n: 0 });
+});
+
+test('a list: its members bind as a body does, a null member stays null, null or a missing one is null', () => {
+    const fields = { rows: { type: 'list', of: { itemId: 'int', quantity: { type: 'long', default: 1 }, note: 'string?' } }, to: 'string?' } as const;
+    const bind = (json: string) => bindJson(new TextEncoder().encode(json), fields);
+    assert.deepEqual(bind('{"rows":[{"itemId":1},{"ITEMID":2,"quantity":3,"note":"a,]}\\""}, null ,{}],"to":"x"}'), {
+        rows: [{ itemId: 1, quantity: 1, note: null }, { itemId: 2, quantity: 3, note: 'a,]}"' }, null, { itemId: 0, quantity: 1, note: null }], to: 'x',
+    });
+    assert.deepEqual(bind('{"rows":[]}'), { rows: [], to: null });
+    assert.deepEqual(bind('{"rows":[ \n ]}'), { rows: [], to: null });
+    for (const none of ['{"rows":null}', '{}']) assert.deepEqual(bind(none), { rows: null, to: null }, none);
+    for (const bad of ['{"rows":{}}', '{"rows":"x"}', '{"rows":5}', '{"rows":[1]}', '{"rows":["x"]}', '{"rows":[[]]}', '{"rows":[{"itemId":"x"}]}', '{"rows":[{"itemId":1},]}',
+        '{"rows":[{"itemId":1.5}]}']) assert.equal(bind(bad), null, bad);
+    // A list in a list
+    const nested = { a: { type: 'list', of: { b: { type: 'list', of: { c: 'int' } } } } } as const;
+    assert.deepEqual(bindJson(new TextEncoder().encode('{"a":[{"b":[{"c":1},{"c":2}]},{"b":null}]}'), nested), { a: [{ b: [{ c: 1 }, { c: 2 }] }, { b: null }] });
+});

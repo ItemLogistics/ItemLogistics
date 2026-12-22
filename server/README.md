@@ -17,8 +17,8 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/forecast` (the stock forecast), which read and write the shared database; since step 7f
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
-`src/modules/public-api` (the API keys, the Public API's reads and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
+`src/modules/public-api` (the API keys, the Public API, since 10a with its stock changes, and its document, see "Public API" below); since step 8f
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -76,10 +76,10 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   never in a file, the environment or the command line, and never in a log line. Every request must send it in the
   `X-Internal-Key` header, or gets 401 with no body.
 - **Visitor:** the .NET app sends the visitor's language (`en`, `de`), as it resolved it, in `X-Internal-Culture`, and
-  for a signed-in visitor the roles of the sign-in, separated by commas, in `X-Internal-Roles` (no such header: not
-  signed in). It removes every `X-Internal-*` and proxy header the client sent, and every `X-Internal-*` header of
-  Node's answers; before that it acts on `X-Internal-Reload: timezone` in an answer by reading the app's time zone again
-  (the setup page, #65 step 8j).
+  for a signed-in visitor the roles, separated by commas, in `X-Internal-Roles` (no such header: not signed in) and who it is
+  in `X-Internal-User`: base64url of the JSON `{id, username, account}`, the login name, never the display name. Without a
+  readable one a booking answers 503. 12 s after `X-Internal-Sent` (monotonic clock, ns) Node books nothing.
+  The app removes the client's `X-Internal-*` and proxy headers and those of Node's answers (`X-Internal-Reload`: a new time zone).
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
   route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
   ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and
@@ -329,10 +329,9 @@ sender ten times as fast (100).
 - **Reads** (`v1.ts`): `GET /api/v1/consumables`, `/{id}` and `/by-sku/{sku}`, as the .NET handlers answered; a route
   that fails answers 500 `INTERNAL_ERROR`. The list is read in pages, then filtered and sorted by name (ICU's root
   collation) in slices, so 20,000 items keep the event loop free; two lists run at once, the others wait their turn.
-- **The stock POSTs** (consume, restock) stay in .NET until step 10. Before their handler, `PublicApiFilter` asks
-  `POST /internal/apikey/check` with the client's `X-Api-Key` and `Authorization`; it runs the handler only on
-  `200 {"ok": true, "name": ...}`, passes a refusal (401, 403, 404, 429) on as it is, and answers 503 "Node server
-  unavailable" to anything else, also when Node does not answer within 2 s. No stock is booked without Node's yes.
+- **The stock changes** (`v1-stock.ts`): `POST /api/v1/consumables/{id}/consume` and `/restock` (step 10a). The key
+  check, the body, then item, type and booking in one transaction, by `api:<key name>`. Not booked 12 s after
+  the .NET app sent it on: 503 `DATABASE_BUSY`; so never after the app's own 503 at 15 s (`bookingTime`, `src/lib/guard.ts`).
 - **The document** (`openapi.ts`, `GET /api/docs/v1/openapi.json`): edited by hand with the API; Swagger UI stays .NET's.
 - **Secrets:** no log line holds a key, its hash or its prefix; a key that is not valid gives one warning a minute,
   with the count (`public-api-secrets.test.ts`).
@@ -471,24 +470,25 @@ level. Without a Node that can do this, the app does not start, and a restore is
 
 ## One database file
 
-Both servers use the same `inventory.db`. Since step 7e Node writes `Vendors` and `ItemCosts`, and it leaves the stock
-tables to .NET with one listed exception: a vendor delete sets the `VendorId` of its maintenance visits to NULL. The
-file runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock
-(`PRAGMA busy_timeout`, `SharedDatabase.cs`). A stock change of .NET runs in `StockTransaction.RunAsync`, which starts with
-`BEGIN IMMEDIATE`: it holds the write lock before it reads anything. Once Node writes the stock tables, it must do it
-the same way: `BEGIN IMMEDIATE`, read, write, `COMMIT`, with a short busy timeout and retries. These checks keep it so:
+Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node the bookings of one item
+(`src/modules/stock/book-routes.ts`, rules in `src/stock`), .NET the rest (kits, scans, moves, the item form). The file
+runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
+stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
+before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
+`StockChange` every booking function takes first; the log rows and messages are in the same transaction. In a restore .NET
+holds all stock changes and every other write through `DbAccess.write` back (`POST /internal/pause`, `src/routes/pause.ts`);
+writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep it so:
 
 ```bash
-node --test tests/shared-db/*.test.mjs        # every .NET write to a stock table runs in RunAsync, or is listed with its
-                                              # reason; every Node write to one is listed in stock-writes-node-allowed.json
+node --test tests/shared-db/*.test.mjs        # each stock write runs in RunAsync or takes a StockChange, or is listed
+                                              # with its reason (stock-writes-allowed.json, stock-writes-node-allowed.json)
 node tests/shared-db/stock-writes.mjs --all   # the list of all of them, the Node ones last
-PORT=7191 tests/shared-db/run.sh              # .NET and Node book one item 60 times each, at once, in 5 rounds
+PORT=7191 tests/shared-db/run.sh              # both servers book one item at once, then a restore under load
 ```
 
-The Node scan reads the SQL in the strings of `server/src`: an `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock
-table, or of a table the code fills in. A new one fails the test until its key goes into
-`tests/shared-db/stock-writes-node-allowed.json`, with the reason why it cannot break a change of .NET.
+The Node scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.
 
-`run.sh` starts the app on a fresh database, consumes 1 piece 60 times through `/api/v1` while 10 Node connections
-restock 2 pieces 60 times (`race.mjs`), and checks that the quantity and the `StockMovements` rows add up and that no
-side saw "database is locked". With `UNSAFE=1` Node reads before `BEGIN IMMEDIATE`, and the check must fail.
+`run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2
+pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves it 30 times (`race-http.mjs`): the
+counters, records and messages must add up. Then a backup is restored three times during checkouts: each confirmed one
+must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.

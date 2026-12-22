@@ -4,9 +4,9 @@
 // the notification routes do (notify/endpoints.ts).
 import type { Context } from 'hono';
 import { isOn } from '../modules/registry.ts';
-import { roles } from '../visitor.ts';
+import { roles, sentMsAgo } from '../visitor.ts';
 import { empty } from './answers.ts';
-import type { DbAccess } from './db-access.ts';
+import { WRITE_DEADLINE_MS, type DbAccess, type WriteOptions } from './db-access.ts';
 
 /** Any signed-in visitor, as a plain [Authorize]. */
 export const SIGNED_IN = '*';
@@ -30,3 +30,11 @@ export function moduleRefused(c: Context, db: DbAccess | null, key: string): Res
     if (db === null) return empty(c, 503);
     return db.read((d) => isOn(d, key)) ? null : empty(c, 404);
 }
+
+/**
+ * How long a booking of this request may still be saved: 12 s after the .NET app sent it on, so never after the app gave up
+ * (15 s, NodeForwarding) and told the client that it failed. The end of the connection (signal) comes too late to rely on: the
+ * app may answer before it closes. Without a readable time nothing is booked.
+ */
+export const bookingTime = (c: Context): WriteOptions =>
+    ({ deadlineMs: Math.min(WRITE_DEADLINE_MS, WRITE_DEADLINE_MS - (sentMsAgo(c) ?? Infinity)), signal: c.req.raw.signal });

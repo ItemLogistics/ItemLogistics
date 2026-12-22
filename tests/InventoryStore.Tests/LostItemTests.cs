@@ -27,8 +27,6 @@ public class LostItemTests
 
         Assert.Equal("This item was marked lost and cannot be checked in.",
             await RefusalOf(() => Checkouts().CheckInAsync(new CheckInItemDto(1, null), 1, "alex")));
-        Assert.Equal("This item is already marked lost.",
-            await RefusalOf(() => Checkouts().MarkLostAsync(new MarkLostDto(1, null), 1, "alex")));
     }
 
     [Fact]

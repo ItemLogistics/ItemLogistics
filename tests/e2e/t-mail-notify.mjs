@@ -110,7 +110,7 @@ const took = [];
 for (const item of items) took.push((await apiPost(page, '/api/inventory/checkout', { itemId: item.Id, checkedOutBy: 'Bob', quantity: 1 })).status());
 ok(took.every(status => status === 200), 'two checkouts booked', took);
 const record = db('SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT 1', items[0].Id)[0].Id;
-const lost = await page.evaluate(async id => (await fetch('/Inventory?handler=MarkLostItem', { method: 'POST', body: new URLSearchParams({ recordId: id, notes: '' }) })).status, String(record));
+const lost = (await apiPost(page, '/api/inventory/lost', { recordId: record, notes: '' })).status();
 ok(lost === 200 && db('SELECT IsLost FROM CheckoutRecords WHERE Id = ?', record)[0].IsLost === 1, 'one marked lost', lost);
 await until(() => mails.length >= 2, 100000);
 await new Promise(r => setTimeout(r, 6000)); // a second plan, which would send the same again

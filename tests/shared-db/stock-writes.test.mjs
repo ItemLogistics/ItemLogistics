@@ -1,6 +1,6 @@
 // Every .NET write to a stock table runs inside StockTransaction.RunAsync, or is listed with its reason in
-// stock-writes-allowed.json (#65, "Data"); every Node write to one is listed in stock-writes-node-allowed.json (#65
-// step 7e). Run with: node --test tests/shared-db/*.test.mjs
+// stock-writes-allowed.json (#65, "Data"); every Node write to one is a booking (a function of server/src/stock/ with a
+// StockChange) or listed in stock-writes-node-allowed.json (#65 steps 7e and 10a). Run with: node --test tests/shared-db/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -39,18 +39,19 @@ test('the search finds the stock writes it must know', () => {
         'KitService.cs :: CheckOutKitAsync :: KitRepository.AddAllocationAsync',
         'MaintenanceService.cs :: MarkOutAsync :: MaintenanceRepository.CreateVisitAsync'])
         assert.ok(inside.some(k => k.endsWith(key)), key);
-    assert.ok(all.length > 60, `${all.length} writes found`);
+    // 58 after step 10a; it falls with every booking that moves to Node
+    assert.ok(all.length > 50, `${all.length} writes found`);
 });
 
 test('every Node write to a stock table is allowed, with a reason, and the list holds no stale entry', t => {
     const found = findNodeStockWrites(root);
-    for (const w of found) t.diagnostic(`node: ${w.file}:${w.line} ${w.key}`);
-    assert.deepEqual(found.filter(w => !(w.key in nodeAllowed)).map(w => `${w.file}:${w.line} ${w.key}`), [],
-        'A new write of Node to a stock table. Leave the stock tables to .NET until they move together (#65), or add the '
-        + 'key to tests/shared-db/stock-writes-node-allowed.json with the reason why it cannot break a change of .NET.');
+    for (const w of found) t.diagnostic(`${w.booked ? 'booked' : 'node'}: ${w.file}:${w.line} ${w.key}`);
+    assert.deepEqual(found.filter(w => !w.booked && !(w.key in nodeAllowed)).map(w => `${w.file}:${w.line} ${w.key}`), [],
+        'A new write of Node to a stock table. Make it a function of server/src/stock/ that takes a StockChange first, or add '
+        + 'the key to tests/shared-db/stock-writes-node-allowed.json with the reason why it cannot break another change.');
     for (const [key, reason] of Object.entries(nodeAllowed)) {
         assert.ok(reason.length > 20, `${key}: give the reason`);
-        assert.ok(found.some(w => w.key === key), `${key}: no longer found, remove it from the list`);
+        assert.ok(found.some(w => !w.booked && w.key === key), `${key}: no longer found, remove it from the list`);
     }
     // Writes the scan must find, so a broken scan cannot pass by finding nothing
     for (const key of ['server/src/db/migrations/m0001-tables.ts :: InventoryItems :: UPDATE(Location)',
@@ -58,6 +59,37 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         'server/src/modules/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);
+    for (const key of ['records.ts :: CheckoutRecords :: INSERT', 'records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
+        'consume.ts :: StockMovements :: INSERT'])
+        assert.ok(found.some(w => w.booked && w.key === `server/src/stock/${key}`), key);
+});
+
+test('a write in server/src/stock/ needs no entry when its function takes a StockChange first, and nowhere else', () => {
+    const write = "    run(change.db, 'DELETE FROM StockMovements');\n}\n", type = "import type { StockChange } from './change.ts';\n";
+    const cases = {
+        'stock/a.ts': [type + `export function a(change: StockChange, id: number): void {\n${write}`, true],
+        'stock/b.ts': [type + `function b(\n    change: StockChange,\n    id: number,\n): void {\n${write}`, true],
+        'stock/c.ts': [type + `export function c(db: Db, change: StockChange): void {\n${write}`, false],
+        'stock/d.ts': [type + `export function d(change: StockChange | Db): void {\n${write}`, false],
+        'stock/e.ts': [type + `function e(change: StockChange): void {\n}\nconst f = (change: Db) => {\n${write}`, false],
+        'stock/g.ts': [type + `function g(change: StockChange): void {\n}\n    run(db, 'DELETE FROM StockMovements');\n`, false],
+        'stock/h.ts': [`interface StockChange { db: Db }\nfunction h(change: StockChange): void {\n${write}`, false],
+        'stock/i.ts': [type + `// function i(change: StockChange)\nfunction i(change: Db): void {\n${write}`, false],
+        // One key, booked in one place and not in the other: the one that is not
+        'stock/j.ts': [type + `function j(change: StockChange): void {\n${write}function k(change: Db): void {\n${write}`, false],
+        'other/a.ts': ["import type { StockChange } from '../stock/change.ts';\n" + `function a(change: StockChange): void {\n${write}`, false],
+    };
+    const dir = mkdtempSync(join(tmpdir(), 'stock-writes-node-'));
+    try {
+        for (const [name, [text]] of Object.entries(cases)) {
+            mkdirSync(join(dir, 'server', 'src', name, '..'), { recursive: true });
+            writeFileSync(join(dir, 'server', 'src', name), text);
+        }
+        const found = findNodeStockWrites(dir);
+        assert.deepEqual(Object.fromEntries(found.map(w => [w.file.slice('server/src/'.length), w.booked])),
+            Object.fromEntries(Object.entries(cases).map(([name, [, ok]]) => [name, ok])));
+        assert.equal(found.find(w => w.file.endsWith('j.ts')).line, 6);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the Node scan reads SQL in strings, not in comments, in any letter case and quoting, with tables from code, and keys an UPDATE by its columns', () => {

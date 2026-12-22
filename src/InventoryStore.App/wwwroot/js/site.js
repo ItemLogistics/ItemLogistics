@@ -93,8 +93,8 @@ function throwIfFailed(r) {
     return r.text().then(function (text) {
         text = (text || '').trim();
         if (r.status === 400 && !text) throw t('This page is out of date. Reload it and try again.'); // the token check (#65 step 5)
-        // An error page is not a message for the user
-        throw text && text.charAt(0) !== '<' ? text : t('Something went wrong ({0}).', r.status);
+        if (text.charAt(0) === '{') try { text = JSON.parse(text).error || text; } catch { /* shown as it is */ }
+        throw text && text.charAt(0) !== '<' ? text : t('Something went wrong ({0}).', r.status); // an error page is no message
     });
 }
 

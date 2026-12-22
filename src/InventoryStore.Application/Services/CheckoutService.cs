@@ -150,122 +150,6 @@ public class CheckoutService : ICheckoutService
         return MapRecord(record, item.Name);
     });
 
-    public Task<CheckoutRecordDto> MarkLostAsync(MarkLostDto dto, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
-            ?? throw new KeyNotFoundException(T("Checkout record not found."));
-
-        RefuseIfWrittenOff(record);
-        if (record.IsLost)
-            throw new InvalidOperationException(T("This item is already marked lost."));
-
-        if (record.IsCheckedIn)
-            throw new InvalidOperationException(T("Cannot mark a returned item as lost."));
-
-        var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
-            ?? throw new KeyNotFoundException(T("Item not found."));
-
-        if (item is not ReusableItem reusable)
-            throw new InvalidOperationException(T("Expected a reusable item for this checkout record."));
-
-        record.IsLost      = true;
-        record.CheckedInAt = DateTime.UtcNow;
-        record.Notes       = dto.Notes ?? record.Notes;
-        await _checkoutRepo.UpdateAsync(record);
-
-        reusable.CheckedOutCount = Math.Max(0, reusable.CheckedOutCount - record.Quantity);
-        reusable.LostCount      += record.Quantity;
-        reusable.UpdatedAt       = DateTime.UtcNow;
-        await _inventoryRepo.UpdateAsync(reusable);
-
-        await _activityRepo.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "Lost", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"{record.Quantity}x '{item.Name}' marked as lost (checked out by '{record.CheckedOutBy}')"
-        });
-
-        _stock.AfterCommit(() => _ntfy.NotifyLostAsync(item.Name, record.CheckedOutBy, record.Quantity));
-        Webhook("item.lost",
-            new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
-        return MapRecord(record, item.Name);
-    });
-
-    public Task<CheckoutRecordDto> MarkFoundAsync(MarkFoundDto dto, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
-            ?? throw new KeyNotFoundException(T("Checkout record not found."));
-
-        RefuseIfWrittenOff(record);
-        if (!record.IsLost)
-            throw new InvalidOperationException(T("This item is not marked lost."));
-
-        var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
-            ?? throw new KeyNotFoundException(T("Item not found."));
-
-        if (item is not ReusableItem reusable)
-            throw new InvalidOperationException(T("Expected a reusable item for this checkout record."));
-
-        record.IsLost      = false;
-        record.CheckedInAt = null;
-        record.Notes       = dto.Notes ?? record.Notes;
-        await _checkoutRepo.UpdateAsync(record);
-
-        reusable.LostCount       = Math.Max(0, reusable.LostCount - record.Quantity);
-        reusable.CheckedOutCount += record.Quantity;
-        reusable.UpdatedAt        = DateTime.UtcNow;
-        await _inventoryRepo.UpdateAsync(reusable);
-
-        await _activityRepo.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "Found", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"{record.Quantity}x '{item.Name}' marked as found (was checked out by '{record.CheckedOutBy}')"
-        });
-
-        Webhook("item.found",
-            new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
-        return MapRecord(record, item.Name);
-    });
-
-    public Task<CheckoutRecordDto> WriteOffAsync(WriteOffDto dto, int userId, string username) => _stock.RunAsync(async () =>
-    {
-        var record = await _checkoutRepo.GetByIdAsync(dto.CheckoutRecordId)
-            ?? throw new KeyNotFoundException(T("Checkout record not found."));
-
-        RefuseIfWrittenOff(record);
-        if (!record.IsLost)
-            throw new InvalidOperationException(T("This item is not marked lost."));
-
-        var item = await _inventoryRepo.GetByIdAsync(record.InventoryItemId)
-            ?? throw new KeyNotFoundException(T("Item not found."));
-
-        if (item is not ReusableItem reusable)
-            throw new InvalidOperationException(T("Expected a reusable item for this checkout record."));
-
-        record.IsLost       = false;
-        record.WrittenOffAt = DateTime.UtcNow;
-        record.WrittenOffBy = username;
-        record.Notes        = dto.Notes ?? record.Notes;
-        await _checkoutRepo.UpdateAsync(record);
-
-        reusable.LostCount = Math.Max(0, reusable.LostCount - record.Quantity);
-        reusable.Quantity  = Math.Max(0, reusable.Quantity - record.Quantity);
-        reusable.UpdatedAt = DateTime.UtcNow;
-        await _inventoryRepo.UpdateAsync(reusable);
-
-        await _activityRepo.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "WriteOff", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"{record.Quantity}x '{item.Name}' written off (lost by '{record.CheckedOutBy}'), quantity is now {reusable.Quantity}"
-        });
-
-        Webhook("item.writtenoff",
-            new { item = ItemPayload(item), actor = username, checkedOutBy = record.CheckedOutBy, quantity = record.Quantity });
-        return MapRecord(record, item.Name);
-    });
-
     private static void RefuseIfWrittenOff(CheckoutRecord record)
     {
         if (record.WrittenOffAt.HasValue)
@@ -283,7 +167,7 @@ public class CheckoutService : ICheckoutService
             throw new InvalidOperationException(T("Use checkout/checkin for reusable items."));
 
         if (consumable.Quantity < dto.Quantity)
-            throw new InsufficientQuantityException(dto.Quantity, consumable.Quantity);
+            throw new InvalidOperationException(T("Only {0} in stock. Cannot consume {1}.", consumable.Quantity, dto.Quantity));
 
         var client = dto.ClientId is not { } clientId ? null
             : await _clients.GetByIdAsync(clientId) ?? throw new KeyNotFoundException(T("Client not found."));
@@ -318,38 +202,6 @@ public class CheckoutService : ICheckoutService
             Webhook("item.lowstock",
                 new { item = ItemPayload(item), available = consumable.Quantity, minimum = consumable.MinimumQuantity });
         }
-    });
-
-    public Task RestockAsync(RestockItemDto dto, int? userId, string username) => _stock.RunAsync(async () =>
-    {
-        StockQuantity.EnsurePositive(dto.Quantity);
-
-        var item = await _inventoryRepo.GetByIdAsync(dto.InventoryItemId)
-            ?? throw new KeyNotFoundException(T("Item not found."));
-
-        if (item is not ConsumableItem consumable)
-            throw new InvalidOperationException(T("Restock is only for consumable items. Edit quantity directly for reusable items."));
-
-        consumable.Quantity += dto.Quantity;
-        consumable.UpdatedAt = DateTime.UtcNow;
-        await _inventoryRepo.UpdateAsync(consumable);
-
-        await _activityRepo.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "Restock", EntityType = "InventoryItem", EntityId = item.Id,
-            Details = $"Restocked {dto.Quantity}x '{item.Name}'"
-                      + (dto.Notes is not null ? $": {dto.Notes}" : "")
-        });
-
-        await _stockMovementRepo.AddAsync(new StockMovement
-        {
-            InventoryItemId = item.Id, ChangeType = "Restock", Quantity = dto.Quantity,
-            UserId = userId, Username = username, Notes = dto.Notes, Timestamp = DateTime.UtcNow
-        });
-
-        Webhook("item.restocked",
-            new { item = ItemPayload(item), actor = username, quantity = dto.Quantity, notes = dto.Notes });
     });
 
     public async Task<IEnumerable<CheckoutRecordDto>> GetAllActiveCheckoutsAsync()

@@ -9,6 +9,17 @@
 //
 // Reads open the file read-only, so a read never creates a missing file (a write would; stepDbAccess keeps the step-7 routes
 // away from a file that is missing or has no tables at the start).
+//
+// While the .NET app restores a backup, it holds these writes back (POST /internal/pause, routes/pause.ts; #65 step 10, until
+// step 11): a write waits as for a busy lock. A write that got past the check has ended before another request is
+// answered, because nothing is awaited between the check and the COMMIT. So once the pause is answered, none of these
+// writes is under way and none starts, and every one that was answered is in the restore's safety copy. A writer that opens the
+// file itself (signin/store.ts, notify/) is not held back: a stock change must never be one.
+//
+// A write that carries the signal of its request (every stock change, stock/change.ts) is not made for a request the .NET app
+// has given up: its client was told that it failed and may send it again. Node can stand still anywhere, for 15 s or more
+// (NodeForwarding), so its deadline counts from the time the app sent the request on (guard.ts bookingTime) and is looked at
+// before every try and once more before the COMMIT; the signal ends the wait for a client that left.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openDb, run, withImmediate, type Db } from '../db/sqlite.ts';
 import { isBusy, type SessionStore } from '../signin/store.ts';
@@ -18,6 +29,34 @@ export const TRY_MS = 5;
 /** How long a read waits for a lock of another connection. */
 export const READ_TIMEOUT_MS = 2_000;
 export const WRITE_DEADLINE_MS = 12_000;
+
+let heldUntil = 0;
+/** Holds every write of DbAccess back for ms at most; then they go on by themselves, in case the release gets lost. */
+export function holdWrites(ms: number): void {
+    heldUntil = performance.now() + ms;
+}
+export function releaseWrites(): void {
+    heldUntil = 0;
+}
+/** The error of a write that was not made in time: busy, as isBusy (signin/store.ts) reads it. */
+const notMade = (why: string): Error => Object.assign(new Error(why), { errcode: 5 });
+
+const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+/**
+ * Whether the end of the request's connection has come. After a standstill it can arrive together with the request, and it is
+ * read in the second turn of the event loop.
+ */
+async function givenUp(signal: AbortSignal): Promise<boolean> {
+    for (let i = 0; i < 2; i++) await turn();
+    return signal.aborted;
+}
+
+export interface WriteOptions {
+    readonly deadlineMs?: number;
+    /** The request's signal: once it is given up, or the deadline has passed, nothing is written. */
+    readonly signal?: AbortSignal | null;
+}
 
 export interface DbAccess {
     readonly file: string;
@@ -29,8 +68,12 @@ export interface DbAccess {
      * (#65 step 7e, 18.5).
      */
     readPaged<T>(body: (db: Db) => Promise<T>): Promise<T>;
-    /** Runs body in BEGIN IMMEDIATE; while busy, tried again until the deadline, then the busy error is thrown. */
-    write<T>(body: (db: Db) => T, options?: { readonly deadlineMs?: number }): Promise<T>;
+    /**
+     * Runs body in BEGIN IMMEDIATE; while busy or held back (holdWrites), tried again until the deadline, then the busy error is
+     * thrown. No try starts after the deadline but the first, with a signal not even that; one that was given up
+     * gets the busy error too.
+     */
+    write<T>(body: (db: Db) => T, options?: WriteOptions): Promise<T>;
 }
 
 export function dbAccess(file: string): DbAccess {
@@ -57,19 +100,30 @@ export function dbAccess(file: string): DbAccess {
                 db.close();
             }
         },
-        async write<T>(body: (db: Db) => T, options: { readonly deadlineMs?: number } = {}): Promise<T> {
-            const until = performance.now() + (options.deadlineMs ?? WRITE_DEADLINE_MS);
+        async write<T>(body: (db: Db) => T, { deadlineMs = WRITE_DEADLINE_MS, signal = null }: WriteOptions = {}): Promise<T> {
+            const until = performance.now() + deadlineMs;
             for (;;) {
+                if (signal !== null) {
+                    if (await givenUp(signal)) throw notMade('the request was given up');
+                    if (performance.now() >= until) throw notMade('the deadline of the request has passed');
+                }
                 try {
+                    if (performance.now() < heldUntil) throw notMade('writes are held back while a backup is restored');
                     const db = openDb(file, { timeoutMs: TRY_MS });
                     try {
-                        return withImmediate(db, () => body(db), 0);
+                        return withImmediate(db, () => {
+                            const result = body(db);
+                            // Node may have stood still while BEGIN waited for the lock
+                            if (signal !== null && performance.now() >= until) throw notMade('the deadline passed during the write');
+                            return result;
+                        }, 0);
                     } finally {
                         db.close();
                     }
                 } catch (error) {
                     if (!isBusy(error) || performance.now() >= until) throw error;
                     await sleep(TRY_MS);
+                    if (performance.now() >= until) throw error; // it stood still during the sleep
                 }
             }
         },

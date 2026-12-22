@@ -1,5 +1,5 @@
 // No API key leaves the Public API (#65 step 7h, server/README.md "Public API"): a run through every key route, every
-// v1 read and the check of the stock POSTs, with a known key and with keys that fail every way, captures every log line
+// v1 read and stock POST, with a known key and with keys that fail every way, captures every log line
 // and every answer but the ones that create or rotate a key and the list of prefixes, and none holds a key, its hash, its base64 body
 // or its prefix.
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ test('no log line and no answer but the one that makes it holds a key, its hash,
         for (const key of tries) {
             for (const path of ['/api/v1/consumables?q=gl', `/api/v1/consumables/${item}`, '/api/v1/consumables/by-sku/G-1', '/api/v1/consumables/999'])
                 for (const headers of [{ 'X-Api-Key': key }, { Authorization: `Bearer ${key}` }] as Record<string, string>[]) await keep(await call(path, { headers }));
-            await keep(await call('/internal/apikey/check', { method: 'POST', body: { apiKey: key, authorization: `Bearer ${key}` } }));
+            await keep(await call(`/api/v1/consumables/${item}/consume`, { method: 'POST', body: { quantity: 1, notes: 'n' }, headers: { 'X-Api-Key': key } }));
         }
         // Then with the module off, a lock that makes the touch give up, and a minute later
         setting(file, 'module.api.enabled', round === 0 ? 'false' : 'true');
