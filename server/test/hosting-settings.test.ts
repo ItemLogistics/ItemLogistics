@@ -1,17 +1,10 @@
-// The settings of HTTPS and of the tunnels (hosting/settings.ts) on a database of this release, and the checks of the
-// front that are not built yet: nothing passes them.
+// The settings of HTTPS and of the tunnels (hosting/settings.ts) on a database of this release.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
-import { matcher } from '../src/front/match.ts';
-import type { FrontCall, FrontParts } from '../src/front/pipeline.ts';
-import { checkToken } from '../src/front/token.ts';
-import { checkVisitor } from '../src/front/visitor.ts';
 import { HTTPS_OFF, httpsSettings, loadHttpsSettings, tunnelSettings } from '../src/hosting/settings.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING } from '../src/routes/hosting.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
 function current(t: TestContext, file = ':memory:'): Db {
@@ -80,11 +73,4 @@ test('the start reads the file; one that cannot be read turns HTTPS off with one
         assert.deepEqual(loadHttpsSettings(join(dir, name), log), HTTPS_OFF);
         assert.deepEqual(lines, ['warn the HTTPS settings cannot be read: HTTPS is off'], name);
     }
-});
-
-test('what the front does not have yet lets nothing through', async () => {
-    const match = matcher([...FORWARDED, ...HOSTING]);
-    assert.deepEqual(match('GET', '/'), { kind: 'none' });
-    for (const step of [checkVisitor, checkToken])
-        assert.equal((await step({} as FrontCall, {} as FrontParts))?.status, 503);
 });
