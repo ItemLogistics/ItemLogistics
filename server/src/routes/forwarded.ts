@@ -24,6 +24,11 @@ export interface Forwarded {
     readonly aliases?: readonly string[];
     /** The names Node reads from ?handler= on this page (pages/handlers.ts); the .NET app does not read them. */
     readonly handlers?: readonly string[];
+    /**
+     * The handler that takes a large file, for these roles ("Admin,Manager"): the .NET app lets its body be up to maxBody
+     * bytes and waits 20 minutes for the answer instead of 15 s. For every other request the usual limits stay (#65 step 11).
+     */
+    readonly upload?: { readonly handler: string; readonly roles: string; readonly maxBody: number };
     /** The module that switches the route off (lib/guard.ts moduleRefused); the .NET app does not read it. */
     readonly module?: string;
 }
@@ -160,7 +165,7 @@ const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The text of server/forwarded-routes.json: a JSON array, one entry per line, sorted by pattern, then method (ordinal),
- * each with its fields in the order of Forwarded; page, aliases, handlers and module only where set.
+ * each with its fields in the order of Forwarded; page, aliases, handlers, upload and module only where set.
  */
 export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
     const lines = [...table]
@@ -170,6 +175,7 @@ export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
             ...(r.page === true ? { page: true } : {}),
             ...(r.aliases !== undefined ? { aliases: r.aliases } : {}),
             ...(r.handlers !== undefined ? { handlers: r.handlers } : {}),
+            ...(r.upload !== undefined ? { upload: { handler: r.upload.handler, roles: r.upload.roles, maxBody: r.upload.maxBody } } : {}),
             ...(r.module !== undefined ? { module: r.module } : {}),
         }));
     return `[\n${lines.join(',\n')}\n]\n`;

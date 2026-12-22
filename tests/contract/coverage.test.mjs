@@ -74,6 +74,8 @@ test('cases: well formed and each on a route of the app', () => {
             assert.ok(c.offOnly === undefined || (c.offOnly === true && c.module), `${at}: offOnly is true, with a module`);
             assert.ok(c.bytes === undefined || (c.bytes === true && c.method === 'GET' && !c.statusOnly && !c.fingerprint),
                 `${at}: bytes is true, on a GET, without statusOnly or fingerprint`);
+            assert.ok(c.firstBytes === undefined || (Number.isInteger(c.firstBytes) && c.firstBytes > 0 && c.method === 'GET'
+                && !c.bytes && !c.statusOnly && !c.fingerprint), `${at}: firstBytes is a count, on a GET, alone`);
             assert.ok(c.maskColumns === undefined || (c.bytes && Array.isArray(c.maskColumns) && c.maskColumns.length > 0
                 && c.maskColumns.every(n => typeof n === 'string')), `${at}: maskColumns is a list of column names, with bytes`);
             assert.ok(c.lenient === undefined || (c.lenient === true && c.route), `${at}: lenient is true, with a route`);

@@ -1,0 +1,331 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Settings"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option selected="selected" value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Change Password"
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link active" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"General"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Users"
+</a>
+<a class="nav-link" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Network"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Public View"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Database"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Notifications"
+</a>
+<a class="nav-link" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Modules"
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Categories"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Tags"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Number Templates"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Vendors"
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="row g-4" style="max-width: 640px;">
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Time Zone"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"Times are stored in UTC and shown in the time zone you pick here — the time zone of your location. This keeps everyone on the same clock no matter where the server runs or which device people use. If left unset, each person sees times in their own device's time zone."
+</p>
+<form action="/Settings?handler=SaveGeneral" method="post">
+<div class="mb-3">
+<label class="form-label">
+"Time zone"
+</label>
+<select class="form-select" name="timeZoneId">
+</select>
+</div>
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Public Base URL"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails)."
+<strong>
+"Set this if the app is reachable over the internet"
+</strong>
+"(including via a tunnel) or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link."
+</p>
+<form action="/Settings?handler=SavePublicBaseUrl" method="post">
+<div class="mb-3">
+<label class="form-label">
+"Public base URL"
+</label>
+<input class="form-control" name="publicBaseUrl" placeholder="https://inventory.example.com" style="max-width:420px" type="url">
+</div>
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Connections to the internet"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"The app works without internet. Only these functions contact other servers."
+</p>
+<form action="/Settings?handler=SaveInternet" method="post">
+<div class="form-check form-switch mb-2">
+<input checked="checked" class="form-check-input" id="inet-maps" name="maps" type="checkbox" value="true">
+<label class="form-check-label" for="inet-maps">
+"Map links"
+</label>
+<div class="form-text mt-0">
+"Opens a client's address in Google Maps. When off, the address is plain text."
+</div>
+</div>
+<div class="form-check form-switch mb-2">
+<input checked="checked" class="form-check-input" id="inet-updates" name="updates" type="checkbox" value="true">
+<label class="form-check-label" for="inet-updates">
+"Update check"
+</label>
+<div class="form-text mt-0">
+"Asks GitHub once a day for a newer version."
+</div>
+</div>
+<div class="form-check form-switch mb-3">
+<input checked="checked" class="form-check-input" id="inet-tunnels" name="tunnels" type="checkbox" value="true">
+<label class="form-check-label" for="inet-tunnels">
+"Tunnels"
+</label>
+<div class="form-text mt-0">
+"Remote access through Cloudflare, localtunnel or Serveo. Turning this off stops a running tunnel."
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<div class="border-top mt-3 pt-3" id="lookup-sources">
+</div>
+</div>
+<ul class="list-group list-group-flush border-top small">
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Online Product Lookup"
+</a>
+<span class="text-muted d-block">
+"Open Library, UPC Item DB, Open Food Facts"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Product pictures"
+</a>
+<span class="text-muted d-block">
+"picture servers"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Safety Data Sheets"
+</a>
+<span class="text-muted d-block">
+"PubChem"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Email Delivery"
+</a>
+<span class="text-muted d-block">
+"the mail server entered there"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Webhooks & Integrations"
+</a>
+<span class="text-muted d-block">
+"addresses entered there"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=notifications">
+"Notifications"
+</a>
+<span class="text-muted d-block">
+"https://ntfy.sh"
+</span>
+</span>
+<span class="badge bg-secondary">
+"Off"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=network">
+"Automatic certificate (Let's Encrypt)"
+</a>
+<span class="text-muted d-block">
+"Let's Encrypt"
+</span>
+</span>
+<span class="badge bg-secondary">
+"Off"
+</span>
+</li>
+</ul>
+</div>
+<script src="/js/lookup-sources.js?v=<v>">
+</script>
+</div>
+</div>
+</div>
+</div>

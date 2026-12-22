@@ -112,14 +112,17 @@ import { N } from './notify-fixtures.mjs';
 // reach the brake of owner decision O1, on users of its own, right before the last areas.
 export const WRITE_AREAS = ['pages-data', 'reads', 'reports-data', 'reports-csv', 'reports-zones', 'inventory-data',
     'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan', 'ntfy', 'notify', 'lookups',
-    'lookups-online', 'page-items', 'page-items-edge', 'page-import', 'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth',
-    'signin-brake', 'page-users', 'admin', 'restore'];
+    'lookups-online', 'settings-network', 'page-items', 'page-items-edge', 'page-import', 'page-stock', 'page-catalog', 'page-config',
+    'page-clients', 'page-auth', 'signin-brake', 'page-users', 'admin', 'restore'];
 export const PHASE_L_AREAS = ['lookups-online'];
+// The areas of the direct run (run-direct.sh, #65 step 11): against an app without the reverse proxy in front, where the
+// network tab of Settings has its forms; on a database of its own, so phase B skips them.
+export const DIRECT_AREAS = ['settings-network'];
 
-// phaseAreas(areas, only): the areas of one run. Without only: phase B, every area but those of phase L; with only (a
-// list of area names, as record.mjs and live/writes.test.mjs get it): those areas. Fails on a name that is no area.
+// phaseAreas(areas, only): the areas of one run. Without only: phase B, every area but those of phase L and of the
+// direct run; with only (a list of area names, as record.mjs and live/writes.test.mjs get it): those areas. Fails on a name that is no area.
 export function phaseAreas(areas, only) {
-    if (!only?.length) return areas.filter(a => !PHASE_L_AREAS.includes(a.area));
+    if (!only?.length) return areas.filter(a => ![...PHASE_L_AREAS, ...DIRECT_AREAS].includes(a.area));
     const unknown = only.filter(name => !areas.some(a => a.area === name));
     if (unknown.length) throw new Error(`no write area ${unknown[0]} (WRITE_AREAS in lib/writes.mjs)`);
     return areas.filter(a => only.includes(a.area));
@@ -147,14 +150,9 @@ export const NO_WRITE_CASE = {
     'POST /api/tunnel/regenerate-serveo-key': 'replaces the SSH key in the data folder',
 };
 
-// The page posts phase B leaves out, as they act outside the database or stop before they write in a contract run.
+// The page posts without a write case.
 // Phase A records what they answer (cases/unsafe-pages-*.mjs).
-const PROXY_LOCK = 'stops at the lock of the reverse proxy of a contract run and saves nothing (phase A records the lock)';
 Object.assign(NO_WRITE_CASE, {
-    'POST /Settings?handler=SaveHttps': `${PROXY_LOCK}; without a proxy it saves the HTTPS settings and the certificate file`,
-    'POST /Settings?handler=SaveLetsEncrypt': `${PROXY_LOCK}; without a proxy it saves the settings that make the app order a certificate online at the next start`,
-    'POST /Settings?handler=ClearHttpsCert': `${PROXY_LOCK}; without a proxy it deletes the certificate file`,
-    'POST /Settings?handler=SaveTunnelConfig': `${PROXY_LOCK}; without a proxy it saves the tunnel token and names that tunnels use online`,
     'POST /Reports': 'no route takes it, it writes nothing (routes-extra.json; phase A records the refusals)',
 });
 
@@ -411,7 +409,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     if (shown) record.shown = shown;
     keepSent(record, c, sent, late);
     if (c.verify || c.secrets) {
-        record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c }) : {};
+        record.checks = c.verify ? await CHECKS[c.verify]({ res, before, after, baseUrl, jar, jarBefore, jarUnrenewed, watch, c, dataDir }) : {};
         if (c.secrets)
             record.checks.secretsSaved = Object.fromEntries(Object.entries(c.secrets).map(([key, v]) => [key, settingOf(after, key) === v]));
     }

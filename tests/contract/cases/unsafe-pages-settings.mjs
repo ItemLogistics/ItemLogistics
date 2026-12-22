@@ -1,7 +1,8 @@
 // The page handlers of the Settings page that change categories, tags, number templates and the items' category,
 // location, tags and public flag (Admin and Manager). Sent so that nothing is changed: the first case of a route goes
 // to all seven identities, the further ones only to Admin and Manager, and every form is refused before the handler
-// writes (an id that does not exist, an empty, taken or malformed name). Staff may not open Settings at all; Viewer
+// writes (an id that does not exist, an empty, taken or malformed name, or no field at all: the cases ending in -none,
+// one for each handler, page-config.mjs has those of the forms that save whatever they get). Staff may not open Settings at all; Viewer
 // gets a redirect to the sign-in page or a JSON 403. Deleting a category or tag that does not exist changes nothing
 // but is answered as done. Users and locations are in unsafe-pages-users.mjs. withoutCsrf adds each request once more
 // without the antiforgery token.
@@ -21,6 +22,11 @@ export default withoutCsrf([
     post('set-item-category-missing', 'SetItemCategory', { itemId: id, newCategoryId: String(F.category.tools) }),
     post('set-item-location-missing', 'SetItemLocation', { itemId: id, newLocation: F.location }),
     post('set-item-tag-missing', 'SetItemTag', { itemId: id, tagId: String(F.tag), assigned: 'true' }),
+    // Nothing set, or a category that does not exist: the item stays as it is (an unknown tag: writes/page-catalog.mjs)
+    post('set-item-category-none', 'SetItemCategory', {}, MANAGERS),
+    post('set-item-category-unknown', 'SetItemCategory', { itemId: String(F.item.ties), newCategoryId: id }, MANAGERS),
+    post('set-item-tag-none', 'SetItemTag', {}, MANAGERS),
+    post('toggle-public-item-none', 'TogglePublicItem', {}, MANAGERS),
     // The handler does not catch the error of an item that does not exist and answers 500, recorded as it is.
     post('toggle-public-item-missing', 'TogglePublicItem', { itemId: id, isPublic: 'true' }),
 
@@ -29,12 +35,18 @@ export default withoutCsrf([
     post('edit-category-missing', 'EditCategory', { categoryId: id, name: 'Nothing' }),
     post('edit-category-empty', 'EditCategory', { categoryId: String(F.category.cables), name: '' }, MANAGERS),
     post('edit-category-taken', 'EditCategory', { categoryId: String(F.category.cables), name: 'Tools' }, MANAGERS),
+    post('add-category-none', 'AddCategory', {}, MANAGERS),
+    post('edit-category-none', 'EditCategory', {}, MANAGERS),
+    post('delete-category-none', 'DeleteCategory', {}, MANAGERS),
     post('delete-category-missing', 'DeleteCategory', { categoryId: id }),
 
     post('add-tag-empty', 'AddTag', { name: ' ' }),
     post('add-tag-taken', 'AddTag', { name: 'fragile' }, MANAGERS),
     post('edit-tag-missing', 'EditTag', { tagId: id, name: 'nothing' }),
     post('edit-tag-empty', 'EditTag', { tagId: String(F.tag), name: '' }, MANAGERS),
+    post('add-tag-none', 'AddTag', {}, MANAGERS),
+    post('edit-tag-none', 'EditTag', {}, MANAGERS),
+    post('delete-tag-none', 'DeleteTag', {}, MANAGERS),
     post('delete-tag-missing', 'DeleteTag', { tagId: id }),
 
     // Kind 1 is items; the seed has the templates IT-0001 (items) and C-0002 (clients). The case adds IT- for
@@ -43,6 +55,9 @@ export default withoutCsrf([
     numbers('add-number-template-no-digits', 'AddNumberTemplate', { kind: '1', next: 'NEW-' }, MANAGERS),
     numbers('add-number-template-long', 'AddNumberTemplate', { kind: '1', next: `${'N'.repeat(40)}1` }, MANAGERS),
     numbers('add-number-template-taken', 'AddNumberTemplate', { kind: '0', next: 'IT-0100' }, MANAGERS),
+    numbers('add-number-template-none', 'AddNumberTemplate', {}, MANAGERS),
+    numbers('edit-number-template-none', 'EditNumberTemplate', {}, MANAGERS),
+    numbers('delete-number-template-none', 'DeleteNumberTemplate', {}, MANAGERS),
     numbers('edit-number-template-missing', 'EditNumberTemplate', { id, next: 'X-0001' }),
     numbers('delete-number-template-missing', 'DeleteNumberTemplate', { id }),
 ]);

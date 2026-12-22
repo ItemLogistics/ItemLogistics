@@ -14,7 +14,7 @@ const post = (name, handler, form, more = {}) =>
 // Admin would save the form: refused identities only, and every signed-in role without the token.
 const refusalOnly = (name, handler, form, why) =>
     post(name, handler, form, { identities: refusedBy(ADMIN), noCsrfAs: SIGNED_IN, partial: why });
-const proxyLock = 'only the lock of the reverse proxy is recorded; without one the form is saved (C7)';
+const proxyLock = 'the lock of the reverse proxy; what the form does without one is in writes/settings-network.mjs';
 
 export default withoutCsrf([
     post('save-general-bad-zone', 'SaveGeneral', { timeZoneId: 'Mars/Olympus_Mons' }),
@@ -31,6 +31,7 @@ export default withoutCsrf([
     post('save-tunnel-config', 'SaveTunnelConfig', { tunnelToken: '' }, { partial: proxyLock }),
 
     post('toggle-module-unknown', 'ToggleModule', { key: 'nope', enabled: 'false' }),
+    post('toggle-module-none', 'ToggleModule', {}, { identities: ADMIN }),
     refusalOnly('save-cost-settings', 'SaveCostSettings', { currency: '' }, 'saves the currency on any form (C7)'),
     refusalOnly('save-forecast-settings', 'SaveForecastSettings', { windowDays: '0' }, 'saves the window on any form (C7)'),
     refusalOnly('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false' }, 'saves the settings on any form (C7)'),

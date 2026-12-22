@@ -21,7 +21,9 @@
 #      upstream's port on 127.0.0.1 (default: a free one). The test CA and the copy are removed at the end of the run.
 #   7. phase H (#65 step 12): stops the app and runs hosting.sh, the front door records (hosting.mjs), with "record" too;
 #      it starts the app itself, on port 5051, once per setting. expected/hosting.json holds what .NET answered.
-#      HOSTING=0 leaves the phase out: CI runs hosting.sh beside this script.
+#   8. the direct run (#65 step 11, run-direct.sh): stops the app and compares or records the write area settings-network
+#      against an app of its own without the reverse proxy in front, where the network tab of Settings has its forms
+#      Both take ports of their own and share nothing with the phases before; HOSTING=0 leaves them out: CI runs them beside this script.
 # Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
 # log-<port>-phase-a and log-<port>-phase-b (CI keeps log-* of a failed run).
 # The app runs without a locale (LC_ALL=C.UTF-8), as in CI: .NET sorts the /api/v1 list by the process culture.
@@ -97,5 +99,8 @@ else
   CONTRACT_AREAS=lookups-online node --test --test-reporter=spec "$H/live/writes.test.mjs" || failed=$?
 fi
 "$E/app.sh" stop "$port"
-[ "${HOSTING:-1}" = 0 ] || "$H/hosting.sh" "$mode" || failed=$?
+if [ "${HOSTING:-1}" != 0 ]; then
+  "$H/hosting.sh" "$mode" || failed=$?
+  PORT=$port "$H/run-direct.sh" "$mode" || failed=$?
+fi
 exit $failed

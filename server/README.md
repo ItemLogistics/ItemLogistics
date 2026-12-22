@@ -79,7 +79,8 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   for a signed-in visitor the roles, separated by commas, in `X-Internal-Roles` (no such header: not signed in) and who it is
   in `X-Internal-User`: base64url of the JSON `{id, username, account}`, the login name, never the display name. Without a
   readable one a booking answers 503. 12 s after `X-Internal-Sent` (monotonic clock, ns) Node books nothing.
-  The app removes the client's `X-Internal-*` and proxy headers and those of Node's answers (`X-Internal-Reload`: a new time zone).
+  The app removes the client's `X-Internal-*` and proxy headers and those of Node's answers (`X-Internal-Reload`, values
+  separated by commas: `timezone`, the app reads its stored zone again; `tunnels`, it stops a running tunnel before the answer goes on).
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
   route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
   ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and

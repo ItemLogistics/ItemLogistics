@@ -8,6 +8,10 @@
 //   - Reports and its tabs, the page of step 9, with the reports' masks (REPORT_FINGERPRINT); what more rows and the
 //     filters show is in the write areas reports-*, what odd queries show in reports-odd.mjs
 //   - Clients and the Terminal, the pages of step 10f
+//   - Settings, each tab as every role that opens it and each module section, the page of step 11, on the rows and
+//     settings of the base seed. In the write areas: the network tab as installed, without a proxy, and its saved values
+//     (settings-network), the users tab with suspended users and the categories tab with a category whose items need a
+//     location (pages-data)
 //   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
 //     alone; the later steps read the body when they move the page
 // Pages without the frame are fingerprinted whole: a Razor file that sets Layout = null, or a Node template that never
@@ -27,6 +31,9 @@ const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'we
 // The reports count from the day of the run: the times, the dates of rows set relative to it and what is still out
 // (lib/report-masks.mjs)
 export const REPORT_FINGERPRINT = { maskTimes: true, maskDays: true, relative: ['jobs-duration', 'jobs-total', 'days-out'] };
+// The time zones of the general tab come from the machine, labelled and ordered by the offset of the day; the users tab
+// shows the last sign-ins of the run, the network tab the port the app listens on
+const SETTINGS_FINGERPRINT = { general: { dropOptions: 'timeZoneId' }, users: { maskTimes: true }, network: { maskPort: true } };
 // The roles that open Reports and Settings; staff is sent to the Terminal
 const READERS = ['admin', 'manager', 'viewer'];
 
@@ -65,9 +72,7 @@ export default [
     fp('clients-open-text', '/Clients?open=abc&q=', { identities: ['admin'] }),
     fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
-    hashOnly('settings', '/Settings', READERS),
-    // The time zones of the general tab come from the machine, labelled and ordered by the offset of the day
-    ...SETTINGS_TABS.map(tab => hashOnly(`settings-${tab}`, `/Settings?tab=${tab}`, READERS,
-        tab === 'general' ? { dropOptions: 'timeZoneId' } : {})),
-    ...SECTIONS.map(s => hashOnly(`settings-modules-${s}`, `/Settings?tab=modules&section=${s}`, ['admin'])),
+    fp('settings', '/Settings', { identities: READERS }),
+    ...SETTINGS_TABS.map(tab => fp(`settings-${tab}`, `/Settings?tab=${tab}`, { identities: READERS, fingerprint: SETTINGS_FINGERPRINT[tab] ?? true })),
+    ...SECTIONS.map(s => fp(`settings-modules-${s}`, `/Settings?tab=modules&section=${s}`, { identities: ['admin'] })),
 ];

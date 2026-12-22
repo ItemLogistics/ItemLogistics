@@ -298,8 +298,8 @@
                                 </button>
                                 @if (user.Id != Model.CurrentUserId)
                                 {
-                                    <form method="post" asp-page-handler="ToggleSuspend" class="d-inline me-1" data-name="@user.Username"
-                                          onsubmit="return confirm(@(user.IsActive ? "true" : "false") ? t('Suspend {0}? They will be unable to log in.', this.dataset.name) : t('Reactivate {0}?', this.dataset.name))">
+                                    <form method="post" asp-page-handler="ToggleSuspend" class="d-inline me-1 js-suspend-user" data-name="@user.Username"
+                                          data-active="@user.IsActive.ToString().ToLower()">
                                         <input type="hidden" name="userId" value="@user.Id" />
                                         <input type="hidden" name="suspend" value="@user.IsActive.ToString().ToLower()" />
                                         <button type="submit" class="btn btn-sm @(user.IsActive ? "btn-outline-warning" : "btn-outline-success")"
@@ -506,6 +506,7 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                     <div id="tunnel-error" class="@(Model.TunnelState != TunnelService.TunnelState.Error ? "d-none" : "") alert alert-danger small py-2 mb-3">@Model.TunnelError</div>
 
                     <div id="tunnel-controls"
+                         data-state="@Model.TunnelState" data-public-url="@Model.TunnelPublicUrl"
                          data-lt-subdomain="@Model.SavedLtSubdomain"
                          data-named-token="@(string.IsNullOrWhiteSpace(Model.SavedTunnelToken) ? "" : "1")"
                          data-named-url="@Model.SavedTunnelUrl"
@@ -901,14 +902,14 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                 </td>
                                 <td class="text-muted small">@(cat.Color ?? "—")</td>
                                 <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1"
-                                            data-name="@cat.Name" onclick="openManageCategoryModal(@cat.Id, this.dataset.name)"
+                                    <button class="btn btn-sm btn-outline-primary me-1 js-manage-category"
+                                            data-id="@cat.Id" data-name="@cat.Name"
                                             title="@T("Manage items")">
                                         <i class="bi bi-list-ul"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-secondary me-1"
-                                            data-name="@cat.Name" data-color="@(cat.Color ?? "")" data-template="@cat.NumberTemplateId"
-                                            onclick="openEditCategoryModal(@cat.Id, this.dataset.name, this.dataset.color, @(cat.LocationRequired ? "true" : "false"), this.dataset.template)"
+                                    <button class="btn btn-sm btn-outline-secondary me-1 js-edit-category"
+                                            data-id="@cat.Id" data-name="@cat.Name" data-color="@(cat.Color ?? "")" data-template="@cat.NumberTemplateId"
+                                            data-location-required="@(cat.LocationRequired ? "true" : "false")"
                                             title="@T("Edit")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
@@ -1098,13 +1099,13 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                                     <span class="badge rounded-pill @(dark ? "text-dark" : "")" style="background:@color">@tag.Name</span>
                                 </td>
                                 <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary me-1"
-                                            data-name="@tag.Name" onclick="openManageTagModal(@tag.Id, this.dataset.name)"
+                                    <button class="btn btn-sm btn-outline-primary me-1 js-manage-tag"
+                                            data-id="@tag.Id" data-name="@tag.Name"
                                             title="@T("Manage items")">
                                         <i class="bi bi-list-ul"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-secondary me-1"
-                                            data-name="@tag.Name" onclick="openEditTagModal(@tag.Id, this.dataset.name)"
+                                    <button class="btn btn-sm btn-outline-secondary me-1 js-edit-tag"
+                                            data-id="@tag.Id" data-name="@tag.Name"
                                             title="@T("Rename")">
                                         <i class="bi bi-pencil"></i>
                                     </button>
@@ -1641,123 +1642,6 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
             </div>
         </div>
     </div>
-
-    <script>
-    var _vendorEditId = null;
-    var _vendorDeleteId = null;
-    var _vendorEditModal = null;
-    var _vendorDeleteModal = null;
-
-    function vEsc(s) { return escHtml(s); }    // site.js is loaded after this script
-    function getVendorEditModal()   { return _vendorEditModal   || (_vendorEditModal   = new bootstrap.Modal(document.getElementById('vendorEditModal'))); }
-    function getVendorDeleteModal() { return _vendorDeleteModal || (_vendorDeleteModal = new bootstrap.Modal(document.getElementById('vendorDeleteModal'))); }
-
-    function loadVendors() {
-        fetch('/api/vendors', { credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (vendors) {
-                var tbody = document.getElementById('vendors-tbody');
-                if (!vendors.length) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">' + t('No vendors yet.') + '</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = vendors.map(function (v) {
-                    return '<tr data-search="' + vEsc((v.name + ' ' + (v.phone||'') + ' ' + (v.email||'')).toLowerCase()) + '">' +
-                        '<td class="fw-semibold">' + vEsc(v.name) + '</td>' +
-                        '<td class="text-muted small d-none d-md-table-cell">' + (v.phone ? vEsc(v.phone) : '—') + '</td>' +
-                        '<td class="text-muted small d-none d-lg-table-cell">' + (v.email ? vEsc(v.email) : '—') + '</td>' +
-                        '<td class="text-end">' +
-                            '<button class="btn btn-sm btn-outline-secondary me-1" onclick="openVendorEdit(' + v.id + ')" title="' + vEsc(t('Edit')) + '"><i class="bi bi-pencil"></i></button>' +
-                            '<button class="btn btn-sm btn-outline-danger" data-name="' + vEsc(v.name) + '" onclick="confirmDeleteVendor(' + v.id + ', this.dataset.name)" title="' + vEsc(t('Delete')) + '"><i class="bi bi-trash"></i></button>' +
-                        '</td></tr>';
-                }).join('');
-            })
-            .catch(function () {
-                document.getElementById('vendors-tbody').innerHTML = '<tr><td colspan="4" class="text-danger text-center py-4">' + t('Failed to load vendors.') + '</td></tr>';
-            });
-    }
-
-    window.filterVendorRows = function (val) {
-        var q = (val || '').toLowerCase().trim();
-        document.querySelectorAll('#vendors-tbody tr').forEach(function (row) {
-            var s = row.dataset.search || '';
-            row.style.display = (!q || s.indexOf(q) !== -1) ? '' : 'none';
-        });
-    };
-
-    window.openVendorEdit = function (id) {
-        _vendorEditId = id;
-        document.getElementById('vendor-edit-title').textContent = id ? t('Edit Vendor') : t('Add Vendor');
-        document.getElementById('vendor-edit-alert').classList.add('d-none');
-        document.getElementById('vendor-name-err').classList.add('d-none');
-        ['vendor-name','vendor-phone','vendor-email','vendor-address','vendor-notes'].forEach(function (x) { document.getElementById(x).value = ''; });
-        if (id) {
-            fetch('/api/vendors/' + id, { credentials: 'include' })
-                .then(function (r) { return r.json(); })
-                .then(function (v) {
-                    document.getElementById('vendor-name').value    = v.name    || '';
-                    document.getElementById('vendor-phone').value   = v.phone   || '';
-                    document.getElementById('vendor-email').value   = v.email   || '';
-                    document.getElementById('vendor-address').value = v.address || '';
-                    document.getElementById('vendor-notes').value   = v.notes   || '';
-                }).catch(function () {});
-        }
-        getVendorEditModal().show();
-    };
-
-    window.saveVendor = function () {
-        var name = document.getElementById('vendor-name').value.trim();
-        var err = document.getElementById('vendor-name-err');
-        if (!name) { err.classList.remove('d-none'); document.getElementById('vendor-name').focus(); return; }
-        err.classList.add('d-none');
-        var body = {
-            name: name,
-            phone:   document.getElementById('vendor-phone').value.trim()   || null,
-            email:   document.getElementById('vendor-email').value.trim()   || null,
-            address: document.getElementById('vendor-address').value.trim() || null,
-            notes:   document.getElementById('vendor-notes').value.trim()   || null
-        };
-        var btn = document.getElementById('vendor-save-btn');
-        btn.disabled = true;
-        var url    = _vendorEditId ? '/api/vendors/' + _vendorEditId : '/api/vendors';
-        var method = _vendorEditId ? 'PUT' : 'POST';
-        fetch(url, { method: method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'include', body: JSON.stringify(body) })
-            .then(function (r) {
-                if (r.status === 403) throw t('You do not have permission to do that.');
-                if (!r.ok) throw t('Server error {0}', r.status);
-                getVendorEditModal().hide();
-                showToast(_vendorEditId ? t('Vendor saved.') : t('Vendor added.'));
-                loadVendors();
-            })
-            .catch(function (msg) {
-                var al = document.getElementById('vendor-edit-alert');
-                al.className = 'alert alert-danger py-2 px-3 mb-3';
-                al.textContent = typeof msg === 'string' ? msg : t('Failed to save.');
-                al.classList.remove('d-none');
-            })
-            .finally(function () { btn.disabled = false; });
-    };
-
-    window.confirmDeleteVendor = function (id, name) {
-        _vendorDeleteId = id;
-        document.getElementById('vendor-delete-name').textContent = name;
-        getVendorDeleteModal().show();
-    };
-
-    window.deleteVendor = function () {
-        if (!_vendorDeleteId) return;
-        apiFetch('/api/vendors/' + _vendorDeleteId, { method: 'DELETE' })
-            .then(function (r) {
-                if (!r.ok) throw t('Delete failed.');
-                getVendorDeleteModal().hide();
-                showToast(t('Vendor deleted.'), 'secondary');
-                loadVendors();
-            })
-            .catch(function (msg) { showToast(msg, 'danger'); });
-    };
-
-    document.addEventListener('DOMContentLoaded', loadVendors);
-    </script>
 }
 
 @if (Model.Tab == "modules" && User.IsInRole("Admin") && string.IsNullOrEmpty(Model.ModuleSection))
@@ -2190,810 +2074,51 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
 }
 
 @section Scripts {
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (document.getElementById('cats-tbody'))    pgInit('cats-pg',    'cats-tbody',    10);
-    if (document.getElementById('tags-tbody'))    pgInit('tags-pg',    'tags-tbody',    10);
-    if (document.getElementById('locs-tbody'))    pgInit('locs-pg',    'locs-tbody',    10);
-    if (document.getElementById('pubview-tbody')) pgInit('pubview-pg', 'pubview-tbody', 50);
-});
-</script>
-@if (Model.Tab == "modules" && Model.ModuleSection == "sds" && Model.IsModuleEnabled("sds"))
+@if (Model.Tab == "users")
 {
-<script>
-function sdsEsc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-        return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
-    });
+<script src="~/js/settings-users.js" asp-append-version="true"></script>
 }
-async function loadSdsTable() {
-    var tbody = document.getElementById('sds-table-tbody');
-    var err   = document.getElementById('sds-table-error');
-    var empty = document.getElementById('sds-table-empty');
-    err.classList.add('d-none');
-    empty.classList.add('d-none');
-    tbody.innerHTML = '';
-    try {
-        var res = await fetch('/api/sds');
-        if (!res.ok) throw new Error();
-        var rows = await res.json();
-        if (!rows.length) { empty.classList.remove('d-none'); return; }
-        tbody.innerHTML = rows.map(function (r) {
-            var hazards = r.hazardStatements
-                ? sdsEsc(r.hazardStatements).replace(/\n/g, '<br>')
-                : '<span class="text-muted">—</span>';
-            var link = r.sdsUrl
-                ? ' <a href="' + sdsEsc(r.sdsUrl) + '" target="_blank" title="' + sdsEsc(t('Open in PubChem')) + '"><i class="bi bi-box-arrow-up-right"></i></a>'
-                : '';
-            var fetched = r.fetchedAt ? new Date(r.fetchedAt).toLocaleDateString(APP_LOCALE) : '';
-            return '<tr>' +
-                '<td>' + sdsEsc(r.itemName) + '</td>' +
-                '<td>' + sdsEsc(r.chemicalName) + link + '</td>' +
-                '<td>' + sdsEsc(r.casNumber || '—') + '</td>' +
-                '<td>' + sdsEsc(r.signalWord ? t(r.signalWord) : '—') + '</td>' +
-                '<td class="small">' + hazards + '</td>' +
-                '<td>' + sdsEsc(r.source) + '</td>' +
-                '<td class="text-end text-nowrap small text-muted">' + fetched + '</td>' +
-                '<td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="deleteSds(' + r.id + ')" title="' + sdsEsc(t('Delete')) + '"><i class="bi bi-trash"></i></button></td>' +
-                '</tr>';
-        }).join('');
-    } catch {
-        err.textContent = t('Could not load safety data sheets.');
-        err.classList.remove('d-none');
-    }
-}
-async function deleteSds(id) {
-    if (!confirm(t('Remove this safety data sheet?'))) return;
-    try {
-        var res = await fetch('/api/sds/' + id + '/delete', { method: 'POST' });
-        if (res.ok) loadSdsTable();
-    } catch {}
-}
-document.addEventListener('DOMContentLoaded', loadSdsTable);
-</script>
-}
-@if (Model.Tab == "modules" && Model.ModuleSection == "cost" && Model.IsModuleEnabled("cost"))
+@if (Model.Tab is "categories" or "tags" or "locations")
 {
-<script>
-function modEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function money(cur,n){ if(n==null||isNaN(n)) return '-'; return modEsc(cur) + Number(n).toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}); }
-async function loadValuation() {
-    var err=document.getElementById('val-error'), empty=document.getElementById('val-empty');
-    var sum=document.getElementById('val-summary'), tbody=document.getElementById('val-tbody');
-    err.classList.add('d-none'); empty.classList.add('d-none'); tbody.innerHTML=''; sum.innerHTML='';
-    try {
-        var res = await fetch('/api/cost/valuation');
-        if (!res.ok) throw new Error();
-        var d = await res.json();
-        var cur = d.currency || '$';
-        sum.innerHTML =
-            '<div class="col-auto"><div class="text-muted small">'+t('Total value')+'</div><div class="fs-5 fw-semibold">'+money(cur,d.totalValue)+'</div></div>' +
-            '<div class="col-auto"><div class="text-muted small">'+t('Book value (after depreciation)')+'</div><div class="fs-5 fw-semibold">'+money(cur,d.totalBookValue)+'</div></div>' +
-            '<div class="col-auto"><div class="text-muted small">'+t('Items costed')+'</div><div class="fs-5 fw-semibold">'+d.itemsCosted+'</div></div>';
-        if (!d.items.length) { empty.classList.remove('d-none'); return; }
-        tbody.innerHTML = d.items.map(function(r){
-            return '<tr>'+
-                '<td>'+modEsc(r.name)+'</td>'+
-                '<td>'+modEsc(r.category)+'</td>'+
-                '<td class="text-end">'+r.quantity+'</td>'+
-                '<td class="text-end">'+money(cur,r.unitCost)+'</td>'+
-                '<td class="text-end">'+money(cur,r.lineValue)+'</td>'+
-                '<td class="text-end">'+money(cur,r.bookValue)+'</td>'+
-                '</tr>';
-        }).join('');
-    } catch { err.textContent=t('Could not load valuation.'); err.classList.remove('d-none'); }
+<script src="~/js/settings-catalog.js" asp-append-version="true"></script>
 }
-document.addEventListener('DOMContentLoaded', loadValuation);
-</script>
-}
-@if (Model.Tab == "modules" && Model.ModuleSection == "forecast" && Model.IsModuleEnabled("forecast"))
+@if (Model.Tab == "numbers")
 {
-<script>
-function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-async function loadForecast() {
-    var err=document.getElementById('fc-error'), empty=document.getElementById('fc-empty'), tbody=document.getElementById('fc-tbody');
-    err.classList.add('d-none'); empty.classList.add('d-none'); tbody.innerHTML='';
-    try {
-        var res = await fetch('/api/forecast');
-        if (!res.ok) throw new Error();
-        var rows = await res.json();
-        if (!rows.length) { empty.classList.remove('d-none'); return; }
-        tbody.innerHTML = rows.map(function(r){
-            var days = r.daysRemaining==null ? '∞' : Math.round(r.daysRemaining);
-            var runout = r.runOutDate ? new Date(r.runOutDate).toLocaleDateString(APP_LOCALE) : '<span class="text-muted">—</span>';
-            var cls = (r.daysRemaining!=null && r.daysRemaining<=14) ? ' class="text-danger fw-semibold"' : '';
-            return '<tr'+cls+'>'+
-                '<td>'+fcEsc(r.name)+'</td>'+
-                '<td class="text-end">'+r.quantity+'</td>'+
-                '<td class="text-end">'+r.avgDailyUse.toLocaleString(APP_LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false})+'</td>'+
-                '<td class="text-end">'+days+'</td>'+
-                '<td>'+runout+'</td>'+
-                '</tr>';
-        }).join('');
-    } catch { err.textContent=t('Could not load forecast.'); err.classList.remove('d-none'); }
+<script src="~/js/settings-numbers.js" asp-append-version="true"></script>
 }
-document.addEventListener('DOMContentLoaded', loadForecast);
-</script>
-}
-@if (Model.Tab == "modules" && Model.ModuleSection == "webhooks" && Model.IsModuleEnabled("webhooks"))
+@if (Model.Tab == "publicview")
 {
-<script>
-function whEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-async function loadWebhooks() {
-    var err=document.getElementById('wh-error'), empty=document.getElementById('wh-empty'), tbody=document.getElementById('wh-tbody');
-    err.classList.add('d-none'); empty.classList.add('d-none'); tbody.innerHTML='';
-    try {
-        var res = await fetch('/api/webhooks');
-        if (!res.ok) throw new Error();
-        var rows = await res.json();
-        if (!rows.length) { empty.classList.remove('d-none'); return; }
-        tbody.innerHTML = rows.map(function(r){
-            var last = r.lastStatus ? whEsc(r.lastStatus === 'error' ? t('error') : r.lastStatus) : '<span class="text-muted">'+t('never')+'</span>';
-            return '<tr>'+
-                '<td class="text-break small">'+whEsc(r.url)+'</td>'+
-                '<td class="small">'+whEsc(r.events)+'</td>'+
-                '<td>'+(r.signed?'<i class="bi bi-shield-check text-success"></i>':'<span class="text-muted">'+t('no')+'</span>')+'</td>'+
-                '<td class="small">'+last+'</td>'+
-                '<td class="text-end text-nowrap">'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="testWebhook('+r.id+')" title="'+whEsc(t('Send test'))+'"><i class="bi bi-send"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-danger" onclick="deleteWebhook('+r.id+')" title="'+whEsc(t('Delete'))+'"><i class="bi bi-trash"></i></button>'+
-                '</td></tr>';
-        }).join('');
-    } catch { err.textContent=t('Could not load endpoints.'); err.classList.remove('d-none'); }
-}
-async function addWebhook() {
-    var url=document.getElementById('wh-url').value.trim();
-    var secret=document.getElementById('wh-secret').value.trim();
-    var status=document.getElementById('wh-add-status');
-    var events=Array.from(document.querySelectorAll('.wh-event:checked')).map(function(c){return c.value;});
-    if(!url){ status.innerHTML='<span class="text-danger">'+t('Enter a URL.')+'</span>'; return; }
-    if(!events.length){ status.innerHTML='<span class="text-danger">'+t('Pick at least one event.')+'</span>'; return; }
-    status.innerHTML='';
-    try {
-        var res = await fetch('/api/webhooks', { method:'POST', headers:{'Content-Type':'application/json'},
-            body: JSON.stringify({ url:url, secret:secret||null, events:events.join(',') }) });
-        if (res.ok) { document.getElementById('wh-url').value=''; document.getElementById('wh-secret').value=''; loadWebhooks(); }
-        else status.innerHTML='<span class="text-danger">'+t('Add failed.')+'</span>';
-    } catch { status.innerHTML='<span class="text-danger">'+t('Network error.')+'</span>'; }
-}
-async function deleteWebhook(id){ if(!confirm(t('Delete this endpoint?')))return; try{ var r=await fetch('/api/webhooks/'+id+'/delete',{method:'POST'}); if(r.ok)loadWebhooks(); }catch{} }
-async function testWebhook(id){ try{ var r=await fetch('/api/webhooks/'+id+'/test',{method:'POST'}); var d=await r.json(); alert(d.ok?t('Sent: HTTP {0}', d.status):t('Failed: {0}', d.error||('HTTP '+d.status))); loadWebhooks(); }catch{ alert(t('Network error.')); } }
-document.addEventListener('DOMContentLoaded', loadWebhooks);
-</script>
-}
-@if (Model.Tab == "modules" && Model.ModuleSection == "api" && Model.IsModuleEnabled("api"))
-{
-<script>
-function akEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function akShowKey(title, key, note) {
-    document.getElementById('ak-reveal-title').textContent = title;
-    document.getElementById('ak-reveal-key').value = key;
-    document.getElementById('ak-reveal-note').textContent = note || '';
-    document.getElementById('ak-copy-label').textContent = t('Copy');
-    document.getElementById('ak-reveal').classList.remove('d-none');
-    document.getElementById('ak-reveal').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-function copyApiKey() {
-    var input = document.getElementById('ak-reveal-key');
-    input.select();
-    var done = function () { document.getElementById('ak-copy-label').textContent = t('Copied'); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(input.value).then(done, function () { document.execCommand('copy'); done(); });
-    else { document.execCommand('copy'); done(); }
-}
-async function loadApiKeys() {
-    var err=document.getElementById('ak-error'), empty=document.getElementById('ak-empty'), tbody=document.getElementById('ak-tbody');
-    err.classList.add('d-none'); empty.classList.add('d-none'); tbody.innerHTML='';
-    try {
-        var res = await fetch('/api/apikeys');
-        if (!res.ok) throw new Error();
-        var rows = await res.json();
-        if (!rows.length) { empty.classList.remove('d-none'); return; }
-        tbody.innerHTML = rows.map(function(k){
-            var used = k.lastUsedAt ? akEsc(window.fmtUtc(k.lastUsedAt,'datetime')) : '<span class="text-muted">'+t('never')+'</span>';
-            var status = k.enabled ? '<span class="badge text-bg-success">'+t('Active')+'</span>' : '<span class="badge text-bg-secondary">'+t('Disabled')+'</span>';
-            if (k.graceActive) status += ' <span class="badge text-bg-warning" title="' + akEsc(t('The previous key still works until this time')) + '">' + t('Old key valid until {0}', akEsc(window.fmtUtc(k.graceExpiresAt,'datetime'))) + '</span>';
-            var rotated = k.rotatedAt ? '<div class="text-muted" style="font-size:.75rem">' + t('Rotated {0}', akEsc(window.fmtUtc(k.rotatedAt,'date'))) + '</div>' : '';
-            return '<tr>'+
-                '<td class="fw-semibold">'+akEsc(k.name)+'</td>'+
-                '<td><code>'+akEsc(k.prefix)+'&hellip;</code>'+rotated+'</td>'+
-                '<td class="small">'+akEsc(window.fmtUtc(k.createdAt,'date'))+'</td>'+
-                '<td class="small">'+used+'</td>'+
-                '<td>'+status+'</td>'+
-                '<td class="text-end text-nowrap">'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="rotateApiKey('+k.id+')" title="'+akEsc(t('Rotate: issue a new key'))+'"><i class="bi bi-arrow-repeat"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-secondary me-1" onclick="setApiKeyEnabled('+k.id+','+(!k.enabled)+')" title="'+akEsc(k.enabled?t('Disable'):t('Enable'))+'"><i class="bi '+(k.enabled?'bi-pause-circle':'bi-play-circle')+'"></i></button>'+
-                    '<button class="btn btn-sm btn-outline-danger" onclick="deleteApiKey('+k.id+')" title="'+akEsc(t('Delete'))+'"><i class="bi bi-trash"></i></button>'+
-                '</td></tr>';
-        }).join('');
-    } catch { err.textContent=t('Could not load keys.'); err.classList.remove('d-none'); }
-}
-async function createApiKey() {
-    var nameEl=document.getElementById('ak-name'), status=document.getElementById('ak-add-status');
-    var name=nameEl.value.trim();
-    if(!name){ status.innerHTML='<span class="text-danger">'+t('Enter a name.')+'</span>'; return; }
-    status.innerHTML='';
-    try {
-        var res = await fetch('/api/apikeys', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name:name }) });
-        var d = await res.json().catch(function(){return {};});
-        if (res.ok) { nameEl.value=''; akShowKey(t('New key created: {0}', name), d.key, ''); loadApiKeys(); }
-        else status.innerHTML='<span class="text-danger">'+akEsc(d.error||t('Create failed.'))+'</span>';
-    } catch { status.innerHTML='<span class="text-danger">'+t('Network error.')+'</span>'; }
-}
-async function rotateApiKey(id) {
-    var hours = prompt(t('Rotate this key?\n\nA new key will be issued. How many hours should the OLD key keep working so you can switch over? Enter 0 to cut it off immediately.'), '24');
-    if (hours === null) return;
-    var n = parseInt(hours, 10);
-    if (isNaN(n) || n < 0) { alert(t('Enter a whole number of hours, 0 or more.')); return; }
-    try {
-        var res = await fetch('/api/apikeys/'+id+'/rotate', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ graceHours:n }) });
-        var d = await res.json().catch(function(){return {};});
-        if (!res.ok) { alert(d.error || t('Rotate failed.')); return; }
-        akShowKey(t('Key rotated'), d.key, d.oldKeyValidUntil ? t('The old key keeps working until {0}.', window.fmtUtc(d.oldKeyValidUntil,'datetime')) : t('The old key stopped working immediately.'));
-        loadApiKeys();
-    } catch { alert(t('Network error.')); }
-}
-async function setApiKeyEnabled(id, enabled) {
-    try {
-        var r = await fetch('/api/apikeys/'+id+'/enabled', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ enabled:enabled }) });
-        if (r.ok) loadApiKeys();
-    } catch {}
-}
-async function deleteApiKey(id) {
-    if (!confirm(t('Delete this key? Anything using it will stop working.'))) return;
-    try { var r = await fetch('/api/apikeys/'+id+'/delete', { method:'POST' }); if (r.ok) loadApiKeys(); } catch {}
-}
-document.addEventListener('DOMContentLoaded', function () {
-    document.getElementById('ak-base').textContent = location.origin + '/api/v1';
-    loadApiKeys();
-});
-</script>
+<script src="~/js/settings-public-view.js" asp-append-version="true"></script>
 }
 @if (Model.Tab == "network")
 {
 <script src="~/lib/qrcode/qrcode.js"></script>
-<script>
-(function () {
-    var pollTimer  = null;
-    var lastUrl    = null;
-    var controls   = document.getElementById('tunnel-controls');
-    var ltSub      = controls ? controls.dataset.ltSubdomain    : '';
-    var namedToken = controls ? controls.dataset.namedToken     : '';
-    var savedToken = controls ? controls.dataset.savedToken     : '';
-    var namedUrl   = controls ? controls.dataset.namedUrl       : '';
-    var serveoSub  = controls ? controls.dataset.serveoSubdomain: '';
-    var stateTexts = {
-        Stopped: t('Stopped'), Downloading: t('Downloading'), Starting: t('Starting'),
-        Running: t('Running'), Stopping: t('Stopping'), Error: t('Error')
-    };
-
-    // ── Public API called by inline onclick attributes ────────────────
-    window.startTunnel = function (mode) {
-        var apiUrl, body, headers = {};
-        if (mode === 'named') {
-            apiUrl = '/api/tunnel/start-named';
-            body   = JSON.stringify({ token: savedToken, publicUrl: namedUrl });
-            headers['Content-Type'] = 'application/json';
-        } else if (mode === 'localtunnel') {
-            apiUrl = '/api/tunnel/start-localtunnel';
-            body   = JSON.stringify({ subdomain: ltSub });
-            headers['Content-Type'] = 'application/json';
-        } else if (mode === 'serveo') {
-            apiUrl = '/api/tunnel/start-serveo';
-            body   = JSON.stringify({ subdomain: serveoSub });
-            headers['Content-Type'] = 'application/json';
-        } else {
-            apiUrl = '/api/tunnel/start-quick';
-        }
-        renderControls('Starting');
-        fetch(apiUrl, { method: 'POST', headers: headers, body: body || null, credentials: 'include' })
-            .then(function (r) { if (r.status === 403) location.reload(); else startPolling(); });
-    };
-
-    window.generateServeoKey = function (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> ' + t('Generating...');
-        var status = document.getElementById('key-gen-status');
-        fetch('/api/tunnel/generate-serveo-key', { method: 'POST', credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.publicKey) {
-                    if (status) status.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i>' + t('Key generated — reload the page to see it.');
-                    setTimeout(function () { location.reload(); }, 1200);
-                } else {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="bi bi-key me-1"></i> ' + t('Generate SSH Key');
-                    if (status) status.textContent = t('Generation failed. Check that OpenSSH Client is installed.');
-                }
-            })
-            .catch(function () {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="bi bi-key me-1"></i> ' + t('Generate SSH Key');
-                if (status) status.textContent = t('Request failed.');
-            });
-    };
-
-    window.regenerateServeoKey = function (btn) {
-        if (!confirm(t('This will generate a new SSH key. You will need to remove the old key from your Serveo account and add the new one. Continue?'))) return;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-        fetch('/api/tunnel/regenerate-serveo-key', { method: 'POST', credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function () { location.reload(); })
-            .catch(function () { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>'; });
-    };
-
-    window.copyServeoKey = function (btn) {
-        var input = document.getElementById('serveo-pubkey');
-        if (input) {
-            navigator.clipboard.writeText(input.value).then(function () {
-                btn.innerHTML = '<i class="bi bi-check"></i> ' + t('Copied');
-                setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
-            });
-        }
-    };
-
-    window.stopTunnel = function () {
-        renderControls('Stopping');
-        fetch('/api/tunnel/stop', { method: 'POST', credentials: 'include' })
-            .then(function () { startPolling(); });
-    };
-
-    function startPolling() {
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(pollStatus, 1200);
-        pollStatus();
-    }
-
-    function pollStatus() {
-        fetch('/api/tunnel/status', { credentials: 'include' })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                updateUI(data);
-                if (data.state === 'Running' || data.state === 'Stopped' || data.state === 'Error') {
-                    clearInterval(pollTimer);
-                    pollTimer = null;
-                }
-            });
-    }
-
-    function updateUI(data) {
-        // Badge
-        var badge = document.getElementById('tunnel-badge');
-        if (badge) {
-            badge.textContent = stateTexts[data.state] || data.state;
-            badge.className   = 'badge ' + (data.state === 'Running' ? 'bg-success' : data.state === 'Error' ? 'bg-danger' : 'bg-secondary');
-        }
-
-        // Error message
-        var errEl = document.getElementById('tunnel-error');
-        if (errEl) {
-            errEl.textContent = data.error || '';
-            errEl.classList.toggle('d-none', data.state !== 'Error');
-        }
-
-        // URL + QR
-        var urlSection  = document.getElementById('tunnel-url-section');
-        var urlLink     = document.getElementById('tunnel-url-link');
-        var qrContainer = document.getElementById('qr-container');
-        if (data.state === 'Running' && data.url) {
-            if (urlSection) urlSection.classList.remove('d-none');
-            if (urlLink)    { urlLink.href = data.url; urlLink.textContent = data.url; }
-            if (qrContainer && data.url !== lastUrl && typeof QRCode !== 'undefined') {
-                lastUrl = data.url;
-                qrContainer.innerHTML = '';
-                var canvas = document.createElement('canvas');
-                qrContainer.appendChild(canvas);
-                QRCode.toCanvas(canvas, data.url, { width: 180, margin: 1 });
-            }
-        } else {
-            if (urlSection) urlSection.classList.add('d-none');
-        }
-
-        // Buttons
-        renderControls(data.state);
-    }
-
-    function renderControls(state) {
-        if (!controls) return;
-        var html = '';
-        if (state === 'Stopped' || state === 'Error') {
-            html += '<div class="d-grid gap-2">';
-            html += '<button class="btn btn-sm btn-primary" onclick="startTunnel(\'quick\')">'
-                  + '<i class="bi bi-lightning me-1"></i> ' + t('Quick Tunnel') + ' '
-                  + '<span class="text-white-50 small">' + t('random URL') + '</span></button>';
-            if (serveoSub) {
-                html += '<button class="btn btn-sm btn-success" onclick="startTunnel(\'serveo\')">'
-                      + '<i class="bi bi-shield-lock me-1"></i> ' + escHtml(serveoSub) + '.serveousercontent.com</button>';
-            }
-            if (ltSub) {
-                html += '<button class="btn btn-sm btn-outline-success" onclick="startTunnel(\'localtunnel\')">'
-                      + '<i class="bi bi-link-45deg me-1"></i> ' + escHtml(ltSub) + '.loca.lt</button>';
-            }
-            html += '</div>';
-        } else if (state === 'Running') {
-            html = '<button class="btn btn-sm btn-danger w-100" onclick="stopTunnel()">'
-                 + '<i class="bi bi-stop-fill me-1"></i> ' + t('Stop Tunnel') + '</button>';
-        } else {
-            html = '<button class="btn btn-sm btn-secondary w-100" disabled>'
-                 + '<span class="spinner-border spinner-border-sm me-1"></span>'
-                 + (stateTexts[state] || state) + '…</button>';
-        }
-        controls.innerHTML = html;
-    }
-
-    // On page load: if mid-transition or already running, sync state
-    var initialState = '@Model.TunnelState';
-    if (initialState === 'Downloading' || initialState === 'Starting') {
-        startPolling();
-    } else if (initialState === 'Running') {
-        @if (Model.TunnelPublicUrl != null) {
-            <text>
-            if (typeof QRCode !== 'undefined') {
-                var c = document.createElement('canvas');
-                var qrc = document.getElementById('qr-container');
-                if (qrc) { qrc.appendChild(c); QRCode.toCanvas(c, '@Model.TunnelPublicUrl', { width: 180, margin: 1 }); }
-            }
-            </text>
-        }
-    }
-})();
-
-function clearHttpsCert() {
-    if (!confirm(t('Remove the uploaded certificate? HTTPS will be disabled.'))) return;
-    var form = document.createElement('form');
-    form.method = 'post';
-    form.action = '/Settings?handler=ClearHttpsCert';
-    var tok = document.createElement('input');
-    tok.type = 'hidden'; tok.name = '__RequestVerificationToken';
-    tok.value = document.getElementById('af-token').value;
-    form.appendChild(tok);
-    document.body.appendChild(form);
-    form.submit();
+<script src="~/js/settings-network.js" asp-append-version="true"></script>
 }
-
-function restartService() {
-    var btn   = document.querySelector('[onclick="restartService()"]');
-    var label = document.getElementById('restart-status');
-    btn.disabled = true;
-    label.textContent = t('Restarting...');
-    label.className = 'small text-muted';
-    fetch('/api/admin/restart', {
-        method: 'POST',
-        headers: { 'RequestVerificationToken': document.getElementById('af-token').value }
-    })
-    .then(function(r) {
-        if (!r.ok) throw r;
-        label.textContent = t('Service stopping - page will reload shortly...');
-        // The page comes back once the service answers again; after a minute without, it says so
-        var until = Date.now() + 60000;
-        setTimeout(function wait() {
-            fetch('/health', { cache: 'no-store' }).then(function(h) { if (h.ok) location.reload(); else throw h; })
-                .catch(function() {
-                    if (Date.now() < until) { setTimeout(wait, 1000); return; }
-                    label.textContent = t('The service did not start again. Start it by hand.');
-                    label.className = 'small text-danger';
-                });
-        }, 3000);
-    })
-    .catch(function(r) {
-        label.textContent = r && r.status === 409 ? t('Nothing would start the program again. Restart it by hand.') : t('Restart failed.');
-        label.className = 'small text-danger';
-        btn.disabled = false;
-    });
+@if (Model.Tab == "database")
+{
+<script src="~/js/settings-database.js" asp-append-version="true"></script>
 }
-</script>
+@if (Model.Tab == "info")
+{
+<script src="~/js/settings-info.js" asp-append-version="true"></script>
 }
-
-<script>
-function openEditModal(btn) {
-    const d = btn.dataset;
-    document.getElementById('editUserId').value = d.id;
-    document.getElementById('editModalUsername').textContent = d.username;
-    document.getElementById('editFirstName').value = d.firstname;
-    document.getElementById('editLastName').value = d.lastname;
-    document.getElementById('editEmail').value = d.email;
-    document.getElementById('editRole').value = d.role;
-    document.getElementById('editIsActive').checked = d.active === 'true';
-    new bootstrap.Modal(document.getElementById('editUserModal')).show();
+@if (Model.Tab == "vendors" && (User.IsInRole("Admin") || User.IsInRole("Manager")) && Model.MaintenanceModuleEnabled)
+{
+<script src="~/js/settings-vendors.js" asp-append-version="true"></script>
 }
-
-document.querySelectorAll('.js-edit-user').forEach(function (btn) {
-    btn.addEventListener('click', function () { openEditModal(btn); });
-});
-
-var _mgrCatId = null;
-var _mgrCatModal = null;
-
-async function openManageCategoryModal(id, name) {
-    _mgrCatId = id;
-    document.getElementById('mgr-cat-name').textContent = name;
-    document.getElementById('mgr-cat-loading').classList.remove('d-none');
-    document.getElementById('mgr-cat-content').classList.add('d-none');
-    document.getElementById('mgr-cat-error').classList.add('d-none');
-
-    _mgrCatModal = _mgrCatModal || new bootstrap.Modal(document.getElementById('manageCategoryModal'));
-    _mgrCatModal.show();
-    await mgrCatLoad();
+@if (Model.Tab == "modules" && Model.ModuleSection is "sds" or "cost" or "forecast" && Model.IsModuleEnabled(Model.ModuleSection))
+{
+<script src="~/js/settings-modules.js" asp-append-version="true"></script>
 }
-
-async function mgrCatLoad() {
-    try {
-        var res = await fetch('/Settings?handler=CategoryItemsJson&categoryId=' + _mgrCatId);
-        var data = await res.json();
-        renderMgrCatInList(data.inCategory);
-        renderMgrCatOthers(data.others);
-        document.getElementById('mgr-cat-loading').classList.add('d-none');
-        document.getElementById('mgr-cat-content').classList.remove('d-none');
-    } catch {
-        document.getElementById('mgr-cat-loading').classList.add('d-none');
-        document.getElementById('mgr-cat-error').textContent = t('Failed to load items.');
-        document.getElementById('mgr-cat-error').classList.remove('d-none');
-    }
+@if (Model.Tab == "modules" && Model.ModuleSection == "webhooks" && Model.IsModuleEnabled("webhooks"))
+{
+<script src="~/js/settings-webhooks.js" asp-append-version="true"></script>
 }
-
-function renderMgrCatInList(items) {
-    var el = document.getElementById('mgr-cat-in-list');
-    if (!items.length) {
-        el.innerHTML = '<p class="text-muted small">' + t('No items in this category.') + '</p>';
-        return;
-    }
-    el.innerHTML = items.map(function (i) {
-        return '<div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-1">' +
-            '<div><span class="fw-semibold">' + escHtml(i.name) + '</span>' +
-            (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
-            '<button class="btn btn-sm btn-outline-danger" onclick="mgrCatRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
-            '</div>';
-    }).join('');
+@if (Model.Tab == "modules" && Model.ModuleSection == "api" && Model.IsModuleEnabled("api"))
+{
+<script src="~/js/settings-apikeys.js" asp-append-version="true"></script>
 }
-
-function renderMgrCatOthers(items) {
-    var sel = document.getElementById('mgr-cat-add-select');
-    sel.innerHTML = items.length
-        ? items.map(function (i) {
-            var label = escHtml(i.name) + (i.sku ? ' (' + escHtml(i.sku) + ')' : '') + (i.category ? ' - ' + escHtml(i.category) : '');
-            return '<option value="' + i.id + '">' + label + '</option>';
-          }).join('')
-        : '<option value="">' + t('All items are already in this category') + '</option>';
-    sel.disabled = !items.length;
-}
-
-async function mgrCatRemoveItem(itemId) {
-    await mgrCatPost(itemId, 0);
-}
-
-async function mgrCatAddItem() {
-    var sel = document.getElementById('mgr-cat-add-select');
-    if (!sel.value) return;
-    await mgrCatPost(parseInt(sel.value), _mgrCatId);
-}
-
-async function mgrCatPost(itemId, newCategoryId) {
-    document.getElementById('mgr-cat-error').classList.add('d-none');
-    var token = document.getElementById('af-token').value;
-    // Only the request itself can fail for lack of a connection; the list loads again on its own.
-    var data;
-    try {
-        var res = await apiFetch('/Settings?handler=SetItemCategory', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
-            body: new URLSearchParams({ itemId: itemId, newCategoryId: newCategoryId, __RequestVerificationToken: token }).toString()
-        });
-        data = await res.json();
-    } catch (e) {
-        document.getElementById('mgr-cat-error').textContent = typeof e === 'string' ? e : t('Action failed.');
-        document.getElementById('mgr-cat-error').classList.remove('d-none');
-        return;
-    }
-    if (data.success) {
-        await mgrCatLoad();
-    } else {
-        document.getElementById('mgr-cat-error').textContent = data.error || t('Action failed.');
-        document.getElementById('mgr-cat-error').classList.remove('d-none');
-        document.getElementById('mgr-cat-error').scrollIntoView({ block: 'nearest' });
-    }
-}
-
-function openEditCategoryModal(id, name, color, locationRequired, numberTemplate) {
-    document.getElementById('editCatId').value = id;
-    document.getElementById('editCatName').value = name;
-    document.getElementById('editCatLocationRequired').checked = locationRequired;
-    var template = document.getElementById('editCatNumberTemplate');    // only when the module is on
-    if (template) template.value = numberTemplate || '';
-    selectSwatch('editCatSwatches', 'editCatColor', color || '');
-    new bootstrap.Modal(document.getElementById('editCategoryModal')).show();
-}
-
-function selectSwatch(containerId, inputId, color) {
-    var container = document.getElementById(containerId);
-    var input     = document.getElementById(inputId);
-    if (!container || !input) return;
-    input.value = color;
-    container.querySelectorAll('.swatch-btn').forEach(function (btn) {
-        var match = (btn.dataset.color || '') === (color || '');
-        btn.style.border = match ? '2px solid #000' : '2px solid transparent';
-        if (btn.dataset.color === '') btn.style.border = match ? '2px solid #000' : '2px solid #dee2e6';
-    });
-}
-
-(function () {
-    function initSwatches(containerId, inputId) {
-        var container = document.getElementById(containerId);
-        if (!container) return;
-        container.querySelectorAll('.swatch-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                selectSwatch(containerId, inputId, btn.dataset.color || '');
-            });
-        });
-    }
-    initSwatches('addCatSwatches', 'addCatColor');
-    initSwatches('editCatSwatches', 'editCatColor');
-})();
-
-// ── Tag manager ───────────────────────────────────────────────────────────────
-var _mgrTagId = null;
-var _mgrTagModal = null;
-
-function openEditTagModal(id, name) {
-    document.getElementById('editTagId').value = id;
-    document.getElementById('editTagName').value = name;
-    new bootstrap.Modal(document.getElementById('editTagModal')).show();
-}
-
-async function openManageTagModal(id, name) {
-    _mgrTagId = id;
-    document.getElementById('mgr-tag-name').textContent = name;
-    document.getElementById('mgr-tag-loading').classList.remove('d-none');
-    document.getElementById('mgr-tag-content').classList.add('d-none');
-    document.getElementById('mgr-tag-error').classList.add('d-none');
-
-    _mgrTagModal = _mgrTagModal || new bootstrap.Modal(document.getElementById('manageTagModal'));
-    _mgrTagModal.show();
-    await mgrTagLoad();
-}
-
-async function mgrTagLoad() {
-    try {
-        var res = await fetch('/Settings?handler=TagItemsJson&tagId=' + _mgrTagId);
-        var data = await res.json();
-        renderMgrTagInList(data.tagged);
-        renderMgrTagOthers(data.others);
-        document.getElementById('mgr-tag-loading').classList.add('d-none');
-        document.getElementById('mgr-tag-content').classList.remove('d-none');
-    } catch {
-        document.getElementById('mgr-tag-loading').classList.add('d-none');
-        document.getElementById('mgr-tag-error').textContent = t('Failed to load items.');
-        document.getElementById('mgr-tag-error').classList.remove('d-none');
-    }
-}
-
-function renderMgrTagInList(items) {
-    var el = document.getElementById('mgr-tag-in-list');
-    if (!items.length) {
-        el.innerHTML = '<p class="text-muted small">' + t('No items have this tag.') + '</p>';
-        return;
-    }
-    el.innerHTML = items.map(function (i) {
-        return '<div class="d-flex justify-content-between align-items-center border rounded px-3 py-2 mb-1">' +
-            '<div><span class="fw-semibold">' + escHtml(i.name) + '</span>' +
-            (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
-            '<button class="btn btn-sm btn-outline-danger" onclick="mgrTagSetItem(' + i.id + ', false)">' + t('Remove') + '</button>' +
-            '</div>';
-    }).join('');
-}
-
-function renderMgrTagOthers(items) {
-    var sel = document.getElementById('mgr-tag-add-select');
-    sel.innerHTML = items.length
-        ? items.map(function (i) {
-            return '<option value="' + i.id + '">' + escHtml(i.name) + (i.sku ? ' (' + escHtml(i.sku) + ')' : '') + '</option>';
-          }).join('')
-        : '<option value="">' + t('All items already have this tag') + '</option>';
-    sel.disabled = !items.length;
-}
-
-async function mgrTagAddItem() {
-    var sel = document.getElementById('mgr-tag-add-select');
-    if (!sel.value) return;
-    await mgrTagSetItem(parseInt(sel.value), true);
-}
-
-async function mgrTagSetItem(itemId, assigned) {
-    document.getElementById('mgr-tag-error').classList.add('d-none');
-    var token = document.getElementById('af-token').value;
-    // Only the request itself can fail for lack of a connection; the list loads again on its own.
-    var data;
-    try {
-        var res = await apiFetch('/Settings?handler=SetItemTag', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
-            body: new URLSearchParams({ itemId: itemId, tagId: _mgrTagId, assigned: assigned, __RequestVerificationToken: token }).toString()
-        });
-        data = await res.json();
-    } catch (e) {
-        document.getElementById('mgr-tag-error').textContent = typeof e === 'string' ? e : t('Action failed.');
-        document.getElementById('mgr-tag-error').classList.remove('d-none');
-        return;
-    }
-    if (data.success) {
-        await mgrTagLoad();
-    } else {
-        document.getElementById('mgr-tag-error').textContent = data.error || t('Action failed.');
-        document.getElementById('mgr-tag-error').classList.remove('d-none');
-    }
-}
-</script>
-
-<script>
-function copyEmbedCode(btn) {
-    var input = document.getElementById('embed-code');
-    if (!input) return;
-    navigator.clipboard.writeText(input.value).then(function () {
-        btn.innerHTML = '<i class="bi bi-check"></i> ' + t('Copied');
-        setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 2000);
-    });
-}
-
-(function () {
-    var afToken = document.getElementById('af-token');
-    document.querySelectorAll('.public-item-toggle').forEach(function (chk) {
-        chk.addEventListener('change', function () {
-            var itemId   = chk.dataset.itemId;
-            var isPublic = chk.checked;
-            var fd = new FormData();
-            fd.append('itemId',   itemId);
-            fd.append('isPublic', isPublic);
-            if (afToken) fd.append('__RequestVerificationToken', afToken.value);
-            fetch('?handler=TogglePublicItem', { method: 'POST', body: fd, credentials: 'include' })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    if (!d.success) { chk.checked = !isPublic; }
-                    var countEl = document.querySelector('.card-header .text-muted.small');
-                    if (countEl) {
-                        var checks = document.querySelectorAll('.public-item-toggle:checked').length;
-                        var total  = document.querySelectorAll('.public-item-toggle').length;
-                        countEl.textContent = t('{0} of {1} shown', checks, total);
-                    }
-                })
-                .catch(function () { chk.checked = !isPublic; });
-        });
-    });
-})();
-</script>
-
-<script>
-function checkForUpdates() {
-    var btn    = document.getElementById('btn-check-updates');
-    var result = document.getElementById('update-check-result');
-    if (!btn) return;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> ' + t('Checking…');
-    result.textContent = '';
-    result.className = 'ms-2 small';
-    fetch('/api/updates/check', { method: 'POST', credentials: 'include' })
-        .then(function (r) {
-            // Turned off in the meantime. The page then comes without this button.
-            if (r.status === 403) { location.reload(); return new Promise(function () { }); }
-            if (!r.ok) throw new Error();
-            return r.json();
-        })
-        .then(function (d) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> ' + t('Check for Updates');
-            if (d.hasUpdate) {
-                result.innerHTML = '<a href="' + escHtml(d.releaseUrl) + '" target="_blank" class="badge bg-info text-decoration-none">' + t('v{0} available', escHtml(d.latestVersion)) + '</a>';
-            } else {
-                result.textContent = t('v{0} is up to date.', d.currentVersion);
-                result.className = 'ms-2 small text-muted';
-            }
-        })
-        .catch(function () {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> ' + t('Check for Updates');
-            result.textContent = t('Check failed — ensure internet access is available.');
-            result.className = 'ms-2 small text-danger';
-        });
-}
-</script>
 }
 
 </div>

@@ -24,6 +24,10 @@ export default [
         categoryId: String(category.edit), name: 'P Edited Category', color: '#fd7e14', locationRequired: 'true',
         numberTemplateId: String(template.category),
     }),
+    // A template nobody has: what is saved of the category all the same
+    post('add-category-template-unknown', 'AddCategory', { name: 'P Category Unknown', numberTemplateId: String(F.missing) }),
+    post('edit-category-template-unknown', 'EditCategory',
+        { categoryId: '<add-category-de:Categories:1>', name: 'P Kategorie Unknown', numberTemplateId: String(F.missing) }, { after: 'add-category-de' }),
     // The form always sends the color; the seed's color, unchanged
     post('edit-category-de', 'EditCategory', { categoryId: String(category.editDe), name: 'P Kategorie Neu', color: '#6c757d' }, de),
     // Its item stays, without a category
@@ -64,4 +68,6 @@ export default [
     post('set-item-tag-add', 'SetItemTag', { itemId: String(item.tagAdd), tagId: String(tag.assign), assigned: 'true' }),
     post('set-item-tag-remove', 'SetItemTag', { itemId: String(item.tagRemove), tagId: String(tag.assign), assigned: 'false' }),
     post('toggle-public-item', 'TogglePublicItem', { itemId: String(item.public), isPublic: 'true' }),
+    // A tag that does not exist: the item keeps its tags, the activity log gets a row with the number
+    post('set-item-tag-unknown', 'SetItemTag', { itemId: String(item.tagRemove), tagId: '999999', assigned: 'true' }),
 ];

@@ -11,7 +11,7 @@
 //   - two lost checkouts, with and without CheckedInAt, on fixed dates (UTC_TIMES)
 //   - a kit of two components where one limits how many can be built, a kit with a per-kit quantity of 0, a
 //     consumable at -3 inside a kit, a public kit, a public item without a category
-//   - categories with an umlaut and in both cases: Äpfel, apple, Zubehör, Werkzeug, Zange
+//   - categories with an umlaut and in both cases: Äpfel, apple, Zubehör, Werkzeug, Zange (its items need a location)
 //   - 12 activity rows from an hour after the start, one minute apart, and one on a fixed date in 2099 (UTC_TIMES),
 //     so the newest 10 are always the 2099 row and the newest 9 of the 12, never the Login rows of a sign-in
 // and the hostile texts of HOSTILE in a user (username and name), an item, a category (name and colour), a client and
@@ -57,7 +57,7 @@ function addRows(db, now) {
     const add = (table, row) => Number(db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(',')}) VALUES (${Object.keys(row)
         .map(() => '?').join(',')})`).run(...Object.values(row)).lastInsertRowid);
     const admin = db.prepare('SELECT Id, PasswordHash FROM Users WHERE Username = ?').get(USERS.admin.username);
-    const category = (Name, Color) => add('Categories', { Name, Color, LocationRequired: 0 });
+    const category = (Name, Color, LocationRequired = 0) => add('Categories', { Name, Color, LocationRequired });
     const item = (Name, ItemType, Quantity, more = {}) => add('InventoryItems', {
         Name, Quantity, Location: 'Shelf D', LocationRequired: 0, MinimumQuantity: 0, IsPublic: 0, IsMetadataMatched: 0,
         CreatedAt: T, UpdatedAt: T, CreatedByUserId: admin.Id, ItemType,
@@ -70,8 +70,8 @@ function addRows(db, now) {
     });
 
     const cats = Object.fromEntries([['apfel', 'Äpfel', '#c0392b'], ['apple', 'apple', '#27ae60'], ['zubehor', 'Zubehör', '#2980b9'],
-        ['werkzeug', 'Werkzeug', '#8e44ad'], ['zange', 'Zange', '#f39c12'], ['hostile', HOSTILE.script, HOSTILE.colour]]
-        .map(([key, name, colour]) => [key, category(name, colour)]));
+        ['werkzeug', 'Werkzeug', '#8e44ad'], ['zange', 'Zange', '#f39c12', 1], ['hostile', HOSTILE.script, HOSTILE.colour]]
+        .map(([key, ...values]) => [key, category(...values)]));
     const publicItem = (name, CategoryId, more = {}) => item(name, CONSUMABLE, 5, { CategoryId, IsPublic: 1, ...more });
     publicItem('D Apfelkorb', cats.apfel);
     publicItem('D apple crate', cats.apple);

@@ -86,7 +86,7 @@ test('a tab the visitor does not get: the whole page around nothing equals the r
     for (const [identity, tab] of cases) for (const lang of LANGS) {
         const res = await ask(`?tab=${tab}`, { roles: READERS[identity], lang });
         assert.equal(res.status, 200);
-        const { record } = fingerprintLib.fingerprint(await res.text(), { bodyHashOnly: true });
+        const { record } = fingerprintLib.fingerprint(await res.text());
         assert.equal(record.body, recorded('fingerprints', `settings-${tab}|${identity}|${lang}`).fingerprint!.body, `${tab} ${identity} ${lang}`);
     }
 });

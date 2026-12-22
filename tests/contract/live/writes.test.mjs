@@ -6,7 +6,8 @@
 // without being compared, so that what the cases before it created (an endpoint that would send) does not stay. With
 // CONTRACT_TARGET=next the records covered by an intended change (changes.mjs) are judged by it, see lib/changes.mjs.
 // CONTRACT_AREAS (area names, comma-separated) runs only those areas: run.sh runs phase L so (lookups-online, against the
-// fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, lib/upstream.mjs); without it every area but those of phase L.
+// fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, lib/upstream.mjs); without it every area but those of phase L
+// and of the direct run (run-direct.sh).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { identities } from '../lib/identities.mjs';

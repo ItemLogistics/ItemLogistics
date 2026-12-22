@@ -69,7 +69,7 @@ await page.selectOption('#addCatNumberTemplate', { label: 'H20-1' });
 await Promise.all([page.waitForNavigation(), page.click('#addCategoryModal button[type=submit]')]);
 const drinkable = db("select Id, NumberTemplateId from Categories where Name='Drinkable'")[0];
 ok(drinkable && drinkable.NumberTemplateId === db("select Id from NumberTemplates where Prefix='H20-'")[0].Id, 'new category gets H20');
-await page.locator('tr', { hasText: 'Tools' }).locator('button[onclick^=openEditCategoryModal]').click(); await w();
+await page.locator('tr', { hasText: 'Tools' }).locator('button.js-edit-category').click(); await w();
 ok(await page.inputValue('#editCatNumberTemplate') === '', 'edit window shows no template yet');
 await page.selectOption('#editCatNumberTemplate', { label: 'T-0099' });
 await Promise.all([page.waitForNavigation(), page.click('#editCategoryModal button[type=submit]')]);

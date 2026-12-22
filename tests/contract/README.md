@@ -26,7 +26,8 @@ stopped, `seed-contract.mjs <data dir> writes` removes `c-wrong-en` and `c-wrong
 it fails if they are not the last users) and adds the rows of the allowed writes, the app starts again and
 `live/writes.test.mjs` sends each write once (see "Phase B: the allowed writes").
 Then phase L: the lookups against a fake upstream, on a copy of the data from before phase B; then phase H, the front
-door (see "The front door"), with starts and a database of its own. The app runs without a
+door (see "The front door"), and the direct run (`run-direct.sh`, see below: the forms the lock of the reverse proxy stops, against an app without
+one), each with starts and a database of its own. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
 the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153. Known gap: .NET sorts the
 `/api/v1` list (`OrderBy(Name)`) and lowers the by-SKU search term (`ToLower()`) with the culture of the process, so the
@@ -92,9 +93,11 @@ Per key `case|identity|lang`: status, content type without charset, `Location`, 
 - 500: the status only, never the body (in Development it is the exception page); a 400 for a value a route cannot bind,
   where Development shows that page too, is the empty 400 of the installed app
 - a case with `statusOnly: true`: status, content type and `Location`, no body. For answers that must not or cannot be
-  kept: the database backup, the translation catalog (too large for one line, changes with every new text)
+  kept: the translation catalog (too large for one line, changes with every new text)
 - a case with `bytes: true` (the CSV downloads): the text of the bytes, a byte order mark as `<bom>`, and the file name
   (`disposition`); `maskColumns` masks a column that counts up to now (`lib/csv-records.mjs`)
+- a case with `firstBytes: 16` (the database backup): the status, type, file name (its stamp as `<stamp>`) and caching
+  headers, whether `Content-Length` fits, and that many bytes of the start (`startAnswer` in `lib/cases.mjs`)
 - a case with `lenient: true` (`cases/reports-odd.mjs`, `cases/inventory-page.mjs`) spells its path in a way of its own and names its `route`
 
 Masking (`lib/mask.mjs`, tested in `mask.test.mjs`) replaces what changes between runs: ISO, German and English dates
@@ -139,7 +142,8 @@ Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/rep
 `<main>` and the page scripts (`expected/shells/`, `fragments/`). `framePage` lifts into `page` what varies by page or
 user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl` and `user` (`menu`, `name`:
 the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
-the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates.
+the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates,
+`maskPort` the listening port on the network tab of Settings.
 The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).
 The expiry dates of the inventory list that are near the day of the run: `relativeExpiry` (same file).
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
@@ -264,7 +268,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   they move no other record. They were recorded from .NET as it was, its faults too; `changes.mjs` names each one that goes.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
-  them at its end. `signin-brake` holds every try that reaches the sign-in brake (users `c-brake-*`); phase A's failed
+  them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
+  users, a category whose items need a location). `signin-brake` holds every try that reaches the sign-in brake (users `c-brake-*`); phase A's failed
   sign-ins name only `c-wrong-*`, the unknown `c-nobody-*` and the bare `c-nobody` (twice, `live/headers.test.mjs`), and
   `cases.test.mjs` checks that no account but the brake's gets 5 in one run.
 - **Phase L (#65 step 7c).** `run.sh` copies the data folder once the fixtures are seeded; after phase B it moves phase
@@ -277,6 +282,13 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `record.mjs writes lookups-online`, `CONTRACT_AREAS=lookups-online`), with every identity signed in afresh. Each
   record keeps the requests the server sent (`upstream`, sorted by host, path, query and `User-Agent`; one asked twice
   stays twice). The fixtures are written by hand in the shape of each source's answers; no source's data is copied.
+- **Direct run (#65 step 11).** In a run behind the reverse proxy of phase B the network tab of Settings is locked. So
+  `run-direct.sh`, called by `run.sh` at its end, starts the app without one (`NOPROXY=1` of `tests/e2e/app.sh`) on a
+  fresh database with the seed of phase B, data in `tests/e2e/.data/<port>-direct`, and runs only the areas of
+  `DIRECT_AREAS` (`writes/settings-network.mjs`: the tab in its states, the HTTPS, Let's Encrypt and tunnel forms). Such an app always
+  listens on 5051, so the run makes a network namespace of its own; where none can be made (the CI's container) it goes
+  without one and fails when something listens there. The check `cert-file` records whether the certificate file exists,
+  its mode, and whether it is the file that was sent.
 - **Relative ids.** A row a case adds is recorded as `<new:Table:n>`, counted from the highest id the table had right
   before the case (`lib/write-ids.mjs`), and so are the columns that point to it in the same diff (foreign keys, by
   name: `ClientId` to `Clients`, `ActivityLogs.EntityId` by its `EntityType`), the item ids in a `Payload` of
@@ -388,9 +400,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   two shape rules for entries without a marker (`SHAPES`): the widget's form, beside a lost `#ai-chat-` button, and
   one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check,
-  the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. So
-  do the page posts that do: the HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a
-  contract run. The settings forms that only save (notifications, connections, the module settings) are written with
+  the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
+  HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy in phase B, are written in the direct
+  run: they only save, as nothing restarts the app after them. The settings forms that only save (notifications, connections, the module settings) are written with
   values that reach nothing: no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
   `writes/page-config.mjs` has email delivery set up (`forgot-password`): it saves a new reset code and marks the user's
   older ones used. Its mail, the two test mails (#12) and the nine of "Send summary now" (#13) go to port 9 of this

@@ -1,0 +1,331 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Einstellungen"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Passwort ändern"
+</option>
+<option selected="selected" value="/Settings?tab=general">
+"Allgemein"
+</option>
+<option value="/Settings?tab=users">
+"Benutzer"
+</option>
+<option value="/Settings?tab=network">
+"Netzwerk"
+</option>
+<option value="/Settings?tab=publicview">
+"Öffentliche Ansicht"
+</option>
+<option value="/Settings?tab=database">
+"Datenbank"
+</option>
+<option value="/Settings?tab=notifications">
+"Benachrichtigungen"
+</option>
+<option value="/Settings?tab=modules">
+"Module"
+</option>
+<option value="/Settings?tab=categories">
+"Kategorien"
+</option>
+<option value="/Settings?tab=tags">
+"Schlagwörter"
+</option>
+<option value="/Settings?tab=locations">
+"Lagerorte"
+</option>
+<option value="/Settings?tab=numbers">
+"Nummernvorlagen"
+</option>
+<option value="/Settings?tab=vendors">
+"Dienstleister"
+</option>
+<option value="/Settings?tab=info">
+"App-Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Passwort ändern"
+</a>
+<div class="page-sidenav-section">
+"Administration"
+</div>
+<a class="nav-link active" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"Allgemein"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Benutzer"
+</a>
+<a class="nav-link" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Netzwerk"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Öffentliche Ansicht"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Datenbank"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Benachrichtigungen"
+</a>
+<a class="nav-link" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Module"
+</a>
+<div class="page-sidenav-section">
+"Inventar"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Kategorien"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Schlagwörter"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Lagerorte"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Nummernvorlagen"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Dienstleister"
+</a>
+<div class="page-sidenav-section">
+"Über"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App-Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="row g-4" style="max-width: 640px;">
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Zeitzone"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"Zeiten werden in UTC gespeichert und in der hier gewählten Zeitzone angezeigt, also der Zeitzone des Standorts. So sehen alle dieselbe Uhrzeit, egal wo der Server läuft oder welches Gerät verwendet wird. Ohne Auswahl gilt die Zeitzone des jeweiligen Geräts."
+</p>
+<form action="/Settings?handler=SaveGeneral" method="post">
+<div class="mb-3">
+<label class="form-label">
+"Zeitzone"
+</label>
+<select class="form-select" name="timeZoneId">
+</select>
+</div>
+<button class="btn btn-primary" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Öffentliche Basis-URL"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"Die Adresse, unter der die App von außen erreichbar ist. Sie wird überall verwendet, wo der Server einen vollständigen Link auf die App erstellt (derzeit: E-Mails zum Zurücksetzen des Passworts und der Link auf „Mein Konto“ in anderen E-Mails)."
+<strong>
+"Angeben, wenn die App über das Internet"
+</strong>
+"(auch über einen Tunnel) oder über einen Proxy erreichbar ist. Sonst werden E-Mails zum Zurücksetzen des Passworts nur gesendet, wenn die App mit dem Namen oder der IP-Adresse dieses Rechners geöffnet wurde, und andere E-Mails enthalten den Link nicht."
+</p>
+<form action="/Settings?handler=SavePublicBaseUrl" method="post">
+<div class="mb-3">
+<label class="form-label">
+"Öffentliche Basis-URL"
+</label>
+<input class="form-control" name="publicBaseUrl" placeholder="https://inventory.example.com" style="max-width:420px" type="url">
+</div>
+<button class="btn btn-primary" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+"Verbindungen ins Internet"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"Die Anwendung läuft ohne Internet. Nur diese Funktionen verbinden sich mit anderen Servern."
+</p>
+<form action="/Settings?handler=SaveInternet" method="post">
+<div class="form-check form-switch mb-2">
+<input checked="checked" class="form-check-input" id="inet-maps" name="maps" type="checkbox" value="true">
+<label class="form-check-label" for="inet-maps">
+"Karten-Links"
+</label>
+<div class="form-text mt-0">
+"Öffnet die Adresse eines Kunden in Google Maps. Ausgeschaltet steht die Adresse nur als Text da."
+</div>
+</div>
+<div class="form-check form-switch mb-2">
+<input checked="checked" class="form-check-input" id="inet-updates" name="updates" type="checkbox" value="true">
+<label class="form-check-label" for="inet-updates">
+"Suche nach Updates"
+</label>
+<div class="form-text mt-0">
+"Fragt einmal am Tag bei GitHub nach einer neueren Version."
+</div>
+</div>
+<div class="form-check form-switch mb-3">
+<input checked="checked" class="form-check-input" id="inet-tunnels" name="tunnels" type="checkbox" value="true">
+<label class="form-check-label" for="inet-tunnels">
+"Tunnel"
+</label>
+<div class="form-text mt-0">
+"Fernzugriff über Cloudflare, localtunnel oder Serveo. Ausschalten beendet einen laufenden Tunnel."
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<div class="border-top mt-3 pt-3" id="lookup-sources">
+</div>
+</div>
+<ul class="list-group list-group-flush border-top small">
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Online-Produktdaten"
+</a>
+<span class="text-muted d-block">
+"Open Library, UPC Item DB, Open Food Facts"
+</span>
+</span>
+<span class="badge bg-success">
+"An"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Produktbilder"
+</a>
+<span class="text-muted d-block">
+"Server mit den Bildern"
+</span>
+</span>
+<span class="badge bg-success">
+"An"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Sicherheitsdatenblätter"
+</a>
+<span class="text-muted d-block">
+"PubChem"
+</span>
+</span>
+<span class="badge bg-success">
+"An"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"E-Mail-Versand"
+</a>
+<span class="text-muted d-block">
+"der dort eingetragene Mailserver"
+</span>
+</span>
+<span class="badge bg-success">
+"An"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules">
+"Webhooks & Integrationen"
+</a>
+<span class="text-muted d-block">
+"dort eingetragene Adressen"
+</span>
+</span>
+<span class="badge bg-success">
+"An"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=notifications">
+"Benachrichtigungen"
+</a>
+<span class="text-muted d-block">
+"https://ntfy.sh"
+</span>
+</span>
+<span class="badge bg-secondary">
+"Aus"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=network">
+"Automatisches Zertifikat (Let's Encrypt)"
+</a>
+<span class="text-muted d-block">
+"Let's Encrypt"
+</span>
+</span>
+<span class="badge bg-secondary">
+"Aus"
+</span>
+</li>
+</ul>
+</div>
+<script src="/js/lookup-sources.js?v=<v>">
+</script>
+</div>
+</div>
+</div>
+</div>

@@ -250,6 +250,23 @@ test('labels on A4 stay inside the printable area', () => {
         }
 });
 
+// Settings (#65 step 11): each tab loads its own file of wwwroot/js, with a version, and the values it needs come in data
+// attributes. The script of the locations tab is still in its partial (step 10).
+test('the Settings page has no inline script', () => {
+    const folder = new URL('../../src/InventoryStore.App/', import.meta.url);
+    const views = readdirSync(new URL('Pages/Settings/', folder)).filter(f => f.endsWith('.cshtml') && f !== '_Locations.cshtml');
+    const files = [];
+    for (const view of views)
+        for (const [, attributes] of readFileSync(new URL(`Pages/Settings/${view}`, folder), 'utf8').matchAll(/<script\b([^>]*)>/g)) {
+            if (attributes.includes('src="~/lib/')) continue;
+            const file = attributes.match(/^ src="~\/js\/([a-z-]+\.js)" asp-append-version="true"$/)?.[1];
+            assert.ok(file && existsSync(new URL(`wwwroot/js/${file}`, folder)), `${view}: <script${attributes}>`);
+            files.push(file);
+        }
+    const own = readdirSync(new URL('wwwroot/js/', folder)).filter(f => f.startsWith('settings-'));
+    assert.deepEqual(files.filter(f => f.startsWith('settings-')).sort(), own.sort());
+});
+
 // The pages without the frame (the offline page, the public page, the Terminal) are all Node's; server/test/pages-scripts.test.ts
 // keeps the order of their scripts and of the frame's, site.js before the first one that changes something. A Razor page
 // without the frame would load scripts nobody checks.

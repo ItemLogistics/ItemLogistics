@@ -4,12 +4,13 @@
 # app, so their order does not matter; the long ones come first, so that no worker is left with one at the end. Builds
 # this worktree. Prints the lines of each test once it is done and exits 1 if any test failed or did not run. The output
 # of a test is in .data/out-<port>/ as with suite.sh.
+# t-network runs its app on 5051, in a network namespace of its own where one can be made (t-network.sh): one such test at a time.
 # Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-shell t-lookup t-errs t-restore t-restore-signin
   t-bridge t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
-  t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows
+  t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-settings t-network
 )
 # Built once here; no start of the app builds again, or the workers would wait for each other's builds
 "$H/app.sh" build "$H/../.." || { echo "the build failed"; exit 1; }
