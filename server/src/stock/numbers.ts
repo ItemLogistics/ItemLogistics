@@ -1,4 +1,4 @@
-// The numbers a number template gives (#65 steps 10b and 10f; NumberTemplateService, NumberTemplateText and
+// The numbers a number template gives (#65 steps 10b, 10f and 10i; NumberTemplateService, NumberTemplateText and
 // NumberTemplateRepository.NumbersInUseAsync): the prefix and the next number, filled with zeros to the template's
 // digits, without those a client or an item has already, ignoring case. takeMany gives numbers away, in the caller's stock
 // change, so that nobody else gives away the same one.
@@ -54,18 +54,24 @@ function numbersInUse(db: Db, numbers: readonly string[]): Set<string> {
     return new Set(used.map((r) => upperOrdinal(String(r['Text']))));
 }
 
+/** Every number a client or an item has, in upper case (upperOrdinal). */
+export const allNumbersInUse = (db: Db): Set<string> => new Set(all(db, `SELECT "c"."Number" AS "Text" FROM "Clients" AS "c" WHERE "c"."Number" IS NOT NULL
+    UNION ALL SELECT "i"."SKU" FROM "InventoryItems" AS "i" WHERE "i"."SKU" IS NOT NULL`).map((r) => upperOrdinal(String(r['Text']))));
+
 /**
  * The next numbers of a template that nobody has yet. It asks only about the numbers it would give. alsoInUse: numbers that
- * are not saved yet, in upper case (upperOrdinal).
+ * are not saved yet, in upper case (upperOrdinal). known: every number in use (allNumbersInUse), for a caller that needs
+ * many numbers one after another and keeps the set up to date: nothing is read then.
  */
-export function freeNumbers(db: Db, t: NumberTemplate, count: number, alsoInUse: ReadonlySet<string> = new Set()): FreeNumber[] {
+export function freeNumbers(db: Db, t: NumberTemplate, count: number, alsoInUse: ReadonlySet<string> = new Set(),
+    known?: ReadonlySet<string>): FreeNumber[] {
     const free: FreeNumber[] = [];
     for (let start = t.next; free.length < count;) {
         // A few more than needed, because typed numbers can be among them
         const batch = Math.min(Math.max(count - free.length + 10, 10), 500);
         const candidates = Array.from({ length: batch }, (_, i) => ({ number: formatNumber(t, start + i), value: start + i }))
             .filter((c) => !alsoInUse.has(upperOrdinal(c.number)));
-        const used = numbersInUse(db, candidates.map((c) => c.number));
+        const used = known ?? numbersInUse(db, candidates.map((c) => c.number));
         free.push(...candidates.filter((c) => !used.has(upperOrdinal(c.number))).slice(0, count - free.length));
         start += batch;
     }
@@ -74,16 +80,18 @@ export function freeNumbers(db: Db, t: NumberTemplate, count: number, alsoInUse:
 
 /**
  * Takes the next free numbers of a template (NumberTemplateService.TakeManyAsync): none without a template, for a count of
- * 0 or while the module is off; refused when the template is gone or gives numbers of the other kind.
+ * 0 or while the module is off; refused when the template is gone or gives numbers of the other kind. alsoInUse, known: as
+ * for freeNumbers.
  */
-export function takeMany(change: StockChange, templateId: number | null, kind: number, count: number, alsoInUse: ReadonlySet<string> = new Set()): string[] {
+export function takeMany(change: StockChange, templateId: number | null, kind: number, count: number,
+    alsoInUse: ReadonlySet<string> = new Set(), known?: ReadonlySet<string>): string[] {
     const { db } = change;
     if (templateId === null || count <= 0 || !isOn(db)) return [];
     const row = get(db, `${SELECT} WHERE "n"."Id" = ?`, int(templateId));
     const found = row === undefined ? null : template(row);
     if (found === null || found.kind !== kind)
         throw new Refused(change.t('This number template no longer exists. Choose another one or type a number.'));
-    const numbers = freeNumbers(db, found, count, alsoInUse);
+    const numbers = freeNumbers(db, found, count, alsoInUse, known);
     run(db, 'UPDATE "NumberTemplates" SET "NextNumber" = ? WHERE "Id" = ?', int(numbers.at(-1)!.value + 1), int(templateId));
     return numbers.map((n) => n.number);
 }

@@ -28,7 +28,8 @@ export interface CheckOut {
 }
 
 /** The item part of a webhook payload; quantity as it is after the change. */
-export const itemPayload = (item: StockItem, quantity = item.quantity): Json => ({ id: item.id, name: item.name, sku: item.sku, quantity });
+export const itemPayload = (item: Pick<StockItem, 'id' | 'name' | 'sku' | 'quantity'>, quantity = item.quantity): Json =>
+    ({ id: item.id, name: item.name, sku: item.sku, quantity });
 
 /** The item, or the refusal every booking gives without it. */
 export function itemOr(change: StockChange, id: number): StockItem {

@@ -1,10 +1,10 @@
-// The next free numbers of a template and the code on a location's label (#65 step 10b, stock/numbers.ts and
+// The next free numbers of a template and the code on a location's label (#65 steps 10b and 10i, stock/numbers.ts and
 // stock/location-label.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { labelledId, locationLabel } from '../src/stock/location-label.ts';
-import { CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates, takeMany, type NumberTemplate } from '../src/stock/numbers.ts';
+import { allNumbersInUse, CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates, takeMany, type NumberTemplate } from '../src/stock/numbers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { setting } from './step7-helpers.ts';
 import { refusal, rows, stock } from './stock-helpers.ts';
@@ -50,6 +50,12 @@ test('numbers not saved yet are left out too, ignoring case', (t) => {
     assert.deepEqual(free('k-', 'K-1', 'K-4'), ['k-3', 'k-5']);
     assert.deepEqual(free('ü-', 'Ü-1'), ['ü-2', 'ü-3']);
     assert.deepEqual(free('N', ...Array.from({ length: 30 }, (_, i) => `N${i + 1}`)), ['N31', 'N32'], 'a whole look of them');
+    // A look without a candidate left asks the database nothing
+    const statements: string[] = [], prepare = db.prepare.bind(db);
+    db.prepare = (sql: string) => { statements.push(sql); return prepare(sql); };
+    assert.deepEqual(free('N', ...Array.from({ length: 24 }, (_, i) => `N${i + 1}`)), ['N25', 'N26']);
+    assert.equal(statements.length, 2, 'clients and items, in the third look only');
+    assert.deepEqual(statements.filter((q) => q.includes('IS NOT NULL')), []);
 });
 
 test('takeMany gives numbers away: the template goes on after the last one; nothing without a template, a count or the module', async (t) => {
@@ -70,6 +76,32 @@ test('takeMany gives numbers away: the template goes on after the last one; noth
     // A change that fails after all gives nothing away
     await refusal(s.book((change) => { takeMany(change, 1, CLIENT_NUMBER, 3); throw new Error('no'); }));
     assert.deepEqual(next(), [12, 2]);
+});
+
+test('takeMany with every number in use known gives the same numbers, also when one is there in another case', async (t) => {
+    for (const prefix of ['K-', 'GERÄT-']) {
+        const given: string[][] = [];
+        for (const withSet of [false, true]) {
+            const s = stock(t), lower = prefix.toLowerCase();
+            setting(s.file, 'module.numbers.enabled', 'true');
+            add(s.file, 'NumberTemplates', { Id: 1, Kind: ITEM_NUMBER, Prefix: prefix, NextNumber: 1, Digits: 4 });
+            s.client(1, `${lower}0002`, 'Ada', null);
+            addItem(s.file, 1, CONSUMABLE, { SKU: `${prefix}0001` });
+            for (let i = 4; i < 20; i++) addItem(s.file, i, CONSUMABLE, { SKU: `${lower}${String(i).padStart(4, '0')}` });
+            given.push(await s.book((c) => {
+                const known = withSet ? allNumbersInUse(c.db) : undefined;
+                assert.ok(known === undefined || (known.size === 18 && known.has(`${prefix}0002`)));
+                return [1, 2, 3].flatMap((count) => {
+                    const numbers = takeMany(c, 1, ITEM_NUMBER, count, new Set([`${prefix}0021`]), known);
+                    numbers.forEach((n) => known?.add(n));
+                    return numbers;
+                });
+            }));
+            assert.deepEqual(rows(s.file, 'SELECT NextNumber AS n FROM NumberTemplates').map((r) => r['n']), [26]);
+        }
+        assert.deepEqual(given[0], ['0003', '0020', '0022', '0023', '0024', '0025'].map((n) => prefix + n));
+        assert.deepEqual(given[1], given[0]);
+    }
 });
 
 test('the templates of the clients come first, each kind by Id', (t) => {
