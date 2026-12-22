@@ -31,6 +31,8 @@ export default [
     fp('dashboard', '/', { identities: ['anonymous', ...SIGNED_IN], fingerprint: { maskTimes: true } }),
     fp('public', '/Public', { identities: ['anonymous', 'admin'], fingerprint: { whole: true } }),
     fp('user-guide', '/UserGuide', { identities: ['anonymous', 'admin', 'staff'] }),
+    // My Account (#13): what staff may see of it; mail is not set up, so it lists no switches (those: writes/page-config.mjs)
+    fp('account', '/Account'),
     fp('offline', '/Offline', { identities: ['anonymous', 'admin'], fingerprint: { whole: true } }),
     fp('login', '/Auth/Login', { identities: ['anonymous', 'admin'] }),
     // The sign-in page as a signed-in user is sent on; the return address decides where to (local only)

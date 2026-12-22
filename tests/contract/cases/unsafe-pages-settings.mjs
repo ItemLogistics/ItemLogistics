@@ -5,6 +5,7 @@
 // gets a redirect to the sign-in page or a JSON 403. Deleting a category or tag that does not exist changes nothing
 // but is answered as done. Users and locations are in unsafe-pages-users.mjs. withoutCsrf adds each request once more
 // without the antiforgery token.
+// The save of My Account (#13) is here too: without a switch that was shown it changes nothing.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { withoutCsrf } from '../lib/cases.mjs';
 
@@ -16,6 +17,7 @@ const numbers = (...args) => ({ ...post(...args), module: 'numbers' });
 const id = String(F.missing);
 
 export default withoutCsrf([
+    { name: 'account-save-nothing', method: 'POST', path: '/Account', form: { shown: '', lost: 'true' }, owner: '/Account' },
     post('set-item-category-missing', 'SetItemCategory', { itemId: id, newCategoryId: String(F.category.tools) }),
     post('set-item-location-missing', 'SetItemLocation', { itemId: id, newLocation: F.location }),
     post('set-item-tag-missing', 'SetItemTag', { itemId: id, tagId: String(F.tag), assigned: 'true' }),

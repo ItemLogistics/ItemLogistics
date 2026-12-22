@@ -18,7 +18,7 @@ export const ASSETS = [
     '/css/phone.css', '/css/site.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/dashboard.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-detail.js', '/js/labels.js', '/js/location-card.js', '/js/login.js',
-    '/js/lookup-sources.js', '/js/mail-settings.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
+    '/js/lookup-sources.js', '/js/mail-settings.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-several.js',
     '/js/scanner.js',

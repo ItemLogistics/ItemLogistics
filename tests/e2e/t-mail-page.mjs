@@ -3,9 +3,9 @@
 // save, the test mail that arrives and one that cannot, a refusal's sentence; the stored password is in no page and no
 // answer and belongs to its server name. In German, dark and at phone width too. Then the page for a forgotten password,
 // reached under a name that is not this computer's (lager.example): no reset link is sent, and the page says why.
-import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { dbFile, launch, ok, open, out, summary } from './lib.mjs';
+import { relay } from './relay.mjs';
 
 const port = +process.argv[2], shots = out(port);
 const CARD = '/Settings?tab=modules&section=email', PASSWORD = 'e2e-mail-password-7';
@@ -16,29 +16,7 @@ const db = (sql, ...a) => {
 const stored = key => db('SELECT Value FROM AppSettings WHERE Key = ?', `module.email.${key}`)[0]?.Value ?? null;
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
 
-// A relay without encryption or login that takes every mail
-const mails = [];
-const relay = createServer(socket => {
-  let buffer = '', body = null, to = '';
-  const say = line => socket.write(`${line}\r\n`);
-  socket.on('error', () => {});
-  socket.on('data', chunk => {
-    buffer += chunk;
-    for (let i = buffer.indexOf('\r\n'); i >= 0; i = buffer.indexOf('\r\n')) {
-      const line = buffer.slice(0, i);
-      buffer = buffer.slice(i + 2);
-      if (body !== null) {
-        if (line !== '.') body.push(line);
-        else { mails.push({ to, text: body.join('\n') }); body = null; say('250 taken'); }
-      } else if (/^DATA/i.test(line)) { body = []; say('354 go'); }
-      else if (/^QUIT/i.test(line)) socket.end('221 bye\r\n');
-      else { if (/^RCPT/i.test(line)) to = line.match(/<(.*?)>/)[1]; say('250 ok'); }
-    }
-  });
-  say('220 e2e ESMTP');
-});
-await new Promise(done => relay.listen(0, '127.0.0.1', done));
-const relayPort = String(relay.address().port);
+const server = await relay(), mails = server.mails, relayPort = server.port;
 
 const errors = [];
 // A refused request is logged by the browser as "Failed to load resource"; the refusals here are meant
@@ -88,7 +66,7 @@ ok(sent === 'Test email sent to someone@example.test.' && mails.length === 1 && 
 await page.screenshot({ path: `${shots}mail-card.png`, fullPage: true });
 
 // With a login: the password goes in and never comes out
-relay.close();
+server.close();
 await card(page);
 await page.selectOption('#mail-security', 'starttls');
 await page.fill('#mail-user', 'someone');

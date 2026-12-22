@@ -208,12 +208,16 @@
       "POST /Auth/ForgotPassword",
       "GET /api/mail/settings",
       "POST /api/mail/settings",
-      "POST /api/mail/test"
+      "POST /api/mail/test",
+      "GET /api/mail/notify",
+      "POST /api/mail/notify",
+      "POST /api/mail/summary"
     ],
     "pages": [
       "smoke/login-page",
       "settings/settings-modules",
-      "settings/settings-modules-email"
+      "settings/settings-modules-email",
+      "settings/settings-notifications"
     ]
   },
   {

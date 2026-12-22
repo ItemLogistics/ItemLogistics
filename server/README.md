@@ -292,13 +292,8 @@ Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}
 ignores a pause or back-off and opens the target when it gets through; the status of a webhook test is tried for up to 2
 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's).
 
-**Mail (#12)** goes over SMTP (`src/notify/adapters/mail/smtp.ts`: nodemailer's connection and composer). The
-certificate is always checked against the typed name, a chosen STARTTLS is required, "none" has no login, and the proxy
-variables do not apply. A 4xx answer retries the row, a 5xx fails it; a refused login or sender pauses the target; an
-error before the login is done is an outage of the target, one after it uses an attempt (`stalled`). `LastResult` is the
-code of `smtp.ts`. The routes of the Settings page's card, `/api/mail/settings` and `/api/mail/test`
-(`src/notify/mail-routes.ts`), are for an Admin (hosted: the first) and 404 while the module is off; no answer holds the
-password, and another server name needs it again. A test mail has 12 s; one that got through, or a save, opens it.
+**Mail** (#12, #13: the mail server, the mails about events, the summary and their routes) is described beside the code,
+in [`src/notify/README.md`](src/notify/README.md).
 
 Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
 `WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the

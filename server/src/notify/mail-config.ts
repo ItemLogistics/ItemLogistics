@@ -38,6 +38,8 @@ export type Rows = readonly (readonly [key: string, value: string | null])[];
 const MAX = { host: 253, user: 320, other: 1_024 } as const;
 const HOST = /^[A-Za-z0-9.-]*[A-Za-z0-9][A-Za-z0-9.-]*$/;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+/** One address with text on both sides of its @, as a person enters it (isMailAddress takes "a@", as accounts may hold it). */
+export const isFullAddress = (text: string): boolean => isMailAddress(text) && !CONTROL.test(text) && /^[^\s<>]+@[^\s<>]+$/.test(text);
 const orNull = (text: string): string | null => (text === '' ? null : text);
 
 /** Checks a form against the stored settings: the rows to write, or the sentence for the card. */
@@ -55,7 +57,7 @@ export function checkMail(form: MailForm, stored: MailSettings, t: Translate): R
         if (isBlank(stored.smtp.password)) return fail(t('Enter the password.'));
         if (host.toLowerCase() !== (stored.smtp.host ?? '').toLowerCase()) return fail(t('The server name has changed. Enter the password again.'));
     }
-    if (!isMailAddress(fromAddress) || !/^[^\s<>]+@[^\s<>]+$/.test(fromAddress)) return fail(t('Enter a valid email address.'));
+    if (!isFullAddress(fromAddress)) return fail(t('Enter a valid email address.'));
     return [[MAIL_KEYS.fromAddress, fromAddress], [MAIL_KEYS.fromName, orNull(fromName)], [MAIL_KEYS.smtpHost, host], [MAIL_KEYS.smtpPort, String(port)], [MAIL_KEYS.smtpSecurity, security],
         ...(user === '' ? [[MAIL_KEYS.smtpUser, null], [MAIL_KEYS.smtpPassword, null]] as const : [[MAIL_KEYS.smtpUser, user] as const]),
         ...(user === '' || isBlank(password) ? [] : [[MAIL_KEYS.smtpPassword, password] as const])];

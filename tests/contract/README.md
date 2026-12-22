@@ -410,10 +410,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   contract run. The settings forms that only save (notifications, connections, the module settings) are written with
   values that reach nothing: no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
   `writes/page-config.mjs` has email delivery set up (`forgot-password`): it saves a new reset code and marks the user's
-  older ones used. Its mail and the two test mails (#12) go to port 9 of this computer, where nothing listens; the mail
-  settings are taken away after the area (`noMail` in `lib/modules.mjs`). A mail that goes out stays uncovered (`partial`
-  in `cases/unsafe-pages-auth.mjs`). The routes that go online for a value they do not have are sent with the network
-  blocked by `app.sh` (`writes/lookups.mjs`) and with sources that answer in phase L (`writes/lookups-online.mjs`).
+  older ones used. Its mail, the two test mails (#12) and the nine of "Send summary now" (#13) go to port 9 of this
+  computer, where nothing listens; `noMail` in `lib/modules.mjs` takes the mail settings and the `email.*` rows away. A
+  mail that goes out stays uncovered (`partial` in `cases/unsafe-pages-auth.mjs`). The routes that go online for a value they
+  do not have run with the network blocked (`writes/lookups.mjs`) and with sources that answer (`writes/lookups-online.mjs`).
 - **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
   or on no route, when a write that ends a sign-in is not in one of the last areas, and when `expected/writes-*.json`

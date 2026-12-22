@@ -194,5 +194,19 @@
 "mail-settings|apikey|de": {"status":401,"type":"","body":""},
 "mail-settings|apikey|en": {"status":401,"type":"","body":""},
 "mail-settings|tray|de": {"status":401,"type":"","body":""},
-"mail-settings|tray|en": {"status":401,"type":"","body":""}
+"mail-settings|tray|en": {"status":401,"type":"","body":""},
+"mail-notify|anonymous|de": {"status":401,"type":"","body":""},
+"mail-notify|anonymous|en": {"status":401,"type":"","body":""},
+"mail-notify|admin|de": {"status":200,"type":"application/json","body":{"ready":false,"roles":[{"role":"Admin","on":false,"people":1,"withAddress":1},{"role":"Manager","on":false,"people":1,"withAddress":1},{"role":"Viewer","on":false,"people":3,"withAddress":1},{"role":"Staff","on":false,"people":1,"withAddress":1}],"recipients":"","recipientsLocked":false,"events":{"checkout":false,"checkin":false,"lost":true,"lowstock":true,"login":false},"summary":"off","last":null}},
+"mail-notify|admin|en": {"status":200,"type":"application/json","body":{"ready":false,"roles":[{"role":"Admin","on":false,"people":1,"withAddress":1},{"role":"Manager","on":false,"people":1,"withAddress":1},{"role":"Viewer","on":false,"people":3,"withAddress":1},{"role":"Staff","on":false,"people":1,"withAddress":1}],"recipients":"","recipientsLocked":false,"events":{"checkout":false,"checkin":false,"lost":true,"lowstock":true,"login":false},"summary":"off","last":null}},
+"mail-notify|manager|de": {"status":403,"type":"","body":""},
+"mail-notify|manager|en": {"status":403,"type":"","body":""},
+"mail-notify|viewer|de": {"status":403,"type":"","body":""},
+"mail-notify|viewer|en": {"status":403,"type":"","body":""},
+"mail-notify|staff|de": {"status":403,"type":"","body":""},
+"mail-notify|staff|en": {"status":403,"type":"","body":""},
+"mail-notify|apikey|de": {"status":401,"type":"","body":""},
+"mail-notify|apikey|en": {"status":401,"type":"","body":""},
+"mail-notify|tray|de": {"status":401,"type":"","body":""},
+"mail-notify|tray|en": {"status":401,"type":"","body":""}
 }

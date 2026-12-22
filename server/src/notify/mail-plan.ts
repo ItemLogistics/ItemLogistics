@@ -7,24 +7,20 @@
 //   3. the summary: once a slot is due (mail-summary.ts), its data is read, then its mark and mails are written together.
 // 2 and 3 are apart, so an error in one never stops the other. An error is logged as mail-plan-failed and tried again
 // at the next tick, as is a busy database, after the tries the sender makes (LOCK_WAIT_MS). No tick throws.
-import { newKey, enqueue } from '../db/notify-queue.ts';
 import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
 import { get, int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
 import { dbAccess } from '../lib/db-access.ts';
-import { moduleOn, setting } from '../lib/settings.ts';
+import { moduleOn } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
-import { isBlank } from '../signin/rules.ts';
-import { PUBLIC_BASE_URL_KEY } from '../signin/reset-mail.ts';
 import { isBusy } from '../signin/store.ts';
-import { mailReady } from './adapters/mail/index.ts';
 import { readReported, reportedText, settle, walk, type Line, type MailRow, type MailStates } from './mail-lines.ts';
-import { mailEvents, mailLanguage, mailRecipients, summaryMode, type MailRecipient } from './mail-options.ts';
+import { mailEvents, mailRecipients, summaryMode, type MailRecipient } from './mail-options.ts';
 import { currentSlot, localTime, summaryData, summaryStep } from './mail-summary.ts';
-import { accountLink, eventsMail, MAX_LINES, summaryMail, type Footer, type MailTexts, type Rendered } from './mail-text.ts';
-import { ERROR_LOG_S, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, since, TOO_OLD_S } from './rules.ts';
+import { eventsMail, MAX_LINES, type Rendered } from './mail-text.ts';
+import { canSend, footerOf, insertMail, mailTexts, summaryPeople, writeSummary, zoneOf } from './mail-write.ts';
+import { ERROR_LOG_S, MAX_PAYLOAD_CHARS, ms, since, TOO_OLD_S } from './rules.ts';
 import { LOCK_TRY_MS, LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
-import { mailSettings } from './settings.ts';
 
 /** NodeState: the items reported as low on stock (mail-lines.ts Reported) as JSON. */
 export const MAIL_LOW_STOCK = 'mail.low-stock';
@@ -46,19 +42,10 @@ function plannedTo(db: Db): number | null {
     return stored !== undefined && /^\d{1,15}$/.test(stored) ? Number(stored) : null;
 }
 
-const canSend = (db: Db): boolean => moduleOn(db, 'email') && mailReady(mailSettings(db));
-const zoneOf = (db: Db): string | null => setting(db, 'general.timezone')?.trim() ?? null;
-const footerOf = (db: Db): Footer => {
-    const base = setting(db, PUBLIC_BASE_URL_KEY);
-    return { link: isBlank(base) ? null : accountLink(base!) };
-};
-
 // The time of a row; null for one that is no whole number JavaScript holds
 const CREATED_AT = "CASE WHEN typeof(CreatedAt) = 'integer' AND abs(CreatedAt) <= 9007199254740991 THEN CreatedAt END AS CreatedAt";
 const READ_ROWS = `SELECT Id, Kind, Name, ${CREATED_AT}, CASE WHEN length(Payload) <= ? AND (Kind = 'notice' OR (Kind = 'event'
     AND Name IN ('item.restocked', 'item.updated'))) THEN Payload END AS Payload FROM Notifications WHERE Id > ? ORDER BY Id LIMIT ?`;
-const INSERT = `INSERT OR IGNORE INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Recipient, GroupKey, Body, State, Attempts,
-    NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`;
 
 function readRows(db: Db, mark: number): MailRow[] {
     const rows: MailRow[] = [];
@@ -107,16 +94,6 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         }
     }
 
-    const mailTexts = (db: Db): MailTexts => {
-        const lang = mailLanguage(db);
-        return { lang, t: texts.translator(lang), tn: texts.plural(lang) };
-    };
-
-    function insert(db: Db, notification: number, group: string, to: MailRecipient, mail: Rendered, now: number): void {
-        run(db, INSERT, int(notification), newKey(), to.target, to.user === null ? null : int(to.user), group,
-            JSON.stringify({ to: to.address, ...mail }), int(now), int(now + ms(MAX_AGE_S.mail, ctx.second)), int(now));
-    }
-
     /** Whether the first notification above the mark has waited long enough; one from the future (the clock stepped back) too. */
     const ripe = (createdAt: number | null, now: number): boolean => createdAt === null || since(createdAt, now) >= ms(COLLECT_S, ctx.second);
 
@@ -129,7 +106,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         const rows = readRows(db, mark);
         if (rows.length === 0 || !ripe(rows[0]!.CreatedAt, now)) return [];
         const people = canSend(db) ? mailRecipients(db) : [];
-        const p = mailTexts(db);
+        const p = mailTexts(db, texts);
 
         const stored = fact(db, MAIL_LOW_STOCK);
         const low = db.prepare('SELECT 1 AS low FROM InventoryItems WHERE Id = ? AND ItemType = 0 AND MinimumQuantity > 0 AND Quantity <= MinimumQuantity');
@@ -164,7 +141,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
                     made.set(kind, mine);
                 }
                 if (mine.shown.length === 0) continue;
-                insert(db, anchor, `events:${anchor}${mine.shown.some((line) => line.item !== null) ? ':low' : ''}`, to, mine.mail, now);
+                insertMail(db, anchor, `events:${anchor}${mine.shown.some((line) => line.item !== null) ? ':low' : ''}`, to, mine.mail, now, ctx.second);
                 // Asked again here, as the restock of a kit reconcile has no quantity in its event, so walk() cannot see it
                 for (const line of mine.shown)
                     if (line.item !== null && newlyLow.get(line.item) === line && stillLow(line.item)) reported.set(line.item, anchor);
@@ -187,7 +164,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         const mode = summaryMode(db), zone = zoneOf(db), slot = currentSlot(mode, now, zone);
         return {
             step: summaryStep(fact(db, MAIL_SUMMARY_DAY), mode, slot), slot, today: localTime(now, zone).date,
-            people: () => (canSend(db) ? mailRecipients(db).filter((to) => !to.off.has('summary')) : []),
+            people: () => summaryPeople(db),
         };
     }
 
@@ -202,12 +179,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
             if (s.step === 'nothing') return;
             setFact(db, MAIL_SUMMARY_DAY, s.slot);
             const people = s.step === 'due' && data !== null ? s.people() : [];
-            if (people.length === 0) return;
-            const p = mailTexts(db), footer = footerOf(db);
-            const [withFooter, without] = [summaryMail(p, data!, footer), summaryMail(p, data!, null)];
-            if (withFooter === null || without === null) return;
-            const id = enqueue(db, 'mail', 'summary', '{}', now);
-            for (const to of people) insert(db, id, `summary:${s.slot.split(' ')[1]}`, to, to.user === null ? without : withFooter, now);
+            if (people.length > 0) writeSummary(db, data!, s.slot.split(' ')[1]!, people, texts, now, ctx.second);
         });
     }
 

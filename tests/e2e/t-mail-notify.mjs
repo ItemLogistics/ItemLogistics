@@ -1,0 +1,159 @@
+// t-mail-notify.mjs <port>: the card "Email notifications" (Settings > Notifications, #13, wwwroot/js/notifications.js) and
+// My Account, with a mail server of its own (relay.mjs): the way to Email Delivery while mail is not set up, a wrong
+// address named, a role ticked and saved, the summary once a minute, and the mails about two checkouts and a lost item once
+// the collecting time is over (a minute, here 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find no way
+// to the password. In German, dark and at phone width too. The push form above the card (save, Clear token) as before;
+// Send Test is in t-notify.mjs.
+import { DatabaseSync } from 'node:sqlite';
+import { addUsers, apiPost, dbFile, ok, open, out, PASS, summary } from './lib.mjs';
+import { relay } from './relay.mjs';
+
+const port = +process.argv[2], shots = out(port), PAGE = '/Settings?tab=notifications';
+const db = (sql, ...a) => {
+  const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
+  try { return d.prepare(sql).all(...a); } finally { d.close(); }
+};
+const set = (key, value) => db("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", key, value);
+const stored = key => db('SELECT Value FROM AppSettings WHERE Key = ?', key)[0]?.Value ?? null;
+const until = async (f, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await new Promise(r => setTimeout(r, 200)); } return false; };
+const server = await relay(), { mails } = server;
+// The plain text of a mail: quoted-printable undone, up to the HTML part
+const textOf = m => Buffer.from(m.text.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), 'latin1').toString('utf8').split('Content-Type: text/html')[0];
+
+const errors = [];
+const watch = page => {
+  page.on('pageerror', e => errors.push(e.message));
+  // A refused request is logged by the browser as "Failed to load resource"; the refusals here are meant
+  page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
+};
+const { browser, context, page } = await open(port, { locale: 'en-US' });
+watch(page);
+await addUsers(page, [['mona', 'Manager'], ['stan', 'Staff']]);
+for (const name of ['mona', 'stan']) db('UPDATE Users SET Email = ? WHERE Username = ?', `${name}@example.test`, name);
+const card = async (p, form = '#mail-notify-form') => { await p.goto(PAGE); await p.locator(`#mail-notify ${form}`).waitFor(); };
+const said = async (p, kind) => {
+  const alert = p.locator(`#mail-notify-form [role=status] .alert-${kind}`);
+  await alert.waitFor({ timeout: 20000 }).catch(() => {});
+  return await alert.count() ? (await alert.innerText()).trim() : '';
+};
+
+for (const on of ['false', 'true']) { // the module off, then on without a mail server
+  set('module.email.enabled', on);
+  await card(page, 'a[href="/Settings?tab=modules&section=email"]');
+  ok((await page.innerText('#mail-notify p')).trim() === 'Emails need Email Delivery. Email Delivery' && await page.locator('#mail-notify-form').count() === 0,
+    `email module ${on === 'true' ? 'on, no mail server' : 'off'}: only the way to its settings`, await page.innerText('#mail-notify'));
+}
+for (const [key, value] of Object.entries({ smtpHost: '127.0.0.1', smtpPort: server.port, smtpSecurity: 'none', fromAddress: 'inventory@example.test' })) set(`module.email.${key}`, value);
+
+await card(page);
+const roles = await page.locator('#mail-notify fieldset').first().innerText();
+ok(/Manager\s+1 of 1 have an email address/.test(roles) && !roles.includes('@'), 'the roles say how many people have an address, not which', roles);
+ok(await page.isDisabled('#mail-notify-now') === false && !await page.isVisible('#mail-notify-unsaved'), 'nothing unsaved at first');
+await page.check('#mail-notify-role-Manager');
+await page.check('#mail-notify-checkout');
+ok(await page.isDisabled('#mail-notify-now') && await page.isVisible('#mail-notify-unsaved'), 'the summary uses the saved settings, so a change has to be saved first');
+await page.fill('#mail-notify-recipients', 'ops@example.test, nobody');
+await page.click('#mail-notify-save');
+const refused = await said(page, 'danger');
+ok(refused === 'nobody is not a valid email address.' && stored('email.roles') === null, 'a wrong address is named and nothing saved', refused);
+await page.fill('#mail-notify-recipients', 'ops@example.test');
+await page.click('#mail-notify-save');
+ok(await said(page, 'success') === 'Notification settings saved.' && stored('email.roles') === 'Manager' && stored('email.recipients') === 'ops@example.test', 'saved');
+await card(page);
+ok(await page.isChecked('#mail-notify-role-Manager') && await page.isChecked('#mail-notify-lost') && await page.inputValue('#mail-notify-recipients') === 'ops@example.test', 'and shown again');
+
+await page.click('#mail-notify-now');
+// The server's minute starts while it answers, so the wait for its end below counts from the answer
+const queued = await said(page, 'success'), at = Date.now();
+ok(queued === 'Summary queued for 2 addresses.' && await until(() => mails.length === 2, 15000), 'the summary now: a mail to each', [queued, mails.map(m => m.to)]);
+ok(mails.map(m => m.to).sort().join() === 'mona@example.test,ops@example.test' && textOf(mails[0]).includes('Fiber Patch LC-LC OS2 5 m'), 'with what is low on stock');
+await page.click('#mail-notify-now');
+const soon = await said(page, 'danger');
+ok(soon === 'The summary can be sent once a minute.', 'and a second one within the minute is refused', soon);
+await page.screenshot({ path: `${shots}mail-notify.png`, fullPage: true });
+
+// Each person's own switches, reached through the user menu
+const signedIn = async (name, options = {}) => {
+  const own = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', ...options }), p = await own.newPage();
+  watch(p);
+  await p.goto('/Auth/Login');
+  await p.fill('#username', name).catch(() => p.locator('input[type=text]').first().fill(name));
+  await p.locator('input[type=password]').first().fill(PASS);
+  await Promise.all([p.waitForNavigation(), p.locator('input[type=password]').first().press('Enter')]);
+  return p;
+};
+const mona = await signedIn('mona');
+await mona.goto('/');
+await mona.locator('a.dropdown-item[href="/Account"]').evaluate(a => a.click());
+await mona.waitForURL('**/Account');
+ok(await mona.isChecked('#mail-checkout') && await mona.isChecked('#mail-lost') && await mona.locator('#mail-login').count() === 0, 'a manager finds the events the admin switched on, all on');
+await mona.uncheck('#mail-lost');
+await Promise.all([mona.waitForNavigation(), mona.click('#account-mails button[type=submit]')]);
+ok(mona.url().endsWith('/Account?success=saved') && !await mona.isChecked('#mail-lost') && await mona.isChecked('#mail-checkout') && (await mona.innerText('.alert-success')).trim() === 'Changes saved.', 'one switched off and saved', mona.url());
+ok(await mona.locator('a[href="/Settings?tab=account"]').count() === 1, 'with the way to the password');
+const stan = await signedIn('stan', { locale: 'de-DE' });
+await stan.goto('/Account');
+const own = await stan.locator('main, .main-content, body').first().innerText();
+ok(own.includes('Dieses Konto erhält zurzeit keine E-Mails.') && own.includes('Ein Administrator kann ein neues Passwort setzen.') && await stan.locator('a[href="/Settings?tab=account"]').count() === 0,
+  'staff open the page too: no mails for the role, and no way to the password');
+
+// Two checkouts and one of them lost: once the collecting time is over one mail to each, without the lost one for mona.
+// The time starts with the first notification that is not planned yet, so those of the sign-ins above have to be planned
+const planned = await until(() => {
+  const [r] = db("SELECT (SELECT CAST(Value AS INTEGER) FROM NodeState WHERE Key = 'mail.planned-to') AS mark, (SELECT max(Id) FROM Notifications) AS newest");
+  return r.mark !== null && r.mark >= r.newest;
+}, 60000);
+ok(planned, 'everything before is planned');
+mails.length = 0;
+const items = db('SELECT Id, Name FROM InventoryItems WHERE ItemType = 1 AND Quantity - CheckedOutCount - LostCount > 2 ORDER BY Id LIMIT 2');
+const took = [];
+for (const item of items) took.push((await apiPost(page, '/api/inventory/checkout', { itemId: item.Id, checkedOutBy: 'Bob', quantity: 1 })).status());
+ok(took.every(status => status === 200), 'two checkouts booked', took);
+const record = db('SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT 1', items[0].Id)[0].Id;
+const lost = await page.evaluate(async id => (await fetch('/Inventory?handler=MarkLostItem', { method: 'POST', body: new URLSearchParams({ recordId: id, notes: '' }) })).status, String(record));
+ok(lost === 200 && db('SELECT IsLost FROM CheckoutRecords WHERE Id = ?', record)[0].IsLost === 1, 'one marked lost', lost);
+await until(() => mails.length >= 2, 100000);
+await new Promise(r => setTimeout(r, 6000)); // a second plan, which would send the same again
+const [forMona, forOps] = ['mona', 'ops'].map(name => mails.filter(m => m.to === `${name}@example.test`));
+ok(mails.length === 2 && forMona.length === 1 && forOps.length === 1, 'one mail to each, none to the role that is not ticked', mails.map(m => m.to));
+ok(forOps[0] && items.every(i => textOf(forOps[0]).includes(i.Name)) && /lost/i.test(textOf(forOps[0])), 'the other address gets everything', forOps[0] && textOf(forOps[0]).slice(-300));
+ok(forMona[0] && items.every(i => textOf(forMona[0]).includes(i.Name)) && !/lost/i.test(textOf(forMona[0])), 'the manager gets no line about what was lost', forMona[0] && textOf(forMona[0]).slice(-300));
+await card(page);
+ok(/^Last email sent .*\d (AM|PM)\.$/.test((await page.innerText('#mail-notify-last')).trim()), 'the card says when the last mail was sent', await page.innerText('#mail-notify-last'));
+
+// The push form above the card, as before
+await page.fill('[name=ntfyTopic]', 'e2e-topic');
+await page.fill('[name=ntfyToken]', 'e2e-token');
+await Promise.all([page.waitForNavigation(), page.click('form[action*="SaveNotifications"] button[type=submit]')]);
+ok(stored('ntfy.token') === 'e2e-token' && stored('ntfy.topic') === 'e2e-topic' && stored('email.roles') === 'Manager', 'the push settings are saved, the mail settings stay');
+page.once('dialog', d => d.accept());
+await Promise.all([page.waitForNavigation(), page.click('[onclick="clearToken()"]')]);
+ok(!stored('ntfy.token') && stored('ntfy.topic') === 'e2e-topic', 'Clear token still works');
+
+// German, dark, phone width
+const phone = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'de-DE', colorScheme: 'dark', viewport: { width: 390, height: 800 }, storageState: await context.storageState() });
+await phone.addInitScript(() => localStorage.setItem('it-theme', 'dark'));
+const small = await phone.newPage();
+watch(small);
+const fits = async (what, box) => {
+  const wide = await small.evaluate(sel => ({ dark: document.documentElement.getAttribute('data-bs-theme'), page: document.documentElement.scrollWidth - innerWidth,
+    out: [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).map(e => e.id || e.tagName) }), box);
+  ok(wide.dark === 'dark' && wide.page <= 0 && wide.out.length === 0, `${what}: dark, and nothing wider than the phone`, wide);
+};
+await card(small);
+const german = await small.locator('#mail-notify').innerText();
+ok(german.includes('E-Mail-Benachrichtigungen') && german.includes('Montags um 07:00') && !/\b(Send|Summary|Events|Save|More)\b/.test(german), 'the card in German', german);
+await fits('the card', '#mail-notify *');
+await small.screenshot({ path: `${shots}mail-notify-phone.png`, fullPage: true });
+await new Promise(r => setTimeout(r, Math.max(0, at + 61000 - Date.now()))); // the minute since the first one
+await small.click('#mail-notify-now');
+ok(await said(small, 'success') === 'Zusammenfassung wird an 2 Adressen gesendet.', 'the summary in German');
+set('email.roles', 'Admin');
+await small.goto('/Account');
+ok((await small.locator('#account-mails').innerText()).includes('Artikel ') && (await small.innerText('h1')).trim() === 'Mein Konto', 'My Account in German', await small.innerText('body'));
+await fits('My Account', '#account-mails *');
+await small.screenshot({ path: `${shots}account-phone.png`, fullPage: true });
+ok(errors.length === 0, 'no error in the console', errors);
+await browser.close();
+server.close();
+summary();

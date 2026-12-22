@@ -105,6 +105,12 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/api/mail/settings', roles: ADMIN },
     { method: 'POST', pattern: '/api/mail/settings', roles: ADMIN },
     { method: 'POST', pattern: '/api/mail/test', roles: ADMIN },
+    // Who gets mails about what, the summary now, and everybody's own switches (#13)
+    { method: 'GET', pattern: '/api/mail/notify', roles: ADMIN },
+    { method: 'POST', pattern: '/api/mail/notify', roles: ADMIN },
+    { method: 'POST', pattern: '/api/mail/summary', roles: ADMIN },
+    { method: 'GET', pattern: '/Account', roles: SIGNED_IN, page: true },
+    { method: 'POST', pattern: '/Account', roles: SIGNED_IN, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

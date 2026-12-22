@@ -18,8 +18,8 @@ export function languageLinks(ctx: PageContext, cssClass: string): Html {
 /** The class of a link of the bar: "topnav-link active" on the page itself, as Razor wrote it. */
 const activeClass = (active: string | null, page: string): string => (active === page ? 'active' : '');
 
-/** The masked token of the sign-out form (the form tag helper writes it last in the form). */
-function tokenField(raw: Uint8Array | null): Html {
+/** The masked token of a form (the form tag helper writes it last in the form): the sign-out here, /Account's. */
+export function tokenField(raw: Uint8Array | null): Html {
     return html`<input name="${FIELD_NAME}" type="hidden" value="${raw === null ? '' : mask(raw)}">`;
 }
 
@@ -84,7 +84,7 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li><span class="dropdown-header">${user.displayName}</span></li>
                     <li><hr class="dropdown-divider"></li>
-                    <li><a class="dropdown-item" href="/Settings?tab=account"><i class="bi bi-person me-2"></i>${t('My Account')}</a></li>
+                    <li><a class="dropdown-item" href="/Account"><i class="bi bi-person me-2"></i>${t('My Account')}</a></li>
                     <li id="install-app-entry" hidden><button type="button" class="dropdown-item" onclick="installApp()"><i class="bi bi-phone me-2"></i>${t('Install as app')}</button></li>
                     <li>${languageLinks(ctx, 'dropdown-item')}</li>
                     <li><form method="post" action="/Auth/Logout" class="d-inline w-100">

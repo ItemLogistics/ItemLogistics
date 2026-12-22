@@ -218,11 +218,11 @@ public partial class IndexModel : PageModel
             LeTosAccepted = await _settingsService.GetAsync("https.letsencrypt.tos") == "true";
         }
 
+        if (tab is "modules" or "notifications") EnabledMap = await _modules.GetEnabledMapAsync();
         if (tab == "modules")
         {
             ModuleSection      = section;
             Modules            = _modules.All;
-            EnabledMap         = await _modules.GetEnabledMapAsync();
             CostCurrency       = await _settingsService.GetAsync("module.cost.currency") ?? "$";
             ForecastWindowDays = int.TryParse(await _settingsService.GetAsync("module.forecast.windowdays"), out var w) && w > 0 ? w : 30;
             KitsReconcileEnabled = await _settingsService.GetAsync("module.kits.reconcile") == "true";

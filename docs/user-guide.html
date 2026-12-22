@@ -219,7 +219,8 @@
       <li><a href="#remote-access">Network &amp; Remote Access</a></li>
       <li><a href="#custom-https">HTTPS / TLS</a></li>
       <li><a href="#public-view">Public View</a></li>
-      <li><a href="#notifications">Push Notifications</a></li>
+      <li><a href="#notifications">Notifications</a></li>
+      <li><a href="#my-account">My Account</a></li>
       <li><a href="#password-reset">Email &amp; Password Reset</a></li>
       <li><a href="#dark-mode">Dark Mode</a></li>
       <li><a href="#database">Database Backup</a></li>
@@ -1224,8 +1225,9 @@ Environment=Proxy__RedirectToTls=false</code></pre>
     </section>
 
     <section id="notifications">
-      <h2><i class="fa-solid fa-bell"></i> Push Notifications</h2>
-      <p>Inventory Store can send instant push notifications to your phone whenever something important happens - an item is checked out, stock runs low, or someone logs in. Notifications are sent through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>, a free and open-source service.</p>
+      <h2><i class="fa-solid fa-bell"></i> Notifications</h2>
+      <p>Inventory Store can tell you when something important happens - an item is checked out, stock runs low, or someone logs in: as a push notification on your phone, or as an email (see <a href="#email-notifications">Email notifications</a> below).</p>
+      <p>Push notifications are sent through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>, a free and open-source service.</p>
       <p>Go to <strong>Settings → Notifications</strong> (Admin only) to configure this feature.</p>
 
       <h3>How ntfy works</h3>
@@ -1265,6 +1267,32 @@ Environment=Proxy__RedirectToTls=false</code></pre>
 
       <h3>Clearing your token</h3>
       <p>If you need to remove a saved auth token, click <strong>Clear token</strong> next to the token field. The token is deleted and future notifications are sent without authentication.</p>
+
+      <h3 id="email-notifications">Email notifications</h3>
+      <p>The card <strong>Email notifications</strong> on the same page decides who gets emails about what. It needs a mail server first, see <a href="#password-reset">Email &amp; Password Reset</a>.</p>
+      <table>
+        <tr><th>Field</th><th>Notes</th></tr>
+        <tr><td><strong>Send to</strong></td><td>The roles whose users get the emails. Beside each role the card shows how many of its people have an email address; the address is set in <strong>Settings → User Management</strong>. Suspended users get none.</td></tr>
+        <tr><td><strong>More addresses</strong></td><td>Up to 20 other addresses, separated by commas, for example a shared mailbox. They get every email that is switched on here.</td></tr>
+        <tr><td><strong>Events</strong></td><td>The same five events as for push notifications, with switches of their own. <strong>Item marked lost</strong> and <strong>Low stock alert</strong> are on at first.</td></tr>
+        <tr><td><strong>Summary</strong></td><td>One email with low stock, due maintenance and expiring items, daily or on Mondays at 07:00 in the time zone of <strong>Settings → General</strong>. Without anything to report no email is sent. <strong>Send summary now</strong> sends it at once with the saved settings, at most once a minute.</td></tr>
+      </table>
+      <p>Nobody gets an email until a role is ticked or an address is entered. What happens within about a minute arrives as one email, so 20 checkouts are one email with 20 lines. An item that stays low on stock is reported once, not after every use. The emails are in the language of the admin who saved the card last.</p>
+      <p>While the mail server cannot be reached, the emails wait for up to 24 hours. The line at the bottom of the card says when the last email was sent, or why it could not be sent. It covers the last 7 days.</p>
+      <p>Everybody can switch off single emails for themselves under <a href="#my-account">My Account</a>. This does not apply to <strong>More addresses</strong>. The emails link to that page only if a <strong>Public Base URL</strong> is set under <strong>Settings → General</strong>.</p>
+      <div class="callout">
+        <i class="fa-solid fa-circle-info"></i>
+        On a hosted setup run by a service provider, only the primary admin account can change <strong>More addresses</strong>. Every admin can choose the roles, the events and the summary.
+      </div>
+    </section>
+
+    <section id="my-account">
+      <h2><i class="fa-solid fa-circle-user"></i> My Account</h2>
+      <p>Click the person icon in the top navigation bar and choose <strong>My Account</strong>. The page is open to every role.</p>
+      <ul>
+        <li><strong>My emails:</strong> a switch for each kind of email an admin has turned on for your role. Turn off what you do not want and click <strong>Save</strong>. It changes only your own emails. An address that is also listed under <strong>More addresses</strong> gets all emails, so there are no switches for it. If no email address is stored for your account, an admin can add it.</li>
+        <li><strong>Password:</strong> <strong>Change Password</strong> leads to the form for a new password. For Staff, an admin sets a new password.</li>
+      </ul>
     </section>
 
     <section id="password-reset">
@@ -1377,11 +1405,12 @@ sudo systemctl restart itemlogistics</code></pre>
         <tr><td>Manage users</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Configure remote access &amp; tunnels</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Configure HTTPS / TLS (automatic or uploaded certificate)</td><td>✓</td><td></td><td></td><td></td></tr>
-        <tr><td>Configure push notifications</td><td>✓</td><td></td><td></td><td></td></tr>
+        <tr><td>Configure push and email notifications</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Enable / disable public view</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Toggle item visibility in public view</td><td>✓</td><td>✓</td><td></td><td></td></tr>
         <tr><td>Database backup &amp; restore</td><td>✓</td><td></td><td></td><td></td></tr>
         <tr><td>Change own password</td><td>✓</td><td>✓</td><td></td><td>✓</td></tr>
+        <tr><td>Turn own emails off and on</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
       </table>
     </section>
 

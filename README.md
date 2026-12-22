@@ -55,6 +55,7 @@ The pictures show made-up demo data.
 - Can be installed as an app on phones and PCs from the browser (a PWA).
 - Public View: a read-only item list at `/Public`, off until an admin turns it on.
 - Push notifications through an [ntfy](https://ntfy.sh) server, your own or ntfy.sh.
+- Emails about checkouts, returns, losses and low stock, and a daily or weekly summary, through your own mail server.
 - English and German. A user guide is built in at `/UserGuide`.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
@@ -76,7 +77,7 @@ Off until an admin turns them on under Settings > Modules, except Online Product
 | Job Numbers | a job number on checkouts and usage, job reports | |
 | Number Templates | the next number of a template, such as `K-0100`, for new items and clients | |
 | Maintenance | service schedules, due and overdue items, vendors and sending items to them | |
-| Email Delivery | password reset mails through a mail server (SMTP) | only with a provider's mail server |
+| Email Delivery | password reset mails, mails about events and a summary, through a mail server (SMTP) | only with a provider's mail server |
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
 
 ## Get started

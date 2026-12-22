@@ -29,6 +29,9 @@ export default withoutCsrf([
     // The mail server and the test mail (#12); the writes are phase B cases (writes/page-config.mjs)
     { name: 'mail-settings-save-empty', module: 'email', method: 'POST', path: '/api/mail/settings', json: {}, partial: 'a whole form saves the mail server' },
     { name: 'mail-test-empty', module: 'email', method: 'POST', path: '/api/mail/test', json: { to: ' ' }, partial: 'an address sends a mail' },
+    // Who gets mails about what, and the summary now, which needs a mail server first (#13)
+    { name: 'mail-notify-save-empty', module: 'email', method: 'POST', path: '/api/mail/notify', json: {}, partial: 'a whole form saves the settings' },
+    { name: 'mail-summary-not-ready', module: 'email', method: 'POST', path: '/api/mail/summary', partial: 'with a mail server it queues the summary' },
 
     refusalOnly('tunnel-start-quick', '/api/tunnel/start-quick', ADMIN, 'an admin starts a tunnel'),
     refusalOnly('tunnel-stop', '/api/tunnel/stop', ADMIN, 'an admin stops the tunnel and changes its settings'),
