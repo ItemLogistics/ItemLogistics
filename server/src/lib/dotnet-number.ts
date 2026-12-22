@@ -7,7 +7,7 @@
  */
 export function tryParseInt(text: string | null | undefined): number | null {
     if (text === null || text === undefined) return null;
-    const m = text.replace(/\0+$/, '').match(/^[\t-\r ]*([+-]?)([0-9]+)[\t-\r ]*$/);
+    const m = text.match(/^[\t-\r ]*([+-]?)([0-9]+)[\t-\r ]*\0*$/);
     if (m === null) return null;
     const value = Number(`${m[1]}${m[2]!.replace(/^0+(?=[0-9])/, '')}`);
     return value >= -2_147_483_648 && value <= 2_147_483_647 ? value + 0 : null;

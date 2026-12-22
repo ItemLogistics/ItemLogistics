@@ -13,7 +13,7 @@
 import type { Context } from 'hono';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { queryValue } from './aspnet-query.ts';
-import { NET_WHITE } from './dotnet-case.ts';
+import { NET_WHITE, trimEnds } from './dotnet-case.ts';
 import { tryParseInt } from './dotnet-number.ts';
 import { bindingError, inPhase, type Check, type OnError, type Phase } from './json-body.ts';
 
@@ -23,11 +23,11 @@ type Value<T extends QueryType> = T extends 'string' ? string : T extends 'strin
 export type QueryFields = Readonly<Record<string, QueryType>>;
 export type QueryBound<F extends QueryFields> = { -readonly [K in keyof F]: Value<F[K]> };
 
-const EDGES = new RegExp(`^[${NET_WHITE}\\0]+|[${NET_WHITE}\\0]+$`, 'g');
+const EDGE = new RegExp(`[${NET_WHITE}\\0]`);
 
 /** bool.TryParse: true, false or null when it is neither. */
 function tryParseBool(text: string): boolean | null {
-    const word = text.replace(EDGES, '').toLowerCase();
+    const word = trimEnds(text, EDGE).toLowerCase();
     return word === 'true' ? true : word === 'false' ? false : null;
 }
 

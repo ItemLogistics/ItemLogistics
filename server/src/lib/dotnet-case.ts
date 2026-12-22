@@ -10,7 +10,7 @@
 //   encodeURIComponent keeps); a lone surrogate becomes U+FFFD.
 // isBlank and trimNet (string.IsNullOrWhiteSpace, string.Trim) and the class of char.IsWhiteSpace stay in
 // signin/rules.ts, which the updater imports without anything else of src, and are reached from here.
-export { isBlank, NET_SPACE as NET_WHITE, trimNet } from '../signin/rules.ts';
+export { isBlank, NET_SPACE as NET_WHITE, trimEnds, trimNet } from '../signin/rules.ts';
 
 /** No ordinal upper case in .NET: ı, ſ and the small letters U+16EBB to U+16ED3 (new in Unicode 17). */
 const keepUpper = (cp: number): boolean => cp === 0x131 || cp === 0x17f || (cp >= 0x16ebb && cp <= 0x16ed3);
