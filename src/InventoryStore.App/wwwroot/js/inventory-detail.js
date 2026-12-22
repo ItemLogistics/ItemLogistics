@@ -2,6 +2,7 @@
 
 let _currentItemId = null;
 let _needsReload = false;
+let _editNext = null;    // the item to edit once the view window has closed
 let _detailModal = null;
 let _editModal = null;
 let _editItemId = null;
@@ -28,9 +29,14 @@ document.addEventListener('DOMContentLoaded', () => {
         _canWrite = el.dataset.canWrite === '1';
         if (_canWrite) clientField(document.getElementById('co-by'), document.getElementById('co-client-id'), document.getElementById('co-client-dd'),
             { failed: message => showAlert('modal-alert', message, 'danger') });
+        const reload = () => { if (_needsReload) { showFlashToast(t('Changes saved.')); location.reload(); } };
+        // On the way to the edit window the reload waits until that one closes
         el.addEventListener('hidden.bs.modal', () => {
-            if (_needsReload) { showFlashToast(t('Changes saved.')); location.reload(); }
+            const id = _editNext;
+            _editNext = null;
+            if (id) openEditModal(id); else reload();
         });
+        document.getElementById('editItemModal')?.addEventListener('hidden.bs.modal', reload);
     }
 });
 
@@ -99,11 +105,7 @@ function populateView(s) {
         editBtn.onclick = function(e) {
             e.preventDefault();
             // Close the view modal first so the two never stack, then open edit.
-            const detailEl = document.getElementById('itemDetailModal');
-            detailEl.addEventListener('hidden.bs.modal', function onHidden() {
-                detailEl.removeEventListener('hidden.bs.modal', onHidden);
-                openEditModal(s.id);
-            });
+            _editNext = s.id;
             _detailModal.hide();
         };
         editBtn.classList.remove('d-none');
@@ -1088,6 +1090,7 @@ async function saveEditItem() {
                 openItemModal(_editItemId);
                 _needsReload = true;
             });
+            _needsReload = false;
             _editModal.hide();
         } else {
             // The message names the new stock, so saving again is a decision made with that number.
@@ -1319,6 +1322,7 @@ async function doConvertType() {
             openItemModal(_editItemId);
             _needsReload = true;
         });
+        _needsReload = false;
         _editModal.hide();
     } else {
         showEditAlert(res.error || t('Conversion failed.'), 'danger');
