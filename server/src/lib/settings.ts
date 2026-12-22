@@ -18,12 +18,14 @@ export function moduleOn(db: Db, key: string, enabledByDefault = false): boolean
 export const switchOn = (db: Db, key: string): boolean => setting(db, key) !== 'false';
 
 /**
- * Writes a value as SettingsService.SetAsync writes it through EF: the row added, or its Value and UpdatedAt changed
- * (EF's date text). null keeps the row, its Value NULL: read as if nothing was set. Called inside the caller's BEGIN IMMEDIATE.
+ * Writes a value as SettingsService.SetAsync writes it through EF: the row's Value and UpdatedAt changed (EF's date text), or
+ * the row added. null keeps the row, its Value NULL: read as if nothing was set. Called inside the caller's BEGIN IMMEDIATE.
+ * Two statements, as an INSERT ... ON CONFLICT DO UPDATE takes a number of the table for a row that is there already.
  */
 export function setValue(db: Db, key: string, value: string | null, now: Date = new Date()): void {
-    run(db, 'INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?) '
-        + 'ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value, UpdatedAt = excluded.UpdatedAt', key, value, efDate(now));
+    const at = efDate(now);
+    if (run(db, 'UPDATE AppSettings SET Value = ?, UpdatedAt = ? WHERE Key = ?', value, at, key) > 0) return;
+    run(db, 'INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, ?)', key, value, at);
 }
 
 /** Writes a switch, "true" or "false", as setValue. */

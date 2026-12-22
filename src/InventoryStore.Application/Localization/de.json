@@ -18,6 +18,7 @@
   "... and {0} more": "... und {0} weitere",
   "<a href=\"/Settings?tab=modules\">Enable it</a> to configure.": "Zum Einrichten <a href=\"/Settings?tab=modules\">aktivieren</a>.",
   "<a href=\"/Settings?tab=modules\">Enable it</a> to manage metadata.": "Zum Verwalten der Daten <a href=\"/Settings?tab=modules\">aktivieren</a>.",
+  "<a href=\"/Settings?tab=modules\">Enable it</a> to manage safety data sheets.": "Zum Verwalten der Sicherheitsdatenblätter <a href=\"/Settings?tab=modules\">aktivieren</a>.",
   "<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in the systemd unit": "<code>Environment=Proxy__Port</code> / <code>Proxy__RedirectToTls</code> in der systemd-Unit",
   "<code>Number</code> is the customer number. Each one belongs to one client only.": "<code>Number</code> ist die Kundennummer. Jede gehört nur zu einem Kunden.",
   "<strong>All clear</strong>: no items currently checked out.": "<strong>Alles in Ordnung</strong>: Derzeit ist kein Artikel ausgeliehen.",

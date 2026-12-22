@@ -57,6 +57,15 @@ test('setSwitch: adds the row, then changes Value and UpdatedAt of the same row,
     assert.deepEqual(rows(db, 'usage.prompt.resolved'), [{ Key: 'usage.prompt.resolved', Value: 'true', UpdatedAt: '2000-01-01T00:00:00.0000000Z' }]);
 });
 
+test('setValue: a change of a row takes no number, so the next new row gets the next one', (t) => {
+    const db = current(t);
+    const id = (key: string): number => Number(all(db, 'SELECT Id FROM AppSettings WHERE Key = ?', key)[0]!['Id']);
+    setValue(db, 'first', 'a');
+    for (const value of ['b', null, 'c']) setValue(db, 'first', value);
+    setValue(db, 'second', 'a');
+    assert.equal(id('second'), id('first') + 1);
+});
+
 test('setValue with null keeps the row with a NULL value; deleteSetting takes the row away', (t) => {
     const db = current(t);
     const key = 'general.timezone';
