@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { request } from 'node:http';
 import { connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
-import { afToken, Jar, send } from '../contract/lib/http.mjs';
+import { afToken, send } from '../contract/lib/http.mjs';
 import { sendWithToken, signIn } from '../contract/lib/identities.mjs';
 import { USERS } from '../contract/lib/fixtures.mjs';
 
@@ -407,9 +407,9 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
 
 // While Node takes the notification and mail routes and never answers (#65 step 6c): the Test buttons of ntfy and
 // webhooks and the webhook endpoints (step 6d) get the 503 of a forwarded route (after 15 s), the test mail says
-// Mailjet cannot be reached, the forgot-password link still shows (Node reads the mail settings itself since step 8h)
-// but its page sends back to the sign-in (EmailSender waits 3 s for /internal/mail/ready), and a stock change still
-// saves and queues its messages, which wait in the database until Node sends them.
+// Mailjet cannot be reached, the forgot-password link still shows (Node reads the mail settings itself since step 8h;
+// the forgot page is Node's own since 8i and sends its mail in process), and a stock change still saves and queues its
+// messages, which wait in the database until Node sends them.
 test('a hung Node: the notification tests get 503, the test mail cannot reach Mailjet, a stock change still queues', async () => {
     const flag = join(spyDir, 'hang-notify');
     app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
@@ -472,14 +472,7 @@ test('a hung Node: the notification tests get 503, the test mail cannot reach Ma
         assert.equal(mail.status, 302);
         assert.match(decodeURIComponent(mail.headers.get('location').replace(/\+/g, ' ')), /error=Could not reach Mailjet: Node server unavailable/);
         assert.ok((Date.now() - started) / 1000 < 25, 'the test mail waits at most 20 s');
-        started = Date.now();
         assert.match((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link shows: Node decides in process');
-        const forgot = await get('/Auth/ForgotPassword');
-        assert.equal(`${forgot.status} ${forgot.headers.get('location')}`, '302 /Auth/Login', 'GET');
-        const post = await sendWithToken(base, new Jar(), {}, { method: 'POST', path: '/Auth/ForgotPassword', owner: '/Auth/Login',
-            form: { 'Input.UsernameOrEmail': USERS.admin.username } });
-        assert.equal(`${post.status} ${post.headers.get('location')}`, '302 /Auth/Login', 'POST');
-        assert.ok((Date.now() - started) / 1000 < 15, 'each within the 3 s of /internal/mail/ready');
 
         sql(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched, CreatedAt,
             UpdatedAt, CreatedByUserId, ItemType) VALUES ('node-host glue', 5, 4, 0, 0, 0, '2026-01-01 00:00:00',

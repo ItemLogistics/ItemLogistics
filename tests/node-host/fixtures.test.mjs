@@ -1,19 +1,17 @@
 // What the records of the contract cannot hold, taken from the .NET app for the Node tests of #65 step 8 (brief 14.1
-// items 10 and 11), on a fresh database of its own; run by run.sh after the other files. Linux only.
-//   - the reset mail: Node gets it from the app (POST /internal/mail/send), so mail-node.sh starts Node with
-//     mail-capture.mjs, which writes every mail to a file; the mails of the forgot page in English and German are
-//     compared with tests/fixtures/reset-mail.json, the link's code and the address masked
+// item 11), on a fresh database of its own; run by run.sh after the other files. Linux only. (The reset mail of
+// tests/fixtures/reset-mail.json was taken here from .NET until the forgot page moved to Node in step 8i; Node's
+// server/test/reset-mail.test.ts compares its mail with it.)
 //   - tests/fixtures/csrf-masks.json: a sign-in cookie with the two masked tokens of a page (the frame's af-token and
 //     the token of its sign-out form), and the token cookie of a page without a sign-in with its masked token, unmasked
 //     (the records mask exactly these); written only with RECORD=1, else its shape is checked
 //   - tests/fixtures/password-hashes.json: hashes the app made, one of a non-ASCII password; with RECORD=1 written, else
 //     each is put on a user and must sign in with its password
-// RECORD=1 writes reset-mail.json too. The values come from a throwaway database and die with it.
+// The values come from a throwaway database and die with it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Jar, afToken, send } from '../contract/lib/http.mjs';
@@ -26,9 +24,6 @@ const port = process.env.PORT ?? '7155';
 const base = `http://127.0.0.1:${port}`;
 const record = process.env.RECORD === '1';
 const fixture = name => join(root, 'tests/fixtures', name);
-const work = mkdtempSync(join(tmpdir(), 'node-host-mail-'));
-const capture = join(work, 'mails.jsonl');
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function app(command, env = {}, ...rest) {
     const run = spawnSync(join(root, 'tests/e2e/app.sh'), [command, ...(command === 'start' ? [root, port, ...rest] : [port])],
@@ -38,13 +33,8 @@ function app(command, env = {}, ...rest) {
 
 let db;
 const sql = (text, ...values) => db.prepare(text).all(...values);
-const setting = (key, value) => {
-    sql('DELETE FROM AppSettings WHERE Key = ?', key);
-    sql("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')", key, value);
-};
 test.before(() => {
-    app('start', { REAL_NODE: process.env.ITEMLOGISTICS_NODE_EXE, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/mail-node.sh'),
-        MAIL_CAPTURE: capture }, 'fresh');
+    app('start', {}, 'fresh');
     const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], { env: { ...process.env, BASE_URL: base }, encoding: 'utf8' });
     assert.equal(first.status, 0, first.stdout + first.stderr);
     db = new DatabaseSync(join(data, port, 'inventory-dev.db'), { timeout: 5000 });
@@ -52,44 +42,6 @@ test.before(() => {
 test.after(() => {
     db?.close();
     app('stop');
-    rmSync(work, { recursive: true, force: true });
-});
-
-const MAIL_USER = { username: 'nh-mail', email: 'nh-mail@example.test' };
-// A mail as recorded: the address and the link's code masked, and the port of the run (scheme and host stay: every
-// request of this test goes to http://127.0.0.1)
-const maskMail = mail => JSON.parse(JSON.stringify(mail)
-    .replaceAll(MAIL_USER.email, '<address>')
-    .replace(/token=[A-Za-z0-9%_-]+/g, 'token=<token>')
-    .replace(/\b(https?:\/\/127\.0\.0\.1:)\d+/g, '$1<port>'));
-
-test('the reset mail of the forgot page, in English and German, as the app hands it to Node', async () => {
-    const admin = sql('SELECT PasswordHash FROM Users WHERE Username = ?', USERS.admin.username)[0];
-    sql(`INSERT INTO Users (Username, FirstName, LastName, Email, PasswordHash, Role, IsActive, CreatedAt)
-        VALUES (?, 'Node', 'Host', ?, ?, 2, 1, '2026-01-01 00:00:00')`, MAIL_USER.username, MAIL_USER.email, admin.PasswordHash);
-    setting('module.email.enabled', 'true');
-    setting('module.email.mailjetApiKey', 'node-host-mail-key');
-    setting('module.email.mailjetSecretKey', 'node-host-mail-secret');
-    setting('module.email.fromAddress', 'inventory@example.test');
-    const mails = {};
-    for (const lang of ['en', 'de']) {
-        const jar = new Jar();
-        const page = await send(base, { path: '/Auth/ForgotPassword', lang, jar });
-        assert.equal(page.status, 200, 'mail is ready: the forgot page shows its form');
-        const before = existsSync(capture) ? readFileSync(capture, 'utf8').split('\n').filter(Boolean).length : 0;
-        const res = await sendWithToken(base, jar, {}, {
-            method: 'POST', path: '/Auth/ForgotPassword', lang, owner: '/Auth/ForgotPassword',
-            form: { 'Input.UsernameOrEmail': MAIL_USER.username },
-        });
-        assert.equal(res.status, 200, res.text.slice(0, 300));
-        let lines = [];
-        for (let i = 0; i < 100 && lines.length <= before; i++, await sleep(100))
-            lines = existsSync(capture) ? readFileSync(capture, 'utf8').split('\n').filter(Boolean) : [];
-        assert.equal(lines.length, before + 1, 'one mail per request');
-        mails[lang] = maskMail(JSON.parse(lines.at(-1)));
-    }
-    if (record) writeFileSync(fixture('reset-mail.json'), `${JSON.stringify(mails, null, 2)}\n`);
-    assert.deepEqual(mails, JSON.parse(readFileSync(fixture('reset-mail.json'), 'utf8')), 'RECORD=1 tests/node-host/run.sh');
 });
 
 test('the masked tokens of a page and of the sign-in page (tests/fixtures/csrf-masks.json)', async () => {

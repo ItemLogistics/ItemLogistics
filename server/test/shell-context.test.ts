@@ -50,20 +50,23 @@ test('a page route reads the header, and a signed-in context needs the database'
     assert.equal(await signed.text(), 'other');
 });
 
-// The sign-in POST counts failures by the client address of the context: without one it must not go on under one
-// address for everybody (#65 step 8h; the forgot POST follows in 8i)
-test('POST /Auth/Login without a readable shell context: 500 and one error line, nothing counted', async (t) => {
+// The sign-in and forgot POSTs count by the client address of the context: without one they must not go on under one
+// address for everybody (#65 steps 8h and 8i); the reset POST needs it for its hash turns
+test('POST /Auth/Login, /Auth/ForgotPassword and /Auth/ResetPassword without a readable shell context: 500 and one error line, nothing counted', async (t) => {
     const file = signinDb(t);
     const lines: string[] = [];
     const brakes = new Brakes(() => {}, { sweepEvery: false });
     const app = createApp('shell-test-'.padEnd(43, 'k'), texts, (level, msg) => lines.push(`${level} ${msg}`),
         { assets, db: dbAccess(file), sessions: createSessionStore(file), signin: { brakes } });
-    for (const header of [undefined, '', 'not base64!', b64(JSON.stringify({ ...shell(), v: 2 }))]) {
-        lines.length = 0;
-        const res = await app.request('/Auth/Login', { method: 'POST', body: 'username=alex&password=wrong', headers: {
-            [KEY_HEADER]: 'shell-test-'.padEnd(43, 'k'), 'Content-Type': 'application/x-www-form-urlencoded',
-            ...(header === undefined ? {} : { [SHELL_HEADER]: header }) } });
-        assert.deepEqual([res.status, await res.text(), lines], [500, '', ['error request failed']], String(header));
-    }
+    for (const [path, body] of [['/Auth/Login', 'username=alex&password=wrong'], ['/Auth/ForgotPassword', 'Input.UsernameOrEmail=alex'],
+        ['/Auth/ResetPassword', 'Input.Token=t&Input.NewPassword=12345678&Input.ConfirmPassword=12345678']] as const)
+        for (const header of [undefined, '', 'not base64!', b64(JSON.stringify({ ...shell(), v: 2 }))]) {
+            lines.length = 0;
+            const res = await app.request(path, { method: 'POST', body, headers: {
+                [KEY_HEADER]: 'shell-test-'.padEnd(43, 'k'), 'Content-Type': 'application/x-www-form-urlencoded',
+                ...(header === undefined ? {} : { [SHELL_HEADER]: header }) } });
+            assert.deepEqual([res.status, await res.text(), lines], [500, '', ['error request failed']], `${path} ${String(header)}`);
+        }
     assert.equal(brakes.map('login').size, 0);
+    assert.equal(brakes.map('forgot').size, 0);
 });

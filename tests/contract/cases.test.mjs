@@ -61,9 +61,12 @@ function razorFile(path) {
 }
 
 // A page Node renders (#65 step 8f on): a page entry of server/forwarded-routes.json, its template
-// server/src/pages/<kebab-case name>.ts, or the view of its module (step 8g) or of the sign-in pages (step 8h); it has
-// no frame when the template never calls layout()
-const MODULE_VIEWS = { '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts' };
+// server/src/pages/<kebab-case name>.ts, or the view of its module (step 8g) or of the sign-in pages (steps 8h, 8i); it
+// has no frame when the template never calls layout()
+const MODULE_VIEWS = {
+    '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts',
+    '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts',
+};
 const NODE_PAGES = JSON.parse(readFileSync(new URL('../../server/forwarded-routes.json', import.meta.url), 'utf8')).filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {

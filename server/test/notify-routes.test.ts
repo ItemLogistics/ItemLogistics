@@ -123,20 +123,6 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), ['warn']);
 });
 
-test('mail ready: {ready} for Mailjet with key, secret key and sender; nothing but {} is a body', async (t) => {
-    const file = notifyDb(t);
-    const { call } = app(t, file);
-    const ready = async (): Promise<unknown> => (await call('/internal/mail/ready', { body: '{}' })).json();
-    assert.deepEqual(await ready(), { ready: false });
-    for (const [key, value] of [['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'], ['module.email.fromAddress', 'a@b.test']] as const)
-        setting(file, key, value);
-    assert.deepEqual(await ready(), { ready: true }, 'the email module is not checked');
-    setting(file, 'module.email.transport', 'smtp');
-    assert.deepEqual(await ready(), { ready: false }, 'SMTP is #12');
-    for (const body of ['', '[]', '{"x":1}', 'null']) assert.equal((await call('/internal/mail/ready', { body })).status, 400, body);
-    assert.equal((await call('/internal/mail/ready', { body: '{}', key: null })).status, 401);
-});
-
 test('mail send: the checks of the body, the reasons, and a log line without the address', async (t) => {
     const file = notifyDb(t);
     const quoted = '{"Messages":[{"Errors":[{"ErrorMessage":"\\"anna.mueller\\" is an invalid email address.","ErrorRelatedTo":["To[0].Email"]}]}]}';

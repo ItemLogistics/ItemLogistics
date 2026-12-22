@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Services;
@@ -33,8 +31,7 @@ public class SignInStampTests : IAsyncLifetime
 
     private static AuthenticationService NewAuth(IServiceProvider sp) => new(
         sp.GetRequiredService<IUserRepository>(), sp.GetRequiredService<IActivityLogRepository>(),
-        sp.GetRequiredService<IPasswordHasher>(), sp.GetRequiredService<IHostingMode>(),
-        sp.GetRequiredService<IPasswordResetTokenRepository>(), null!, sp.GetRequiredService<ISettingsService>());
+        sp.GetRequiredService<IPasswordHasher>(), sp.GetRequiredService<IHostingMode>());
 
     private Task Auth(Func<AuthenticationService, Task> work) => Auth(async a => { await work(a); return true; });
 
@@ -66,20 +63,6 @@ public class SignInStampTests : IAsyncLifetime
     public async Task TheServerAdminReset_EndsTheAdminsSignIns() =>
         // reset-admin-password.sh reaches this through /api/local/reset-admin
         await AssertEndsSignIns(_admin, a => a.ResetAdminPasswordAsync("new admin password"));
-
-    [Fact]
-    public async Task AResetByEmailLink_EndsSignIns()
-    {
-        const string token = "a-token-from-the-mail";
-        await _db.Use<IPasswordResetTokenRepository>(t => t.CreateAsync(new PasswordResetToken
-        {
-            UserId = _staff,
-            TokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))),
-            ExpiresAt = DateTime.UtcNow.AddMinutes(30)
-        }));
-
-        await AssertEndsSignIns(_staff, async a => Assert.True(await a.ResetPasswordWithTokenAsync(token, "new password")));
-    }
 
     [Fact]
     public async Task Suspending_EndsSignIns_AndReactivatingDoesNotBringThemBack()

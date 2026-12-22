@@ -161,6 +161,15 @@ class BrakeMap {
         else this.place(key, entry, this.now());
     }
 
+    /**
+     * Clears every key of one account text (its SHA-256, the end of the key), from any client: a reset through the
+     * link (8i). A walk over the keys, as a reset needs a link that was mailed, so it is rare.
+     */
+    clearAccount(accountHash: string): void {
+        const end = `\n${accountHash}`;
+        for (const key of [...this.keys.keys()]) if (key.endsWith(end)) this.clear(key);
+    }
+
     /** The keys whose failures and wait are over and that have no open slots go. */
     sweep(): void {
         const now = this.now();

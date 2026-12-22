@@ -4,7 +4,7 @@
 # tests/contract/run.sh, so that CI can upload it. ROUNDS, BOOKINGS, WORKERS and SIGNINS are passed on to race.mjs.
 #   1. builds the app and starts it on a fresh database (tests/e2e/app.sh), creates the first admin, stops it
 #   2. adds an API key, the item and the accounts of SIGNINS (race.mjs seed), starts the app again
-#   3. the race (race.mjs run); the app log must not show "database is locked"
+#   3. the race (race.mjs run); the app log must not show "database is locked" (nor, with SIGNINS, a reset code)
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -22,7 +22,7 @@ node "$root/tests/contract/first-admin.mjs"
 node "$H/race.mjs" seed "$data"
 "$E/app.sh" start "$root" "$port"
 failed=0
-node "$H/race.mjs" run "$data" "$BASE_URL" || failed=$?
+APP_LOG="$E/.data/log-$port" node "$H/race.mjs" run "$data" "$BASE_URL" || failed=$?
 if grep -n -i 'database is locked\|SQLITE_BUSY' "$E/.data/log-$port"; then
   echo "FAIL the app log shows a locked database" >&2
   failed=1

@@ -234,10 +234,11 @@ test('every page whose scripts change something loads site.js before them', () =
 // values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
 // stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
 // to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
-// dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts).
+// dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
+// forgot and reset pages since 8i.
 test('the step-8 pages load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Auth/Setup.cshtml', 'Auth/ForgotPassword.cshtml', 'Auth/ResetPassword.cshtml', 'Error.cshtml']
+    const pages = ['Auth/Setup.cshtml', 'Error.cshtml']
         .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);

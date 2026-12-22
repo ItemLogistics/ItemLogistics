@@ -11,7 +11,7 @@ public class AdminSetupTests
 {
     private readonly FakeUserRepository _users = new();
     private AuthenticationService Service() =>
-        new(_users, new SilentActivityLogRepository(), new PlainHasher(), null!, null!, null!, null!);
+        new(_users, new SilentActivityLogRepository(), new PlainHasher(), null!);
 
     [Fact]
     public async Task Setup_CreatesTheFirstAdmin()

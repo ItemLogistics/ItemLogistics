@@ -113,6 +113,44 @@ export async function holdLock(file: string, ms: number): Promise<{ gone: Promis
     return { gone };
 }
 
+// The holder of readyLock: the file is opened at once, the lock taken on the first message.
+const READY_HOLDER = `const { parentPort, workerData } = require('node:worker_threads');
+const db = new (require('node:sqlite').DatabaseSync)(workerData.file);
+parentPort.once('message', () => {
+    db.prepare('BEGIN IMMEDIATE').run();
+    parentPort.postMessage('held');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.ms);
+    db.prepare('COMMIT').run();
+    db.close();
+    parentPort.close();
+});
+parentPort.postMessage('open');`;
+
+/**
+ * holdLock with the thread started and the file opened beforehand: take() holds the write lock for `ms` within
+ * milliseconds, as a thread's start may take longer than a test's window on a busy machine.
+ */
+export async function readyLock(file: string, ms: number): Promise<{ take(): Promise<{ gone: Promise<void> }> }> {
+    const worker = new Worker(READY_HOLDER, { eval: true, workerData: { file, ms } });
+    const gone = new Promise<void>((resolve, reject) => {
+        worker.once('error', reject);
+        worker.once('exit', () => resolve());
+    });
+    const next = (): Promise<void> => new Promise<void>((resolve, reject) => {
+        worker.once('message', () => resolve());
+        gone.then(() => reject(new Error('the lock holder ended early')), reject);
+    });
+    await next();
+    return {
+        async take() {
+            const held = next();
+            worker.postMessage('take');
+            await held;
+            return { gone };
+        },
+    };
+}
+
 /** One cookie written in other ways that a lax reader would take for the same. */
 export function spellings(value: string): string[] {
     const [day, nonce, mac] = value.split('.') as [string, string, string];

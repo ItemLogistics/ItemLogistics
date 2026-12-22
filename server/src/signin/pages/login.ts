@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
+import { isThisComputer } from '../../lib/own-address.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { isOn } from '../../modules/registry.ts';
@@ -36,7 +37,7 @@ import { HashTurns, NoTurn } from '../hash-turns.ts';
 import { ensureSecret, firstKnown, knownCookie, knownNonce, readSecret } from '../known.ts';
 import { isLocalUrl } from '../local-url.ts';
 import { candidateTokens, formText, readForm } from '../logout.ts';
-import { dummyVerify, verifyPassword } from '../password.ts';
+import { dummyVerify, hashPassword, verifyPassword } from '../password.ts';
 import { isBlank, ROLES, trimNet } from '../rules.ts';
 import { isBusy, startIn, type Log, type SessionStore } from '../store.ts';
 import { loginPage } from './views.ts';
@@ -45,19 +46,29 @@ export const LOGIN_PATH = '/Auth/Login';
 /** The whole budget of a try from its slot, and the most the write may wait for the lock (below the forwarder's 15 s). */
 export const BUDGET_MS = 12_000;
 export const WRITE_MS = 10_000;
+/** The forgot page (8i): the most of the budget its token write may wait for the lock, and the most a send may take. */
+export const TOKEN_MS = 4_000;
+export const SEND_MS = 10_000;
 /** At most this many old cookies are deleted, as NodeSessionHandler hands on at most 32 names. */
 const OLD_COOKIES = 32;
 const SECRET_READ_MS = 60_000;
 
-/** What the sign-in pages share (one of each per app): the brake, the hash turns, the address rules, the hash, the times. */
+/**
+ * What the sign-in pages share (one of each per app): the brake, the hash turns, the address rules, the hash, the times;
+ * for the forgot and reset pages (8i) also the new hash and whether a host names this computer (own-address.ts).
+ */
 export interface SignInParts {
     readonly brakes: Brakes;
     readonly turns: HashTurns;
     readonly addresses: ClientAddresses;
     readonly verify: (stored: string, password: string) => Promise<boolean>;
     readonly dummy: (password: string) => Promise<false>;
+    readonly hash: (password: string) => Promise<string>;
+    readonly own: (host: string) => boolean;
     readonly budgetMs: number;
     readonly writeMs: number;
+    readonly tokenMs: number;
+    readonly sendMs: number;
 }
 
 export function signInParts(log: Log, given: Partial<SignInParts> = {}): SignInParts {
@@ -67,8 +78,12 @@ export function signInParts(log: Log, given: Partial<SignInParts> = {}): SignInP
         addresses: given.addresses ?? new ClientAddresses({ log }),
         verify: given.verify ?? verifyPassword,
         dummy: given.dummy ?? dummyVerify,
+        hash: given.hash ?? hashPassword,
+        own: given.own ?? isThisComputer,
         budgetMs: given.budgetMs ?? BUDGET_MS,
         writeMs: given.writeMs ?? WRITE_MS,
+        tokenMs: given.tokenMs ?? TOKEN_MS,
+        sendMs: given.sendMs ?? SEND_MS,
     };
 }
 

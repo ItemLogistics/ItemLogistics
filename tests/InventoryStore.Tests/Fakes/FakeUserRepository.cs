@@ -9,7 +9,6 @@ public class FakeUserRepository : IUserRepository
 
     public Task<bool> AnyAsync() => Task.FromResult(All.Count > 0);
     public Task<User?> GetByUsernameAsync(string username) => Task.FromResult(All.Find(u => u.Username == username));
-    public Task<User?> GetByEmailAsync(string email) => Task.FromResult(All.Find(u => u.Email == email));
     public Task<User> CreateAsync(User user)
     {
         All.Add(user);

@@ -17,6 +17,11 @@
 // after the other and 10 at once, spread over the 5 accounts seed adds, 2 each at once (every request comes from
 // 127.0.0.1, and tries in flight count toward the 5 of the sign-in brake per address and account). Node writes each
 // sign-in in one transaction without .NET's stock gate; every one must answer 200 within 10 s, with its login row queued.
+// With SIGNINS (#65 step 8i) each round also resets the password of an account of its own through the reset page while
+// the bookings run: a link written into the database as the forgot page writes one, the form sent twice at once with
+// it, of which exactly one sets the password (302 to the sign-in page, within 10 s, one PasswordResetCompleted row);
+// the new password then signs in. With APP_LOG set, no line of the app's log may hold one of the links' codes.
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
 import http from 'node:http';
@@ -36,6 +41,8 @@ const run = (db, sql) => db.prepare(sql).run();
 // The accounts of SIGNINS, and their password hashed as PasswordHasher.cs does
 const SIGNIN_USERS = [1, 2, 3, 4, 5].map(n => `race-signin-${n}`);
 const SIGNIN_PASSWORD = 'Race-Signin-Only-42!';
+const RESET_USER = 'race-reset';
+const codes = [];
 const hashPassword = password => {
     const salt = randomBytes(16);
     return `${salt.toString('base64')}:${pbkdf2Sync(password, salt, 100_000, 32, 'sha256').toString('base64')}`;
@@ -95,7 +102,7 @@ function seed(dir) {
         ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(now);
     db.prepare(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched,
         CreatedAt, UpdatedAt, CreatedByUserId, ItemType) VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?, 0)`).run(ITEM, START, now, now, admin?.Id ?? 1);
-    for (const name of SIGNIN_USERS)
+    for (const name of [...SIGNIN_USERS, RESET_USER])
         db.prepare(`INSERT INTO Users (Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp)
             VALUES (?, 'Race', ?, ?, 2, 1, ?, ?)`).run(name, name, hashPassword(SIGNIN_PASSWORD), now, randomBytes(16).toString('hex'));
     run(db, 'COMMIT');
@@ -128,7 +135,7 @@ const lastId = db => db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifica
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // One sign-in through the page: its token and cookie first, then the POST; ok when it answers 200 within 10 s
-async function signIn(baseUrl, username) {
+async function signIn(baseUrl, username, password = SIGNIN_PASSWORD) {
     const s = performance.now();
     try {
         const page = await fetch(`${baseUrl}/Auth/Login`);
@@ -136,7 +143,7 @@ async function signIn(baseUrl, username) {
         const token = (await page.text()).match(/id="af-token" name="__RequestVerificationToken" value="([^"]+)"/)?.[1];
         const res = await fetch(`${baseUrl}/Auth/Login`, {
             method: 'POST', headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({ username, password: SIGNIN_PASSWORD, __RequestVerificationToken: token ?? '' }).toString(),
+            body: new URLSearchParams({ username, password, __RequestVerificationToken: token ?? '' }).toString(),
         });
         const text = await res.text();
         const ms = performance.now() - s;
@@ -152,6 +159,44 @@ async function signIns(baseUrl, count) {
     const sequential = [];
     for (let i = 0; i < count; i++) sequential.push(await signIn(baseUrl, SIGNIN_USERS[i % SIGNIN_USERS.length]));
     return [...sequential, ...await together];
+}
+
+// One reset of RESET_USER's password: a link of 30 minutes written as reset-tokens.ts writes it, the form sent twice
+// at once; then a sign-in with the new password (its result, as signIn's, joins the sign-ins)
+async function resetOnce(file, baseUrl, n) {
+    const s = performance.now();
+    const fail = error => ({ ok: false, error: `reset: ${error}`, ms: performance.now() - s });
+    try {
+        const raw = randomBytes(32).toString('base64url');
+        codes.push(raw);
+        const db = new DatabaseSync(file, { timeout: 5000 });
+        const user = db.prepare('SELECT Id FROM Users WHERE Username = ?').get(RESET_USER);
+        const before = db.prepare("SELECT count(*) AS n FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'").get().n;
+        db.prepare('INSERT INTO PasswordResetTokens (UserId, TokenHash, ExpiresAt, CreatedAt, UsedAt) VALUES (?, ?, ?, ?, NULL)')
+            .run(user.Id, createHash('sha256').update(raw).digest('hex').toUpperCase(), efDate(new Date(Date.now() + 30 * 60_000)), efDate());
+        db.close();
+        const page = await fetch(`${baseUrl}/Auth/ResetPassword?token=${raw}`);
+        const csrf = page.headers.getSetCookie().find(c => c.startsWith('inv_csrf='))?.split(';')[0];
+        const token = (await page.text()).match(/name="__RequestVerificationToken" type="hidden" value="([^"]+)"/)?.[1];
+        const password = `Race-Reset-${n}-42!`;
+        const body = new URLSearchParams({ 'Input.Token': raw, 'Input.NewPassword': password, 'Input.ConfirmPassword': password,
+            __RequestVerificationToken: token ?? '' }).toString();
+        const post = () => fetch(`${baseUrl}/Auth/ResetPassword`, { method: 'POST', redirect: 'manual', body,
+            headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' } });
+        const answers = await Promise.all([post(), post()]);
+        const ms = performance.now() - s;
+        const statuses = answers.map(r => r.status).sort().join(' ');
+        const set = answers.find(r => r.status === 302)?.headers.get('location') ?? '';
+        const shown = await Promise.all(answers.map(r => r.text()));
+        if (statuses !== '200 302' || !set.startsWith('/Auth/Login?success=') || ms >= 10_000)
+            return fail(`${statuses} after ${ms.toFixed(0)} ms ${set} ${shown.join(' ').slice(0, 200)}`);
+        const check = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+        const rows = check.prepare("SELECT count(*) AS n FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'").get().n - before;
+        check.close();
+        if (rows !== 1) return fail(`${rows} PasswordResetCompleted rows`);
+        const signedIn = await signIn(baseUrl, RESET_USER, password);
+        return signedIn.ok ? { ok: true, error: null, ms: performance.now() - s } : fail(`the new password: ${signedIn.error}`);
+    } catch (e) { return fail(e.message); }
 }
 
 async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) {
@@ -179,6 +224,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     Atomics.store(start, 0, 1);
     Atomics.notify(start, 0);
     const signedIn = signIns(baseUrl, signinCount);
+    const reset = signinCount ? resetOnce(file, baseUrl, n) : null;
     const dotnet = await Promise.all(Array.from({ length: bookings }, async () => {
         const s = performance.now();
         try {
@@ -193,6 +239,8 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     const lastBooking = performance.now();
     const node = (await Promise.all(done)).flat();
     const logins = await signedIn;
+    const resetResult = await reset;
+    if (resetResult) logins.push(resetResult);
     const took = performance.now() - t0;
     const after = state();
     const rows = db.prepare("SELECT Name FROM Notifications WHERE Id > ? AND Name <> 'login'").all(mark).map(r => r.Name);
@@ -270,6 +318,12 @@ async function race(dir, baseUrl) {
     }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     deliveries.close();
+    if (process.env.APP_LOG && codes.length) {
+        const log = readFileSync(process.env.APP_LOG, 'utf8');
+        const leaked = codes.filter(code => log.includes(code)).length;
+        console.log(leaked ? `FAIL ${leaked} of ${codes.length} reset codes in the app log` : `no reset code in the app log (${codes.length} codes)`);
+        if (leaked) failed = true;
+    }
     return failed ? 1 : 0;
 }
 

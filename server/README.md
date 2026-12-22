@@ -160,8 +160,11 @@ caches nothing either, so a sign-out, a new password or a suspended account coun
   the cookie at once.
 - **The sign-in page** (`pages/login.ts`, step 8h) is Node's, with **the brake** (`brake.ts`, in memory): 5 failed
   sign-ins of one account from one address within 15 minutes make that address wait 15 minutes for that account (429),
-  the right password included; the account is never locked, and a browser that signed in to it before (the cookie
-  `inv_known`, 180 days) counts on its own. A restart ends every wait; an admin's password reset does not.
+  the right password included; the account is never locked, and a browser that signed in to it before (`inv_known`,
+  180 days) counts on its own. A restart or a reset through the mailed link ends a wait, an admin's reset does not.
+- **Forgot and reset password** (`pages/forgot.ts`, `pages/reset.ts`, step 8i): 5 reset requests per address (or known
+  browser) and typed text in 15 minutes, then 429 (`forgot from ...`). Within 12 s: the link (lock busy 4 s: 503,
+  `reset-busy`), the mail (at most 10 s), the activity row (else `reset-row-skipped`). A link works once.
 - **Node away:** while Node does not answer (starting, stopped, no answer within 3 s, a write that found the database
   locked for 2 s) nobody is signed out and no cookie is touched: what needs a sign-in answers 503 with `Retry-After: 5`
   and "Signing in is not possible just now. Try again in a minute.", and a sign-out answers 503 and keeps the cookies
@@ -290,14 +293,11 @@ cleared or the email module off stop that channel at the next fan-out or send.
 Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}/test`, which the .NET app forwards
 (`src/routes/forwarded.ts`; it checks the Admin role first and answers 503 while Node does not answer; JSON as .NET's
 handlers gave; a test send ignores a pause or back-off and opens the target when it gets through; the status of a
-webhook test is tried for up to 2 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's), and the internal routes of the .NET app's
-`EmailSender`: `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB, else 400; answers `{reason,
-status, message, field}`: `not-configured` first, then `refused` for an address Node does not send to, one that is
-blank, longer than 320 characters or has CR, LF, `,` or `;`, which the page shows as "Enter a valid email address.";
-any other address goes to Mailjet, whose error comes back as today) and `POST /internal/mail/ready` (`{}`; answers
-`{ready}`). `EmailSender` waits 3 s for `ready` and 20 s for `send`; without an answer, also a connection that breaks
-while the answer is read, email counts as not set up (the forgot-password page sends back to the sign-in) and a send
-fails with "Could not reach Mailjet". A sign-in on the sign-in page queues the `login` notice with its session.
+webhook test is tried for up to 2 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's), and the internal route of the .NET app's
+`EmailSender` for the test mail: `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB, else 400;
+answers `{reason, status, message, field}`: `not-configured`, `refused` for a blank address, one over 320 characters
+or with CR, LF, `,` or `;` ("Enter a valid email address."), else Mailjet's; the forgot page sends so in process).
+`EmailSender` waits 20 s, else "Could not reach Mailjet". A sign-in queues the `login` notice with its session.
 
 Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
 `WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the

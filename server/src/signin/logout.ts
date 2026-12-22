@@ -25,9 +25,13 @@ const MULTIPART = /^multipart\/form-data[ \t]*(;|$)/i;
 /** The most bytes a sign-in or sign-out form is read to: its few short fields need far less. */
 export const FORM_LIMIT = 64 * 1024;
 
-/** The values of a name in the form of a request, in order; none for a name it does not have. */
-export type Form = (name: string) => string[];
-const NO_FORM: Form = () => [];
+/** The values of a name in the form of a request, in order; none for a name it does not have; all its names; its files' names. */
+export interface Form {
+    (name: string): string[];
+    readonly names: readonly string[];
+    readonly files: readonly string[];
+}
+const NO_FORM: Form = Object.assign(() => [], { names: [], files: [] });
 
 /**
  * The values of a name in a form body as ASP.NET Core's FormPipeReader reads it (Request.ReadFormAsync, which MVC
@@ -36,16 +40,20 @@ const NO_FORM: Form = () => [];
  */
 export function formValues(form: string, name: string): string[] {
     const wanted = name.toLowerCase();
-    const values: string[] = [];
+    return formPairs(form).filter(([key]) => key.toLowerCase() === wanted).map(([, value]) => value);
+}
+
+// The decoded pairs of an urlencoded form body, in order
+function formPairs(form: string): [string, string][] {
+    const pairs: [string, string][] = [];
     for (let i = 0; i < form.length; ) {
         const amp = form.indexOf('&', i);
         const pair = form.slice(i, amp < 0 ? form.length : amp);
         i = amp < 0 ? form.length : amp + 1;
         const equals = pair.indexOf('=');
-        const key = decodeQueryPart(equals < 0 ? pair : pair.slice(0, equals));
-        if (key.toLowerCase() === wanted) values.push(equals < 0 ? '' : decodeQueryPart(pair.slice(equals + 1)));
+        pairs.push([decodeQueryPart(equals < 0 ? pair : pair.slice(0, equals)), equals < 0 ? '' : decodeQueryPart(pair.slice(equals + 1))]);
     }
-    return values;
+    return pairs;
 }
 
 // The body, or null when it has more than `limit` bytes (by its Content-Length, or while it is read: no more is read;
@@ -71,7 +79,7 @@ async function readCapped(request: Request, limit: number): Promise<Uint8Array |
 
 /**
  * The form of a request as Request.Form reads it: an urlencoded body (formValues) or the text fields of a multipart one
- * (not its files; names ignore case); any other body has no form, and neither has a multipart body that cannot be
+ * (its files only by name; names ignore case); any other body has no form, and neither has a multipart body that cannot be
  * read. null: the body has more than FORM_LIMIT bytes, so it is not parsed on the one thread that answers every
  * sign-in check.
  */
@@ -82,17 +90,24 @@ export async function readForm(c: Context): Promise<Form | null> {
     const bytes = await readCapped(c.req.raw, FORM_LIMIT);
     if (bytes === null) return null;
     if (urlencoded) {
-        const text = new TextDecoder().decode(bytes);
-        return (name) => formValues(text, name);
+        const pairs = formPairs(new TextDecoder().decode(bytes));
+        return Object.assign((name: string) => pairs.filter(([key]) => key.toLowerCase() === name.toLowerCase()).map(([, value]) => value),
+            { names: pairs.map(([key]) => key), files: [] });
     }
-    let entries: [string, string][];
+    const entries: [string, string][] = [];
+    const files: string[] = [];
     try {
-        const parsed = await new Response(bytes, { headers: { 'Content-Type': type } }).formData();
-        entries = [...parsed.entries()].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+        // a part with an empty file name (a file field left blank) is a text field to ASP.NET Core, its content the value
+        for (const [key, value] of (await new Response(bytes, { headers: { 'Content-Type': type } }).formData()).entries()) {
+            if (typeof value === 'string') entries.push([key, value]);
+            else if (value.name === '') entries.push([key, await value.text()]);
+            else files.push(key);
+        }
     } catch {
         return NO_FORM;
     }
-    return (name) => entries.filter(([key]) => key.toLowerCase() === name.toLowerCase()).map(([, value]) => value);
+    return Object.assign((name: string) => entries.filter(([key]) => key.toLowerCase() === name.toLowerCase()).map(([, value]) => value),
+        { names: entries.map(([key]) => key), files });
 }
 
 /** A form value as Request.Form["name"].ToString() gives it: the values that are not empty, joined with commas. */

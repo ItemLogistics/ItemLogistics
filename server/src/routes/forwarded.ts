@@ -89,6 +89,11 @@ export const FORWARDED: readonly Forwarded[] = [
     // The sign-in page with its brake (step 8h); the .NET app checks the POST's token first (SessionCsrf.CheckApi)
     { method: 'GET', pattern: '/Auth/Login', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Login', roles: null, page: true },
+    // The forgot page with its brake, which sends the reset mail itself, and the reset page (step 8i)
+    { method: 'GET', pattern: '/Auth/ForgotPassword', roles: null, page: true },
+    { method: 'POST', pattern: '/Auth/ForgotPassword', roles: null, page: true },
+    { method: 'GET', pattern: '/Auth/ResetPassword', roles: null, page: true },
+    { method: 'POST', pattern: '/Auth/ResetPassword', roles: null, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
