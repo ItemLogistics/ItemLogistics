@@ -53,7 +53,11 @@ function addSdsSuggest(name) {
 }
 
 async function openAddItemModal() {
-    if (!_addItemModal) _addItemModal = new bootstrap.Modal(document.getElementById('addItemModal'));
+    if (!_addItemModal) {
+        _addItemModal = new bootstrap.Modal(document.getElementById('addItemModal'));
+        // Not after a time: a slow device would take the focus from a field somebody types in already (site.js gives it back)
+        document.getElementById('addItemModal').addEventListener('shown.bs.modal', () => document.getElementById('add-name').focus());
+    }
     // Reset form
     document.getElementById('add-name').value = '';
     document.getElementById('add-quantity').value = '0';
@@ -110,7 +114,6 @@ async function openAddItemModal() {
     }
 
     _addItemModal.show();
-    setTimeout(() => document.getElementById('add-name').focus(), 300);
 }
 
 // Show only the fields relevant to the chosen item type.

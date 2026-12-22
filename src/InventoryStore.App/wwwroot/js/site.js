@@ -489,11 +489,11 @@ window.consumedText = function (quantity, client) {
 };
 
 // Job Numbers module: the boxes are only rendered while it is on, so a missing one means no job number.
-window.jobNumberFrom = function (inputId) {
-    var input = document.getElementById(inputId);
-    return input ? input.value.trim() : '';
-};
-window.clearJobNumber = function (inputId) {
-    var input = document.getElementById(inputId);
-    if (input) input.value = '';
-};
+window.jobNumberFrom = function (inputId) { return (document.getElementById(inputId)?.value ?? '').trim(); };
+window.clearJobNumber = function (inputId) { var input = document.getElementById(inputId); if (input) input.value = ''; };
+
+// A window takes the focus once it is fully shown. Whoever types or scans into one of its fields before that keeps it.
+(function (before) {
+    document.addEventListener('focusin', function (e) { if (e.target.matches('.modal')) before = e.relatedTarget; });
+    document.addEventListener('shown.bs.modal', function (e) { if (before && e.target.contains(before)) before.focus(); before = null; });
+}());
