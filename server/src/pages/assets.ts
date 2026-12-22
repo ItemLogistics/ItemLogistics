@@ -17,12 +17,13 @@ import { isAbsolute, join, resolve } from 'node:path';
 export const ASSETS = [
     '/css/phone.css', '/css/site.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard.js', '/js/guide-frame.js',
-    '/js/i18n.js', '/js/inventory-detail.js', '/js/labels.js', '/js/location-card.js', '/js/login.js',
-    '/js/lookup-sources.js', '/js/mail-settings.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
+    '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-detail.js', '/js/inventory-import.js', '/js/inventory-list.js',
+    '/js/labels.js', '/js/location-card.js', '/js/login.js', '/js/lookup-sources.js', '/js/mail-settings.js',
+    '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-several.js',
     '/js/scanner.js',
-    '/js/setup-zone.js', '/js/site.js', '/js/tag-input.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
+    '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

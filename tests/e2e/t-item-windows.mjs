@@ -1,0 +1,94 @@
+// t-item-windows.mjs <port>: the scripts of the Inventory page (#65 step 10h). For a Viewer and the admin the page loads
+// without a script error, sorts, filters and opens the item of ?open=; the Viewer gets no script of a window that role does not
+// have. Then, as admin, the import and the delete window: an answer that leads to no page is shown in the window, which
+// stays open; it cannot be closed while a request runs, and says so when no answer came; a file that is too large is not
+// sent, a double click sends once, and a file and a delete that work lead to the list with its message. If loading that list is
+// stopped, the window is free again and leads to the result; a sign-in that ends while the import runs does not hide it.
+import { open, ok, summary, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+const port = +process.argv[2];
+const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
+  try { return d.prepare(sql).all(...a); } finally { d.close(); } };
+db("insert into Users(Username,FirstName,LastName,Email,PasswordHash,Role,IsActive,CreatedAt) select 'vic','Vic','Test','vic@example.test',PasswordHash,2,1,CreatedAt from Users where Id=1");
+const { browser, page } = await open(port, { locale: 'en-US' });
+const viewer = await (await browser.newContext({ baseURL: 'http://localhost:' + port, locale: 'en-US' })).newPage();
+await viewer.goto('/Auth/Login'); await viewer.locator('input[type=text],input:not([type])').first().fill('vic'); await viewer.locator('input[type=password]').first().fill(PASS);
+await Promise.all([viewer.waitForNavigation(), viewer.locator('input[type=password]').first().press('Enter')]);
+const errors = []; for (const p of [viewer, page]) p.on('pageerror', e => errors.push(e.message));
+const item = db('select Id id, Name name from InventoryItems where ItemType=0 limit 1')[0];
+const scripts = p => p.evaluate(() => [...document.scripts].map(s => s.src.match(/js\/([\w-]+)\.js/)?.[1] ?? (s.type || s.textContent.trim() ? s.type || 'inline' : '')));
+const windows = ['sku-scanner', 'inventory-add', 'inventory-import', 'metadata-explorer'];
+for (const [role, p] of [['Viewer', viewer], ['Admin', page]]) {
+  await p.goto('/Inventory');
+  const seen = await scripts(p);
+  ok(seen.includes('inventory-list') && windows.every(w => seen.includes(w) === (role === 'Admin')), role + ': only the scripts of the windows the role has', seen.join());
+  const names = () => p.locator('#inv-tbody tr:visible td:first-child').allInnerTexts();
+  const all = await names(); await p.locator('th.sortable').first().click(); await p.locator('th.sortable').first().click();
+  ok((await names()).join() !== all.join(), role + ': the list can be sorted');
+  await p.locator('#inv-q').fill('no such item'); await p.waitForFunction(() => ![...document.querySelectorAll('#inv-tbody tr')].some(r => r.offsetParent));
+  ok(true, role + ': the search box filters the list');
+  await p.goto('/Inventory?open=' + item.id);
+  const title = p.locator('#itemDetailModal.show #modal-item-name');    // "Loading..." until the item is there
+  ok(await title.filter({ hasText: item.name }).waitFor({ timeout: 10000 }).then(() => true, () => false), role + ': ?open= shows the item', item.name);
+}
+ok(errors.length === 0, 'no script error', errors.join(' | '));
+
+// The page's token is spoilt, as after a new sign-in in another tab: the answer is a 400 without a page
+const csv = 'Type,Name,Quantity\nConsumable,Window Test,3\n', file = { name: 'items.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
+const count = () => db("select count(*) n from InventoryItems where Name='Window Test'")[0].n;
+const spoil = () => page.evaluate(() => { const token = document.getElementById('af-token'); token.dataset.was = token.value; token.value = 'x'; });
+const restore = () => page.evaluate(() => { const token = document.getElementById('af-token'); token.value = token.dataset.was; });
+let posts = 0; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/Inventory?handler=')) posts++; });
+await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click(); await page.locator('#importModal.show').waitFor();
+await page.locator('#importModal input[type=file]').setInputFiles(file);
+await spoil(); await page.locator('#importModal button[type=submit]').click(); await page.locator('#import-alert:not(.d-none)').waitFor({ timeout: 10000 });
+ok(/out of date/.test(await page.locator('#import-alert').innerText()) && count() === 0, 'import refused: the reason is in the window', await page.locator('#import-alert').innerText());
+await restore();
+// No answer: the window stays open while the request runs, and its message is still there when it is opened again
+const importUrl = /handler=ImportCsv/, importAlert = page.locator('#import-alert'), submit = page.locator('#importModal button[type=submit]');
+const reopen = async () => { await page.keyboard.press('Escape'); await page.locator('#importModal').waitFor({ state: 'hidden' });
+  await page.locator('[data-bs-target="#importModal"]').click(); await page.locator('#importModal.show').waitFor(); };
+let lose; const lost = new Promise(done => { lose = done; });
+await page.route(importUrl, async route => { await lost; await route.abort('connectionreset'); });
+await submit.click(); await page.locator('#importModal button:disabled').first().waitFor();
+await page.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('importModal')).hide()); await page.waitForTimeout(500);
+ok(await page.locator('#importModal.show').isVisible() && await page.locator('#importModal button:enabled').count() === 0, 'import: the window cannot be closed while the request runs');
+lose(); await importAlert.filter({ hasText: 'No answer from the server' }).waitFor({ timeout: 10000 }); await page.unroute(importUrl); await reopen();
+ok(/may have been saved/.test(await importAlert.innerText()), 'import without an answer: opened again, the window still says so', await importAlert.innerText());
+// Over the size the server takes: said before anything is sent
+posts = 0; await page.locator('#importModal input[type=file]').setInputFiles({ ...file, buffer: Buffer.alloc(31e6, 'x') }); await submit.click();
+await importAlert.filter({ hasText: 'The file is larger than 28 MB.' }).waitFor({ timeout: 10000 }); ok(posts === 0, 'import: a file that is too large is not sent');
+await page.locator('#importModal input[type=file]').setInputFiles(file);
+posts = 0;
+await Promise.all([page.waitForURL(/importResult=ok/), page.locator('#importModal button[type=submit]').dblclick()]);
+ok(posts === 1 && count() === 1, 'import: a double click sends the file once', `${posts} sent, ${count()} saved`);
+ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import: the list shows the result');
+
+const id = db("select Id id from InventoryItems where Name='Window Test'")[0].id;
+await page.evaluate(id => confirmDelete({ dataset: { itemId: id, itemName: 'Window Test' } }), id); await page.locator('#deleteModal.show').waitFor();
+await spoil(); await page.locator('#deleteModal button[type=submit]').click(); await page.locator('#delete-alert:not(.d-none)').waitFor({ timeout: 10000 });
+ok(/out of date/.test(await page.locator('#delete-alert').innerText()) && count() === 1, 'delete refused: the reason is in the window');
+await restore(); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);
+ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' && count() === 0, 'delete: the item is gone, back in the list', page.url());
+
+// Loading the list with the result is stopped, as with the browser's Stop button: the window stays shut for a while, then it can be closed and leads to the result
+const chooseFile = async () => { await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click();
+  await page.locator('#importModal.show').waitFor(); await page.locator('#importModal input[type=file]').setInputFiles(file); };
+await chooseFile(); await page.evaluate(() => addEventListener('beforeunload', () => setTimeout(() => stop()), { once: true })); posts = 0; await submit.click();
+await importAlert.filter({ hasText: 'The server has already answered. Do not send it again.' }).waitFor({ timeout: 30000 });
+ok(posts === 1 && count() === 1 && await page.locator('#importModal button:disabled').count() === 0, 'import: loading the result was stopped, the window says so and is free');
+await reopen(); await Promise.all([page.waitForURL(/importResult=ok/), importAlert.locator('a').click()]);
+ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import: its link shows the result');
+
+// The sign-in ends: before the import nothing is saved; while it runs (with the first item saved) the sign-in page leads to the result
+const end = 'update Sessions set EndedAt=unixepoch()*1000 where EndedAt is null';
+await chooseFile(); db(end); await submit.click(); await importAlert.filter({ hasText: 'signed out' }).waitFor({ timeout: 10000 });
+ok(/Nothing was saved/.test(await importAlert.innerText()) && count() === 1, 'import after the sign-in ended: nothing is saved, and the window says so');
+const signIn = async () => { await page.locator('input[type=text],input:not([type])').first().fill('testadmin'); await page.locator('input[type=password]').first().fill(PASS);
+  await Promise.all([page.waitForURL(/\/Inventory/), page.locator('input[type=password]').first().press('Enter')]); };
+await importAlert.locator('a').click(); await page.waitForURL(/\/Auth\/Login/); await signIn(); await chooseFile();
+db(`create trigger EndSignIn after insert on InventoryItems begin ${end}; end`);
+await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: 15000 }); db('drop trigger EndSignIn');
+ok(count() === 2, 'import while the sign-in ends: saved, and on to the sign-in page', page.url());
+await signIn(); ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import while the sign-in ends: the result is shown after signing in', page.url());
+ok(errors.length === 0, 'no script error in the windows', errors.join(' | '));
+await browser.close(); summary();

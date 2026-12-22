@@ -1,0 +1,10 @@
+<script src="/js/sku-scanner.js?v=<v>">
+</script>
+<script src="/js/inventory-list.js?v=<v>">
+</script>
+<script src="/js/inventory-add.js?v=<v>">
+</script>
+<script src="/js/inventory-import.js?v=<v>">
+</script>
+<script src="/js/metadata-explorer.js?v=<v>">
+</script>
