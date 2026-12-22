@@ -1,8 +1,8 @@
 // Phase B, the failed sign-ins and reset requests that reach the brake of owner decision O1 (#65 step 8): 5 failures
 // per address and account in 15 minutes, then 15 minutes of waiting; the account itself is never locked. All from the
 // harness's one address, on the users of BRAKE (lib/page-fixtures.mjs), which no other case names; cases.test.mjs
-// checks that no account outside this area gets 5 tries in one run. The sign-in brake is recorded since #65 step 8h;
-// the reset requests have none yet, each answered as the first: changes.mjs (forgot-brake) holds the answers with it.
+// checks that no account outside this area gets 5 tries in one run. The sign-in brake is recorded since #65 step 8h,
+// the brake on reset requests since 8i.
 // Mail is made ready first, as writes/page-config.mjs save-email-settings-en does, so that the forgot page answers
 // instead of redirecting (each mail dies at the dead proxy of app.sh); the pages that change with it are recorded
 // while it is ready, and the last case puts the settings back. Each request comes with a new jar, so no browser is

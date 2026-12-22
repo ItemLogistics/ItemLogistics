@@ -9,9 +9,6 @@ public sealed record EmailResult(bool Succeeded, string? Error)
 
 public interface IEmailSender
 {
-    // True when Node answers within 3 s that mail is set up (Mailjet keys, sender); false also while Node is down.
-    Task<bool> IsConfiguredAsync();
-
     Task<EmailResult> SendAsync(
         string toEmail, string subject, string htmlBody,
         string? textBody = null, CancellationToken ct = default);

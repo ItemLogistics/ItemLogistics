@@ -66,8 +66,8 @@ test('a frame Node does not give: a page answers 503 after the 3 s wait, the err
     const page = (await timed('/Settings', admin)).seconds;
 
     writeFileSync(flag, '');
-    // An anonymous page that .NET still renders (the sign-in page is Node's own since step 8h)
-    for (const [path, headers] of [['/Settings', admin], ['/Auth/ResetPassword', { 'Accept-Language': 'de' }]]) {
+    // Pages .NET still renders, in two languages (the anonymous pages but the first-run setup are Node's own since step 8i)
+    for (const [path, headers] of [['/Settings', admin], ['/Reports', { ...admin, 'Accept-Language': 'de' }]]) {
         const res = await timed(path, headers);
         unavailable(res, path);
         assert.ok(res.seconds >= 2.5 && res.seconds < 4 + page, `${path} answered after ${res.seconds} s, the framed page after ${page} s`);

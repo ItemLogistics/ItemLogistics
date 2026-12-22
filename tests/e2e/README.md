@@ -70,6 +70,8 @@ Its checks are the same whether a page or its frame comes from .NET or from the 
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.
+With mail set up for a moment (8i), after 5 reset requests for the account the next gets the forgot page's wait text in
+both languages, while the browser that signed in before still gets the confirmation.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and
@@ -124,7 +126,7 @@ a browser that signed in to the account before still sign in; the app log names 
   that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
   `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
-  script), `t-mail.sh` (password reset links only for this computer's own address; it turns mail on with a dummy
+  script), `t-mail.sh` (the reset page with each kind of host name; it turns mail on with a dummy
   account; `t-mail-page.mjs` checks the page for it). Each takes the port and runs under `suite.sh`.
 - `probes/`: probes, not tests. They print what the app does where the right behaviour is still open, and check
   nothing. Run them by hand: `node probes/<name>.mjs <port>` on a running demo (`demo.sh`). `late-release.mjs` holds

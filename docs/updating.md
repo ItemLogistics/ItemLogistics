@@ -64,9 +64,15 @@ From the release with #65 step 5 on, every sign-in is kept in the database (tabl
   from that address, also for the right password. The account itself is never locked: other addresses, and a browser
   that signed in to the account since this update, still sign in. A new password set by an admin (Settings or
   `reset-admin-password.sh`) does not end a wait; it runs out within 15 minutes, or a restart of the service ends it.
-  The log names each wait: `sign-in brake: login from <address> waits 15 min`; a browser with its own counter writes
-  `login from known browser` and a request without a readable address `login from unknown`, which are never for
-  banning. Feed fail2ban or CrowdSec from the lines with an address only
+  A new password set through the mailed reset link ends it at once (from step 8i on).
+- **Reset requests make a wait too** (from #65 step 8i on). Every request on the forgot-password page counts: after 5
+  for one entered name or e-mail address from one address within 15 minutes, the page answers "Too many reset
+  requests. Try again in 15 minutes." for that entry from that address, and no mail is sent. A browser that signed in
+  to the account counts on its own for its username. The page now waits for the mail, at most 10 seconds.
+- The log names each wait: `sign-in brake: login from <address> waits 15 min`, and `forgot from <address>` for reset
+  requests. A browser with its own counter writes `from known browser` and a request without a readable address `from
+  unknown`, after `login` or `forgot` alike: these lines are never for banning. Feed fail2ban or CrowdSec from the lines
+  with an address only
   in two setups: direct access without a reverse proxy and without proxy mode, or a reverse proxy on another computer
   whose address is the only entry in `Proxy:TrustedProxies`. Never ban the proxy's address or 127.0.0.1, or every
   visitor is locked out.
@@ -95,8 +101,9 @@ the .NET app (server/README.md, "Notifications"):
   cannot be reached or Node is down, the rows wait and go out once it is back, within their maximum age: 6 hours for
   ntfy, 24 hours for webhooks. A target with 10,000 waiting rows gets new ones dropped (`notify-dropped`, reason
   `overflow`).
-- **Mail is not queued.** The forgot-password and test mails go to Mailjet once, at the moment the app asks Node for
-  them: no retry, no maximum age, no target state, nothing in `notify status`. A mail that fails is lost. When
+- **Mail is not queued.** The forgot-password and test mails go to Mailjet once, at the moment they are asked for (the
+  forgot-password page is Node's own from #65 step 8i on): no retry, no maximum age, no target state, nothing in
+  `notify status`. A mail that fails is lost. When
   Mailjet rejects it or cannot be reached, Node logs `mail-failed`; when Node itself does not answer, nothing is
   logged. The test mail shows the reason ("Could not reach Mailjet: Node server unavailable" for the latter), the
   forgot-password page shows none (it never tells whether an account exists). Queued mail comes with #13.

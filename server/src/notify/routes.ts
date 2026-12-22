@@ -4,9 +4,8 @@
 //     the .NET handlers did (Program.cs before step 6c). The .NET app forwards them (NodeHostRules) and checks
 //     the sign-in, the Admin role and the CSRF token first, and Node checks the role again (403). Test sends are
 //     synchronous, never queued, and ignore a target's pause or back-off; one that gets through opens the target again.
-//   - POST /internal/mail/send and /internal/mail/ready, which the .NET app's EmailSender calls: one mail
-//     sent at once, and whether mail is configured. Nothing of a mail is stored; a failure is logged with its reason and
-//     Mailjet's message, in which the recipient is replaced by <recipient> (Mailjet's messages quote it).
+//   - POST /internal/mail/send, which the .NET app's EmailSender calls for the test mail: one mail sent at once
+//     (send-one.ts, which the forgot page uses too). Whether mail is set up the pages ask in process since step 8i.
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
 import { newKey, targetUp } from '../db/notify-queue.ts';
@@ -18,18 +17,16 @@ import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy, type Log } from '../signin/store.ts';
 import { language, roles } from '../visitor.ts';
-import { mailReady, sendMail, type MailResult } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
 import { post } from '../lib/outbound/http.ts';
-import { envelope, isBlank, TEST_DATA, TEST_PUSH } from './render.ts';
-import { shortResult } from './rules.ts';
+import { envelope, TEST_DATA, TEST_PUSH } from './render.ts';
+import { sendOne } from './send-one.ts';
 import { LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
 import { endpoint, mailSettings, ntfyConfigured, ntfySettings } from './settings.ts';
 
-/** A mail's body: at most 1 MiB; the address at most 320 characters, one address only. */
+/** A mail's body: at most 1 MiB. */
 const MAX_MAIL_CHARS = 1024 * 1024;
-const MAX_ADDRESS = 320;
 
 /** A body that is a JSON object with exactly these fields, each a string (or nothing for {}), within maxChars. */
 async function fields(c: Context, names: readonly string[], maxChars: number): Promise<Record<string, string> | undefined> {
@@ -47,12 +44,6 @@ async function fields(c: Context, names: readonly string[], maxChars: number): P
     if (given.length !== names.length || !names.every((n) => Object.hasOwn(record, n) && typeof record[n] === 'string')) return undefined;
     return record as Record<string, string>;
 }
-
-// One recipient (brief 6.2): not blank, no second address, no line break. Anything else goes to Mailjet, as EmailSender
-// sent it, and Mailjet's error comes back. A refused address is answered after the check that mail is set up, which
-// EmailSender made first.
-const REFUSED: MailResult = { reason: 'refused', status: 0, message: null, field: null };
-const isAddress = (to: string): boolean => to.length <= MAX_ADDRESS && !isBlank(to) && !/[\r\n,;]/.test(to);
 
 export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
     const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
@@ -109,26 +100,13 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         return ok(c, { ok: answer.status < 300, status: answer.status, error: null });
     });
 
-    // { ready }: the chosen transport has what it needs (Mailjet: key, secret key, sender address).
-    app.post('/internal/mail/ready', async (c) => {
-        if (ctx === null) return empty(c, 503);
-        if ((await fields(c, [], 1_024)) === undefined) return empty(c, 400);
-        return c.json({ ready: read((db) => mailReady(mailSettings(db))) });
-    });
-
     // One mail, sent once: { reason, status, message, field } (mail/index.ts). The email module is not checked, as
     // EmailSender.SendAsync did not check it either.
     app.post('/internal/mail/send', async (c) => {
         if (ctx === null) return empty(c, 503);
         const input = await fields(c, ['to', 'subject', 'html', 'text'], MAX_MAIL_CHARS);
         if (input === undefined) return empty(c, 400);
-        const settings = read(mailSettings);
-        const result = !isAddress(input['to']!) && mailReady(settings) ? REFUSED
-            : await sendMail(settings, { to: input['to']!, subject: input['subject']!, html: input['html']!, text: input['text']! }, ctx);
-        if (result.reason !== 'sent') {
-            const message = result.message === null ? null : shortResult(result.message.replaceAll(input['to']!, '<recipient>'));
-            log('error', 'mail-failed', { event: 'mail-failed', reason: result.reason, status: result.status, message, field: result.field });
-        }
-        return c.json(result);
+        const mail = { to: input['to']!, subject: input['subject']!, html: input['html']!, text: input['text']! };
+        return c.json(await sendOne(ctx, read(mailSettings), mail, log));
     });
 }

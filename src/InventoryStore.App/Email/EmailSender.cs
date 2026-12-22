@@ -7,9 +7,9 @@ using InventoryStore.Application.Services;
 
 namespace InventoryStore.App.Email;
 
-// Mail goes out through Node (#65 step 6: /internal/mail/send and /internal/mail/ready, server/src/notify/routes.ts),
-// which reads the settings below and sends through Mailjet's Send API v3.1 with the operator's own keys. Nothing of a
-// mail is stored. The texts the visitor sees are made here, from the reason Node gives.
+// The test mail goes out through Node (#65 step 6: /internal/mail/send, server/src/notify/routes.ts), which reads the
+// settings below and sends through Mailjet's Send API v3.1 with the operator's own keys (the reset mail Node sends
+// itself since 8i). Nothing of a mail is stored. The texts the visitor sees are made here, from the reason Node gives.
 internal sealed class EmailSender(NodeServer node) : IEmailSender
 {
     public const string ApiKeySettingKey = "module.email.mailjetApiKey";
@@ -18,10 +18,6 @@ internal sealed class EmailSender(NodeServer node) : IEmailSender
     public const string FromNameSettingKey = "module.email.fromName";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
-    // False also while Node does not answer within 3 s: no reset is started that could not be mailed.
-    public async Task<bool> IsConfiguredAsync() =>
-        (await CallAsync<MailReady>("ready", new { }, TimeSpan.FromSeconds(3), default))?.Ready == true;
 
     public async Task<EmailResult> SendAsync(
         string toEmail, string subject, string htmlBody, string? textBody = null, CancellationToken ct = default)
@@ -56,7 +52,6 @@ internal sealed class EmailSender(NodeServer node) : IEmailSender
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException) { return null; }
     }
 
-    private sealed record MailReady(bool Ready);
     private sealed record MailReply(string Reason, int Status, string? Message, string? Field);
 
     // Crude HTML-to-text fallback for the plain-text alternative part.

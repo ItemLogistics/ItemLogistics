@@ -1244,6 +1244,8 @@
   "Token is set.": "Token ist hinterlegt.",
   "Too many failed sign-ins. Try again in {0} minute.": "Zu viele fehlgeschlagene Anmeldungen. In {0} Minute noch einmal versuchen.",
   "Too many failed sign-ins. Try again in {0} minutes.": "Zu viele fehlgeschlagene Anmeldungen. In {0} Minuten noch einmal versuchen.",
+  "Too many reset requests. Try again in {0} minute.": "Zu viele Anfragen zum Zurücksetzen. In {0} Minute noch einmal versuchen.",
+  "Too many reset requests. Try again in {0} minutes.": "Zu viele Anfragen zum Zurücksetzen. In {0} Minuten noch einmal versuchen.",
   "Topic": "Thema",
   "Total": "Gesamt",
   "Total Items": "Artikel gesamt",

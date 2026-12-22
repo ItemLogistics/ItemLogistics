@@ -17,13 +17,4 @@ public interface IUserAuthService
     Task<string> ResetUserPasswordAsync(int id, string newPassword); // the new stamp
     Task SetUserSuspendedAsync(int id, bool suspended);
     Task DeleteUserAsync(int id);
-
-    // Accepts either a username or an email address. Enumeration-safe: does nothing observable
-    // to the caller whether or not the account exists or has an email on file. Sends a reset
-    // link when it does.
-    // Returns false if no address for the link is known that can be trusted. This does not depend on the account.
-    Task<bool> RequestPasswordResetAsync(string usernameOrEmail, Uri requestBaseUrl);
-
-    // Returns false for an invalid, expired, or already-used token.
-    Task<bool> ResetPasswordWithTokenAsync(string token, string newPassword);
 }

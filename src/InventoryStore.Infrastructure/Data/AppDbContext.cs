@@ -28,7 +28,6 @@ public class AppDbContext : DbContext
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
     public DbSet<MaintenanceVisit> MaintenanceVisits => Set<MaintenanceVisit>();
-    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<ScanRequest> ScanRequests => Set<ScanRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -262,19 +261,6 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(v => v.VendorId)
              .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        modelBuilder.Entity<PasswordResetToken>(e =>
-        {
-            e.HasKey(t => t.Id);
-            e.Property(t => t.TokenHash).IsRequired().HasMaxLength(128);
-            e.HasIndex(t => t.TokenHash).IsUnique();
-            e.HasIndex(t => t.UserId);
-
-            e.HasOne<User>()
-             .WithMany()
-             .HasForeignKey(t => t.UserId)
-             .OnDelete(DeleteBehavior.Cascade);
         });
 
         // The same names as the C# set-up of older releases gave them (server/src/db/migrations/m0001-tables.ts)

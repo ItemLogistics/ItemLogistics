@@ -1,3 +1,4 @@
+using System.Text.Json;
 using InventoryStore.Infrastructure.Security;
 
 namespace InventoryStore.Tests;
@@ -66,5 +67,17 @@ public class SignInCheckTests : IDisposable
         Assert.Equal(0, SignInKeyFolder.TakeOver(null, keys));
         Assert.Equal(0, SignInKeyFolder.TakeOver(Path.Combine(_root, "missing"), keys));
         Assert.Empty(Directory.GetFiles(keys));
+    }
+
+    // Node writes the hashes of a reset through the link (#65 step 8i); the current-password check of Settings still checks them here
+    public static TheoryData<string, string> NodeHashes() => new(JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+        "node-password-hashes.json"))).RootElement.EnumerateArray().Select(h => (h.GetProperty("password").GetString()!, h.GetProperty("hash").GetString()!)));
+
+    [Theory]
+    [MemberData(nameof(NodeHashes))]
+    public void TheHashesNodeMakes_AreChecked(string password, string hash)
+    {
+        Assert.True(new PasswordHasher().Verify(password, hash));
+        Assert.False(new PasswordHasher().Verify(password + "x", hash));
     }
 }

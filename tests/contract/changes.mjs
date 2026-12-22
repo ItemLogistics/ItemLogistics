@@ -4,8 +4,7 @@
 // changes"). An entry is added or changed only in a reviewed pull request that names its issue and, for a change a
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
-import { ANY, partial, prefix, whole } from './lib/changes.mjs';
-import { maskText } from './lib/mask.mjs';
+import { ANY, prefix, whole } from './lib/changes.mjs';
 
 // The refusal of a role by the item handlers of the Settings page (set-item-category-missing records it)
 const ITEM_FORBIDDEN = {
@@ -18,28 +17,7 @@ const userRow = (id, username, action, details) => ({
     Timestamp: '<ts>',
 });
 
-// The brake of owner decision O1 (#65 step 8): the answer of a reset request while the pair of address and account
-// waits, 15 minutes after the 5th failure. The texts as the harness records them (maskText): the English "in 15
-// minutes" becomes "<in>", the German "In 15 Minuten" stays. So the English entries leave the minutes open: the Node
-// brake unit tests of 8i must assert the raw English 429 text. (The sign-in brake is recorded since 8h.)
-const FORGOT_BRAKE = text => ({ answer: { status: 429, type: 'text/html', body: partial({ alerts: [maskText(text)] }) }, db: whole({}) });
-
 export default [
-    // Step 8: the reset brake
-    {
-        id: 'forgot-brake',
-        issue: 65,
-        summary: 'After 5 reset requests for one account from one address, the forgot page waits 15 minutes',
-        level: 'must',
-        step: 8,
-        answers: {
-            'writes-signin-brake|forgot-try-6|anonymous|en': FORGOT_BRAKE('Too many reset requests. Try again in 15 minutes.'),
-            'writes-signin-brake|forgot-try-6-de|anonymous|de':
-                FORGOT_BRAKE('Zu viele Anfragen zum Zurücksetzen. In 15 Minuten noch einmal versuchen.'),
-        },
-        note: 'Owner decision O1 (8i): 429 with the page and the wait text; no new reset link and no mail.',
-    },
-
     // Step 10: stock (checkout, kits, scanning, clients)
     {
         id: 'bad-json-400',
