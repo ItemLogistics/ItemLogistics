@@ -7,7 +7,7 @@ const db=(sql,...a)=>{const d=new DatabaseSync(new URL(`./.data/${port}/inventor
 const set=(k,v)=>db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')",k,v);
 const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:1300,height:950}}); const errs=[]; const watch=p=>p.on('pageerror',e=>errs.push(e.message)); watch(page);
 for(const [k,v] of [['module.kits.enabled','true'],['module.kits.reconcile','true'],['module.kits.reconcile.mode','used'],['module.maintenance.enabled','true']]) set(k,v);
-const until=async(f,ms=8000)=>{for(const end=Date.now()+ms;Date.now()<end;await page.waitForTimeout(50)) if(await f()) return true; return false;};
+const until=async(f,ms=30000)=>{for(const end=Date.now()+ms;Date.now()<end;await page.waitForTimeout(50)) if(await f()) return true; return false;};
 await page.goto('/Inventory');
 const form=b=>page.evaluate(async b=>{const t=document.getElementById('af-token').value; const r=await fetch('/Inventory?handler=CreateItem',{method:'POST',body:new URLSearchParams({...b,__RequestVerificationToken:t})}); return (await r.json()).id;},b);
 const mk=(name,itemType,quantity,sku)=>form({name,itemType,quantity,sku,minimumQuantity:0});

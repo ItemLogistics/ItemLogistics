@@ -66,6 +66,42 @@ export async function open(port, { browser: name = 'chromium', onContext, ...ctx
   return { browser, context, page, base };
 }
 
+// watchCalls(context): every page the context opens from now on counts its own calls (fetch): from the call until its answer
+// has been read and the page's scripts have dealt with it. Counted in the page, so that no call is missed between a
+// click and the count, however slow the machine is. Give it to open() as onContext.
+export const watchCalls = context => context.addInitScript(() => {
+  const open = window.__calls = new Map(), send = window.fetch; let last = 0;
+  // Over in a task of its own: what the scripts do with an answer they have waited for comes before it
+  const call = url => {
+    const id = ++last; open.set(id, url);
+    return () => { const { port1, port2 } = new MessageChannel(); port1.onmessage = () => { port1.close(); open.delete(id); }; port2.postMessage(0); };
+  };
+  window.fetch = function (input) {
+    const url = input instanceof Request ? input.url : String(input), over = call(url), answer = send.apply(this, arguments);
+    answer.then(r => {
+      for (const read of ['json', 'text', 'blob', 'arrayBuffer']) r[read] = function () {
+        const done = call(url), body = Response.prototype[read].call(r); body.then(done, done); return body;
+      };
+      over();
+    }, over);
+    return answer;
+  };
+});
+// settled(page, { except, text }): waits until no call of the page is open (see watchCalls), so that a check after it sees
+// the result and not how fast the machine is. except: a part of the address of calls that may stay open (one the test holds
+// back). Returns what the element `text` (a selector) shows in that same moment, '' while it is hidden: a success message
+// goes by itself after 2.5 s. A call still open after 30 s is a FAIL of its own, and the test goes on.
+export const settled = (page, { except = '', text = '' } = {}) => page.waitForFunction(([except, text]) => {
+  if ([...(window.__calls?.values() ?? [])].some(url => !except || !url.includes(except))) return null;
+  const el = text && document.querySelector(text); return { shown: el && el.checkVisibility() ? el.innerText.trim() : '' };
+}, [except, text], { polling: 20, timeout: 30000 }).then(async found => (await found.jsonValue()).shown,
+  e => { ok(false, 'the calls of the page are answered within 30 s', e.message.split('\n')[0]); return ''; });
+// until(f, ms): asks every 50 ms until f() is true, for at most ms; returns what it said last. For what has no call of the page:
+// a row in the database, a push, a dialog. The limit is generous, as it only passes when the test fails.
+export async function until(f, ms = 20000) {
+  for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 50))) { const found = await f(); if (found || Date.now() > end) return found; }
+}
+
 // ok(condition, what, detail): prints "  ok" or "FAIL" and the detail on one line. Any FAIL makes the exit code 1.
 export let failures = 0;
 export function ok(c, what, detail = '') {

@@ -7,7 +7,7 @@
 // 2. #63: a sign-out in tab A while tab B of the same browser fires 20 requests due for renewal: neither tab is signed in
 //    afterwards, and no answer sets the cookie again.
 import { execFileSync } from 'child_process'; import fs from 'fs'; import http from 'http';
-import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf } from './lib.mjs';
+import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf, until } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, file = dbFile(port);
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
 const base = `http://localhost:${port}`;
@@ -27,6 +27,7 @@ const get = (cookie, path = '/api/metadata') => fetch(base + path, { headers: { 
   .then(r => ({ status: r.status, cookies: r.headers.getSetCookie() }));
 const signedIn = async c => (await fetch(base + '/Inventory', { headers: { cookie: `inv_session=${c}` }, redirect: 'manual' })).status === 200;
 const pause = ms => new Promise(r => setTimeout(r, ms));
+const fresh = t => Math.abs(session(file, t).RenewedAt - Date.now()) < 60e3; // just renewed
 const setsCookie = answers => answers.filter(a => sessionOf(a.cookies) !== undefined).length;
 
 { const s = await open(port); await s.browser.close(); } // the test admin exists
@@ -39,8 +40,7 @@ for (const kind of kinds) {
   for (let round = 0; round < 3; round++) {
     const A = await due(), B = await due();
     const tabA = held(A), deviceB = held(B);
-    await pause(300); // both have been checked, and renewed
-    const renewed = [A, B].every(t => Math.abs(session(file, t).RenewedAt - Date.now()) < 60e3);
+    const renewed = await until(() => [A, B].every(fresh)); // both have been checked
     let r = await fetch(base + '/Settings?tab=database', { headers: { cookie: `inv_session=${A}` }, redirect: 'manual' });
     const fd = new FormData(); fd.set('__RequestVerificationToken', tokenOf(await r.text())); fd.set('backupFile', new Blob([fs.readFileSync(backupFile)]), 'b.db');
     // device B goes on renewing while the restore runs
@@ -63,8 +63,8 @@ for (const kind of kinds) {
     const C = await due(), html = await (await fetch(base + '/Inventory', { headers: { cookie: `inv_session=${C}` } })).text();
     ageSession(file, C, age);
     const slow = Array.from({ length: 10 }, () => held(C));
-    await pause(300);
-    const renewed = Math.abs(session(file, C).RenewedAt - Date.now()) < 60e3;
+    const renewed = await until(() => fresh(C));
+    await pause(300); // one of the 10 renewed it, the others are checked in this time
     ageSession(file, C, age); // and the requests sent at the same time as the sign-out are due too
     const out = fetch(base + '/Auth/Logout', { method: 'POST', body: new URLSearchParams({ __RequestVerificationToken: tokenOf(html) }),
       headers: { cookie: `inv_session=${C}` }, redirect: 'manual' });

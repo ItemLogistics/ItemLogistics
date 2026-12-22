@@ -1,10 +1,9 @@
-import { open } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, settled, until, watchCalls } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const db=(sql,...a)=>{const d=new DatabaseSync(dir+'inventory-dev.db',{timeout:20000}); try{return d.prepare(sql).all(...a);}finally{d.close();}};
-const {browser,page,context}=await open(port,{locale:'de-DE'}); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
-// w: a short wait, then until every request of the page is answered (up to 10 s), so that a busy machine does not turn a late booking into a failure
-const busy=new Set(); page.on('request',r=>busy.add(r)); for(const e of ['requestfinished','requestfailed'])page.on(e,r=>busy.delete(r)); /* a set, not a counter: the end of a request from before does not count */
-const w=async(ms=500)=>{await page.waitForTimeout(ms); for(let i=0;i<100&&busy.size;i++)await page.waitForTimeout(100);}; const shot=n=>page.screenshot({path:dir+n+'.png'});
+const {browser,page,context}=await open(port,{locale:'de-DE',onContext:watchCalls}); const errs=[]; const watch=p=>{p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error'&&!m.location().url.includes('/api/clients'))errs.push(m.text())});}; watch(page);
+// w: until every call of the page is answered and shown (settled in lib.mjs), except those the test holds back
+const w=(p=page,except='')=>settled(p,{except}); const shot=n=>page.screenshot({path:dir+n+'.png'});
 // Clients page
 await page.goto('/Clients'); const add=async(first,nr)=>{await page.evaluate(()=>openClientEdit(null)); await w(); await page.fill('#edit-firstname',first); await page.fill('#edit-number',nr); if(nr==='K-100')await shot('c-edit'); const reload=page.waitForNavigation({waitUntil:'load'}).catch(()=>{}); await page.click('#btn-save-client'); await Promise.race([reload, page.waitForSelector('#edit-alert:not(.d-none)').catch(()=>{})]);}; // a save reloads the page and a refusal shows the alert: wait for either, not a fixed time
 await add('Müller GmbH','K-100'); ok(db("select Number n from Clients where FirstName='Müller GmbH'")[0]?.n==='K-100','saved with number');
@@ -15,45 +14,46 @@ const items=db("select Id,Name,SKU from InventoryItems where ItemType=1 and SKU<
   console.log('     ',items.map(i=>i.SKU),used.SKU,JSON.stringify(kit));
 const last=()=>db('select InventoryItemId i,ClientId c,Quantity q,CheckedOutBy b from CheckoutRecords order by Id desc limit 1')[0];
 // Terminal
-await page.goto('/Terminal'); await w(); await shot('t0'); const scan=async(c,ms=700)=>{await page.fill('#term-search-input',c); await page.press('#term-search-input','Enter'); await w(ms);}; const bar=async()=>(await page.innerText('#term-for')).trim();
-await scan(items[0].SKU); await page.locator('#term-client').waitFor({timeout:10000}).catch(()=>{}); /* the first lookup after the page load can take longer than the fixed wait */ ok(await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).trim()==='Ausleihen','without client: as before'); await shot('t1');
+await page.goto('/Terminal'); await w(); await shot('t0'); const scan=async c=>{await page.fill('#term-search-input',c); await page.press('#term-search-input','Enter'); await w();}; const bar=async()=>(await page.innerText('#term-for')).trim();
+await scan(items[0].SKU); ok(await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).trim()==='Ausleihen','without client: as before'); await shot('t1');
 await scan('k-100'); ok((await bar()).includes('Müller GmbH')&&await page.locator('#term-result').isVisible(),'item first, then client',await bar());
   ok(!await page.locator('#term-client').isVisible()&&(await page.innerText('#term-checkout-btn')).includes('an Müller GmbH'),'button names client'); await shot('t2');
 await page.fill('#term-co-qty','2'); await scan('K-100'); ok(await page.inputValue('#term-co-qty')==='2','typed quantity stays');
-for (const [n,it] of items.slice(0,3).entries()){ if(n)await scan(it.SKU); await page.click('#term-checkout-btn'); await w(700); const r=last(); ok(r.i===it.Id&&r.c===M&&r.b==='Müller GmbH'&&r.q===(n?1:2),'booked '+it.SKU,JSON.stringify(r)+' '+await page.innerText('#term-alert')); }
-await scan(used.SKU); await shot('t3'); await page.fill('#term-adjust-qty','3'); await page.click('#term-consume-btn'); await w(700); ok(db('select ClientId c,Quantity q from StockMovements order by Id desc limit 1')[0].c===M,'used for client',await page.innerText('#term-alert'));
+for (const [n,it] of items.slice(0,3).entries()){ if(n)await scan(it.SKU); await page.click('#term-checkout-btn'); await w(); const r=last(); ok(r.i===it.Id&&r.c===M&&r.b==='Müller GmbH'&&r.q===(n?1:2),'booked '+it.SKU,JSON.stringify(r)+' '+await page.innerText('#term-alert')); }
+await scan(used.SKU); await shot('t3'); await page.fill('#term-adjust-qty','3'); await page.click('#term-consume-btn'); await w(); ok(db('select ClientId c,Quantity q from StockMovements order by Id desc limit 1')[0].c===M,'used for client',await page.innerText('#term-alert'));
 await scan('K-200'); ok((await bar()).includes('Zweiter')&&!await page.locator('#term-result').isVisible(),'next client: card of before is gone',await bar()); await shot('t4');
 await page.click('#term-for button'); ok((await bar()).includes('Zuerst Kunde'),'released with x'); await scan(items[0].SKU);
-  ok(await page.locator('#term-client').isVisible(),'asks again'); await page.click('#term-checkout-btn'); await w(300);
+  ok(await page.locator('#term-client').isVisible(),'asks again'); await page.click('#term-checkout-btn'); await w();
   ok((await page.innerText('#term-alert')).includes('wer ausleiht'),'no name, no booking');
 // field finds number
 await page.fill('#term-client-input','K-200'); await page.press('#term-client-input','Enter'); await w();
   ok(await page.inputValue('#term-client-input')==='Zweiter'&&await page.inputValue('#term-client-id')===String(Z),'number in client field');
-  await page.fill('#term-client-input','mül'); await w(); await shot('t5'); ok((await page.innerText('#term-client-dd')).includes('K-100'),'list shows number');
-  await page.locator('#term-client-dd .client-row').first().click(); await page.click('#term-checkout-btn'); await w(700); ok(last().c===M,'field books');
+  await page.fill('#term-client-input','mül'); await page.locator('#term-client-dd .client-row').first().waitFor(); await shot('t5'); ok((await page.innerText('#term-client-dd')).includes('K-100'),'list shows number');
+  await page.locator('#term-client-dd .client-row').first().click(); await page.click('#term-checkout-btn'); await w(); ok(last().c===M,'field books');
   ok((await bar()).includes('Zuerst Kunde'),'a client of one item is not kept');
 // by hand
-await page.click('#term-for button'); await page.locator('#term-for input').pressSequentially('zwei'); await w(); await shot('t6');
-  await page.locator('#term-for .client-row').first().click(); await w(200); ok((await bar()).includes('Zweiter'),'picked by hand');
-  await page.keyboard.type(items[1].SKU); await page.keyboard.press('Enter'); await w(700);
+await page.click('#term-for button'); await page.locator('#term-for input').pressSequentially('zwei'); await page.locator('#term-for .client-row').first().waitFor(); await w(); await shot('t6');
+  await page.locator('#term-for .client-row').first().click(); await w(); ok((await bar()).includes('Zweiter'),'picked by hand');
+  await page.keyboard.type(items[1].SKU); await page.keyboard.press('Enter'); await w();
   ok((await page.innerText('#term-checkout-btn')).includes('an Zweiter'),'scan without a click works');
 // kit
 if(kit?.SKU){await scan(kit.SKU); await shot('t7'); ok(!await page.locator('#term-kit-client').isVisible(),'kit asks no name');
-  if(await page.locator('#term-kit .term-btn-lg').isEnabled()){await page.locator('#term-kit .term-btn-lg').click(); await w(900);
+  if(await page.locator('#term-kit .term-btn-lg').isEnabled()){await page.locator('#term-kit .term-btn-lg').click(); await w();
   const k=db('select ClientId c,CheckedOutBy b from KitCheckouts order by Id desc limit 1')[0]; ok(k.c===Z,'kit booked',JSON.stringify(k));}}
 // kit with the kits module off: the panel only offers to check in the kits that are out, and goes when none is out
 if(kit?.SKU){const out=()=>db('select Id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0',kit.Id).length, was=db("select Value v from AppSettings where Key='module.kits.enabled'")[0]?.v;
   db("insert or replace into AppSettings(Key,Value,UpdatedAt) values('module.kits.enabled','false','2026-01-01 00:00:00')");
-  const p3=await context.newPage(); watch(p3); await p3.goto('/Terminal'); const s4=async c=>{await p3.fill('#term-search-input',c); await p3.press('#term-search-input','Enter'); await p3.waitForTimeout(800);};
+  const p3=await context.newPage(); watch(p3); await p3.goto('/Terminal'); const s4=async c=>{await p3.fill('#term-search-input',c); await p3.press('#term-search-input','Enter'); await w(p3);};
   await s4(kit.SKU); const n=out(); await p3.screenshot({path:dir+'t7-off.png'});
   ok(n>0&&await p3.locator('#term-kit').isVisible()&&!await p3.locator('#term-kit .term-btn-lg, #term-kit-by').count()&&await p3.locator('#term-kit .btn-success').count()===n,'kits off: only check-in',n);
-  while(out()&&await p3.locator('#term-kit .btn-success').count()){const before=out(); await p3.locator('#term-kit .btn-success').first().click(); await p3.waitForTimeout(900); if(out()===before)break;}
+  while(out()&&await p3.locator('#term-kit .btn-success').count()){const before=out(); await p3.locator('#term-kit .btn-success').first().click(); await w(p3); if(out()===before)break;}
   ok(out()===0,'kits off: kits checked in',await p3.innerText('#term-alert').catch(()=>''));
   await s4(kit.SKU); ok(await p3.locator('#term-result').isVisible()&&!await p3.locator('#term-kit').isVisible(),'kits off, none out: no kit panel');
   await p3.close(); was===undefined?db("delete from AppSettings where Key='module.kits.enabled'"):db("update AppSettings set Value=? where Key='module.kits.enabled'",was);}
 // quick: client B and then at once an item
 let hold; await page.route('**/api/scan?code=K-100',async r=>{await new Promise(d=>hold=d); await r.continue();}); await page.fill('#term-search-input','K-100');
-  await page.press('#term-search-input','Enter'); await w(100); await scan(items[1].SKU); hold(); await w(600);
+  await page.press('#term-search-input','Enter'); await until(()=>hold);
+  await page.fill('#term-search-input',items[1].SKU); await page.press('#term-search-input','Enter'); await w(page,'code=K-100'); hold(); await w();
   ok((await bar()).includes('Müller')&&(await page.innerText('#term-checkout-btn')).includes('an Müller')&&await page.locator('#term-result').isVisible(),'late answer still changes client');
   await page.unroute('**/api/scan?code=K-100');
 // both
@@ -61,31 +61,31 @@ db("update Clients set Number=? where Id=?",items[2].SKU.toLowerCase(),Z); await
   ok(await page.locator('#term-picker-list button').count()===2,'item and client: asks'); await shot('t8');
   await page.locator('#term-picker-list button').first().click(); await w();
   ok((await bar()).includes('Zweiter')&&(await page.innerText('#term-item-name'))===items[1].Name,'client chosen, item of before is back'); await scan(items[2].SKU);
-  await page.locator('#term-picker-list button').nth(1).click(); await w(700); ok((await page.innerText('#term-item-name'))===items[2].Name,'item chosen');
+  await page.locator('#term-picker-list button').nth(1).click(); await w(); ok((await page.innerText('#term-item-name'))===items[2].Name,'item chosen');
   db("update Clients set Number='K-200' where Id=?",Z);
 await scan('GIBTSNICHT'); ok(await page.locator('#term-notfound').isVisible()&&(await bar()).includes('Zweiter'),'unknown code keeps client');
 await page.setViewportSize({width:375,height:800}); await scan(items[1].SKU); await shot('t-ph'); ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'phone width'); await page.setViewportSize({width:1280,height:800});
 // 10 minutes
 const p2=await context.newPage(); watch(p2); await p2.clock.install(); await p2.goto('/Terminal'); const s2=async c=>{await p2.fill('#term-search-input',c);
-  await p2.press('#term-search-input','Enter'); await p2.clock.runFor(100); await page.waitForTimeout(600);}; await s2('K-100'); await p2.clock.runFor(9*60000);
+  await p2.press('#term-search-input','Enter'); await p2.clock.runFor(100); await w(p2);}; await s2('K-100'); await p2.clock.runFor(9*60000);
   ok((await p2.innerText('#term-for')).includes('Müller'),'9 minutes'); await s2(items[1].SKU); await p2.clock.runFor(9*60000);
   ok((await p2.innerText('#term-for')).includes('Müller'),'a scan starts again'); await p2.clock.runFor(61000);
   ok(!(await p2.innerText('#term-for')).includes('Müller')&&await p2.locator('#term-client').isVisible(),'released after 10 minutes'); await p2.close();
 // scan window
-await page.goto('/Inventory'); await page.evaluate(()=>openScannerModal()); await w(800); await shot('w0'); const s3=async c=>{await page.fill('#modal-manual-sku',c); await page.press('#modal-manual-sku','Enter'); await w(800);}; const bar3=async()=>(await page.innerText('#scan-for')).trim();
+await page.goto('/Inventory'); await page.evaluate(()=>openScannerModal()); await w(); await shot('w0'); const s3=async c=>{await page.fill('#modal-manual-sku',c); await page.press('#modal-manual-sku','Enter'); await w();}; const bar3=async()=>(await page.innerText('#scan-for')).trim();
 await s3(items[0].SKU); await page.fill('#action-qty','2'); await s3('K-100');
   ok((await bar3()).includes('Müller')&&await page.locator('#btn-checkout').isVisible()&&await page.inputValue('#action-qty')==='2','window: item first');
-  await shot('w1'); await page.click('#btn-checkout'); await w(800); ok(last().c===M&&last().q===2,'window: booked',await page.innerText('#scanner-action-alert'));
-  await s3(used.SKU); await page.click('#btn-consume'); await w(800);
+  await shot('w1'); await page.click('#btn-checkout'); await w(); ok(last().c===M&&last().q===2,'window: booked',await page.innerText('#scanner-action-alert'));
+  await s3(used.SKU); await page.click('#btn-consume'); await w();
   ok(db('select ClientId c from StockMovements order by Id desc limit 1')[0].c===M,'window: used',await page.innerText('#scanner-action-alert'));
 await s3('K-200'); ok((await bar3()).includes('Zweiter')&&!await page.locator('#scanner-result').isVisible(),'window: next client');
-  await page.locator('#scannerModal .modal-header .btn-close').click(); await w(1800); await page.evaluate(()=>openScannerModal()); await w(700);
+  await Promise.all([page.waitForNavigation(),page.locator('#scannerModal .modal-header .btn-close').click()]); await w(); await page.evaluate(()=>openScannerModal()); await w();
   ok(!(await bar3()).includes('Zweiter'),'window: closed and reloaded'); await s3('K-200'); await page.locator('#scannerModal .modal-header .btn-close').click();
-  await w(800); await page.evaluate(()=>openScannerModal()); await w(700); ok(!(await bar3()).includes('Zweiter'),'window: closing releases');
+  await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await page.evaluate(()=>openScannerModal()); await w(); ok(!(await bar3()).includes('Zweiter'),'window: closing releases');
 // item window
-await page.goto('/Inventory'); await page.evaluate(i=>openItemModal(i),items[1].Id); await w(900); await page.fill('#co-by','K-100'); await page.press('#co-by','Enter'); await w(); ok(await page.inputValue('#co-by')==='Müller GmbH','item window finds number'); await shot('i1');
+await page.goto('/Inventory'); await page.evaluate(i=>openItemModal(i),items[1].Id); await w(); await page.fill('#co-by','K-100'); await page.press('#co-by','Enter'); await w(); ok(await page.inputValue('#co-by')==='Müller GmbH','item window finds number'); await shot('i1');
 // client window
-await page.goto('/Clients?open='+M); await w(1200); console.log('     ',(await page.innerText('#client-history')).replace(/\s+/g,' ').slice(0,400));
+await page.goto('/Clients?open='+M); await page.locator('#client-history [data-show]').first().waitFor(); await w(); console.log('     ',(await page.innerText('#client-history')).replace(/\s+/g,' ').slice(0,400));
   ok((await page.innerText('#client-history')).includes('Verbraucht 2'),'used items in the window'); await page.click('[data-show="Used"]'); await shot('c-view');
   const csv=await page.evaluate(async i=>(await (await fetch(`/api/clients/${i}/history.csv?show=Used`)).text()),M);
   ok(csv.trim().split('\n').length===3,'csv of used',csv.split('\n')[1]);

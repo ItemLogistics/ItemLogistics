@@ -32,8 +32,9 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
       image: node:26.15.0-trixie
-      # Each Chromium needs more shared memory than the default 64 MB
-      options: --shm-size=2g
+      # Shared memory for the Chromiums (the default is 64 MB) and for the data of the test apps (about 400 MB, see "Data in memory");
+      # it takes only what is used
+      options: --shm-size=3g
 
     steps:
       - uses: actions/checkout@v7
@@ -69,24 +70,30 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright-core install --with-deps --no-shell chromium
 
+      # The databases, logs and screenshots of the test apps go to memory, so that no booking waits for the disk
+      - name: Data in memory
+        run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
+
       - name: Browser tests
         working-directory: tests/e2e
         run: |
           export HOME=/root
           BASE_PORT=7160 WORKERS=6 ./ci.sh
 
-      # Only the test output and the app logs: never .data/<port>/, which holds a database and keys
+      # Only the test output and the app logs: never .data/<port>/, which holds a database and keys. Copied out of the
+      # memory into a folder of the workspace, so that the upload has no link to follow
+      - name: Collect the output
+        if: failure()
+        run: |
+          mkdir e2e-output
+          cp -r tests/e2e/.data/out-* tests/e2e/.data/log-* tests/e2e/.data/ci-*.txt e2e-output/ || true
+
       - name: Keep the output
         if: failure()
         uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: e2e-output
-          path: |
-            tests/e2e/.data/out-*/
-            tests/e2e/.data/log-*
-            tests/e2e/.data/ci-*.txt
-          # .data is a hidden folder, which is left out unless asked for
-          include-hidden-files: true
+          path: e2e-output/
           retention-days: 7
 
   contract:
@@ -96,6 +103,8 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
       image: node:26.15.0-trixie
+      # For the data of the test apps, see "Data in memory"
+      options: --shm-size=2g
 
     steps:
       - uses: actions/checkout@v7
@@ -128,6 +137,10 @@ jobs:
       # SSL_CERT_DIR (#65 step 7c). In ci.yml the same file runs with the runner's own Node and may skip; here it must not.
       - name: Node trusts the test CA
         run: UPSTREAM_TEST_REQUIRED=1 node --test tests/contract/upstream.test.mjs
+
+      # As in the job above
+      - name: Data in memory
+        run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
 
       # Three tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
       # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
@@ -165,13 +178,15 @@ jobs:
           for name in contract hosting node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
           exit $bad
 
-      # Only the app logs: never .data/<port>/, which holds a database and keys
+      # Only the app logs: never .data/<port>/, which holds a database and keys. Copied as in the job above
+      - name: Collect the logs
+        if: failure()
+        run: mkdir contract-logs && cp tests/e2e/.data/log-* contract-logs/ || true
+
       - name: Keep the logs
         if: failure()
         uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: contract-logs
-          path: |
-            tests/e2e/.data/log-*
-          include-hidden-files: true
+          path: contract-logs/
           retention-days: 7

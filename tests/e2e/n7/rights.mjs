@@ -3,7 +3,7 @@ import { ok, shared, port, H, dir, restart, db, id, item, openRecs, setting, dif
 export async function run(){
 setting('module.jobs.enabled','false');
 const s=await session(3,{locale:'de-DE'}); const {w,scan,book,to}=tools(s.page);
-await s.page.goto('/Terminal'); await w(); await s.page.click('#term-list-btn'); await w(300); ok(await s.page.locator('#term-list-box input[maxlength="50"]').count()===0,'jobs module off: no job number field');
+await s.page.goto('/Terminal'); await w(); await s.page.click('#term-list-btn'); await w(); ok(await s.page.locator('#term-list-box input[maxlength="50"]').count()===0,'jobs module off: no job number field');
 await scan('TL-SCREW'); await to('Staffer'); await book(); ok(openRecs('TL-SCREW','Staffer').length===1,'Staff can book a list'); ok(!s.errs.length,'no script errors (Staff)',s.errs.join(' | ')); await s.browser.close();
 setting('module.jobs.enabled','true');
 for(const [role,name] of [[2,'Viewer'],[1,'Manager']]){ const v=await session(role,{locale:'de-DE'}); await v.page.goto('/');

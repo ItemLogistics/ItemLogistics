@@ -24,6 +24,12 @@ page.on('dialog', d => { asked.push(d.message()); return accept ? d.accept() : d
 const network = () => page.goto('/Settings?tab=network');
 const badge = text => page.locator('#tunnel-badge', { hasText: new RegExp(`^${text}$`) }).waitFor({ timeout: 15000 }).then(() => true, () => false);
 const quick = page.locator(`button[onclick="startTunnel('quick')"]`), stop = page.locator('button[onclick="stopTunnel()"]');
+// Waits until the section is open: while it still opens, its buttons move away under a click
+const openHttps = async () => {
+  const shown = page.locator('#https-section.show');
+  if (!await shown.count()) await page.locator('[data-bs-target="#https-section"]').click();
+  await shown.waitFor();
+};
 // The QR code: one picture that is not empty
 const code = () => page.evaluate(() => [...document.querySelectorAll('#qr-container canvas')].map(c => c.width > 100
   && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 0 && v < 50)).join());
@@ -53,7 +59,7 @@ await stop.click(); await badge('Stopped');
 // Certificate (the file is only kept, nothing reads it before a restart)
 const cert = dir + 'https.pfx', remove = page.locator('button[onclick="clearHttpsCert()"]');
 await network(); ok(await remove.count() === 0, 'no button to remove a certificate that is not there');
-if (!await page.locator('#https-section.show').count()) await page.locator('[data-bs-target="#https-section"]').click();
+await openHttps();
 await page.setInputFiles('input[name=certFile]', { name: 'site.pfx', mimeType: 'application/x-pkcs12', buffer: Buffer.from('not a certificate') });
 await Promise.all([page.waitForNavigation(), page.locator('form[action*=SaveHttps]', { has: page.locator('input[name=certFile]') }).locator('button[type=submit]').click()]);
 ok(existsSync(cert) && await remove.count() === 1, 'certificate uploaded');
@@ -66,9 +72,9 @@ ok(!existsSync(cert) && await remove.count() === 0 && page.url().includes('tab=n
 const restart = page.locator('button[onclick="restartService()"]'), label = page.locator('#restart-status');
 ok(await restart.count() === 0, 'no restart button where nothing would start the app again');
 app('start', { SUPERVISED: '1' }); await network();
-if (!await page.locator('#https-section.show').count()) await page.locator('[data-bs-target="#https-section"]').click();
+await openHttps();
 await page.route('**/api/admin/restart', r => r.fulfill({ status: 409 }), { times: 1 });
-await restart.click(); await label.filter({ hasText: 'Nothing would start the program again.' }).waitFor({ timeout: 5000 });
+await restart.click(); await label.filter({ hasText: 'Nothing would start the program again.' }).waitFor({ timeout: 30000 });
 ok(await restart.isEnabled(), 'refused: it says why, and the button is on again');
 // The page asks for a minute after the answer whether the app is there again. Building and starting it can take longer than that
 // on a busy machine, so the answer is held back until the app has stopped and runs again, and the page's first two questions
