@@ -1,7 +1,9 @@
 // The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
 // a record stands for: out, returned, lost or written off. Records of the same time keep the order of their Ids; no
-// tie-break is added. Large reads go in pages by Id, with the event loop free between them.
+// tie-break is added. Every read but a single client's goes in pages by Id, with the event loop free between them.
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
+import { descending } from '../lib/collate.ts';
+import { sortInTurns } from '../lib/event-loop.ts';
 import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
 import { int32, pagedRows } from './items.ts';
 
@@ -40,9 +42,9 @@ function record(r: Row): CheckoutRecord {
 
 const SELECT = 'SELECT "i".* FROM "CheckoutRecords" AS "i"';
 
-async function byId(db: Db, where = ''): Promise<CheckoutRecord[]> {
+async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
     const records: CheckoutRecord[] = [];
-    await pagedRows(db, `${SELECT} WHERE "i"."Id" > ?${where} ORDER BY "i"."Id" LIMIT ?`, (r) => void records.push(record(r)));
+    await pagedRows(db, `${SELECT} WHERE "i"."Id" > ?${where} ORDER BY "i"."Id" LIMIT ?`, (r) => void records.push(record(r)), ...params);
     return records;
 }
 
@@ -50,18 +52,19 @@ async function byId(db: Db, where = ''): Promise<CheckoutRecord[]> {
 export const allCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db);
 /** Every record with a job number, by Id. */
 export const jobCheckouts = (db: Db): Promise<CheckoutRecord[]> => byId(db, ' AND "i"."JobNumber" IS NOT NULL');
-/** What is out, the newest first. */
-export const activeCheckouts = (db: Db): CheckoutRecord[] =>
-    all(db, `${SELECT} WHERE "i"."CheckedInAt" IS NULL AND NOT ("i"."IsLost") ORDER BY "i"."CheckedOutAt" DESC`).map(record);
+/** What is out, the newest first (ORDER BY "CheckedOutAt" DESC, sorted here so that the read goes in pages). */
+export const activeCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
+    sortInTurns(await byId(db, ' AND "i"."CheckedInAt" IS NULL AND NOT ("i"."IsLost")'), (a, b) => descending(a.checkedOutAt, b.checkedOutAt));
 /** A client's records, the newest first. */
 export const clientCheckouts = (db: Db, client: number): CheckoutRecord[] =>
     all(db, `${SELECT} WHERE "i"."ClientId" = ? ORDER BY "i"."CheckedOutAt" DESC`, int(client)).map(record);
 /** What is lost, the newest by the time it was marked first; a piece written off is no longer lost. */
-export const lostCheckouts = (db: Db): CheckoutRecord[] =>
-    all(db, `${SELECT} WHERE "i"."IsLost" ORDER BY "i"."CheckedInAt" DESC`).map(record);
+export const lostCheckouts = async (db: Db): Promise<CheckoutRecord[]> =>
+    sortInTurns(await byId(db, ' AND "i"."IsLost"'), (a, b) => descending(a.checkedInAt ?? '', b.checkedInAt ?? ''));
 /** What was written off in the time span, the newest first. */
-export const writtenOffCheckouts = (db: Db, { start, end }: DayRange): CheckoutRecord[] =>
-    all(db, `${SELECT} WHERE "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ? ORDER BY "i"."WrittenOffAt" DESC`, efBound(start), efBound(end)).map(record);
+export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Promise<CheckoutRecord[]> =>
+    sortInTurns(await byId(db, ' AND "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ?', efBound(start), efBound(end)),
+        (a, b) => descending(a.writtenOffAt!, b.writtenOffAt!));
 
 export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt'>): Standing =>
     r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : 'Checked out';

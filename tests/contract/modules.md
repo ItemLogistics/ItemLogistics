@@ -26,20 +26,21 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
   nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
   `modules.json` must list exactly these, so a new check fails the gate until it is listed.
-- The route of an owner (a minimal API route, or a page handler such as `OnGetExportJobsCsvAsync`, which is
-  `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
-  page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
+- The route of an owner (a minimal API route, or a page handler such as `OnPostCreateItemAsync` of the inventory page,
+  which is `POST /Inventory?handler=CreateItem`), and every route in `"routes"`, must have a case tagged with the module
+  or a page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
   methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
   check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
-  (7h, its two stock POSTs since 10a), the forgot page (8i), the mail settings (#12),
-  the reads of kits, jobs and number templates (10b). Views (the layout, the Terminal) have
-  no route of their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
-  allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
-  numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
-  writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with
-  it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import with it on and off, EditItem and the
-  item import with it on).
+  (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its jobs export (9d; a new or moved
+  check there is added to `"routes"` by hand, nothing fails when it is missing), the mail settings (#12), the reads of
+  kits, jobs and number templates (10b). Views (the layout, the Terminal) have no route of their own; the pages that
+  show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes
+  reach, and their effect only shows on an allowed write. Phase B records two of them: ClientService.QuickCreateAsync
+  (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of Node's sender (a consume with the
+  webhooks module on and off). The page writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers
+  module on and off, EditCategory with it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import
+  with it on and off, EditItem and the item import with it on).
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;

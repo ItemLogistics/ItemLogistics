@@ -3,13 +3,29 @@
 // reads back as the text it was.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attrs, html, jsonData, tHtml } from '../src/pages/html.ts';
+import { attrs, html, join, jsonData, tHtml, type Html } from '../src/pages/html.ts';
 import { errorBody } from '../src/pages/error-page.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { languageLinks } from '../src/pages/layout/nav.ts';
 import { utcTime } from '../src/pages/utc-time.ts';
 import { loginPage } from '../src/signin/pages/views.ts';
-import { context, fingerprintLib, type ContextOptions } from './pages-helpers.ts';
+import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
+import type { LostRow } from '../src/modules/reports/data/lost.ts';
+import { reportQuery } from '../src/modules/reports/query.ts';
+import { activityTab } from '../src/modules/reports/view/activity.ts';
+import { barcodesTab } from '../src/modules/reports/view/barcodes.ts';
+import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
+import { expiryTab } from '../src/modules/reports/view/expiry.ts';
+import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
+import { jobsTab } from '../src/modules/reports/view/jobs.ts';
+import { kitsTab } from '../src/modules/reports/view/kits.ts';
+import { lostTab } from '../src/modules/reports/view/lost.ts';
+import { maintenanceTab } from '../src/modules/reports/view/maintenance.ts';
+import { reportsBody } from '../src/modules/reports/view/page.ts';
+import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
+import { stockTab } from '../src/modules/reports/view/stock.ts';
+import type { ReportItem } from '../src/stock/items.ts';
+import { allOn, context, fingerprintLib, type ContextOptions } from './pages-helpers.ts';
 
 const { HOSTILE } = (await import(new URL('../../tests/contract/lib/data-fixtures.mjs', import.meta.url).href)) as { HOSTILE: Record<string, string> };
 const hostile = Object.values(HOSTILE);
@@ -89,6 +105,62 @@ test('the sign-in page (#65 step 8h): its success text and return address add no
     for (const v of hostile) {
         assert.deepEqual(structure(login(v)), plain, v);
         assert.ok(values(login(v)).includes(readBack(v)), v);
+    }
+});
+
+// Every text of the data and of the address in each tab of the Reports page (#65 step 9), all of them at once
+const DAY = '2026-12-22', TIME = '2026-12-01 10:00:00';
+const ctx = context({ user: {}, lang: 'de' });
+const reportItem = (v: string): ReportItem => ({
+    id: 1, name: v, type: 1, quantity: 5, minimum: 9, location: v, checkedOut: 1, lost: 1, maintenance: 0, sku: v, category: v, expiry: DAY,
+    description: v, scanWarning: v,
+});
+const checkoutRow = (v: string): CheckoutRow => ({
+    id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
+    checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21,
+});
+const lostRow = (v: string): LostRow => ({
+    itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
+    writtenOffAt: TIME, writtenOffBy: v,
+});
+const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
+    stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY),
+    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }]),
+    kits: (v) => kitsTab(ctx, [{ kit: reportItem(v), buildable: 0, memberCount: 1, shortfalls: [{ item: reportItem(v), perKit: 2, available: 1, short: 1 }] }]),
+    reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
+    expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),
+    barcodes: (v) => barcodesTab(ctx, { locations: false, labels: [{ name: v, code: v, place: v, ticked: true }], withoutSku: 1 }),
+    activity: (v) => activityTab(ctx, { from: DAY, to: null }, [{ id: 1, username: v, action: v, details: v, timestamp: TIME }]),
+    maintenance: (v) => maintenanceTab(ctx, {
+        rows: [{ itemId: 1, name: v, sku: v, location: v, lastMaintained: DAY, nextDue: DAY, overdue: true, dueSoon: false, out: true, vendor: v }],
+        overdueCount: 1, dueSoonCount: 0, outCount: 1,
+    }),
+    checkout: (v) => checkoutsTab(ctx, {
+        filter: { show: 'Out', clientId: 7, text: v, from: null, to: null, onlyOverdue: false, withUsed: false }, rows: [checkoutRow(v)],
+        clients: new Map([[7, { name: v, number: v }]]),
+    }),
+    jobs: (v) => jobsTab(ctx, { client: v, jobNumber: v, item: v, show: 'All' }, [{
+        jobNumber: v, lastActivityAt: TIME, consumables: [{ itemName: v, quantityUsed: 1, client: v }],
+        reusables: [{ itemName: v, checkouts: [{ who: 'Sam', quantity: 1, checkedOutAt: TIME, endedAt: null, duration: 1n, standing: 'Lost', client: v }] }],
+    }]),
+    lost: (v) => lostTab(ctx, { writtenOff: true, from: DAY, to: DAY }, { rows: [lostRow(v)], total: 1 }),
+};
+const GATES = { roles: ['Admin'], modules: allOn(), reconcile: true };
+
+test('the Reports page (#65 step 9): no text of a tab, a filter or the export link adds structure, and each reads back', () => {
+    for (const [tab, rows] of Object.entries(REPORT_TABS)) {
+        const page = (v: string): string => {
+            const q = encodeURIComponent(v);
+            const query = reportQuery(`http://node/Reports?tab=${tab}&q=${q}&client=${q}&job=${q}&item=${q}&pick=${q}&show=${q}&from=${q}`, GATES, DAY);
+            assert.equal(query.tab.name, tab);
+            return join([...reportsBody(ctx, query, GATES, 0, rows(v))]).toString();
+        };
+        const plain = structure(page(PLAIN));
+        assert.ok(values(page(PLAIN)).includes(PLAIN), tab);
+        for (const v of hostile) {
+            assert.deepEqual(structure(page(v)), plain, `${tab}: ${v}`);
+            assert.ok(values(page(v)).includes(readBack(v)), `${tab}: ${v}`);
+        }
     }
 });
 

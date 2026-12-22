@@ -35,6 +35,7 @@ import { registerV1Routes } from './modules/public-api/v1.ts';
 import { registerPublicViewPage } from './modules/public-view/routes.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
+import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
@@ -147,6 +148,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
     registerPublicViewPage(app, pages, now);
+    registerReportsRoutes(app, pages, now);
     // One brake, one set of hash turns for the four pages
     const signin = signInParts(log, options.signin);
     registerLoginPage(app, pages, sessions, log, signin, now);

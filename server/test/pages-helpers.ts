@@ -23,6 +23,7 @@ export interface ShellOptions {
     readonly user?: Partial<ShellUser> | null;
     readonly returnUrl?: string;
     readonly tz?: string;
+    readonly zone?: string;
     readonly update?: ShellContext['update'];
     readonly trace?: string;
     readonly path?: string;
@@ -35,7 +36,8 @@ export function shell(options: ShellOptions = {}): ShellContext {
     };
     return {
         v: 1, path: options.path ?? '/Error', returnUrl: options.returnUrl ?? '%2FError', https: false, host: 'localhost', client: '127.0.0.1',
-        trace: options.trace ?? '0HN0000000001:00000001', year: 2026, tz: options.tz ?? 'Europe/Berlin', sw: options.sw ?? '/sw.js?v=1',
+        trace: options.trace ?? '0HN0000000001:00000001', year: 2026, tz: options.tz ?? 'Europe/Berlin', zone: options.zone ?? 'Europe/Berlin',
+        sw: options.sw ?? '/sw.js?v=1',
         update: options.update ?? null, user,
     };
 }

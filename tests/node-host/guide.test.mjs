@@ -147,6 +147,30 @@ test('the user guide page with a query at the request-line limit and a cookie ne
     assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit, Kestrel refuses it');
 });
 
+// The Reports page is Node's since step 9, and so are its files: the one route of the page takes ?handler= along
+test('the Reports page with a query at the request-line limit and a cookie near the header limit: the page, and its file through the app', async () => {
+    const line = path => `GET ${path} HTTP/1.1\r\n`.length;
+    let path = '/Reports?tab=jobs&item=';
+    while (line(`${path}%25`) <= 8_192) path += '%25';
+    const res = await get(path, { headers: { Cookie: `${jar.header}; pad=${'p'.repeat(31_000)}`, 'Accept-Language': 'de' } });
+    assert.equal(res.status, 200, `${line(path)} bytes of request line`);
+    const page = res.body.toString('utf8');
+    assert.match(page, /^<!DOCTYPE html>\n<html lang="de">[\s\S]*<\/main>[\s\S]*\/js\/reports\.js\?v=[\s\S]*<\/html>/);
+    assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit, Kestrel refuses it');
+
+    const day = new Date().toISOString().slice(0, 10);
+    const file = await get('/Reports?handler=exportcsv', { headers: signedIn() });
+    assert.equal(`${file.status} ${file.headers['content-type']} ${file.body.subarray(0, 3).toString('hex')}`, '200 text/csv efbbbf');
+    const name = `inventory-${file.headers['content-disposition'].match(/\d{4}-\d\d-\d\d/)[0]}.csv`;
+    assert.ok(name >= `inventory-${day}.csv`, name);
+    assert.equal(file.headers['content-disposition'], `attachment; filename=${name}; filename*=UTF-8''${name}`);
+    assert.match(file.body.toString('utf8', 3), /^Type,Name,Quantity,MinimumQuantity,SKU,/);
+    for (const target of ['/Reports?tab=activity', '/Reports/Index?handler=ExportCsv']) {
+        const head = await get(target, { method: 'HEAD', headers: signedIn() });
+        assert.equal(`${head.status} ${head.body.length}`, '200 0', target);
+    }
+});
+
 // The sign-in page is Node's since step 8h: its GET and its POST carry the shell context with the same address
 test('the sign-in page and its POST with a ReturnUrl at the request-line limit and a cookie near the header limit', async () => {
     const line = (method, path) => `${method} ${path} HTTP/1.1\r\n`.length;
@@ -182,12 +206,12 @@ test('the sign-in page and its POST with a ReturnUrl at the request-line limit a
     }
 });
 
-test('while Node cannot answer: the guide signed in is the sign-in check\'s 503, not signed in the sign-in redirect', async () => {
+test('while Node cannot answer: the guide and the Reports page signed in are the sign-in check\'s 503, not signed in the sign-in redirect', async () => {
     const gone = join(work, 'gone-node.sh');
     writeFileSync(gone, `#!/bin/sh\n[ "$3" = migrate ] && exec "${process.env.ITEMLOGISTICS_NODE_EXE}" "$@"\nexit 127\n`, { mode: 0o755 });
     app('stop');
     app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
-    for (const path of ['/guide/index.html', '/guide/theme.css']) {
+    for (const path of ['/guide/index.html', '/guide/theme.css', '/Reports?tab=activity', '/Reports?handler=ExportCsv']) {
         const anonymous = await get(path);
         assert.equal(`${anonymous.status} ${anonymous.headers.location}`, `302 http://127.0.0.1:${port}/Auth/Login?ReturnUrl=${encodeURIComponent(path)}`, path);
         const signed = await get(path, { headers: signedIn() });

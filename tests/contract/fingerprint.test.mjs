@@ -13,6 +13,10 @@ const page = (main, { tail = '', foot = 'Inventory Store &copy; 2026' } = {}) =>
 <script src="/js/site.js?v=def"></script><script src="/js/pwa.js?v=ghi" data-sw="/sw.js?v=1-2"></script>
 ${tail}</body></html>`;
 
+test('tokenize: a letter whose small form is longer moves nothing after it', () => {
+    assert.deepEqual(tokenize('<p>\u0130\u0130</p><!-- no --><SCRIPT>x</SCRIPT>').map(t => t.name ?? t.text), ['p', '\u0130\u0130', 'p', 'script', 'x', 'script']);
+});
+
 test('tokenize: tags, attributes and texts; comments dropped; a "<" in a script starts no tag', () => {
     const tokens = tokenize('<p a=1 B="x" c>hi<!-- <b>no</b> --></p><script>if (a < b) x("</p>")</script><br/>');
     assert.deepEqual(tokens.map(t => t.t), ['open', 'text', 'close', 'open', 'raw', 'close', 'open']);

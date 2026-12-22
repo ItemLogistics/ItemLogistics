@@ -22,10 +22,7 @@ public static class TimeZones
         {
             // On Linux the system ids are already IANA; on Windows convert them so the value is
             // portable and usable by the browser.
-            var iana = z.HasIanaId
-                ? z.Id
-                : (TimeZoneInfo.TryConvertWindowsIdToIanaId(z.Id, out var i) ? i : null);
-            if (iana is null || !seen.Add(iana)) continue;
+            if (IanaId(z) is not { Length: > 0 } iana || !seen.Add(iana)) continue;
             rows.Add((z.BaseUtcOffset, new TzOption(iana, z.DisplayName)));
         }
 
@@ -35,6 +32,10 @@ public static class TimeZones
             .Select(r => r.Option)
             .ToList();
     }
+
+    /// <summary>The zone's IANA id, or an empty string when it has none.</summary>
+    public static string IanaId(TimeZoneInfo zone) =>
+        zone.HasIanaId ? zone.Id : TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var iana) ? iana : "";
 
     /// <summary>True when <paramref name="id"/> resolves to a real time zone on this host.</summary>
     public static bool IsValid(string? id) => TryGetInfo(id, out _);

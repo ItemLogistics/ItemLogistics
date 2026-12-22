@@ -1,10 +1,12 @@
 // The helpers of pages/html.ts: conditional attributes, the JSON blocks as .NET's default encoder writes them, numbers
-// in handlers, local addresses, translated markup, the content type of a page and the headers of pages/headers.ts.
+// in handlers, local addresses, translated markup, a page rendered and sent in parts, the content type of a page and the headers of pages/headers.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono, type Context } from 'hono';
 import { cacheDirectives, framedAnywhere, tokenHeaders } from '../src/pages/headers.ts';
-import { attrs, html, join, jsonData, localUrl, num, pageResponse, tHtml } from '../src/pages/html.ts';
+import { attrs, html, join, jsonData, localUrl, num, pageResponse, partsResponse, renderParts, tHtml, type Html } from '../src/pages/html.ts';
+import { layout } from '../src/pages/layout/index.ts';
+import { context } from './pages-helpers.ts';
 
 test('attrs leaves out null, undefined and false, writes true as the bare name and escapes values', () => {
     assert.equal(attrs({ hidden: true, disabled: false, title: null, alt: undefined, value: 0, name: 'a"<b>&\'' }).toString(),
@@ -114,4 +116,52 @@ test('tokenHeaders keeps a Cache-Control exactly when .NET\'s parser takes it wi
 test('framedAnywhere lets every site frame the page', async () => {
     const h = await headersAfter({ 'X-Frame-Options': 'SAMEORIGIN' }, framedAnywhere);
     assert.deepEqual([h.get('X-Frame-Options'), h.get('Content-Security-Policy')], ['ALLOWALL', 'frame-ancestors *']);
+});
+
+const decode = (parts: readonly Uint8Array[]): string => parts.map((part) => new TextDecoder('utf-8', { fatal: true }).decode(part)).join('');
+
+test('renderParts: the frame and the body in parts of 500 pieces, none of them joined', async () => {
+    const frame = (body: Html): Html => html`<main>${body}</main>`;
+    const rows = (count: number) => Array.from({ length: count }, (_, i) => html`<p>${i}ä</p>`);
+    for (const [count, lengths] of [[0, 3], [1, 3], [499, 3], [500, 4], [1250, 5]] as const) {
+        const parts = await renderParts(frame, rows(count));
+        assert.equal(parts.length, lengths, String(count));
+        assert.equal(decode(parts), frame(join(rows(count))).toString(), String(count));
+    }
+});
+
+test('renderParts: no text of the frame can be the place of the body, and a frame without it or with two fails', async () => {
+    const fixed = '<!--rows:00000000-0000-4000-8000-000000000000-->';
+    const ctx = context({ user: { displayName: fixed, name: '<!--rows:' }, returnUrl: `%2FReports%3Fq%3D${fixed}`, currency: fixed, tz: '<!--rows:' });
+    const page = decode(await renderParts((body) => layout(ctx, { title: fixed, active: 'Reports', body }), [html`<p id="the-body">${fixed}</p>`]));
+    assert.equal(page.split('<p id="the-body">&lt;!--rows:').length, 2);
+    assert.ok(page.indexOf('<main') < page.indexOf('id="the-body"') && page.indexOf('id="the-body"') < page.indexOf('</main>'));
+    assert.ok(!page.includes('<!--rows:'));
+    await assert.rejects(renderParts(() => html`<main></main>`, []), /exactly once/);
+    await assert.rejects(renderParts((body) => html`${body}${body}`, []), /exactly once/);
+});
+
+test('renderParts: the event loop is free between the parts, and a request given up stops at the next one', async () => {
+    let seen = 0;
+    function* rows(): Generator<Html> {
+        for (;;) {
+            seen++;
+            yield html`<p></p>`;
+        }
+    }
+    const stop = new AbortController();
+    setImmediate(() => setImmediate(() => stop.abort(new Error('given up'))));
+    await assert.rejects(renderParts((body) => body, rows(), stop.signal), /given up/);
+    assert.ok(seen % 500 === 0 && seen <= 2000, String(seen));
+});
+
+test('partsResponse: the parts in order with their length', async () => {
+    const app = new Hono();
+    app.get('/', async (c) => partsResponse(c, await renderParts((body) => html`<b>${body}</b>`, [html`ä`, html`€`]), { headers: { 'X-A': '1' } }));
+    const res = await app.request('/');
+    const text = await res.text();
+    assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('x-a'), text], [200, 'text/html; charset=utf-8', '1', '<b>ä€</b>']);
+    assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(text));
+    const head = await app.request('/', { method: 'HEAD' });
+    assert.deepEqual([head.status, await head.text(), head.headers.get('content-length')], [200, '', String(Buffer.byteLength(text))]);
 });

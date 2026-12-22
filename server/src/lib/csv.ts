@@ -2,6 +2,7 @@
 // ending in \n, the separator of the visitor's language, a byte order mark in front.
 import type { Context } from 'hono';
 import { moment } from './ef-date.ts';
+import { turn } from './event-loop.ts';
 
 /**
  * CultureInfo.CurrentCulture.TextInfo.ListSeparator of the app's languages: Excel splits a file only at the separator
@@ -49,13 +50,15 @@ const utf8 = new TextEncoder();
 
 /**
  * The file as an answer. parts: its text in pieces that end at line ends, in order; each is encoded on its own and the
- * pieces are never joined, so a large file never holds the event loop for one long step.
+ * pieces are never joined, and the event loop is free before each is sent, so a large file never holds it for one long
+ * step.
  */
 export function csvDownload(c: Context, name: string, parts: readonly string[]): Response {
     const chunks = [BOM, ...parts.filter((p) => p !== '').map((p) => utf8.encode(p))];
     let next = 0;
     const body = new ReadableStream<Uint8Array>({
-        pull(controller) {
+        async pull(controller) {
+            await turn();
             if (next < chunks.length) controller.enqueue(chunks[next++]!);
             else controller.close();
         },

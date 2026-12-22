@@ -1,5 +1,5 @@
-// Reports > Consumption Forecast: fills the table from /api/forecast. Loaded by Pages/Reports/Index.cshtml on that tab
-// only, while the forecast module is on.
+// Reports > Consumption Forecast: fills the table from /api/forecast. Loaded by server/src/modules/reports/view/page.ts
+// on that tab only, while the forecast module is on.
 function fcEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 (async function(){
     var err=document.getElementById('fc-error'), empty=document.getElementById('fc-empty'), tbody=document.getElementById('fc-tbody');

@@ -236,10 +236,10 @@ test('every page whose scripts change something loads site.js before them', () =
 // to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
 // dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
 // forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
-// server/test/signin-setup.test.ts). The Reports page is on the list since step 9a.
+// server/test/signin-setup.test.ts), the Reports page since step 9 (modules/reports/view, server/test/pages-scripts.test.ts).
 test('the pages that move to Node load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Error.cshtml', 'Reports/Index.cshtml']
+    const pages = ['Error.cshtml']
         .map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);

@@ -26,7 +26,7 @@ async function login(name, { stay = false, returnUrl = '', locale = 'en-US' } = 
   await page.waitForURL(u => !u.pathname.startsWith('/Auth/'));
   return { ctx, page, errors, label, checked, setCookie, landed: new URL(page.url()).pathname };
 }
-const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports?tab=checkouts', '/Reports?tab=stock', '/Settings?tab=account', '/Settings?tab=users', '/UserGuide', '/Public'];
+const pages = ['/', '/Inventory', '/Clients', '/Terminal', '/Reports', '/Reports?tab=checkout', '/Reports?tab=stock', '/Settings?tab=account', '/Settings?tab=users', '/UserGuide', '/Public'];
 // where a page that the role may not open sends it
 const elsewhere = { 'rv-view': { '/Terminal': '/' }, 'rv-staff': { '/Reports': '/Terminal', '/Settings': '/Terminal' } };
 for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', false], ['rv-staff', false], ['rv-staff', true]]) {
@@ -44,6 +44,7 @@ for (const [n, stay] of [['testadmin', false], ['rv-mgr', false], ['rv-view', fa
   const days = cookie ? (cookie.expires - Date.now() / 1000) / 86400 : null;
   ok(stay ? days > 399 && days < 401 : cookie?.expires === -1, who + (stay ? ': lasting cookie for 400 days' : ': session cookie'), cookie?.expires);
   ok(/httponly/i.test(s.setCookie) && /samesite=lax/i.test(s.setCookie), who + ': cookie httponly, samesite=lax', s.setCookie.replace(/=[^;]{20,}/, '=<…>'));
+  if (n !== 'rv-staff') { await s.page.goto('/Reports?tab=nope'); const title = await s.page.title(); ok(title.startsWith('Stock Levels Report'), who + ': an unknown report tab is the stock report', title); }
   ok(!s.errors.length, who + ': no script or console errors', s.errors.slice(0, 6).join(' | '));
   await s.ctx.close();
 }

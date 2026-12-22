@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { IDENTITIES } from './lib/identities.mjs';
-import { LANGS, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
+import { LANGS, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
 import { CHECKS, LAST_AREAS, NO_WRITE_CASE, PHASE_L_AREAS, SESSION_ENDING, WRITE_AREAS, WRITING_GETS, caseHeaders, loadWrites,
     numberLexemes, phaseAreas, writeKey, writesArea } from './lib/writes.mjs';
@@ -16,7 +16,7 @@ import { PAGE_USERS } from './lib/page-fixtures.mjs';
 import { DATA_USERS } from './lib/data-fixtures.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const routes = [...JSON.parse(read('routes.json')), ...JSON.parse(read('routes-extra.json'))];
+const routes = loadRoutes();
 const index = routeIndex(routes);
 const areas = await loadWrites();
 const METHODS = ['GET', 'POST', 'PUT', 'DELETE'];

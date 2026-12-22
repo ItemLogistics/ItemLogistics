@@ -104,6 +104,11 @@ export const FORWARDED: readonly Forwarded[] = [
     // The dashboard and the public stock page, read only (step 8g)
     { method: 'GET', pattern: '/', roles: SIGNED_IN, page: true, aliases: ['/Index'] },
     { method: 'GET', pattern: '/Public', roles: null, page: true, aliases: ['/Public/Index'] },
+    // The Reports page and its files (step 9)
+    {
+        method: 'GET', pattern: '/Reports', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Reports/Index'],
+        handlers: ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'],
+    },
     // The sign-in page with its brake (step 8h); the .NET app checks the POST's token first (SessionCsrf.CheckApi)
     { method: 'GET', pattern: '/Auth/Login', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Login', roles: null, page: true },

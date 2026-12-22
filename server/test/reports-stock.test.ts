@@ -57,7 +57,7 @@ for (const lang of LANGUAGES)
         const seed = reportDb(t);
         for (const [Name, Location] of [['Zange', 'b'], ['Äpfel', 'B'], ['apple', 'B'], ['drill', null], ['Bohrer', ''], ['Amboss', null], ['x', 'Äußeres Lager'], ['y', 'Aussen']] as const)
             seed.add('InventoryItems', reusable(Name, { Location, Quantity: 5, CheckedOutCount: 2, LostCount: 1 }));
-        const rows = takeInventory(await items(seed), lang);
+        const rows = await takeInventory(await items(seed), lang);
         assert.deepEqual(rows.map((r) => r.item.name), ['Amboss', 'drill', 'Bohrer', 'y', 'x', 'Zange', 'Äpfel', 'apple']);
         assert.ok(rows.every((r) => r.available === 2 && r.item.checkedOut === 2 && r.item.lost === 1));
     });

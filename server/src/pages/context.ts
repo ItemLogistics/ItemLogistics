@@ -3,7 +3,7 @@
 //
 // The shell context is what only the .NET app knows, or computes by rules Node does not have yet: the signed-in user's
 // names, account and token claim, the update banner, the service worker's address (it carries .NET's build), the cached
-// time zone, the client's address, scheme and host, the request id, the typed path and the footer's year. The .NET
+// time zone and the zone it resolves to, the client's address, scheme and host, the request id, the typed path and the footer's year. The .NET
 // app builds it once per request and sends it as the header X-Internal-Shell on every request to a page route, and as
 // `shell` in the body of POST /internal/layout: base64url of UTF-8 JSON with v: 1. A visitor cannot set it (the .NET
 // app removes every X-Internal-* header a client sends). Missing, undecodable or of another version, a page that needs
@@ -47,6 +47,11 @@ export interface ShellContext {
     readonly year: number;
     /** AppTimeZone.Id, .NET's cached display zone */
     readonly tz: string;
+    /**
+     * The IANA id of the zone the .NET app's days are counted in: the stored one, else the server's own; "" when it has
+     * none (lib/zone.ts zoneOfPage)
+     */
+    readonly zone: string;
     /** The service worker's address (AppManifestEndpoints.ServiceWorkerUrl) */
     readonly sw: string;
     /** UpdateInfo when it has an update, else null */
@@ -59,7 +64,8 @@ export interface ShellContext {
 export class ShellError extends Error {}
 
 type Shape = Readonly<Record<string, 'string' | 'boolean' | 'number'>>;
-const SHELL: Shape = { path: 'string', returnUrl: 'string', https: 'boolean', host: 'string', client: 'string', trace: 'string', year: 'number', tz: 'string', sw: 'string' };
+const SHELL: Shape = { path: 'string', returnUrl: 'string', https: 'boolean', host: 'string', client: 'string', trace: 'string', year: 'number', tz: 'string', zone: 'string',
+    sw: 'string' };
 const UPDATE: Shape = { version: 'string', url: 'string' };
 const USER: Shape = { displayName: 'string', name: 'string', account: 'string', csrf: 'string' };
 
@@ -83,7 +89,8 @@ export function parseShell(value: unknown): ShellContext {
     return {
         v: SHELL_VERSION, path: shell['path'] as string, returnUrl: shell['returnUrl'] as string, https: shell['https'] as boolean,
         host: shell['host'] as string, client: shell['client'] as string, trace: shell['trace'] as string,
-        year: shell['year'] as number, tz: shell['tz'] as string, sw: shell['sw'] as string,
+        year: shell['year'] as number, tz: shell['tz'] as string, zone: shell['zone'] as string,
+        sw: shell['sw'] as string,
         update: update === null ? null : { version: update['version'] as string, url: update['url'] as string },
         user: user === null ? null : {
             displayName: user['displayName'] as string, name: user['name'] as string, account: user['account'] as string,

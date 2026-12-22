@@ -1,5 +1,6 @@
 // Reports, every tab: printing with the active filter named on paper, the pagers, and the filters above the lists with
-// their counts, remembered per tab. Loaded last by Pages/Reports/Index.cshtml, after the script of the tab.
+// their counts, remembered per tab. Loaded last by server/src/modules/reports/view/page.ts, after the script of
+// the tab.
 function printReport() {
     window.print();
 }

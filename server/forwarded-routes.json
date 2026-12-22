@@ -13,6 +13,7 @@
 {"method":"POST","pattern":"/Auth/Setup","roles":null,"page":true},
 {"method":"GET","pattern":"/Offline","roles":null,"page":true},
 {"method":"GET","pattern":"/Public","roles":null,"page":true,"aliases":["/Public/Index"]},
+{"method":"GET","pattern":"/Reports","roles":"Admin,Manager,Viewer","page":true,"aliases":["/Reports/Index"],"handlers":["ExportCheckoutsCsv","ExportCsv","ExportJobsCsv","ExportLostCsv"]},
 {"method":"GET","pattern":"/UserGuide","roles":"*","page":true,"aliases":["/UserGuide/Index"]},
 {"method":"GET","pattern":"/api/apikeys","roles":"Admin"},
 {"method":"POST","pattern":"/api/apikeys","roles":"Admin"},

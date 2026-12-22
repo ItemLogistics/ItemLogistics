@@ -86,7 +86,7 @@ test('what is out the longest comes first, whichever was entered first', async (
     const seed = seeded(t);
     seed.add('CheckoutRecords', { CheckedOutBy: 'Longest', InventoryItemId: DRILL, CheckedOutAt: at(NOW - 500 * DAY) });
     assert.equal(await names(seed, OUT), 'Longest Long Kit');
-    assert.deepEqual(await seed.read((db) => activeCheckouts(db).map((r) => r.checkedOutBy)), ['Kit', 'Long', 'Longest']);
+    assert.deepEqual(await seed.read(async (db) => (await activeCheckouts(db)).map((r) => r.checkedOutBy)), ['Kit', 'Long', 'Longest']);
 });
 
 test('the days out end when a piece came back, not when it was written off', async (t) => {

@@ -18,8 +18,8 @@ namespace InventoryStore.App.Node;
 /// <summary>The frame of every Razor page comes from Node (#65 step 8d, server/src/pages/layout-route.ts): _Layout.cshtml
 /// writes Node's head, the page's body, Node's tail, the page's Scripts section and Node's end, so the page's body never
 /// goes to Node. The shell context is what only this app knows (server/src/pages/context.ts): the sign-in's names,
-/// account and token claim, the update, the service worker's address, the cached time zone, the client's address,
-/// scheme and host, the request id and the year. A page Node answers gets it as the header X-Internal-Shell
+/// account and token claim, the update, the service worker's address, the cached time zone and the zone it resolves to,
+/// the client's address, scheme and host, the request id and the year. A page Node answers gets it as the header X-Internal-Shell
 /// (NodeForwarding), a Razor page's frame in the body of POST /internal/layout, 3 s at most.</summary>
 internal sealed class NodeShell(NodeServer node, IAntiforgery antiforgery, ILogger<NodeShell> logger)
 {
@@ -38,6 +38,7 @@ internal sealed class NodeShell(NodeServer node, IAntiforgery antiforgery, ILogg
             v = 1, path = (request.PathBase + request.Path).Value ?? "", returnUrl = Uri.EscapeDataString(request.PathBase + request.Path + query),
             https = request.IsHttps, host = request.Host.Value ?? "", client = http.Connection.RemoteIpAddress?.ToString() ?? "",
             trace = http.TraceIdentifier, year = DateTime.Now.Year, tz = services.GetRequiredService<AppTimeZone>().Id,
+            zone = Utilities.TimeZones.IanaId(services.GetRequiredService<AppTimeZone>().Zone),
             sw = AppManifestEndpoints.ServiceWorkerUrl(update),
             update = update.HasUpdate ? new { version = update.LatestVersion ?? "", url = update.ReleaseUrl ?? "" } : null,
             user = user.Identity?.IsAuthenticated == true ? new

@@ -1,7 +1,9 @@
 // The Reports page asked in odd ways (#65 step 9): tabs, handlers, filters and paths spelled in another case, unknown,
-// empty, repeated or not a value at all, as today's server reads them. Admin in both languages, and anonymous in
-// English for the refusal; what a role may see is in cases/reports.mjs and in the write area reports-data. Every case
-// names its route in the route's own spelling, as the path sent may not fit it (lenient, see matchCase in lib/cases.mjs).
+// empty, repeated or not a value at all. The records are those of the .NET page but for the tabs and the lists of show
+// it read as no report or as another list, and for POST; these were recorded again when the page moved. Admin in both
+// languages, and anonymous in English for the refusal; what a role may see is in cases/reports.mjs and in the write area
+// reports-data. Every case names its route in the route's own spelling, as the path sent may not fit it (lenient, see
+// matchCase in lib/cases.mjs).
 //
 // Also here: HEAD of the page, its alias and its exports (Razor Pages answers HEAD with the GET handler), the alias
 // /Reports/Index, and POST /Reports, which no handler takes (status only).

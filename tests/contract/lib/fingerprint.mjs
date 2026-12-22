@@ -72,7 +72,8 @@ function tagEnd(html, start) {
 // tokenize(html): [{ t: 'doctype' | 'open' | 'close' | 'text' | 'raw', name, attrs: [[name, value]], text }]. Comments
 // and the bodies of <script> and <style> are cut out first, so a "<" in a script never starts a tag.
 export function tokenize(html) {
-    const lower = html.toLowerCase();
+    // Only A to Z: toLowerCase() of the whole text can make it longer ("İ"), and its positions are used in html
+    const lower = html.replace(/[A-Z]+/g, letters => letters.toLowerCase());
     const out = [];
     let at = 0, from = 0;
     for (;;) {

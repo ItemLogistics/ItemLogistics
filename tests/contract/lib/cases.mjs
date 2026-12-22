@@ -91,7 +91,17 @@ export function templateRegex(template) {
     return new RegExp(`^${parts.join('')}$`, 'i');
 }
 
-// routeIndex(routes): method, path and handler of every route in routes.json and routes-extra.json, each leading to
+// loadRoutes(): routes.json, routes-extra.json, and a row for each handler of a page Node answers (?handler=, in the
+// page's entry of server/forwarded-routes.json): the app maps one route for the whole page, so it cannot list them.
+// Such a row says derived; routes.test.mjs fails when the app lists the route as well.
+export function loadRoutes() {
+    const read = path => JSON.parse(readFileSync(new URL(path, dir), 'utf8'));
+    const derived = read('../../server/forwarded-routes.json').filter(r => r.page && r.handlers).flatMap(r => r.handlers.map(handler =>
+        ({ method: 'GET', path: `${r.pattern}?handler=${handler}`, kind: 'page', roles: r.roles, aliases: [], derived: true })));
+    return [...read('routes.json'), ...read('routes-extra.json'), ...derived];
+}
+
+// routeIndex(routes): method, path and handler of every route of loadRoutes(), each leading to
 // { id: "METHOD path" as in the list, template, handler }. An alias such as /Settings/Index leads only to the route
 // without a handler of the same method, and its template is the alias itself.
 export function routeIndex(routes) {

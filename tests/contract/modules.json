@@ -21,10 +21,10 @@
   {
     "module": "cost",
     "checks": [
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
     "routes": [
+      "GET /Reports",
       "GET /api/cost/item/{itemId:int}",
       "GET /api/cost/valuation",
       "POST /api/cost/item/{itemId:int}"
@@ -39,10 +39,10 @@
   {
     "module": "forecast",
     "checks": [
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
     "routes": [
+      "GET /Reports",
       "GET /api/forecast"
     ],
     "pages": [
@@ -104,7 +104,6 @@
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostKitLinkAsync",
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostKitSetQtyAsync",
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostKitUnlinkAsync",
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
       "InventoryStore.App/Program.cs: GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}",
@@ -115,6 +114,7 @@
       "InventoryStore.App/Program.cs: POST /api/inventory/kit/reconcile"
     ],
     "routes": [
+      "GET /Reports",
       "GET /api/inventory/kit/status/{id:int}"
     ],
     "pages": [
@@ -129,11 +129,11 @@
   {
     "module": "jobs",
     "checks": [
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetExportJobsCsvAsync",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view"
     ],
     "routes": [
+      "GET /Reports",
+      "GET /Reports?handler=ExportJobsCsv",
       "GET /api/jobs/item/{id:int}"
     ],
     "pages": [
@@ -172,7 +172,6 @@
   {
     "module": "maintenance",
     "checks": [
-      "InventoryStore.App/Pages/Reports/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Terminal/Index.cshtml: view",
@@ -183,6 +182,7 @@
     ],
     "routes": [
       "DELETE /api/vendors/{id:int}",
+      "GET /Reports",
       "GET /api/vendors",
       "GET /api/vendors/search",
       "GET /api/vendors/{id:int}",

@@ -2,8 +2,8 @@
 
 Step 8 moved the frame of the pages (menu, header, the item, scan and install windows, the scripts every page loads)
 and the first pages to this server: the dashboard, the public stock page, the user guide page and the guide's files,
-the offline page, and the sign-in, password reset and first-run setup pages. The .NET pages that are left (Inventory,
-Clients, Reports, Settings, the error page) still render their own body and get the frame from Node. The Terminal
+the offline page, and the sign-in, password reset and first-run setup pages. Step 9 moved the Reports page with its CSV
+files (`src/modules/reports`). The .NET pages that are left (Inventory, Clients, Settings, the error page) still render their own body and get the frame from Node. The Terminal
 (`Pages/Terminal/Index.cshtml`, `Layout = null`) writes its own head and has no frame: the records hold it as one whole
 page (`fingerprints.mjs`, `whole: true`), `layout-shell.test.ts` does not cover it, and its move does not use
 `layout()`. This page says how the page kit works and how to move the next page with it (steps 9 to 11). The details
@@ -14,7 +14,7 @@ of each part are in the header of its file.
 | Part | Files | What it does |
 |---|---|---|
 | The page kit | `src/pages/html.ts`, `texts.ts`, `assets.ts`, `headers.ts`, `utc-time.ts`, `error-page.ts` | Tagged templates of `hono/html` that escape every value, and the few helpers that write what a template must not build by hand (`attrs`, `jsonData`, `num`, `localUrl`, `tHtml`); the texts of the visitor's language (`t`, `tn`); the `?v=` of each file in `wwwroot` as `asp-append-version` writes it; the cache and token headers as .NET writes them; dates as the `utc-time` tag helper; the error page in the frame |
-| The context | `src/pages/context.ts` | What only .NET knows (names, account and token claim, the update banner, the service worker's address, the cached time zone, the client's address, scheme and host, the request id, the typed path, the footer's year), sent as `X-Internal-Shell` on every request to a page route. A page without it answers 500, never with an empty one |
+| The context | `src/pages/context.ts` | What only .NET knows (names, account and token claim, the update banner, the service worker's address, the cached time zone, the zone of the site the reports count their days in, the client's address, scheme and host, the request id, the typed path, the footer's year), sent as `X-Internal-Shell` on every request to a page route. A page without it answers 500, never with an empty one |
 | The frame | `src/pages/layout/` | `layout(ctx, { title, active, body, scripts })` for Node's pages; `POST /internal/layout` (`src/pages/layout-route.ts`) gives the same frame in three parts to the .NET shim `Pages/Shared/_Layout.cshtml`, which writes its own body between them |
 | The route table | `src/routes/forwarded.ts` | Every route .NET forwards, with its roles; `page: true` sends the context and answers HEAD; `aliases` such as `/Index`. `npm run routes` writes `server/forwarded-routes.json`, which .NET embeds |
 
@@ -32,11 +32,14 @@ of each part are in the header of its file.
    the handler checks the role (`refused` of `src/lib/guard.ts`), calls `markPage` (so an error gives the error page in
    the frame), sets `tokenHeaders` when the page carries the sign-in's token, and answers with `pageResponse`. Copy the
    Razor markup 1:1: ids, classes, attribute order, texts and scripts, including what looks odd; a fix is its own
-   issue. Inline scripts stay out: values go into a `jsonData` block, code into a file in `wwwroot/js`.
+   issue. Inline scripts stay out: values go into a `jsonData` block, code into a file in `wwwroot/js`. A page of many
+   rows (the reports, one file per tab in `view/`) writes its body as a generator of small pieces and answers with
+   `renderParts` and `partsResponse`: the event loop is free every 500 pieces, and a request given up stops there.
 3. **Add the entry** to `FORWARDED` with `page: true` and the page's aliases, run `npm run routes`, and delete the Razor
    page and the C# only it used (`sh .forgejo/scripts/csharp-lines.sh --update` lowers the limit). `routes.json` then
    names the stand-in as the handler and gains a `HEAD` row for each entry and alias; the `head` rows of step 1 leave
-   `routes-extra.json`.
+   `routes-extra.json`. A page that answers `?handler=` names its handlers in `handlers` of the entry, as the app then
+   lists the page only; `loadRoutes()` of `tests/contract/lib/cases.mjs` adds a row for each, so the gates still see them.
 4. **Prove it** with the records as they are: the contract with `CONTRACT_TARGET=next CONTRACT_STEP=<step>`, every
    fingerprint, header and HEAD record equal; only an answer the owner wants changed gets an entry in
    `tests/contract/changes.mjs` and is recorded again in the same change. `server/test/pages-lint.test.ts` holds every
@@ -69,5 +72,5 @@ address takes a `{name}` parameter and checks the value itself.
   `n1-reset-hosts` (the reset page with each kind of host name). `docs/updating.md`, "Pages over updates and
   rollbacks", has the table for admins.
 - **Benchmarks** (`tests/bench/run.sh`, not part of step 8k's runs: to be run on a quiet machine before the release):
-  `pages.mjs` measures the frame of the .NET pages, `dashboard.mjs` the dashboard on 20,000 items, each against the
-  build before.
+  `pages.mjs` measures the frame of the .NET pages, `dashboard.mjs` the dashboard on 20,000 items,
+  `reports.mjs` (step 9) the reports and their files on a large site, each against the build before.

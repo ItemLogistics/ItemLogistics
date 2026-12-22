@@ -33,18 +33,18 @@ test('a filter takes one member; a list and everything else give the fallback', 
     assert.equal(reportChoice('5', CHECKOUT_STATES, 'Out'), 'All');
 });
 
-// The value of ?show= in each case of tests/contract/cases/reports-odd.mjs, and the choice the recorded page marks. The
-// .NET app takes a list there too; reportChoice does not.
+// The value of ?show= in each case of tests/contract/cases/reports-odd.mjs, and the choice the recorded page marks. All
+// but the lists are records of the .NET app; there it added the names up, and the page falls back to its default.
 const ODD: readonly (readonly [name: string, show: string, names: readonly string[], fallback: string])[] = [
     ...([['lower', 'out'], ['number', '2'], ['list', 'Out,Lost'], ['twice', 'Returned,Lost'], ['twice-empty', 'Out'], ['number-unknown', '99'], ['space', ' Out']] as const)
         .map(([name, show]) => [`checkout-show-${name}`, show, CHECKOUT_STATES, 'Out'] as const),
     ['jobs-show-list', 'Reusable,Out', JOB_LINES, 'All'],
 ];
 for (const lang of LANGUAGES)
-    test(`the choices are the recorded ones of the .NET app (${lang})`, () => {
+    test(`the choices are those the recorded pages mark (${lang})`, () => {
         for (const [name, show, names, fallback] of ODD) {
             const select = recordedPage('reports-odd', `${name}|admin|${lang}`).match(/<select [^\n]*name="show">\n(.*?)<\/select>/s)?.[1];
             const wanted = [...(select ?? '').matchAll(/<option selected="selected" value="(\w+)">/g)].map((m) => m[1]);
-            assert.deepEqual([tryParseEnum(show, names, { ignoreCase: true }) ?? fallback], wanted, name);
+            assert.deepEqual([reportChoice(show, names, fallback)], wanted, name);
         }
     });

@@ -73,7 +73,7 @@ test('the inventory lists every item by name with its tags, always with commas',
     seed.add('InventoryItems', { Id: 3, Name: 'Äpfel', ItemType: KIT, CategoryId: 9 });
     seed.add('InventoryItems', { Id: 4, Name: 'Zange', SKU: '=1+1', Location: 'a;b' });
     for (const [InventoryItemId, TagId] of [[1, 3], [1, 1], [4, 2]] as const) seed.add('InventoryItemTags', { InventoryItemId, TagId });
-    const parts = await seed.read(async (db) => inventoryCsv((await reportItems(db)).items, itemTags(db)));
+    const parts = await seed.read(async (db) => inventoryCsv((await reportItems(db)).items, await itemTags(db)));
     assert.equal(parts.join(''), 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n'
         + 'Consumable,Zange,-3,0,,,,,,,\n'
         + 'Consumable,Zange,0,0,=1+1,a;b,,,,,"alpha; ""b"""\n'

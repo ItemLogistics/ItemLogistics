@@ -14,13 +14,14 @@ set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};
 const pages=['/','/Inventory','/Inventory?open=1','/Clients','/Terminal','/public','/UserGuide','/guide/index.html','/api/docs','/Auth/Login',
  ...['account','general','users','categories','tags','locations','network','modules','notifications','publicview','database','info','vendors','webhooks','api'].map(t=>'/Settings?tab='+t),
- ...['stock','checkedout','lost','barcodes','activity','expiry','valuation','forecast','jobs','clients','lowstock','maintenance'].map(t=>'/Reports?tab='+t)];
+ ...['stock','checkout','lost','inventory','kits','expiry','barcodes','activity','valuation','forecast','jobs','maintenance'].map(t=>'/Reports?tab='+t)];
 for(const name of ['chromium','firefox']){
  const {browser,context,page}=await open(port,{browser:name,locale:'de-DE'}); await watch(context); const errs=[],miss=[];
    page.on('pageerror',e=>errs.push(page.url()+' '+e.message));
    page.on('response',r=>{if(r.status()>=400&&!r.url().includes('/api/')&&!/\/(Kits|Maintenance)$/.test(r.url()))miss.push(r.status()+' '+r.url());});
  outside.length=0; for(const p of pages){await page.goto(p,{waitUntil:'load'}).catch(e=>miss.push(p+' did not load: '+e.message.split('\n')[0])); await page.waitForTimeout(250);}
  ok(!outside.length,name+': no request to another server on '+pages.length+' pages',[...new Set(outside)].slice(0,6).join('\n')); ok(!miss.length,name+': nothing missing',[...new Set(miss)].slice(0,6).join(' ')); ok(!errs.length,name+': no script errors',[...new Set(errs)].slice(0,4).join(' | '));
+ await page.goto('/Reports?tab=nope'); ok((await page.title()).startsWith('Bestandsbericht'),name+': an unknown tab is the stock report',await page.title());
  await page.goto('/Reports?tab=barcodes'); const n=await page.evaluate(()=>[document.querySelectorAll('.barcode-svg').length,document.querySelectorAll('.barcode-svg rect').length]); ok(n[0]>5&&n[1]>n[0],name+': barcodes drawn',n.join('/'));
  const read=await page.evaluate(async()=>{const add=s=>new Promise((y,n)=>{const e=document.createElement('script');e.src=s;e.onload=y;e.onerror=n;
    document.head.append(e);}); await add('/lib/qrcode/qrcode.js'); const out=[]; const scan=async c=>{const b=await new Promise(y=>c.toBlob(y));
