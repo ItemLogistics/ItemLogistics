@@ -11,7 +11,9 @@
 // signs out. Not signed in: the sign-in, reset-password, public and offline pages open without errors; the
 // forgot-password address leads to the sign-in page while email is off; the sign-in page keeps its address over the
 // language switch both ways and sets the chosen theme; the sign-in and public pages set only APP_TZ. Fails on any
-// answer 400 of the app as well, but the one asked for. The settings and items it changes are put back at the end.
+// answer 400 of the app as well, but the one asked for. Last, as Admin with the Reports module switched off on the Settings page
+// (#65 step 9): no link to the reports in the frame, on the dashboard, beside a location or in the maintenance settings, their
+// page and files an empty 404; switched on again, all of it is back. The settings and items it changes are put back at the end.
 import { open, launch, ok, summary, dbFile } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -30,7 +32,7 @@ const old = { public: stored('public.view.enabled'), currency: stored('module.co
 setting('public.view.enabled', 'true'); db('update InventoryItems set IsPublic=1');
 setting('module.cost.currency', CURRENCY);
 const MODULES = { sds: false, cost: false, forecast: false, webhooks: false, api: false, kits: false, jobs: false, numbers: false,
-  maintenance: false, email: false, lookup: true };      // the key and the default of each module (ModuleRegistry)
+  maintenance: false, email: false, lookup: true, reports: true };      // the key and the default of each module (ModuleRegistry)
 
 // Script errors, console errors (but the blocked way out of the test browser, and the refusal a step asks for while
 // w.refused holds its status) and answers 400 of every page of a context
@@ -187,6 +189,54 @@ async function signedIn(role, name) {
   ok(!w.errors.length, `${name}: no script errors, console errors or answers 400`, w.errors.join(' | '));
 }
 
+// The switch of a module on Settings > Modules, as an Admin uses it; true once it is stored
+async function toggleReports(page, on) {
+  await page.goto('/Settings?tab=modules');
+  const form = page.locator('form[action="/Settings?handler=ToggleModule"]').filter({ has: page.locator('input[value="reports"]') });
+  await Promise.all([page.waitForNavigation(), form.locator('input[type=checkbox], button').first().click()]);
+  return storedModules().reports === on;
+}
+
+async function reportsOff() {
+  const w = { at: 'sign-in', errors: [] }, old = stored('module.reports.enabled');
+  let browser;
+  // The links to the reports a page shows, and what the page and one of its files answer
+  const links = async (page, url) => { w.at = url; await page.goto(url); return page.locator('a[href^="/Reports"]').count(); };
+  const answers = page => page.evaluate(() => Promise.all(['/Reports', '/Reports?tab=activity', '/reports/index', '/Reports?handler=ExportCsv']
+    .map(u => fetch(u).then(async r => `${r.status} ${(await r.text()).length > 0}`))));
+  const PAGES = ['/', '/Inventory', '/Settings?tab=locations', '/Settings?tab=modules&section=maintenance'];
+  const counts = async page => { const all = []; for (const u of PAGES) all.push(await links(page, u)); return all; };
+  const place = db("insert into Locations(Name) values('Shell place') returning Id")[0].Id, maintenance = stored('module.maintenance.enabled');
+  try {
+    setting('module.maintenance.enabled', 'true');
+    const opened = await open(port, { locale: 'de-DE', onContext: c => watch(c, w) }); browser = opened.browser;
+    const { page } = opened;
+    const places = db('select count(*) as n from Locations')[0].n, on = [8, 2, 2 + places, 3];
+    const before = await counts(page);
+    ok(JSON.stringify(before) === JSON.stringify(on), 'reports on: the links to them are there', { before, on });
+    ok(await toggleReports(page, false), 'reports: switched off on the Settings page');
+    const without = await counts(page);
+    ok(without.every(n => n === 0), 'reports off: no page links to them', without);
+    await page.goto('/');
+    ok(await page.locator('.stat-card').count() === 4 && !await page.locator('.stat-card[title], a .stat-card').count(), 'reports off: the cards of the dashboard stay, without a link');
+    await page.goto('/Settings?tab=locations');
+    ok(await page.locator('#locs-tbody tr').count() === places, 'reports off: the locations are still listed');
+    w.at = 'reports off'; w.refused = 404;     // the browser logs the refusals it asked for
+    const off = await answers(page);
+    w.refused = false;
+    ok(off.every(a => a === '404 false'), 'reports off: the page and its files are an empty 404', off);
+    ok(await toggleReports(page, true), 'reports: switched on again');
+    const after = await counts(page), back = await answers(page);
+    ok(JSON.stringify(after) === JSON.stringify(on) && back.every(a => a === '200 true'), 'reports on again: the links, the page and its files are back', { after, back });
+  } catch (e) {
+    ok(false, 'reports off: the run went through', `at ${w.at}: ${e.message.split('\n')[0]}`);
+  } finally {
+    await browser?.close();
+    setting('module.reports.enabled', old); setting('module.maintenance.enabled', maintenance); db('delete from Locations where Id=?', place);
+  }
+  ok(!w.errors.length, 'reports off: no script errors, console errors or answers 400', w.errors.join(' | '));
+}
+
 async function anonymous() {
   const w = { at: 'start', errors: [] };
   const browser = await launch();
@@ -224,6 +274,8 @@ async function anonymous() {
 try {
   await anonymous();
   for (const [role, name] of [[0, 'Admin'], [1, 'Manager'], [2, 'Viewer'], [3, 'Staff']]) await signedIn(role, name);
+  db("update Users set Role=0 where Username='testadmin'");
+  await reportsOff();
 } finally {
   db("update Users set Role=0 where Username='testadmin'");
   setting('public.view.enabled', old.public); setting('module.cost.currency', old.currency);

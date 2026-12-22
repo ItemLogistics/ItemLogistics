@@ -218,7 +218,7 @@ public partial class IndexModel : PageModel
             LeTosAccepted = await _settingsService.GetAsync("https.letsencrypt.tos") == "true";
         }
 
-        if (tab is "modules" or "notifications") EnabledMap = await _modules.GetEnabledMapAsync();
+        if (tab is "modules" or "notifications" or "locations") EnabledMap = await _modules.GetEnabledMapAsync();
         if (tab == "modules")
         {
             ModuleSection      = section;

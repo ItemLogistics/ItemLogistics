@@ -17,15 +17,9 @@ public class StockMovementRepository : IStockMovementRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task<IEnumerable<StockMovement>> GetWithJobNumberAsync() =>
-        await _context.StockMovements.AsNoTracking().Where(m => m.JobNumber != null).ToListAsync();
-
     public async Task<IEnumerable<StockMovement>> GetByInventoryItemIdAsync(int inventoryItemId) =>
         await _context.StockMovements
             .Where(m => m.InventoryItemId == inventoryItemId)
             .OrderByDescending(m => m.Timestamp)
             .ToListAsync();
-
-    public async Task<IEnumerable<StockMovement>> GetByClientIdAsync(int clientId) =>
-        await _context.StockMovements.AsNoTracking().Where(m => m.ClientId == clientId).ToListAsync();
 }

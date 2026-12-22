@@ -1,9 +1,9 @@
 // The files of the Reports page (#65 step 9) as text, in parts of about 1,000 rows with the event loop free between
 // them (lib/csv.ts csvDownload sends them): the checkouts, the jobs, the lost or written-off pieces, and the inventory.
 // A request given up (signal) stops them there. Their headers, types and states are English in every language. The
-// inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only where the
-// import needs them.
-import { csvLine, csvNumber, csvSeparator, csvTime } from '../../lib/csv.ts';
+// inventory file is what the import reads, so it keeps rules of its own: always commas, and quotes only around a comma,
+// a quote or a line end. The import takes the apostrophe of a guarded cell off again.
+import { csvLine, csvNumber, csvSeparator, csvTime, guarded } from '../../lib/csv.ts';
 import { spanMs } from '../../lib/zone.ts';
 import { endedAt } from '../../stock/checkouts.ts';
 import { type ReportItem } from '../../stock/items.ts';
@@ -61,7 +61,10 @@ export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSi
             csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes], separator)), signal);
 }
 
-const inventoryCell = (text: string | null): string => (text !== null && /[,"\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text ?? '');
+function inventoryCell(text: string | null): string {
+    const cell = guarded(text ?? '');
+    return /[,"\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
+}
 
 /** Every item by Name and then Id, with its tags joined by "; ". */
 export const inventoryCsv = (items: readonly ReportItem[], tags: ReadonlyMap<number, readonly string[]>, signal?: AbortSignal): Promise<string[]> =>

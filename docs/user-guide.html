@@ -738,14 +738,14 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="modules">
       <h2><i class="fa-solid fa-puzzle-piece"></i> About Modules</h2>
-      <p>Modules are optional add-ons. Each one is off by default and stays completely out of the way until an Admin turns it on, so you only see the extra features your team actually needs. The one exception is <a href="#product-lookup-off">Online Product Lookup</a>, which is on until an Admin turns it off.</p>
+      <p>Modules are optional add-ons. Each one is off by default and stays completely out of the way until an Admin turns it on, so you only see the extra features your team actually needs. The two exceptions are <a href="#product-lookup-off">Online Product Lookup</a> and <a href="#reports">Reports</a>, which are on until an Admin turns them off.</p>
       <h3>Turning a module on or off</h3>
       <ol>
         <li>Go to <strong>Settings → Modules</strong> (Admin only)</li>
         <li>Find the module and flip its switch to <strong>Enabled</strong> or <strong>Disabled</strong></li>
         <li>When a module is on, click <strong>Configure</strong> to manage its settings and data</li>
       </ol>
-      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Job Numbers</strong>, <strong>Number Templates</strong>, and <strong>Online Product Lookup</strong>, among others.</p>
+      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Job Numbers</strong>, <strong>Number Templates</strong>, <strong>Online Product Lookup</strong>, and <strong>Reports</strong>, among others.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
         Turning a module off hides its buttons and screens but does not delete anything it has stored. Turn it back on and your data is still there.
@@ -974,6 +974,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <h2><i class="fa-solid fa-file-csv"></i> CSV Import &amp; Export</h2>
       <h3>Exporting</h3>
       <p>Go to <strong>Reports</strong> and click <strong>Export inventory (CSV)</strong> (top right). A dated file is downloaded containing all items with all fields. The Checked Out, Lost Items and Jobs reports and the window of a client have the button <strong>Export CSV</strong> instead, which saves their own list. In these lists the columns are separated by semicolons if the app runs in German, as Excel expects it there, otherwise by commas. Staff cannot open Reports, but can export the list in the window of a client.</p>
+      <p>A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>, with the full-width form of one of these (<code>＝</code>, <code>＋</code>, <code>－</code>, <code>＠</code>), or with a tab, a carriage return or a line feed gets a leading apostrophe in every exported file, so that a spreadsheet shows it as text. Whole numbers such as <code>-5</code> or <code>+49301234</code> stay as they are. The import takes one such apostrophe off again.</p>
       <h3>Importing</h3>
       <p>Requires Admin or Manager role. The Import button is not shown to Viewers.</p>
       <ol>
@@ -1006,6 +1007,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <h2><i class="fa-solid fa-chart-bar"></i> Reports</h2>
       <p>Click <strong>Reports</strong> in the top navigation bar. Use the menu on the left to switch between report types. All reports support printing via the <strong>Print</strong> button. In the Checked Out, Lost Items and Jobs reports, <strong>Export CSV</strong> (top right) downloads the filtered list. Only the search box on Lost Items does not change the file. In every other report the button is called <strong>Export inventory (CSV)</strong> and downloads all items.</p>
       <p><strong>Print</strong> and <kbd>Ctrl</kbd>+<kbd>P</kbd> both print only the report, with all its rows and columns. If a filter is active, a line under the title names it, for example "7 of 34 items - Location: Container 07". The Activity Log prints its date range, or "Latest 500 entries" if none is set.</p>
+      <p>Reports are on by default. An Admin can switch them off under <strong>Settings → Modules → Reports</strong>. The Reports page then disappears with everything on it, including the inventory export, the barcode label sheet, the list of kits waiting to be reconciled, the lost and written-off items and the Activity Log, and so do the links to it on the dashboard and in the settings. The window of a client keeps its list and its export. Nothing is deleted, and activity is still logged: until Reports is on again, the app shows only the ten latest entries, on the dashboard.</p>
       <table>
         <tr><th>Tab</th><th>Shows</th></tr>
         <tr><td><strong>Stock Levels</strong></td><td>All items with quantities, availability, and expiry. Filterable by type and low-stock flag.</td></tr>

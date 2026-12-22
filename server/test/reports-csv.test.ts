@@ -71,12 +71,12 @@ test('the inventory lists every item by name with its tags, always with commas',
     seed.add('InventoryItems', reusable('drill', { Id: 1, Quantity: 5, MinimumQuantity: 1, SKU: 'DR-1', Location: 'A1', CategoryId: 1, ExpiryDate: '2026-04-05', Description: 'two\nlines', ScanWarning: 'say "hi"' }));
     seed.add('InventoryItems', { Id: 2, Name: 'Zange', Quantity: -3 });
     seed.add('InventoryItems', { Id: 3, Name: 'Äpfel', ItemType: KIT, CategoryId: 9 });
-    seed.add('InventoryItems', { Id: 4, Name: 'Zange', SKU: '=1+1', Location: 'a;b' });
+    seed.add('InventoryItems', { Id: 4, Name: 'Zange', SKU: '=1+1', Location: 'a;b', Description: '\rx', ScanWarning: 'y\rz' });
     for (const [InventoryItemId, TagId] of [[1, 3], [1, 1], [4, 2]] as const) seed.add('InventoryItemTags', { InventoryItemId, TagId });
     const parts = await seed.read(async (db) => inventoryCsv((await reportItems(db)).items, await itemTags(db)));
     assert.equal(parts.join(''), 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n'
         + 'Consumable,Zange,-3,0,,,,,,,\n'
-        + 'Consumable,Zange,0,0,=1+1,a;b,,,,,"alpha; ""b"""\n'
+        + 'Consumable,Zange,0,0,\'=1+1,a;b,,,"\'\rx","y\rz","alpha; ""b"""\n'
         + 'Reusable,drill,5,1,DR-1,A1,"Tools, big",2026-04-05,"two\nlines","say ""hi""",zebra; mid\n'
         + 'Kit,Äpfel,0,0,,,,,,,\n');
 });
@@ -126,7 +126,7 @@ async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): 
 }
 
 for (const lang of LANGUAGES)
-    test(`the files are the recorded ones of the .NET app, byte for byte (${lang})`, async (t) => {
+    test(`the files are the recorded ones, byte for byte (${lang})`, async (t) => {
         const now = Date.now();
         const { default: cases } = await contract('writes/reports-csv.mjs') as { default: RecordedCase[] };
         const { reportRows } = await contract('lib/report-fixtures.mjs');

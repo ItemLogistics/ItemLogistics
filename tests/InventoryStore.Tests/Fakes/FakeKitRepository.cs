@@ -13,17 +13,12 @@ public class FakeKitRepository : IKitRepository
     public Task AddAllocationAsync(KitConsumableAllocation allocation) { Checkout!.ConsumableAllocations.Add(allocation); return Task.CompletedTask; }
     public Task UpdateAllocationAsync(KitConsumableAllocation allocation) => Task.CompletedTask;
 
-    public Task<IEnumerable<KitCheckout>> GetWithJobNumberAsync() =>
-        Task.FromResult<IEnumerable<KitCheckout>>(Checkout?.JobNumber is null ? [] : [Checkout]);
-
     public Task<KitComponent?> GetComponentAsync(int kitItemId, int componentItemId) => throw new NotSupportedException();
     public Task AddComponentAsync(KitComponent component) => throw new NotSupportedException();
     public Task UpdateComponentAsync(KitComponent component) => throw new NotSupportedException();
     public Task RemoveComponentAsync(int kitItemId, int componentItemId) => throw new NotSupportedException();
     public Task RemoveComponentsReferencingItemAsync(int componentItemId) => throw new NotSupportedException();
     public Task<IEnumerable<KitCheckout>> GetActiveByKitAsync(int kitItemId) => throw new NotSupportedException();
-    public Task<IEnumerable<KitCheckout>> GetAllActiveAsync() => throw new NotSupportedException();
-    public Task<IReadOnlyDictionary<int, int>> GetKitItemIdsAsync() => throw new NotSupportedException();
     public Task DeleteByKitItemIdAsync(int kitItemId) => throw new NotSupportedException();
     public Task<IEnumerable<KitCheckout>> GetPendingReconciliationsAsync() => throw new NotSupportedException();
 }

@@ -1,9 +1,7 @@
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
-using InventoryStore.Application.Services;
 using InventoryStore.Domain.Entities;
 using InventoryStore.Domain.Enums;
-using InventoryStore.Infrastructure.Data;
 using InventoryStore.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 
@@ -180,9 +178,4 @@ public class LocationTests : IAsyncLifetime
         Assert.Equal("Shelf A", await PlaceOf(item));
         Assert.Equal("Shelf A 1", await List());
     }
-
-    [Theory]
-    [InlineData(12, "LOC00012")]
-    [InlineData(123456, "LOC123456")]
-    public void TheLabel_IsMadeFromTheId(int id, string code) => Assert.Equal(code, LocationLabel.Of(id));
 }

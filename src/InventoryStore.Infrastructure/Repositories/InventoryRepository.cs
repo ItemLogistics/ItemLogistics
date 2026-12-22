@@ -50,19 +50,6 @@ public class InventoryRepository : IInventoryRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<InventoryItem>> GetLowStockAsync()
-    {
-        var all = await _context.InventoryItems
-            .Include(i => i.Category)
-            .Include(i => i.SelectedMetadata)
-            .Include(i => i.Tags)
-            .Include("Components.ComponentItem")
-            .ToListAsync();
-        return all
-            .Where(i => i.IsLowStock)
-            .OrderBy(i => i.AvailableQuantity);
-    }
-
     public async Task<InventoryItem> CreateAsync(InventoryItem item)
     {
         _context.InventoryItems.Add(item);
@@ -85,11 +72,6 @@ public class InventoryRepository : IInventoryRepository
             await _context.SaveChangesAsync();
         }
     }
-
-    public Task<int> CountAsync() => _context.InventoryItems.CountAsync();
-
-    public async Task<int> TotalQuantityAsync() =>
-        await _context.InventoryItems.SumAsync(i => (int?)i.Quantity) ?? 0;
 
     public async Task<IEnumerable<(string Location, int Count)>> GetAllLocationsAsync()
     {

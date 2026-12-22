@@ -11,13 +11,11 @@ public interface IInventoryService
     // The number a template gave the item, if any
     Task<string?> UpdateItemAsync(int id, UpdateInventoryItemDto dto, int userId, string username);
     Task DeleteItemAsync(int id, int userId, string username);
-    Task<IEnumerable<InventoryItemDto>> GetLowStockItemsAsync();
     Task SetItemPublicAsync(int id, bool isPublic);
     Task<int> CountItemsWithoutLocationAsync(int categoryId);
     Task SetItemLocationAsync(int itemId, string? location, int userId, string username);
     Task SetItemCategoryAsync(int itemId, int? categoryId, int userId, string username);
     Task SetItemTagAsync(int itemId, int tagId, bool assigned, int userId, string username);
-    Task<string> ExportToCsvAsync();
     Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(Stream csvStream, int userId, string username, bool giveNumbers = false);
     Task<InventoryItemDto> ConvertItemTypeAsync(int id, int userId, string username);
 }

@@ -8,7 +8,6 @@ public interface IUserAuthService
     Task<bool> IsSetupRequiredAsync();
     Task<User?> ValidateCredentialsAsync(string username, string password);
     Task<string> ResetAdminPasswordAsync(string newPassword);
-    Task<UserDto?> GetUserAsync(int id);
     Task<IEnumerable<UserDto>> GetAllUsersAsync();
     Task<UserDto> CreateUserAsync(CreateUserDto dto);
     Task<string?> UpdateUserAsync(int id, UpdateUserDto dto); // the new stamp, null if it kept its stamp

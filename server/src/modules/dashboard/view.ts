@@ -4,6 +4,7 @@
 // the empty card is for Admin and Manager.
 import { isInRole, type PageContext } from '../../pages/context.ts';
 import { html, join, num, type Html } from '../../pages/html.ts';
+import { frameFlags } from '../../pages/layout/flags.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { utcTime } from '../../pages/utc-time.ts';
 import type { DashboardSummary } from './summary.ts';
@@ -56,6 +57,9 @@ const location = (value: string | null): Html | string =>
     value === null || value === '' ? '' : html`
                                             <div class="text-muted" style="font-size:0.75rem">${value}</div>`;
 
+/** The links to the reports are there while the Reports module is on. */
+const reports = (ctx: PageContext): boolean => frameFlags(ctx).reportsOn;
+
 function counts(ctx: PageContext, s: DashboardSummary): Html {
     const { t } = ctx.texts;
     return html`
@@ -73,20 +77,20 @@ function counts(ctx: PageContext, s: DashboardSummary): Html {
         </div>
     </div>
     <div class="col-6 col-md-3 col-xl-2">
-        <a href="/Reports?tab=stock" class="text-decoration-none d-block h-100">
-        <div class="stat-card h-100 border-start border-warning border-4" style="cursor:pointer" title="${t('View low stock report')}">
+        ${reports(ctx) ? html`<a href="/Reports?tab=stock" class="text-decoration-none d-block h-100">
+        <div class="stat-card h-100 border-start border-warning border-4" style="cursor:pointer" title="${t('View low stock report')}">` : html`<div class="stat-card h-100 border-start border-warning border-4">`}
             <div class="stat-icon text-warning"><i class="bi bi-exclamation-triangle"></i></div>
             <div><div class="stat-value">${s.lowStockCount}</div><div class="stat-label text-wrap">${t('Low Stock')}</div></div>
         </div>
-        </a>
+        ${reports(ctx) ? html`</a>` : ''}
     </div>
     <div class="col-6 col-md-3 col-xl-2">
-        <a href="/Reports?tab=checkout" class="text-decoration-none d-block h-100">
-        <div class="stat-card h-100 border-start border-info border-4" style="cursor:pointer" title="${t('View checked out report')}">
+        ${reports(ctx) ? html`<a href="/Reports?tab=checkout" class="text-decoration-none d-block h-100">
+        <div class="stat-card h-100 border-start border-info border-4" style="cursor:pointer" title="${t('View checked out report')}">` : html`<div class="stat-card h-100 border-start border-info border-4">`}
             <div class="stat-icon text-info"><i class="bi bi-box-arrow-up-right"></i></div>
             <div><div class="stat-value">${s.checkedOutCount}</div><div class="stat-label text-wrap">${t('Checked Out')}</div></div>
         </div>
-        </a>
+        ${reports(ctx) ? html`</a>` : ''}
     </div>
 </div>`;
 }
@@ -140,7 +144,7 @@ function available(ctx: PageContext): Html {
 }
 
 /** A card of the lower row: its header (icon, title, a badge when count > 0, the report link) and its body. */
-function card(icon: string, title: string, badge: Html | string, link: Html, body: Html): Html {
+function card(icon: string, title: string, badge: Html | string, link: Html | string, body: Html): Html {
     return html`
     <div class="col-lg-6">
         <div class="card h-100">
@@ -157,7 +161,8 @@ function card(icon: string, title: string, badge: Html | string, link: Html, bod
 }
 
 const badge = (cls: string, count: number): Html | string => (count > 0 ? html`<span class="${cls} ms-2">${count}</span>` : '');
-const report = (tab: string, text: string): Html => html`<a href="/Reports?tab=${tab}" class="ms-auto btn btn-sm btn-outline-secondary">${text}</a>`;
+const report = (ctx: PageContext, tab: string, text: string): Html | string =>
+    (reports(ctx) ? html`<a href="/Reports?tab=${tab}" class="ms-auto btn btn-sm btn-outline-secondary">${text}</a>` : '');
 const allGood = (text: string): Html => html`
                     <p class="text-muted p-3 mb-0 small"><i class="bi bi-check-circle me-1"></i>${text}</p>`;
 
@@ -177,7 +182,7 @@ function lowStock(ctx: PageContext, s: DashboardSummary): Html {
                         </tbody>
                     </table>${pager(ctx, PAGERS.ls)}`;
     return card('bi bi-exclamation-triangle-fill text-warning', t('Low Stock'), badge('badge bg-warning text-dark', s.lowStockCount),
-        report('stock', t('View report')), body);
+        report(ctx, 'stock', t('View report')), body);
 }
 
 function checkedOut(ctx: PageContext, s: DashboardSummary): Html {
@@ -202,7 +207,7 @@ function checkedOut(ctx: PageContext, s: DashboardSummary): Html {
                         </tbody>
                     </table>${pager(ctx, PAGERS.co)}`;
     return card('bi bi-box-arrow-up-right text-info', t('Checked Out'), badge('badge bg-info text-dark', s.checkedOutCount),
-        report('checkout', t('View report')), body);
+        report(ctx, 'checkout', t('View report')), body);
 }
 
 function lost(ctx: PageContext, s: DashboardSummary): Html {
@@ -222,7 +227,7 @@ function lost(ctx: PageContext, s: DashboardSummary): Html {
                         </tbody>
                     </table>${pager(ctx, PAGERS.lost)}`;
     return card('bi bi-x-circle-fill text-danger', t('Lost Items'), badge('badge bg-danger', s.lostItemCount),
-        report('lost', t('View report')), body);
+        report(ctx, 'lost', t('View report')), body);
 }
 
 function activity(ctx: PageContext, s: DashboardSummary): Html {
@@ -239,7 +244,7 @@ function activity(ctx: PageContext, s: DashboardSummary): Html {
                                 </div>
                             </div>`))}
                     </div>${pager(ctx, PAGERS.act)}`;
-    return card('bi bi-activity', t('Recent Activity'), '', report('activity', t('Full log')), body);
+    return card('bi bi-activity', t('Recent Activity'), '', report(ctx, 'activity', t('Full log')), body);
 }
 
 export function dashboardBody(ctx: PageContext, s: DashboardSummary): Html {

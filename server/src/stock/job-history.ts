@@ -8,7 +8,7 @@ import { moment } from '../lib/ef-date.ts';
 import { RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from './dto.ts';
 import { int32 } from './items.ts';
 
-/** Where a checkout stands (CheckoutStanding.cs), as the key of its text. */
+/** Where a checkout stands, as the key of its text. */
 export const standing = (r: RecordRow): string =>
     (r.writtenOffAt !== null ? 'Written off' : r.isLost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : 'Checked out');
 

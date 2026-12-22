@@ -42,8 +42,6 @@ public static class Texts
 
     public static string ShortDate(DateOnly date) => date.ToString(T("MMM d, yyyy"), CultureInfo.CurrentCulture);
 
-    public static string ShortDate(DateTime date) => ShortDate(DateOnly.FromDateTime(date));
-
     public static string DayMonth(DateOnly date) => date.ToString(T("MMM d"), CultureInfo.CurrentCulture);
 
     /// <summary>The translations of one language; empty for English.</summary>

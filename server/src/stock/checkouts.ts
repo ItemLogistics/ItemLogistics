@@ -24,7 +24,7 @@ export interface CheckoutRecord {
     readonly kitCheckoutId: number | null;
 }
 
-/** CheckoutStanding.Of, the untranslated text. */
+/** Where a checkout stands, the untranslated text. */
 export type Standing = 'Checked out' | 'Returned' | 'Lost' | 'Written off' | 'Used';
 
 export const textColumn = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));

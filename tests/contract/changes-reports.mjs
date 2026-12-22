@@ -6,7 +6,6 @@
 // of tabs, alerts or buttons are the recorded value with the change applied, which throws when the record no longer
 // holds what it changes.
 // Where one record shows several fixes of one pull request, one entry covers it with all of them.
-import { whole } from './lib/changes.mjs';
 import { readExpected } from './lib/cases.mjs';
 
 const LANGS = ['de', 'en'], READERS = ['admin', 'manager', 'viewer'];
@@ -38,14 +37,9 @@ const digest = (field, change) => address => ({ body: { [field]: changed(address
 const file = (...fixes) => address =>
     ({ answer: { body: fixes.reduce((text, fix) => changed(address, text, fix), recorded(address).body) } });
 const csv = (lang, ...names) => names.map(name => `writes-reports-csv|rc-${name}-${lang}|admin|${lang}`);
-// A cell that starts with a carriage return or a line feed and is no number gets the apostrophe of the other formula cells
-const guardBreaks = text => text.replace(/"([\r\n]x)"/g, '"\'$1"');
 // The job of which nothing was used leaves the file
 const withoutUnusedJob = text => text.replace(/^Q-81[,;].*\n/gm, '');
 const germanDeletedItem = text => text.replaceAll('Deleted item', 'Gelöschter Artikel');
-// A cell with a carriage return is quoted
-const quoteReturns = text => text.replace(/(?<=[,\n])([^",\n]*\r[^",\n]*)(?=[,\n])/g, '"$1"');
-
 // The sentence over the list of what is out, in the page digest
 const outSentence = alerts => alerts.map(text => text
     .replace(/^(\d+) Artikel derzeit ausgeliehen \(Anzahl Ausleihen: (\d+)\)\.$/, '$1 Stück derzeit ausgeliehen (Ausleihen: $2).')
@@ -109,14 +103,6 @@ export default [
         ...each(LANGS.flatMap(lang => READERS.flatMap(who => ['reports-checkout', 'reports-checkout-client']
             .map(name => `reports|${name}|${who}|${lang}`))), digest('alerts', outSentence)),
     }, 'O2: "1 piece currently checked out (checkouts: 1)." instead of "1 items currently checked out across 1 records."'),
-    step9('reports-csv-cr', 'A cell of a report file that starts with a carriage return or a line feed is guarded like a formula',
-        each([
-            ...LANGS.flatMap(lang => csv(lang, 'checkouts-all', 'checkouts-returned', 'checkouts-lost', 'checkouts-written-off',
-                'checkouts-client', 'jobs-job', 'jobs-item', 'lost-all', 'lost-written-off', 'lost-written-off-october')),
-            ...csv('en', 'jobs-reusable', 'jobs-returned'),
-        ], file(guardBreaks)),
-        'O2: they get the apostrophe that cells with =, +, -, @ or a tab in front already get; before a whole number they stay '
-        + 'as they are.'),
     step9('reports-deleted-item', 'An item that is gone is called "Gelöschter Artikel" in German', {
         'writes-reports-data|rd-jobs-gone-admin-de|admin|de': written('e04de15d3ea4'),
         'writes-reports-data|rd-jobs-reusable-admin-de|admin|de': written('7d66b1f09197'),
@@ -129,11 +115,11 @@ export default [
         'writes-reports-data|rd-jobs-viewer-de|viewer|de': written('86650f7adaaf'),
         'writes-reports-data|rd-jobs-consumed-admin-de|admin|de': written('ce36745e5b24'),
         'writes-reports-data|rd-jobs-client-admin-de|admin|de': written('a5dd58ae6de3'),
-        ...each(csv('de', 'jobs-all'), file(withoutUnusedJob, germanDeletedItem, guardBreaks)),
-        ...each(csv('en', 'jobs-all'), file(withoutUnusedJob, guardBreaks)),
+        ...each(csv('de', 'jobs-all'), file(withoutUnusedJob, germanDeletedItem)),
+        ...each(csv('en', 'jobs-all'), file(withoutUnusedJob)),
         ...each(csv('de', 'jobs-used', 'jobs-client'), file(withoutUnusedJob, germanDeletedItem)),
-        ...each(csv('de', 'jobs-reusable', 'jobs-returned'), file(germanDeletedItem, guardBreaks)),
-    }, 'reports-jobs-used, reports-deleted-item and reports-csv-cr together, as a record belongs to one entry only.'),
+        ...each(csv('de', 'jobs-reusable', 'jobs-returned'), file(germanDeletedItem)),
+    }, 'reports-jobs-used and reports-deleted-item together, as a record belongs to one entry only.'),
     step9('reports-dashboard-staff', 'The dashboard links the reports only for who may open them', {
         'fingerprints|dashboard|staff|de': page('c25ca74fba42'),
         'fingerprints|dashboard|staff|en': page('871a540b66c0'),
@@ -152,19 +138,4 @@ export default [
     }, 'O2, for data the app itself never writes: each member with 0 per kit gets the line "Quantity per kit is not set" '
         + 'instead of any missing amount, in the order of the names; a kit that comes out below zero is listed with that number; '
         + 'the counts follow the lines.'),
-    step9('reports-inventory-cr', 'The inventory file quotes a cell that holds a carriage return',
-        each(LANGS.flatMap(lang => csv(lang, 'inventory-all')), file(quoteReturns)),
-        'O2: a spreadsheet splits the row there; the other files quote such a cell already.'),
-
-    // With the history of a client (9g)
-    step9('history-csv-cr',
-        "A cell of a client's history file that starts with a carriage return or a line feed is guarded like a formula",
-        each(LANGS.flatMap(lang => csv(lang, 'history-all', 'history-show-all', 'history-returned', 'history-lost',
-            'history-written-off', 'history-number')), file(guardBreaks)),
-        'O2, as reports-csv-cr.'),
-    step9('history-show-list', "A show with a comma, or given twice, is refused by a client's history file", {
-        'reports-odd|history-csv-{list,list-out,twice}|admin|*': whole({ status: 400, type: '', body: '' }),
-        'writes-reports-csv|rc-history-{list,list-returned,twice}-{de,en}|admin|*':
-            { answer: whole({ status: 400, type: '', body: '' }) },
-    }, 'O2: 400, as an undefined number answers today; now the names are added up as flags and the file holds another list.'),
 ];

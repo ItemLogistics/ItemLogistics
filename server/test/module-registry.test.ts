@@ -24,8 +24,8 @@ function dotnetModules(): { key: string; enabledByDefault: boolean }[] {
 
 test('the modules, their order and defaults are those of ModuleRegistry.cs', () => {
     assert.deepEqual(MODULES, dotnetModules());
-    assert.equal(MODULES.length, 11);
-    assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup']);
+    assert.equal(MODULES.length, 12);
+    assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports']);
 });
 
 test('enabledMap and isOn read module.<key>.enabled as ModuleSwitch.IsOn', () => {
@@ -34,7 +34,7 @@ test('enabledMap and isOn read module.<key>.enabled as ModuleSwitch.IsOn', () =>
     const set = db.prepare('INSERT OR REPLACE INTO "AppSettings" ("Key", "Value") VALUES (?, ?)');
     const all = enabledMap(db);
     assert.deepEqual(Object.keys(all), MODULES.map((m) => m.key));
-    assert.deepEqual(Object.entries(all).filter(([, on]) => on).map(([k]) => k), ['lookup']);
+    assert.deepEqual(Object.entries(all).filter(([, on]) => on).map(([k]) => k), ['lookup', 'reports']);
     set.run('module.jobs.enabled', 'true');
     set.run('module.lookup.enabled', 'false');
     set.run('module.sds.enabled', 'True');

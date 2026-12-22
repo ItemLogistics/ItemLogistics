@@ -75,12 +75,6 @@ public class AuthenticationService : IUserAuthService
         return admin.Username;
     }
 
-    public async Task<UserDto?> GetUserAsync(int id)
-    {
-        var user = await _userRepository.GetByIdAsync(id);
-        return user is null ? null : MapToDto(user, await GetLockedAdminIdAsync());
-    }
-
     public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
     {
         var users = await _userRepository.GetAllAsync();

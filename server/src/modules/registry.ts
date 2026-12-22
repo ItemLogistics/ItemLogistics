@@ -1,5 +1,5 @@
 // The modules of the app (#65 step 8), as ModuleRegistry.cs lists them: key, order and whether a module is on before
-// anybody switched it (only the online lookup). The frame of every page tells its scripts which are on (window.modules)
+// anybody switched it (the online lookup and the reports). The frame of every page tells its scripts which are on (window.modules)
 // and shows a few fields only when one is. test/module-registry.test.ts reads ModuleRegistry.cs and fails on another
 // key, order or default.
 import type { Db } from '../db/sqlite.ts';
@@ -22,6 +22,7 @@ export const MODULES: readonly Module[] = [
     { key: 'maintenance', enabledByDefault: false },
     { key: 'email', enabledByDefault: false },
     { key: 'lookup', enabledByDefault: true },
+    { key: 'reports', enabledByDefault: true },
 ];
 
 /** Every module and whether it is on, in the registry's order (GetEnabledMapAsync): one read of AppSettings each. */

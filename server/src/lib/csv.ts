@@ -1,4 +1,4 @@
-// The CSV files a report offers (#65 step 9), as the .NET app wrote them (CsvRow, CsvDownload): one line per row, each
+// The CSV files a report offers (#65 step 9), as the .NET app wrote them: one line per row, each
 // ending in \n, the separator of the visitor's language, a byte order mark in front.
 import type { Context } from 'hono';
 import { moment } from './ef-date.ts';
@@ -27,11 +27,16 @@ function isLong(text: string): boolean {
 }
 
 /**
- * One cell (CsvRow.Escape): a text that starts with =, +, -, @ or a tab gets a leading apostrophe, so a spreadsheet
- * shows it as text; a whole number stays as it is. Then quotes, when the text holds a separator, a quote or a line end.
+ * A text that starts with =, +, -, @ (or the full-width form of one), a tab, a carriage return or a line feed gets a
+ * leading apostrophe, so a spreadsheet shows it as text; a whole number stays as it is. The import of the inventory
+ * takes the apostrophe off again (InventoryService.ParseCsvLine, the same signs).
  */
+export const guarded = (text: string): string =>
+    (/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !isLong(text) ? `'${text}` : text);
+
+/** One cell: guarded, then in quotes when the text holds a separator, a quote or a line end. */
 export function csvCell(text: string): string {
-    const cell = /^[=+\-@\t]/.test(text) && !isLong(text) ? `'${text}` : text;
+    const cell = guarded(text);
     return /[,;"\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }
 

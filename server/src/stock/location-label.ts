@@ -1,4 +1,4 @@
-// The code on the label of a location (#65 step 10b, LocationLabel.cs), for example LOC00012. It is made from the Id, so
+// The code on the label of a location (#65 step 10b), for example LOC00012. It is made from the Id, so
 // it stays valid after a rename. It has no hyphen, because a scanner that is set to another keyboard types another
 // character for it. wwwroot/js/site.js knows the same pattern (isLocationLabel).
 import { trimNet } from '../lib/dotnet-case.ts';
