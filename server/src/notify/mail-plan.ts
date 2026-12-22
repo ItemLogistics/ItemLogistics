@@ -211,7 +211,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
     };
 }
 
-/** Starts the plan of `serve --db` (main.ts): its timer never keeps the process alive. */
+/** Starts the plan (start-parts.ts begin): its timer never keeps the process alive. */
 export function startMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
     const plan = createMailPlan(ctx, texts);
     const timer = setInterval(() => void plan.tick(), ms(PLAN_EVERY_S, ctx.second));

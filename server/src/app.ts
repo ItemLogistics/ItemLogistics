@@ -108,6 +108,8 @@ export interface AppOptions {
     readonly signin?: Partial<SignInParts>;
     /** What the server knows about itself and its tunnel (hosting/host-state.ts); without it, NO_HOST. */
     readonly host?: HostState | null;
+    /** Only `start` sets it: the app also answers the routes of routes/hosting.ts. Under .NET they stay .NET's. */
+    readonly hosting?: boolean;
 }
 
 const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
@@ -179,6 +181,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
+    if (options.hosting === true) {
+        // The routes of routes/hosting.ts register here, one line each (#65 step 12)
+    }
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
     // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.

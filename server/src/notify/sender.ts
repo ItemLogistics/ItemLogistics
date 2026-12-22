@@ -490,7 +490,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     return sender;
 }
 
-/** Starts the sender of `serve --db` (main.ts): the tick and the retention timers, which never keep the process alive. */
+/** Starts the sender (start-parts.ts begin): the tick and the retention timers, which never keep the process alive. */
 export function startSender(ctx: NotifyContext, cleanUp: CleanUpTimes = CLEANUP_TIMES): Sender {
     ctx.log('debug', 'notify-started', { event: 'notify-started', second: ctx.second, outbound: ctx.outbound });
     return createSender(ctx, { tick: true, cleanUp });

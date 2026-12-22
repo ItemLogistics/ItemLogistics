@@ -1,8 +1,10 @@
 // The arguments of `serve` (serve-args.ts): --db, --wwwroot and --zones, each with an absolute path, in any order and
-// each at most once. Anything else is a usage error.
+// each at most once. Anything else is a usage error. `start` is not available yet.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parseServeArgs } from '../src/serve-args.ts';
+import { MAIN } from './db-helpers.ts';
 
 test('serve takes --db, --wwwroot and --zones in any order', () => {
     assert.deepEqual(parseServeArgs([]), {});
@@ -21,4 +23,13 @@ test('a repeated, unknown or incomplete argument and a relative path are usage e
         ['--db', '/x.db', '--wwwroot'], ['extra'], ['toString', '/x'], ['constructor', '/x'], ['__proto__', '/x'],
         ['hasOwnProperty', '/x', '--db', '/d'], ['valueOf', '/x']])
         assert.equal(parseServeArgs(args), null, args.join(' '));
+});
+
+test('start ends with 2 and starts nothing; with an argument it is a usage error', () => {
+    for (const [args, text] of [[['start'], /^server\.mjs start is not available yet\n$/], [['start', '--db'], /^usage: /]] as const) {
+        const run = spawnSync(process.execPath, [MAIN, ...args], { encoding: 'utf8', input: '', timeout: 30_000 });
+        assert.equal(run.status, 2, run.stderr);
+        assert.match(run.stderr, text);
+        assert.equal(run.stdout, '');
+    }
 });

@@ -1,0 +1,50 @@
+// The parts both commands start (start-parts.ts, #65 step 12): nothing is sent or planned before begin, nothing new after
+// stop, and a begin that comes after stop starts nothing (a signal while the ports are still being opened).
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
+import { openParts, type Parts } from '../src/start-parts.ts';
+import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
+
+/** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms, so the plan ticks every 500 ms. */
+async function waiting(t: TestContext): Promise<{ file: string; parts: Parts; hook: Receiver }> {
+    const file = notifyDb(t);
+    const hook = await receiver(t);
+    addEndpoint(file, `${hook.base}/hook`);
+    checkout(file);
+    const parts = openParts({
+        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp: undefined, notify: { second: 100, outbound: 'loopback' },
+    });
+    t.after(parts.stop);
+    assert.ok(parts.sessions !== null && parts.notify !== null && parts.db !== null);
+    return { file, parts, hook };
+}
+
+const checkout = (file: string): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
+const planned = (file: string): boolean => fact(file, 'mail.planned-to') !== undefined;
+
+test('nothing is sent or planned before begin, and nothing new after stop', async (t) => {
+    const { file, parts, hook } = await waiting(t);
+    await pause(700);
+    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [0, 0, false]);
+
+    parts.begin();
+    await until(() => planned(file) && deliveries(file)[0]?.['State'] === 'sent');
+    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [1, 1, true]);
+
+    parts.stop();
+    await pause(100); // a tick that was going
+    sql(file, "DELETE FROM NodeState WHERE Key = 'mail.planned-to'");
+    checkout(file);
+    await pause(700);
+    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [1, 1, false]);
+});
+
+test('a begin after stop starts nothing', async (t) => {
+    const { file, parts, hook } = await waiting(t);
+    parts.stop();
+    parts.begin();
+    await pause(700);
+    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [0, 0, false]);
+});

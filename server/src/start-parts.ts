@@ -1,0 +1,65 @@
+// The parts behind the routes that both commands start, `serve` (main.ts) and `start` (front/start.ts, #65 step 12): the
+// sign-ins, the database access, the online lookups, the notification sender and the plan of the mails. openParts opens
+// them and starts the clean-ups; begin starts what sends by itself, and stop ends that first when the server stops.
+import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
+import { createLookups, type Lookups } from './lib/outbound/get.ts';
+import type { Outbound } from './lib/outbound/http.ts';
+import { useProxy } from './lib/outbound/proxy.ts';
+import { schedulePrune } from './modules/lookup/cache.ts';
+import type { Texts } from './modules/texts/catalog.ts';
+import { startMailPlan, type MailPlan } from './notify/mail-plan.ts';
+import { openNotify, startSender, type NotifyContext, type Sender } from './notify/sender.ts';
+import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp, type CleanUpTimes, type Log, type SessionStore } from './signin/store.ts';
+
+export interface PartsOptions {
+    /** The database file; without it, or without its tables, the parts are null and their routes answer 503 */
+    readonly db: string | undefined;
+    readonly env: Record<string, string | undefined>;
+    readonly texts: Texts;
+    readonly log: Log;
+    /** config.ts cleanUpTimes, notifySecond and outbound */
+    readonly cleanUp: CleanUpTimes | undefined;
+    readonly notify: { readonly second: number; readonly outbound: Outbound };
+}
+
+export interface Parts {
+    readonly sessions: SessionStore | null;
+    readonly notify: NotifyContext | null;
+    readonly db: DbAccess | null;
+    readonly outbound: Lookups;
+    /** Starts the sender and the plan of the mails; after stop it does nothing, so a start that is ended early sends nothing. */
+    begin(): void;
+    /** Claims no more and writes the results that came; a send still in flight is cut and sent again after its lease. */
+    stop(): void;
+}
+
+export function openParts({ db: file, env, texts, log, cleanUp, notify: times }: PartsOptions): Parts {
+    const sessions = openSessionStore(file, log);
+    if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
+    // The proxy variables as HttpClient read them (lib/outbound/proxy.ts), for every hop of the notifications (lib/outbound/http.ts)
+    useProxy(env, log);
+    const notify = sessions === null ? null : openNotify(file, log, times);
+    // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
+    // session store, that is without --db, without the file or without its tables.
+    const db = stepDbAccess(file, sessions);
+    const outbound = createLookups({ log, outbound: times.outbound });
+    // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
+    if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
+
+    let sender: Sender | null = null;
+    let mailPlan: MailPlan | null = null;
+    let stopped = false;
+    return {
+        sessions, notify, db, outbound,
+        begin() {
+            if (stopped || notify === null || sender !== null) return;
+            sender = startSender(notify, cleanUp ?? CLEANUP_TIMES);
+            mailPlan = startMailPlan(notify, texts);
+        },
+        stop() {
+            stopped = true;
+            mailPlan?.stop();
+            sender?.stop();
+        },
+    };
+}
