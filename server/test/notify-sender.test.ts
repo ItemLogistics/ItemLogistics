@@ -1,5 +1,5 @@
-// The sender's rules over time (src/notify/sender.ts with src/db/notify-queue.ts): one send per target (a mail domain
-// is one target), the limit of 3 with the hold after a timeout, the operator's pause, the clock rule for leases and log
+// The sender's rules over time (src/notify/sender.ts with src/db/notify-queue.ts): one send per target (mail:
+// notify-mail.test.ts), the limit of 3 with the hold after a timeout, the operator's pause, the clock rule for leases and log
 // intervals, the lease lengths, the whole back-off of a target, a TLS error, the backlog rule, no write lock for a tick
 // with nothing to do, the timer's tries while the database is busy, stop() writing what came, and the rate of the log lines.
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { dueRows, PAUSED, queueStatus, TARGETS, targetKey } from '../src/db/notify-queue.ts';
+import { dueRows, PAUSED, TARGETS } from '../src/db/notify-queue.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { ntfyPost } from '../src/notify/adapters/ntfy.ts';
 import { TEST_PUSH } from '../src/notify/render.ts';
@@ -19,6 +19,7 @@ import {
     addEndpoint, deliveries, fact, harness, MINUTE, type Harness, type LogLine, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, setting, sql,
     until,
 } from './notify-helpers.ts';
+import { smtpOn, smtpServer } from './smtp-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 const HOUR = 60 * MINUTE;
@@ -34,62 +35,6 @@ function delivery(file: string, row: Record<string, string | number | null>): vo
     sql(file, `INSERT INTO NotificationDeliveries (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`, ...Object.values(full));
     sql(file, "UPDATE NodeState SET Value = '999' WHERE Key = 'notify.expanded-to'");
 }
-
-function mailOn(file: string): void {
-    for (const [key, value] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'mj-key'], ['module.email.mailjetSecretKey', 'mj-secret'],
-        ['module.email.fromAddress', 'store@example.test']] as const) setting(file, key, value);
-}
-const mail = (file: string, n: number, to: string): void =>
-    delivery(file, { NotificationId: n, Key: String(n).padEnd(32, 'm'), Channel: 'mail', Target: to, Body: JSON.stringify({ to, subject: 'S', html: 'H', text: 'H' }) });
-
-test('mail to one domain is one target: one send at a time, also after a restart, and never more than 3 in flight', async (t) => {
-    const file = notifyDb(t);
-    const hung = await receiver(t, Array.from({ length: 20 }, () => ({ hang: true })));
-    mailOn(file);
-    mail(file, 1, 'anna@Example.test');
-    mail(file, 2, 'bert@example.test');
-    mail(file, 3, 'cora@example.test');
-    mail(file, 4, 'dora@other.test');
-    const h = harness(t, file, { mailUrl: `${hung.base}/v3.1/send` });
-    h.sender.tick();
-    await until(() => hung.got.length >= 2);
-    await pause(100);
-    assert.deepEqual(hung.got.map((g) => JSON.parse(g.body).Messages[0].To[0].Email).sort(), ['anna@Example.test', 'dora@other.test']);
-    assert.deepEqual(deliveries(file).map((d) => d['State']), ['sending', 'pending', 'pending', 'sending']);
-    // Two endpoints and an event: one more place is free, not two
-    addEndpoint(file, `${hung.base}/hook1`);
-    addEndpoint(file, `${hung.base}/hook2`);
-    event(file);
-    sql(file, "UPDATE NodeState SET Value = '0' WHERE Key = 'notify.expanded-to'");
-    h.sender.tick();
-    await until(() => hung.got.length >= 3);
-    await pause(100);
-    assert.equal(hung.got.length, 3);
-    // A sender started anew (the claims still hold): nothing more to example.test or other.test
-    const again = harness(t, file, { mailUrl: `${hung.base}/v3.1/send` });
-    again.sender.tick();
-    await pause(200);
-    assert.deepEqual(hung.got.filter((g) => g.path === '/v3.1/send').length, 2);
-});
-
-test('a recipient without a domain is never named or kept: key "mail:", name "mail (no domain)"', async (t) => {
-    const file = notifyDb(t);
-    const r = await receiver(t, [{ status: 400, body: '{"ErrorMessage":"bad"}' }]);
-    mailOn(file);
-    mail(file, 1, 'anna.mueller');
-    assert.equal(targetKey('mail', 'anna.mueller'), 'mail:');
-    assert.equal(targetKey('mail', 'a@B.test'), 'mail:b.test');
-    const h = harness(t, file, { mailUrl: `${r.base}/v3.1/send` });
-    await h.run();
-    assert.deepEqual(lines(h, 'notify-failed').map((l) => l['target']), ['mail (no domain)']);
-    const db = openDb(file);
-    t.after(() => db.close());
-    sql(file, "UPDATE NotificationDeliveries SET State = 'pending'");
-    const status = queueStatus(db, NOW);
-    assert.deepEqual(Object.keys(status.targets), ['mail:']);
-    assert.equal(status.oldestOpen?.target, 'mail:');
-    assert.ok(!JSON.stringify([status, h.lines]).includes('anna'), 'no address anywhere');
-});
 
 test('the pause: a paused sender fans out and sends nothing; resumed, it goes on', async (t) => {
     const file = notifyDb(t);
@@ -121,10 +66,10 @@ test('leases: the timeout and 60 s (ntfy 70 s, webhook 70 s, mail 75 s); a lease
     notify(file, 'notice', 'checkin', { item: 'Drill', by: 'Anna' });
     addEndpoint(file, `${hung.base}/hook`);
     event(file);
-    mailOn(file);
+    smtpOn(file, { port: String((await smtpServer(t, { on: { greeting: 'hang' } })).port) });
     sql(file, `INSERT INTO NotificationDeliveries (NotificationId, Key, Channel, Target, Body, State, Attempts, NextAt, NotAfter, CreatedAt)
         VALUES (9, ?, 'mail', 'a@b.test', '{"to":"a@b.test","subject":"S","html":"H","text":"H"}', 'pending', 0, ?, ?, ?)`, 'm'.repeat(32), NOW, NOW + HOUR, NOW);
-    const h = harness(t, file, { mailUrl: `${hung.base}/v3.1/send` });
+    const h = harness(t, file);
     h.sender.tick();
     assert.deepEqual(deliveries(file).map((d) => [d['Channel'], d['State'], (d['LeaseUntil'] as number) - NOW]).sort(),
         [['mail', 'sending', 75 * SECOND], ['ntfy', 'sending', 70 * SECOND], ['webhook', 'sending', 70 * SECOND]]);

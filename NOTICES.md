@@ -107,6 +107,16 @@ The web framework of that server, built into `node/server.mjs`.
 
 ---
 
+## nodemailer
+
+**Copyright** (c) 2011-2023 Andris Reinman  
+**License:** MIT-0  
+https://github.com/nodemailer/nodemailer/blob/master/LICENSE
+
+Sends the mails of that server over SMTP, built into `node/server.mjs`.
+
+---
+
 ## Certes
 
 **Copyright** (c) 2018 Certes Project  

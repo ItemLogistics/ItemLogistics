@@ -2049,56 +2049,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
     }
     else
     {
-        <div class="card mb-3" style="max-width: 720px;">
-            <div class="card-header fw-semibold"><i class="bi bi-envelope me-2"></i>@T("Email Delivery")</div>
-            <div class="card-body">
-                <p class="text-muted small">
-                    @THtml("Sends password-reset links through <a href=\"https://www.mailjet.com\" target=\"_blank\" rel=\"noopener\">Mailjet</a>'s API using your own account.")
-                    @T("Credentials are stored locally and only ever sent to Mailjet.")
-                </p>
-                <form method="post" asp-page-handler="SaveEmailSettings">
-                    <div class="mb-3">
-                        <label class="form-label small mb-1">@T("Mailjet API key")</label>
-                        <input type="password" name="apiKey" class="form-control" autocomplete="off"
-                               placeholder="@(Model.EmailApiKeySet ? T("•••••••••••••••• (unchanged)") : T("Enter your Mailjet API key"))" />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small mb-1">@T("Mailjet secret key")</label>
-                        <input type="password" name="secretKey" class="form-control" autocomplete="off"
-                               placeholder="@(Model.EmailSecretKeySet ? T("•••••••••••••••• (unchanged)") : T("Enter your Mailjet secret key"))" />
-                        @if (Model.EmailApiKeySet && Model.EmailSecretKeySet)
-                        {
-                            <div class="form-text"><i class="bi bi-check-circle text-success me-1"></i>@T("Mailjet credentials are configured. Leave blank to keep them.")</div>
-                        }
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small mb-1">@T("From address")</label>
-                        <input type="email" name="fromAddress" class="form-control" style="max-width:420px"
-                               value="@Model.EmailFromAddress" placeholder="no-reply@yourdomain.com" />
-                        <div class="form-text">@T("Must be a verified sender in your Mailjet account.")</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small mb-1">@T("From name") <span class="text-muted">@T("(optional)")</span></label>
-                        <input type="text" name="fromName" class="form-control" style="max-width:420px"
-                               value="@Model.EmailFromName" placeholder="Inventory Store" />
-                    </div>
-                    <div class="form-text mb-3">
-                        @THtml("Password-reset emails link back using the <strong>Public base URL</strong> set in <a href=\"/Settings?tab=general\">Settings → General</a>.")
-                    </div>
-                    <button type="submit" class="btn btn-primary">@T("Save")</button>
-                </form>
-            </div>
+        <div id="mail-settings" style="max-width: 720px;">
+            <div class="form-text mb-3 d-none">@THtml("Password-reset emails link back using the <strong>Public base URL</strong> set in <a href=\"/Settings?tab=general\">Settings → General</a>.")</div>
         </div>
-
-        <div class="card" style="max-width: 720px;">
-            <div class="card-header fw-semibold">@T("Send test email")</div>
-            <div class="card-body">
-                <form method="post" asp-page-handler="SendTestEmail" class="d-flex gap-2 flex-wrap">
-                    <input type="email" name="testAddress" class="form-control" style="max-width:320px" placeholder="you@example.com" required />
-                    <button type="submit" class="btn btn-outline-primary">@T("Send test")</button>
-                </form>
-            </div>
-        </div>
+        <script src="~/js/mail-settings.js" asp-append-version="true"></script>
     }
 }
 

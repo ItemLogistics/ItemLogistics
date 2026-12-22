@@ -18,7 +18,7 @@ export interface ActivityRow {
 export const isHosted = (env: NodeJS.ProcessEnv = process.env): boolean => equalsIgnoreCase(env['PROFESSIONAL_SERVICES_HOSTED'] ?? '', 'true');
 
 /** UserRepository.GetAdminAsync: the admin (Role 0) with the lowest Id, or null. */
-function firstAdmin(db: Db): number | null {
+export function firstAdmin(db: Db): number | null {
     const row = get(db, 'SELECT "u"."Id" FROM "Users" AS "u" WHERE "u"."Role" = 0 ORDER BY "u"."Id" LIMIT 1');
     return row === undefined ? null : int32(row['Id'], 'Id');
 }

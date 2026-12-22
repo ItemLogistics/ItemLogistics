@@ -3,12 +3,14 @@
 // in German puts back the values of the seed (or the defaults), so that the message is recorded in both languages and
 // the cases after run with the configuration they expect. The German case works on the row the English one wrote, so
 // it names it in after; it is marked cleanup, so it is sent also when the English one failed. Secrets (the ntfy
-// token, the Mailjet keys) are recorded as <secret>; whether each was stored as sent is checked before
+// token, the mail password) are recorded as <secret>; whether each was stored as sent is checked before
 // (secrets). Nothing here reaches outside: no tunnel runs, ntfy is only asked by other routes,
-// and the one mail (the forgotten password, while email delivery is set up) dies at the dead proxy of app.sh. The forms
+// and the mails (two test mails and the forgotten password, while email delivery is set up, #12) go to port 9 of this
+// computer, where nothing listens. The card's routes are here too: they save the same table. The forms
 // with an effect outside the database have a reason in NO_WRITE_CASE (lib/writes.mjs); the refusals are in
 // cases/unsafe-pages-admin.mjs.
 import { P } from '../lib/page-fixtures.mjs';
+import { noMail } from '../lib/modules.mjs';
 
 const post = (name, handler, form, more = {}) =>
     ({ name, path: `/Settings?handler=${handler}`, form, owner: '/Settings', identity: 'admin', ...more });
@@ -18,10 +20,14 @@ const pair = (name, handler, form, back, more = {}) => [
     post(`${name}-de`, handler, back, { lang: 'de', after: `${name}-en`, cleanup: true }),
 ];
 const { secret } = P;
-const [saveEmailEn, saveEmailDe] = pair('save-email-settings', 'SaveEmailSettings',
-    { apiKey: secret.mailKey, secretKey: secret.mailSecret, fromAddress: ' inventory@example.test ', fromName: 'P Inventory' },
-    { apiKey: '', secretKey: '', fromAddress: '', fromName: '' },
-    { secrets: { 'module.email.mailjetApiKey': secret.mailKey, 'module.email.mailjetSecretKey': secret.mailSecret } });
+const mail = (name, json, more = {}) => ({ name, path: '/api/mail/settings', json, ...more });
+const server = {
+    host: ' 127.0.0.1 ', port: 9, security: 'starttls', user: 'p-mail', password: secret.mail, fromAddress: ' inventory@example.test ',
+    fromName: 'P Inventory',
+};
+const saved = { after: 'mail-settings-save' };
+
+export const setUp = ({ dataDir }) => () => noMail(dataDir);
 
 export default [
     // Another zone for one request: the app keeps it in memory too, so the German case puts the seed's zone back at once
@@ -42,15 +48,24 @@ export default [
     ...pair('save-cost-settings', 'SaveCostSettings', { currency: ' € ' }, { currency: '$' }),
     ...pair('save-forecast-settings', 'SaveForecastSettings', { windowDays: '45' }, { windowDays: '30' }),
     ...pair('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false', mode: 'remain' }, { reconcileEnabled: 'true', mode: 'used' }),
-    saveEmailEn,
+    mail('mail-settings-save', server, { secrets: { 'module.email.smtpPassword': secret.mail } }),
+    { name: 'mail-settings-saved', method: 'GET', path: '/api/mail/settings', ...saved },
+    // The test mail: nobody listens there. It writes nothing
+    { name: 'mail-test', path: '/api/mail/test', json: { to: 'someone@example.test' }, ...saved },
+    { name: 'mail-test-de', path: '/api/mail/test', json: { to: 'someone@example.test' }, lang: 'de', ...saved },
     // While email delivery is set up, the forgotten password of a user with an address: the user's unused code is
-    // marked used and a new one saved (its hash and times masked); the mail to Mailjet then dies at the dead proxy of
-    // app.sh, so no PasswordResetRequested row is written and the page answers as for any name. A mail that goes out
+    // marked used and a new one saved (its hash and times masked); the mail then reaches no server,
+    // so no PasswordResetRequested row is written and the page answers as for any name. A mail that goes out
     // stays uncovered (partial in cases/unsafe-pages-auth.mjs).
     {
         name: 'forgot-password', path: '/Auth/ForgotPassword', identity: 'anonymous', owner: '/Auth/ForgotPassword',
-        form: { 'Input.UsernameOrEmail': ` ${P.email.forgot} ` }, after: 'save-email-settings-en',
+        form: { 'Input.UsernameOrEmail': ` ${P.email.forgot} ` }, ...saved,
     },
-    saveEmailDe,
+    // The stored password goes to no other server; without a password field the same server keeps it; without a user
+    // name it is deleted
+    mail('mail-settings-other-server', { ...server, host: 'mail.example.test', password: '' }, saved),
+    mail('mail-settings-other-server-de', { ...server, host: 'mail.example.test', password: '' }, { lang: 'de', ...saved }),
+    mail('mail-settings-keep', { ...server, port: 465, security: 'tls', password: '' }, saved),
+    mail('mail-settings-no-login', { ...server, port: 25, security: 'none', user: '', password: '', fromName: '' }, { after: 'mail-settings-keep' }),
     ...pair('save-public-view', 'SavePublicViewSetting', { enabled: 'false' }, { enabled: 'true' }),
 ];

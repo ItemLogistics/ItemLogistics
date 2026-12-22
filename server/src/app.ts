@@ -2,9 +2,9 @@
 // the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
 // the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
 // signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
-// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons and the internal mail routes, and
-// notify/endpoints.ts the list, create and delete of the webhook endpoints (step 6d). The simple APIs of step 7 work on
-// the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
+// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons, notify/endpoints.ts the list, create and
+// delete of the webhook endpoints (step 6d), and notify/mail-routes.ts the mail settings and the test mail (#12).
+// The simple APIs of step 7 work on the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
 // forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
 // saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
 // of options.outbound; the API keys, the reads of the Public API (/api/v1), its document and the key check of its two
@@ -33,6 +33,7 @@ import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { registerVendorRoutes } from './modules/vendors/routes.ts';
 import { registerEndpointRoutes } from './notify/endpoints.ts';
+import { registerMailRoutes } from './notify/mail-routes.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
 import type { DbAccess } from './lib/db-access.ts';
@@ -109,6 +110,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerEndpointRoutes(app, notify, texts, log);
     const db = options.db ?? null;
     const now = options.now ?? Date.now;
+    registerMailRoutes(app, { db, notify, sessions, texts, log, now });
     registerVendorRoutes(app, db, texts, now);
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);

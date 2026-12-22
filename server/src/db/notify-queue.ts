@@ -13,7 +13,8 @@ export const PAUSED = 'notify.paused';
 /** NodeState: the state of each target as JSON, {"<channel>:<target>": TargetState}. */
 export const TARGETS = 'notify.targets';
 
-export type Kind = 'notice' | 'event';
+/** mail: the anchor of mails planned with it (#13); the fan-out makes nothing of it. */
+export type Kind = 'notice' | 'event' | 'mail';
 export type DeliveryState = 'pending' | 'sending' | 'sent' | 'failed' | 'dropped';
 
 /** 32 random lower-case hex digits: a delivery's Key (X-ItemLogistics-Delivery) or a claim's token. */
@@ -161,6 +162,8 @@ export interface Delivery {
     readonly Key: string;
     readonly Channel: string;
     readonly Target: string;
+    /** Mail only: a user the mail is for; null for an address of the settings. */
+    readonly Recipient: number | null;
     readonly Body: string | null;
     readonly State: DeliveryState;
     readonly Attempts: number;
@@ -212,8 +215,19 @@ export function targetUp(db: Db, key: string): boolean {
     return true;
 }
 
-const COLUMNS = `d.Id, d.NotificationId, d.Key, d.Channel, d.Target, d.Body, d.State, d.Attempts, d.NextAt, d.NotAfter, d.CreatedAt,
-    d.LeaseUntil, n.Name FROM NotificationDeliveries d LEFT JOIN Notifications n ON n.Id = d.NotificationId`;
+/**
+ * Opens the mail server again (settings saved, or a test mail got through). If it was down or paused, the waiting mails
+ * go at once instead of at the time it was to be tried again; with the server up nothing is touched, so repeated test
+ * mails do not use up the attempts of an address that is refused for a while.
+ */
+export function mailUp(db: Db, now: number): boolean {
+    if (!targetUp(db, MAIL_TARGET)) return false;
+    run(db, "UPDATE NotificationDeliveries SET NextAt = ? WHERE Channel = 'mail' AND State = 'pending'", int(now));
+    return true;
+}
+
+const COLUMNS = `d.Id, d.NotificationId, d.Key, d.Channel, d.Target, d.Recipient, d.Body, d.State, d.Attempts, d.NextAt, d.NotAfter,
+    d.CreatedAt, d.LeaseUntil, n.Name FROM NotificationDeliveries d LEFT JOIN Notifications n ON n.Id = d.NotificationId`;
 const ONE = 'AND d.Channel = :channel AND d.Target = :target ORDER BY d.Id LIMIT 1';
 
 /**
@@ -314,18 +328,17 @@ export function webhookStatus(db: Db, endpointId: number, status: string, sentAt
     return run(db, 'UPDATE WebhookEndpoints SET LastStatus = ?, LastSentAt = ? WHERE Id = ?', status, sentAt, int(endpointId)) === 1;
 }
 
+/** The one target of every mail, whatever its recipient: the mail server. */
+export const MAIL_TARGET = 'mail:server';
 /**
- * The key of a target in the target states and in `notify status`: channel and target, but a mail delivery's target is
- * its recipient's domain (#13), so no address is stored there or printed; mail to one domain backs off together.
+ * The key of a target in the target states and in `notify status`: channel and target, but all mail is one target, so
+ * no address is stored there or printed, and a wrong password is tried once, not once per recipient.
  */
-export const targetKey = (channel: string, target: string): string => (channel === 'mail' ? `mail:${mailDomain(target)}` : `${channel}:${target}`);
-/** The domain of a recipient address, in lower case; '' for a value without '@', never the value itself. */
-export const mailDomain = (address: string): string => (address.includes('@') ? address.slice(address.lastIndexOf('@') + 1).toLowerCase() : '');
-// targetKey in SQL (rtrim keeps the address up to its last '@', which replace then cuts off)
-const TARGET_KEY = `CASE WHEN Channel <> 'mail' THEN Channel || ':' || Target WHEN instr(Target, '@') = 0 THEN 'mail:'
-    ELSE 'mail:' || lower(replace(Target, rtrim(Target, replace(Target, '@', '')), '')) END`;
+export const targetKey = (channel: string, target: string): string => (channel === 'mail' ? MAIL_TARGET : `${channel}:${target}`);
+// targetKey in SQL
+const TARGET_KEY = `CASE WHEN Channel = 'mail' THEN '${MAIL_TARGET}' ELSE Channel || ':' || Target END`;
 
-/** The targets (keys as targetKey) with a live claim: a mail domain is busy while any of its addresses is. */
+/** The targets (keys as targetKey) with a live claim: the mail server is busy while any address is. */
 export function liveTargets(db: Db, w: Window): Set<string> {
     return new Set(db.prepare(`SELECT DISTINCT ${TARGET_KEY} AS target FROM NotificationDeliveries WHERE State = 'sending' AND ${LIVE}`)
         .all(lease(w)).map((r) => String(r['target'])));

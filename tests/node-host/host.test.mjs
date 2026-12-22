@@ -407,19 +407,19 @@ test('a hung Node: a signed-in page, API call and sign-out get 503 with Retry-Af
     app('stop');
 });
 
-// While Node takes the notification and mail routes and never answers (#65 step 6c): the Test buttons of ntfy and
-// webhooks and the webhook endpoints (step 6d) get the 503 of a forwarded route (after 15 s), the test mail says
-// Mailjet cannot be reached, the forgot-password link still shows (Node reads the mail settings itself since step 8h;
+// While Node takes the notification routes and the test mail and never answers (#65 step 6c, #12): the Test buttons of
+// ntfy and webhooks, the webhook endpoints (step 6d) and the test mail get the 503 of a forwarded route (after 15 s),
+// the forgot-password link still shows (Node reads the mail settings itself since step 8h;
 // the forgot page is Node's own since 8i and sends its mail in process), and a stock change still saves and queues its
 // messages, which wait in the database until Node sends them.
-test('a hung Node: the notification tests get 503, the test mail cannot reach Mailjet, a stock change still queues', async () => {
+test('a hung Node: the notification tests and the test mail get 503, a stock change still queues', async () => {
     const flag = join(spyDir, 'hang-notify');
     app('start', { REAL_NODE: nodeExe, ITEMLOGISTICS_NODE_EXE: join(root, 'tests/node-host/hang-node.sh'), HANG_NOTIFY: flag });
     const db = new DatabaseSync(join(data, port, 'inventory-dev.db'), { timeout: 5000 });
     const sql = (text, ...values) => db.prepare(text).all(...values);
     try {
-        for (const [key, value] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'node-host-key'],
-            ['module.email.mailjetSecretKey', 'node-host-secret'], ['module.email.fromAddress', 'inventory@example.test'],
+        for (const [key, value] of [['module.email.enabled', 'true'], ['module.email.smtpHost', '127.0.0.1'],
+            ['module.email.smtpPort', '9'], ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'inventory@example.test'],
             ['module.webhooks.enabled', 'true'], ['ntfy.notify.lowstock', 'true']]) {
             sql('DELETE FROM AppSettings WHERE Key = ?', key);
             sql("INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')", key, value);
@@ -460,7 +460,7 @@ test('a hung Node: the notification tests get 503, the test mail cannot reach Ma
         // At once: each waits the 15 s of a Node that does not answer
         const hung = [{ method: 'POST', path: '/api/ntfy/test' }, { method: 'POST', path: `/api/webhooks/${id}/test` },
             { method: 'GET', path: '/api/webhooks' }, { method: 'POST', path: '/api/webhooks', json: { url: 'http://127.0.0.1:9/other' } },
-            { method: 'POST', path: `/api/webhooks/${id}/delete` }];
+            { method: 'POST', path: `/api/webhooks/${id}/delete` }, { method: 'POST', path: '/api/mail/test', json: { to: 'admin@example.test' } }];
         await Promise.all(hung.map(async request => {
             const started = Date.now();
             const res = await as(request);
@@ -469,11 +469,6 @@ test('a hung Node: the notification tests get 503, the test mail cannot reach Ma
             assert.ok(seconds >= 14 && seconds < 30, `${request.method} ${request.path} answered after ${seconds} s`);
         }));
         assert.deepEqual(endpoints(), hooksBefore, 'nothing created or deleted');
-        let started = Date.now();
-        const mail = await as({ method: 'POST', path: '/Settings?handler=SendTestEmail', form: { testAddress: 'admin@example.test' } });
-        assert.equal(mail.status, 302);
-        assert.match(decodeURIComponent(mail.headers.get('location').replace(/\+/g, ' ')), /error=Could not reach Mailjet: Node server unavailable/);
-        assert.ok((Date.now() - started) / 1000 < 25, 'the test mail waits at most 20 s');
         assert.match((await get('/Auth/Login')).text, /\/Auth\/ForgotPassword/, 'the link shows: Node decides in process');
 
         sql(`INSERT INTO InventoryItems (Name, Quantity, MinimumQuantity, LocationRequired, IsPublic, IsMetadataMatched, CreatedAt,

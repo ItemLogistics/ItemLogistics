@@ -1,5 +1,5 @@
 // The notification routes of Node (src/notify/routes.ts): the two Test buttons, answered as the .NET handlers answer
-// them (the shapes recorded in tests/contract/expected), and the internal mail routes with their checks.
+// them (the shapes recorded in tests/contract/expected). The mail routes: mail-routes.test.ts.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -13,10 +13,10 @@ import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 const KEY = newKey();
 const JSON_TYPE = 'application/json; charset=utf-8';
 
-function app(t: { after(fn: () => void): void }, file: string | null, mailUrl?: string) {
+function app(t: { after(fn: () => void): void }, file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log, mailUrl };
+    const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
     const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx });
     const call = (path: string, options: { roles?: string; culture?: string; body?: string; key?: string | null } = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en' };
@@ -121,39 +121,4 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     lock.prepare('COMMIT').run();
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints')[0]!['LastStatus'], '503', 'left out');
     assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), ['warn']);
-});
-
-test('mail send: the checks of the body, the reasons, and a log line without the address', async (t) => {
-    const file = notifyDb(t);
-    const quoted = '{"Messages":[{"Errors":[{"ErrorMessage":"\\"anna.mueller\\" is an invalid email address.","ErrorRelatedTo":["To[0].Email"]}]}]}';
-    const r = await receiver(t, [{ status: 200 }, { status: 400, body: '{"ErrorMessage":"Invalid sender"}' }, { status: 400, body: quoted }]);
-    const { call, lines } = app(t, file, `${r.base}/v3.1/send`);
-    const mail = { to: 'anna@example.test', subject: 'S', html: '<p>H</p>', text: 'H' };
-    const send = (body: unknown) => call('/internal/mail/send', { body: typeof body === 'string' ? body : JSON.stringify(body) });
-    for (const bad of [{ ...mail, extra: 'x' }, { to: 'a@b.test', subject: 'S', html: 'H' }, { ...mail, text: 5 }, { ...mail, subject: null }, 'not json',
-        [mail], { ...mail, html: 'x'.repeat(1024 * 1024) }])
-        assert.equal((await send(bad)).status, 400, JSON.stringify(bad).slice(0, 80));
-    const addresses = ['a@b.test\r\nBcc: x@y.test', 'a@b.test\n', 'a@b.test,c@d.test', 'a@b.test;c@d.test', '', ' \u0085', `${'a'.repeat(314)}@b.test`];
-    // Not set up comes first, as EmailSender checked it before it sent; then an address Node does not send to is refused
-    for (const to of [mail.to, addresses[0]!]) assert.deepEqual(await (await send({ ...mail, to })).json(), { reason: 'not-configured', status: 0, message: null, field: null });
-    for (const [key, value] of [['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'], ['module.email.fromAddress', 'a@b.test']] as const)
-        setting(file, key, value);
-    for (const to of addresses) assert.deepEqual(await (await send({ ...mail, to })).json(), { reason: 'refused', status: 0, message: null, field: null }, JSON.stringify(to));
-    assert.equal(r.got.length, 0);
-    assert.deepEqual(await (await send(mail)).json(), { reason: 'sent', status: 200, message: null, field: null });
-    assert.equal(JSON.parse(r.got[0]!.body).Messages[0].To[0].Email, 'anna@example.test');
-    assert.deepEqual(await (await send({ ...mail, to: `${'a'.repeat(300)}@b.test` })).json(), { reason: 'rejected', status: 400, message: 'Invalid sender', field: null });
-    // An address Mailjet refuses goes to Mailjet, as EmailSender sent it; its message comes back whole, the log masks it
-    assert.deepEqual(await (await send({ ...mail, to: 'anna.mueller' })).json(),
-        { reason: 'rejected', status: 400, message: '"anna.mueller" is an invalid email address.', field: 'To[0].Email' });
-    const dead = app(t, file, `http://127.0.0.1:${await freePort()}/v3.1/send`);
-    const answer = await dead.call('/internal/mail/send', { body: JSON.stringify(mail) });
-    assert.deepEqual(await answer.json(), { reason: 'unreachable', status: 0, message: 'refused', field: null });
-    lines.push(...dead.lines);
-    const failed = lines.filter((l) => l.msg === 'mail-failed');
-    assert.deepEqual(failed.map((l) => [l.level, l['reason'], l['status'], l['message']]),
-        [['error', 'not-configured', 0, null], ['error', 'not-configured', 0, null], ...addresses.map(() => ['error', 'refused', 0, null]),
-            ['error', 'rejected', 400, 'Invalid sender'], ['error', 'rejected', 400, '"<recipient>" is an invalid email address.'],
-            ['error', 'unreachable', 0, 'refused']]);
-    assert.ok(!/anna@|aaaa@|anna\.mueller/.test(JSON.stringify(lines)), 'no address in the log');
 });

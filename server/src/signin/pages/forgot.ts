@@ -47,7 +47,7 @@ import { forgotPage, type ForgotView } from './views.ts';
 
 export const FORGOT_PATH = '/Auth/ForgotPassword';
 /** What the mail is sent with: the notify context's options (sender.ts). */
-export type MailOptions = Pick<NotifyContext, 'second' | 'outbound' | 'mailUrl'>;
+export type MailOptions = Pick<NotifyContext, 'second' | 'outbound'>;
 
 const ready = (d: Db): boolean => isOn(d, 'email') && mailReady(mailSettings(d));
 

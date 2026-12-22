@@ -292,7 +292,7 @@ s_pages_airgap() {
   check "it offers the zones of zones.json, in their order" python3 /root/py/zones.py /tmp/page.html "$DATA/zones.json"
   check "the first admin through the setup page, signed in" admin_in
   check "a Manager, a Viewer and a Staff account, each signed in" the_roles
-  check "mail ready (dummy keys; nothing can be sent), so the forgot-password page opens" mail_ready
+  check "mail ready (a mail server nobody runs), so the forgot-password page opens" mail_ready
   sheets=$(for s in $GUIDE_SHEETS; do printf '/guide/%s ' "$s"; done)
   n=0
   for j in $ROLE_JARS; do
@@ -337,10 +337,27 @@ s_pages_airgap() {
 
 # 4. The reset page with each kind of host name, under N-1 and under N.
 RESET_HOSTS="il-ctest il-ctest.ctest.internal 10.77.0.1 localhost ctest-web.example 198.51.100.20"
+# mail_ready: a mail server nobody runs. A release from before #12 needs keys of its own to call mail ready: their names
+# are read from its files, and they get dummy values.
 mail_ready() {
-  setting module.email.enabled true && setting module.email.mailjetApiKey ctest-key \
-    && setting module.email.mailjetSecretKey ctest-secret && setting module.email.fromAddress app@ctest.example \
-    && systemctl restart itemlogistics && wait_health 60
+  mkdir -p /root/py
+  cat >/root/py/mailkeys.py <<'EOF'
+import os, re
+# .NET keeps its texts in UTF-16, server.mjs in UTF-8
+wide = re.compile(b'm\0o\0d\0u\0l\0e\0\\.\0e\0m\0a\0i\0l\0\\.\0(?:[A-Za-z]\0)+')
+plain = re.compile(rb'module\.email\.[A-Za-z]+')
+found = set()
+for name in ('InventoryStore.App', 'node/server.mjs'):
+    data = open(os.path.join('/opt/itemlogistics/current', name), 'rb').read()
+    found.update(m.replace(b'\0', b'').decode() for m in wide.findall(data) + plain.findall(data))
+found = {key for key in found if key.endswith('Key')}
+print(*sorted(found))
+EOF
+  setting module.email.enabled true && setting module.email.fromAddress app@ctest.example \
+    && setting module.email.smtpHost 127.0.0.1 && setting module.email.smtpPort 9 && setting module.email.smtpSecurity none || return 1
+  keys=$(python3 /root/py/mailkeys.py) || return 1
+  for key in $keys; do setting "$key" ctest-dummy || return 1; done
+  systemctl restart itemlogistics && wait_health 60
 }
 # jar_cookies <jar>: the jar's cookies as one Cookie header value. With its own Host header curl picks the cookies by
 # that name, so a request with another Host sends them this way (#HttpOnly_ lines are cookies too).
@@ -373,7 +390,7 @@ s_n1_reset_hosts() {
   check "install N-1 ($N1)" install_n1
   check "healthy on N-1" wait_health 30
   check "N-1: the first admin through its setup page" setup_admin
-  check "N-1: mail ready (dummy keys; nothing can be sent), no public base URL" mail_ready
+  check "N-1: mail ready (a mail server nobody runs), no public base URL" mail_ready
   expect "N-1: no public base URL" "$(sql "SELECT count(*) FROM AppSettings WHERE Key = 'app.publicBaseUrl' AND Value <> '';")" 0
   before=$(answers)
   note "N-1: $before"

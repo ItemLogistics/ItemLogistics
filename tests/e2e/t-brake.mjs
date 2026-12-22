@@ -6,7 +6,7 @@
 //   - another account from the same address signs in
 //   - a second browser that signed in to the account before (the known-browser cookie) still signs in
 //   - the app log names the wait once, without the account
-//   - with mail set up (a dummy Mailjet account, as t-mail.sh; put back at the end): 5 reset requests for the account,
+//   - with mail set up (a server nobody runs, as t-mail.sh; put back at the end): 5 reset requests for the account,
 //     then the forgot page's wait text in English and German; the known browser's request still gets the confirmation
 // No check waits for a wait to end: server/test/signin-brake.test.ts and signin-forgot.test.ts do that with their own
 // clocks.
@@ -76,8 +76,8 @@ ok(logged.length === 1 && /sign-in brake: login from (127\.0\.0\.1|::1) waits 15
 
 // The forgot page, with mail set up for the length of this part
 const db = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
-const MAIL = [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'dummy'], ['module.email.mailjetSecretKey', 'dummy'],
-  ['module.email.fromAddress', 'app@example.test']];
+const MAIL = [['module.email.enabled', 'true'], ['module.email.smtpHost', '127.0.0.1'], ['module.email.smtpPort', '9'],
+  ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'app@example.test']];
 const kept = MAIL.map(([key]) => db.prepare('SELECT Key, Value, UpdatedAt FROM AppSettings WHERE Key = ?').get(key));
 for (const kv of MAIL) db.prepare("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')").run(...kv);
 // One request through the forgot form; the answer's status and the text of the page's alert

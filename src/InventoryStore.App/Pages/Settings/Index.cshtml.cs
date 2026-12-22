@@ -32,7 +32,6 @@ public partial class IndexModel : PageModel
     private readonly INumberTemplateService _numbers;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly InventoryStore.App.Modules.IModuleRegistry _modules;
-    private readonly IEmailSender _emailSender;
     private readonly InventoryStore.Application.Interfaces.Services.IHostingMode _hostingMode;
     private readonly InventoryStore.Domain.Interfaces.Repositories.IUserRepository _userRepository;
     private readonly DatabaseBackup _backup;
@@ -106,10 +105,6 @@ public partial class IndexModel : PageModel
     public int    ForecastWindowDays { get; private set; } = 30;
     public bool   KitsReconcileEnabled { get; private set; }
     public string KitsReconcileMode    { get; private set; } = "used";
-    public bool    EmailApiKeySet   { get; private set; }
-    public bool    EmailSecretKeySet { get; private set; }
-    public string? EmailFromAddress { get; private set; }
-    public string? EmailFromName    { get; private set; }
 
     // General tab — public base URL, used wherever the app needs to build an absolute,
     // externally-reachable URL server-side (currently: password-reset links).
@@ -117,7 +112,7 @@ public partial class IndexModel : PageModel
 
     // Hosted-mode gating: when the server runs PROFESSIONAL_SERVICES_HOSTED=true, only the
     // primary (first-created) admin may view/edit settings that are sensitive enough to matter
-    // for a hosted customer's trust boundary -- currently the Mailjet credentials and the public
+    // for a hosted customer's trust boundary -- currently the mail server and the public
     // base URL (which a malicious admin could otherwise point at a domain they control to steal
     // other users' password-reset tokens). Any admin may manage these in self-hosted mode.
     public bool    CanManageProtectedSettings { get; private set; }
@@ -136,7 +131,6 @@ public partial class IndexModel : PageModel
         TunnelService tunnel,
         ICategoryService categoryService, ITagService tagService, IInventoryService inventoryService, ILocationService locations,
         INumberTemplateService numbers, IHttpContextAccessor httpContextAccessor, InventoryStore.App.Modules.IModuleRegistry modules,
-        IEmailSender emailSender,
         InventoryStore.Application.Interfaces.Services.IHostingMode hostingMode,
         InventoryStore.Domain.Interfaces.Repositories.IUserRepository userRepository,
         DatabaseBackup backup, InternetSwitches switches, UpdateCheckService updates,
@@ -153,7 +147,6 @@ public partial class IndexModel : PageModel
         _numbers              = numbers;
         _httpContextAccessor  = httpContextAccessor;
         _modules              = modules;
-        _emailSender          = emailSender;
         _hostingMode          = hostingMode;
         _userRepository       = userRepository;
         _backup               = backup;
@@ -234,11 +227,6 @@ public partial class IndexModel : PageModel
             ForecastWindowDays = int.TryParse(await _settingsService.GetAsync("module.forecast.windowdays"), out var w) && w > 0 ? w : 30;
             KitsReconcileEnabled = await _settingsService.GetAsync("module.kits.reconcile") == "true";
             KitsReconcileMode    = await _settingsService.GetAsync("module.kits.reconcile.mode") ?? "used";
-
-            EmailApiKeySet    = !string.IsNullOrWhiteSpace(await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.ApiKeySettingKey));
-            EmailSecretKeySet = !string.IsNullOrWhiteSpace(await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.SecretKeySettingKey));
-            EmailFromAddress  = await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.FromAddressSettingKey);
-            EmailFromName     = await _settingsService.GetAsync(InventoryStore.App.Email.EmailSender.FromNameSettingKey);
         }
 
         if (tab == "notifications")
@@ -827,44 +815,6 @@ public partial class IndexModel : PageModel
         await _settingsService.SetAsync("module.kits.reconcile", reconcileEnabled ? "true" : null);
         await _settingsService.SetAsync("module.kits.reconcile.mode", mode == "remain" ? "remain" : "used");
         return RedirectWithMessage("modules", success: T("Kit settings saved."), section: "kits");
-    }
-
-    // Blank apiKey/secretKey means "keep the existing value" (mirrors the not-shown password input) --
-    // there is no way to clear them back to unconfigured from this form, only replace them.
-    public async Task<IActionResult> OnPostSaveEmailSettingsAsync(
-        string? apiKey, string? secretKey, string? fromAddress, string? fromName)
-    {
-        if (!User.IsInRole("Admin")) return Forbid();
-        CurrentUserId = User.GetIdentity().userId;
-        if (!await ComputeCanManageProtectedSettingsAsync()) return Forbid();
-
-        if (!string.IsNullOrWhiteSpace(apiKey))
-            await _settingsService.SetAsync(InventoryStore.App.Email.EmailSender.ApiKeySettingKey, apiKey.Trim());
-        if (!string.IsNullOrWhiteSpace(secretKey))
-            await _settingsService.SetAsync(InventoryStore.App.Email.EmailSender.SecretKeySettingKey, secretKey.Trim());
-        await _settingsService.SetAsync(InventoryStore.App.Email.EmailSender.FromAddressSettingKey,
-            string.IsNullOrWhiteSpace(fromAddress) ? null : fromAddress.Trim());
-        await _settingsService.SetAsync(InventoryStore.App.Email.EmailSender.FromNameSettingKey,
-            string.IsNullOrWhiteSpace(fromName) ? null : fromName.Trim());
-
-        return RedirectWithMessage("modules", success: T("Email settings saved."), section: "email");
-    }
-
-    public async Task<IActionResult> OnPostSendTestEmailAsync(string testAddress)
-    {
-        if (!User.IsInRole("Admin")) return Forbid();
-        CurrentUserId = User.GetIdentity().userId;
-        if (!await ComputeCanManageProtectedSettingsAsync()) return Forbid();
-
-        if (string.IsNullOrWhiteSpace(testAddress))
-            return RedirectWithMessage("modules", error: T("Enter an address to send the test email to."), section: "email");
-
-        var result = await _emailSender.SendAsync(testAddress.Trim(), T("Inventory Store test email"),
-            "<p>" + T("This is a test email from your Inventory Store instance. If you received this, email delivery is working.") + "</p>");
-
-        return result.Succeeded
-            ? RedirectWithMessage("modules", success: T("Test email sent to {0}.", testAddress.Trim()), section: "email")
-            : RedirectWithMessage("modules", error: result.Error, section: "email");
     }
 
     public async Task<IActionResult> OnPostSavePublicViewSettingAsync(bool enabled)

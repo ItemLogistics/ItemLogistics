@@ -53,7 +53,7 @@ test('status: the brake, the mark, the waiting notifications, each target and th
         targets: {
             'ntfy:ntfy': { state: 'paused', reason: 'auth', since: new Date(NOW - 60_000).toISOString(), open: 0, failed24h: 0 },
             'webhook:1': { state: 'up', reason: null, since: null, open: 1, failed24h: 1 },
-            'mail:example.test': { state: 'up', reason: null, since: null, open: 1, failed24h: 0 },
+            'mail:server': { state: 'up', reason: null, since: null, open: 1, failed24h: 0 },
         },
         oldestOpen: { id: 1, target: 'webhook:1', createdAt: new Date(NOW - 90_000).toISOString(), ageS: 90 },
     });

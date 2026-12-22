@@ -1,7 +1,7 @@
 {
 "/css/phone.css": "tcYjBYp_aMhC9s1KyVgWn11ZDYnmiFxV11o1gTmjXtw",
 "/css/site.css": "OmxqJ5VN7x7lTpucsOCDHVgTu6_1QtbshT2nUCu42UQ",
-"/i18n/de.js": "7ff2bd1b8b7b",
+"/i18n/de.js": "1f88b13650d1",
 "/js/app-config.js": "uh4ZWfnGrbFsivv2opTGH_7xiwD5PZ7lqQotvD1MeVA",
 "/js/barcode-scanner.js": "UmmC_VTcdQFI490_378LNjJHj9-j7RAp3KIMn-7vEUk",
 "/js/client-pick.js": "mhWdyr88RI9NlVywec5M0Tr8jKYqD8r7i4KT1TibjcI",
@@ -13,6 +13,7 @@
 "/js/location-card.js": "-xeQIVhc8-segRPeLrf0eRtqGqL3eY6tjVOtAKQE-ro",
 "/js/login.js": "K4KiJ53KgPwkynh9nBP4SpEYmCQWvVTfujZ7NX1ks3E",
 "/js/lookup-sources.js": "AgPmVpxY5KsmjIK7JgzIcSjLnIGRoGfU_90ewglNut4",
+"/js/mail-settings.js": "oX1-qYCnd9_Y5VZzBW7CcgaprgdNTrUjuPan93X8nHU",
 "/js/own-number.js": "CGdjnTdYM05PGMs7Qf1c3ThpAk8XRzm9XaxqfZF51w4",
 "/js/public-view.js": "pU1s96gYas0xM4fDCWArameSrqZrKxnAqL1OdblYf1Y",
 "/js/pwa.js": "YM1dIpujIayw52EGdfdwQIor9OTLmvxxiQAqCVyEMVg",

@@ -132,6 +132,19 @@ export function candidateTokens(cookieHeader: string | undefined): string[] {
     return [...tokens];
 }
 
+/**
+ * The account behind a request, from its cookies: the first of candidateTokens the session service knows, else null. The
+ * check refuses an ended sign-in, a suspended account and one made anew under an old id. For the routes that depend on
+ * who asks, not only on the role (the mail settings of a provider-hosted site, #12).
+ */
+export function sessionUser(cookieHeader: string | undefined, sessions: SessionStore): number | null {
+    for (const token of candidateTokens(cookieHeader)) {
+        const known = sessions.check(token);
+        if (known !== null) return known.userId;
+    }
+    return null;
+}
+
 export function registerLogout(app: Hono, store: SessionStore | null, log: Log): void {
     app.post(LOGOUT_PATH, async (c) => {
         if (store === null) return empty(c, 503);

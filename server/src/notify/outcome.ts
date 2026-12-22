@@ -45,7 +45,7 @@ export function outcome(f: InFlight, sent: Sent, now: number, second: number): P
             return { result: { ...base, state: 'failed', attempts: 0, nextAt: row.NextAt }, key, target: 'up', webhook, log: failLog(true) };
         case 'auth':
             return { result: { ...base, state: 'pending', attempts: -1, nextAt: now }, key, webhook,
-                target: { state: 'paused', reason: 'auth', since: now, retryAt: now, step: 0, fingerprint: resolved.fingerprint }, log: null };
+                target: { state: 'paused', reason: o.reason ?? 'auth', since: now, retryAt: now, step: 0, fingerprint: resolved.fingerprint }, log: null };
         case 'unreachable':
             return { result: { ...base, state: 'pending', attempts: -1, nextAt: now }, key, webhook, target: 'down', log: null };
     }

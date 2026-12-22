@@ -2,18 +2,19 @@
 //   - plan: what a new row of Notifications becomes at fan-out (render.ts with the settings as they are then): one ntfy
 //     delivery for a notice that is switched on, one webhook delivery per enabled endpoint that subscribes to an event.
 //   - resolve and send: a claimed delivery with what it needs at send time (the server, topic and token of ntfy, the
-//     endpoint and its secret), or the reason it is dropped (endpoint deleted or disabled, module off, topic cleared);
+//     endpoint and its secret), or the reason it is dropped (endpoint deleted or disabled, module off, topic cleared, no
+//     user left who gets mail at this address);
 //     then the send itself and what its answer means (rules.ts).
 // Secrets are read here, at each send, and kept only for that send.
-import { mailDomain, type Delivery, type NotificationRow, type Plan } from '../db/notify-queue.ts';
+import type { Delivery, NotificationRow, Plan } from '../db/notify-queue.ts';
 import type { Db } from '../db/sqlite.ts';
-import { mailReady, sendMail, type Message } from './adapters/mail/index.ts';
-import { mailjetFingerprint } from './adapters/mail/mailjet.ts';
+import { mailFingerprint, mailOutcome, mailReady, sendMail, type Message } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyFingerprint, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
 import { post, type Outbound } from '../lib/outbound/http.ts';
+import { mailUsers } from './mail-people.ts';
 import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
-import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Answer, type Channel, type Outcome } from './rules.ts';
+import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Outcome } from './rules.ts';
 import { moduleOn } from '../lib/settings.ts';
 import {
     enabledEndpoints, endpoint, mailSettings, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
@@ -24,6 +25,7 @@ export function planner(db: Db, now: number, second: number): (row: Notification
     let ntfy: NtfySettings | undefined;
     let hooks: { on: boolean; endpoints: Endpoint[] } | undefined;
     return (row) => {
+        if (row.Kind === 'mail') return { deliveries: [] }; // the anchor of mails planned with it (#13)
         if (row.CreatedAt < now - ms(TOO_OLD_S, second)) return { skipped: 'too-old' };
         if (typeof row.Payload !== 'string' || row.Payload.length > MAX_PAYLOAD_CHARS) throw new BadRow('payload too large');
         let payload: unknown;
@@ -86,10 +88,12 @@ export function resolve(db: Db, row: Delivery): Resolved {
             if (!moduleOn(db, 'email')) return { drop: 'module-off' };
             const settings = mailSettings(db);
             if (!mailReady(settings)) return { drop: 'not-configured' };
+            // A mail to users (#13) goes while any active one with a ticked role has this address: two may share it
+            const address = row.Target.toLowerCase();
+            if (row.Recipient !== null && !mailUsers(db).some((u) => u.address.toLowerCase() === address)) return { drop: 'recipient-gone' };
             const message = parsed<Message>(row.Body);
             if (message === undefined) return { drop: 'bad-row' };
-            const domain = mailDomain(row.Target);
-            return { channel: 'mail', name: domain === '' ? 'mail (no domain)' : `mail (${domain})`, fingerprint: mailjetFingerprint(settings), settings, message };
+            return { channel: 'mail', name: 'mail', fingerprint: mailFingerprint(settings), settings, message };
         }
         default:
             return { drop: 'unknown-channel' };
@@ -103,16 +107,13 @@ export interface Sent {
 }
 
 /** Sends a resolved delivery once. */
-export async function send(r: Exclude<Resolved, { drop: string }>, key: string, options: { second: number; outbound: Outbound; mailUrl?: string }): Promise<Sent> {
-    let answer: Answer;
+export async function send(r: Exclude<Resolved, { drop: string }>, key: string, options: { second: number; outbound: Outbound }): Promise<Sent> {
     if (r.channel === 'mail') {
-        const result = await sendMail(r.settings, r.message, options);
-        answer = result.status > 0 ? { status: result.status, retryAfter: null, body: '' }
-            : { error: result.reason === 'timeout' ? 'timeout' : result.reason === 'not-configured' ? 'error' : 'unreachable' };
-    } else {
-        const request = r.channel === 'ntfy' ? ntfyPost(r.settings, r.push, options.second)
-            : webhookPost(r.endpoint, r.event, r.body, key, options.second);
-        answer = await post(request, options.outbound);
+        const result = await sendMail(r.settings, r.message, { ...options, key });
+        return { outcome: mailOutcome(result), status: result.status > 0 ? String(result.status) : 'error' };
     }
-    return { outcome: classify(r.channel as Channel, answer), status: 'status' in answer ? String(answer.status) : 'error' };
+    const request = r.channel === 'ntfy' ? ntfyPost(r.settings, r.push, options.second)
+        : webhookPost(r.endpoint, r.event, r.body, key, options.second);
+    const answer = await post(request, options.outbound);
+    return { outcome: classify(r.channel, answer), status: 'status' in answer ? String(answer.status) : 'error' };
 }

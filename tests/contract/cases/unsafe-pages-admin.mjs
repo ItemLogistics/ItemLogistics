@@ -1,7 +1,7 @@
 // The Admin-only page handlers of the Settings page that change the configuration: the general tab, connections,
-// notifications, HTTPS and tunnels, modules, email, the database restore and the public view. Where a form can be
+// notifications, HTTPS and tunnels, modules, the database restore and the public view. Where a form can be
 // refused before anything is saved, Admin gets such a form (a time zone or address that is none, an unknown module,
-// no file, no address); a contract run has a reverse proxy in front (app.sh), so the HTTPS and tunnel forms stop at
+// no file); a contract run has a reverse proxy in front (app.sh), so the HTTPS and tunnel forms stop at
 // its lock. The others save whatever they get, so they are sent only to the identities they refuse; the antiforgery
 // check still runs first for every signed-in role, Admin included (noCsrfAs). withoutCsrf adds each request once
 // more without the token.
@@ -34,8 +34,6 @@ export default withoutCsrf([
     refusalOnly('save-cost-settings', 'SaveCostSettings', { currency: '' }, 'saves the currency on any form (C7)'),
     refusalOnly('save-forecast-settings', 'SaveForecastSettings', { windowDays: '0' }, 'saves the window on any form (C7)'),
     refusalOnly('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false' }, 'saves the settings on any form (C7)'),
-    refusalOnly('save-email-settings', 'SaveEmailSettings', { apiKey: '', fromAddress: '' }, 'saves the sender on any form (C7)'),
-    post('send-test-email-empty', 'SendTestEmail', { testAddress: ' ' }, { partial: 'an address sends a mail through Mailjet' }),
 
     // No file: refused before the database is touched.
     post('restore-backup-empty', 'RestoreBackup', {}, { partial: 'a backup file replaces the whole database (C7)' }),

@@ -46,12 +46,12 @@ test('diffRows and maskDiff: a changed setting keeps its key; the values of secr
     const before = state({ AppSettings: [{ Id: 1, Key: 'ntfy.token', Value: 'abc' }, { Id: 2, Key: 'ntfy.topic', Value: 't' }] }, keys);
     const after = state({
         AppSettings: [{ Id: 1, Key: 'ntfy.token', Value: null }, { Id: 2, Key: 'ntfy.topic', Value: 'u' },
-            { Id: 3, Key: 'module.email.mailjetApiKey', Value: 'key' }],
+            { Id: 3, Key: 'module.email.smtpPassword', Value: 'key' }],
     }, keys);
     const diff = diffRows(before, after);
     assert.deepEqual(diff.AppSettings.changed, [{ Id: 1, Key: 'ntfy.token', Value: ['abc', null] }, { Id: 2, Key: 'ntfy.topic', Value: ['t', 'u'] }]);
     assert.deepEqual(maskDiff(diff).AppSettings, {
-        added: [{ Id: 3, Key: 'module.email.mailjetApiKey', Value: '<secret>' }],
+        added: [{ Id: 3, Key: 'module.email.smtpPassword', Value: '<secret>' }],
         changed: [{ Id: 1, Key: 'ntfy.token', Value: ['<secret>', null] }, { Id: 2, Key: 'ntfy.topic', Value: ['t', 'u'] }],
     });
 });

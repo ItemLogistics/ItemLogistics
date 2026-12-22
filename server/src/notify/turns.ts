@@ -9,7 +9,7 @@
 // Heads: the claim after a send does not walk the whole queue (dueRows) but looks at the targets the last tick found
 // with a due row, and at those whose send ended since. A target's rows that became due after the tick wait for the
 // next tick. The heads of targets that are full, down or paused are not read at all, so the cost of such a claim does
-// not grow with the targets that wait for a later retry, nor with the addresses of a mail domain that is sending.
+// not grow with the targets that wait for a later retry, nor with the mails that wait for the mail server (one target).
 import { dueRow, targetKey, type Delivery, type Window } from '../db/notify-queue.ts';
 import type { Db } from '../db/sqlite.ts';
 

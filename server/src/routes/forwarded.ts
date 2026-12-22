@@ -97,6 +97,10 @@ export const FORWARDED: readonly Forwarded[] = [
     // The first-run setup page (step 8j); FirstRunMiddleware sends every page here while there is no account
     { method: 'GET', pattern: '/Auth/Setup', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Setup', roles: null, page: true },
+    // The mail settings and the test mail (#12); on a provider-hosted site Node lets only the first admin in
+    { method: 'GET', pattern: '/api/mail/settings', roles: ADMIN },
+    { method: 'POST', pattern: '/api/mail/settings', roles: ADMIN },
+    { method: 'POST', pattern: '/api/mail/test', roles: ADMIN },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

@@ -112,6 +112,11 @@ export function ntfyOn(dataDir, { server, topic, token }) {
     });
 }
 
+// noMail(dataDir): takes the mail server's settings away again, as the seed has none and the card can only replace them.
+// After the write areas that set one up (their setUp).
+export const noMail = dataDir => inTransaction(dataDir, db =>
+    db.prepare("DELETE FROM AppSettings WHERE Key LIKE 'module.email.%' AND Key <> 'module.email.enabled'").run());
+
 // pointHook(dataDir, id, url): points the webhook endpoint id at url and returns a function that puts its address back.
 // For a seeded endpoint that is off: a delivery to it would reach the receiver and show.
 export function pointHook(dataDir, id, url) {

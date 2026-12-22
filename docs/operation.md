@@ -216,7 +216,9 @@ updates by itself. HTTPS with a local CA: `install.sh --https-local` or `itemlog
 ## Passwords
 
 **Forgotten passwords.** An admin sets a new password for a user under Settings > Users. Reset links by e-mail need
-the Email Delivery module, and with it internet.
+the Email Delivery module and a mail server: one in your own network, or a provider's, which needs internet. With
+`--lan` the mail server must be in one of the address ranges given there. A mail server with a certificate of your own
+authority is described in the user guide, "Email & Password Reset".
 
 **Lost admin password.** On the server:
 

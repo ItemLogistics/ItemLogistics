@@ -84,7 +84,7 @@ test('GET: the page as recorded, with the forgot link only while the email modul
     assert.match(bare, /<input type="hidden" id="returnUrl" \/>/);
     setting(file, 'module.email.enabled', 'true');
     assert.doesNotMatch(await (await app.request(get())).text(), /href="\/Auth\/ForgotPassword"/, 'on, but mail is not ready');
-    for (const [k, v] of [['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'], ['module.email.fromAddress', 'a@b.test']])
+    for (const [k, v] of [['module.email.smtpHost', 'mail.b.test'], ['module.email.smtpPort', '25'], ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'a@b.test']])
         setting(file, k!, v!);
     assert.match(await (await app.request(get())).text(), /<a href="\/Auth\/ForgotPassword">Forgot your password\?<\/a>/);
 });

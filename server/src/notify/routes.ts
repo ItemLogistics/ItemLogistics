@@ -4,8 +4,7 @@
 //     the .NET handlers did (Program.cs before step 6c). The .NET app forwards them (NodeHostRules) and checks
 //     the sign-in, the Admin role and the CSRF token first, and Node checks the role again (403). Test sends are
 //     synchronous, never queued, and ignore a target's pause or back-off; one that gets through opens the target again.
-//   - POST /internal/mail/send, which the .NET app's EmailSender calls for the test mail: one mail sent at once
-//     (send-one.ts, which the forgot page uses too). Whether mail is set up the pages ask in process since step 8i.
+// The test mail and the mail settings are in mail-routes.ts (#12).
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
 import { newKey, targetUp } from '../db/notify-queue.ts';
@@ -21,29 +20,8 @@ import { NTFY_TARGET, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
 import { post } from '../lib/outbound/http.ts';
 import { envelope, TEST_DATA, TEST_PUSH } from './render.ts';
-import { sendOne } from './send-one.ts';
 import { LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
-import { endpoint, mailSettings, ntfyConfigured, ntfySettings } from './settings.ts';
-
-/** A mail's body: at most 1 MiB. */
-const MAX_MAIL_CHARS = 1024 * 1024;
-
-/** A body that is a JSON object with exactly these fields, each a string (or nothing for {}), within maxChars. */
-async function fields(c: Context, names: readonly string[], maxChars: number): Promise<Record<string, string> | undefined> {
-    const raw = await c.req.text();
-    if (raw.length > maxChars) return undefined;
-    let value: unknown;
-    try {
-        value = JSON.parse(raw);
-    } catch {
-        return undefined;
-    }
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-    const given = Object.keys(value);
-    const record = value as Record<string, unknown>;
-    if (given.length !== names.length || !names.every((n) => Object.hasOwn(record, n) && typeof record[n] === 'string')) return undefined;
-    return record as Record<string, string>;
-}
+import { endpoint, ntfyConfigured, ntfySettings } from './settings.ts';
 
 export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
     const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
@@ -98,15 +76,5 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
             if (answer.status < 300) targetUp(db, `webhook:${id}`);
         }, 2_000);
         return ok(c, { ok: answer.status < 300, status: answer.status, error: null });
-    });
-
-    // One mail, sent once: { reason, status, message, field } (mail/index.ts). The email module is not checked, as
-    // EmailSender.SendAsync did not check it either.
-    app.post('/internal/mail/send', async (c) => {
-        if (ctx === null) return empty(c, 503);
-        const input = await fields(c, ['to', 'subject', 'html', 'text'], MAX_MAIL_CHARS);
-        if (input === undefined) return empty(c, 400);
-        const mail = { to: input['to']!, subject: input['subject']!, html: input['html']!, text: input['text']! };
-        return c.json(await sendOne(ctx, read(mailSettings), mail, log));
     });
 }

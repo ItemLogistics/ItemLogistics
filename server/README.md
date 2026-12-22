@@ -197,7 +197,7 @@ is compared in fixed time.
 
 `tests/bench/run.sh <baseline worktree>` measures what the check costs: 200 signed-in API calls and 200 page loads here
 and on another build with the same data (p50, p95); the p95 may grow by less than 2 ms. Step 5c against master `ee3cf7a`
-(Debug builds of `tests/e2e/app.sh`, 4 runs, one machine): API p95 +0.04 to 0.29 ms, pages -0.7 to -1.1 ms.
+(Debug builds, 4 runs, one machine): API p95 +0.04 to 0.29 ms, pages -0.7 to -1.1 ms.
 
 ## Notifications (`src/notify`, #65 step 6)
 
@@ -210,31 +210,29 @@ a failed change leaves no message; a sign-in writes its `login` notice with its 
 idle tick only reads and takes no write lock.
 
 - **Tick:** every second, on the main thread, with a connection of its own. It writes the results that waited, fans out
-  up to 200 notifications above the mark (`NodeState` `notify.expanded-to`) in one `BEGIN IMMEDIATE` with the mark,
-  and claims the oldest due delivery of up to 3 targets, one per target, with a lease (timeout + 60 s) and a new
-  `ClaimToken`. Mail to one domain is one target. It first looks at the oldest due row of each target (one index seek
-  finds each target; its rows are then read in order up to the first due one, so rows waiting for a later retry ahead
-  of it add to the cost) and takes the write lock only when there is something to claim, expire, fail or drop: rows
-  that wait for their time or for a target that is down or paused cost no lock. The sends run outside any transaction; a result is written where
-  the token still holds. node:sqlite is synchronous, so one try for the write lock waits at most 5 ms; a tick that found
-  the database busy is tried again every 5 ms, with the event loop free in between, for up to 50 ms, and is otherwise
-  left for the next tick (a send's result is then kept in memory). When a send ends, its result is written and the
-  free place claimed at once, in the same tries (the sends that ended in the same turn of the event loop together; no
-  fan-out there): a target that stays up (its row sent, or failed for good) sends its next due row right after it,
-  still one at a time, so 20 webhooks to one endpoint take about as long as 20 answers, not 20 seconds. A target that
-  answered 408, 425, 429 or 5xx (busy, rows due for a retry) waits for the next tick, so a receiver that limits or is
-  overloaded keeps the pace of one try a second. The free places go to the target that waited longest
-  (`src/notify/turns.ts`): a target whose send ended goes behind every target that waits, so with any number of busy
-  targets the places go round, one send each per round; a slow target holds only its own place; a target that goes
-  down or is paused stops at once. That claim does not walk the whole queue: it reads the heads of the targets the
-  last tick found with a due row and of those whose send ended since, and only of targets it may claim, so targets
-  that wait for a later retry or are down cost it nothing (rows that came due after the tick wait for the next one).
-  There is one chain of tries at a time; a tick or a send's end that comes meanwhile is done by its next try. That
-  claim commits without waiting for the disk (`synchronous = NORMAL`, which WAL keeps consistent; a flush per send
-  blocked the event loop for about 10 ms each while the app wrote too): a power cut can lose its last results and
-  claims, and those rows are then sent again with the same key. The tick, which fans out and so writes the keys, and
-  the stop still flush each commit. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may
-  still hold one of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
+  up to 200 notifications above the mark (`NodeState` `notify.expanded-to`) in one `BEGIN IMMEDIATE` with the mark, and
+  claims the oldest due delivery of up to 3 targets, one per target, with a lease (timeout + 60 s) and a new
+  `ClaimToken`. All mail is one target, `mail:server`. It first looks at the oldest due row of each target (one index
+  seek each; its rows are then read in order up to the first due one) and takes the write lock only when there is
+  something to claim, expire, fail or drop: rows that wait for their time or for a target that is down or paused cost no
+  lock. The sends run outside any transaction; a result is written where the token still holds. node:sqlite is
+  synchronous, so one try for the write lock waits at most 5 ms; a tick that found the database busy is tried again
+  every 5 ms, with the event loop free in between, for up to 50 ms, and is otherwise left for the next tick (a send's
+  result is then kept in memory). When a send ends, its result is written and the free place claimed at once, in the
+  same tries (no fan-out there): a target that stays up (its row sent, or failed for good) sends its next due row right
+  after it, still one at a time. A target that answered 408, 425, 429 or 5xx (busy, rows due for a retry) waits for the
+  next tick, so an overloaded receiver keeps the pace of one try a second. The free places go to the target that waited
+  longest (`src/notify/turns.ts`): a target whose send ended goes behind every target that waits, so with any number of
+  busy targets the places go round, one send each per round; a slow target holds only its own place; a target that goes
+  down or is paused stops at once. That claim does not walk the whole queue: it reads the heads of the targets the last
+  tick found with a due row and of those whose send ended since, and only of targets it may claim, so targets that wait
+  for a later retry or are down cost it nothing (rows that came due after the tick wait for the next one). There is one
+  chain of tries at a time; a tick or a send's end that comes meanwhile is done by its next try. That claim commits
+  without waiting for the disk (`synchronous = NORMAL`, which WAL keeps consistent; a flush per send blocked the event
+  loop for about 10 ms each while the app wrote too): a power cut can lose its last results and claims, and those rows
+  are then sent again with the same key. The tick, which fans out and so writes the keys, and the stop still flush each
+  commit. A send that timed out keeps its place among the 3 for another minute, while its DNS lookup may still hold one
+  of libuv's 4 threads (a lookup cannot be cut), so the test buttons and the mail route keep one.
 - **Fan-out:** notices (`checkout`, `checkin`, `lost`, `lowstock`, `login`, `batch`) become one ntfy push with the texts
   the .NET app sent before step 6c (`render.ts`), when a topic is set and that push is switched on; events become one webhook
   delivery per enabled endpoint that subscribes, when the webhooks module is on, with the body
@@ -242,7 +240,7 @@ idle tick only reads and takes no write lock.
   target with 10,000 open deliveries gets new ones as dropped (`overflow`).
 - **Sends:** ntfy as before (`POST <server>/<topic>`, `Title`, `Priority`, `Tags`, Bearer token), 10 s; webhooks as
   before (JSON, `User-Agent: InventoryStore/1.0 (webhooks)`, `X-InventoryStore-Event`, `X-InventoryStore-Signature`),
-  plus `X-ItemLogistics-Delivery`, the same key on every attempt, 10 s; Mailjet's Send API v3.1, 15 s. Redirects are
+  plus `X-ItemLogistics-Delivery`, the same key on every attempt, 10 s; mail over SMTP, 15 s (below). Redirects are
   followed as `HttpClient` follows them. Settings, endpoints and secrets are read at each send. User information in a
   URL (`https://user:pw@host/`) is left out, as `HttpClient` left it out. A port on `fetch`'s block list (for example
   6000, 6666-6669, 10080), which `fetch` refuses, is reached through `node:http` or `node:https` for that hop, with the
@@ -252,7 +250,7 @@ idle tick only reads and takes no write lock.
 - **Outcomes:** 2xx sent. 408, 425, 429 and 5xx retry after 1, 5, 15 and 60 minutes (later if `Retry-After` asks for
   more, at most an hour; never sooner) and fail after the 5th attempt; any other answer fails at once. No answer (refused, DNS, timeout, TLS) gives the
   attempt back and the target backs off as a whole: 1, 5, 15, 60, 60 … minutes, one probe per window. 401 or 403 from
-  ntfy or Mailjet pause the target until its settings change; from a webhook they fail the row. A row past its maximum
+  ntfy pause the target until its settings change; from a webhook they fail the row. A row past its maximum
   age (ntfy 6 h, webhook and mail 24 h) is dropped (`expired`) when it is next due, at most 500 a tick (with the rows
   Node cannot read, `bad-row`). When a due row finds its module off (`module-off`), its settings cleared
   (`not-configured`) or its endpoint deleted or disabled (`endpoint-gone`), the due rows of its target are dropped
@@ -269,16 +267,14 @@ idle tick only reads and takes no write lock.
   same key, after its lease. So a stop during a send can give a duplicate, which the key lets a receiver drop.
 - **Log lines:** `notify-failed` (warn on the first and the final failure of a row, debug between), `notify-target-down`
   (warn), `-up` (info), `-paused` (error), `notify-dropped` (info, counts per reason, at most once a minute),
-  `notify-backlog` (warn, at most every 10 minutes, when a row of a target that is up has waited for the sender more
-  than 10 minutes, counted from when it became due: its `NextAt`, the end of its lease, or when its target came up;
-  rows of a down or paused target do not count, nor a row retried on its own schedule), `notify-busy` (warn after 60 s without the lock),
-  `notify-lease-lost` and `notify-bad-row` (warn; a bad row is one Node cannot read, for example a `CreatedAt` that
-  is no integer: it gets no delivery and the mark moves past it), `notify-proxy` (warn, above), `notify-error` (error; the same error again at most once a minute,
-  with `repeated`, the count of the lines left out). A target is named `ntfy (<host>)`, `endpoint <id> (<host>)` or
-  `mail (<domain>)`. No topic, token, secret, password, URL path or query, body or recipient address is logged or kept
-  in `LastResult`. Mailjet's own error message, cut to 200 characters, is the one text of a receiver that is logged
-  (`mail-failed`, error); it often quotes the rejected address, so the recipient is replaced by `<recipient>` in the
-  log line (the answer to the .NET app keeps Mailjet's text as it came).
+  `notify-backlog` (warn, at most every 10 minutes, when a row of a target that is up, and not retried on its own
+  schedule, has waited for the sender more than 10 minutes since it became due or its target came up), `notify-busy`
+  (warn after 60 s without the lock), `notify-lease-lost` and `notify-bad-row` (warn; a row Node cannot read: no
+  delivery, the mark moves past it), `notify-proxy` (warn, above), `notify-error` (error; the same one at most once a
+  minute, `repeated`: the lines left out). A target is named `ntfy (<host>)`, `endpoint <id> (<host>)` or `mail`. No
+  topic, token, secret, password, URL path or query, body or recipient address is logged or kept in `LastResult`. A mail
+  server's own words, cut to 200 characters, are the one text of a receiver that is logged (`mail-failed`, error), with
+  the login and the recipient replaced (`<password>`, `<user>`, `<recipient>`).
 
 The brake, run as the service user like `migrate` (`runuser -u <service user> -- ...`):
 
@@ -292,13 +288,17 @@ Exit codes 0 done, 1 the database cannot be used, 2 wrong use. Without code: the
 cleared or the email module off stop that channel at the next fan-out or send.
 
 Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}/test`, which the .NET app forwards
-(`src/routes/forwarded.ts`; it checks the Admin role first and answers 503 while Node does not answer; JSON as .NET's
-handlers gave; a test send ignores a pause or back-off and opens the target when it gets through; the status of a
-webhook test is tried for up to 2 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's), and the internal route of the .NET app's
-`EmailSender` for the test mail: `POST /internal/mail/send` (`{to, subject, html, text}`, at most 1 MiB, else 400;
-answers `{reason, status, message, field}`: `not-configured`, `refused` for a blank address, one over 320 characters
-or with CR, LF, `,` or `;` ("Enter a valid email address."), else Mailjet's; the forgot page sends so in process).
-`EmailSender` waits 20 s, else "Could not reach Mailjet". A sign-in queues the `login` notice with its session.
+(`src/routes/forwarded.ts`; it checks the Admin role first and answers 503 while Node does not answer; a test send
+ignores a pause or back-off and opens the target when it gets through; the status of a webhook test is tried for up to 2
+s, the opening of a target for 50 ms, in tries of 5 ms as the sender's).
+
+**Mail (#12)** goes over SMTP (`src/notify/adapters/mail/smtp.ts`: nodemailer's connection and composer). The
+certificate is always checked against the typed name, a chosen STARTTLS is required, "none" has no login, and the proxy
+variables do not apply. A 4xx answer retries the row, a 5xx fails it; a refused login or sender pauses the target; an
+error before the login is done is an outage of the target, one after it uses an attempt (`stalled`). `LastResult` is the
+code of `smtp.ts`. The routes of the Settings page's card, `/api/mail/settings` and `/api/mail/test`
+(`src/notify/mail-routes.ts`), are for an Admin (hosted: the first) and 404 while the module is off; no answer holds the
+password, and another server name needs it again. A test mail has 12 s; one that got through, or a save, opens it.
 
 Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
 `WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the

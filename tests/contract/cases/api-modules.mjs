@@ -1,5 +1,5 @@
 // The cookie APIs of the modules (all on in a contract run) and of the admin's settings: costs, forecast, safety data
-// sheets, product metadata, number templates, webhooks, API keys, the tunnel and the lookup switches. The cases of a module's routes carry
+// sheets, product metadata, number templates, webhooks, API keys, the tunnel, the lookup switches and the mail server. The cases of a module's routes carry
 // its name (`module`) and are sent once more with it off (modules.json).
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
@@ -18,4 +18,6 @@ export default [
     { name: 'tunnel-status', path: '/api/tunnel/status' },
     // The switches of the lookup services (#65 step 7f): no module check, recorded from Node, as .NET never had them
     { name: 'lookup-sources', path: '/api/lookup/sources' },
+    // The mail server's card (#12)
+    { name: 'mail-settings', module: 'email', path: '/api/mail/settings' },
 ];

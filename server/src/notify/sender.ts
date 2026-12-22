@@ -43,8 +43,6 @@ export interface NotifyContext {
     readonly outbound: Outbound;
     readonly now: () => number;
     readonly log: Log;
-    /** Tests only: mail goes to this receiver instead of Mailjet. */
-    readonly mailUrl?: string;
 }
 
 /**
@@ -247,7 +245,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             out.crashed = crashed(db, window, MAX_ATTEMPTS, true);
         }
         const targets = readTargets(db);
-        // One send per target: a mail domain is one target, though dueRows gives one row per address
+        // One send per target: the mail server is one target, though dueRows gives one row per address
         const taken = new Set([...inFlight.keys(), ...held.keys(), ...liveTargets(db, window)]);
         const places = (): boolean => out.claimed.length + busyCount() < IN_FLIGHT;
         const full = (key: string): boolean => !places() || taken.has(key);
@@ -257,7 +255,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         const dueSince = (row: Delivery, key: string): number => Math.max(upSince.get(key) ?? -Infinity, row.State === 'sending'
             ? due(row.LeaseUntil ?? now, now, window.leaseMaxMs) : due(row.NextAt, now, window.nextMaxMs));
         let changed = false;
-        let atHeads = EXPIRE_BATCH; // rows dropped one at a time at the heads of their targets ('expired', 'bad-row')
+        let atHeads = EXPIRE_BATCH; // rows dropped one at a time at the heads of their targets ('expired', 'bad-row', 'recipient-gone')
         let drops = DROP_BATCH; // rows dropped together for a reason of their whole target
         // The next due row of a target once its head is dropped; none when this tick's share is used up
         const next = (row: Delivery): Delivery | undefined => (--atHeads > 0 ? dueRow(db, window, row.Channel, row.Target) : undefined);
@@ -267,7 +265,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
         each: for (const c of chained ? found : turns.order(found)) {
             if (chained && !places()) break;
             const key = targetKey(c.Channel, c.Target);
-            if (chained && taken.has(key)) continue; // another address of a mail domain claimed in this pass
+            if (chained && taken.has(key)) continue; // another address of the mail server claimed in this pass
             const head = chained ? dueRow(db, window, c.Channel, c.Target) : (c as Delivery);
             if (head === undefined) {
                 heads.drop(c as Head);
@@ -294,7 +292,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
                 resolved = resolve(db, row);
                 if (!('drop' in resolved)) break;
                 if (!acts()) return out;
-                if (resolved.drop !== 'bad-row') {
+                if (resolved.drop !== 'bad-row' && resolved.drop !== 'recipient-gone') {
                     // A reason of the whole target: its due rows go together, up to this tick's share
                     const n = drops > 0 ? dropDue(db, window, row.Channel, row.Target, resolved.drop, drops) : 0;
                     drops -= n;

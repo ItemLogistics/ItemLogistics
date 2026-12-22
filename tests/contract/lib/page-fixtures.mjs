@@ -75,7 +75,7 @@ export const P = {
     },
     // Secrets the settings forms save; recorded as <secret>, checked before masking
     secret: {
-        ntfy: 'contract-ntfy-token', mailKey: 'contract-mail-key', mailSecret: 'contract-mail-secret',
+        ntfy: 'contract-ntfy-token', mail: 'contract-mail-password',
     },
 };
 
