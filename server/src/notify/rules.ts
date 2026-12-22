@@ -83,7 +83,7 @@ export const since = (at: number, now: number): number => (now >= at ? now - at 
 
 /** What came back from a send (lib/outbound/http.ts): an HTTP status, or the class of the error before any answer. */
 export type Answer =
-    | { readonly status: number; readonly retryAfter: string | null; readonly body: string }
+    | { readonly status: number; readonly retryAfter: string | null }
     | { readonly error: ErrorCode };
 
 /**
@@ -100,8 +100,9 @@ export type Outcome =
     | { readonly kind: 'retry'; readonly result: string; readonly retryAfter: string | null }
     /** Any other answer, an invalid URL: the row is failed at once. */
     | { readonly kind: 'failed'; readonly result: string }
-    /** 401 or 403 from ntfy or Mailjet: the attempt is given back, the target pauses until its settings change. */
-    | { readonly kind: 'auth'; readonly result: string }
+    /** 401 or 403 from ntfy, or a mail server that refuses the login or the sender (reason: "auth" unless set):
+     * the attempt is given back, the target pauses until its settings change. */
+    | { readonly kind: 'auth'; readonly result: string; readonly reason?: string }
     /** No answer: the attempt is given back, the target backs off as a whole. */
     | { readonly kind: 'unreachable'; readonly result: string };
 

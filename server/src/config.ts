@@ -58,7 +58,7 @@ export function notifySecond(env: Readonly<Record<string, string | undefined>>):
 
 /**
  * Where notifications may go: anywhere, or with ITEMLOGISTICS_NODE_OUTBOUND=loopback (tests only) to 127.0.0.0/8 and
- * ::1 alone, so a test can never reach ntfy.sh or Mailjet, whatever the proxy settings do.
+ * ::1 alone, so a test can never reach ntfy.sh or a mail server, whatever the proxy settings do.
  */
 export function outbound(env: Readonly<Record<string, string | undefined>>): 'any' | 'loopback' {
     const raw = env['ITEMLOGISTICS_NODE_OUTBOUND'];

@@ -148,7 +148,6 @@ Object.assign(NO_WRITE_CASE, {
     'POST /Settings?handler=SaveLetsEncrypt': `${PROXY_LOCK}; without a proxy it saves the settings that make the app order a certificate online at the next start`,
     'POST /Settings?handler=ClearHttpsCert': `${PROXY_LOCK}; without a proxy it deletes the certificate file`,
     'POST /Settings?handler=SaveTunnelConfig': `${PROXY_LOCK}; without a proxy it saves the tunnel token and names that tunnels use online`,
-    'POST /Settings?handler=SendTestEmail': 'writes no row: it only sends a mail through Mailjet (phase A sends it without an address)',
 });
 
 // The GET routes that write, which phase B must cover too.

@@ -25,7 +25,7 @@ function setUp(t: { after(fn: () => void): void }, brakes?: Brakes) {
     const file = signinDb(t);
     const store = createSessionStore(file);
     // the notify context the forgot page sends with; no input of the load test names a user, so nothing is sent
-    const notify = { file, second: 1_000, outbound: 'loopback' as const, now: Date.now, log: () => {}, mailUrl: 'http://127.0.0.1:9/v3.1/send' };
+    const notify = { file, second: 1_000, outbound: 'loopback' as const, now: Date.now, log: () => {} };
     const app = createApp(KEY, texts, () => {}, {
         assets, db: dbAccess(file), sessions: store, notify,
         signin: {
@@ -108,8 +108,8 @@ test('the forgot page with its brake full, 500 requests a second with new inputs
         if (!isRefused(slot)) slot.fail();
     }
     const { file, check, forgot } = setUp(t, brakes);
-    for (const [k, v] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'],
-        ['module.email.fromAddress', 'a@b.test']] as const) setting(file, k, v);
+    for (const [k, v] of [['module.email.enabled', 'true'], ['module.email.smtpHost', '127.0.0.1'], ['module.email.smtpPort', '9'],
+        ['module.email.smtpSecurity', 'none'], ['module.email.fromAddress', 'a@b.test']] as const) setting(file, k, v);
     const delay = monitorEventLoopDelay({ resolution: 5 });
     delay.enable();
     const answers: (Promise<Response> | Response)[] = [];

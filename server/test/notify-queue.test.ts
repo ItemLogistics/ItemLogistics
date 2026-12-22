@@ -305,16 +305,3 @@ test('a busy database: a tick gives up within about 50 ms, the result waits in m
     assert.equal(deliveries(file)[0]!['State'], 'sent');
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints WHERE Id = ?', id)[0]!['LastStatus'], '200');
 });
-
-test('a mail delivery: sent through the transport, its body set NULL once done', async (t) => {
-    const file = notifyDb(t);
-    const r = await receiver(t, [{ status: 200, body: '{"Messages":[{"Status":"success"}]}' }]);
-    for (const [key, value] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'mj-key'], ['module.email.mailjetSecretKey', 'mj-secret'],
-        ['module.email.fromAddress', 'store@example.test']] as const) setting(file, key, value);
-    delivery(file, { Channel: 'mail', Target: 'anna@example.test', Body: JSON.stringify({ to: 'anna@example.test', subject: 'S', html: '<b>H</b>', text: 'H' }) });
-    sql(file, "UPDATE NodeState SET Value = '99' WHERE Key = 'notify.expanded-to'");
-    const h = harness(t, file, { mailUrl: `${r.base}/v3.1/send` });
-    await h.run();
-    assert.deepEqual(deliveries(file).map((d) => [d['State'], d['Body'], d['LastResult']]), [['sent', null, '200']]);
-    assert.equal(JSON.parse(r.got[0]!.body).Messages[0].To[0].Email, 'anna@example.test');
-});

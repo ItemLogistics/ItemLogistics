@@ -26,6 +26,10 @@ export default withoutCsrf([
     refusalOnly('lookup-sources-save', '/api/lookup/sources', ADMIN, 'an admin switches the lookup services'),
     refusalOnly('lookup-cache-clear', '/api/lookup/cache/clear', ADMIN, 'an admin deletes the saved lookups'),
 
+    // The mail server and the test mail (#12); the writes are phase B cases (writes/page-config.mjs)
+    { name: 'mail-settings-save-empty', module: 'email', method: 'POST', path: '/api/mail/settings', json: {}, partial: 'a whole form saves the mail server' },
+    { name: 'mail-test-empty', module: 'email', method: 'POST', path: '/api/mail/test', json: { to: ' ' }, partial: 'an address sends a mail' },
+
     refusalOnly('tunnel-start-quick', '/api/tunnel/start-quick', ADMIN, 'an admin starts a tunnel'),
     refusalOnly('tunnel-stop', '/api/tunnel/stop', ADMIN, 'an admin stops the tunnel and changes its settings'),
     refusalOnly('tunnel-serveo-key', '/api/tunnel/generate-serveo-key', ADMIN, 'an admin makes an SSH key in the data folder'),

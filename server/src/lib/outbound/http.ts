@@ -1,4 +1,4 @@
-// One outbound POST of the sender, the test buttons or the mail route (#65 step 6), with Node's fetch; the hops of the
+// One outbound POST of the sender or the test buttons (#65 step 6), with Node's fetch; the hops of the
 // lookups' GET (get.ts, #65 step 7) go the same way. Node runs with
 // --use-system-ca (NodeServer.cs), so an internal CA in the system store is trusted, and each hop goes through the
 // proxy of HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY as HttpClient chose it (proxy.ts via; main.ts reads them).
@@ -7,8 +7,7 @@
 // - Redirects are followed as HttpClient follows them: at most 50; 301, 302 and 300 turn a POST into a GET without a
 //   body, 303 always; 307 and 308 send the request again; never from https to http (the redirect is the answer then);
 //   the Authorization header is left out after the first hop.
-// - An answer is its status, its Retry-After and at most 64 KiB of its body (only when asked: the Mailjet errors,
-//   which EmailSender read whole before 6c; a Mailjet error with several entries can pass 4 KiB).
+// - An answer is its status and its Retry-After; its body is thrown away unread.
 // - An error before any answer is reduced to a class (rules.ts ErrorCode). No message of an error is kept: it could
 //   carry the address.
 // - User information in a URL (https://user:pw@host/) is left out, as HttpClient left it out; fetch would refuse it.
@@ -33,12 +32,9 @@ export interface Post {
     readonly headers: Readonly<Record<string, string>>;
     readonly body: string;
     readonly timeoutMs: number;
-    /** Read up to 64 KiB of the answer's body (else it is thrown away unread). */
-    readonly readBody?: boolean;
 }
 
 const MAX_REDIRECTS = 50;
-const MAX_BODY_BYTES = 64 * 1024;
 export const REDIRECTS: ReadonlySet<number> = new Set([300, 301, 302, 303, 307, 308]);
 
 /** The URL to send to, without user information, or null for one HttpClient would refuse (not absolute, not http or https). */
@@ -106,26 +102,9 @@ export function errorCode(error: unknown): ErrorCode {
 export interface Hop {
     readonly status: number;
     header(name: string): string | null;
-    /** Up to 64 KiB of the body; the rest is thrown away. */
-    text(): Promise<string>;
     /** The whole body (decompressed by fetch), or null when it has more than max bytes; rejects when it breaks off. */
     bytes(max: number): Promise<Uint8Array | null>;
     discard(): void;
-}
-
-async function firstBytes(chunks: AsyncIterable<Uint8Array>): Promise<string> {
-    const got: Uint8Array[] = [];
-    let size = 0;
-    try {
-        for await (const chunk of chunks) {
-            got.push(chunk);
-            size += chunk.length;
-            if (size >= MAX_BODY_BYTES) break;
-        }
-    } catch {
-        // cut off or timed out: what came is enough for an error text
-    }
-    return Buffer.concat(got).subarray(0, MAX_BODY_BYTES).toString('utf8');
 }
 
 /**
@@ -161,7 +140,6 @@ async function viaFetch(url: URL, r: Request): Promise<Hop> {
     const discard = (): void => void res.body?.cancel().catch(() => {});
     return {
         status: res.status, header: (name) => res.headers.get(name), discard,
-        text: () => (res.body === null ? Promise.resolve('') : firstBytes(res.body)),
         bytes: (max) => (res.body === null ? Promise.resolve(new Uint8Array()) : capped(res.body, max)),
     };
 }
@@ -185,14 +163,6 @@ function viaNode(url: URL, r: Request): Promise<Hop> {
             header: (name) => {
                 const value = res.headers[name.toLowerCase()];
                 return value === undefined ? null : Array.isArray(value) ? value.join(', ') : value;
-            },
-            text: async () => {
-                try {
-                    return await firstBytes(res);
-                } finally {
-                    done();
-                    res.destroy();
-                }
             },
             bytes: async (max) => {
                 try {
@@ -244,9 +214,8 @@ export async function post(request: Post, outbound: Outbound): Promise<Answer> {
             const follow = REDIRECTS.has(res.status) && next !== null && hops < MAX_REDIRECTS
                 && !(url.protocol === 'https:' && next.protocol === 'http:');
             if (!follow) {
-                const text = request.readBody ? await res.text() : '';
-                if (!request.readBody) res.discard();
-                return { status: res.status, retryAfter: res.header('retry-after'), body: text };
+                res.discard();
+                return { status: res.status, retryAfter: res.header('retry-after') };
             }
             res.discard();
             if (res.status === 303 || (method === 'POST' && res.status <= 302)) {

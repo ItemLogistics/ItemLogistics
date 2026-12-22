@@ -20,7 +20,8 @@ const compare = now => compareFile('a.json', formatExpected(WAS), typeof now ===
 
 test('the markers are exact words of the removed feature, never a bare word', () => {
     assert.deepEqual(MARKERS, ['#ai-chat-', 'section=ai', 'AI Assistant', 'KI-Assistent', 'module.ai.']);
-    for (const other of ['Record usage', 'Maintenance #view-tab-maintenance-btn', 'Details #edit-tab-details-btn', 'Email', 'Mailjet']) {
+    for (const other of ['Record usage', 'Maintenance #view-tab-maintenance-btn', 'Details #edit-tab-details-btn', 'Email',
+        'SaveEmailSettings', 'SendTestEmail']) {
         assert.ok(![...MARKERS, ...USAGE].some(m => other.includes(m)), other);
     }
 });

@@ -189,9 +189,6 @@ internal class Program
 
         services.AddScoped<InventoryStore.App.Modules.IModuleRegistry, InventoryStore.App.Modules.ModuleRegistry>();
 
-        // Email module: mail goes out through Node (#65 step 6, server/src/notify/routes.ts).
-        services.AddScoped<InventoryStore.Application.Interfaces.Services.IEmailSender, InventoryStore.App.Email.EmailSender>();
-
         // Deployment flags read from environment variables (e.g. PROFESSIONAL_SERVICES_HOSTED).
         services.AddSingleton<InventoryStore.Application.Interfaces.Services.IHostingMode,
                               InventoryStore.App.Services.HostingMode>();

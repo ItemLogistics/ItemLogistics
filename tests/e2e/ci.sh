@@ -5,7 +5,7 @@
 # Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150}
 shards=(
-  "t-n7 t-notify t-apikeys t-lookup"
+  "t-n7 t-notify t-apikeys t-lookup t-mail-page"
   "t-errs t-client t-roles t-sep t-currency t-bridge t-copied-cookie t-shell t-brake"
   "rv-regression rv-regression-age rv-regression-edit rv-regression-restore rv-regression-term
    t-restore t-restore-aged t-restore-session t-restore-signin t-renew-late"

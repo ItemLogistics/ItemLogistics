@@ -1,4 +1,3 @@
-using InventoryStore.App.Email;
 using InventoryStore.App.Modules;
 using InventoryStore.App.Services;
 using InventoryStore.App.Utilities;

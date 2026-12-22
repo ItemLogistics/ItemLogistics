@@ -1273,17 +1273,25 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <p>If email hasn't been set up yet, ask an Admin to reset your password for you from <strong>Settings → User Management</strong> instead.</p>
 
       <h3>Setting up email (Admin)</h3>
-      <p>Inventory Store sends these emails through <a href="https://www.mailjet.com" target="_blank" rel="noopener">Mailjet</a>, a third-party email service with a free tier. Go to <strong>Settings → Modules → Email &amp; Password Reset → Configure</strong> and fill in:</p>
+      <p>Inventory Store sends these emails through a mail server (SMTP): one in your own network, or your email provider's. Go to <strong>Settings → Modules → Email Delivery → Configure</strong> and fill in:</p>
       <table>
         <tr><th>Field</th><th>Notes</th></tr>
-        <tr><td><strong>API Key</strong> &amp; <strong>Secret Key</strong></td><td>From your Mailjet account, under API Key Management</td></tr>
-        <tr><td><strong>From Address</strong></td><td>Must be a sender address you've verified with Mailjet</td></tr>
-        <tr><td><strong>From Name</strong></td><td>The name recipients see, e.g. "Inventory Store"</td></tr>
+        <tr><td><strong>Server</strong></td><td>The name of the mail server without a port, for example <code>mail.example.com</code>. It must be the name in the server's certificate.</td></tr>
+        <tr><td><strong>Encryption</strong> &amp; <strong>Port</strong></td><td><strong>STARTTLS</strong> usually uses port 587, <strong>TLS</strong> port 465. Most providers offer both. <strong>None</strong> is only for a relay in your own network that needs no login (often port 25).</td></tr>
+        <tr><td><strong>User name</strong> &amp; <strong>Password</strong></td><td>The login of the mail account, often its full email address. Some providers need an app password made for this. Leave the user name empty for a server without a login.</td></tr>
+        <tr><td><strong>From address</strong></td><td>The sender. Most mail servers accept only an address that belongs to the account.</td></tr>
+        <tr><td><strong>From name</strong></td><td>The name recipients see, e.g. "Inventory Store"</td></tr>
       </table>
+      <p>Click <strong>Save</strong>, then send a test email with the card below the form. If it fails, the card says why, for example a refused login, a wrong port or a certificate that is not trusted.</p>
+      <p>The password is stored as plain text in the database and is part of every backup, so use an account that can only send. The page never shows a saved password: an empty field keeps it. When the server name changes, the password must be entered again.</p>
+      <p><strong>A mail server with a certificate of your own authority:</strong> the certificate is always checked. To trust your own certificate authority, copy its certificate (PEM format, the file name ending in <code>.crt</code>) to <code>/usr/local/share/ca-certificates/</code> on the server that runs Inventory Store, then run:</p>
+      <pre><code>sudo update-ca-certificates
+sudo systemctl restart itemlogistics</code></pre>
+      <p>Without DNS in your network, a line with the mail server's address and name in <code>/etc/hosts</code> is enough. If the app was installed with <code>--lan</code>, the mail server must be in one of the address ranges given there. The connection to the mail server does not use an HTTP proxy.</p>
       <p>You'll also need a <strong>Public Base URL</strong> set under <strong>Settings → General</strong> - this is the web address your team uses to reach the app (for example <code>https://inventory.yourcompany.com</code>), so the reset link in the email points somewhere your team can actually open. Without it, reset emails are only sent if the app was opened with the name or IP address of the computer it runs on.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        On a hosted setup run by a service provider, only the primary admin account can view or change the Mailjet keys and Public Base URL, to keep other admins from redirecting password-reset links off the account.
+        On a hosted setup run by a service provider, only the primary admin account can view or change the mail server and Public Base URL, to keep other admins from redirecting password-reset links off the account.
       </div>
     </section>
 

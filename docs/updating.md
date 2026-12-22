@@ -148,12 +148,13 @@ the .NET app (server/README.md, "Notifications"):
   cannot be reached or Node is down, the rows wait and go out once it is back, within their maximum age: 6 hours for
   ntfy, 24 hours for webhooks. A target with 10,000 waiting rows gets new ones dropped (`notify-dropped`, reason
   `overflow`).
-- **Mail is not queued.** The forgot-password and test mails go to Mailjet once, at the moment they are asked for (the
-  forgot-password page is Node's own from #65 step 8i on): no retry, no maximum age, no target state, nothing in
-  `notify status`. A mail that fails is lost. When
-  Mailjet rejects it or cannot be reached, Node logs `mail-failed`; when Node itself does not answer, nothing is
-  logged. The test mail shows the reason ("Could not reach Mailjet: Node server unavailable" for the latter), the
-  forgot-password page shows none (it never tells whether an account exists). Queued mail comes with #13.
+- **Mail goes out through a mail server (SMTP, #12)**, your own or a provider's: Settings > Modules > Email Delivery. The
+  forgot-password and test mails are not queued: they are sent once, at the moment they are asked for, and one that
+  fails is lost. Node logs `mail-failed` with the reason and the server's words, without the login and the recipient.
+  The test mail shows the reason, the forgot-password page shows none (it never tells whether an account exists). The
+  certificate of the mail server is always checked; one of your own authority is trusted once that authority is in the
+  system store and the app was restarted (user guide, "Email & Password Reset"). With `--lan` the mail server must be in
+  one of the address ranges given there. Queued mail comes with #13.
 - **At least once, with a key.** A push or webhook can arrive twice: when the app stops or crashes during a send, or
   the answer is lost, it is sent again (about 70 seconds later) with the same key; an answer that comes after the
   time limit counts as no answer (see Retries). Every webhook carries the new header `X-ItemLogistics-Delivery`, 32
@@ -164,11 +165,13 @@ the .NET app (server/README.md, "Notifications"):
   (refused, no DNS, a TLS or certificate error, a reset connection, the time limit, the air-gap drop-in) waits as a
   whole, 1, 5, 15, then 60 minutes each time, without using up attempts, and the journal gets one warning
   (`notify-target-down`), not one per message or retry. A 401 or 403 from ntfy stops pushes until the ntfy server,
-  topic or token changes or Send Test gets through. Each send has 10 s (ntfy, webhooks) or 15 s (mail), so the Test
-  buttons answer within 10 s. A receiver that answers later counts as not reachable even if it did the work: the same
-  message, with the same key, is sent again at each try of the target (1, 5, 15, then every 60 minutes) until an
-  answer comes in time or the row expires, and the later rows of that target wait meanwhile. So a webhook receiver
-  must answer within 10 s and do slow work after answering.
+  topic or token changes or Send Test gets through. Each send has 10 s (ntfy, webhooks) or 15 s (mail, the test mail 12
+  s), so the Test buttons answer within 10 s. A receiver that answers later counts as not reachable even if it did the
+  work: the same message, with the same key, is sent again at each try of the target (1, 5, 15, then every 60 minutes)
+  until an answer comes in time or the row expires, and the later rows of that target wait meanwhile. So a webhook
+  receiver must answer within 10 s and do slow work after answering. All mail is one target, the mail server; one that
+  takes the login but does not finish a mail in time (`stalled`) uses up an attempt of that mail, so the others still
+  go.
 - **The brake.** To stop every push and webhook at once, without a release (rows wait and expire at their maximum
   age):
 
@@ -192,10 +195,10 @@ the .NET app (server/README.md, "Notifications"):
   ("Enter a valid email address."). Since #65 step 6d Node keeps the webhook endpoints of the Settings page (the table
   keeps its shape); deleting an endpoint drops its waiting rows, and a request body the app refuses while forwarding
   it gets 413 or 400, not 503. While Node is down (a restart, a crash) the login page answers 503 (since #65 step 8;
-  before, only its forgot-password link was hidden), the test mail says "Could not reach Mailjet", and the Settings
-  controls Node now answers fail, where .NET answered them itself before: the ntfy and webhook Test buttons show
-  "Network error", the webhook list "Could not load endpoints.", Add "Add failed.", and Delete does nothing. Mailjet
-  needs the internet: on an air-gapped server switch Email Delivery off.
+  before, only its forgot-password link was hidden), and the Settings controls Node now answers fail, where .NET answered them itself before: the ntfy and webhook Test buttons show
+  "Network error", the webhook list "Could not load endpoints.", Add "Add failed.", the mail settings
+  "Node server unavailable", a test mail "Something went wrong (503).", and Delete does nothing. On an air-gapped server Email Delivery needs a mail server in
+  the local network; without one, switch it off.
 
 **Notifications over updates, rollbacks and restores** (`v26.1218.0849-il` is the release before; the container tests
 of docs/linux-tests.md check the first, third and fourth rows and the carried case of the sixth, the server tests the

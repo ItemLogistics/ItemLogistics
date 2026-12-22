@@ -147,11 +147,11 @@ export interface Harness {
 }
 
 /** A sender on the file with a clock the test moves; no timers: the test ticks. */
-export function harness(t: { after(fn: () => void): void }, file: string, options: { second?: number; mailUrl?: string } = {}): Harness {
+export function harness(t: { after(fn: () => void): void }, file: string, options: { second?: number } = {}): Harness {
     const time = clock();
     const lines: LogLine[] = [];
     const ctx: NotifyContext = {
-        file, second: options.second ?? SECOND, outbound: 'loopback', now: time.now, mailUrl: options.mailUrl,
+        file, second: options.second ?? SECOND, outbound: 'loopback', now: time.now,
         log: (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }),
     };
     const sender = createSender(ctx, { tick: false });

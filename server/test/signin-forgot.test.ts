@@ -1,11 +1,9 @@
 // The forgot page in Node (#65 step 8i, signin/pages/forgot.ts) on a real createApp, database file and local mail
-// receiver: the page, the order of the POST (form, brake, link start, user, link, mail, row), the same confirmation
+// server: the page, the order of the POST (form, brake, link start, user, link, mail, row), the same confirmation
 // for every input, the brake on reset requests with its known browser, and the 12 s budget with the lock held and a
 // mail that hangs.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { efDate } from '../src/db/sqlite.ts';
@@ -16,34 +14,32 @@ import { Brakes } from '../src/signin/brake.ts';
 import { dotted } from '../src/signin/form.ts';
 import { ensureSecret, knownCookie } from '../src/signin/known.ts';
 import type { SignInParts } from '../src/signin/pages/login.ts';
-import { receiver, rows, SECOND, setting, sql, type LogLine, type Reply } from './notify-helpers.ts';
+import { rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
+import { readMail, smtpOn, smtpServer, type SmtpOptions } from './smtp-helpers.ts';
 import { holdLock, NOW, readyLock, signinDb } from './signin-helpers.ts';
 
 const KEY = 'forgot-test-'.padEnd(43, 'k');
 const MIN = 60_000;
 const CONFIRMATION = "If that account exists and has an email on file, we&#39;ve sent a password reset link to it.";
 
-interface Options { replies?: Reply[]; mailUrl?: string; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean }
+interface Options { on?: SmtpOptions['on']; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean }
 
 async function setUp(t: { after(fn: () => Promise<void> | void): void }, options: Options = {}) {
     const file = signinDb(t);
     sql(file, "UPDATE Users SET Email = lower(Username) || '@example.test' WHERE Id IN (1, 3)");
-    if (options.ready !== false) {
-        for (const [k, v] of [['module.email.enabled', 'true'], ['module.email.mailjetApiKey', 'mail-key'], ['module.email.mailjetSecretKey', 'mail-secret'],
-            ['module.email.fromAddress', 'inventory@example.test']] as const) setting(file, k, v);
-    }
-    const r = await receiver(t, options.replies ?? []);
+    const mailer = await smtpServer(t, { on: options.on });
+    if (options.ready !== false) smtpOn(file, { port: String(mailer.port) });
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     let at = 0;
     const brakes = new Brakes(log, { now: () => at, sweepEvery: false });
-    const notify: NotifyContext = { file, second: SECOND, outbound: 'loopback', now: () => NOW, log, mailUrl: options.mailUrl ?? `${r.base}/v3.1/send` };
+    const notify: NotifyContext = { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
     const app = createApp(KEY, texts, log, {
         assets, db: options.db === false ? null : dbAccess(file), notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },
     });
-    const mails = () => r.got.map((g) => JSON.parse(g.body).Messages[0] as { To: { Email: string }[]; Subject: string; TextPart: string; HTMLPart: string });
-    return { file, app, r, lines, brakes, mails, wait: (ms: number) => (at += ms) };
+    const mails = () => mailer.mails.map((m) => ({ to: m.to, ...readMail(m.text) }));
+    return { file, app, mailer, lines, brakes, mails, wait: (ms: number) => (at += ms) };
 }
 
 interface Send { client?: string; cookie?: string; lang?: string; host?: string; https?: boolean }
@@ -71,21 +67,21 @@ test('GET and POST: to the sign-in page unless the email module is on, mail is r
         const res = await off.app.request(req);
         assert.deepEqual([res.status, res.headers.get('location')], [302, '/Auth/Login']);
     }
-    for (const [k, v] of [['module.email.mailjetApiKey', 'k'], ['module.email.mailjetSecretKey', 's'], ['module.email.fromAddress', 'a@b.test']] as const)
-        setting(off.file, k, v);
+    smtpOn(off.file, { port: String(off.mailer.port) });
+    setting(off.file, 'module.email.enabled', 'false');
     assert.equal((await off.app.request(get())).status, 302, 'ready, but the module is off');
     setting(off.file, 'module.email.enabled', 'true');
-    setting(off.file, 'module.email.transport', 'smtp');
-    assert.equal((await off.app.request(get())).status, 302, 'on, but SMTP is #12');
+    setting(off.file, 'module.email.smtpUser', 'store');
+    assert.equal((await off.app.request(get())).status, 302, 'on, but a login without a password is not ready');
     assert.equal(off.brakes.map('forgot').size, 0);
-    assert.equal(off.r.got.length, 0);
+    assert.equal(off.mailer.seen.connections, 0);
     // set up, but without the notify context (no queue tables, or the file was locked at start): nothing to send with
     const mute = await setUp(t, { notify: false });
     for (const req of [get(), post('alex')]) {
         const res = await mute.app.request(req);
         assert.deepEqual([res.status, res.headers.get('location')], [302, '/Auth/Login']);
     }
-    assert.deepEqual([tokens(mute.file).length, mute.brakes.map('forgot').size, mute.r.got.length], [0, 0, 0]);
+    assert.deepEqual([tokens(mute.file).length, mute.brakes.map('forgot').size, mute.mailer.seen.connections], [0, 0, 0]);
     const none = await setUp(t, { db: false });
     assert.equal((await none.app.request(get())).status, 503);
     assert.equal((await none.app.request(post('alex'))).status, 503);
@@ -121,9 +117,9 @@ test('POST: a blank field shows the form again, not counted; a known user gets o
     assert.equal(res.headers.get('set-cookie'), null, 'the confirmation has no form');
     assert.match(await res.text(), /alert-success/);
     const [mail] = mails();
-    assert.deepEqual([mails().length, mail!.To[0]!.Email, mail!.Subject], [1, 'alex@example.test', 'Passwort zurücksetzen']);
-    const code = codeOf(mail!.TextPart);
-    assert.ok(mail!.TextPart.includes(`http://localhost:5050/Auth/ResetPassword?token=${code}`));
+    assert.deepEqual([mails().length, mail!.to, mail!.subject], [1, 'alex@example.test', 'Passwort zurücksetzen']);
+    const code = codeOf(mail!.text);
+    assert.ok(mail!.text.includes(`http://localhost:5050/Auth/ResetPassword?token=${code}`));
     assert.deepEqual(tokens(file), [{ UserId: 1, TokenHash: upperSha(code), ExpiresAt: efDate(new Date(NOW + 30 * MIN)), CreatedAt: efDate(new Date(NOW)), UsedAt: null }]);
     assert.deepEqual(activity(file), [{ UserId: 1, Username: 'alex', Action: 'PasswordResetRequested', Details: 'Password reset link emailed', Timestamp: efDate(new Date(NOW)) }]);
     // by the e-mail address too; the new link ends the open one
@@ -164,7 +160,7 @@ test('POST: the field in bracket notation binds as MVC bound it; a file named In
 });
 
 test('POST: an unknown name, a suspended user and a user without an address get the same confirmation, nothing written or sent', async (t) => {
-    const { app, file, r } = await setUp(t);
+    const { app, file, mailer } = await setUp(t);
     const bodies = new Set<string>();
     for (const input of ['nobody', 'kim', 'kim@example.test', 'sam', 'ALEX', 'alex@EXAMPLE.test']) {
         const res = await app.request(post(input));
@@ -173,9 +169,9 @@ test('POST: an unknown name, a suspended user and a user without an address get 
     }
     assert.equal(bodies.size, 1);
     assert.ok([...bodies][0]!.includes(CONFIRMATION));
-    assert.deepEqual([r.got.length, tokens(file).length, activity(file).length], [0, 0, 0]);
+    assert.deepEqual([mailer.seen.connections, tokens(file).length, activity(file).length], [0, 0, 0]);
     await app.request(post('alex'));
-    assert.equal(r.got.length, 1);
+    assert.equal(mailer.mails.length, 1);
 });
 
 test('the link starts with the public base URL of Settings, else with this computer\'s own name; another name gets the hint', async (t) => {
@@ -195,27 +191,27 @@ test('the link starts with the public base URL of Settings, else with this compu
     assert.equal(pages.size, 1);
     assert.deepEqual([mails().length, tokens(file).length, activity(file).length], [0, 0, 0]);
     await app.request(post('alex', { host: 'LOCALHOST:443', https: true, client: '192.0.2.11' }));
-    assert.match(mails()[0]!.TextPart, / https:\/\/localhost\/Auth\/ResetPassword\?token=/);
+    assert.match(mails()[0]!.text, / https:\/\/localhost\/Auth\/ResetPassword\?token=/);
     setting(file, 'app.publicBaseUrl', 'https://inventory.example.org/shop/');
     await app.request(post('alex', { host: 'other-pc:5050', client: '192.0.2.12' }));
-    assert.match(mails()[1]!.TextPart, / https:\/\/inventory\.example\.org\/shop\/Auth\/ResetPassword\?token=[A-Za-z0-9_-]{43} /);
+    assert.match(mails()[1]!.text, / https:\/\/inventory\.example\.org\/shop\/Auth\/ResetPassword\?token=[A-Za-z0-9_-]{43} /);
 });
 
-test('a mail Mailjet refuses: the confirmation, the link written, no activity row, the failure logged without the address', async (t) => {
-    const { app, file, lines } = await setUp(t, { replies: [{ status: 400, body: '{"ErrorMessage":"\\"alex@example.test\\" is not valid"}' }] });
+test('a mail the mail server refuses: the confirmation, the link written, no activity row, the failure logged without the address', async (t) => {
+    const { app, file, lines } = await setUp(t, { on: { RCPT: '550 5.1.1 "alex@example.test" is not valid' } });
     const res = await app.request(post('alex'));
     assert.ok((await res.text()).includes(CONFIRMATION));
     assert.deepEqual([tokens(file).length, activity(file).length], [1, 0]);
-    assert.deepEqual(lines.filter((l) => l.msg === 'mail-failed').map((l) => [l.level, l['reason'], l['message']]), [['error', 'rejected', '"<recipient>" is not valid']]);
+    assert.deepEqual(lines.filter((l) => l.msg === 'mail-failed').map((l) => [l.level, l['reason'], l['code'], l['message']]), [['error', 'rejected', 'recipient', '550 5.1.1 "<recipient>" is not valid']]);
     assert.ok(!JSON.stringify(lines).includes('alex@'));
 });
 
 test('a stored address with a second recipient is refused: nothing sent, the masked line, no activity row', async (t) => {
-    const { app, file, lines, r } = await setUp(t);
+    const { app, file, lines, mailer } = await setUp(t);
     sql(file, "UPDATE Users SET Email = 'a@x.test,b@x.test' WHERE Id = 1");
     const res = await app.request(post('alex'));
     assert.ok((await res.text()).includes(CONFIRMATION));
-    assert.deepEqual([r.got.length, activity(file).length], [0, 0]);
+    assert.deepEqual([mailer.seen.connections, activity(file).length], [0, 0]);
     assert.deepEqual(lines.filter((l) => l.msg === 'mail-failed').map((l) => [l.level, l['reason'], l['message']]), [['error', 'refused', null]]);
 });
 
@@ -285,10 +281,10 @@ test('the budget: the lock held past the link\'s share gives 503 and nothing; a 
     assert.deepEqual([busy.status, await busy.text()], [503, 'Signing in is not possible just now. Try again in a minute.']);
     assert.ok(took >= 550 && took < 1_400, `answered after ${took} ms`);
     await gone;
-    assert.deepEqual([locked.r.got.length, tokens(locked.file).length], [0, 0]);
+    assert.deepEqual([locked.mailer.seen.connections, tokens(locked.file).length], [0, 0]);
     assert.deepEqual(locked.lines.filter((l) => l['event'] === 'reset-busy').map((l) => l.level), ['warn']);
 
-    const hung = await setUp(t, { replies: [{ hang: true }], signin: { budgetMs: 2_500 } });
+    const hung = await setUp(t, { on: { greeting: 'hang' }, signin: { budgetMs: 2_500 } });
     started = performance.now();
     const res = await hung.app.request(post('alex'));
     const hungFor = performance.now() - started;
@@ -299,7 +295,7 @@ test('the budget: the lock held past the link\'s share gives 503 and nothing; a 
 });
 
 test('the budget: a mail that hangs is cut off after the send limit when that comes before the budget', async (t) => {
-    const hung = await setUp(t, { replies: [{ hang: true }], signin: { budgetMs: 5_000, sendMs: 800 } });
+    const hung = await setUp(t, { on: { greeting: 'hang' }, signin: { budgetMs: 5_000, sendMs: 800 } });
     const started = performance.now();
     const res = await hung.app.request(post('alex'));
     const took = performance.now() - started;
@@ -310,18 +306,9 @@ test('the budget: a mail that hangs is cut off after the send limit when that co
 
 test('the budget: the lock held while the mail goes out leaves the activity row out, with a warning; the mail is sent', async (t) => {
     let lock: Awaited<ReturnType<typeof readyLock>> | undefined;
-    let held: Promise<void> | undefined;
-    const server = createServer((req, res) => {
-        req.resume().on('end', () => {
-            held = lock!.take().then(({ gone }) => {
-                res.writeHead(200).end('{}');
-                return gone;
-            });
-        });
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
-    const s = await setUp(t, { mailUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v3.1/send`, signin: { budgetMs: 2_000 } });
+    let held: Promise<unknown> | undefined;
+    // the lock is taken when the mail comes in, and only then the server says it has it
+    const s = await setUp(t, { on: { BODY: () => (held = lock!.take().then(({ gone }) => (s.mailer.answer('250 taken'), gone)), 'hang') }, signin: { budgetMs: 2_000 } });
     // the thread and its file are ready before the request, so the send's window (budget - 1 s) is not spent on its start
     lock = await readyLock(s.file, 3_000);
     const started = performance.now();

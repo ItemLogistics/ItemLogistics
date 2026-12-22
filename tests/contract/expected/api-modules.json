@@ -180,5 +180,19 @@
 "lookup-sources|apikey|de": {"status":401,"type":"","body":""},
 "lookup-sources|apikey|en": {"status":401,"type":"","body":""},
 "lookup-sources|tray|de": {"status":401,"type":"","body":""},
-"lookup-sources|tray|en": {"status":401,"type":"","body":""}
+"lookup-sources|tray|en": {"status":401,"type":"","body":""},
+"mail-settings|anonymous|de": {"status":401,"type":"","body":""},
+"mail-settings|anonymous|en": {"status":401,"type":"","body":""},
+"mail-settings|admin|de": {"status":200,"type":"application/json","body":{"smtp":{"host":"","port":587,"security":"starttls","user":"","passwordSet":false},"fromAddress":"","fromName":""}},
+"mail-settings|admin|en": {"status":200,"type":"application/json","body":{"smtp":{"host":"","port":587,"security":"starttls","user":"","passwordSet":false},"fromAddress":"","fromName":""}},
+"mail-settings|manager|de": {"status":403,"type":"","body":""},
+"mail-settings|manager|en": {"status":403,"type":"","body":""},
+"mail-settings|viewer|de": {"status":403,"type":"","body":""},
+"mail-settings|viewer|en": {"status":403,"type":"","body":""},
+"mail-settings|staff|de": {"status":403,"type":"","body":""},
+"mail-settings|staff|en": {"status":403,"type":"","body":""},
+"mail-settings|apikey|de": {"status":401,"type":"","body":""},
+"mail-settings|apikey|en": {"status":401,"type":"","body":""},
+"mail-settings|tray|de": {"status":401,"type":"","body":""},
+"mail-settings|tray|en": {"status":401,"type":"","body":""}
 }

@@ -39,7 +39,7 @@ public class ModuleRegistry : IModuleRegistry
             N("Track service schedules, send items out to vendors, and get due / overdue alerts."),
             "bi-tools", HasConfigure: true),
         new ModuleDescriptor("email", N("Email Delivery"),
-            N("Send password-reset links by email using your own Mailjet account."),
+            N("Sends password-reset links by email through your own mail server or your provider's."),
             "bi-envelope", HasConfigure: true),
         new ModuleDescriptor("lookup", N("Online Product Lookup"),
             N("Look up barcodes in public product databases and show product pictures from them."),

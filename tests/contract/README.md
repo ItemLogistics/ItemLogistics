@@ -170,7 +170,7 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
   check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and Public API, whose two
-  stock POSTs ask Node's key check (7h), the forgot page (8i). Views (the layout, the Terminal) have
+  stock POSTs ask Node's key check (7h), the forgot page (8i), the mail settings (#12). Views (the layout, the Terminal) have
   no route of their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
   allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
   numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
@@ -234,9 +234,9 @@ tunnel forms stop at its lock. Partial here (the allowed writes of these routes 
 reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
-  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the four module settings (`SaveCostSettings`,
-  `SaveForecastSettings`, `SaveKitsSettings`, `SaveEmailSettings`) and `SavePublicViewSetting`
-- stopped before the effect: `SendTestEmail` (no address), `RestoreBackup` (no file), the HTTPS and tunnel forms (the
+  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the three module settings (`SaveCostSettings`,
+  `SaveForecastSettings`, `SaveKitsSettings`) and `SavePublicViewSetting`
+- stopped before the effect: `RestoreBackup` (no file), the HTTPS and tunnel forms (the
   proxy lock)
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie, so
   that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing written),
@@ -340,7 +340,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   that the stored hash is the SHA-256 of the key in the answer, as the server stores it (`hashKey` in
   `server/src/modules/public-api/keys.ts`), and for the rotation that the old hash is kept as `PreviousKeyHash`; after the reset of the admin password through the local API, that the
   admin signs in with the new password and no longer with the old one. The secrets a settings form saves (the ntfy
-  token, the Mailjet keys; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
+  token, the mail password; `SECRET_SETTINGS` in `lib/db-rows.mjs`) are recorded as `<secret>`, and
   `checks.secretsSaved` says whether each was stored as sent. A changed setting keeps its `Key` in the record.
 - **Sign-ins.** The page writes that end a sign-in (a new role, password or suspension, a deleted user, a reset link,
   the restore) and those of the sign-in pages each work on a user of their own (`lib/page-fixtures.mjs`, all with the
@@ -406,13 +406,13 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check,
   the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. So
-  do the page posts that do: the test mail (Mailjet through Node, it writes no row), and the HTTPS, Let's Encrypt and
-  tunnel forms, which stop at the lock of the reverse proxy of a contract run. The settings forms that only save
-  (notifications, connections, the module settings) are written with values that reach nothing: no tunnel runs, and ntfy
-  is asked only by other routes. The forgotten password is sent while `writes/page-config.mjs` has email delivery set up
-  (`forgot-password`, between the English and the German email settings): it saves a new reset code and marks the user's
-  older ones used, and its mail dies at the dead proxy of `app.sh`; a mail that goes out stays uncovered (`partial` in
-  `cases/unsafe-pages-auth.mjs`). The routes that go online for a value they do not have are sent with the network
+  do the page posts that do: the HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy of a
+  contract run. The settings forms that only save (notifications, connections, the module settings) are written with
+  values that reach nothing: no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
+  `writes/page-config.mjs` has email delivery set up (`forgot-password`): it saves a new reset code and marks the user's
+  older ones used. Its mail and the two test mails (#12) go to port 9 of this computer, where nothing listens; the mail
+  settings are taken away after the area (`noMail` in `lib/modules.mjs`). A mail that goes out stays uncovered (`partial`
+  in `cases/unsafe-pages-auth.mjs`). The routes that go online for a value they do not have are sent with the network
   blocked by `app.sh` (`writes/lookups.mjs`) and with sources that answer in phase L (`writes/lookups-online.mjs`).
 - **Gates.** `writes.test.mjs` (no server) fails while an unsafe `/api` route, a page post, or one of the GET routes
   that write (`WRITING_GETS`), has neither a write case nor a reason in `NO_WRITE_CASE`, when a write case is malformed
@@ -485,9 +485,9 @@ those answers, and it must not fail the contract for them either.
   before fail. From step 3 on, the new server runs the contract with `CONTRACT_TARGET=next` and `CONTRACT_STEP` set to
   the step it has reached.
 - **Open.** Decided, but without a record to carry it (needs a case):
-  - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`,
-    `SaveEmailSettings`) answer 404 while their module is off. Today they save, so the case belongs in phase B, with the
-    module off.
+  - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`) answer 404 while
+    their module is off. Today they save, so the case belongs in phase B, with the module off. The mail settings do so
+    already (`/api/mail/*`, `expected/modules-off-email.json`).
   - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not part
     of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
   - #80 item 2 on the other routes that read a JSON body (`checkin`, `lost`, `consume`, `restock`, `quick-add`, `kit/*`,

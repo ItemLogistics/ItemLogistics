@@ -22,12 +22,12 @@ suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium) in 3 shards side by side, each a `suite.sh`
-on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys` and `t-lookup` (last, see below) on `BASE_PORT` (default
-7150); `t-errs t-client t-roles t-sep t-currency t-bridge t-copied-cookie t-shell t-brake` on `BASE_PORT`+1; the
-`rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it prints the lines of
-each shard (also in `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 8 minutes, as long as the first shard
+on the worktree that holds it: `t-n7`, `t-notify`, `t-apikeys`, `t-lookup` and `t-mail-page` (these two last, see below)
+on `BASE_PORT` (default 7150); `t-errs t-client t-roles t-sep t-currency t-bridge t-copied-cookie t-shell t-brake` on
+`BASE_PORT`+1; the `rv-regression*` and `t-restore*` tests and `t-renew-late` on `BASE_PORT`+2. Once all are done it
+prints the lines of each shard (also in `.data/ci-<port>.txt`) and exits with 1 if any shard failed. It takes about 8 minutes, as long as the first shard
 (`t-n7` and `t-notify`, then about 20 seconds of `t-apikeys` and about 50 seconds of `t-lookup`, with its restart of the app
-and two lookups that wait out the 10 s budget). Left out:
+and two lookups that wait out the 10 s budget, and `t-mail-page`). Left out:
 `rv-regression-upd` and `t-restore9`, which need a build of an older version (see below).
 
 ```bash
@@ -134,8 +134,9 @@ both languages, while the browser that signed in before still gets the confirmat
   protocol: `openFirefox(port, token)` gives `go(path)`, `run(script)`, `pdf(file, page)` and `close()`.
 - Shell tests: `t-setup.sh` (no second admin through the setup page), `t-local.sh` (the local API and
   `linux/system/reset-admin-password.sh`; it resets the admin password on the way and puts the test password back with the
-  script), `t-mail.sh` (the reset page with each kind of host name; it turns mail on with a dummy
-  account; `t-mail-page.mjs` checks the page for it). Each takes the port and runs under `suite.sh`.
+  script), `t-mail.sh` (the reset page with each kind of host name; it turns mail on with a
+  server nobody runs; `t-mail-page.mjs` checks the page for it, and the card "Email Delivery" with a mail server of its
+  own). Each takes the port and runs under `suite.sh`.
 - `probes/`: probes, not tests. They print what the app does where the right behaviour is still open, and check
   nothing. Run them by hand: `node probes/<name>.mjs <port>` on a running demo (`demo.sh`). `late-release.mjs` holds
   the open question of #51 from `t-late2` (a quantity typed fast); a client let go of while a scan is on its way is
