@@ -5,6 +5,7 @@
 "/js/app-config.js": "uh4ZWfnGrbFsivv2opTGH_7xiwD5PZ7lqQotvD1MeVA",
 "/js/barcode-scanner.js": "UmmC_VTcdQFI490_378LNjJHj9-j7RAp3KIMn-7vEUk",
 "/js/client-pick.js": "mhWdyr88RI9NlVywec5M0Tr8jKYqD8r7i4KT1TibjcI",
+"/js/clients.js": "deEAXJA2BiSn1XgCtSNMSisb2dSk3u3XTjp2MvILJmc",
 "/js/dashboard.js": "HOXN8yrhj3khXRyHoCo9plHVeHzRbF8WSsoRgPszJ8s",
 "/js/guide-frame.js": "AEE9pvWVf6xTQMz0poWVAeRa3JDNo457eCE4RjNQjMQ",
 "/js/i18n.js": "DimILJEy9Cf3Cj_4NrTlIlIeE40lGLF23qtCawUexBc",
@@ -17,7 +18,7 @@
 "/js/notifications.js": "PTp8FOhJ6IkP-DqUM8AM07ggrDlvX-I-Kuz32d1JEbo",
 "/js/own-number.js": "CGdjnTdYM05PGMs7Qf1c3ThpAk8XRzm9XaxqfZF51w4",
 "/js/public-view.js": "pU1s96gYas0xM4fDCWArameSrqZrKxnAqL1OdblYf1Y",
-"/js/pwa.js": "YM1dIpujIayw52EGdfdwQIor9OTLmvxxiQAqCVyEMVg",
+"/js/pwa.js": "D6NWaFn5gm8t9ZLCXFkXV3NcVtZLTWJzX7qXAUESpVY",
 "/js/reports-forecast.js": "6dviKYzpoSuIbtb-VUhvJ_X8xUynt5ir9rPfjdII_4M",
 "/js/reports-reconcile.js": "r5J15PywQdMP9hu9l61hVk6LMIyOCb70BXPrD5ftGAA",
 "/js/reports-valuation.js": "VK_eCA_OrSYwcWF7eikwaxK6Xtm8D2YC8kSxTKsI1bs",
@@ -31,7 +32,7 @@
 "/js/setup-zone.js": "Jr99VR6qKOKH-mSCP43JA6HkgAY3ePMy7zuWV3PSvFo",
 "/js/site.js": "KJU5aFNqbvE44OeiiWXSBbY9iQBqBTe4INFmvEf0fHc",
 "/js/tag-input.js": "y10uosGhz8ZR3zqvO2lsaa4_MQJ5TcB0H_Wy0gvvL7Q",
-"/js/terminal.js": "stCKeEaYvlMsgKRtF0v0zfrs8PReLEmfJ-Fr3IA6DLA",
+"/js/terminal.js": "ITiRqra9hawfQrr08hRrXI3_fjiJCFFblxmoZ-7DKAE",
 "/js/theme.js": "VnUQGTeceVQL4BblfBFH0CleC2RimqPT8vMYqgksuso",
 "/js/upc-lookup.js": "aI8ngw0vG7R0q7Clax-bFDZxR2WXfUvlfb2x6dq5Iv4"
 }

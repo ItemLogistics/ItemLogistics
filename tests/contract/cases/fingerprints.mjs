@@ -7,6 +7,7 @@
 //     writes/signin-brake.mjs; the first-run page is recorded by first-admin.mjs before the first admin exists)
 //   - Reports and its tabs, the page of step 9, with the reports' masks (REPORT_FINGERPRINT); what more rows and the
 //     filters show is in the write areas reports-*, what odd queries show in reports-odd.mjs
+//   - Clients and the Terminal, the pages of step 10f
 //   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
 //     alone; the later steps read the body when they move the page
 // Pages without the frame are fingerprinted whole: a Razor file that sets Layout = null, or a Node template that never
@@ -50,9 +51,17 @@ export default [
     fp('reset-password', '/Auth/ResetPassword', { identities: ANON }),
     fp('reset-password-token', '/Auth/ResetPassword?token=not-a-real-token', { identities: ANON }),
     // Has no frame; staff is the role it is made for
-    { name: 'terminal', path: '/Terminal', identities: ['staff'], fingerprint: { whole: true, bodyHashOnly: true } },
+    fp('terminal', '/Terminal', { identities: ['admin', 'manager', 'staff'], fingerprint: { whole: true } }),
     hashOnly('inventory', '/Inventory'),
-    hashOnly('clients', '/Clients'),
+    // The Clients page (step 10f): the list as every role sees it, a search that finds one and one that finds nobody, a
+    // text the page writes back, and a client whose window opens with the page. Hostile texts: writes/pages-data.mjs
+    fp('clients', '/Clients'),
+    fp('clients-alias', '/Clients/Index', { identities: ['viewer'] }),
+    fp('clients-search', '/Clients?q=aDA', { identities: READERS }),
+    fp('clients-search-number', '/Clients?q=c-0001&open=1', { identities: ['staff'] }),
+    fp('clients-search-none', `/Clients?q=${encodeURIComponent('"><b>niemand</b>')}`, { identities: ['admin'] }),
+    fp('clients-search-blank', '/Clients?q=%20%20', { identities: ['admin'] }),
+    fp('clients-open-text', '/Clients?open=abc&q=', { identities: ['admin'] }),
     fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
     ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     hashOnly('settings', '/Settings', READERS),

@@ -22,19 +22,6 @@ export default [
     // Step 9: reports (changes-reports.mjs)
     ...reports,
 
-    // Step 10: stock (checkout, kits, scanning, clients)
-    {
-        id: 'client-delete-unlinks-records',
-        issue: 87,
-        summary: 'Deleting a client sets CheckoutRecords.ClientId to null; the name stays as text',
-        level: 'must',
-        step: 10,
-        keys: ['writes-people|client-delete-used|admin|en'],
-        expect: { db: { CheckoutRecords: { changed: [{ Id: 11, ClientId: [4, null] }] } } },
-        note: '#87 item 3, decided, like the vendors of MaintenanceVisits. Record 11 is the returned checkout of the client '
-            + '(seed-contract.mjs, R.usedClient); its CheckedOutBy stays.',
-    },
-
     // Step 11: settings, users
     {
         id: 'toggle-public-item-missing',

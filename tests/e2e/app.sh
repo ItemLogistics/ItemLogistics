@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# app.sh start <worktree> <port> [fresh] | app.sh stop <port>
+# app.sh start <worktree> <port> [fresh] | app.sh stop <port> | app.sh build <worktree>
 # No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent; Node's notifications
 # reach 127.0.0.1 and ::1 only (ITEMLOGISTICS_NODE_OUTBOUND, server/README.md). The browsers the tests start get a dead
 # proxy of their own (lib.mjs noNet). Node's sender runs ten times as fast as installed (ITEMLOGISTICS_NODE_NOTIFY_MS,
 # default 100 here: a tick every 0.1 s, a send times out after 1 s, the first retry after 6 s), so that a push or
 # webhook arrives within a few tenths of a second, as the tests expect.
-# Builds the worktree and runs it with its own database in .data/<port> (log and pid next to it in .data).
+# start builds the worktree (not with APP_BUILT=1) and runs it with its own database in .data/<port> (log and pid next to
+# it in .data).
 # APP_HTTPS_PROXY replaces the dead proxy for https with another one, and APP_CA_FILE is then the only CA the app trusts
 # (SSL_CERT_FILE, and SSL_CERT_DIR an empty folder, so that OpenSSL's default folder of the system CAs is not read; for
 # this app and its Node server only): the fake upstream of the contract's phase L (tests/contract/lib/upstream.mjs),
@@ -38,8 +39,18 @@ stop() {
 }
 # A path of the worktree as an absolute path; a bare command name is looked up in PATH.
 absolute() { case $1 in /*) echo "$1" ;; */*) echo "$wt/$1" ;; *) command -v "$1" || { echo "app.sh: no $1 in PATH" >&2; return 1; } ;; esac; }
+# One build per worktree at a time (suites side by side may share one); the build gets the dead proxy too, no NuGet audit
+# and no MSBuild node that stays behind, so nothing is downloaded. The compiler server a build may leave running must not
+# keep the lock (flock -o), or the next build waits for it. With APP_BUILT=1 nothing is built: ci.sh builds once for all.
+build() {
+  [ "${APP_BUILT:-}" = 1 ] && ls "$1"/src/InventoryStore.App/bin/Debug/net*/linux-x64/InventoryStore.App.dll >/dev/null 2>&1 && return 0
+  local lock; mkdir -p "$D"; lock="$D/build-$(printf %s "$1" | md5sum | cut -c1-12).lock"
+  (cd "$1" && HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 MSBUILDDISABLENODEREUSE=1 \
+    flock -o "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false)
+}
 case $1 in
 stop) stop "$2" ;;
+build) build "$(cd "$2" && pwd)" ;;
 start)
   wt=$(cd "$2" && pwd) port=$3; pp=$port; [ -n "${NOPROXY:-}" ] && pp=; stop "$port"
   health=/health
@@ -65,12 +76,7 @@ start)
   [ "${4:-}" = fresh ] && rm -rf "$D/$port"
   mkdir -p "$D/$port"
   certs=(); [ -z "${APP_CA_FILE:-}" ] || { mkdir -p "$D/no-certs"; certs=("SSL_CERT_FILE=$APP_CA_FILE" "SSL_CERT_DIR=$D/no-certs"); }
-  # One build per worktree at a time (suites side by side may share one); the build gets the dead proxy too, no NuGet
-  # audit and no MSBuild node that stays behind, so nothing is downloaded. The compiler server a build may leave running
-  # must not keep the lock (flock -o), or the next build waits for it.
-  lock="$D/build-$(printf %s "$(cd "$wt" && pwd)" | md5sum | cut -c1-12).lock"
-  (cd "$wt" && HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 MSBUILDDISABLENODEREUSE=1 \
-    flock -o "$lock" dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q -nodeReuse:false -p:NuGetAudit=false) || exit 1
+  build "$wt" || exit 1
   cd "$wt/src/InventoryStore.App"
   dll=$(ls -t bin/Debug/net*/linux-x64/InventoryStore.App.dll)
   # The log file goes into the run's folder, as for a user who cannot write /var/log/cozart: as root (CI) it would go
@@ -81,11 +87,11 @@ start)
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup dotnet "$dll" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
-  for _ in $(seq 60); do
+  for _ in $(seq 300); do
     [ "$(curl -s -m 3 "http://127.0.0.1:$port$health" || true)" = Healthy ] && { echo "up on http://localhost:$port, db in $D/$port"; exit 0; }
     # An app that ended (e.g. the database could not be set up) does not come up later
     kill -0 "$(cat "$D/pid-$port")" 2>/dev/null || { echo "app.sh: the app ended" >&2; rm -f "$D/pid-$port"; break; }
-    sleep 1
+    sleep 0.2
   done
   tail -30 "$D/log-$port"; exit 1 ;;
 esac

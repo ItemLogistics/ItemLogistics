@@ -1,0 +1,5 @@
+<script id="clients-page" type="application/json">
+"{\"mapLinks\":false,\"open\":null}"
+</script>
+<script src="/js/clients.js?v=<v>">
+</script>

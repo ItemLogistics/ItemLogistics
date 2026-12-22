@@ -46,8 +46,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserAuthService, AuthenticationService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<ICheckoutService, CheckoutService>();
-        services.AddScoped<IClientService, ClientService>();
-        services.AddScoped<IClientImportService, ClientImportService>();
         services.AddScoped<IKitService, KitService>();
         services.AddScoped<IMaintenanceService, MaintenanceService>();
 

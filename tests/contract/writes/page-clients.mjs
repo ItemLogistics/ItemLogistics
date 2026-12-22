@@ -1,6 +1,6 @@
-// Phase B, the client import (/Clients?handler=ImportCsv) as Manager, each with a CSV file of its own. The page keeps
-// its message in TempData (a cookie) for the next view of /Clients, so each case shows the list once right after
-// (show) and keeps its alerts (shown); the rows it writes do not depend on the language, so it is sent in both. The
+// Phase B, the client import (/Clients?handler=ImportCsv) as Manager, each with a CSV file of its own. The answer
+// leads to /Clients with the messages in the address (since #65 step 10f), so each case opens it right after (show) and
+// keeps its alerts (shown); the rows it writes do not depend on the language, so it is sent in both. The
 // numbers come from a client template made here first (the seed cannot add one: a second client template would take
 // the number of /api/clients/quick-create in writes/people.mjs), so the two cases with numbers name it in after. The
 // refusals are in cases/unsafe-pages-stock.mjs.

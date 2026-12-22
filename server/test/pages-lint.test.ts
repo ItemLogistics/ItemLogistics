@@ -162,9 +162,9 @@ const problems = (check: (template: string) => string[]): string[] =>
 
 test('the templates are read, and each address and handler in them is read as an attribute', () => {
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
-    assert.deepEqual(views.map((v) => v.file).sort(), ['modules/dashboard/view.ts', 'modules/public-view/view.ts',
+    assert.deepEqual(views.map((v) => v.file).sort(), ['modules/clients/view.ts', 'modules/dashboard/view.ts', 'modules/public-view/view.ts',
         ...['activity', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'money', 'page', 'pagers',
-            'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`)]);
+            'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/terminal/view.ts']);
     const all = pages.flatMap(({ text }) => templates(text));
     // The literal text of a template, its ${...} taken out (a nested template is in the list on its own)
     const literal = (t: string): string => parts(t).filter((p) => !p.value).map((p) => p.text).join('');

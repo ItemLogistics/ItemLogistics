@@ -1,6 +1,6 @@
-// The top bar and the phone menu of a signed-in visitor's frame (_Layout.cshtml), and the language links
-// (_LanguageLinks.cshtml). Reports and Settings are not for Staff, and Reports is there only while its module is on; the
-// Terminal is for Admin and Manager only.
+// The top bar and the phone menu of a signed-in visitor's frame (_Layout.cshtml), and the language links.
+// Reports and Settings are not for Staff, and Reports is there only while its module is on; the Terminal is for Admin
+// and Manager only.
 import { LANGUAGES } from '../../modules/texts/catalog.ts';
 import { html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';

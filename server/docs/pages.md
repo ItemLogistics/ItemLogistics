@@ -3,10 +3,11 @@
 Step 8 moved the frame of the pages (menu, header, the item, scan and install windows, the scripts every page loads)
 and the first pages to this server: the dashboard, the public stock page, the user guide page and the guide's files,
 the offline page, and the sign-in, password reset and first-run setup pages. Step 9 moved the Reports page with its CSV
-files (`src/modules/reports`), which its module switches off (`moduleRefused`, `src/lib/guard.ts`). The .NET pages that are left (Inventory, Clients, Settings, the error page) still render their own body and get the frame from Node. The Terminal
-(`Pages/Terminal/Index.cshtml`, `Layout = null`) writes its own head and has no frame: the records hold it as one whole
-page (`fingerprints.mjs`, `whole: true`), `layout-shell.test.ts` does not cover it, and its move does not use
-`layout()`. This page says how the page kit works and how to move the next page with it (steps 9 to 11). The details
+files (`src/modules/reports`), which its module switches off (`moduleRefused`, `src/lib/guard.ts`), step 10 the Clients
+page with its CSV import (`src/modules/clients`) and the Terminal (`src/modules/terminal`). The .NET pages that are left
+(Inventory, Settings, the error page) still render their own body and get the frame from Node. The Terminal, the public
+stock page and the offline page have no frame: they never call `layout()`, and the records hold each as one whole page
+(`fingerprints.mjs`, `whole: true`). This page says how the page kit works and how to move the next page with it (steps 9 to 11). The details
 of each part are in the header of its file.
 
 ## The parts
@@ -45,7 +46,7 @@ of each part are in the header of its file.
    `tests/contract/changes.mjs` and is recorded again in the same change. `server/test/pages-lint.test.ts` holds every
    template to its rules (quoted attributes, no value in an `on*` handler or a `<script>` body, local addresses only,
    `raw` only in `html.ts`); `layout-shell.test.ts` compares the frame with every recorded one;
-   `tests/scripts/scripts.test.mjs` lists the Razor pages without the frame.
+   `tests/scripts/scripts.test.mjs` keeps the Razor pages in the frame.
 
 What a moved page gives up: while Node starts or is stopped, a page that needs no sign-in answers 503 "Node server
 unavailable"; one that needs a sign-in answers a signed-in browser 503 "Signing in is not possible just now. Try again

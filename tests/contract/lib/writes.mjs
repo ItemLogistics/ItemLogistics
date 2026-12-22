@@ -48,8 +48,8 @@
 //   renew       true: the server renews the sign-in of the case's own jar right before the request (renewSignIn in
 //               lib/page-writes.mjs); the checks get a copy of the jar from before that (jarUnrenewed)
 //   password    the new password the case sets, for the checks
-//   show        a page sent right after with the same jar, whose alerts are kept as `shown`: the message the page
-//               keeps in TempData for the next view
+//   show        a page sent right after with the same jar, whose alerts are kept as `shown`: the message the
+//               answer hands to the page. An answer that leads to that page with a query is followed as it is
 //   ignore      { Table: [columns] } left out of the db record, as a check records them instead
 //   secrets     { setting key: value }: whether each was stored as sent, checked before masking (<secret>), recorded
 //               in checks.secretsSaved
@@ -131,6 +131,8 @@ export const writesArea = area => `writes-${area}`;
 // The unsafe /api routes phase B leaves out, as any request that gets through acts outside the database: phase A sends
 // them only to the identities they refuse, or stops them before the effect (`partial` in cases/unsafe-admin.mjs).
 export const NO_WRITE_CASE = {
+    'POST /Clients': 'without ?handler=ImportCsv it answers 404 and changes nothing (cases/unsafe-pages-stock.mjs)',
+    'POST /Clients/Index': 'the same page',
     'POST /api/admin/restart': 'restarts the app (stops it under a service manager)',
     'POST /api/updates/check': 'asks the update server online',
     'POST /api/tunnel/start-quick': 'starts a tunnel',
@@ -368,7 +370,10 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         if (c.pointHook !== undefined) restores.push(pointHook(dataDir, c.pointHook, receiver.url));
         if (c.setting) restores.push(putSettings(dataDir, c.setting));
         res = await send({ method, path, lang, form, json, files, owner, text, type, bytes: c.bytes, ...(headers ? { headers, raw: true } : {}) });
-        if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
+        if (c.show) {
+            const target = res.headers.get('location') ?? '';
+            shown = htmlDigest((await send({ path: target.startsWith(`${c.show}?`) ? target : c.show, lang })).text, { dataDir }).alerts;
+        }
         if (c.keepHeaders) heads = await answerHeaders(res, h => sendPlain(baseUrl, { path, lang, headers: h, jar: new Jar() }));
         if (c.webhook !== undefined || c.push !== undefined) {
             // Counted from the answer; with nothing expected a full second, so that a late one is still caught

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
+import type { Db } from '../src/db/sqlite.ts';
 import { bookStock, type Actor, type StockChange } from '../src/stock/change.ts';
 import { CONSUMABLE, REUSABLE } from '../src/stock/items.ts';
 import { addItem, NOW, rows, sql } from './step7-helpers.ts';
@@ -61,6 +62,22 @@ export function stock(t: { after(fn: () => void): void }) {
         everything: (): string => JSON.stringify(['InventoryItems', 'CheckoutRecords', 'StockMovements', 'ActivityLogs', 'Notifications']
             .map((table) => rows(file, `SELECT * FROM ${table} ORDER BY Id`))),
     };
+}
+
+/** The connection, and the text of every statement prepared on it from here on. */
+export function watched(db: Db): { db: Db; statements: string[] } {
+    const statements: string[] = [];
+    const proxy = new Proxy(db, {
+        get(target, name) {
+            const value = Reflect.get(target, name, target) as unknown;
+            if (name !== 'prepare') return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+            return (text: string) => {
+                statements.push(text);
+                return target.prepare(text);
+            };
+        },
+    });
+    return { db: proxy, statements };
 }
 
 /** The message a booking was refused with. */

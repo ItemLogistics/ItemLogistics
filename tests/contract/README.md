@@ -187,8 +187,8 @@ gets a redirect to `/Auth/Login` without it or a JSON 403, the allowed roles a f
 (an id that does not exist, an empty or taken name, a quantity below 1, a record already returned, the own account, a
 wrong current password, a time zone or address that is none, no file), and every signed-in role the same post without
 the token (400). The messages of the redirects are in the `Location` query (`?error=`, `?importResult=`), so every
-allowed case is recorded in German and English; the client import keeps its message in TempData, so its case shows
-`/Clients` once after the post, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS and
+allowed case is recorded in German and English; what `/Clients` shows of the client import's message (`?problem=`) is a
+case of its own, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS and
 tunnel forms stop at its lock. Partial here (the allowed writes of these routes are in phase B, except those with a
 reason in `NO_WRITE_CASE`):
 
@@ -319,8 +319,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
 - **Pages.** A page post is sent with the antiforgery token of its `owner` page like in phase A, an upload (the CSV
   imports, the backup) as multipart with `files`. A redirect carries its message in the `Location` query, so where the
   rows a write changes do not depend on the language it is sent in English and in German, each on rows of its own;
-  the JSON answers of the item handlers carry no message and are sent in English. The client import keeps its message
-  in TempData: its case shows `/Clients` right after with the same jar and records the alerts (`shown`). The restore is
+  the JSON answers of the item handlers carry no message and are sent in English. The client import hands its
+  messages to `/Clients` (`?imported=`, `?problem=`): its case opens that address right after and records the alerts (`shown`). The restore is
   sent once, in English (a second one would need a second backup and end the sign-ins again).
 - **Restore.** `writes/restore.mjs` makes a backup of the live database right before the request (`VACUUM INTO` a
   throwaway file, the server keeps running), changes one value in it and uploads it, as an admin of its own. The
@@ -456,9 +456,9 @@ those answers, and it must not fail the contract for them either.
     already (`/api/mail/*`, `expected/modules-off-email.json`).
   - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not part
     of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
-  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `kit/*`, `/api/clients`,
-    `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a broken body. The
-    bookings of one item and the scanned lists answer 400 (`server/test/stock-book-routes.test.ts`, `stock-scan-routes.test.ts`).
+  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `kit/*`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a broken body. The
+    bookings of one item, the scanned lists and the clients answer 400 (`server/test/stock-book-routes.test.ts`,
+    `stock-scan-routes.test.ts`, `clients-routes.test.ts`).
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
   silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's

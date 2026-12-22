@@ -417,7 +417,7 @@
     };
 
     window.termRestock = function () {
-        if (!currentItem || !window.termCanRestock) return;
+        if (!currentItem || !$('term-restock-btn')) return;
         var qty = parseInt($('term-adjust-qty').value) || 1;
         clearJobNumber('term-adjust-job');
         var no = lookupNo;

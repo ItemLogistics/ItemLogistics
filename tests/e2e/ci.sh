@@ -7,10 +7,13 @@
 # Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
-  t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-shell t-lookup t-errs t-restore t-restore-signin
+  t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-shell t-lookup t-errs t-restore t-restore-signin
   t-bridge t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
   t-restore-session t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs
 )
+# Built once here; no start of the app builds again, or the workers would wait for each other's builds
+"$H/app.sh" build "$H/../.." || { echo "the build failed"; exit 1; }
+export APP_BUILT=1
 mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"
 # The next test of the list, taken by one worker only
 next() { (flock 5; head -n 1 "$Q/list"; sed -i 1d "$Q/list") 5>"$Q/lock"; }

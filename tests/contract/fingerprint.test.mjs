@@ -30,11 +30,11 @@ test('normalize: attributes sorted, entities decoded, white space collapsed, voi
 });
 
 test('normalize: the masks of mask.mjs and the footer year, the request id and the account values', () => {
-    const html = page('<code>0HNA1B2C3D4E5:00000001</code><div id="scan-list-box" data-account="7" data-keep="c-admin"></div>'
+    const html = page('<code>0HNA1B2C3D4E5:00000001</code><div id="scan-list-box" data-account="7" data-keep="c-admin" data-forget="it-scan-open-7-8de"></div>'
         + '<input id="af-token" value="CfDJ8abc">');
     const { lines } = normalize(html);
     assert.ok(lines.includes('"<trace>"'));
-    assert.ok(lines.includes('<div data-account="<acct>" data-keep="<acct>" id="scan-list-box">'));
+    assert.ok(lines.includes('<div data-account="<acct>" data-forget="<acct>" data-keep="<acct>" id="scan-list-box">'));
     assert.ok(lines.includes('<input id="af-token" value="<af>">'));
     assert.ok(lines.includes('"Inventory Store © <year>"'));
     assert.ok(lines.includes('<script src="/js/theme.js?v=<v>">'));

@@ -16,12 +16,9 @@ public interface INumberTemplateService
     Task SetCategoryTemplateAsync(int categoryId, int? templateId);
 
     /// <summary>
-    /// The next free number of the template, and the template moves on. Null without a template or when the module is off.
-    /// Joins the stock transaction that saves the customer or item, so a failed save leaves the template as it was.
+    /// The next free numbers of the template, and the template moves on. None without a template or when the module is off.
+    /// Joins the stock transaction that saves the items, so a failed save leaves the template as it was.
     /// </summary>
-    Task<string?> TakeAsync(int? templateId, NumberKind kind);
-
-    /// <summary>The same for many entries at once, reading and saving only once.</summary>
     /// <param name="alsoInUse">Numbers that are not saved yet, such as the rows of an import</param>
     Task<IReadOnlyList<string>> TakeManyAsync(int? templateId, NumberKind kind, int count, IReadOnlyCollection<string> alsoInUse);
 }

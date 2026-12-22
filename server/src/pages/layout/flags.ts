@@ -29,7 +29,7 @@ export function frameFlags(ctx: PageContext): FrameFlags {
     };
 }
 
-/** The key under which a device keeps the account's open "Scan several" bookings (ClaimsPrincipalExtensions.ScanKeepKey). */
+/** The key under which a device keeps the account's open "Scan several" bookings (scan-list-core.js); the sign-out forms name it, so that signing out forgets them. */
 export const scanKeepKey = (account: string): string => `it-scan-open-${account}`;
 
 /** The minus and plus of "Tap {0} to consume, {1} to add stock." */

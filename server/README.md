@@ -9,7 +9,7 @@ APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in D
 The .NET app always starts it (`docs/operation.md`, "Configuration", and `docs/development.md`, "Moving to TypeScript"); since step 3g it has no
 handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
 get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
-only the error page has a small frame of its own (the Terminal page writes its own head; the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
+only the error page has a small frame of its own (the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, the Clients page and the Terminal since 10f, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
 repository starts it with `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set (`tests/e2e/app.sh`: the bundle).
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65
@@ -18,7 +18,7 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
 `src/modules/public-api` (the API keys, the Public API, since 10a with its stock changes, and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`; since 10b also its reads: status, search, scan, jobs, number templates) and `src/modules/clients` (its reads, since step 9 also what a client had and its file); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings of one item, rules in `src/stock`; since 10b also its reads: status, search, scan, jobs, number templates) and `src/modules/clients` (its reads; since step 9 also what a client had with its file, since 10f all of the clients: their changes, the page and the CSV import), since 10f `src/modules/terminal` (the Terminal page); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default). Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -471,8 +471,9 @@ level. Without a Node that can do this, the app does not start, and a restore is
 ## One database file
 
 Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node the bookings of one item
-(`src/modules/stock/book-routes.ts`, rules in `src/stock`) and the lists of scanned items (`scan-routes.ts` there, step
-10c), .NET the rest (kits, maintenance, the item form). Node reads them in one read transaction for each answer. The file
+(`src/modules/stock/book-routes.ts`, rules in `src/stock`), the lists of scanned items (`scan-routes.ts` there, step
+10c) and the clients (`src/modules/clients`, step 10f), .NET the rest (kits, maintenance, the item form). Both give
+numbers from the number templates, Node those of the clients and .NET those of the items, each in its stock change. Node reads them in one read transaction for each answer. The file
 runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the

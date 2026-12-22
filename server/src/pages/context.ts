@@ -35,7 +35,7 @@ export interface ShellContext {
     readonly v: 1;
     /** PathBase + Path as typed */
     readonly path: string;
-    /** The escaped path and query the language links return to (_LanguageLinks.cshtml) */
+    /** The escaped path and query the language links return to (NodeShell.cs), without the messages in the old language */
     readonly returnUrl: string;
     readonly https: boolean;
     readonly host: string;

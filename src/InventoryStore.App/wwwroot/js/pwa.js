@@ -1,5 +1,5 @@
 // Inventory Store as an app on phones and tablets: the service worker, "Install as app" in the user menu,
-// and forms that are not sent without a connection. Loaded by _PwaScript.cshtml, after site.js where there is one.
+// and forms that are not sent without a connection. Loaded after site.js where there is one (server/src/pages/layout/head.ts).
 (function () {
     var script = document.currentScript;
 

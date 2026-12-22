@@ -1,3 +1,0 @@
-@inject InventoryStore.App.Services.UpdateInfo UpdateInfo
-@* The service worker and "Install as app". Its address carries the version, see AppManifestEndpoints. *@
-<script src="~/js/pwa.js" asp-append-version="true" data-sw="@InventoryStore.App.Api.AppManifestEndpoints.ServiceWorkerUrl(UpdateInfo)"></script>

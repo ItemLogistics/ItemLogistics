@@ -16,7 +16,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 /** Every file the pages link with a version. A page that links another adds it here. */
 export const ASSETS = [
     '/css/phone.css', '/css/site.css',
-    '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/dashboard.js', '/js/guide-frame.js',
+    '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-detail.js', '/js/labels.js', '/js/location-card.js', '/js/login.js',
     '/js/lookup-sources.js', '/js/mail-settings.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',

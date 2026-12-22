@@ -145,6 +145,15 @@ export const FORWARDED: readonly Forwarded[] = [
     // What a client had, and its file (step 9)
     { method: 'GET', pattern: '/api/clients/{id:int}/history', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/clients/{id:int}/history.csv', roles: SIGNED_IN },
+    // The clients: their changes, the page with its CSV import, and the Terminal (step 10f). The import is for Admin and
+    // Manager; Node refuses the others, as the page did
+    { method: 'POST', pattern: '/api/clients', roles: WRITERS },
+    { method: 'PUT', pattern: '/api/clients/{id:int}', roles: WRITERS },
+    { method: 'DELETE', pattern: '/api/clients/{id:int}', roles: WRITERS },
+    { method: 'POST', pattern: '/api/clients/quick-create', roles: 'Admin,Manager,Staff' },
+    { method: 'GET', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'] },
+    { method: 'POST', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'], handlers: ['ImportCsv'] },
+    { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

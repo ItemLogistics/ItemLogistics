@@ -326,5 +326,11 @@
 "settings/settings-modules-kits|apikey|de|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
 "settings/settings-modules-kits|apikey|en|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
 "settings/settings-modules-kits|tray|de|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
-"settings/settings-modules-kits|tray|en|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""}
+"settings/settings-modules-kits|tray|en|off:kits": {"status":302,"type":"","location":"http://<host>/Auth/Login?ReturnUrl=%2FSettings%3Ftab%3Dmodules%26section%3Dkits","body":""},
+"fingerprints/terminal|admin|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"21dd1c903be9","body":"","scripts":""}},
+"fingerprints/terminal|admin|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"aaafa5cfd3c6","body":"","scripts":""}},
+"fingerprints/terminal|manager|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"50605d005607","body":"","scripts":""}},
+"fingerprints/terminal|manager|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"3135119600f9","body":"","scripts":""}},
+"fingerprints/terminal|staff|de|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"7994f6d050d9","body":"","scripts":""}},
+"fingerprints/terminal|staff|en|off:kits": {"status":200,"type":"text/html","fingerprint":{"shell":"50bc10c2ecd1","body":"","scripts":""}}
 }

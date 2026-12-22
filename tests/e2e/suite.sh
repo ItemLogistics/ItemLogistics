@@ -15,7 +15,7 @@ trap '"$H/app.sh" stop "$port" >/dev/null 2>&1' EXIT
 for spec in "$@"; do
   t=${spec%%:*}; arg=; [ "$t" != "$spec" ] && arg=${spec#*:}
   run=(node "$t.mjs"); [ -f "$H/$t.sh" ] && run=(bash "$t.sh")
-  "$H/app.sh" start "$wt" "$port" fresh >/dev/null 2>&1; "$H/demo.sh" "$wt" "$port" >/dev/null 2>&1
+  "$H/demo.sh" "$wt" "$port" >/dev/null 2>&1 # starts the app on a fresh database
   out=$(cd "$H" && timeout 600 "${run[@]}" "$port" $arg 2>&1); rc=$?; echo "$out" >"$O/${spec//:/-}.out"
   fails=$(echo "$out" | grep -c '^FAIL')
   echo "$spec rc=$rc ok=$(echo "$out" | grep -cE '^ *(ok|PASS)\b') fail=$fails"

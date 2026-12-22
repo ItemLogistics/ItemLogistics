@@ -1,5 +1,5 @@
 // The head of every framed page (_Layout.cshtml up to <body>), and the two pieces other pages take too: the scripts of
-// the translations (_LanguageScripts.cshtml) and the service worker's script (_PwaScript.cshtml).
+// the translations and the service worker's script.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 

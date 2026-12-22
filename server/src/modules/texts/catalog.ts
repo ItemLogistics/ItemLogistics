@@ -14,7 +14,7 @@ import { ConfigError } from '../../config.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { format, type TextValue } from '../../lib/texts.ts';
 
-// As Texts.Languages in the .NET app: to add a language, add it here, there and its json file.
+// As Texts.Languages in the .NET app: to add a language, add it here, there, its name in pages/layout/nav.ts and its json file.
 export const LANGUAGES: readonly string[] = ['en', 'de'];
 export const DEFAULT_LANGUAGE = 'en';
 const REPOSITORY_TEXTS = ['..', '..', 'src', 'InventoryStore.Application', 'Localization'];
@@ -29,7 +29,7 @@ export interface Texts {
     catalog(code: string): ReadonlyMap<string, string> | undefined;
     // The catalog as .NET's JsonSerializer writes it (default encoder): the body of /i18n/<code>.js.
     json(code: string): string | undefined;
-    // The first 12 hex characters of the SHA-256 of json(code), as Texts.CatalogVersion: the ?v= of the pages.
+    // The first 12 hex characters of the SHA-256 of json(code): the ?v= of the pages.
     version(code: string): string | undefined;
     // t('Save') in the given language. Pass whole literal texts: TextCatalogTests reads the t( calls from the source.
     // Values come after the literal and fill {0}, {1} ... as Texts.T(text, values) does (lib/texts.ts).
