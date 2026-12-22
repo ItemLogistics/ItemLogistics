@@ -1,8 +1,9 @@
 // record.mjs [writes [area...]]: sends every case like the contract test does and rewrites expected/<area>.json with the
 // answers, then does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs) and
 // records the headers of lib/headers.mjs (expected/headers.json), the asset versions the fingerprinted pages link
-// (expected/assets.json, with those of the first-run page) and the part files of the fingerprints (expected/shells/, expected/fragments/, lib/fingerprint.mjs;
-// files no record names any more are removed). With "writes"
+// (expected/assets.json, with those of the first-run page) and the part files of the fingerprints (expected/shells/,
+// expected/fragments/, lib/fingerprint.mjs): it writes and keeps those a record names and the page bodies written by hand
+// that changes.mjs and changes-*.mjs name, also for an entry already applied, and removes the others. With "writes"
 // it records phase B instead: every write case once, its answer and what it changed in the database
 // (expected/writes-<area>.json, see lib/writes.mjs), every area but those of phase L; with area names after "writes"
 // only those areas (phase L: lookups-online, against the fake upstream of UPSTREAM_PORT and UPSTREAM_DIR, see

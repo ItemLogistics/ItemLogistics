@@ -1,0 +1,131 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Berichte"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option selected="selected" value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Bestände"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Verlorene Artikel"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Inventur"
+</a>
+<a class="nav-link active" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Unvollständige Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Abgleich"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Ablaufdatum"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode-Bogen"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Protokoll"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Fällige Wartungen"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Aufträge"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Unvollständige Kits -"
+<time class="js-dt" data-fmt="datetime" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<p class="text-muted small no-print">
+"Kits, die sich derzeit nicht zusammenstellen lassen. Jeweils reicht der Bestand von mindestens einem Artikel nicht aus (oder das Kit hat noch keine Artikel)."
+</p>
+<div class="card">
+<div class="card-body text-center text-muted py-5">
+<i class="bi bi-check-circle display-6 d-block mb-2 text-success opacity-75">
+</i>
+"Alle Kits lassen sich zusammenstellen. Es fehlt nichts."
+</div>
+</div>
+</div>
+</div>

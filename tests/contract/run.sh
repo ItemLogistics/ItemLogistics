@@ -22,6 +22,7 @@
 # Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
 # log-<port>-phase-a and log-<port>-phase-b (CI keeps log-* of a failed run).
 # The app runs without a locale (LC_ALL=C.UTF-8), as in CI: .NET sorts the /api/v1 list by the process culture.
+# Its time zone is UTC (TZ), as in CI: without a zone in the settings the reports count their days in the process zone.
 # With CHECK_WRITES=1 the database is saved before step 4 and compared after it, before phase B writes (db-writes.mjs):
 # the run fails if a case of phase A changed a row. The app is stopped at the end, also when a step fails or the run is
 # interrupted. The harness itself only gets BASE_URL and DATA_DIR, so it can run against another server the same way.
@@ -41,7 +42,7 @@ case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record reco
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
 failed=0 phase_a=0
-export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8
+export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
 
 trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT

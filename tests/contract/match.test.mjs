@@ -48,6 +48,24 @@ test('an alias leads only to the route without a handler, and the path is checke
     assert.match(match({ path: '/Settings/Index', route: '/Settings' }).error, /does not fit \/Settings$/);
 });
 
+test('a lenient case: another case, a slash at the end and a handler no route has lead to the route it names', () => {
+    const odd = c => match({ lenient: true, ...c });
+    assert.deepEqual(odd({ path: '/reports', route: '/Reports' }), { route: 'GET /Reports' });
+    assert.deepEqual(odd({ path: '/Reports/', route: '/Reports' }), { route: 'GET /Reports' });
+    assert.deepEqual(odd({ path: '/REPORTS/INDEX', route: '/Reports/Index' }), { route: 'GET /Reports' });
+    assert.deepEqual(odd({ path: '/Reports?handler=exportcsv', route: '/Reports?handler=ExportCsv' }), { route: 'GET /Reports?handler=ExportCsv' });
+    assert.deepEqual(odd({ path: '/Reports?handler=ExportCsv&handler=ExportLostCsv', route: '/Reports?handler=ExportCsv' }),
+        { route: 'GET /Reports?handler=ExportCsv' });
+    assert.deepEqual(odd({ path: '/Reports?handler=Nope', route: '/Reports' }), { route: 'GET /Reports' });
+    // Still checked: the path has to be the one of the route, and a handler the page has is not the page without one
+    assert.match(odd({ path: '/Settings', route: '/Reports' }).error, /does not fit/);
+    assert.match(odd({ path: '/Reports//', route: '/Reports' }).error, /does not fit/);
+    assert.match(odd({ path: '/Reports?handler=exportcsv', route: '/Reports' }).error, /handler ExportCsv/);
+    assert.match(odd({ path: '/Reports?handler=exportcsv', route: '/Reports?handler=ExportLostCsv' }).error, /handler ExportCsv/);
+    // Without lenient none of them passes
+    for (const path of ['/Reports?handler=exportcsv', '/Reports?handler=Nope']) assert.match(match({ path }).error, /not in routes\.json/);
+});
+
 test('a template route checks the path sent against the template', () => {
     assert.deepEqual(match({ path: '/health' }), { route: 'GET /health' });
     assert.match(match({ path: '/health/extra', route: '/health' }).error, /does not fit/);

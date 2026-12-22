@@ -9,7 +9,8 @@ import { IDENTITIES } from './lib/identities.mjs';
 import { LANGS, expand, loadCases, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES } from './lib/modules.mjs';
 import { HEADER_CASES, headerRuns } from './lib/headers.mjs';
-import { FIRST_RUN_ASSETS, PART_DIRS, allExpected, referencedParts } from './lib/fingerprint.mjs';
+import { FIRST_RUN_ASSETS, PART_DIRS, referencedParts, wantedParts } from './lib/fingerprint.mjs';
+import changes from './changes.mjs';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -71,6 +72,11 @@ test('cases: well formed and each on a route of the app', () => {
             assert.ok(!(c.form && c.json !== undefined), `${at}: form or json, not both`);
             assert.ok(c.module === undefined || MODULES.includes(c.module), `${at}: unknown module ${c.module}`);
             assert.ok(c.offOnly === undefined || (c.offOnly === true && c.module), `${at}: offOnly is true, with a module`);
+            assert.ok(c.bytes === undefined || (c.bytes === true && c.method === 'GET' && !c.statusOnly && !c.fingerprint),
+                `${at}: bytes is true, on a GET, without statusOnly or fingerprint`);
+            assert.ok(c.maskColumns === undefined || (c.bytes && Array.isArray(c.maskColumns) && c.maskColumns.length > 0
+                && c.maskColumns.every(n => typeof n === 'string')), `${at}: maskColumns is a list of column names, with bytes`);
+            assert.ok(c.lenient === undefined || (c.lenient === true && c.route), `${at}: lenient is true, with a route`);
             assert.ok(expand(c, true).length > 0, `${at}: no identity or language left`);
             const { error } = matchCase(index, c);
             assert.ok(!error, `${at}: ${error}`);
@@ -138,9 +144,10 @@ test('expected/assets.json and first-run.json: one record per line; assets: a ve
 });
 
 // The part files of the fingerprints (lib/fingerprint.mjs): every one a record names exists, and every file is named
-// by a record (run.sh record removes the others).
-test('expected/shells/ and expected/fragments/: exactly the parts the records name', () => {
-    const named = referencedParts(allExpected());
+// by a record or by the new answer of an intended change (changes.mjs; run.sh record removes the others).
+test('expected/shells/ and expected/fragments/: exactly the parts the records and the intended changes name', () => {
+    const named = wantedParts();
+    assert.deepEqual([...referencedParts(changes)].filter(n => !named.has(n)), [], 'named by an entry in a form handMadeParts does not find');
     const files = PART_DIRS.flatMap(dir => readdirSync(new URL(`expected/${dir}/`, import.meta.url)).map(f => `${dir}/${f}`));
     assert.deepEqual(files.filter(f => !f.endsWith('.txt')), [], 'only .txt files');
     const present = new Set(files.map(f => f.replace(/\.txt$/, '')));

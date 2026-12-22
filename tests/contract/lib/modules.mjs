@@ -18,7 +18,7 @@ import { SEED_TIME } from './fixtures.mjs';
 export const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance',
     'email', 'lookup'];
 
-// readModules(): the records of modules.json, one per module, see README.md.
+// readModules(): the records of modules.json, one per module, see modules.md.
 export const readModules = () => JSON.parse(readFileSync(new URL('../modules.json', import.meta.url), 'utf8'));
 
 export const offArea = module => `modules-off-${module}`;

@@ -28,10 +28,12 @@
 //                 (sortOldCheckouts)
 //   dropOptions   the id or name of a <select> whose options are left out (the time zones of the setup page and of
 //                 Settings: from the machine, labelled and ordered by the offset of the day)
+//   maskDays, relative, keepYear  the reports' dates and counts relative to the day of the run (lib/report-masks.mjs)
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { decodeEntities } from './digest.mjs';
 import { maskText } from './mask.mjs';
+import { maskReport } from './report-masks.mjs';
 
 // The named entities the pages write beyond those of the digest, so that "&copy;" and "©" read the same
 const MORE = { copy: '©', hellip: '…', mdash: '—', ndash: '–', middot: '·', minus: '−', rarr: '→', larr: '←', rsaquo: '›',
@@ -153,7 +155,7 @@ export function normalize(html, options = {}) {
             continue;
         }
         if (dropping) continue;
-        let text = tok.t === 'raw' ? mask(tok.text) : mask(decode(tok.text));
+        let text = tok.t === 'raw' ? mask(tok.text) : mask(maskReport(collapse(decode(tok.text)), options, stack));
         if (!text) continue;
         if (inside(s => s.name === 'footer')) text = text.replace(/\b(?:19|20)\d{2}\b/g, '<year>');
         if (options.maskTimes) {
@@ -343,7 +345,7 @@ export function fingerprintAnswer({ status, text }, options = {}) {
     return { status, type: 'text/html', fingerprint: record };
 }
 
-const expectedDir = new URL('../expected/', import.meta.url);
+const contractDir = new URL('../', import.meta.url), expectedDir = new URL('expected/', contractDir);
 export const PART_DIRS = ['shells', 'fragments'];
 
 // referencedParts(records): the part files ('<dir>/<hash>') the fingerprints in any of the records name.
@@ -354,7 +356,7 @@ export function referencedParts(records) {
         if (v.fingerprint && typeof v.fingerprint === 'object') {
             const { shell, body, scripts } = v.fingerprint;
             for (const [dir, hash] of [['shells', shell], ['fragments', body], ['fragments', scripts]])
-                if (hash && !hash.startsWith('#')) found.add(`${dir}/${hash}`);
+                if (typeof hash === 'string' && hash && !hash.startsWith('#')) found.add(`${dir}/${hash}`);
         }
         for (const x of Object.values(v)) walk(x);
     };
@@ -362,13 +364,22 @@ export function referencedParts(records) {
     return found;
 }
 
+// handMadeParts(): the parts the new answers of the intended changes name: page bodies written by hand from the recorded
+// ones. Their hashes are read from the text of changes.mjs and changes-*.mjs, not from the entries: some of those are made
+// from the records in expected/ and cannot be loaded while a recording replaces these.
+export const handMadeParts = () => readdirSync(contractDir).filter(f => /^changes(-[a-z]+)?\.mjs$/.test(f))
+    .flatMap(f => [...readFileSync(new URL(f, contractDir), 'utf8').matchAll(/'([0-9a-f]{12})'/g)].map(m => `fragments/${m[1]}`));
+
+// wantedParts(): the part files that belong into expected/: those the records there name, and the hand-made ones.
+export const wantedParts = () => new Set([...referencedParts(allExpected()), ...handMadeParts()]);
+
 // The records of every file in expected/, for referencedParts.
 export const allExpected = () => readdirSync(expectedDir).filter(f => f.endsWith('.json'))
     .map(f => JSON.parse(readFileSync(new URL(f, expectedDir), 'utf8')));
 
-// saveParts(): writes the parts of PARTS that a record in expected/ names, and removes the part files none names.
+// saveParts(): writes the parts of PARTS that belong into expected/ (wantedParts), and removes the other part files.
 export function saveParts() {
-    const wanted = referencedParts(allExpected());
+    const wanted = wantedParts();
     for (const dir of PART_DIRS) mkdirSync(new URL(`${dir}/`, expectedDir), { recursive: true });
     for (const name of wanted)
         if (PARTS.has(name)) writeFileSync(new URL(`${name}.txt`, expectedDir), PARTS.get(name).join('\n') + '\n');

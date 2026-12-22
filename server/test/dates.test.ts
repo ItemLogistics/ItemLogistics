@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dayMonth, durationText, shortDate } from '../src/pages/dates.ts';
-import { contract, recordedPage, skip } from './contract-records.ts';
+import { contract, recordedPage } from './contract-records.ts';
 import { LANGUAGES, textsOf } from './report-helpers.ts';
 
 const DAYS = Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}-03`);
@@ -25,7 +25,7 @@ test('a day without its year', () => {
 
 // The one record that keeps the names of the months: the items that expired in 2025, one in each month
 for (const lang of LANGUAGES)
-    test(`the days are the recorded ones of the .NET app (${lang})`, { skip }, async () => {
+    test(`the days are the recorded ones of the .NET app (${lang})`, async () => {
         const { reportRows } = await contract('lib/report-fixtures.mjs');
         const items = reportRows().rows.InventoryItems as { ExpiryDate?: string }[];
         const days = items.flatMap(({ ExpiryDate: day }) => (day?.startsWith('2025-') ? [day] : [])).sort();

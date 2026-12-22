@@ -30,6 +30,21 @@ const ACTIVE: Readonly<Record<string, Active>> = {
 // The cases whose frame shows the hostile currency (data-fixtures.mjs, `setting` of the two cases)
 const HOSTILE_FRAMES = new Set(['hostile-frame', 'hostile-dashboard']);
 
+// The write cases whose page shows another state than the seed's, by "<file>|<key of the record>": a module switched off
+// for the case, and the display zone the save before it left (the area reports-zones)
+interface WriteCase { readonly path: string; readonly moduleOff?: string; readonly form?: Readonly<Record<string, string>> }
+const { loadWrites, writeKey, writesArea } = (await import(new URL('../lib/writes.mjs', EXPECTED).href)) as {
+    loadWrites(): Promise<{ area: string; cases: WriteCase[] }[]>; writeKey(c: WriteCase): string; writesArea(area: string): string;
+};
+const STATES = new Map<string, { readonly off: string | null; readonly tz: string }>();
+for (const { area, cases: writes } of await loadWrites()) {
+    let tz = 'Europe/Berlin';
+    for (const c of writes) {
+        if (area === 'reports-zones' && c.path === '/Settings?handler=SaveGeneral') tz = c.form!['timeZoneId']!;
+        STATES.set(`${writesArea(area)}.json|${writeKey(c)}`, { off: c.moduleOff ?? null, tz });
+    }
+}
+
 interface Page {
     readonly title: string | null;
     readonly active: readonly string[];
@@ -62,7 +77,9 @@ const SUFFIX = ' - Inventory Store';
 
 function contextOf({ file, key, record }: Case) {
     // fingerprints/error|admin|de|off:jobs, hostile-frame|d-hostile|en/answer
-    const [name, identity, lang, off] = key.split('/').find((p) => p.includes('|'))!.split('|') as [string, string, string, string?];
+    const address = key.split('/').find((p) => p.includes('|'))!;
+    const [name, identity, lang, off] = address.split('|') as [string, string, string, string?];
+    const state = STATES.get(`${file}|${address}`);
     assert.ok(identity in ROLES, `${file} ${key}: identity ${identity}`);
     const role = ROLES[identity]!;
     const page = record.page;
@@ -72,9 +89,9 @@ function contextOf({ file, key, record }: Case) {
     return {
         ctx: context({
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
-            modules: allOn(off?.replace(/^off:/, '') ?? null),
+            modules: allOn(off?.replace(/^off:/, '') ?? state?.off ?? null),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
-            tz: file === 'first-run.json' ? '' : 'Europe/Berlin',
+            tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',
         }),
         title: page.title!.slice(0, -SUFFIX.length), active,
     };

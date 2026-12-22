@@ -52,7 +52,7 @@ test('modules.json lists every module check in src/, and only those', () => {
     const found = scanChecks(MODULES);
     for (const m of modules)
         assert.deepEqual(m.checks, found[m.module] ?? [],
-            `${m.module}: the checks in src/ changed; list them in modules.json and give their routes a case (README.md)`);
+            `${m.module}: the checks in src/ changed; list them in modules.json and give their routes a case (modules.md)`);
     assert.deepEqual(Object.keys(found).filter(k => !MODULES.includes(k)), [], 'checks of modules the app does not have');
 });
 
@@ -79,7 +79,7 @@ test('every route a module changes has a case that is sent with the module off',
 });
 
 // The routes whose cases are tagged with a module but whose handler does not check it: they answer the same while
-// the module is off. Listed for the reviewer, see "Findings" in README.md.
+// the module is off. Listed for the reviewer, see modules.md.
 test('tagged routes that do not check their module are listed', t => {
     for (const { module, checks, routes: listed } of modules) {
         const checked = new Set([...checks.map(routeOf).filter(Boolean), ...listed]);

@@ -2,7 +2,8 @@
 // page is reduced to what a user and the page's scripts rely on: the language, the title, the headings, the forms
 // (where they post and which fields they send), the texts of the alerts, and the parts that differ by role: the links
 // of the navigation, the tabs and the buttons. JSON is kept whole, masked. Of a 500 only the status is kept: in
-// Development its body is the exception page with a stack trace.
+// Development its body is the exception page with a stack trace. The same page comes with a 400 for a value a route cannot
+// bind (?show=foo); it is recorded as the plain, empty 400 the app gives outside of Development.
 import { maskJson, maskText } from './mask.mjs';
 
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -106,6 +107,8 @@ export function htmlDigest(html, options = {}) {
     return digest;
 }
 
+const BIND_ERROR = 'Microsoft.AspNetCore.Http.BadHttpRequestException: ';
+
 // The content type without its parameters ("text/html; charset=utf-8" is "text/html"), "" if there is none.
 export const contentType = headers => (headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
 
@@ -114,6 +117,7 @@ export const contentType = headers => (headers.get('content-type') ?? '').split(
 // are kept.
 export function answerDigest({ status, headers, text }, options = {}) {
     if (status >= 500) return { status };
+    if (status === 400 && text.startsWith(BIND_ERROR)) return { status, type: '', body: '' };
     const type = contentType(headers);
     const location = headers.get('location');
     const record = { status, type };

@@ -1,0 +1,601 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Berichte"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportJobsCsv&client=&job=&item=drill&show=All">
+<i class="bi bi-download me-1">
+</i>
+"CSV exportieren"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=valuation">
+"Bewertung"
+</option>
+<option value="/Reports?tab=forecast">
+"Prognose"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option selected="selected" value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Bestände"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Verlorene Artikel"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Inventur"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Unvollständige Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Abgleich"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Ablaufdatum"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode-Bogen"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Protokoll"
+</a>
+<a class="nav-link" href="/Reports?tab=valuation">
+<i class="bi bi-cash-coin">
+</i>
+"Bewertung"
+</a>
+<a class="nav-link" href="/Reports?tab=forecast">
+<i class="bi bi-graph-down-arrow">
+</i>
+"Prognose"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Fällige Wartungen"
+</a>
+<a class="nav-link active" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Aufträge"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Auftragsbericht -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<form class="card card-body py-2 mb-3 no-print" method="get">
+<input name="tab" type="hidden" value="jobs">
+<div class="row g-2 align-items-end">
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="jobs-client">
+"Kunde"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="jobs-client" name="client" type="search">
+</div>
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="jobs-job">
+"Auftragsnummer"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="jobs-job" name="job" type="search">
+</div>
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="jobs-item">
+"Artikel oder SKU"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="jobs-item" name="item" type="search" value="drill">
+</div>
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="jobs-show">
+"Anzeigen"
+</label>
+<select autocomplete="off" class="form-select form-select-sm" id="jobs-show" name="show">
+<option selected="selected" value="All">
+"Alles"
+</option>
+<option value="Reusable">
+"Mehrwegartikel"
+</option>
+<option value="Out">
+"Gerade ausgeliehen"
+</option>
+<option value="Returned">
+"Zurückgegeben"
+</option>
+<option value="Lost">
+"Verloren"
+</option>
+<option value="WrittenOff">
+"Abgeschrieben"
+</option>
+<option value="Used">
+"Verbraucht"
+</option>
+</select>
+</div>
+<div class="col-12 col-lg-auto d-flex gap-2">
+<button class="btn btn-sm btn-primary" type="submit">
+"Anwenden"
+</button>
+<a class="btn btn-sm btn-outline-secondary" href="/Reports?tab=jobs">
+"Zurücksetzen"
+</a>
+</div>
+</div>
+</form>
+<p class="d-none d-print-block small mb-2">
+"Filter: Artikel: drill"
+</p>
+<div class="card mb-3 job-card">
+<div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<span class="fw-semibold">
+"Auftrag Q-90"
+</span>
+<span class="small text-muted">
+"Letzte Aktivität"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</div>
+<div class="card-body">
+<h6 class="fw-semibold">
+"Ausgeliehene Mehrwegartikel"
+</h6>
+<div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
+<span class="fw-semibold small">
+"R Drill"
+</span>
+<span class="text-muted small">
+"1 Ausleihe, insgesamt <n> T. <n> Std."
+</span>
+</div>
+<div class="table-responsive">
+<table class="table table-sm small mb-0">
+<thead>
+<tr>
+<th>
+"Wer"
+</th>
+<th class="text-end">
+"Menge"
+</th>
+<th>
+"Ausgeliehen"
+</th>
+<th>
+"Beendet"
+</th>
+<th>
+"Dauer"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="">
+<td>
+"Müller"
+</td>
+<td class="text-end">
+"2"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<span>
+"-"
+</span>
+</td>
+<td>
+"bisher <n> T. <n> Std."
+</td>
+<td>
+"Ausgeliehen"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="card mb-3 job-card">
+<div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+<span class="fw-semibold">
+"Auftrag q-77"
+</span>
+<span class="small text-muted">
+"Letzte Aktivität"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</span>
+</div>
+<div class="card-body">
+<h6 class="fw-semibold">
+"Ausgeliehene Mehrwegartikel"
+</h6>
+<div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
+<span class="fw-semibold small">
+"R Drill"
+</span>
+<span class="text-muted small">
+"10 Ausleihen, insgesamt <n> T. <n> Std."
+</span>
+</div>
+<div class="table-responsive">
+<table class="table table-sm small mb-0">
+<thead>
+<tr>
+<th>
+"Wer"
+</th>
+<th class="text-end">
+"Menge"
+</th>
+<th>
+"Ausgeliehen"
+</th>
+<th>
+"Beendet"
+</th>
+<th>
+"Dauer"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="">
+<td>
+"+x"
+<div class="text-muted">
+"Rhea Report"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"@x"
+<div class="text-muted">
+"Zoe"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"-5"
+<div class="text-muted">
+"Rhea Report"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"5"
+<div class="text-muted">
+"Zoe"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"5"
+<div class="text-muted">
+"Rhea Report"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"12345678901234567890"
+<div class="text-muted">
+"Zoe"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"x"
+<div class="text-muted">
+"Rhea Report"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"a;b"
+<div class="text-muted">
+"Zoe"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"a\"b"
+<div class="text-muted">
+"Rhea Report"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+<tr class="">
+<td>
+"a b"
+<div class="text-muted">
+"Zoe"
+</div>
+</td>
+<td class="text-end">
+"1"
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td>
+"30 T. 1 Std."
+</td>
+<td>
+"Zurückgegeben"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>

@@ -5,6 +5,7 @@
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
 import { ANY, prefix, whole } from './lib/changes.mjs';
+import reports from './changes-reports.mjs';
 
 // The refusal of a role by the item handlers of the Settings page (set-item-category-missing records it)
 const ITEM_FORBIDDEN = {
@@ -18,6 +19,9 @@ const userRow = (id, username, action, details) => ({
 });
 
 export default [
+    // Step 9: reports (changes-reports.mjs)
+    ...reports,
+
     // Step 10: stock (checkout, kits, scanning, clients)
     {
         id: 'bad-json-400',

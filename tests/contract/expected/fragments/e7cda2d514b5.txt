@@ -1,0 +1,229 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Reports"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCheckoutsCsv&show=Out&client=&q=nothing%20at%20all&from=&to=&overdue=">
+<i class="bi bi-download me-1">
+</i>
+"Export CSV"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option selected="selected" value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=valuation">
+"Valuation"
+</option>
+<option value="/Reports?tab=forecast">
+"Forecast"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Stock Levels"
+</a>
+<a class="nav-link active" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Checked Out"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Lost Items"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Take Inventory"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Incomplete Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Reconciliation"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Expiry"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode Sheet"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Activity Log"
+</a>
+<a class="nav-link" href="/Reports?tab=valuation">
+<i class="bi bi-cash-coin">
+</i>
+"Valuation"
+</a>
+<a class="nav-link" href="/Reports?tab=forecast">
+<i class="bi bi-graph-down-arrow">
+</i>
+"Forecast"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Maintenance Due"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Jobs"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Checked Out Items -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<form class="card card-body py-2 mb-3 no-print" method="get">
+<input name="tab" type="hidden" value="checkout">
+<div class="row g-2 align-items-end">
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="co-show">
+"Show"
+</label>
+<select autocomplete="off" class="form-select form-select-sm" id="co-show" name="show">
+<option selected="selected" value="Out">
+"Checked out"
+</option>
+<option value="Returned">
+"Returned"
+</option>
+<option value="Lost">
+"Lost"
+</option>
+<option value="WrittenOff">
+"Written off"
+</option>
+<option value="All">
+"Everything"
+</option>
+</select>
+</div>
+<div class="col-6 col-lg">
+<label class="form-label small mb-1" for="co-client">
+"Client"
+</label>
+<select autocomplete="off" class="form-select form-select-sm" id="co-client" name="client">
+<option value="">
+"All clients"
+</option>
+<option value="9">
+"<script>alert(1)</script> '!$()*,;@ x"
+</option>
+<option value="1">
+"Ada Example"
+</option>
+<option value="6">
+"muller"
+</option>
+<option value="5">
+"Müller"
+</option>
+<option value="8">
+"Rhea Report"
+</option>
+<option value="3">
+"Walter Remove"
+</option>
+<option value="2">
+"Wendy Edit"
+</option>
+<option value="4">
+"Wilma Used"
+</option>
+<option value="7">
+"Zoe"
+</option>
+</select>
+</div>
+<div class="col-12 col-lg">
+<label class="form-label small mb-1" for="co-text">
+"Item or person"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="co-text" name="q" type="search" value="nothing at all">
+</div>
+<div class="col-12 col-lg-auto">
+<div class="form-check mb-1">
+<input autocomplete="off" class="form-check-input" id="co-overdue" name="overdue" type="checkbox" value="true">
+<label class="form-check-label small" for="co-overdue">
+"Overdue Only (>7 days)"
+</label>
+</div>
+</div>
+<div class="col-12 col-lg-auto d-flex gap-2">
+<button class="btn btn-sm btn-primary" type="submit">
+"Apply"
+</button>
+<a class="btn btn-sm btn-outline-secondary" href="/Reports?tab=checkout">
+"Clear"
+</a>
+</div>
+</div>
+</form>
+<p class="d-none d-print-block small mb-2">
+"Filter: Search: nothing at all"
+</p>
+<p class="text-muted">
+"Nothing matches the filter."
+</p>
+</div>
+</div>
