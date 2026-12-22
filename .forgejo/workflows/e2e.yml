@@ -71,6 +71,7 @@ jobs:
           npx playwright-core install --with-deps --no-shell chromium
 
       # The databases, logs and screenshots of the test apps go to memory, so that no booking waits for the disk
+      # (the host tests below stay on the disk: nothing can be run from /dev/shm, and they put programs beside the data)
       - name: Data in memory
         run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
 
@@ -103,8 +104,6 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
       image: node:26.15.0-trixie
-      # For the data of the test apps, see "Data in memory"
-      options: --shm-size=2g
 
     steps:
       - uses: actions/checkout@v7
@@ -137,10 +136,6 @@ jobs:
       # SSL_CERT_DIR (#65 step 7c). In ci.yml the same file runs with the runner's own Node and may skip; here it must not.
       - name: Node trusts the test CA
         run: UPSTREAM_TEST_REQUIRED=1 node --test tests/contract/upstream.test.mjs
-
-      # As in the job above
-      - name: Data in memory
-        run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
 
       # Three tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
       # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the app built

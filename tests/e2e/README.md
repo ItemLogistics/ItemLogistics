@@ -34,7 +34,8 @@ BASE_PORT=7150 ./ci.sh
 
 CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to a folder in `/dev/shm`), so that no booking waits
 for the disk. The same helps here when many suites run at once; `.data` must not exist yet:
-`mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`.
+`mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`. Nothing can be run from there in a container: a test puts
+a stand-in for a program there with `program` of `lib.mjs`.
 
 A test must not fail because the machine is slow. After a click it waits for the result, never for a fixed time:
 `settled(page)` for the answers to the page's own calls, `until(f)` for a row, a push or a dialog, a locator's `waitFor()`

@@ -3,18 +3,14 @@
 // page is opened while it runs), and a page opened during a start follows it. A certificate is uploaded and removed after the
 // question. "Restart Service" is there only where something would start the app again: the page waits and comes back.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { open, ok, out, summary } from './lib.mjs';
+import { existsSync } from 'node:fs';
+import { open, ok, out, program, summary } from './lib.mjs';
 
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, dir = `${H}.data/${port}/`, shots = out(port);
 const app = (command, env = {}) => execFileSync(H + 'app.sh', command === 'start' ? ['start', H + '../..', String(port)] : ['stop', String(port)],
   { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
 const ADDRESS = 'https://demo-test.trycloudflare.com';
-mkdirSync(dir + 'tools', { recursive: true });
-const cloudflared = seconds => {
-  rmSync(dir + 'tools/cloudflared', { force: true });
-  writeFileSync(dir + 'tools/cloudflared', `#!/bin/sh\nsleep ${seconds}\necho "${ADDRESS}" >&2\nexec sleep 300\n`, { mode: 0o755 });
-};
+const cloudflared = seconds => program(dir + 'tools/cloudflared', `#!/bin/sh\nsleep ${seconds}\necho "${ADDRESS}" >&2\nexec sleep 300\n`);
 
 const { browser, page } = await open(5051, { locale: 'en-US' });
 const errors = [], asked = [];

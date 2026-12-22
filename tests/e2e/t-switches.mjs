@@ -1,8 +1,8 @@
 // Findings of the review: stopping during a start, restore, long address.
-import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { open, out, program } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
-const fake=wait=>{fs.mkdirSync(dir+'tools',{recursive:true}); fs.rmSync(dir+'tools/cloudflared',{force:true}); fs.writeFileSync(dir+'tools/cloudflared',`#!/bin/sh\nsleep ${wait}\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 311\n`,{mode:0o755});};
+const fake=wait=>program(dir+'tools/cloudflared',`#!/bin/sh\nsleep ${wait}\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 311\n`);
 const procs=()=>{try{return execFileSync('pgrep',['-f',dir+'tools/cloudflared|^sleep 311']).toString().trim().split('\n').length;}catch{return 0;}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const {browser,context,page}=await open(port,{locale:'de-DE'}); await page.goto('/Settings?tab=general');
