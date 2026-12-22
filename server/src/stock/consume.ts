@@ -7,7 +7,7 @@ import type { StockItem } from './item-row.ts';
 import { CONSUMABLE, int32, isLowStock } from './items.ts';
 import { atLeastOne, itemOr, itemPayload } from './records.ts';
 
-const INT_MAX = 2_147_483_647;
+export const INT_MAX = 2_147_483_647;
 
 export interface Consume {
     readonly itemId: number;
@@ -38,17 +38,19 @@ interface Movement {
     readonly jobNumber: string | null;
     readonly clientId: number | null;
     readonly usedBy: string | null;
+    /** The kit checkout it belongs to */
+    readonly kitCheckoutId?: number | null;
 }
 
-function setQuantity(change: StockChange, item: StockItem, quantity: number): void {
+export function setQuantity(change: StockChange, item: StockItem, quantity: number): void {
     run(change.db, 'UPDATE "InventoryItems" SET "Quantity" = ?, "UpdatedAt" = ? WHERE "Id" = ?', int(int32(quantity, 'Quantity')), change.at, int(item.id));
 }
 
-function addMovement(change: StockChange, item: StockItem, m: Movement): void {
+export function addMovement(change: StockChange, item: StockItem, m: Movement): void {
     run(change.db, `INSERT INTO "StockMovements" ("InventoryItemId", "ChangeType", "Quantity", "UserId", "Username", "Notes", "Timestamp",
-        "JobNumber", "ClientId", "UsedBy", "KitCheckoutId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`, int(item.id), m.type, int(m.quantity),
+        "JobNumber", "ClientId", "UsedBy", "KitCheckoutId") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, int(item.id), m.type, int(m.quantity),
     change.actor.id === null ? null : int(change.actor.id), change.actor.username, m.notes, change.at, m.jobNumber,
-    m.clientId === null ? null : int(m.clientId), m.usedBy);
+    m.clientId === null ? null : int(m.clientId), m.usedBy, m.kitCheckoutId === undefined || m.kitCheckoutId === null ? null : int(m.kitCheckoutId));
 }
 
 /** Pieces of a consumable are used up, for a client or a job if given. */

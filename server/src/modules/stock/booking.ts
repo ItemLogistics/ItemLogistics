@@ -1,0 +1,62 @@
+// A route that books (#65 step 10): what the bookings of items, kits and maintenance have in common. The .NET app checks
+// the sign-in, the role and the token, then forwards. Here, in order:
+//   1. the database and the role (lib/guard.ts), then whether the module of the route is on: 404 without a body when not;
+//      then who books (visitor.ts): without a readable user 503, nothing is booked
+//   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}
+//      (#80, was a 500)
+//   3. the booking (src/stock) in one transaction: its answer as JSON, or 200 without a body. A rule that says no answers
+//      400 with its text as text/plain; a database busy or held back to the end answers 503, nothing booked; so does a
+//      request sent on more than 12 s ago, or without that time (guard.ts bookingTime)
+import type { Context, Hono } from 'hono';
+import type { Db } from '../../db/sqlite.ts';
+import { empty, jsonError, ok } from '../../lib/answers.ts';
+import type { DbAccess } from '../../lib/db-access.ts';
+import type { Json } from '../../lib/dotnet-json.ts';
+import { bookingTime, refused } from '../../lib/guard.ts';
+import { bindBody, isJsonNull, type Bound, type Fields } from '../../lib/json-body.ts';
+import { errorText } from '../../log.ts';
+import { isBusy, type Log } from '../../signin/store.ts';
+import { bookStock, Refused, type StockChange } from '../../stock/change.ts';
+import { language, user } from '../../visitor.ts';
+import type { Texts } from '../texts/catalog.ts';
+
+export const WRITERS = ['Admin', 'Manager'];
+export const STAFF = [...WRITERS, 'Staff'];
+
+/** Far more than a page sends: the longest body is the count of a kit, less than 60 bytes for each of its consumables. */
+export const MAX_BYTES = 64 * 1024;
+
+/** The route of one booking: book answers with the JSON of the answer, or nothing for an empty one. */
+export type BookingRoute = <F extends Fields>(path: string, roles: readonly string[], fields: F,
+    book: (change: StockChange, input: Bound<F>) => Json | void, isThere?: (db: Db) => boolean) => void;
+
+/** Adds booking routes to the app. isThere: false while the route's module is off. */
+export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): BookingRoute =>
+    (path, roles, fields, book, isThere) => void app.post(path, async (c) => {
+        const stop = refused(c, db, roles);
+        if (stop !== null) return stop;
+        if (isThere !== undefined && !db!.read(isThere)) return empty(c, 404);
+        const visitor = user(c);
+        if (visitor === null) {
+            log('error', 'a booking without a readable user was not made', { path: c.req.path });
+            return empty(c, 503);
+        }
+        const t = texts.translator(language(c));
+        // Hono keeps the bytes for the two reads below. Parsing holds up every other request, so a large body never gets there
+        if ((await c.req.arrayBuffer()).byteLength > MAX_BYTES) return jsonError(c, 413, t('The request is not valid.'));
+        if (await isJsonNull(c)) return empty(c, 400);
+        const input = await bindBody(c, { fields, phase: 'handler', onError: 'json' }, t, () => null);
+        if (input instanceof Response) return input;
+        try {
+            const answer = await bookStock(db!, visitor, t, now, (change) => book(change, input), { request: bookingTime(c) });
+            return answer === undefined ? empty(c, 200) : ok(c, answer);
+        } catch (error) {
+            if (error instanceof Refused) return refusal(c, error.message);
+            if (!isBusy(error)) throw error;
+            log('warn', 'a booking was not made in time', { path: c.req.path, error: errorText(error) });
+            return jsonError(c, 503, t('The data is in use right now. Nothing was booked. Try again.'));
+        }
+    });
+
+/** Results.Text(message, "text/plain") with 400: the item window and the Terminal show the body as it is. */
+export const refusal = (c: Context, message: string): Response => c.body(message, 400, { 'Content-Type': 'text/plain' });

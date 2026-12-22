@@ -15,10 +15,12 @@ public static class TestBookings
         {
             var drill = await services.Item<ReusableItem>(item);
             if (quantity < 1 || drill.AvailableQuantity < quantity) throw new InvalidOperationException("not enough");
-            var record = await services.GetRequiredService<ICheckoutRepository>().CreateAsync(new() { InventoryItemId = item, CheckedOutBy = who, Quantity = quantity });
+            var db = services.GetRequiredService<AppDbContext>();
+            var record = db.CheckoutRecords.Add(new() { InventoryItemId = item, CheckedOutBy = who, Quantity = quantity }).Entity;
+            await db.SaveChangesAsync();
             drill.CheckedOutCount += quantity;
             await services.Save(drill, "CheckOut");
-            services.GetRequiredService<IStockTransaction>().AfterCommit(() => services.GetRequiredService<INtfyService>().NotifyCheckoutAsync(drill.Name, who, null, quantity));
+            services.GetRequiredService<IStockTransaction>().AfterCommit(() => services.GetRequiredService<IWebhookService>().DispatchAsync("item.booked", new { item = drill.Name, by = who, quantity }));
             services.GetRequiredService<IStockTransaction>().AfterCommit(() => services.GetRequiredService<IWebhookService>().DispatchAsync("item.checkout", new { item }));
             return record.Id;
         });
@@ -28,7 +30,6 @@ public static class TestBookings
         var record = (await services.GetRequiredService<AppDbContext>().CheckoutRecords.FindAsync(recordId))!;
         if (record.IsCheckedIn) throw new InvalidOperationException("already checked in");
         record.CheckedInAt = DateTime.UtcNow;
-        await services.GetRequiredService<ICheckoutRepository>().UpdateAsync(record);
         var drill = await services.Item<ReusableItem>(record.InventoryItemId);
         drill.CheckedOutCount -= record.Quantity;
         await services.Save(drill, "CheckIn");
@@ -39,7 +40,7 @@ public static class TestBookings
         {
             var screws = await services.Item<ConsumableItem>(item);
             screws.Quantity -= quantity;
-            await services.GetRequiredService<IStockMovementRepository>().AddAsync(new()
+            services.GetRequiredService<AppDbContext>().StockMovements.Add(new()
                 { InventoryItemId = item, ChangeType = "Consume", Quantity = quantity, Username = "alex", Timestamp = DateTime.UtcNow });
             await services.Save(screws, "Consume");
         });

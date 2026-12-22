@@ -486,11 +486,9 @@ those answers, and it must not fail the contract for them either.
   - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`) answer 404 while
     their module is off. Today they save, so the case belongs in phase B, with the module off. The mail settings do so
     already (`/api/mail/*`, `expected/modules-off-email.json`).
-  - #83 item 3: `KitUnlink` of an item that is not part of the kit is refused like `KitSetQty` ("That item is not part
-    of this kit."). Today it reports success and writes a log row, so it needs a phase B case with rows of its own.
-  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `kit/*`, `/api/tunnel/start-*`): only move, checkout, the cost route and the vendors have a case with a broken body. The
-    bookings of one item, the scanned lists and the clients answer 400 (`server/test/stock-book-routes.test.ts`,
-    `stock-scan-routes.test.ts`, `clients-routes.test.ts`).
+  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `/api/tunnel/start-*`): only move, checkout, the
+    cost route and the vendors have a case with a broken body. The bookings of one item, the scanned lists, the kits, the
+    maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `clients-routes.test.ts`).
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
   silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's

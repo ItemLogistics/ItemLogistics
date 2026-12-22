@@ -19,9 +19,9 @@ import { signIn } from '../contract/lib/identities.mjs';
 
 export const DRILL = 'Shared drill race';
 const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000;
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
-const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
+export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+export const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
 
 // The reusable item, added by race.mjs seed
 export function seedDrill(db, now, userId) {
@@ -31,7 +31,7 @@ export function seedDrill(db, now, userId) {
 }
 
 // A signed-in browser: post(path, { json | form | files }) with the antiforgery token of its sign-in
-async function browser(baseUrl, { username, password }) {
+export async function browser(baseUrl, { username, password }) {
     const jar = await signIn(baseUrl, username, password);
     const visitor = { jar, token: null };
     visitor.renew = async () => { visitor.token = afToken((await send(baseUrl, { path: '/', jar })).text); };

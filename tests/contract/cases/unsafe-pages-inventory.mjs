@@ -1,5 +1,5 @@
-// The page handlers of the inventory list that edit items, categories and kits (/Inventory?handler=...), sent so that
-// nothing is changed: the first case of a route goes to all seven identities, the further ones only to Admin and
+// The page handlers of the inventory list that edit items and categories (/Inventory?handler=...) and the routes of a kit's
+// members (page handlers until #65 step 10e, now /api/inventory/kit), sent so that nothing is changed: the first case of a route goes to all seven identities, the further ones only to Admin and
 // Manager, who may write, and every form is refused before the handler writes (an id that does not exist, an item of
 // the wrong kind, an empty or taken name, no file). Viewer and Staff get a JSON 403, a redirect to the sign-in page
 // (Delete) or back to the list (the import). The stock bookings are in unsafe-pages-stock.mjs. withoutCsrf adds each
@@ -12,9 +12,12 @@ const WRITERS = ['admin', 'manager'];
 const post = (name, handler, form, more = {}) =>
     ({ name, method: 'POST', path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', ...more });
 const writers = (name, handler, form) => post(name, handler, form, { identities: WRITERS });
-// The kit handlers answer an error while the kits module is off; the first case of each is sent with it off too
-// (modules.json).
+// A new kit is refused while the kits module is off, and the routes of the members are not there then; the first case of
+// each is sent with it off too (modules.json).
 const KITS = { module: 'kits' };
+const member = (name, action, json, more = {}) =>
+    ({ name, method: 'POST', path: `/api/inventory/kit/${action}`, json, owner: '/Inventory', ...more });
+const EDITORS = { identities: WRITERS };
 
 export default withoutCsrf([
     post('create-item-empty', 'CreateItem', { name: ' ', quantity: '1', minimumQuantity: '0', itemType: 'Consumable' }),
@@ -36,13 +39,13 @@ export default withoutCsrf([
     writers('convert-kit', 'ConvertItemType', { id: String(item.kit) }),
     writers('convert-checked-out', 'ConvertItemType', { id: String(item.tester) }),
 
-    post('kit-link-missing', 'KitLink', { kitId: String(missing), componentItemId: String(item.tape), quantity: '1' }, KITS),
-    writers('kit-link-not-kit', 'KitLink', { kitId: String(item.ties), componentItemId: String(item.tape), quantity: '1' }),
-    writers('kit-link-self', 'KitLink', { kitId: String(item.kit), componentItemId: String(item.kit), quantity: '1' }),
-    // Unlinking from an existing kit writes an activity row even when the item is no member, so never sent.
-    post('kit-unlink-missing', 'KitUnlink', { kitId: String(missing), componentItemId: String(item.ties) }, KITS),
-    writers('kit-unlink-not-kit', 'KitUnlink', { kitId: String(item.ties), componentItemId: String(item.tape) }),
-    post('kit-set-qty-missing', 'KitSetQty', { kitId: String(missing), componentItemId: String(item.ties), quantity: '2' },
-        KITS),
-    writers('kit-set-qty-not-member', 'KitSetQty', { kitId: String(item.kit), componentItemId: String(item.tape), quantity: '2' }),
+    member('kit-link-missing', 'link', { kitId: missing, componentItemId: item.tape, quantity: 1 }, KITS),
+    member('kit-link-not-kit', 'link', { kitId: item.ties, componentItemId: item.tape, quantity: 1 }, EDITORS),
+    member('kit-link-self', 'link', { kitId: item.kit, componentItemId: item.kit, quantity: 1 }, EDITORS),
+    member('kit-unlink-missing', 'unlink', { kitId: missing, componentItemId: item.ties }, KITS),
+    member('kit-unlink-not-kit', 'unlink', { kitId: item.ties, componentItemId: item.tape }, EDITORS),
+    // Refused since step 10e (#83 item 3); it answered success and wrote a row into the log before
+    member('kit-unlink-not-member', 'unlink', { kitId: item.kit, componentItemId: item.tape }, EDITORS),
+    member('kit-set-qty-missing', 'quantity', { kitId: missing, componentItemId: item.ties, quantity: 2 }, KITS),
+    member('kit-set-qty-not-member', 'quantity', { kitId: item.kit, componentItemId: item.tape, quantity: 2 }, EDITORS),
 ]);

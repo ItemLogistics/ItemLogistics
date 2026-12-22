@@ -10,7 +10,7 @@ await page.goto('/Inventory');
 console.log('     before:',JSON.stringify(diff()));
 const mk=async(name,type,qty)=>JSON.parse((await form('CreateItem',{name,quantity:qty,minimumQuantity:0,itemType:type})).t).id;
 const drill=await mk('T-Bohrer','Reusable',40), screws=await mk('T-Schrauben','Consumable',20), kit=await mk('T-Kit','Kit',0);
-await form('KitLink',{kitId:kit,componentItemId:drill,quantity:1}); await form('KitLink',{kitId:kit,componentItemId:screws,quantity:2});
+for(const [componentItemId,quantity] of [[drill,1],[screws,2]]) await post('/api/inventory/kit/link',{kitId:kit,componentItemId,quantity});
 const rs=await Promise.all(Array.from({length:60},(_,i)=>i%2?post('/api/inventory/kit/checkout',{kitId:kit,quantity:1,checkedOutBy:'Sam'}):post('/api/inventory/checkout',{itemId:drill,quantity:1,checkedOutBy:'Sam'})));
 const codes={}; rs.forEach(r=>codes[r.s]=(codes[r.s]||0)+1); console.log('     60 parallel:',JSON.stringify(codes));
 const item=id=>q('select * from InventoryItems where Id=?',id)[0]; const openQty=()=>q('select coalesce(sum(Quantity),0) n from CheckoutRecords where InventoryItemId=? and CheckedInAt is null and IsLost=0',drill)[0].n;

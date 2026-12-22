@@ -15,8 +15,6 @@ namespace InventoryStore.App.Pages.Inventory;
 public class IndexModel : PageModel
 {
     private readonly IInventoryService _inventoryService;
-    private readonly ICheckoutService _checkoutService;
-    private readonly IKitService _kitService;
     private readonly ILocationService _locations;
     private readonly ICategoryService _categoryService;
     private readonly ITagService _tagService;
@@ -44,16 +42,13 @@ public class IndexModel : PageModel
     public int TotalCount { get; private set; }
     public bool IsFiltered => !string.IsNullOrWhiteSpace(Query) || CategoryFilter.HasValue;
 
-    public IndexModel(IInventoryService inventoryService, ICheckoutService checkoutService,
-        IKitService kitService, ILocationService locations,
+    public IndexModel(IInventoryService inventoryService, ILocationService locations,
         ICategoryService categoryService, ITagService tagService,
         InventoryStore.App.Modules.IModuleRegistry modules,
         InventoryStore.Domain.Interfaces.Repositories.ISafetyDataSheetRepository sdsRepo,
         INumberTemplateService numbers)
     {
         _inventoryService = inventoryService;
-        _checkoutService  = checkoutService;
-        _kitService       = kitService;
         _locations        = locations;
         _categoryService  = categoryService;
         _tagService       = tagService;
@@ -213,64 +208,6 @@ public class IndexModel : PageModel
         catch (Exception)
         {
             return new JsonResult(new { success = false, error = T("Failed to save item.") });
-        }
-    }
-
-    // ── Kit component editing (edit-mode wiring) ─────────────────────────
-    // While the kits module is off these answer like CreateItem does for a new kit.
-    public async Task<IActionResult> OnGetKitComponentsAsync(int id)
-    {
-        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
-        var item = await _inventoryService.GetItemAsync(id);
-        if (item is null) return new JsonResult(new { success = false, error = T("Kit not found.") });
-        return new JsonResult(new { success = true, components = item.Components ?? [], buildable = item.BuildableQuantity }, AppJsonOptions.Web);
-    }
-
-    public async Task<IActionResult> OnPostKitLinkAsync(int kitId, int componentItemId, int quantity)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
-        var (uid, uname) = GetUser();
-        try
-        {
-            await _kitService.LinkComponentAsync(new LinkKitComponentDto(kitId, componentItemId, quantity), uid, uname);
-            return new JsonResult(new { success = true });
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
-    }
-
-    public async Task<IActionResult> OnPostKitUnlinkAsync(int kitId, int componentItemId)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
-        var (uid, uname) = GetUser();
-        try
-        {
-            await _kitService.UnlinkComponentAsync(kitId, componentItemId, uid, uname);
-            return new JsonResult(new { success = true });
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
-    }
-
-    public async Task<IActionResult> OnPostKitSetQtyAsync(int kitId, int componentItemId, int quantity)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        if (!await _modules.IsEnabledAsync("kits")) return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
-        var (uid, uname) = GetUser();
-        try
-        {
-            await _kitService.SetComponentQuantityAsync(kitId, componentItemId, quantity, uid, uname);
-            return new JsonResult(new { success = true });
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
         }
     }
 

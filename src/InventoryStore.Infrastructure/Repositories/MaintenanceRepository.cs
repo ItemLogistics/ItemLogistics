@@ -15,32 +15,10 @@ public class MaintenanceRepository : IMaintenanceRepository
         => await _context.MaintenanceSchedules
             .FirstOrDefaultAsync(s => s.InventoryItemId == inventoryItemId);
 
-    public async Task<MaintenanceSchedule> UpsertScheduleAsync(MaintenanceSchedule schedule)
-    {
-        if (schedule.Id == 0)
-            _context.MaintenanceSchedules.Add(schedule);
-        else
-            _context.MaintenanceSchedules.Update(schedule);
-        await _context.SaveChangesAsync();
-        return schedule;
-    }
-
     public async Task<MaintenanceVisit?> GetOpenVisitAsync(int inventoryItemId)
         => await _context.MaintenanceVisits
             .Where(v => v.InventoryItemId == inventoryItemId && v.ReturnedAt == null)
             .OrderByDescending(v => v.OutForMaintenanceAt)
             .FirstOrDefaultAsync();
 
-    public async Task<MaintenanceVisit> CreateVisitAsync(MaintenanceVisit visit)
-    {
-        _context.MaintenanceVisits.Add(visit);
-        await _context.SaveChangesAsync();
-        return visit;
-    }
-
-    public async Task UpdateVisitAsync(MaintenanceVisit visit)
-    {
-        _context.MaintenanceVisits.Update(visit);
-        await _context.SaveChangesAsync();
-    }
 }

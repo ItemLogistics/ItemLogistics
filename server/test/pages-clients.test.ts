@@ -208,12 +208,16 @@ test('the Terminal: Admin, Manager and Staff; only the first two may restock and
         assert.match(text, /<form method="post" action="\/Auth\/Logout" class="m-0" data-forget="it-scan-open-7-2026">/);
     }
     for (const roles of [null, 'Viewer']) assert.equal((await send('/Terminal', { roles })).status, 403);
-    const modules = async () => (block(await page('/Terminal'), 'app-config') as { modules: unknown }).modules;
+    // All modules go to the script, as on every page; these are the ones the test switches
+    const modules = async () => {
+        const { jobs, kits, maintenance, reports } = (block(await page('/Terminal'), 'app-config') as { modules: Record<string, boolean> }).modules;
+        return { jobs, kits, maintenance, reports };
+    };
     for (const key of ['jobs', 'kits', 'maintenance']) setting(file, `module.${key}.enabled`, 'false');
-    assert.deepEqual(await modules(), { jobs: false, kits: false, maintenance: false });
+    assert.deepEqual(await modules(), { jobs: false, kits: false, maintenance: false, reports: true });
     assert.doesNotMatch(await page('/Terminal'), /id="term-[a-z-]*job/);
     setting(file, 'module.jobs.enabled', 'true');
-    assert.deepEqual(await modules(), { jobs: true, kits: false, maintenance: false });
+    assert.deepEqual(await modules(), { jobs: true, kits: false, maintenance: false, reports: true });
     assert.match(await page('/Terminal'), /id="term-[a-z-]*job/);
 });
 

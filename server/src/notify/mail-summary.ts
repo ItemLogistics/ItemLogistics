@@ -7,6 +7,7 @@
 // at 07:00 sends it later, and one that was down for a week sends one.
 import { all, type Db } from '../db/sqlite.ts';
 import { allItems, Availability, byNameThenId, codePointOrder, isLowStock, kitMembers } from '../stock/items.ts';
+import { nextDueDate } from '../stock/maintenance-due.ts';
 import type { SummaryMode } from './mail-options.ts';
 
 /** The hour of a slot, and how far ahead maintenance and expiry are reported (as the reports do). */
@@ -22,18 +23,6 @@ const isDate = (text: string): boolean => /^\d{4}-\d\d-\d\d$/.test(text) && !Num
 export function addDays(date: string, days: number): string | null {
     const at = new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS);
     return Number.isNaN(at.getTime()) || at.getUTCFullYear() < 1 || at.getUTCFullYear() > 9999 ? null : at.toISOString().slice(0, 10);
-}
-
-/** DateOnly.AddMonths: the last day of a shorter month; null outside the years 1 to 9999. */
-export function addMonths(date: string, months: number): string | null {
-    const [year, month, day] = date.split('-').map(Number) as [number, number, number];
-    const index = year * 12 + month - 1 + months;
-    const y = Math.floor(index / 12), m = index - y * 12;
-    if (y < 1 || y > 9999) return null;
-    const end = new Date(0);
-    end.setUTCFullYear(y, m + 1, 0);
-    const two = (n: number): string => String(n).padStart(2, '0');
-    return `${String(y).padStart(4, '0')}-${two(m + 1)}-${two(Math.min(day, end.getUTCDate()))}`;
 }
 
 /** The date and the hour now in the zone. */
@@ -79,12 +68,6 @@ export interface SummaryData {
     readonly expiring: readonly DatedItem[];
 }
 
-/** MaintenanceSchedule.NextDueDate: the last maintenance and the interval in days (0), months (1) or years (2). */
-export function nextDue(last: string, value: number, unit: number): string | null {
-    if (!isDate(last) || value <= 0) return null;
-    return unit === 0 ? addDays(last, value) : unit === 1 ? addMonths(last, value) : unit === 2 ? addMonths(last, value * 12) : null;
-}
-
 const byDate = (a: DatedItem, b: DatedItem): number => codePointOrder(a.date, b.date) || byNameThenId(a, b);
 
 /** What the summary reports on this date, in the caller's read transaction: the items are read in pages. */
@@ -97,7 +80,7 @@ export async function summaryData(db: Db, today: string, maintenanceOn: boolean)
     const maintenance = !maintenanceOn ? [] : all(db, `SELECT i.Id, i.Name, substr(s.LastMaintainedDate, 1, 10) AS Last, s.IntervalValue, s.IntervalUnit
         FROM MaintenanceSchedules s JOIN InventoryItems i ON i.Id = s.InventoryItemId WHERE s.LastMaintainedDate IS NOT NULL`)
         .flatMap((r) => {
-            const date = nextDue(String(r['Last']), Number(r['IntervalValue']), Number(r['IntervalUnit']));
+            const date = nextDueDate(String(r['Last']), Number(r['IntervalValue']), Number(r['IntervalUnit']));
             return date !== null && date <= soon ? [{ id: Number(r['Id']), name: String(r['Name']), date }] : [];
         }).sort(byDate);
     const expiry = all(db, `SELECT Id, Name, substr(ExpiryDate, 1, 10) AS Expiry FROM InventoryItems
