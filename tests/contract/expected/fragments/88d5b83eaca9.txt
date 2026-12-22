@@ -1,0 +1,302 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Berichte"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option selected="selected" value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=valuation">
+"Bewertung"
+</option>
+<option value="/Reports?tab=forecast">
+"Prognose"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Bestände"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Verlorene Artikel"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Inventur"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Unvollständige Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Abgleich"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Ablaufdatum"
+</a>
+<a class="nav-link active" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode-Bogen"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Protokoll"
+</a>
+<a class="nav-link" href="/Reports?tab=valuation">
+<i class="bi bi-cash-coin">
+</i>
+"Bewertung"
+</a>
+<a class="nav-link" href="/Reports?tab=forecast">
+<i class="bi bi-graph-down-arrow">
+</i>
+"Prognose"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Fällige Wartungen"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Aufträge"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Barcode-Bogen -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div aria-label="Etiketten für" class="btn-group btn-group-sm mb-3 no-print" role="group">
+<a class="btn btn-primary" href="/Reports?tab=barcodes">
+<i class="bi bi-box-seam me-1">
+</i>
+"Artikel"
+</a>
+<a class="btn btn-outline-primary" href="/Reports?tab=barcodes&show=locations">
+<i class="bi bi-geo-alt me-1">
+</i>
+"Lagerorte"
+</a>
+</div>
+<div class="card card-body py-2 mb-3 no-print">
+<div class="d-flex gap-3 align-items-end flex-wrap">
+<div>
+<label class="form-label small mb-1" for="label-paper">
+"Drucken als"
+</label>
+<select autocomplete="off" class="form-select form-select-sm" id="label-paper">
+<option value="list">
+"Liste auf A4"
+</option>
+<option value="a4">
+"Etiketten auf A4"
+</option>
+<option value="printer">
+"Etikettendrucker"
+</option>
+</select>
+</div>
+<div>
+<label class="form-label small mb-1" for="label-code">
+"Code"
+</label>
+<select autocomplete="off" class="form-select form-select-sm" id="label-code">
+<option value="barcode">
+"Barcode"
+</option>
+<option value="qr">
+"QR-Code"
+</option>
+</select>
+</div>
+<div class="label-size d-none">
+<label class="form-label small mb-1" for="label-width">
+"Breite (mm)"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="label-width" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+<div class="label-size d-none">
+<label class="form-label small mb-1" for="label-height">
+"Höhe (mm)"
+</label>
+<input autocomplete="off" class="form-control form-control-sm" id="label-height" max="200" min="15" step="any" style="width:6.5rem" type="number">
+</div>
+</div>
+<div class="text-danger small mt-1 d-none" id="label-size-error" role="alert">
+</div>
+</div>
+<div class="alert alert-warning py-2 d-none no-print" id="label-missing">
+<span id="label-missing-text">
+</span>
+<button class="btn btn-sm btn-outline-dark ms-2" id="label-use-qr" type="button">
+"QR-Codes verwenden"
+</button>
+</div>
+<div class="d-flex gap-2 mb-3 align-items-center flex-wrap no-print">
+<input aria-label="Suche" class="form-control form-control-sm" id="f-bc-q" placeholder="Name oder SKU suchen…" style="max-width:220px" type="search">
+<select aria-label="Lagerort" class="form-select form-select-sm" id="f-bc-location" style="max-width:180px">
+<option value="">
+"Alle Lagerorte"
+</option>
+<option value="Shelf A">
+"Shelf A"
+</option>
+<option value="Workbench">
+"Workbench"
+</option>
+</select>
+<span class="small d-none" id="label-ticked">
+<span id="label-ticked-text">
+</span>
+<button class="btn btn-sm btn-link py-0" id="label-clear" type="button">
+"Auswahl aufheben"
+</button>
+</span>
+<span class="text-muted small ms-auto" id="f-bc-count">
+</span>
+</div>
+<div class="barcode-grid" id="barcode-grid">
+<div class="barcode-card" data-location="Workbench" data-name="Cable Tester" data-pick="" data-sku-val="TL-CABLE">
+<input aria-label="Cable Tester" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Cable Tester"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"TL-CABLE"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="Cable Ties 200 mm" data-pick="" data-sku-val="CT-200">
+<input aria-label="Cable Ties 200 mm" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Cable Ties 200 mm"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"CT-200"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="Label Tape 12 mm" data-pick="" data-sku-val="LT-12">
+<input aria-label="Label Tape 12 mm" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Label Tape 12 mm"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"LT-12"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="Network Kit" data-pick="" data-sku-val="KIT-NET">
+<input aria-label="Network Kit" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Network Kit"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Passt nicht"
+</div>
+<div class="barcode-sku">
+"KIT-NET"
+</div>
+</div>
+</div>
+<script src="/lib/jsbarcode/JsBarcode.all.min.js">
+</script>
+<script src="/lib/qrcode/qrcode.js">
+</script>
+<script src="/js/labels.js?v=<v>">
+</script>
+</div>
+</div>

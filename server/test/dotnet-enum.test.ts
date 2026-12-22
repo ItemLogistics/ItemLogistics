@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reportChoice, tryParseEnum } from '../src/lib/dotnet-enum.ts';
 import { CHECKOUT_STATES, JOB_LINES } from '../src/modules/reports/query.ts';
-import { recordedPage, skip } from './contract-records.ts';
+import { recordedPage } from './contract-records.ts';
 import { LANGUAGES } from './report-helpers.ts';
 
 test('a name in any case, a number or a list of names is the member .NET reads', () => {
@@ -41,7 +41,7 @@ const ODD: readonly (readonly [name: string, show: string, names: readonly strin
     ['jobs-show-list', 'Reusable,Out', JOB_LINES, 'All'],
 ];
 for (const lang of LANGUAGES)
-    test(`the choices are the recorded ones of the .NET app (${lang})`, { skip }, () => {
+    test(`the choices are the recorded ones of the .NET app (${lang})`, () => {
         for (const [name, show, names, fallback] of ODD) {
             const select = recordedPage('reports-odd', `${name}|admin|${lang}`).match(/<select [^\n]*name="show">\n(.*?)<\/select>/s)?.[1];
             const wanted = [...(select ?? '').matchAll(/<option selected="selected" value="(\w+)">/g)].map((m) => m[1]);

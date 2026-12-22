@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ascending, cultureCompare, cultureCompareIgnoreCase, descending, sortBy } from '../src/lib/collate.ts';
-import { contract, recordedPage, skip } from './contract-records.ts';
+import { contract, recordedPage } from './contract-records.ts';
 import { LANGUAGES } from './report-helpers.ts';
 
 const NAMES = ['Äpfel', 'apple', 'Apple', 'Zange', 'zange', 'äpfel', 'Bohrer 10', 'Bohrer 2', 'bohrer-3', '', '-x', '_x', 'ß', 'ss', 'Straße', 'Strasse',
@@ -30,7 +30,7 @@ for (const lang of ['en', 'de']) {
 // The locations of the rows the records were taken with: the filter of Take Inventory lists them in the order of the
 // language, the Barcode Sheet ignoring case, where equal ones keep the order of their Ids
 for (const lang of LANGUAGES)
-    test(`the locations are in the recorded order of the .NET app (${lang})`, { skip }, async () => {
+    test(`the locations are in the recorded order of the .NET app (${lang})`, async () => {
         const { reportRows } = await contract('lib/report-fixtures.mjs');
         const names = (reportRows().rows.Locations as { Name: string }[]).map((l) => l.Name).filter((name) => /^\p{L}+$/u.test(name));
         assert.ok(names.length >= 7);

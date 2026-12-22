@@ -9,6 +9,7 @@
 // forgot pages with mail ready by the write area signin-brake (writes/signin-brake.mjs, keepHeaders in lib/writes.mjs),
 // as only there the forgot page shows its form. Since #65 step 8f also the user guide's files (/guide/*), recorded from
 // the .NET app before Node served them: the page, one file of each type, a missing name, and the page not signed in.
+// Since #65 step 9 also the Reports page and one of its CSV downloads.
 //
 // Per key `case|identity|lang`: the status; Content-Type (with charset), Cache-Control, Vary, Location (the server's
 // own address in it masked, lib/mask.mjs), X-Frame-Options; ETag and Last-Modified as "<etag>"/"<date>" when present;
@@ -53,6 +54,8 @@ export const HEADER_CASES = [
     { name: 'settings', path: '/Settings', identities: ['admin'], langs: ['en'] },
     { name: 'user-guide', path: '/UserGuide', identities: ['viewer'], langs: ['de'] },
     { name: 'account', path: '/Account', identities: ['staff'], langs: ['de'] },
+    { name: 'reports', path: '/Reports', identities: ['admin'], langs: ['en'] },
+    { name: 'reports-export-checkouts', path: '/Reports?handler=ExportCheckoutsCsv', identities: ['admin'], langs: ['de'] },
     { name: 'error', path: '/Error', identities: ['anonymous', 'admin'], langs: ['en'] },
     { name: 'offline', path: '/Offline', identities: anonymous, langs: ['en'] },
     { name: 'login-signed-in', path: '/Auth/Login', identities: ['admin'], langs: ['en'] },

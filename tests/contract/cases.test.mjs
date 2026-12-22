@@ -80,18 +80,42 @@ test('fingerprints: whole for exactly the pages whose Razor file sets Layout = n
     const cases = [...areas.flatMap(a => a.cases), ...writes.flatMap(a => a.cases)].filter(c => c.fingerprint);
     assert.ok(cases.length > 0);
     for (const c of cases) {
-        const node = nodePage(c.path);
+        // A lenient case spells its path in a way of its own; its route has the spelling of the page
+        const path = c.lenient ? c.route : c.path;
+        const node = nodePage(path);
         if (node !== undefined) {
-            assert.ok(razorFile(c.path) === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
+            assert.ok(razorFile(path) === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
             assert.ok(existsSync(node), `${c.name}: no Node template ${node.pathname}`);
             assert.equal(!!c.fingerprint.whole, !/\blayout\(/.test(readFileSync(node, 'utf8')), `${c.name}: ${c.path} in Node`);
             continue;
         }
-        const file = razorFile(c.path);
+        const file = razorFile(path);
         assert.ok(file, `${c.name}: no Razor file for ${c.path}`);
         const noLayout = /\bLayout\s*=\s*null\s*;/.test(readFileSync(file, 'utf8'));
         assert.equal(!!c.fingerprint.whole, noLayout, `${c.name}: ${c.path} ${noLayout ? 'has no frame, so whole' : 'has the frame, not whole'}`);
     }
+});
+
+// The masks of lib/report-masks.mjs and lib/csv-records.mjs hide what a report counts from the day of the run. On any
+// other page they could hide a wrong date or number, so they stay on the cases of the Reports page.
+test('the masks of the reports, the odd spellings and the kept year sit only on the cases they are made for', () => {
+    const REPORT_AREAS = ['reports-csv', 'reports-data', 'reports-zones'];
+    const odd = [];
+    for (const [kind, list] of [['cases', areas], ['writes', writes]])
+        for (const { area, cases } of list)
+            for (const c of cases) {
+                const at = `${kind}/${area}.mjs: ${c.name}`;
+                const { maskDays, relative, keepYear } = c.fingerprint ?? {};
+                const reports = kind === 'writes' ? REPORT_AREAS.includes(area)
+                    : area === 'reports' || area === 'reports-odd' || (area === 'fingerprints' && /^reports(-|$)/.test(c.name));
+                if (!reports && (maskDays || relative || c.maskColumns)) odd.push(`${at}: a mask of the reports`);
+                if ((c.lenient ?? false) !== (area === 'reports-odd' && c.lenient === true)) odd.push(`${at}: lenient`);
+                if (keepYear !== undefined && !(area === 'reports-data' && /^rd-expiry-months-admin-(de|en)$/.test(c.name))) odd.push(`${at}: keepYear`);
+                if (c.maskColumns && !/handler=ExportJobsCsv/.test(c.path)) odd.push(`${at}: maskColumns, only the jobs file counts up to now`);
+                if (reports && c.fingerprint && !(maskDays && relative)) odd.push(`${at}: a page of the reports without their masks`);
+            }
+    assert.deepEqual(odd, []);
+    assert.equal(writes.flatMap(a => a.cases).filter(c => c.fingerprint?.keepYear === 2025).length, 2, 'the twelve months, once in each language');
 });
 
 // The sign-in brake of #65 step 8 (owner decision O1) holds a pair of address and account after 5 failures in 15

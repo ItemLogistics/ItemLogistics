@@ -33,14 +33,15 @@ export class Jar {
     }
 }
 
-// send(baseUrl, { method, path, lang, jar, headers, form, json, files, text, type, raw }): one request. form (an
+// send(baseUrl, { method, path, lang, jar, headers, form, json, files, text, type, raw, bytes }): one request. form (an
 // object) is sent form-encoded, json as JSON; with files ({ field: { name, type, content } }) the form and the files go
 // as multipart/form-data, the way a browser uploads a file; text is sent as it is, with the Content-Type type (none
 // when type is null, through node:http, as fetch would add text/plain). raw: the headers go exactly as given, through
 // node:http (rawSend): a value of a list is sent as one line per value, and no value is trimmed, where fetch would
-// join the lines into one "a, b" and trim each value.
-// Returns { status, headers, text }.
-export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, headers = {}, form, json, files, text, type, raw }) {
+// join the lines into one "a, b" and trim each value. bytes: the body is read as bytes and returned beside the text
+// (which drops a byte order mark), for a download whose bytes are recorded (lib/csv-records.mjs); not with raw.
+// Returns { status, headers, text[, bytes] }.
+export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, headers = {}, form, json, files, text, type, raw, bytes }) {
     const h = { 'Accept-Language': lang, ...headers };
     if (jar?.cookies.size) h.Cookie = jar.header;
     let body;
@@ -59,6 +60,7 @@ export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, he
         h['Content-Type'] = 'application/json';
     }
     if (raw || (text !== undefined && type === null)) {
+        if (bytes) throw new Error('raw: no bytes');
         if (files) throw new Error('raw: no files');
         const res = await rawSend(new URL(path, baseUrl), { method, headers: h, body: body === undefined ? undefined : String(body) });
         jar?.store(res.headers);
@@ -66,7 +68,9 @@ export async function send(baseUrl, { method = 'GET', path, lang = 'en', jar, he
     }
     const res = await fetch(new URL(path, baseUrl), { method, headers: h, body, redirect: 'manual' });
     jar?.store(res.headers);
-    return { status: res.status, headers: res.headers, text: await res.text() };
+    if (!bytes) return { status: res.status, headers: res.headers, text: await res.text() };
+    const got = Buffer.from(await res.arrayBuffer());
+    return { status: res.status, headers: res.headers, text: new TextDecoder().decode(got), bytes: got };
 }
 
 // rawSend(url, { method, headers, body }): one request through node:http, the headers as given ({ name: value or

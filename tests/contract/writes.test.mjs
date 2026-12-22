@@ -51,6 +51,10 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(IDENTITIES.includes(c.identity) || PAGE_USERS.includes(c.identity) || c.identity in DATA_USERS,
                 `${at}: unknown identity ${c.identity}`);
             assert.ok(c.fingerprint === undefined || c.fingerprint === true || isObject(c.fingerprint), `${at}: fingerprint`);
+            assert.ok(c.bytes === undefined || (c.bytes === true && c.method === 'GET' && !c.statusOnly && !c.fingerprint),
+                `${at}: bytes is true, on a GET, without statusOnly or fingerprint`);
+            assert.ok(c.maskColumns === undefined || (c.bytes && Array.isArray(c.maskColumns) && c.maskColumns.length > 0
+                && c.maskColumns.every(n => typeof n === 'string')), `${at}: maskColumns is a list of column names, with bytes`);
             assert.ok(c.keepHeaders === undefined || (c.keepHeaders === true && c.method === 'GET' && c.identity === 'anonymous'),
                 `${at}: keepHeaders is true, on an anonymous GET`);
             assert.ok(c.times === undefined || (c.times === true && c.method === 'GET'), `${at}: times is true, on a GET`);

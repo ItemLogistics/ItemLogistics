@@ -1,0 +1,245 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Berichte"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option selected="selected" value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Bestände"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Verlorene Artikel"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Inventur"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Unvollständige Kits"
+</a>
+<a class="nav-link active" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Abgleich"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Ablaufdatum"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode-Bogen"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Protokoll"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Fällige Wartungen"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Aufträge"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Kit-Abgleich -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<p class="text-muted small no-print">
+"Kits, die ohne Zählung der Verbrauchsartikel zurückgegeben wurden. Durch den Abgleich kommt der unverbrauchte Rest zurück in den Bestand."
+</p>
+<div class="card">
+<div class="table-responsive">
+<table class="table table-sm mb-0">
+<thead class="table-light">
+<tr>
+<th>
+"Kit"
+</th>
+<th>
+"Ausgeliehen von"
+</th>
+<th class="d-none d-md-table-cell">
+"Zurückgegeben"
+</th>
+<th class="text-end">
+"Verbrauchs­artikel"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="fw-semibold align-middle">
+"<script>alert(1)</script>"
+</td>
+<td class="align-middle">
+"'><svg onload=alert(3)>"
+</td>
+<td class="small text-muted align-middle d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="text-end align-middle">
+"1"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"R Field Kit"
+</td>
+<td class="align-middle">
+"Rhea Report"
+</td>
+<td class="small text-muted align-middle d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="text-end align-middle">
+"1"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"Network Kit"
+</td>
+<td class="align-middle">
+"Ada Example"
+</td>
+<td class="small text-muted align-middle d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="text-end align-middle">
+"0"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold align-middle">
+"W Site C Kit"
+</td>
+<td class="align-middle">
+"Bob Builder"
+</td>
+<td class="small text-muted align-middle d-none d-md-table-cell">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="text-end align-middle">
+"1"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<p class="text-muted small mt-3 no-print">
+"4 Kits noch nicht abgeglichen"
+</p>
+<div aria-hidden="true" class="modal fade" id="reconcileModal" tabindex="-1">
+<div class="modal-dialog modal-dialog-centered">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+"Verbrauchsartikel des Kits abgleichen"
+</h5>
+<button aria-label="Schließen" class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<p class="text-muted small mb-3">
+"Für jeden Artikel zählen, wie viel unverbraucht zurückgekommen ist. Der Rest kommt zurück in den Bestand."
+</p>
+<div class="alert alert-danger d-none" id="rec-error">
+</div>
+<div id="rec-lines">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-outline-secondary" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn btn-primary" id="rec-confirm" onclick="submitReconcile()" type="button">
+"Bestätigen"
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

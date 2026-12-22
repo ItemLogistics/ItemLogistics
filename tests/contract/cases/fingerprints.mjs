@@ -5,6 +5,8 @@
 //     jobs, lookup and numbers off, modules.json)
 //   - the pages that move to Node in step 8, as far as a contract run shows them (the forgot page needs mail, it is in
 //     writes/signin-brake.mjs; the first-run page is recorded by first-admin.mjs before the first admin exists)
+//   - Reports and its tabs, the page of step 9, with the reports' masks (REPORT_FINGERPRINT); what more rows and the
+//     filters show is in the write areas reports-*, what odd queries show in reports-odd.mjs
 //   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
 //     alone; the later steps read the body when they move the page
 // Pages without the frame are fingerprinted whole: a Razor file that sets Layout = null, or a Node template that never
@@ -21,6 +23,9 @@ const REPORT_TABS = ['checkout', 'lost', 'inventory', 'kits', 'reconcile', 'jobs
 const SETTINGS_TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories',
     'tags', 'locations', 'numbers', 'vendors', 'info'];
 const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api'];
+// The reports count from the day of the run: the times, the dates of rows set relative to it and what is still out
+// (lib/report-masks.mjs)
+export const REPORT_FINGERPRINT = { maskTimes: true, maskDays: true, relative: ['jobs-duration', 'jobs-total', 'days-out'] };
 // The roles that open Reports and Settings; staff is sent to the Terminal
 const READERS = ['admin', 'manager', 'viewer'];
 
@@ -48,8 +53,8 @@ export default [
     { name: 'terminal', path: '/Terminal', identities: ['staff'], fingerprint: { whole: true, bodyHashOnly: true } },
     hashOnly('inventory', '/Inventory'),
     hashOnly('clients', '/Clients'),
-    hashOnly('reports', '/Reports', READERS),
-    ...REPORT_TABS.map(tab => hashOnly(`reports-${tab}`, `/Reports?tab=${tab}`, READERS)),
+    fp('reports', '/Reports', { identities: READERS, fingerprint: REPORT_FINGERPRINT }),
+    ...REPORT_TABS.map(tab => fp(`reports-${tab}`, `/Reports?tab=${tab}`, { identities: READERS, fingerprint: REPORT_FINGERPRINT })),
     hashOnly('settings', '/Settings', READERS),
     // The time zones of the general tab come from the machine, labelled and ordered by the offset of the day
     ...SETTINGS_TABS.map(tab => hashOnly(`settings-${tab}`, `/Settings?tab=${tab}`, READERS,

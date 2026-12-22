@@ -56,9 +56,10 @@ export async function identities({ baseUrl, dataDir }) {
 // a fresh antiforgery token from the page owner for an unsafe method (see identities above), as the identity sees it,
 // or as from ({ jar, extra }) sees it. Phase B also sends with jars of its own: a user of its own signed in for one
 // case, or a new jar whose sign-in it checks afterwards.
-// A request may carry a raw body (text, with its type) and headers to send exactly as given (raw), see send in http.mjs.
+// A request may carry a raw body (text, with its type) and headers to send exactly as given (raw), and may ask
+// for the bytes of the answer (bytes), see send in http.mjs.
 export async function sendWithToken(baseUrl, jar, extra,
-    { method = 'GET', path, lang = 'en', form, json, files, text, type, raw, headers = {}, owner = '/', csrf = true }, from) {
+    { method = 'GET', path, lang = 'en', form, json, files, text, type, raw, bytes, headers = {}, owner = '/', csrf = true }, from) {
     const h = { ...extra, ...headers };
     let body = form;
     if (!SAFE.has(method) && csrf) {
@@ -71,5 +72,5 @@ export async function sendWithToken(baseUrl, jar, extra,
             if (form || files) body = { ...form, __RequestVerificationToken: token };
         }
     }
-    return send(baseUrl, { method, path, lang, jar, headers: h, form: body, json, files, text, type, raw });
+    return send(baseUrl, { method, path, lang, jar, headers: h, form: body, json, files, text, type, raw, bytes });
 }

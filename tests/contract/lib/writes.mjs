@@ -68,16 +68,17 @@
 //   identity    also a user of lib/data-fixtures.mjs (DATA_USERS), signed in like a page user
 //   keepHeaders true: the answer's headers are recorded as headers, as lib/headers.mjs records them in phase A (a page
 //               only some areas show, as the forgot page with mail ready); anonymous GET only
+//   bytes, maskColumns  as in phase A, since #65 step 9: a download recorded byte for byte
 //   times       true: the dates of the fixtures of lib/data-fixtures.mjs (UTC_TIMES) as the page writes them, unmasked,
 //               recorded as times (utcTimes in lib/fingerprint.mjs)
 // An area file may export setUp({ dataDir }): run before its first case, it returns the function run after its last
-// one, also when a case failed (writes/pages-data.mjs adds its rows and removes them again).
+// one, also when a case failed (writes/pages-data.mjs and the reports areas add their rows and remove them again).
 // A case of a phase L area (PHASE_L_AREAS) runs against the fake upstream (lib/upstream.mjs): its record keeps the
 // requests the server sent there (upstream, a sorted list).
 import { readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { htmlDigest } from './digest.mjs';
-import { pageRecord } from './cases.mjs';
+import { caseRecord } from './cases.mjs';
 import { answerHeaders } from './headers.mjs';
 import { utcTimes } from './fingerprint.mjs';
 import { DATA_USERS, UTC_TIMES } from './data-fixtures.mjs';
@@ -102,13 +103,14 @@ import { N } from './notify-fixtures.mjs';
 // they come after scan, whose first case removes the lists of the base seed.
 // The GET cases that read every row of a table (valuation, forecast, the /api/v1 list, the vendor list) come second, in
 // reads, right after pages-data, whose rows and settings are gone again by then: they see the seed and the write
-// fixtures only, as the areas after them change rows (#65 step 7c).
+// fixtures only, as the areas after them change rows (#65 step 7c). The reports (#65 step 9: reports-data, reports-csv,
+// reports-zones) read every row too, so they come right after reads, which only reads; each removes its own rows again.
 // lookups-online is phase L (PHASE_L_AREAS): phase B skips it; run.sh runs it after phase B, on a copy of the data from
 // before phase B, against the fake upstream. signin-brake (#65 step 8) sends the failed sign-ins and reset requests that
 // reach the brake of owner decision O1, on users of its own, right before the last areas.
-export const WRITE_AREAS = ['pages-data', 'reads', 'stock', 'kits', 'maintenance', 'people', 'modules', 'webhooks', 'apikeys', 'v1',
-    'scan', 'ntfy', 'notify', 'lookups', 'lookups-online', 'page-items', 'page-stock', 'page-catalog', 'page-config',
-    'page-clients', 'page-auth', 'signin-brake', 'page-users', 'admin', 'restore'];
+export const WRITE_AREAS = ['pages-data', 'reads', 'reports-data', 'reports-csv', 'reports-zones', 'stock', 'kits', 'maintenance',
+    'people', 'modules', 'webhooks', 'apikeys', 'v1', 'scan', 'ntfy', 'notify', 'lookups', 'lookups-online', 'page-items',
+    'page-stock', 'page-catalog', 'page-config', 'page-clients', 'page-auth', 'signin-brake', 'page-users', 'admin', 'restore'];
 export const PHASE_L_AREAS = ['lookups-online'];
 
 // phaseAreas(areas, only): the areas of one run. Without only: phase B, every area but those of phase L; with only (a
@@ -148,6 +150,7 @@ Object.assign(NO_WRITE_CASE, {
     'POST /Settings?handler=SaveLetsEncrypt': `${PROXY_LOCK}; without a proxy it saves the settings that make the app order a certificate online at the next start`,
     'POST /Settings?handler=ClearHttpsCert': `${PROXY_LOCK}; without a proxy it deletes the certificate file`,
     'POST /Settings?handler=SaveTunnelConfig': `${PROXY_LOCK}; without a proxy it saves the tunnel token and names that tunnels use online`,
+    'POST /Reports': 'no route takes it, it writes nothing (routes-extra.json; phase A records the refusals)',
 });
 
 // The GET routes that write, which phase B must cover too.
@@ -364,7 +367,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
         if (c.ntfy) restores.push(ntfyOn(dataDir, { server: receiver.base, ...N.ntfy }));
         if (c.pointHook !== undefined) restores.push(pointHook(dataDir, c.pointHook, receiver.url));
         if (c.setting) restores.push(putSettings(dataDir, c.setting));
-        res = await send({ method, path, lang, form, json, files, owner, text, type, ...(headers ? { headers, raw: true } : {}) });
+        res = await send({ method, path, lang, form, json, files, owner, text, type, bytes: c.bytes, ...(headers ? { headers, raw: true } : {}) });
         if (c.show) shown = htmlDigest((await send({ path: c.show, lang })).text, { dataDir }).alerts;
         if (c.keepHeaders) heads = await answerHeaders(res, h => sendPlain(baseUrl, { path, lang, headers: h, jar: new Jar() }));
         if (c.webhook !== undefined || c.push !== undefined) {
@@ -388,7 +391,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
     const label = run.labeler(fresh);
     const tables = new Set(Object.keys(after.tables));
     const record = {
-        answer: relabelAnswer(pageRecord(res, c.fingerprint, statusOnly ? { dataDir, statusOnly } : { dataDir }), label, tables,
+        answer: relabelAnswer(caseRecord(res, c, statusOnly ? { dataDir, statusOnly } : { dataDir }), label, tables,
             c.idTable ?? answerTable(raw)),
         db: relabelDiff(maskDiff(raw, { dataDir, today: todays() }), label, tables),
     };

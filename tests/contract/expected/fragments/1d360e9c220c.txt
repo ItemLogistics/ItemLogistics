@@ -1,0 +1,8450 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Reports"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Export inventory (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option selected="selected" value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link active" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Stock Levels"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Checked Out"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Lost Items"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Take Inventory"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Incomplete Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Reconciliation"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Expiry"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode Sheet"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Activity Log"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Maintenance Due"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Jobs"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Stock Levels Report -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div class="row g-2 g-sm-3 mb-4 no-print">
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fs-sm-1 fw-bold text-primary">
+"216"
+</div>
+<div class="text-muted small">
+"Total Items"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-success">
+"3194"
+</div>
+<div class="text-muted small">
+"In Stock"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-warning">
+"9"
+</div>
+<div class="text-muted small">
+"Low Stock"
+</div>
+</div>
+</div>
+</div>
+<div class="row g-2 mb-3 no-print">
+<div class="col-12 col-sm-auto flex-sm-grow-1">
+<input aria-label="Search" class="form-control form-control-sm w-100" id="f-stock-q" placeholder="Search name, SKU, location..." type="search">
+</div>
+<div class="col-6 col-sm-auto">
+<select aria-label="Type" class="form-select form-select-sm w-100" id="f-stock-type">
+<option value="">
+"All Types"
+</option>
+<option value="Reusable">
+"Reusable"
+</option>
+<option value="Consumable">
+"Consumable"
+</option>
+</select>
+</div>
+<div class="col-6 col-sm-auto d-flex align-items-center">
+<div class="form-check mb-0">
+<input class="form-check-input" id="f-stock-low" type="checkbox">
+<label class="form-check-label small" for="f-stock-low">
+"Low Stock Only"
+</label>
+</div>
+</div>
+<div class="col-12 col-sm-auto ms-sm-auto">
+<span class="text-muted small" id="f-stock-count">
+</span>
+</div>
+</div>
+<div class="card">
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="stock-table">
+<thead class="table-light">
+<tr>
+<th>
+"Name"
+</th>
+<th class="d-none d-md-table-cell">
+"Type"
+</th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
+<th class="d-none d-md-table-cell">
+"Location"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Qty"
+</th>
+<th class="text-end">
+"Available"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Out"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Lost"
+</th>
+<th class="d-none d-md-table-cell">
+"Expiry"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody id="stock-tbody">
+<tr class="" data-low="false" data-search="\"><img src=x onerror=alert(2)> <script>alert(1)</script> '><svg onload=alert(3)>" data-type="Consumable">
+<td class="fw-semibold">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"<script>alert(1)</script>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"'><svg onload=alert(3)>"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+"<day>"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="(spare) Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"(spare)"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="10 bolts Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"10 bolts"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"10"
+</td>
+<td class="text-end fw-semibold text-success">
+"10"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="9 bolts Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"9 bolts"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"9"
+</td>
+<td class="text-end fw-semibold text-danger">
+"9"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="</script><script>alert(4)</script> '><svg onload=alert(3)> \"><img src=x onerror=alert(2)>" data-type="Reusable">
+<td class="fw-semibold">
+"</script><script>alert(4)</script>"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"'><svg onload=alert(3)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"1"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="<script>alert(1)</script> \"><img src=x onerror=alert(2)> </script><script>alert(4)</script>" data-type="Kit">
+<td class="fw-semibold">
+"<script>alert(1)</script>"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"</script><script>alert(4)</script>"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="A Shared Anvil A-SHARED Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"A Shared Anvil"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"A-SHARED"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="A Umlaut Stock A-Ä-1 Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"A Umlaut Stock"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"A-Ä-1"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Apple Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"Apple"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="B Shared Bucket A-SHARED Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"B Shared Bucket"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"A-SHARED"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="C Cost Text Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"C Cost Text"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="C Date De Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"C Date De"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="C Date Garbage Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"C Date Garbage"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="C Date Iso Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"C Date Iso"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="C Delete Me Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"C Delete Me"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="Cable Tester TL-CABLE Workbench" data-type="Reusable">
+<td class="fw-semibold">
+"Cable Tester"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"TL-CABLE"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-danger">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Cable Ties 200 mm CT-200 Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"Cable Ties 200 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"CT-200"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"900"
+</td>
+<td class="text-end fw-semibold text-success">
+"900"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Empty Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Empty"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"0"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Ink Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Ink"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Kit Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Kit Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"12"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Paper Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Paper"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Tie A Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Tie A"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"7"
+</td>
+<td class="text-end fw-semibold text-success">
+"7"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Tie B Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"F Tie B"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"7"
+</td>
+<td class="text-end fw-semibold text-success">
+"7"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="F Tool Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"F Tool"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Crossing Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Crossing"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Empty Body Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Empty Body"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Fraction Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Fraction"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K No Type Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K No Type"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Null Body Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Null Body"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Target Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Target"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"8"
+</td>
+<td class="text-end fw-semibold text-success">
+"8"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K Text Quantity Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K Text Quantity"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K bearer Consume Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K bearer Consume"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K bearer Restock Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K bearer Restock"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K bearerLower Consume Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K bearerLower Consume"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K bearerLower Restock Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K bearerLower Restock"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K graceInside Consume Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K graceInside Consume"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K graceInside Restock Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K graceInside Restock"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K spaces Consume Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K spaces Consume"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="K spaces Restock Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"K spaces Restock"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="L Acetone Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"L Acetone"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="L Benzene Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"L Benzene"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="L Pool Bleach Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"L Pool Bleach"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="L Solvent De Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"L Solvent De"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="L Toluene Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"L Toluene"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="Label Tape 12 mm LT-12 Workbench" data-type="Consumable">
+<td class="fw-semibold">
+"Label Tape 12 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"LT-12"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-danger">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Drill Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Drill"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Glue Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"N Glue"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Drill Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Hook Drill"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Glue Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"N Hook Glue"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Lamp Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Hook Lamp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Meter Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Hook Meter"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Off Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Hook Off"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Hook Saw Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Hook Saw"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Level Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Level"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Radio Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Radio"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Return Kit" data-type="Kit">
+<td class="fw-semibold">
+"N Return Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Return Torch Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Return Torch"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Scan Lamp Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Scan Lamp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Scan Meter Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Scan Meter"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Scan Saw Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Scan Saw"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Scan Single Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Scan Single"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Site Gloves Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"N Site Gloves"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Site Kit" data-type="Kit">
+<td class="fw-semibold">
+"N Site Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="N Site Torch Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"N Site Torch"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Network Kit KIT-NET Workbench" data-type="Kit">
+<td class="fw-semibold">
+"Network Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"KIT-NET"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Checkin Level Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Checkin Level"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Checkout Saw Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Checkout Saw"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Clear Category Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Clear Category"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Consume Screws Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Consume Screws"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"40"
+</td>
+<td class="text-end fw-semibold text-success">
+"40"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Convert Consumable Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Convert Consumable"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Convert Reusable Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Convert Reusable"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Edit Me P-OLD Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Edit Me"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"P-OLD"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"10"
+</td>
+<td class="text-end fw-semibold text-success">
+"10"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Found Lamp Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Found Lamp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"1"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P In Attic P Attic" data-type="Consumable">
+<td class="fw-semibold">
+"P In Attic"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"P Attic"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P In Corner P Corner" data-type="Consumable">
+<td class="fw-semibold">
+"P In Corner"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"P Corner"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P In Removed Category Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P In Removed Category"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P In Room P Old Room" data-type="Consumable">
+<td class="fw-semibold">
+"P In Room"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"P Old Room"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Link Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Link Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Link Part Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Link Part"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Lost Radio Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Lost Radio"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Member Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Member Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P No Location" data-type="Consumable">
+<td class="fw-semibold">
+"P No Location"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Public Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Public"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Quantity Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Quantity Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Quantity Part Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Quantity Part"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Relink Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Relink Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Relink Part Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Relink Part"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Remove Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Remove Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Remove Kit Part Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Remove Kit Part"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"10"
+</td>
+<td class="text-end fw-semibold text-success">
+"10"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Remove Me Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Remove Me"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Restock Nails Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Restock Nails"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"8"
+</td>
+<td class="text-end fw-semibold text-success">
+"8"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Restore Marker Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Restore Marker"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Set Category Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Set Category"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Set Location Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Set Location"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Tag Add Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Tag Add"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Tag Remove Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Tag Remove"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Tagged Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Tagged"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Unlink Kit" data-type="Kit">
+<td class="fw-semibold">
+"P Unlink Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Unlink Part Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Unlink Part"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Without Number Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"P Without Number"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="P Write Off Meter Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"P Write Off Meter"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"1"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="R Batch 01 R-EXP-01 Äpfel" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 01"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-01"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Äpfel"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-danger">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 02 R-EXP-02 apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 02"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-02"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 03 R-EXP-03 Apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 03"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-03"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 04 R-EXP-04 Zange" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 04"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-04"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Zange"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="R Batch 05 R-EXP-05 Straße" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 05"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-05"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Straße"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-danger">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 06 R-EXP-06 Strasse" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 06"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-06"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Strasse"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 07 R-EXP-07 zubehör" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 07"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-07"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"zubehör"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 08 R-EXP-08 Äpfel" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 08"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-08"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Äpfel"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 09 R-EXP-09 apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 09"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-09"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 10 R-EXP-10 Apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 10"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-10"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 11 R-EXP-11 Zange" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 11"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-11"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Zange"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Batch 12 R-EXP-12 Straße" data-type="Consumable">
+<td class="fw-semibold">
+"R Batch 12"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-12"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Straße"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Battery Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Battery"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Cloth Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Cloth"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"12"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Drill R-DRILL Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"R Drill"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-DRILL"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"9"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Field Kit R-KIT-FIELD Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"R Field Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-KIT-FIELD"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Foil Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Foil"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"12"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Lamp" data-type="Reusable">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"2"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Minus Fuel Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Minus Fuel"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"-3"
+</td>
+<td class="text-end fw-semibold text-success">
+"-3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Minus Kit Zange" data-type="Kit">
+<td class="fw-semibold">
+"R Minus Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Zange"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"-3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Paint zubehör" data-type="Consumable">
+<td class="fw-semibold">
+"R Paint"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"zubehör"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="R Shelf life -10 R-EXP-13 Strasse" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life -10"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-13"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Strasse"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-danger">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-danger">
+"Expired"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 0 R-EXP-14 zubehör" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 0"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-14"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"zubehör"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 1 R-EXP-15 Äpfel" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 1"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-15"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Äpfel"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 20 R-EXP-19 Straße" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 20"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-19"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Straße"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 3 R-EXP-16 apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 3"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-16"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 30 R-EXP-20 Strasse" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 30"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-20"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Strasse"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 31 R-EXP-21 zubehör" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 31"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-21"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"zubehör"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+"<day>"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="R Shelf life 7 R-EXP-17 Apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 7"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-17"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-danger">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 8 R-EXP-18 Zange" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 8"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-18"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Zange"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="badge bg-warning text-dark">
+"<day>"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 80 R-EXP-22 Äpfel" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 80"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-22"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Äpfel"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+"<day>"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 90 R-EXP-23 apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 90"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-23"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+"<day>"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Shelf life 91 R-EXP-24 Apple" data-type="Consumable">
+<td class="fw-semibold">
+"R Shelf life 91"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-EXP-24"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Apple"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+"<day>"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Tape R-TAPE Äpfel" data-type="Consumable">
+<td class="fw-semibold">
+"R Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-TAPE"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Äpfel"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Torch Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"R Torch"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Wrap Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"R Wrap Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Zero Fuel Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Zero Fuel"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"-3"
+</td>
+<td class="text-end fw-semibold text-success">
+"-3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Zero Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"R Zero Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="R Zero Spare Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"R Zero Spare"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="STRASSE Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"STRASSE"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 0 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 0"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 1 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 1"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 13 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 13"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 36 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 36"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 59 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 59"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 6 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 6"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"997"
+</td>
+<td class="text-end fw-semibold text-success">
+"997"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 60 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 60"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value 61 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value 61"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value Glue Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"V Value Glue"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value Kit" data-type="Kit">
+<td class="fw-semibold">
+"V Value Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value ahead Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value ahead"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value life0 Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value life0"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value lifeNull Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value lifeNull"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"0"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value noCategory Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value noCategory"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value noDate Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value noDate"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value tieA Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value tieA"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value tieB Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value tieB"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value twinOne Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value twinOne"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value twinTwo Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value twinTwo"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="V Value uncategorized Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"V Value uncategorized"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Bolts M6 W-BOLT Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Bolts M6"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-BOLT"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"100"
+</td>
+<td class="text-end fw-semibold text-success">
+"100"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Box Workbench" data-type="Reusable">
+<td class="fw-semibold">
+"W Box"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Cable Reel Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Cable Reel"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"12"
+</td>
+<td class="text-end fw-semibold text-success">
+"12"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Clamp Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Clamp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Crate Workbench" data-type="Reusable">
+<td class="fw-semibold">
+"W Crate"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Drill W-DRILL Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Drill"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-DRILL"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Filter Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Filter"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"9"
+</td>
+<td class="text-end fw-semibold text-success">
+"9"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Generator Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Generator"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Glue W-GLUE Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Glue"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-GLUE"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Hose Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Hose"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Ladder Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Ladder"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Laser Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Laser"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Marker Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Marker"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"6"
+</td>
+<td class="text-end fw-semibold text-success">
+"6"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Multimeter Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Multimeter"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Paint W-PAINT Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Paint"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-PAINT"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"30"
+</td>
+<td class="text-end fw-semibold text-success">
+"30"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Primer W-PRIMER Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Primer"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-PRIMER"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"10"
+</td>
+<td class="text-end fw-semibold text-success">
+"10"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Pump Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Pump"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Rope Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Rope"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"10"
+</td>
+<td class="text-end fw-semibold text-success">
+"10"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Saw Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Saw"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Sealant Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Sealant"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"8"
+</td>
+<td class="text-end fw-semibold text-success">
+"8"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Service Gloves Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Service Gloves"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"40"
+</td>
+<td class="text-end fw-semibold text-success">
+"40"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Service Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Service Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Service Torch Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Service Torch"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Short Gloves Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Short Gloves"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"40"
+</td>
+<td class="text-end fw-semibold text-success">
+"40"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Short Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Short Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Short Torch Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Short Torch"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site A Helmet Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Site A Helmet"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site A Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Site A Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site A Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Site A Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site B Helmet Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Site B Helmet"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site B Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Site B Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site B Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Site B Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site C Helmet Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Site C Helmet"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site C Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Site C Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site C Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Site C Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site D Helmet Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Site D Helmet"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site D Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Site D Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site D Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Site D Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site E Helmet Shelf A" data-type="Reusable">
+<td class="fw-semibold">
+"W Site E Helmet"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site E Kit Shelf A" data-type="Kit">
+<td class="fw-semibold">
+"W Site E Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Site E Tape Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Site E Tape"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"20"
+</td>
+<td class="text-end fw-semibold text-success">
+"20"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Solvent Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Solvent"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Spacer Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Spacer"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"7"
+</td>
+<td class="text-end fw-semibold text-success">
+"7"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Spool Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Spool"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"5"
+</td>
+<td class="text-end fw-semibold text-success">
+"5"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Varnish W-VARNISH Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Varnish"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W-VARNISH"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-success">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="W Washers Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"W Washers"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"50"
+</td>
+<td class="text-end fw-semibold text-success">
+"50"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="Zebra Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"Zebra"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"0"
+</td>
+<td class="text-end fw-semibold text-danger">
+"0"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="_tmp Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"_tmp"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="apple Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"apple"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-danger">
+"2"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="straße Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"straße"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="zebra-2 Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"zebra-2"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Äpfel Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"Äpfel"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="İzmir Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"İzmir"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="ılık Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"ılık"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Kelvin Sort Bin" data-type="Consumable">
+<td class="fw-semibold">
+"Kelvin"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Sort Bin"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"4"
+</td>
+<td class="text-end fw-semibold text-success">
+"4"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted no-print" id="stock-pg-bar">
+<span id="stock-pg-range">
+</span>
+<div class="d-flex align-items-center gap-1">
+<select class="form-select form-select-sm py-0" onchange="pgSz('stock-pg',this.value)" style="width:auto">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="stock-pg-prev" onclick="pgGo('stock-pg',-1)">
+"‹"
+</button>
+<span class="px-1" id="stock-pg-lbl">
+</span>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="stock-pg-next" onclick="pgGo('stock-pg',1)">
+"›"
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>

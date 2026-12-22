@@ -58,7 +58,8 @@ anonymous `POST /Auth/Logout` without it gets 400 too, so a sibling site's form 
 
 1. Add an entry to `cases/<area>.mjs` (a new file is a new area): `name`, `path` (with seeded ids), and where needed
    `method`, `route` (the template in `routes.json`, if it differs from `path`), `identities`, `langs`, `form` or
-   `json`, `owner`, `statusOnly`, `csrf`, `partial`, `noCsrfAs`, `module`, `offOnly`. The fields are described in `lib/cases.mjs`. Fixtures go into
+   `json`, `owner`, `statusOnly`, `csrf`, `partial`, `noCsrfAs`, `module`, `offOnly`, `bytes`, `maskColumns`, `lenient`.
+   The fields are described in `lib/cases.mjs`. Fixtures go into
    `seed-contract.mjs`, their ids into `FIXTURES` in `lib/fixtures.mjs`, from where the cases take them. A list of
    unsafe cases is wrapped in `withoutCsrf(...)`, which adds each request again without the token for the signed-in
    identities (or for those in `noCsrfAs`); `refusedBy(allowed)` gives the identities a route refuses (both in
@@ -82,9 +83,13 @@ Per key `case|identity|lang`: status, content type without charset, `Location`, 
   and `<nav>`, the tabs (`data-bs-target`, `href="#..."`, URLs with `?tab=`) and every button's text (or its
   `aria-label` or `title`) and id; scripts, styles and comments are left out
 - JSON: the whole body, masked; text: the masked text; empty: `""`
-- 500: the status only, never the body (in Development it is the exception page)
+- 500: the status only, never the body (in Development it is the exception page); a 400 for a value a route cannot bind,
+  where Development shows that page too, is the empty 400 of the installed app
 - a case with `statusOnly: true`: status, content type and `Location`, no body. For answers that must not or cannot be
   kept: the database backup, the translation catalog (too large for one line, changes with every new text)
+- a case with `bytes: true` (the CSV downloads): the text of the bytes, a byte order mark as `<bom>`, and the file name
+  (`disposition`); `maskColumns` masks a column that counts up to now (`lib/csv-records.mjs`)
+- a case with `lenient: true` (`cases/reports-odd.mjs`) spells its path in a way of its own and names its `route`
 
 Masking (`lib/mask.mjs`, tested in `mask.test.mjs`) replaces what changes between runs: ISO, German and English dates
 and times (`<ts>`, `<date>`, `<time>`), ages such as "vor 3 Tagen" or "3 days ago" (`<ago>`, `<in>`), antiforgery
@@ -114,13 +119,14 @@ that does not exist, refused with its message); neither writes anything. Since #
 
 ## Page fingerprints
 
-Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `writes/pages-data.mjs`,
-`writes/signin-brake.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
+Since #65 step 8 a case with `fingerprint` (`cases/fingerprints.mjs`, `cases/reports-odd.mjs`, and in `writes/`
+`pages-data.mjs`, `signin-brake.mjs`, `reports-data.mjs` and `reports-zones.mjs`) records a page answered 200 by its whole normalized markup (`lib/fingerprint.mjs`,
 `fingerprint.test.mjs`): `{shell, body, scripts}` hash the frame with `{{body}}` and `{{scripts}}` in it, the inside of
 `<main>` and the page scripts (`expected/shells/`, `fragments/`). `framePage` lifts into `page` what varies by page or
 user, so one shell serves a role, language and module state: `title`, `active`, `returnUrl` and `user` (`menu`, `name`:
 the user menu, `data-name` of `#scan-list-box`); a shell built elsewhere (8c's `layout-shell.test.ts`) is compared after
 the same lifting. Pages without the frame are `whole`; `bodyHashOnly` keeps a hash only; `maskTimes` masks clock dates.
+The reports count from the day of the run: `maskDays`, `relative` and `keepYear` mask that (`lib/report-masks.mjs`).
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
 `cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`.
@@ -140,56 +146,8 @@ what they answer while Node cannot (503) is checked there too. When a manifest t
 
 ## Modules switched off
 
-Each of the eleven modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
-email, lookup) is switched off once, after the cases ran with every module on. While it is off, the run sends the
-cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
-for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
-on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
-and recorded like the others (`lib/modules.mjs`). A case with `offOnly: true` is sent only with its module off, as it
-would write with the module on: a kit made through `/Inventory?handler=CreateItem` is refused only while kits is off.
-The module part takes about 5 of the run's seconds.
-
-The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
-cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
-while the server runs: `"false"` turns any module off, whatever its default. Afterwards the row gets back its value,
-or is removed if the seed wrote none (lookup), so `CHECK_WRITES=1` needs no exception. The Settings page's
-`ToggleModule` is not used: it writes a new `UpdatedAt`, and for a module that is off by default it stores no value
-instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
-way in for its test run.
-
-Which cases are tagged is decided by reading the C#, as the checks sit inside the handlers, pages and views. The gate
-`modules.test.mjs` keeps this honest without a server:
-
-- `lib/module-checks.mjs` finds every module check in `src/` (`IsEnabledAsync("x")`, `IsModuleEnabled("x")`, a value
-  of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
-  nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
-  `modules.json` must list exactly these, so a new check fails the gate until it is listed.
-- The route of an owner (a minimal API route, or a page handler such as `OnGetExportJobsCsvAsync`, which is
-  `GET /Reports?handler=ExportJobsCsv`), and every route in `"routes"`, must have a case tagged with the module or a
-  page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
-  methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
-  check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
-  costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and Public API, whose two
-  stock POSTs ask Node's key check (7h), the forgot page (8i), the mail settings (#12). Views (the layout, the Terminal) have
-  no route of their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and services that write routes reach, and their effect only shows on an
-  allowed write. Phase B records two of them: ClientService.QuickCreateAsync (`/api/clients/quick-create` with the
-  numbers module on and off) and the fan-out of Node's sender (a consume with the webhooks module on and off). The page
-  writes record the others: SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with
-  it on) and NumberTemplateService.TakeManyAsync (CreateItem and the client import with it on and off, EditItem and the
-  item import with it on).
-- `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
-
-Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
-`node --test --test-reporter=spec tests/contract/modules.test.mjs` lists them (none today: every kit route and the
-vendors API, which belongs to maintenance, check their module, #85). Kit check-in asks only to decide the
-reconciliation flag and answers as with the module on, so that a kit that is still out can come back. There are no
-dependencies between modules: no module needs another one on, and `ToggleModule` checks none. The only nested switch is `module.kits.reconcile`, which
-counts only while kits is on.
-
-Some module checks change only what scripts get (`window.modules`, the Terminal's `jobs`, `kits` and `maintenance` flags) or
-parts the digest leaves out, so the inventory page with sds or kits off and the sign-in page with email off record the
-same as with the module on. They stay listed because their route has a check. Email is never set up in a contract run,
-so `/Auth/ForgotPassword` redirects to the sign-in page with the module on or off.
+After the cases of phase A each module is switched off once and its cases are sent again; the answers are in
+`expected/modules-off-<module>.json`. [modules.md](modules.md) describes the run, the tags, `modules.json` and its gate.
 
 ## Which routes have cases
 
@@ -279,6 +237,10 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   value]` pairs through `node:http`, so two `X-Api-Key` lines stay two lines (the key states of `writes/v1.mjs`, each
   sent to the GET of an item and to both stock POSTs, with the module on and off); `text` and `type` send a raw body
   (broken JSON, none, no `Content-Type`).
+- **Reports (#65 step 9).** `reports-data` (every tab, filter and switched-off module), `reports-csv` (the files, byte for
+  byte, and the client's history) and `reports-zones` (periods in six time zones, set through the settings page) run
+  after `reads`. Each adds the rows of `lib/report-fixtures.mjs` in its `setUp` and removes them at its end, id
+  counters included; rows that must stay overdue or due count from today in the site's zone (`report-fixtures.test.mjs`).
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end. `signin-brake` holds every try that reaches the sign-in brake (users `c-brake-*`); phase A's failed
@@ -434,7 +396,9 @@ move, which is a plain change of the records), then `tests/contract/run.sh recor
 
 Some recorded answers are known bugs (#80, #83, #85, #87, #89). The new server (#65) fixes them, so it must not copy
 those answers, and it must not fail the contract for them either.
-`changes.mjs` lists each such change with the answer the new server gives instead; `lib/changes.mjs` reads it.
+`changes.mjs` lists each such change with the answer the new server gives instead (those of the reports are in
+`changes-reports.mjs`); `lib/changes.mjs` reads it. The new body of a fingerprinted page is a part file in
+`expected/fragments/`, written by hand from the recorded one; `run.sh record` keeps the parts an entry names.
 
 - **Format.** An entry has an `id`, the `issue` that decided it, a one-line `summary`, a `level`, for `must` the `step`
   of #65 that brings the change, the records it covers and their new answer, and a `note`. The records are named by
@@ -459,7 +423,8 @@ those answers, and it must not fail the contract for them either.
   `CONTRACT_STEP=<n>` below that step it counts as `may`, so a server between two steps, where the route is still
   served by .NET, passes with the old answer as well as the new one. Without `CONTRACT_STEP` every entry has its level.
 - **Runs.** By default (`CONTRACT_TARGET=today`, what CI runs against the C# server) nothing here is loaded:
-  `expected/` is the truth and the run is the same as without the list. With `CONTRACT_TARGET=next` a record covered by
+  `expected/` is the truth and the run is the same as without the list. `run.sh record` loads none of it either; it only
+  reads the hashes of the bodies written by hand from the text, to keep their files. With `CONTRACT_TARGET=next` a record covered by
   an entry is judged by it, every other one is compared as before, and each phase ends with the test
   `intended changes (CONTRACT_TARGET=next)`, whose lines say per entry how many records gave the new answer
   (applied), the recorded one where that is allowed (pending) or neither (failed). `run.sh` then runs phase B also
@@ -476,8 +441,8 @@ those answers, and it must not fail the contract for them either.
   body for a record without one (`statusOnly`), or no answer can meet an `expect`: for every covered record the gate
   builds the record of a server that gives the new answer (the recorded one patched by `expect`, `ANY` taken as the
   recorded value or a placeholder, shaped as the harness records it) and requires it to be judged applied and to have
-  the shape of a recorded answer: below 500 a `type`, a `body` unless the case is `statusOnly`, a `location` exactly
-  with a 3xx, and nothing else (a redirect that becomes a JSON error is written with `whole(...)`, so its Location
+  the shape of a recorded answer: below 500 a `type`, a `body` or a `fingerprint` unless the case is `statusOnly`, a
+  `location` exactly with a 3xx, and nothing else (a redirect that becomes a JSON error is written with `whole(...)`, so its Location
   goes).
 - **Check.** Against today's server, `CONTRACT_TARGET=next tests/contract/run.sh` fails exactly the records of the
   `must` entries, which shows that each of them is live, and passes every `may` record, as pending, or as applied

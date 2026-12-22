@@ -89,7 +89,8 @@ export function fits(expect, recorded, actual) {
 // The answer of a phase A record, or of a write record ({ answer, db, checks })
 const answerOf = record => (isObject(record?.answer) ? record.answer : record);
 // A record of a statusOnly case: below 500 (an answer of 500 is its status only) and without a body
-const statusOnly = answer => isObject(answer) && Number.isInteger(answer.status) && answer.status < 500 && !('body' in answer);
+const statusOnly = answer => isObject(answer) && Number.isInteger(answer.status) && answer.status < 500
+    && !('body' in answer) && !('fingerprint' in answer);
 
 // The best new answer an expect allows: ANY as the recorded value (or a placeholder where none is recorded), prefix
 // with a text after it, partial and whole as their fields.
@@ -128,10 +129,12 @@ function shaped(answer, recorded) {
 // shapeOf(answer, recorded): what keeps an answer from being one the harness can record (null: nothing), recorded being
 // the recorded answer of the same case. answerDigest (lib/digest.mjs) writes an answer of 500 or more as its status
 // only, and every other one with its status and its type ("" when there is none, as with a 204), a body unless the
-// case is statusOnly, a Location when the server sends one, and nothing else. A Location exactly with a 3xx is what
-// the servers do: every recorded redirect has one, and no other recorded answer has. A record of 500 does not tell
-// whether its case is statusOnly; none of them is, so its new answer needs a body (body: ANY allows none as well).
-const DIGEST_FIELDS = new Set(['status', 'type', 'location', 'body']);
+// case is statusOnly, a page fingerprint instead of the body (lib/fingerprint.mjs), a disposition beside it in a
+// download recorded byte for byte (lib/csv-records.mjs), a Location when the server sends one, and nothing else. A
+// Location exactly with a 3xx is what the servers do: every recorded redirect has one, and no other recorded answer has.
+// A record of 500 does not tell whether its case is statusOnly; none of them is, so its new answer needs a body (body:
+// ANY allows none as well).
+const DIGEST_FIELDS = new Set(['status', 'type', 'location', 'disposition', 'body', 'fingerprint']);
 function shapeOf(answer, recorded) {
     if (!isObject(answer) || !Number.isInteger(answer.status)) return 'no status';
     if (answer.status >= 500) return null;
@@ -141,7 +144,7 @@ function shapeOf(answer, recorded) {
     const redirect = answer.status >= 300 && answer.status < 400;
     if (redirect && typeof answer.location !== 'string') return `${answer.status} without a location`;
     if (!redirect && 'location' in answer) return `a location with ${answer.status}`;
-    if (!statusOnly(recorded) && !('body' in answer)) return 'no body';
+    if (!statusOnly(recorded) && ('body' in answer) === ('fingerprint' in answer)) return 'no body, or a body and a fingerprint';
     return null;
 }
 

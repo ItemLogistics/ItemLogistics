@@ -2,9 +2,9 @@
 // hashes, versions) with a fixed placeholder, so that two runs, or two servers, give the same recorded answer.
 // IDs are not masked: the seed and the case order are fixed, so they are the same on every run.
 
-const MONTHS_DE = 'Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|' +
+export const MONTHS_DE = 'Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember|' +
     'Jan|Feb|Mär|Apr|Jun|Jul|Aug|Sep|Sept|Okt|Nov|Dez';
-const MONTHS_EN = 'January|February|March|April|May|June|July|August|September|October|November|December|' +
+export const MONTHS_EN = 'January|February|March|April|May|June|July|August|September|October|November|December|' +
     'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
 const UNITS_DE = 'Sekunden?|Minuten?|Stunden?|Tag(?:en)?|Wochen?|Monat(?:en)?|Jahr(?:en)?';
 const UNITS_EN = 'seconds?|minutes?|hours?|days?|weeks?|months?|years?';

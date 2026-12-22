@@ -1,0 +1,329 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Berichte"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Inventar exportieren (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Drucken"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Bestände"
+</option>
+<option value="/Reports?tab=checkout">
+"Ausgeliehen"
+</option>
+<option value="/Reports?tab=lost">
+"Verlorene Artikel"
+</option>
+<option value="/Reports?tab=inventory">
+"Inventur"
+</option>
+<option value="/Reports?tab=kits">
+"Unvollständige Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Abgleich"
+</option>
+<option value="/Reports?tab=expiry">
+"Ablaufdatum"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode-Bogen"
+</option>
+<option value="/Reports?tab=activity">
+"Protokoll"
+</option>
+<option value="/Reports?tab=valuation">
+"Bewertung"
+</option>
+<option value="/Reports?tab=forecast">
+"Prognose"
+</option>
+<option selected="selected" value="/Reports?tab=maintenance">
+"Fällige Wartungen"
+</option>
+<option value="/Reports?tab=jobs">
+"Aufträge"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Bestände"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Ausgeliehen"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Verlorene Artikel"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Inventur"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Unvollständige Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Abgleich"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Ablaufdatum"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode-Bogen"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Protokoll"
+</a>
+<a class="nav-link" href="/Reports?tab=valuation">
+<i class="bi bi-cash-coin">
+</i>
+"Bewertung"
+</a>
+<a class="nav-link" href="/Reports?tab=forecast">
+<i class="bi bi-graph-down-arrow">
+</i>
+"Prognose"
+</a>
+<a class="nav-link active" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Fällige Wartungen"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Aufträge"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Fällige Wartungen -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div class="row g-2 g-sm-3 mb-4 no-print">
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-danger">
+"2"
+</div>
+<div class="text-muted small">
+"Überfällig"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-warning">
+"1"
+</div>
+<div class="text-muted small">
+"Bald fällig"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-info">
+"2"
+</div>
+<div class="text-muted small">
+"In Wartung"
+</div>
+</div>
+</div>
+</div>
+<div class="card">
+<div class="table-responsive">
+<table class="table table-sm mb-0">
+<thead class="table-light">
+<tr>
+<th>
+"Name"
+</th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
+<th class="d-none d-md-table-cell">
+"Lagerort"
+</th>
+<th class="d-none d-md-table-cell">
+"Letzte Wartung"
+</th>
+<th>
+"Nächste Wartung"
+</th>
+<th>
+"Status"
+</th>
+<th class="d-none d-lg-table-cell">
+"Dienstleister"
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="fw-semibold">
+"W Pump"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"<day>"
+</td>
+<td class="small">
+"<day>"
+</td>
+<td>
+<span class="badge bg-info text-dark">
+"In Wartung"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"W Service Co"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"R Drill"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R-DRILL"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"<day>"
+</td>
+<td class="small">
+"<day>"
+</td>
+<td>
+<span class="badge bg-danger">
+"Überfällig"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"</script><script>alert(4)</script>"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"'><svg onload=alert(3)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Nie"
+</td>
+<td class="small">
+"Nicht geplant"
+</td>
+<td>
+<span class="badge bg-info text-dark">
+"In Wartung"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"R Service & Söhne"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"R Torch"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"<day>"
+</td>
+<td class="small">
+"<day>"
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Bald fällig"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+</tr>
+<tr>
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Nie"
+</td>
+<td class="small">
+"Nicht geplant"
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"-"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<div class="text-muted small mt-2">
+"5 Artikel"
+</div>
+</div>
+</div>

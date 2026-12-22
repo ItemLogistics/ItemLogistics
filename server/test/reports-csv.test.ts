@@ -13,7 +13,7 @@ import { jobReport, type JobSummary } from '../src/modules/reports/data/jobs.ts'
 import { lostReport, writtenOffReport, type LostRow } from '../src/modules/reports/data/lost.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { itemTags, reportItems } from '../src/stock/items.ts';
-import { contract, recorded, skip } from './contract-records.ts';
+import { contract, recorded } from './contract-records.ts';
 import { KIT, LANGUAGES, reportDb, reusable, textsOf, type Seed, type Values } from './report-helpers.ts';
 
 const MONDAY = '2026-03-02 09:00:00';
@@ -126,7 +126,7 @@ async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): 
 }
 
 for (const lang of LANGUAGES)
-    test(`the files are the recorded ones of the .NET app, byte for byte (${lang})`, { skip }, async (t) => {
+    test(`the files are the recorded ones of the .NET app, byte for byte (${lang})`, async (t) => {
         const now = Date.now();
         const { default: cases } = await contract('writes/reports-csv.mjs') as { default: RecordedCase[] };
         const { reportRows } = await contract('lib/report-fixtures.mjs');

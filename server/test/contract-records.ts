@@ -1,12 +1,9 @@
 // What the contract test recorded of the .NET app's Reports page (tests/contract, #65 step 9), for the tests that
 // compare a part of it with a record before the page itself is switched over.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 const CONTRACT = new URL('../../tests/contract/', import.meta.url);
-
-/** Until the records are in the tree the comparisons show as skipped; they start by themselves with them. */
-export const skip = existsSync(new URL('writes/reports-csv.mjs', CONTRACT)) ? false : 'the records of the Reports page are not in this tree yet';
 
 /** A module of the contract test, imported when a test runs, as it has no types. */
 export const contract = async (path: string) => import(new URL(path, CONTRACT).href);

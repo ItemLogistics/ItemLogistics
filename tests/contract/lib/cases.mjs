@@ -20,15 +20,20 @@
 //               outside the database (a restart, a mail, a request to another server). A text, shown by the coverage
 //               gate's list of partial routes; see README.md
 //   module      the module (lib/modules.mjs) whose switch the route follows, or should follow: the case is sent once
-//               more with that module off (expected/modules-off-<module>.json); see modules.json and README.md
+//               more with that module off (expected/modules-off-<module>.json); see modules.json and modules.md
 //   offOnly     true: the case is sent only with its module off, as with the module on it would write (a kit made
 //               while the kits module is on)
+//   bytes       true: a download recorded byte for byte, with its file name (lib/csv-records.mjs); maskColumns: the
+//               columns of it that count up to now
+//   lenient     true: the path is spelled in a way of its own (a handler in another case, one no route has, a slash at
+//               the end), and route names the route in its own spelling, see matchCase; only in cases/reports-odd.mjs
 //   fingerprint the options of the page fingerprint (lib/fingerprint.mjs), true for none: a page answered 200 as
 //               text/html is recorded as { status, type, fingerprint } instead of its digest, any other answer as usual
 // form may also be a function of { lang }, for a request that differs by language only (one account per language).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest, contentType } from './digest.mjs';
+import { bytesAnswer } from './csv-records.mjs';
 import { fingerprintAnswer } from './fingerprint.mjs';
 
 export const LANGS = ['de', 'en'];
@@ -101,12 +106,21 @@ export function routeIndex(routes) {
     return index;
 }
 
+// The path and handler a lenient case sends, spelled as the route has them, see matchCase.
+function lenientTarget(index, method, page, target) {
+    const { path, handler } = splitTarget(target);
+    const known = [...index.entries()].filter(([key, r]) => r.handler && key === routeKey(method, page, r.handler)).map(([, r]) => r.handler);
+    return { path: path.replace(/(.)\/$/, '$1'), handler: known.find(h => h.toLowerCase() === handler?.toLowerCase()) ?? null };
+}
+
 // matchCase(index, c): { route } with the id of the route the case covers, or { error }. The route is looked up by the
 // method and by c.route, or else c.path, with its handler; then the path sent must fit the route's template and must
-// name the same handler (spelled the same), or none for a route without one.
+// name the same handler (spelled the same), or none for a route without one. A lenient case may name the handler in
+// another case, as the server takes it; one no route of the method and path has counts as none (Razor Pages answers the
+// page itself), and so does one slash at the end of the path.
 export function matchCase(index, c) {
     const wanted = splitTarget(c.route ?? c.path);
-    const sent = splitTarget(c.path);
+    const sent = c.lenient ? lenientTarget(index, c.method, wanted.path, c.path) : splitTarget(c.path);
     const key = routeKey(c.method, wanted.path, wanted.handler);
     const hit = index.get(key);
     if (!hit) return { error: `${key} is not in routes.json or routes-extra.json` };
@@ -139,14 +153,19 @@ export function expand(c, off = false) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, json, owner, csrf, tokenOf, statusOnly } = c;
+    const { method, path, json, owner, csrf, tokenOf, statusOnly, bytes } = c;
     const form = typeof c.form === 'function' ? c.form({ lang }) : c.form;
-    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf });
-    return pageRecord(res, c.fingerprint, statusOnly ? { ...options, statusOnly } : options);
+    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf, bytes });
+    return caseRecord(res, c, statusOnly ? { ...options, statusOnly } : options);
 }
 
+// caseRecord(res, c, options): the record of a case's answer: byte for byte with bytes, else pageRecord. Phase B
+// (lib/writes.mjs) records its answers the same way.
+export const caseRecord = (res, c, options) => (c.bytes
+    ? bytesAnswer(res, { ...options, maskColumns: c.maskColumns }) : pageRecord(res, c.fingerprint, options));
+
 // pageRecord(res, fingerprint, options): the fingerprint record of a page answered 200 as text/html when the case asks
-// for one (fingerprint: true or its options), else the digest. Phase B (lib/writes.mjs) records its pages the same way.
+// for one (fingerprint: true or its options), else the digest.
 export function pageRecord(res, fingerprint, options) {
     if (!fingerprint || res.status !== 200 || contentType(res.headers) !== 'text/html') return answerDigest(res, options);
     return fingerprintAnswer(res, { ...options, ...(fingerprint === true ? {} : fingerprint) });
