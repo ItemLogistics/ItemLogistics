@@ -107,6 +107,7 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     assert.match(folderScript, /env -i "\$dir\/\$program" "\$dir\/update\.mjs" keys/);
     assert.match(folderScript, /grep -Eqx 'test-\[a-z0-9-\]\{1,24\}:\[A-Za-z0-9\+\/\]\{43\}='/);
     assert.match(folderScript, /cp src\/InventoryStore\.Application\/Localization\/\*\.json "\$dir\/texts\/"/);
+    assert.match(folderScript, /^cp -R server\/api-docs "\$dir\/api-docs"$/m, 'the page of the API document (server/src/front/api-docs.ts)');
     assert.match(folderScript, /cmp -s "\$dir\/\$program" "\$source"/, 'the shipped program is checked against the pin');
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.match(pack, /^sh \.forgejo\/scripts\/node-folder\.sh "\$tmp\/node" linux-x64$/m);
