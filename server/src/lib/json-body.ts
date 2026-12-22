@@ -264,13 +264,16 @@ export function utf8Body(bytes: Uint8Array, charset: string | null): Uint8Array 
 /**
  * Whether the body is the JSON null, which ReadFromJsonAsync reads as no object (a null dto). Only JSON's whitespace
  * (space, tab, CR, LF) may stand around it, after at most one BOM (the decoder keeps it, so a second one is seen); any
- * other (a no-break space, a vertical tab, a second BOM) fails .NET's read, as the binder does.
+ * other (a no-break space, a vertical tab, a second BOM) fails .NET's read, as the binder does. maxBytes: the one the route
+ * gives bindBody after it.
  */
-export async function isJsonNull(c: Context): Promise<boolean> {
+export async function isJsonNull(c: Context, maxBytes?: number): Promise<boolean> {
     const type = c.req.header('Content-Type');
     if (!isJsonType(type) || /^0+$/.test(c.req.header('Content-Length') ?? '')) return false;
+    const bytes = await bytesOf(c, maxBytes);
+    if (bytes === null) return false;
     try {
-        const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(utf8Body(new Uint8Array(await c.req.arrayBuffer()), mediaType(type)!.charset));
+        const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(utf8Body(bytes, mediaType(type)!.charset));
         return /^\uFEFF?[ \t\r\n]*null[ \t\r\n]*$/.test(body);
     } catch {
         return false;
@@ -292,6 +295,17 @@ export async function bodyUpTo(request: Request, limit: number): Promise<Uint8Ar
     return size > limit ? null : Buffer.concat(chunks);
 }
 
+/** The bodies read with a limit, as bodyUpTo leaves nothing to read again. */
+const limited = new WeakMap<Request, Uint8Array | null>();
+
+/** The bytes of the body, the same ones however often it is asked; null when it has more than maxBytes. */
+async function bytesOf(c: Context, maxBytes?: number): Promise<Uint8Array | null> {
+    if (maxBytes === undefined) return new Uint8Array(await c.req.arrayBuffer());
+    const request = c.req.raw;
+    if (!limited.has(request)) limited.set(request, await bodyUpTo(request, maxBytes));
+    return limited.get(request) ?? null;
+}
+
 /** The request's body bound to the fields: 400 without a body or for a binding error, 415 for a type that is not JSON, 413 over maxBytes. */
 export async function readBody<F extends Fields>(c: Context, fields: F, maxBytes?: number): Promise<Bound<F> | 400 | 413 | 415> {
     // A request without a body (Kestrel's CanHaveBody false; the forwarder then sends Content-Length: 0) skipped the
@@ -299,7 +313,7 @@ export async function readBody<F extends Fields>(c: Context, fields: F, maxBytes
     if (/^0+$/.test(c.req.header('Content-Length') ?? '')) return 400;
     const type = c.req.header('Content-Type');
     if (!isJsonType(type)) return 415;
-    const bytes = maxBytes === undefined ? new Uint8Array(await c.req.arrayBuffer()) : await bodyUpTo(c.req.raw, maxBytes);
+    const bytes = await bytesOf(c, maxBytes);
     return bytes === null ? 413 : bindJson(utf8Body(bytes, mediaType(type)!.charset), fields) ?? 400;
 }
 

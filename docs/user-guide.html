@@ -459,7 +459,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <tr><th>Field</th><th>Required</th><th>Notes</th></tr>
         <tr><td>Name</td><td>Yes</td><td>Displayed everywhere; used in search</td></tr>
         <tr><td>Item Type</td><td>Yes</td><td>Reusable or Consumable - cannot be changed after creation</td></tr>
-        <tr><td>Quantity</td><td>Yes</td><td>Total units you own</td></tr>
+        <tr><td>Quantity</td><td>Yes</td><td>Total units you own, a whole number</td></tr>
         <tr><td>Minimum Quantity</td><td>No</td><td>Triggers Low Stock warning on dashboard when available stock reaches this level</td></tr>
         <tr><td>SKU / Barcode</td><td>No</td><td>Scan with camera or type; used for barcode labels and scan-to-checkout</td></tr>
         <tr><td>Location</td><td>No</td><td>Shelf, bin, room - appears in reports and search results. Can be <a href="#locations">made required</a></td></tr>
@@ -473,7 +473,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
     <section id="editing-items">
       <h2><i class="fa-solid fa-pencil"></i> Editing Items</h2>
       <p>Click any item row to open its detail screen, then click the <strong>Edit</strong> button (pencil icon). The detail screen closes and the edit form opens in its place - you never leave the inventory list. Every field can be changed, and the item's type can be converted from the link under the type badge (see <a href="#changing-type">Changing an item's type</a>). Requires Admin or Manager role.</p>
-      <p>The form is grouped into <strong>Basics</strong> (name, quantity, minimum), <strong>Identification</strong> (SKU, location, category), and <strong>Details</strong> (expiry, scan warning, description). The labels adapt to the item type - Consumables show <em>In Stock</em>, while Reusables show <em>Total Quantity</em> with a reminder of how many units are currently checked out so you don't set the total below what is out. Expiry Date only appears for Consumables.</p>
+      <p>The form is grouped into <strong>Basics</strong> (name, quantity, minimum), <strong>Identification</strong> (SKU, location, category), and <strong>Details</strong> (expiry, scan warning, description). The labels adapt to the item type - Consumables show <em>In Stock</em>, while Reusables show <em>Total Quantity</em> with a reminder of how many units are currently checked out so you don't set the total below what is out. Expiry Date only appears for Consumables. The quantity must be a whole number: if the field is empty or holds something else, nothing is saved and the stock stays as it is.</p>
       <p>Click the <strong>magnifying glass</strong> button inside the SKU field to look up the product by its barcode (see <a href="#product-lookup">Product Lookup &amp; Metadata</a>). Choosing a match fills in the name and links the product's image, brand, category, size, and weight to the item when you save. After saving, the detail screen reopens automatically with the updated information.</p>
       <h3>Deleting items</h3>
       <p>Click the trash icon on the item row and confirm. Deletion is permanent. Requires Admin or Manager role.</p>

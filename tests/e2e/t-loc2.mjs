@@ -43,7 +43,7 @@ await page.goto('/Reports?tab=barcodes&show=locations'); await page.fill('#f-bc-
 await page.goto('/Inventory?open='+B.Id); await w(1200); await page.evaluate(id=>window.openEditModal?openEditModal(id):0,B.Id).catch(e=>console.log(e.message));
   await w(900); if(await page.locator('#edit-location').isVisible()){db("update InventoryItems set Location='Rack Lab' where Id=?",B.Id);
   await page.fill('#edit-description','neu').catch(()=>{});
-  const [r]=await Promise.all([page.waitForResponse(x=>x.url().includes('EditItem')&&x.request().method()==='POST'),page.evaluate(()=>(window.saveEdit||window.saveEditItem||window.submitEditItem)())]);
+  const [r]=await Promise.all([page.waitForResponse(x=>x.url().includes('/api/inventory/edit')&&x.request().method()==='POST'),page.evaluate(()=>(window.saveEdit||window.saveEditItem||window.submitEditItem)())]);
   console.log('     ',(await r.text()).slice(0,100)); ok(db('select Location l from InventoryItems where Id=?',B.Id)[0].l==='Rack Lab','edit form keeps the move');
   } else ok(false,'edit form not open');
 ok(!errs.length,'no script errors',errs.join('|')); await browser.close(); console.log(bad?bad+' FAILED':'all ok');

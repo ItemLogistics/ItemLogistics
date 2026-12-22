@@ -27,7 +27,6 @@ export default [
     // No such item: 404 "Item not found." (#65 decision 31; the C# server failed on the foreign key, a 500)
     cost('cost-post-missing-item', 999, { unitCost: 1 }),
     {
-        name: 'item-delete-with-cost', path: '/Inventory?handler=Delete', form: { id: String(A.item.deleteWithCost) }, owner: '/Inventory',
-        identity: 'admin',
+        name: 'item-delete-with-cost', path: '/api/inventory/delete', json: { id: A.item.deleteWithCost }, identity: 'admin',
     },
 ];

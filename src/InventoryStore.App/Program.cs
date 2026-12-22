@@ -20,8 +20,6 @@ using InventoryStore.App.Middleware;
 
 namespace InventoryStore.App;
 
-internal record QuickAddRequest(string Name, int Quantity, int ItemType, string? Location, string? Sku, int? MetadataId = null);
-
 internal class Program
 {
     // "Restart Service" stops the app and leaves the start to systemd (Restart=always). Without it (started by hand)
@@ -438,27 +436,6 @@ internal class Program
             {
                 await tunnel.StopAsync();
                 return Results.Ok();
-            });
-
-            // ── Inventory API ─────────────────────────────────────────────
-            endpoints.MapPost("/api/inventory/quick-add", [Authorize(Roles = "Admin,Manager")] async (HttpContext ctx, IInventoryService inv, ICheckoutService checkout) =>
-            {
-                var dto = await ctx.Request.ReadFromJsonAsync<QuickAddRequest>();
-                if (dto is null || string.IsNullOrWhiteSpace(dto.Name))
-                    return Results.Text(T("Name is required."), "text/plain", null, StatusCodes.Status400BadRequest);
-                var (uid, uname) = HttpContextExtensions.GetUser(ctx);
-                var itemType = dto.ItemType == 0 ? InventoryStore.Domain.Enums.ItemType.Consumable : InventoryStore.Domain.Enums.ItemType.Reusable;
-                try
-                {
-                    var created = await inv.CreateItemAsync(
-                        new Application.DTOs.CreateInventoryItemDto(dto.Name, dto.Quantity, null, dto.Location, dto.Sku, 0, itemType, null, null, null, dto.MetadataId),
-                        uid, uname);
-                    return Results.Ok(await checkout.GetItemStatusAsync(created.Id));
-                }
-                catch (InvalidOperationException ex)
-                {
-                    return Results.Text(ex.Message, "text/plain", null, StatusCodes.Status400BadRequest);
-                }
             });
 
             endpoints.MapPost("/api/admin/restart", [Authorize(Roles = "Admin")] (IHostApplicationLifetime lifetime) =>

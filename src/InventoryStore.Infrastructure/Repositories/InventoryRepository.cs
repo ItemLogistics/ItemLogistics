@@ -63,16 +63,6 @@ public class InventoryRepository : IInventoryRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteAsync(int id)
-    {
-        var item = await _context.InventoryItems.FindAsync(id);
-        if (item is not null)
-        {
-            _context.InventoryItems.Remove(item);
-            await _context.SaveChangesAsync();
-        }
-    }
-
     public async Task<IEnumerable<(string Location, int Count)>> GetAllLocationsAsync()
     {
         var rows = await _context.InventoryItems
@@ -106,17 +96,5 @@ public class InventoryRepository : IInventoryRepository
             foreach (var t in tags) item.Tags.Add(t);
         }
         await _context.SaveChangesAsync();
-    }
-
-    public async Task ConvertTypeAsync(int id, int newTypeValue)
-    {
-        // Older versions allowed converting while maintenance was open, so that count comes from the visits.
-        await _context.Database.ExecuteSqlRawAsync("""
-            UPDATE InventoryItems SET ItemType = {0}, CheckedOutCount = 0, LostCount = 0,
-                OutForMaintenanceCount = (SELECT COALESCE(SUM(Quantity), 0) FROM MaintenanceVisits
-                                          WHERE InventoryItemId = {1} AND ReturnedAt IS NULL)
-            WHERE Id = {1}
-            """, newTypeValue, id);
-        _context.ChangeTracker.Clear();
     }
 }

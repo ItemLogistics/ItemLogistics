@@ -74,17 +74,12 @@ public class LocationTests : IAsyncLifetime
         s.CreateItemAsync(new CreateInventoryItemDto("New", 1, null, location, null, 0, ItemType.Reusable, null, null, null), 1, "alex"));
 
     [Fact]
-    public async Task WhenBothSpellingsExist_EachItemKeepsItsOwn()
+    public async Task WhenBothSpellingsExist_ANewItemKeepsItsOwn()
     {
-        var upper = await Item("Drill", "Shelf A");
-        var lower = await Item("Saw", "shelf a");
+        await Item("Drill", "Shelf A");
+        await Item("Saw", "shelf a");
         await AddLocationsInUse();
 
-        foreach (var (id, location) in new[] { (upper, "Shelf A"), (lower, "shelf a") })
-            await Change((IInventoryService s) => s.UpdateItemAsync(id,
-                new UpdateInventoryItemDto("Renamed", 1, null, location, null, 0, null, null, null), 1, "alex"));
-
-        Assert.Equal(("Shelf A", "shelf a"), (await PlaceOf(upper), await PlaceOf(lower)));
         Assert.Equal("shelf a", (await NewItem("shelf a")).Location);
     }
 
@@ -144,23 +139,6 @@ public class LocationTests : IAsyncLifetime
 
         await Change((ILocationService l) => l.DeleteAsync(id, 1, 1, "alex"));
         Assert.Null(await PlaceOf(item));
-    }
-
-    [Theory]
-    [InlineData("Shelf A", "Shelf A", "Rack 1")]
-    [InlineData("Shelf A", "Bin 12", "Bin 12")]
-    [InlineData("Shelf A", null, null)]
-    [InlineData(null, "Shelf A", "Shelf A")]
-    public async Task AnEditFormOpenDuringARename_KeepsTheNewNameUnlessTheLocationWasChanged(string? opening, string? entered, string? expected)
-    {
-        var item = await Item("Drill", "Shelf A");
-        await AddLocationsInUse();
-        await Rename(await Id("Shelf A"), "Rack 1");
-
-        await Change((IInventoryService s) => s.UpdateItemAsync(item,
-            new UpdateInventoryItemDto("Drill", 1, "New text", entered, null, 0, null, null, null, OpeningLocation: opening), 1, "alex"));
-
-        Assert.Equal(expected, await PlaceOf(item));
     }
 
     [Fact]

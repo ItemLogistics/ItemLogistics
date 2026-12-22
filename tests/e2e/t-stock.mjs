@@ -8,7 +8,7 @@ const form=(h,b)=>page.evaluate(async([h,b])=>{const t=document.getElementById('
 const diff=()=>q(`select i.Id,i.Name,i.CheckedOutCount c,(select coalesce(sum(Quantity),0) from CheckoutRecords r where r.InventoryItemId=i.Id and CheckedInAt is null and IsLost=0) r from InventoryItems i where ItemType=1 and c<>r`);
 await page.goto('/Inventory');
 console.log('     before:',JSON.stringify(diff()));
-const mk=async(name,type,qty)=>JSON.parse((await form('CreateItem',{name,quantity:qty,minimumQuantity:0,itemType:type})).t).id;
+const mk=async(name,type,qty)=>JSON.parse((await post('/api/inventory/create',{name,quantity:qty,minimumQuantity:0,itemType:type})).t).id;
 const drill=await mk('T-Bohrer','Reusable',40), screws=await mk('T-Schrauben','Consumable',20), kit=await mk('T-Kit','Kit',0);
 for(const [componentItemId,quantity] of [[drill,1],[screws,2]]) await post('/api/inventory/kit/link',{kitId:kit,componentItemId,quantity});
 const rs=await Promise.all(Array.from({length:60},(_,i)=>i%2?post('/api/inventory/kit/checkout',{kitId:kit,quantity:1,checkedOutBy:'Sam'}):post('/api/inventory/checkout',{itemId:drill,quantity:1,checkedOutBy:'Sam'})));

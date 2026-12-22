@@ -12,7 +12,7 @@
 // Each check is given an owner, "<file>: <owner>", with the file relative to src/:
 //   - in a file that maps minimal API routes, the route of the nearest Map call before it ("GET /api/sds"), with the
 //     prefix of its MapGroup; before the first Map call, the enclosing method as below
-//   - in other C# files, the method it is in ("OnPostCreateItemAsync")
+//   - in other C# files, the method it is in ("OnPostKitLinkAsync")
 //   - in a view (.cshtml), "view"
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -86,7 +86,7 @@ export function scanChecks(modules) {
 }
 
 // pageRoute(owner): the route of a page handler owner such as "InventoryStore.App/Pages/Inventory/Index.cshtml.cs:
-// OnPostCreateItemAsync" ("POST /Inventory?handler=CreateItem"; OnGetAsync is "GET /Inventory"), the route of a
+// OnPostKitLinkAsync" ("POST /Inventory?handler=KitLink"; OnGetAsync is "GET /Inventory"), the route of a
 // minimal API owner as it is, or null for any other owner (a helper, a service, a view, a filter).
 export function routeOf(owner) {
     const [file, name] = owner.split(': ');

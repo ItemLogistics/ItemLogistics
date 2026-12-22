@@ -1,25 +1,23 @@
-// Phase B, the edges of the changes of an item (#65 step 10h), recorded from .NET before they move: what .NET makes of odd
-// values, of an item that changed while its window was open, and of rows that are gone. page-items.mjs has the plain
+// Phase B, the edges of the changes of an item (#65 step 10h), recorded from .NET before Node took them over in step 10i:
+// odd values, an item that changed while its window was open, and rows that are gone. page-items.mjs has the plain
 // changes. The rows are those of lib/item-write-fixtures.mjs. A refusal writes nothing, so it is sent in both languages.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { E, setUpItemWrites } from '../lib/item-write-fixtures.mjs';
 
 const { item: I, category, template, gone } = E;
-const texts = form => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v)]));
-const post = (name, handler, form, more = {}) =>
-    ({ name: `e-${name}`, path: `/Inventory?handler=${handler}`, form: texts(form), owner: '/Inventory', identity: 'manager', ...more });
+const post = (name, action, json, more = {}) => ({ name: `e-${name}`, path: `/api/inventory/${action}`, json, identity: 'manager', ...more });
 const both = c => [c, { ...c, name: `${c.name}-de`, lang: 'de' }];
 
-const create = (name, form, more) => post(`create-${name}`, 'CreateItem',
+const create = (name, form, more) => post(`create-${name}`, 'create',
     { name: `E ${name}`, quantity: 1, minimumQuantity: 0, itemType: 'Consumable', ...form }, { idTable: 'InventoryItems', ...more });
-// The form of an item as the window opened it: quantity, place and SKU as given, everything else empty
-const edit = (name, id, { quantity = 5, place = 'Shelf A', ...form } = {}, more) => post(`edit-${name}`, 'EditItem', {
+// The body for an item as the window opened it: quantity, place and SKU as given, everything else empty
+const edit = (name, id, { quantity = 5, place = 'Shelf A', ...form } = {}, more) => post(`edit-${name}`, 'edit', {
     id, name: `E ${name} edited`, quantity, openingQuantity: quantity, minimumQuantity: 0, sku: '', location: place, openingLocation: place,
     categoryId: F.category.tools, tags: '', ...form,
 }, more);
-const without = (c, ...fields) => ({ ...c, form: Object.fromEntries(Object.entries(c.form).filter(([k]) => !fields.includes(k))) });
-const remove = (name, id, more) => post(`delete-${name}`, 'Delete', { id }, more);
-const convert = (name, id, more) => post(`convert-${name}`, 'ConvertItemType', { id }, more);
+const without = (c, ...fields) => ({ ...c, json: Object.fromEntries(Object.entries(c.json).filter(([k]) => !fields.includes(k))) });
+const remove = (name, id, more) => post(`delete-${name}`, 'delete', { id }, more);
+const convert = (name, id, more) => post(`convert-${name}`, 'convert', { id }, more);
 const quick = (name, json, more = {}) => ({ name: `e-quick-${name}`, path: '/api/inventory/quick-add', json, idTable: 'InventoryItems', ...more });
 const quickText = (name, text, type) => ({ ...quick(name), json: undefined, text, ...(type === undefined ? {} : { type }) });
 
@@ -28,9 +26,9 @@ export const setUp = setUpItemWrites;
 export default [
     // ── Create ───────────────────────────────────────────────────────────
     create('quantity-negative', { quantity: -5 }),
-    create('quantity-empty', { quantity: '' }),
-    create('quantity-fraction', { quantity: '1.5' }),
-    create('minimum-empty', { minimumQuantity: '' }),
+    create('quantity-empty', { quantity: null }),
+    create('quantity-fraction', { quantity: 1.5 }),
+    create('minimum-empty', { minimumQuantity: null }),
     create('minimum-text', { minimumQuantity: 'abc' }),
     create('type-unknown', { itemType: 'Thing' }),
     create('type-lower', { itemType: 'reusable' }),
@@ -59,8 +57,8 @@ export default [
     // Opened with 10, now 12
     ...both(edit('stock-moved', I.moved, { quantity: 15, openingQuantity: 10 })),
     edit('quantity-untouched', I.untouched, { quantity: 10 }),
-    edit('quantity-emptied', I.emptied, { quantity: '', openingQuantity: 9 }),
-    edit('quantity-fraction', I.fraction, { quantity: '1.5', openingQuantity: 9 }),
+    edit('quantity-emptied', I.emptied, { quantity: null, openingQuantity: 9 }),
+    edit('quantity-fraction', I.fraction, { quantity: 1.5, openingQuantity: 9 }),
     without(edit('no-opening-quantity', I.noOpening, { quantity: 3 }), 'openingQuantity'),
     // 2 checked out, 1 lost, 1 in maintenance
     ...both(edit('below-pieces-out', I.below, { quantity: 3, openingQuantity: 6 })),
@@ -89,7 +87,7 @@ export default [
     without(edit('tags-not-sent', I.noTags), 'tags'),
     edit('tags-case', I.tagCase, { tags: 'E-OLD, e-next,E-NEXT' }),
     edit('kit-allow-partial', I.kitFlag, { quantity: 1, place: '', allowPartial: true }),
-    edit('everything-cleared', I.categoryCleared, { categoryId: '' }),
+    edit('everything-cleared', I.categoryCleared, { categoryId: null }),
 
     // ── Delete ───────────────────────────────────────────────────────────
     remove('everything', I.everything),
@@ -105,7 +103,7 @@ export default [
     convert('minimum', I.convertMinimum),
 
     // ── A category made in the window ────────────────────────────────────
-    post('category-case', 'CreateCategory', { name: ' e needs place ' }),
+    post('category-case', 'categories', { name: ' e needs place ' }),
 
     // ── Quick-add ────────────────────────────────────────────────────────
     quick('metadata', { name: ' E Quick Pen ', quantity: 2, itemType: 1, location: ' shelf a ', sku: ' E-QUICK ', metadataId: E.metadata.chosen }),

@@ -53,13 +53,16 @@ function confirmDelete(btn) {
     new bootstrap.Modal(document.getElementById('deleteModal')).show();
 }
 
-// Sends the form of a window to its page handler and goes to the page the answer leads to, which shows the result.
-// Any other answer (400, 413) is shown in the window. It cannot be closed while the request runs, so the reason is always
-// seen, and stands with the item it belongs to.
-async function sendItemForm(form, handler, alertEl) {
+// Sends the form of a window: send makes the request and gives the page to go to, which shows the result. A message it fails
+// with is shown in the window, which cannot be closed while the request runs, so the reason is always seen, and stands with
+// the item it belongs to. While it runs and until the page is left, another call for the form does nothing: the buttons are
+// off, but a form can also be sent without one.
+async function sendFromWindow(form, alertEl, send) {
+    if (form.sending) return;
     var win = form.closest('.modal'), buttons = win.querySelectorAll('button'), to, timer;
     function stay(e) { e.preventDefault(); }
     function busy(on) {
+        form.sending = on;
         buttons.forEach(function (b) { b.disabled = on; });
         if (on) win.addEventListener('hide.bs.modal', stay); else win.removeEventListener('hide.bs.modal', stay);
     }
@@ -77,12 +80,7 @@ async function sendItemForm(form, handler, alertEl) {
     busy(true);
     alertEl.classList.add('d-none');
     try {
-        if (navigator.onLine === false) throw noConnection();
-        // Not apiFetch: it takes a sign-in that ended while the request ran for one that ended before it
-        var res = await fetch('/Inventory?handler=' + handler, { method: 'POST', body: new FormData(form) });
-        if (refusedAtSignIn(res)) throw t('You have been signed out. Nothing was saved.');
-        if (!res.redirected) await throwIfFailed(res);
-        to = res.redirected ? res.url : '/Inventory';
+        to = await send();
         // The buttons stay off until the page is left, so that nothing is sent twice. If the page stays (loading was
         // stopped) or the back button shows it again, the window is free again and leads to the result.
         timer = setTimeout(stayed, 15000);
@@ -93,6 +91,18 @@ async function sendItemForm(form, handler, alertEl) {
         showInWindow(alertEl, typeof msg === 'string' ? msg : noAnswer());
         form.querySelector('button[type="submit"]').focus();    // lost while it was off; Escape closes the window again
     }
+}
+
+// Sends the form to a page handler, which leads to the page with the result. Any other answer (400, 413) is a message.
+function sendItemForm(form, handler, alertEl) {
+    return sendFromWindow(form, alertEl, async function () {
+        if (navigator.onLine === false) throw noConnection();
+        // Not apiFetch: it takes a sign-in that ended while the request ran for one that ended before it
+        var res = await fetch('/Inventory?handler=' + handler, { method: 'POST', body: new FormData(form) });
+        if (refusedAtSignIn(res)) throw t('You have been signed out. Nothing was saved.');
+        if (!res.redirected) await throwIfFailed(res);
+        return res.redirected ? res.url : '/Inventory';
+    });
 }
 
 // The sign-in page says where it was asked for: at the request itself, which was not carried out then, or at the page with the
@@ -110,9 +120,22 @@ function showInWindow(alertEl, msg) {
     fillAlert(alertEl, msg);
 }
 
+// The list shows why an item must stay; any other refusal is shown in the window
+async function deleteItem() {
+    var res = await apiFetch('/api/inventory/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: Number(document.getElementById('deleteItemId').value) })
+    });
+    if (res.status === 400 && (res.headers.get('Content-Type') || '').startsWith('text/plain'))
+        return '/Inventory?importResult=' + encodeURIComponent('error:' + await res.text());
+    await throwIfFailed(res);
+    return '/Inventory';
+}
+
 // Only Admin and Manager have the window
 var _deleteForm = document.getElementById('deleteForm');
 if (_deleteForm) _deleteForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    sendItemForm(_deleteForm, 'Delete', document.getElementById('delete-alert'));
+    sendFromWindow(_deleteForm, document.getElementById('delete-alert'), deleteItem);
 });
