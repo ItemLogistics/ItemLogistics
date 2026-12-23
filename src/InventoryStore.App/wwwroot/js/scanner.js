@@ -325,11 +325,11 @@
             var statsHtml =
                 '<div class="col-4"><div class="border rounded p-1"><div class="fw-bold">' + item.quantity + '</div><div class="text-muted">' + t('Total') + '</div></div></div>' +
                 '<div class="col-4"><div class="border rounded p-1 border-success"><div class="fw-bold text-success">' + item.availableQuantity + '</div><div class="text-muted">' + t('Available') + '</div></div></div>' +
-                '<div class="col-4"><div class="border rounded p-1 border-warning"><div class="fw-bold text-warning">' + item.checkedOutCount + '</div><div class="text-muted">' + t('Out') + '</div></div></div>';
+                '<div class="col-4"><div class="border rounded p-1 border-warning"><div class="fw-bold text-warning">' + outCount(item) + '</div><div class="text-muted">' + t('Out') + '</div></div></div>';
             if (item.lostCount > 0) {
                 statsHtml += '<div class="col-4"><div class="border rounded p-1 border-danger"><div class="fw-bold text-danger">' + item.lostCount + '</div><div class="text-muted">' + t('Lost') + '</div></div></div>';
             }
-            stats.innerHTML = statsHtml;
+            stats.innerHTML = statsHtml + checkLine(item);
             updateScanStockBadge(item);
             renderReusableActions(item);
         } else if (item.itemType === 2) {
@@ -379,10 +379,10 @@
         showLocationCard(box, location, item,
             { title: 'fw-bold fs-5', move: 'btn btn-primary w-100', row: 'btn btn-sm btn-outline-secondary text-start' },
             {
-                open: lookupById,
-                moved: function () {
+                open: lookupById, scans: scans,
+                moved: function (message) {
                     _scannerDidAction = true;
-                    showActionAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
+                    showActionAlert(message || t('{0} moved to {1}.', item.name, location.name), 'success');
                     if (lastItem === item) lastItem = null;
                     if (unbooked === mine) unbooked = nothingUnbooked;
                     if (no !== lookupNo) return;    // the next item was scanned meanwhile
@@ -546,11 +546,11 @@
             activeEl.classList.remove('d-none');
             listEl.innerHTML = checkouts.map(function (c) {
                 return '<div class="d-flex align-items-center justify-content-between border rounded p-1 mb-1 small">' +
-                    '<div><span class="fw-semibold">' + escHtml(c.checkedOutBy) + '</span>' +
+                    '<div><span class="fw-semibold">' + escHtml(holderText(c)) + '</span>' +
                     '<span class="text-muted ms-1">x' + c.quantity + '</span>' +
                     '<div class="text-muted" style="font-size:0.7rem">' + window.fmtUtc(c.checkedOutAt, 'date') + '</div></div>' +
                     '<div class="d-flex gap-1">' +
-                    '<button class="btn btn-xs btn-outline-success py-0 px-1" onclick="doCheckin(' + c.id + ')" title="' + escHtml(t('Check In')) + '"><i class="bi bi-box-arrow-in-down"></i></button>' +
+                    '<button class="btn btn-xs btn-outline-success py-0 px-1" onclick="doCheckin(' + c.id + ',' + !!c.check + ')" title="' + escHtml(returnText(c)) + '"><i class="bi bi-box-arrow-in-down"></i></button>' +
                     '<button class="btn btn-xs btn-outline-danger py-0 px-1" onclick="doMarkLost(' + c.id + ')" title="' + escHtml(t('Mark Lost')) + '"><i class="bi bi-x-circle"></i></button>' +
                     '</div></div>';
             }).join('');
@@ -613,12 +613,12 @@
             .finally(function () { setBtn('btn-checkout', false); });
     };
 
-    window.doCheckin = function (recordId) {
+    window.doCheckin = function (recordId, check) {
         var no = lookupNo;
         document.querySelectorAll('#checkout-list button').forEach(function (b) { b.disabled = true; });
         book('/api/inventory/checkin', { recordId: recordId, notes: null })
             .then(function () {
-                showActionAlert(t('Checked in successfully.'), 'success');
+                showActionAlert(check ? t('Back in stock.') : t('Checked in successfully.'), 'success');
                 _scannerDidAction = true;
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
                 refreshCurrentItem(no);

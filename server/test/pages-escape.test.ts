@@ -120,16 +120,16 @@ const reportItem = (v: string): ReportItem => ({
     description: v, scanWarning: v,
 });
 const checkoutRow = (v: string): CheckoutRow => ({
-    id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
+    id: 1, itemId: 1, itemName: v, itemLocation: v, sku: v, kitName: v, checkedOutBy: v, storedBy: v, clientId: 7, clientName: v, quantity: 1, checkedOutAt: TIME,
     checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: v, notes: v, standing: 'Checked out', daysOut: 21,
 });
 const lostRow = (v: string): LostRow => ({
-    itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
+    itemId: 1, itemName: v, itemLocation: v, sku: v, lastCheckedOutBy: v, storedBy: v, clientName: v, quantity: 1, lostAt: TIME, jobNumber: v, notes: v,
     writtenOffAt: TIME, writtenOffBy: v,
 });
 const REPORT_TABS: Record<string, (v: string) => Iterable<Html>> = {
-    stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY),
-    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }]),
+    stock: (v) => stockTab(ctx, { rows: [{ item: reportItem(v), available: 3, low: true }], totalItems: 1, totalQuantity: 5, lowStockCount: 1 }, DAY, new Map([[1, 1]])),
+    inventory: (v) => inventoryTab(ctx, [{ item: reportItem(v), available: 3 }], new Map()),
     kits: (v) => kitsTab(ctx, [{ kit: reportItem(v), buildable: 0, memberCount: 1, shortfalls: [{ item: reportItem(v), perKit: 2, available: 1, short: 1 }], withoutQuantity: [reportItem(v)] }]),
     reconcile: (v) => reconcileTab(ctx, [{ kitCheckoutId: 1, kitItemId: 1, kitName: v, checkedOutBy: v, checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]),
     expiry: (v) => expiryTab(ctx, { expired: [{ item: reportItem(v), expiry: DAY, days: -1 }], expiring: [{ item: reportItem(v), expiry: DAY, days: 3 }] }),
@@ -209,7 +209,7 @@ test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, 
     const VALUES = { name: 'n', sku: 's', location: 'l', category: 'c', tag: 't', choice: 'k', search: 'q', message: 'm' };
     const page = (more: Partial<typeof VALUES>): string => {
         const v = { ...VALUES, ...more };
-        const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, low: true, tags: [v.tag], pictograms: ['Flammable'] };
+        const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, low: true, inCheck: 1, tags: [v.tag], pictograms: ['Flammable'] };
         const list = { categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, ownNumbers: true };
         const query = { search: v.search, category: 1, open: 1, message: `ok:${v.message}` };
         return join([...inventoryBody(ctx, { query, list, canWrite: true, today: DAY })]).toString();

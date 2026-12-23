@@ -45,7 +45,7 @@ ok(msg.every(m => m && m.success === false && m.error), 'item page: six wrong re
 const item = db('select Id id from InventoryItems where ItemType=1 and Quantity-CheckedOutCount-LostCount-OutForMaintenanceCount>=1 limit 1')[0].id;
 const out1 = await page.evaluate(id => bookItem('checkout', { itemId: id, checkedOutBy: 'Sam', quantity: 1, notes: 'Koffer mit Schramme', jobNumber: '' }), item);
 const rec = db('select max(Id) id from CheckoutRecords')[0].id;
-await page.goto('/Inventory?open=' + item); const giveBack = page.locator(`button[onclick^="handleCheckIn(${rec})"]`);
+await page.goto('/Inventory?open=' + item); const giveBack = page.locator(`button[onclick^="handleCheckIn(${rec},"]`);
 await giveBack.click(); await giveBack.waitFor({ state: 'detached', timeout: 20000 }).catch(() => {}); // gone once booked and shown
 const back = db('select Notes, JobNumber, CheckedInAt from CheckoutRecords where Id=?', rec)[0];
 ok(out1.success && back.CheckedInAt && back.Notes === 'Koffer mit Schramme' && back.JobNumber === null, 'returned without a new note: the old one stays', JSON.stringify(back));

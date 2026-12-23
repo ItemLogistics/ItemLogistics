@@ -28,6 +28,24 @@ test('nothing scanned for 10 minutes: "Where to" keeps the client, but the list 
     assert.deepEqual(t.sent, [2]);
 });
 
+test('the camera takes the label of the same place again after it was switched to a check place or back (#9), and only then', async () => {
+    for (const check of [true, false]) {
+        const answers = { LOC00009: Promise.resolve({ id: 9, name: 'Returns', contents: [], check: !check || undefined }) };
+        const t = several({ answers, target: { place: { id: 9, name: 'Returns', check } } });
+        t.scans.camera('LOC00009', ['LOC00009']);
+        await t.settled();
+        assert.deepEqual([t.taken, t.played, t.alerts], [['@Returns'], ['ok'], []], `it was ${check ? 'a check place' : 'a shelf'}`);
+        const same = several({ answers, target: { place: { id: 9, name: 'Returns', check: !check } } });
+        same.scans.camera('LOC00009', ['LOC00009']);
+        await same.settled();
+        assert.deepEqual([same.taken, same.played], [[], ['ok']], 'nothing new');
+        const other = several({ answers, target: { place: { id: 8, name: 'Shelf A', check } } });
+        other.scans.camera('LOC00009', ['LOC00009']);
+        await other.settled();
+        assert.deepEqual([other.taken, other.played], [[], ['bad']], 'another place is still not changed by the camera');
+    }
+});
+
 test('the 10 minutes also hold while the client picked for everything was released by closing the window', async () => {
     const answers = { DRILL: Promise.resolve({ id: 1, name: 'Drill' }), 'K-100': Promise.resolve({ id: 5, displayName: 'Muster GmbH' }) };
     const t = several({ answers });

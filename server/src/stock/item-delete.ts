@@ -3,6 +3,7 @@
 // the references of the database and fails when a table is missing in ITEM_TABLES.
 import { get, int, run } from '../db/sqlite.ts';
 import { Refused, type StockChange } from './change.ts';
+import { checkedOutOf } from './check-places.ts';
 import { KIT } from './items.ts';
 import { itemOr, itemPayload } from './records.ts';
 
@@ -14,6 +15,7 @@ export const ITEM_TABLES: Readonly<Record<string, string>> = {
     KitConsumableAllocations: `"KitCheckoutId" IN (${ITS_CHECKOUTS})`,
     KitCheckouts: '"KitItemId" = ?1',
     KitComponents: '"KitItemId" = ?1 OR "ComponentItemId" = ?1',
+    CheckRecords: '"CheckoutRecordId" IN (SELECT "Id" FROM "CheckoutRecords" WHERE "InventoryItemId" = ?1)',
     CheckoutRecords: '"InventoryItemId" = ?1',
     InventoryItemTags: '"InventoryItemId" = ?1',
     ItemCosts: '"InventoryItemId" = ?1',
@@ -33,9 +35,11 @@ export function deleteItem(change: StockChange, id: number): void {
     const item = itemOr(change, id);
     if (item.type === KIT && get(db, 'SELECT "Id" FROM "KitCheckouts" WHERE "KitItemId" = ? AND "CheckedInAt" IS NULL AND NOT "IsLost"', int(id)) !== undefined)
         throw new Refused(change.t('This kit is currently checked out. Check it in before deleting.'));
-    const out = item.checkedOut;
+    const { out, inCheck } = checkedOutOf(db, item);
     if (out === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is checked out. Check it in first.', out));
     if (out > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are checked out. Check them in first.', out));
+    if (inCheck === 1) throw new Refused(change.t('This item cannot be deleted: {0} piece is in check. Release it first.', inCheck));
+    if (inCheck > 1) throw new Refused(change.t('This item cannot be deleted: {0} pieces are in check. Release them first.', inCheck));
     run(db, `UPDATE "CheckoutRecords" SET "KitCheckoutId" = NULL WHERE "KitCheckoutId" IN (${ITS_CHECKOUTS})`, int(id));
     for (const [table, rows] of Object.entries(ITEM_TABLES)) run(db, `DELETE FROM "${table}" WHERE ${rows}`, int(id));
     run(db, 'DELETE FROM "InventoryItems" WHERE "Id" = ?', int(id));

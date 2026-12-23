@@ -7,6 +7,7 @@ import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { textOrNull } from '../../stock/dto.ts';
+import { inCheckByItem } from '../../stock/check-places.ts';
 import { formCategories, type FormCategory } from '../../stock/item-form.ts';
 import { int32, isLowStock, itemTags, reportItems, type ReportItem } from '../../stock/items.ts';
 import { matchingIds } from '../../stock/list.ts';
@@ -37,6 +38,8 @@ export interface InventoryRow {
     readonly item: ReportItem;
     readonly available: number;
     readonly low: boolean;
+    /** Its pieces in check, which count as checked out in the item (#9) */
+    readonly inCheck: number;
     /** By their Id */
     readonly tags: readonly string[];
     /** The hazards of its safety data sheets, the newest sheet first */
@@ -75,12 +78,13 @@ export async function inventoryList(db: Db, query: InventoryQuery, { modules, ca
     const found = matching === null ? items : items.filter((i) => matching.has(i.id));
     const shown = query.category === null ? found : found.filter((i) => i.categoryId === query.category);
     const tags = await itemTags(db);
+    const inCheck = inCheckByItem(db);
     const hazards = modules['sds'] === true ? pictograms(db) : new Map<number, string[]>();
     return {
         categories, total: found.length,
         rows: shown.map((item) => {
             const free = available.of(item);
-            return { item, available: free, low: isLowStock(item, free), tags: tags.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE };
+            return { item, available: free, low: isLowStock(item, free), inCheck: inCheck.get(item.id) ?? 0, tags: tags.get(item.id) ?? NONE, pictograms: hazards.get(item.id) ?? NONE };
         }),
         ownNumbers: canWrite && modules['numbers'] === true && numberTemplates(db).some((n) => n.kind === ITEM_NUMBER),
     };

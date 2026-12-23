@@ -4,10 +4,12 @@
 //
 // The counters of an item follow its records: CheckedOutCount is the sum of the open ones, LostCount that of the lost
 // ones, and a piece written off leaves the quantity. A record's IsLost, CheckedInAt and WrittenOffAt say which it is.
+// A record in check (check-places.ts) is booked like any other; only its return is a release without a message.
 import { get, int, run } from '../db/sqlite.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { findBorrower, jobNumber, jobSuffix } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
+import { CHECK_LOG, isMarked, marksOf } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
@@ -70,8 +72,8 @@ export function setCounters(change: StockChange, item: StockItem, checkedOut: nu
         int(int32(Math.max(0, checkedOut), 'CheckedOutCount')), int(int32(Math.max(0, lost), 'LostCount')), change.at, int(item.id));
 }
 
-const recordEvent = (change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity): void =>
-    change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity });
+const recordEvent = (change: StockChange, name: string, item: StockItem, record: RecordRow, quantity = item.quantity, more: { readonly [key: string]: Json } = {}): void =>
+    change.event(name, { item: itemPayload(item, quantity), actor: change.actor.username, checkedOutBy: record.checkedOutBy, quantity: record.quantity, ...more });
 
 export function insertRecord(change: StockChange, record: Omit<RecordRow, 'id'>): RecordRow {
     const { db } = change;
@@ -105,20 +107,40 @@ export function checkOut(change: StockChange, input: CheckOut): Booked {
     return { record, item };
 }
 
-/** The pieces of a record come back. notes null keeps the note of the record. */
-export function checkIn(change: StockChange, recordId: number, notes: string | null): Booked {
+function closeRecord(change: StockChange, old: RecordRow, notes: string | null): RecordRow {
+    const record = { ...old, checkedInAt: change.at, notes: notes ?? old.notes };
+    run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = ?, "Notes" = ? WHERE "Id" = ?', record.checkedInAt, record.notes, int(record.id));
+    return record;
+}
+
+/** Records in check are released: their pieces are available again. No message, as the return was reported when they went into check. */
+export function release(change: StockChange, item: StockItem, records: readonly RecordRow[], notes: string | null): void {
+    const pieces = records.reduce((sum, record) => sum + closeRecord(change, record, notes).quantity, 0);
+    setCheckedOut(change, item, item.checkedOut - pieces);
+    change.log(CHECK_LOG.done, item.id, `${pieces}x '${item.name}' checked and back in stock`);
+}
+
+/**
+ * The pieces of a record come back. notes null keeps the note of the record. intoCheck: the check place they go to next
+ * (check.ts), which the messages name.
+ */
+export function checkIn(change: StockChange, recordId: number, notes: string | null, intoCheck?: string): Booked {
     const old = openRecord(change, recordId);
     // Marking as lost also closes the record, so this comes first
     if (old.isLost) throw new Refused(change.t('This item was marked lost and cannot be checked in.'));
     if (old.checkedInAt !== null) throw new Refused(change.t('This item is already checked in.'));
     const item = reusableOf(change, old);
-    const record = { ...old, checkedInAt: change.at, notes: notes ?? old.notes };
-    run(change.db, 'UPDATE "CheckoutRecords" SET "CheckedInAt" = ?, "Notes" = ? WHERE "Id" = ?', record.checkedInAt, record.notes, int(record.id));
+    if (isMarked(change.db, old.id)) {
+        release(change, item, [old], notes);
+        return { record: { ...old, checkedInAt: change.at, notes: notes ?? old.notes }, item };
+    }
+    const record = closeRecord(change, old, notes);
     setCheckedOut(change, item, item.checkedOut - record.quantity);
     change.log('CheckIn', item.id, `'${record.checkedOutBy}' checked in ${record.quantity}x '${item.name}'`);
-    change.push({ out: false, item: item.name, who: record.checkedOutBy, quantity: record.quantity },
-        () => change.notice('checkin', { item: item.name, by: record.checkedOutBy, quantity: record.quantity }));
-    recordEvent(change, 'item.checkin', item, record);
+    const check = intoCheck === undefined ? {} : { check: intoCheck };
+    change.push({ out: false, item: item.name, who: record.checkedOutBy, quantity: record.quantity, ...check },
+        () => change.notice('checkin', { item: item.name, by: record.checkedOutBy, quantity: record.quantity, ...check }));
+    recordEvent(change, 'item.checkin', item, record, item.quantity, intoCheck === undefined ? {} : { inCheck: intoCheck });
     return { record, item };
 }
 
@@ -132,7 +154,8 @@ export function markLost(change: StockChange, recordId: number, notes: string | 
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 1, "CheckedInAt" = ?, "Notes" = ? WHERE "Id" = ?', record.checkedInAt, record.notes, int(record.id));
     setCounters(change, item, item.checkedOut - record.quantity, item.lost + record.quantity);
     change.log('Lost', item.id, `${record.quantity}x '${item.name}' marked as lost (checked out by '${record.checkedOutBy}')`);
-    change.notice('lost', { item: item.name, by: record.checkedOutBy, quantity: record.quantity });
+    const place = marksOf(change.db, item.id).get(record.id)?.name ?? null;
+    change.notice('lost', { item: item.name, by: record.checkedOutBy, quantity: record.quantity, ...(place === null ? {} : { check: place }) });
     recordEvent(change, 'item.lost', item, record);
     return { record, item };
 }
@@ -168,12 +191,14 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
 
 /**
  * Splits pieces off an open record into a record of their own, a copy with every other column (the kit it belongs to
- * too), so that a part can be booked alone. The sum stays, so no counter changes.
+ * too, and whether it is in check), so that a part can be booked alone. The sum stays, so no counter changes.
  */
 export function splitOff(change: StockChange, record: RecordRow, quantity: number): RecordRow {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity >= record.quantity)
         throw new RangeError(`${quantity} of ${record.quantity} pieces cannot be split off`);
     const { id, ...rest } = record;
     run(change.db, 'UPDATE "CheckoutRecords" SET "Quantity" = ? WHERE "Id" = ?', int(record.quantity - quantity), int(id));
-    return insertRecord(change, { ...rest, quantity });
+    const part = insertRecord(change, { ...rest, quantity });
+    run(change.db, 'INSERT INTO "CheckRecords" SELECT ?, "LocationId" FROM "CheckRecords" WHERE "CheckoutRecordId" = ?', int(part.id), int(id));
+    return part;
 }

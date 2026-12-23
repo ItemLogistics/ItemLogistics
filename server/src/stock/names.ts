@@ -4,6 +4,7 @@
 import { all, insert, int, run, type Db } from '../db/sqlite.ts';
 import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
+import { checkPlaces } from './check-places.ts';
 import { flag, intOrNull } from './dto.ts';
 import { int32 } from './items.ts';
 import { allNumbersInUse, isOn, ITEM_NUMBER, numberTemplates } from './numbers.ts';
@@ -34,6 +35,11 @@ export class Spellings<T extends { readonly name: string }> {
     }
 }
 
+interface PlaceName {
+    readonly name: string;
+    readonly check: boolean;
+}
+
 export interface CategoryRow {
     readonly id: number;
     readonly name: string;
@@ -51,7 +57,7 @@ export class Names {
     private readonly db: Db;
     private ofCategories: { readonly byName: Spellings<CategoryRow>; readonly byId: Map<number, CategoryRow> } | null = null;
     private ofTags: Spellings<{ readonly id: number; readonly name: string }> | null = null;
-    private ofLocations: Spellings<{ readonly name: string }> | null = null;
+    private ofLocations: Spellings<PlaceName> | null = null;
     private ofTemplates: ReadonlySet<number> | null | undefined;
     private inUse: Set<string> | null = null;
     constructor(db: Db) {
@@ -88,9 +94,14 @@ export class Names {
             .map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) })), toLowerNet);
     }
 
-    get locations(): Spellings<{ readonly name: string }> {
-        return this.ofLocations ??= new Spellings(all(this.db, 'SELECT "Name" FROM "Locations" ORDER BY "Id"')
-            .map((r) => ({ name: String(r['Name']) })), upperOrdinal);
+    /** check: a check place, which is no usual place (#9). */
+    get locations(): Spellings<PlaceName> {
+        if (this.ofLocations === null) {
+            const check = checkPlaces(this.db);
+            this.ofLocations = new Spellings(all(this.db, 'SELECT "Id", "Name" FROM "Locations" ORDER BY "Id"')
+                .map((r) => ({ name: String(r['Name']), check: check.has(int32(r['Id'], 'Id')) })), upperOrdinal);
+        }
+        return this.ofLocations;
     }
 
     /** The Ids of the templates that give SKUs; null while the module is off. */

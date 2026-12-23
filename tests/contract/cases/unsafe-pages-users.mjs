@@ -41,4 +41,8 @@ export default withoutCsrf([
     post('delete-location-missing', 'DeleteLocation', { id, items: '0' }),
     // Shelf A holds one item, so a form that expects none is refused.
     post('delete-location-changed', 'DeleteLocation', { id: String(F.locationId), items: '0' }, MANAGERS),
+    // The check place (#9): a location that does not exist, no field at all, and one whose items need another place first
+    post('set-check-place-missing', 'SetCheckPlace', { id, on: 'true' }),
+    post('set-check-place-none', 'SetCheckPlace', {}, MANAGERS),
+    post('set-check-place-items', 'SetCheckPlace', { id: String(F.locationId), on: 'true' }, MANAGERS),
 ]);

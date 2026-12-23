@@ -79,22 +79,26 @@ export function noticeLines(row: MailRow, t: Translate): Line[] {
     const p = payloadOf(row);
     const line = (event: MailEvent, text: string, item: number | null = null): Line => ({ event, text, item });
     const out = (who: string, n: number, item: string): Line => line('checkout', t('{0} checked out {1}x {2}', who, n, item));
-    const back = (who: string, n: number, item: string): Line => line('checkin', t('{0} returned {1}x {2}', who, n, item));
+    const back = (who: string, n: number, item: string, check: string | null): Line => line('checkin',
+        check === null ? t('{0} returned {1}x {2}', who, n, item) : t('{0} returned {1}x {2} (in check: {3})', who, n, item, check));
+    // The check place of a return (#9); a row without one has no such member
+    const checkOf = (from: Fields): string | null => (from['check'] === undefined ? null : word(from, 'check'));
     switch (row.Name) {
         case 'checkout':
             return [out(word(p, 'by'), quantity(p), word(p, 'item'))];
         case 'checkin':
-            return [back(word(p, 'by'), quantity(p), word(p, 'item'))];
+            return [back(word(p, 'by'), quantity(p), word(p, 'item'), checkOf(p))];
         case 'batch': {
             if (!Array.isArray(p['pushes'])) throw new BadRow('pushes is not a list');
             return p['pushes'].map((value) => {
                 const push = fields(value);
                 if (typeof push['out'] !== 'boolean') throw new BadRow('out is not a boolean');
-                return (push['out'] ? out : back)(word(push, 'who'), quantity(push), word(push, 'item'));
+                const [who, n, item] = [word(push, 'who'), quantity(push), word(push, 'item')];
+                return push['out'] ? out(who, n, item) : back(who, n, item, checkOf(push));
             });
         }
         case 'lost':
-            return [line('lost', t('{1}x {2} marked as lost, last with {0}', word(p, 'by'), quantity(p), word(p, 'item')))];
+            return [line('lost', t('{1}x {2} marked as lost, last with {0}', checkOf(p) === null ? word(p, 'by') : t('In check: {0}', checkOf(p)!), quantity(p), word(p, 'item')))];
         case 'lowstock':
             return [line('lowstock', t('Low stock: {0} ({1} left, minimum {2})', word(p, 'item'), whole(p, 'available'), whole(p, 'minimum')), whole(p, 'itemId'))];
         case 'login':

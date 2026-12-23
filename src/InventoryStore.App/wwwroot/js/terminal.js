@@ -219,9 +219,9 @@
         showLocationCard($('term-location-box'), location, item,
             { title: 'fw-bold fs-3 lh-sm', move: 'btn btn-primary term-btn term-btn-lg w-100', row: 'btn btn-outline-secondary term-btn text-start' },
             {
-                open: termPick,
-                moved: function () {
-                    showAlert(t('{0} moved to {1}.', item.name, location.name), 'success');
+                open: termPick, scans: scans,
+                moved: function (message) {
+                    showAlert(message || t('{0} moved to {1}.', item.name, location.name), 'success');
                     if (lastItem === item) lastItem = null;
                     if (unbooked === mine) unbooked = nothingUnbooked;
                     if (no !== lookupNo) return;    // the next item was scanned meanwhile
@@ -288,9 +288,9 @@
             var html =
                 statCell(item.quantity, t('Total'), '') +
                 statCell(item.availableQuantity, t('Available'), 'text-success') +
-                statCell(item.checkedOutCount, t('Out'), 'text-warning');
+                statCell(outCount(item), t('Out'), 'text-warning');
             if (item.lostCount > 0) html += statCell(item.lostCount, t('Lost'), 'text-danger');
-            statsEl.innerHTML = html;
+            statsEl.innerHTML = html + checkLine(item);
             $('term-reusable').classList.remove('d-none');
             $('term-consumable').classList.add('d-none');
             $('term-kit').classList.add('d-none');
@@ -335,11 +335,11 @@
         box.classList.remove('d-none');
         list.innerHTML = checkouts.map(function (c) {
             return '<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item">' +
-                '<div><span class="fw-semibold">' + esc(c.checkedOutBy) + '</span>' +
+                '<div><span class="fw-semibold">' + esc(holderText(c)) + '</span>' +
                 '<span class="text-muted ms-1">×' + c.quantity + '</span>' +
                 '<div class="text-muted small">' + window.fmtUtc(c.checkedOutAt, 'date') + '</div></div>' +
-                '<button class="btn btn-success term-btn px-3" onclick="termCheckin(' + c.id + ')">' +
-                '<i class="bi bi-box-arrow-in-down me-1"></i>' + t('Check In') + '</button>' +
+                '<button class="btn btn-success term-btn px-3" onclick="termCheckin(' + c.id + ',' + !!c.check + ')">' +
+                '<i class="bi bi-box-arrow-in-down me-1"></i>' + returnText(c) + '</button>' +
                 '</div>';
         }).join('');
     }
@@ -399,10 +399,10 @@
             .catch(function (msg) { showAlert(msg || t('Check out failed.')); });
     };
 
-    window.termCheckin = function (recordId) {
+    window.termCheckin = function (recordId, check) {
         var no = lookupNo;
         apiPost('/api/inventory/checkin', { recordId: recordId, notes: null })
-            .then(function () { showAlert(t('Checked in.'), 'success'); refresh(no); })
+            .then(function () { showAlert(check ? t('Back in stock.') : t('Checked in.'), 'success'); refresh(no); })
             .catch(function (msg) { showAlert(msg || t('Check in failed.')); });
     };
 

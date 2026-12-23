@@ -1,5 +1,5 @@
 // "Scan several" (#65 step 10c), answered as the .NET app's ScanEndpoints did (recorded in tests/contract/expected):
-//   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll}], locationId, to, clientId, jobNumber}
+//   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll}], locationId, check, to, clientId, jobNumber}
 //   GET  /api/scan/move/{requestId}  whether that list was booked; if not, it is discarded and its id books nothing any more
 // The .NET app checks the sign-in and the token, then forwards for every role, because the order here is:
 //   1. the database, who books (visitor.ts): without a readable user 503, nothing is booked
@@ -33,7 +33,7 @@ export const MAX_BYTES = 64 * 1024;
 
 const ROW = { itemId: 'int', quantity: { type: 'long', default: 1 }, recordId: 'int?', moveAll: 'bool' } as const;
 const LIST = {
-    requestId: 'string?', rows: { type: 'list', of: ROW }, locationId: 'int?', to: 'string?', clientId: 'int?', jobNumber: 'string?',
+    requestId: 'string?', rows: { type: 'list', of: ROW }, locationId: 'int?', check: 'bool?', to: 'string?', clientId: 'int?', jobNumber: 'string?',
 } as const;
 
 export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {

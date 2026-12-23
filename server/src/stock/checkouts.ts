@@ -1,10 +1,11 @@
 // The checkout records for the reports (#65 step 9, read only), in the orders CheckoutRepository read them in, and what
-// a record stands for: out, returned, lost or written off. Records of the same time keep the order of their Ids; no
+// a record stands for: out, in check (#9, check-places.ts), returned, lost or written off. Records of the same time keep the order of their Ids; no
 // tie-break is added. Every read but a single client's goes in pages by Id, with the event loop free between them.
 import { all, int, type Db, type Row } from '../db/sqlite.ts';
 import { descending } from '../lib/collate.ts';
 import { sortInTurns } from '../lib/event-loop.ts';
 import { efBound, efTicks, type DayRange } from '../lib/zone.ts';
+import { MARK_COLUMNS, markJoin } from './check-places.ts';
 import { int32, pagedRows } from './items.ts';
 
 export interface CheckoutRecord {
@@ -22,10 +23,12 @@ export interface CheckoutRecord {
     readonly writtenOffAt: string | null;
     readonly writtenOffBy: string | null;
     readonly kitCheckoutId: number | null;
+    /** In check, or it was: place is the name of the check place, null when that is gone. */
+    readonly check: { readonly place: string | null } | null;
 }
 
 /** Where a checkout stands, the untranslated text. */
-export type Standing = 'Checked out' | 'Returned' | 'Lost' | 'Written off' | 'Used';
+export type Standing = 'Checked out' | 'In check' | 'Returned' | 'Lost' | 'Written off' | 'Used';
 
 export const textColumn = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
 export const idColumn = (value: unknown, what: string): number | null => (value === null || value === undefined ? null : int32(value, what));
@@ -37,10 +40,11 @@ function record(r: Row): CheckoutRecord {
         lost: Boolean(r['IsLost']), notes: textColumn(r['Notes']), clientId: idColumn(r['ClientId'], 'ClientId'),
         jobNumber: textColumn(r['JobNumber']), writtenOffAt: textColumn(r['WrittenOffAt']), writtenOffBy: textColumn(r['WrittenOffBy']),
         kitCheckoutId: idColumn(r['KitCheckoutId'], 'KitCheckoutId'),
+        check: r['Marked'] === null ? null : { place: textColumn(r['CheckName']) },
     };
 }
 
-const SELECT = 'SELECT "i".* FROM "CheckoutRecords" AS "i"';
+const SELECT = `SELECT "i".*, ${MARK_COLUMNS} FROM "CheckoutRecords" AS "i" ${markJoin('i')}`;
 
 async function byId(db: Db, where = '', ...params: string[]): Promise<CheckoutRecord[]> {
     const records: CheckoutRecord[] = [];
@@ -66,8 +70,8 @@ export const writtenOffCheckouts = async (db: Db, { start, end }: DayRange): Pro
     sortInTurns(await byId(db, ' AND "i"."WrittenOffAt" >= ? AND "i"."WrittenOffAt" <= ?', efBound(start), efBound(end)),
         (a, b) => descending(a.writtenOffAt!, b.writtenOffAt!));
 
-export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt'>): Standing =>
-    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : 'Checked out';
+export const standing = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'lost' | 'checkedInAt' | 'check'>): Standing =>
+    r.writtenOffAt !== null ? 'Written off' : r.lost ? 'Lost' : r.checkedInAt !== null ? 'Returned' : r.check !== null ? 'In check' : 'Checked out';
 
 /** When it came back, was marked lost or written off; null while it is out. */
 export const endedAt = (r: Pick<CheckoutRecord, 'writtenOffAt' | 'checkedInAt'>): string | null => r.writtenOffAt ?? r.checkedInAt;

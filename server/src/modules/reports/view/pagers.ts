@@ -45,6 +45,10 @@ export const PAGERS = {
         next: html`<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)">` },
 } as const satisfies Record<string, PagerTags>;
 
+/** Below the available pieces of an item: those in check, which are neither available nor with anybody (#9). */
+export const inCheckLine = ({ t }: PageTexts, pieces: number): Html | string =>
+    (pieces === 0 ? '' : html`<div class="text-muted small fw-normal text-nowrap">${t('In check: {0}', pieces)}</div>`);
+
 /** The rows shown, the page sizes with 50 selected, and the buttons. */
 export function pager(ctx: PageContext, p: PagerTags): Html {
     const { t } = ctx.texts;
@@ -98,6 +102,7 @@ export const typeText = ({ t }: PageTexts, type: TypeName): string =>
 export function standingText({ t }: PageTexts, standing: Standing): string {
     switch (standing) {
         case 'Checked out': return t('Checked out');
+        case 'In check': return t('In check');
         case 'Returned': return t('Returned');
         case 'Lost': return t('Lost');
         case 'Written off': return t('Written off');

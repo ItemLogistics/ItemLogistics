@@ -3,6 +3,7 @@
 import { all, get, int, run } from '../db/sqlite.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
+import { isCheckPlace } from './check-places.ts';
 import { itemById } from './item-row.ts';
 import { int32, KIT, type ItemType } from './items.ts';
 import type { Names } from './names.ts';
@@ -34,23 +35,30 @@ export function ensureLocation(change: StockChange, item: PlaceNeed, location: s
         throw new Refused(change.t("Location is required for items in category '{0}'.", item.category.name));
 }
 
+export function refuseCheckPlace(change: StockChange, name: string): never {
+    throw new Refused(change.t("'{0}' is a check place. It cannot be the usual place of an item.", name));
+}
+
 /**
  * The name of the location a text stands for: the one written so, else the first that differs only in upper and lower
- * case (compared here, as SQLite ignores the case only for A to Z); null when there is none yet. names: the cache of an import.
+ * case (compared here, as SQLite ignores the case only for A to Z); null when there is none yet. A check place is refused: it is
+ * no usual place (#9). names: the cache of an import.
  */
 export function findLocation(change: StockChange, entered: string, names?: Names): string | null {
     const { db } = change, name = trimNet(entered);
-    if (names !== undefined) return names.locations.find(name)?.name ?? null;
-    if (get(db, 'SELECT "Id" FROM "Locations" WHERE "Name" = ?', name) !== undefined) return name;
-    const known = all(db, 'SELECT "Name" FROM "Locations" ORDER BY "Id"').find((r) => equalsIgnoreCase(String(r['Name']), name));
-    return known === undefined ? null : String(known['Name']);
+    const row = names !== undefined ? undefined : get(db, 'SELECT "Id", "Name" FROM "Locations" WHERE "Name" = ?', name)
+        ?? all(db, 'SELECT "Id", "Name" FROM "Locations" ORDER BY "Id"').find((r) => equalsIgnoreCase(String(r['Name']), name));
+    const known = names !== undefined ? names.locations.find(name) : row && { name: String(row['Name']), check: isCheckPlace(db, int32(row['Id'], 'Id')) };
+    if (known === undefined) return null;
+    if (known.check) refuseCheckPlace(change, known.name);
+    return known.name;
 }
 
 /** Makes the location of a text findLocation knows none for; its name. */
 export function addLocation(change: StockChange, entered: string, names?: Names): string {
     const name = trimNet(entered);
     run(change.db, 'INSERT INTO "Locations" ("Name") VALUES (?)', name);
-    names?.locations.add({ name });
+    names?.locations.add({ name, check: false });
     return name;
 }
 

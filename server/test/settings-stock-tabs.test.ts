@@ -50,7 +50,7 @@ test('locations: the list with its counts, the label only with the reports, and 
     sql(s.file, "UPDATE InventoryItems SET Location = 'Shelf A'");
     const page = await s.text('?tab=locations');
     assert.ok(!page.includes('<img src=x'));
-    assert.equal(count(page, `data-name="${ESCAPED}"`), 3);
+    assert.equal(count(page, `data-name="${ESCAPED}"`), 4);
     assert.match(page, /data-id="8" data-name="Shelf A" onclick="openRenameLocationModal\(this\.dataset\)"/);
     assert.match(page, /data-name="Shelf A" data-count="1"/);
     assert.match(page, /href="\/Reports\?tab=barcodes&amp;show=locations&amp;pick=8"/);
@@ -78,6 +78,28 @@ test('locations: the answers of the forms, and the numbers of the form that does
     assert.deepEqual(await s.post('DeleteLocation', {}), ['302', 'tab=locations', 'error=This location no longer exists.']);
     assert.deepEqual(s.all('ActivityLogs').slice(-5).map((r) => r['Action']),
         ['LocationCreated', 'LocationCreated', 'LocationRenamed', 'LocationMerged', 'LocationDeleted']);
+});
+
+test('locations: the switch of a check place, and the items that need another place first', async (t) => {
+    const s = app(t);
+    sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (7, 'Returns'), (8, 'Shelf A')");
+    const drill = addItem(s.file, 'Drill', { quantity: 1, type: 1 });
+    sql(s.file, "UPDATE InventoryItems SET Location = 'Returns' WHERE Id = ?", drill);
+    const set = (form: Record<string, string>, more: object = {}) => s.json('?handler=SetCheckPlace', { form, ...more });
+    const why = { success: false, error: "These items have their usual place at 'Returns'. Choose a new place for them.", items: [{ id: drill, name: 'Drill' }], more: 0 };
+    assert.deepEqual(await set({ id: '7', on: 'true' }), [200, why]);
+    assert.deepEqual(await set({ id: '7', on: 'true', moveTo: '8' }, { lang: 'de' }), [200, { success: true, message: '„Returns“ ist jetzt ein Prüfplatz.' }]);
+    const page = await s.text('?tab=locations');
+    assert.match(page, /data-check-place="7"[^>]* checked/);
+    assert.doesNotMatch(page, /data-check-place="8"[^>]* checked/);
+    assert.match(page, /data-name="Shelf A" data-count="1"/);
+    assert.deepEqual(await s.json('?handler=LocationsJson'), [200, ['Shelf A']], 'no choice for an item');
+    assert.deepEqual(await s.json('?handler=SetItemLocation', { form: { itemId: String(drill), newLocation: 'Returns' } }),
+        [200, { success: false, error: "'Returns' is a check place. It cannot be the usual place of an item." }]);
+    assert.deepEqual(await set({ id: '7', on: 'false' }), [200, { success: true, message: "'Returns' is no longer a check place." }]);
+    assert.deepEqual(await set({}), [200, { success: false, error: 'This location no longer exists.' }]);
+    assert.equal((await set({ id: '8', on: 'true' }, { roles: 'Viewer' }))[0], 403);
+    assert.deepEqual(rows(s.file, 'SELECT * FROM CheckPlaces'), []);
 });
 
 test('locations: the window of a place, and an item that is put there', async (t) => {

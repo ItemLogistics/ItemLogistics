@@ -216,8 +216,10 @@ test('each request is one read transaction and reads only the tables of its tab'
     assert.deepEqual(await tables('?tab=barcodes&show=locations'), ['Categories', 'Locations']);
     assert.deepEqual(await tables('?tab=barcodes&show=locations', { roles: 'Viewer' }), ['Locations']);
     assert.deepEqual(await tables('?tab=reconcile'), ['InventoryItems', 'KitCheckouts', 'KitConsumableAllocations']);
-    for (const tab of ['stock', 'inventory', 'kits', 'expiry', 'barcodes'])
+    for (const tab of ['kits', 'expiry', 'barcodes'])
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
+    for (const tab of ['stock', 'inventory'])
+        assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'CheckRecords', 'CheckoutRecords', 'InventoryItems', 'KitComponents'], tab);
     assert.deepEqual(await tables('?handler=ExportCsv'), ['Categories', 'InventoryItemTags', 'InventoryItems', 'KitComponents', 'Tags']);
 });
 

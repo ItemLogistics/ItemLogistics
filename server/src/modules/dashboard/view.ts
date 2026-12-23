@@ -89,7 +89,7 @@ function counts(ctx: PageContext, s: DashboardSummary): Html {
         ${reports(ctx) ? html`<a href="/Reports?tab=checkout" class="text-decoration-none d-block h-100">
         <div class="stat-card h-100 border-start border-info border-4" style="cursor:pointer" title="${t('View checked out report')}">` : html`<div class="stat-card h-100 border-start border-info border-4">`}
             <div class="stat-icon text-info"><i class="bi bi-box-arrow-up-right"></i></div>
-            <div><div class="stat-value">${s.checkedOutCount}</div><div class="stat-label text-wrap">${t('Checked Out')}</div></div>
+            <div><div class="stat-value">${s.checkedOutCount}</div><div class="stat-label text-wrap">${t('Checked Out')}</div>${s.inCheckCount === 0 ? '' : html`<div class="text-muted small text-wrap">${t('In check: {0}', s.inCheckCount)}</div>`}</div>
         </div>
         ${reports(ctx) ? html`</a>` : ''}
     </div>

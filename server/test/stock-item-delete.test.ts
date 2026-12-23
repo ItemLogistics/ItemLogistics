@@ -5,7 +5,7 @@ import test from 'node:test';
 import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
 import { KIT } from '../src/stock/items.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
-import { CONSUMABLE, items, rows } from './item-helpers.ts';
+import { add, CONSUMABLE, items, rows } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
 import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
 
@@ -15,6 +15,8 @@ const kitCheckout = (s: Items, kit: number, more: Cells = {}): number => s.inser
 
 /** For each table that hangs on an item: a row for that item. A new table needs one here, and its place in ITEM_TABLES. */
 const RECIPES: Record<string, (s: Items, item: number) => void> = {
+    CheckRecords: (s, item) => add(s.file, 'CheckRecords', { CheckoutRecordId: s.insert('CheckoutRecords',
+        { InventoryItemId: item, CheckedOutBy: 'In check: Returns', Quantity: 1, CheckedOutAt: AT, IsLost: 0 }), LocationId: null }),
     CheckoutRecords: (s, item) => s.insert('CheckoutRecords', { InventoryItemId: item, CheckedOutBy: 'Sam', Quantity: 1, CheckedOutAt: AT, CheckedInAt: AT, IsLost: 0 }),
     InventoryItemTags: (s, item) => addTag(s.file, 100 + item, `tag ${item}`, item),
     ItemCosts: (s, item) => s.insert('ItemCosts', { InventoryItemId: item, UnitCost: '1.50', UpdatedAt: AT }),

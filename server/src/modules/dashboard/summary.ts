@@ -7,6 +7,7 @@
 //   checked out  the open checkouts (not returned, not lost; kit members too), oldest first; the item's name, or
 //                "Unknown" when its row is gone, the client's name (FirstName, and LastName unless it is blank), the
 //                whole days since the checkout, cut toward 0
+//                in check (#9) are not among them, only the sum of their pieces is shown
 //   lost         the lost checkouts, newest first by their return time, else their checkout time
 //   activity     the newest 10 rows of the log (activity/log.ts)
 // Equal keys keep the order SQLite reads them in; no tie-break is added (#65 decision 44). .NET gave open checkouts of
@@ -16,6 +17,8 @@ import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { moment } from '../../lib/ef-date.ts';
 import { activityLog, type LogEntry } from '../../activity/log.ts';
+import { holderInEnglish, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
+import { textOrNull } from '../../stock/dto.ts';
 import { allItems, Availability, byNameThenId, int32, isLowStock, kitMembers } from '../../stock/items.ts';
 
 export interface LowStockRow {
@@ -51,6 +54,8 @@ export interface DashboardSummary {
     readonly totalQuantity: number;
     readonly lowStockCount: number;
     readonly checkedOutCount: number;
+    /** The pieces in check */
+    readonly inCheckCount: number;
     readonly lostItemCount: number;
     readonly lowStock: readonly LowStockRow[];
     readonly checkedOut: readonly CheckedOutRow[];
@@ -65,6 +70,8 @@ export interface SummaryOptions {
     readonly hosted: boolean;
     /** The request's text for an item whose row is gone */
     readonly unknown: string;
+    /** The request's text for who has pieces in check; without it in English */
+    readonly holder?: Holder;
 }
 
 const DAY_MS = 86_400_000;
@@ -89,6 +96,7 @@ interface Checkout {
     readonly checkedOutAt: string;
     readonly checkedInAt: string | null;
     readonly clientId: number | null;
+    readonly check: { readonly place: string | null } | null;
 }
 
 function checkout(r: Row): Checkout {
@@ -97,11 +105,12 @@ function checkout(r: Row): Checkout {
         quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']),
         checkedInAt: r['CheckedInAt'] === null ? null : String(r['CheckedInAt']),
         clientId: r['ClientId'] === null ? null : int32(r['ClientId'], 'ClientId'),
+        check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) },
     };
 }
 
-const CHECKOUT = 'SELECT "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId" '
-    + 'FROM "CheckoutRecords" AS "c"';
+const CHECKOUT = `SELECT "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId", ${MARK_COLUMNS}
+    FROM "CheckoutRecords" AS "c" ${markJoin('c')}`;
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND NOT ("c"."IsLost")';
 
 /** The names of the clients the open checkouts name (Client.DisplayName). */
@@ -127,7 +136,8 @@ export async function dashboardSummary(access: DbAccess, options: SummaryOptions
                 ? [{ id: item.id, name: item.name, location: item.location, available: count, minimum: item.minimum }]
                 : [];
         });
-        const active = all(db, `${CHECKOUT} ${OPEN} ORDER BY "c"."CheckedOutAt" DESC`).map(checkout);
+        const { out: active = [], held = [] } = Object.groupBy(all(db, `${CHECKOUT} ${OPEN} ORDER BY "c"."CheckedOutAt" DESC`).map(checkout),
+            (r) => (r.check === null ? 'out' : 'held'));
         const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost" ORDER BY "c"."CheckedInAt" DESC`).map(checkout);
         const clients = clientNames(db);
 
@@ -146,7 +156,7 @@ export async function dashboardSummary(access: DbAccess, options: SummaryOptions
             const item = items.get(r.itemId);
             return {
                 itemId: r.itemId, itemName: item?.name ?? options.unknown, itemLocation: item?.location ?? null,
-                lastCheckedOutBy: r.checkedOutBy, quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt,
+                lastCheckedOutBy: r.check === null ? r.checkedOutBy : (options.holder ?? holderInEnglish)(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt,
             };
         });
 
@@ -155,6 +165,7 @@ export async function dashboardSummary(access: DbAccess, options: SummaryOptions
             totalQuantity: sumOf(byName.map((i) => i.quantity)),
             lowStockCount: lowStock.length,
             checkedOutCount: sumOf(active.map((r) => r.quantity)),
+            inCheckCount: sumOf(held.map((r) => r.quantity)),
             lostItemCount: sumOf(lostRecords.map((r) => r.quantity)),
             lowStock, checkedOut, lost, activity,
         };

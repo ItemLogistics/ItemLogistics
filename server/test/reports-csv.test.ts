@@ -52,10 +52,10 @@ test('a text that starts with = or @ gets an apostrophe', async () => {
 
 test('the lost pieces have one line for each record', async () => {
     const lost: LostRow = {
-        itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
+        itemId: 1, itemName: 'Drill, large', itemLocation: 'A1', sku: 'DR-1', lastCheckedOutBy: '=Sam', storedBy: '=Sam', clientName: null, quantity: 2, lostAt: '2026-03-02 09:05:00',
         jobNumber: 'J-7', notes: 'two\nlines', writtenOffAt: '2026-03-03 09:05:00', writtenOffBy: 'kim',
     };
-    const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', clientName: 'Acme', quantity: 1,
+    const lamp: LostRow = { ...lost, itemId: 2, itemName: 'Lamp', itemLocation: null, sku: null, lastCheckedOutBy: 'Kai', storedBy: 'Kai', clientName: 'Acme', quantity: 1,
         jobNumber: null, notes: null, writtenOffAt: null, writtenOffBy: null };
     assert.equal((await lostCsv([lost, lamp], 'en')).join(''),
         'Item,SKU,Location,Quantity,LastWith,Client,Job,Lost (UTC),WrittenOff (UTC),WrittenOffBy,Notes\n'
@@ -83,7 +83,7 @@ test('the inventory lists every item by name with its tags, always with commas',
 
 test('a long file comes in parts that end at line ends', async () => {
     const row: CheckoutRow = {
-        id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', clientId: null, clientName: null, quantity: 1,
+        id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity: 1,
         checkedOutAt: MONDAY, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 0,
     };
     const parts = await checkoutsCsv(Array<CheckoutRow>(2_500).fill(row), 'en');
@@ -117,7 +117,7 @@ async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): 
             return ['jobs', await jobsCsv(await seed.read((db) => jobReport(db, query.jobs, { lang, now, deleted: textsOf(lang).t('Deleted item') })), lang)];
         case 'ExportLostCsv': {
             const { writtenOff } = query.lost;
-            const { rows } = await seed.read((db) => (writtenOff ? writtenOffReport(db, query.lost, ZONE, unknown) : lostReport(db, unknown)));
+            const { rows } = await seed.read((db) => (writtenOff ? writtenOffReport(db, query.lost, ZONE, { unknown }) : lostReport(db, { unknown })));
             return [writtenOff ? 'written-off' : 'lost', await lostCsv(rows, lang)];
         }
         default:

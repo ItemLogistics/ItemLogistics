@@ -10,7 +10,7 @@ import { rows, sql, stock } from './stock-helpers.ts';
 export const row = (itemId: number, quantity = 1, more: Partial<ScanRow> = {}): ScanRow => ({ itemId, quantity, recordId: null, moveAll: false, ...more });
 let lists = 0;
 export const list = (scanned: ScanList['rows'], more: Partial<ScanList> = {}): ScanList =>
-    ({ requestId: `list-${++lists}`, rows: scanned, locationId: null, to: null, clientId: null, jobNumber: null, ...more });
+    ({ requestId: `list-${++lists}`, rows: scanned, locationId: null, check: null, to: null, clientId: null, jobNumber: null, ...more });
 
 export interface Options {
     readonly actor?: Actor;

@@ -1,17 +1,19 @@
 // A list of scanned items booked in one step ("Scan several", #65 step 10c), with the rules of the .NET app's MoveService: to a
 // person, onto a shelf, or back. It uses the checkout, return, use and move of one item, all in one stock change, so one
-// refused row saves nothing. The pushes of a list are one message (bookStock with batch).
-import { all, get, int } from '../db/sqlite.ts';
+// refused row saves nothing. The pushes of a list are one message (bookStock with batch). A check place as the target puts the
+// pieces into check (check.ts, #9).
+import { get, int } from '../db/sqlite.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { clientById, findBorrower } from './borrower.ts';
 import { Refused, type StockChange } from './change.ts';
+import { chosenGroup, handIn, namedGroup, openGroups, takeFrom, tooMany, type Group } from './check.ts';
+import { isCheckPlace } from './check-places.ts';
 import { consume } from './consume.ts';
-import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
 import { availableOf, type StockItem } from './item-row.ts';
 import { moveItem, placeOr, type Place } from './item-location.ts';
 import { int32, KIT, REUSABLE } from './items.ts';
-import { checkIn, checkOut, itemOr, splitOff } from './records.ts';
+import { checkIn, checkOut, itemOr, release } from './records.ts';
 import { savedList, saveList, type KitBack, type ScanResult } from './scan-requests.ts';
 
 export const MAX_ROWS = 200;
@@ -22,7 +24,7 @@ const MAX_ID = 100;
 export interface ScanRow {
     readonly itemId: number;
     readonly quantity: number;
-    /** Whose pieces come back, if several people have the item. */
+    /** Whose pieces come back, if several people have the item; 0 for a check place: those on the shelf. */
     readonly recordId: number | null;
     /** A return onto another shelf also makes that shelf the usual place of all pieces. */
     readonly moveAll: boolean;
@@ -34,6 +36,8 @@ export interface ScanList {
     readonly requestId: string | null;
     readonly rows: readonly (ScanRow | null)[] | null;
     readonly locationId: number | null;
+    /** Whether the page took the location for a check place; null: it does not say. */
+    readonly check: boolean | null;
     readonly to: string | null;
     readonly clientId: number | null;
     readonly jobNumber: string | null;
@@ -53,6 +57,8 @@ export class ListDiscarded extends Refused {}
 
 interface Target {
     readonly shelf: Place | null;
+    /** The shelf is a check place. */
+    readonly check: boolean;
     readonly person: string | null;
     readonly clientId: number | null;
 }
@@ -113,15 +119,22 @@ export function discardUnlessBooked(change: StockChange, requestId: string): Sca
 }
 
 function targetOf(change: StockChange, list: ScanList): Target {
-    if (list.locationId !== null) return { shelf: placeOr(change, list.locationId), person: null, clientId: null };
+    if (list.locationId !== null) {
+        const shelf = placeOr(change, list.locationId), check = isCheckPlace(change.db, list.locationId);
+        // Switched since the label was scanned: the rows would do something else than the page said
+        if (list.check !== null && list.check !== check) throw new Refused(check
+            ? change.t("'{0}' is now a check place. Scan its label again.", shelf.name)
+            : change.t("'{0}' is no longer a check place. Scan its label again.", shelf.name));
+        return { shelf, check, person: null, clientId: null };
+    }
     if (list.clientId !== null) {
         const client = clientById(change.db, list.clientId);
         if (client === null) throw new Refused(change.t('Client not found.'));
-        return { shelf: null, person: client.displayName, clientId: client.id };
+        return { shelf: null, check: false, person: client.displayName, clientId: client.id };
     }
-    if (isBlank(list.to)) return { shelf: null, person: null, clientId: null };
+    if (isBlank(list.to)) return { shelf: null, check: false, person: null, clientId: null };
     const { clientId, name } = findBorrower(change.db, null, trimNet(list.to!));
-    return { shelf: null, person: name, clientId };
+    return { shelf: null, check: false, person: name, clientId };
 }
 
 function bookRow(change: StockChange, row: ScanRow, target: Target, job: string | null, kitCheckouts: Set<number>): void {
@@ -136,36 +149,38 @@ function bookRow(change: StockChange, row: ScanRow, target: Target, job: string 
         return;
     }
 
+    if (target.check) {
+        const kit = handIn(change, item, row, target.shelf!);
+        if (kit !== null) kitCheckouts.add(kit);
+        return;
+    }
+
     // Pieces that are out and scanned again come back, also onto a shelf
-    const open = item.type === REUSABLE ? openRecords(change, item.id) : [];
+    const open = item.type === REUSABLE ? openGroups(change.db, item.id) : [];
     if (open.length > 0) return giveBack(change, item, open, row, target.shelf, kitCheckouts);
     if (target.shelf === null) throw new Refused(t('{0} is not checked out. Scan a shelf or enter who gets it.', item.name));
     moveItem(change, item.id, target.shelf.id);
 }
 
-const openRecords = (change: StockChange, itemId: number): RecordRow[] =>
-    all(change.db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r"
-        WHERE "r"."InventoryItemId" = ? AND "r"."CheckedInAt" IS NULL AND "r"."IsLost" = 0 ORDER BY "r"."CheckedOutAt" DESC`, int(itemId)).map(recordRow);
-
-/** Which record a row means: the one it names, else the only one. */
-function recordOf(change: StockChange, item: StockItem, open: readonly RecordRow[], row: ScanRow): RecordRow {
-    const { t } = change;
-    const record = row.recordId === null ? open[0]! : open.find((r) => r.id === row.recordId);
-    if (record === undefined) throw new Refused(t('This checkout of {0} is no longer open.', item.name));
-    if (row.recordId === null && open.length > 1) throw new Refused(t('Several people have {0}. Choose whose it is.', item.name));
-    if (row.quantity > record.quantity) throw new Refused(t('{0} has only {1} of them.', record.checkedOutBy, record.quantity));
-    return record;
+/** What a row means: the group with the record it names, else the only one. */
+function groupOf(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow): Group {
+    const group = row.recordId === null ? chosenGroup(change, item, open) : namedGroup(change, item, open, row.recordId);
+    if (row.quantity > group.quantity) throw tooMany(change, group);
+    return group;
 }
 
-function giveBack(change: StockChange, item: StockItem, open: readonly RecordRow[], row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>): void {
-    const whole = recordOf(change, item, open, row);
-    // Of the item as it was before the return: pieces on the shelf keep their place
-    const othersInStock = availableOf(item) > 0;
+function giveBack(change: StockChange, item: StockItem, open: readonly Group[], row: ScanRow, shelf: Place | null, kitCheckouts: Set<number>): void {
+    const group = groupOf(change, item, open, row);
+    // Of the item as it was before the return: pieces on the shelf keep their place. So do all when a check is finished
+    const keeps = group.mark !== null || availableOf(item) > 0;
     // A part of the pieces: the rest stays out on a record of its own with everything else the same
-    const record = row.quantity < whole.quantity ? splitOff(change, whole, row.quantity) : whole;
-    checkIn(change, record.id, null);
-    if (record.kitCheckoutId !== null) kitCheckouts.add(record.kitCheckoutId);
-    if (shelf !== null && item.location !== shelf.name && (row.moveAll || !othersInStock || isBlank(item.location))) moveItem(change, item.id, shelf.id);
+    const records = takeFrom(change, group, row.quantity, row.recordId);
+    if (group.mark !== null) release(change, item, records, null);
+    else for (const record of records) {
+        checkIn(change, record.id, null);
+        if (record.kitCheckoutId !== null) kitCheckouts.add(record.kitCheckoutId);
+    }
+    if (shelf !== null && item.location !== shelf.name && (row.moveAll || !keeps || isBlank(item.location))) moveItem(change, item.id, shelf.id);
 }
 
 /** Kits whose parts are all back now, but which are still out themselves. */

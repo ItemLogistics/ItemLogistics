@@ -9,6 +9,7 @@ import { pageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { pageResponse } from '../../pages/html.ts';
+import { holderIn } from '../../stock/check-places.ts';
 import { dashboardSummary } from './summary.ts';
 import { dashboardPage } from './view.ts';
 
@@ -18,7 +19,7 @@ export function registerDashboardPage(app: Hono, deps: PageDeps, now: () => numb
         if (no !== null) return no;
         markPage(c, (failed) => pageContext(failed, deps));
         const ctx = pageContext(c, deps);
-        const summary = await dashboardSummary(deps.db!, { now: now(), hosted: isHosted(), unknown: ctx.texts.t('Unknown') });
+        const summary = await dashboardSummary(deps.db!, { now: now(), hosted: isHosted(), unknown: ctx.texts.t('Unknown'), holder: holderIn(ctx.texts.t) });
         const page = dashboardPage(ctx, summary);
         tokenHeaders(c);
         return pageResponse(c, page);

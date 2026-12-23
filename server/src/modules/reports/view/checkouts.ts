@@ -86,21 +86,24 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
 
 function total(ctx: PageContext, rows: readonly CheckoutRow[], plainOut: boolean): Html {
     const { t, tn, THtml } = ctx.texts;
-    const pieces = sumOf(rows.map((r) => r.quantity));
+    const out = rows.filter((r) => r.standing !== 'In check');
+    const pieces = sumOf(out.map((r) => r.quantity));
+    const held = out.length === rows.length ? '' : html`
+<p class="text-muted">${t('In check: {0}', sumOf(rows.map((r) => r.quantity)) - pieces)}</p>`;
     if (!plainOut) return html`
 <p class="text-muted">
     ${rows.length === 0 ? t('Nothing matches the filter.')
-        : tn(rows.length, '{0} checkout with {1} in total', '{0} checkouts with {1} in total', tn(pieces, '{0} piece', '{0} pieces'))}
-</p>`;
-    return rows.length === 0 ? html`
+        : tn(out.length, '{0} checkout with {1} in total', '{0} checkouts with {1} in total', tn(pieces, '{0} piece', '{0} pieces'))}
+</p>${held}`;
+    return out.length === 0 ? html`
 <div class="alert alert-success mb-4">
     <i class="bi bi-check-circle me-1"></i> ${THtml('<strong>All clear</strong>: no items currently checked out.')}
-</div>` : html`
+</div>${held}` : html`
 <div class="alert alert-warning mb-4">
     <i class="bi bi-exclamation-triangle me-1"></i> ${pieces === 1
-    ? THtml('<strong>{0} piece</strong> currently checked out (checkouts: {1}).', pieces, rows.length)
-    : THtml('<strong>{0} pieces</strong> currently checked out (checkouts: {1}).', pieces, rows.length)}
-</div>`;
+    ? THtml('<strong>{0} piece</strong> currently checked out (checkouts: {1}).', pieces, out.length)
+    : THtml('<strong>{0} pieces</strong> currently checked out (checkouts: {1}).', pieces, out.length)}
+</div>${held}`;
 }
 
 function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boolean): Html {
@@ -119,7 +122,7 @@ function rowOf(ctx: PageContext, row: CheckoutRow, index: number, onlyOut: boole
                         <td class="text-muted small d-none d-md-table-cell">${row.clientName ?? '-'}</td>
                         <td class="text-end d-none d-sm-table-cell">${row.quantity}</td>
                         <td class="small d-none d-md-table-cell">${utcTime(row.checkedOutAt, 'date')}</td>${onlyOut ? html`
-                        <td class="${overdue ? 'text-end text-warning fw-bold' : 'text-end'}">${row.daysOut}</td>` : html`
+                        <td class="${overdue ? 'text-end text-warning fw-bold' : 'text-end'}">${row.standing === 'In check' ? '-' : row.daysOut}</td>` : html`
                         <td class="small">${utcTime(endedAt(row), 'date', { empty: '-' })}</td>
                         <td class="small">${standingText(ctx.texts, row.standing)}</td>`}
                     </tr>`;

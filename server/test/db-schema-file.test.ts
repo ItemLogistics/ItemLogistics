@@ -15,6 +15,7 @@ import { FLAG_ADD, FLAG_GET, FLAG_SEED, FLAG_SET, USAGE_ID_DELETE } from '../src
 import { KEY_GET, REMOVED_SETTINGS, REMOVED_TABLES, SECURE_DELETE } from '../src/db/migrations/m0006-no-assistant.ts';
 import { LOOKUP_CACHE_TABLE } from '../src/db/migrations/m0007-lookup-cache.ts';
 import { ACTIVITY_TIMESTAMP_INDEX } from '../src/db/migrations/m0008-activity-timestamp.ts';
+import { CHECK_TABLES } from '../src/db/migrations/m0009-check-places.ts';
 import { headSchema, migrate } from '../src/db/migrator.ts';
 import { runScript } from '../src/db/sqlite.ts';
 import { renderCurrentSql } from '../src/db/schema-file.ts';
@@ -46,6 +47,7 @@ test('the shipped migrations are as they were released', () => {
     assert.equal(sha256(REMOVED_TABLES.join(',')), 'ca13a2e010e1fd77f0bbc560cee18231f7195ea10e09ebdd9c5946f5f7734d15');
     assert.equal(sha256(LOOKUP_CACHE_TABLE), '6b95a736cb88e17d8162e0603495ff019fdb3a87bada41371188fd619b922579');
     assert.equal(sha256(ACTIVITY_TIMESTAMP_INDEX), '29de4ee5c55f2f537bc3a15f56fb0097e1ea4bae89900f064c1b71828455d82b');
+    assert.equal(sha256(CHECK_TABLES), 'cad55389555f992ba7f47540a6a0c17783c5cf968d2a2a83ec41a891eb62171b');
 });
 
 /** Every row of every table (SchemaMigrations by Id only), as text; without AppSettings (see below). */

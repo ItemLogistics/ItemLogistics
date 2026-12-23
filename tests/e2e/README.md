@@ -90,6 +90,9 @@ opens without a script error and loads only its own file; then the windows and q
 attributes (edit and suspend a user, categories and tags with their items, a number template), the windows of the locations
 (add, rename, put two together after the warning, their items, delete), the switch of the public view and the address of a
 running tunnel there, vendors, webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast.
+`t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
+list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
+do none of it.
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens

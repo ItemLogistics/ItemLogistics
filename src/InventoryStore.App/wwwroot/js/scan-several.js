@@ -250,6 +250,12 @@ window.scanSeveral = function (box, look, page) {
         return false;
     }
 
+    // The place in "Where to", which was made a check place or is no longer one since its label was scanned (#9)
+    function switched(found) {
+        var place = found.contents && list.target().place;
+        return !!place && !!place.check !== !!found.check;
+    }
+
     // The same as "Where to" already is
     function same(found) {
         var target = list.target();
@@ -285,8 +291,8 @@ window.scanSeveral = function (box, look, page) {
             if (at !== switches) { if (found && found.displayName) pick(found, query, since); else switchedAway(query || found && (found.sku || found.name)); return; }
             if (list.locked()) { problem(query || found && (found.sku || found.name || found.displayName), list.lockedScan(), 'warning'); return; }    // a booking began meanwhile
             // A camera that stays on sees the shelf labels of an aisle: it fills an empty "Where to", it never changes it.
-            // The released client shown there is picked again.
-            if (from.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && released())) {
+            // The released client shown there is picked again, and the same shelf is taken again after it was switched.
+            if (from.camera && found && (found.displayName || found.contents) && list.target() && !(same(found) && (switched(found) || released()))) {
                 if (same(found)) sound('ok'); else problem(query, t('“Where to” is already set.'), 'warning');
                 return;
             }

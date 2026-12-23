@@ -5,6 +5,7 @@ import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { clientByNumber } from './borrower.ts';
+import { heldAt, isCheckPlace } from './check-places.ts';
 import { textOrNull } from './dto.ts';
 import { byCulture } from './item-row.ts';
 import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
@@ -102,7 +103,8 @@ function itemsBySku(db: Db, sku: string): ListedItem[] {
 
 /**
  * Everything a scanned code stands for: the items with this SKU, the location with this label, the client with this
- * number, or several of them. locationGone: it is the label of a location that was deleted or merged.
+ * number, or several of them. locationGone: it is the label of a location that was deleted or merged. A check place (#9) has
+ * check, and its contents are the items in check there, each with how many pieces.
  */
 export function scanned(db: Db, text: string, canMove: boolean): Json {
     const code = trimNet(text);
@@ -110,8 +112,13 @@ export function scanned(db: Db, text: string, canMove: boolean): Json {
     const client = clientByNumber(db, code);
     const id = labelledId(code);
     const place = id === null ? undefined : get(db, 'SELECT "l"."Id", "l"."Name" FROM "Locations" AS "l" WHERE "l"."Id" = ?', int(id));
-    const location = (at: number, name: string): Json =>
-        ({ id: at, name, code: locationLabel(at), contents: itemRows(db, listed(db, '"i"."Location" = ?', name)), canMove });
+    const location = (at: number, name: string): Json => {
+        const its = { id: at, name, code: locationLabel(at) };
+        if (!isCheckPlace(db, at)) return { ...its, contents: itemRows(db, listed(db, '"i"."Location" = ?', name)), canMove };
+        const held = heldAt(db, at), items = listed(db, `"i"."Id" ${IN_IDS}`, JSON.stringify([...held.keys()]));
+        const contents = itemRows(db, items).map((row, i) => ({ ...(row as object), inCheck: held.get(items[i]!.id)! }));
+        return { ...its, contents, canMove, check: true };
+    };
     return {
         location: id === null || place === undefined ? null : location(id, String(place['Name'])),
         client: client === null ? null : { id: client.id, displayName: client.displayName, number: client.number },
