@@ -28,6 +28,8 @@ jobs:
     container:
       # Not the slim image: actions/checkout needs git.
       image: node:26.15.0-trixie
+      # The small disk that a test of the restore fills up (server/test/restore-stop.test.ts)
+      options: --shm-size=64m
 
     steps:
       - uses: actions/checkout@v7
