@@ -70,8 +70,9 @@ function lastEntry(incoming: IncomingMessage, name: string): string {
 export const isHost = (text: string): boolean => /^(?:[A-Za-z0-9!$&'()\-._~]+|\[[0-9A-Fa-f:.]{3,}\])(?::[0-9]+)?$/.test(text);
 
 /**
- * For the 'connection' event of a server: Node asks the system for the client's address when it is first read, and
- * keeps it. Once the client has reset the connection there is none any more, though its request is still answered.
+ * For the 'connection' event of a server, 'secureConnection' of one with TLS: Node asks the system for the client's
+ * address when it is first read, and keeps it. Once the client has reset the connection there is none any more, though its
+ * request is still answered.
  */
 export const keepAddress = (socket: Socket): void => void socket.remoteAddress;
 

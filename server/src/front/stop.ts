@@ -19,7 +19,7 @@ export function endProcess(code: number, resources: () => readonly string[] = ()
 }
 
 export interface Running {
-    readonly listeners: Listeners;
+    readonly listeners: Pick<Listeners, 'close' | 'closeIdleConnections' | 'closeAllConnections'>;
     readonly parts: Pick<Parts, 'stop'>;
     stopTunnel(): Promise<void>;
 }

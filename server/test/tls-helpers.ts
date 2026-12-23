@@ -1,5 +1,6 @@
 // Throwaway CAs and server certificates for the tests of server/src/tls. Every key is made here, in memory.
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { child, children, read, seq } from '../src/tls/der.ts';
 import { ipAddress } from '../src/tls/names.ts';
 import { caCertificate, issuerOf, newSerial, serverTbs, signCertificate, type ServerPlan } from '../src/tls/x509.ts';
 
@@ -13,6 +14,17 @@ export interface TestCa {
 export function makeCa({ now = new Date(), domains = ['example.lan', 'inventar'], critical = true, site = 'Lab 1' } = {}): TestCa {
     const { privateKey } = newKey();
     return { key: privateKey, cert: caCertificate({ key: privateKey, site, now, domains, critical, serial: newSerial() }) };
+}
+
+/**
+ * The same certificate, name and key, but issued by another one: a CA becomes an intermediate, or a root that an older one
+ * signed as well; a server certificate issued by itself signed itself.
+ */
+export function signedBy(own: TestCa, by: TestCa): TestCa {
+    const fields = (cert: Buffer): Buffer[] => children(child(read(cert), 0, 0x30)).map((f) => f.bytes);
+    const mine = fields(own.cert);
+    mine[3] = fields(by.cert)[5]!;
+    return { key: own.key, cert: signCertificate(seq(...mine), by.key) };
 }
 
 export interface TestLeaf extends ServerPlan {

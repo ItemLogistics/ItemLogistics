@@ -1,17 +1,31 @@
-// The ports of the server (#65 step 12): PR 12b-1 opens the plain HTTP port, 12d adds port 80 and the HTTPS port.
+// The ports of the server (#65 step 12): the plain HTTP port and, with a certificate, the HTTPS port and port 80, which
+// leads to it (redirects.ts). HTTPS speaks HTTP/1.1 over TLS 1.2 and 1.3.
 import { createAdaptorServer, type HttpBindings } from '@hono/node-server';
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerOptions } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createServer as createTlsServer, type Server as TlsServer } from 'node:https';
+import type { AddressInfo, Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { keepAddress } from '../front/addresses.ts';
 import { NODE_HEADER_SIZE } from '../front/limits.ts';
 import type { Front } from '../front/pipeline.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
+import { REDIRECT_PORT } from './redirects.ts';
+
+export interface TlsConfig {
+    /** The HTTPS port, on every address */
+    readonly port: number;
+    /** The certificate with its key (certificate.ts) */
+    readonly certificate: SecureContextOptions;
+    /** The plain port that leads to it; the tests name another */
+    readonly redirectPort?: number;
+}
 
 export interface ListenConfig {
     /** The plain HTTP port, on every address */
     readonly httpPort: number;
+    /** null or left out: no HTTPS, and port 80 stays closed */
+    readonly tls?: TlsConfig | null;
     /** The addresses to listen on, the first that this computer has; the tests name others */
     readonly addresses?: readonly string[];
 }
@@ -19,6 +33,10 @@ export interface ListenConfig {
 export interface Listeners {
     /** The plain HTTP port that is open */
     readonly httpPort: number;
+    /** The HTTPS port that is open; null: none */
+    readonly httpsPort: number | null;
+    /** Serves another certificate from the next connection on, without a restart. Without an HTTPS port it does nothing. */
+    swapCertificate(certificate: SecureContextOptions): void;
     /** Takes no new connections; resolves when the open ones have ended. */
     close(): Promise<void>;
     closeIdleConnections(): void;
@@ -38,6 +56,8 @@ const LIMITS: ServerOptions = {
     maxHeaderSize: NODE_HEADER_SIZE,
 };
 
+const TLS_LIMITS = { handshakeTimeout: 10_000, minVersion: 'TLSv1.2' } as const;
+
 // @hono/node-server makes a Request from the target and the Host header and answers 400 to some it cannot put in a URL,
 // before the front sees them. So it gets this address instead, and the front reads the raw target, which is put back.
 const MADE_UP = 'http://front/';
@@ -51,15 +71,17 @@ function letGo(incoming: IncomingMessage): void {
     if (!incoming.readableEnded) incoming.removeAllListeners('data');
 }
 
-function httpServer(front: Front): Server {
+type MakeServer = (options: ServerOptions, listener: RequestListener) => Server;
+
+function httpServer(front: Front, make: MakeServer): Server {
     const targets = new WeakMap<IncomingMessage, string>();
-    const server = createAdaptorServer({
+    return createAdaptorServer({
         fetch: (request, env) => {
             const { incoming } = env as HttpBindings;
             incoming.url = targets.get(incoming) ?? '';
             return front(request, env as HttpBindings);
         },
-        createServer: ((options: ServerOptions, listener: RequestListener) => createServer(options, (incoming, outgoing) => {
+        createServer: ((options: ServerOptions, listener: RequestListener) => make(options, (incoming, outgoing) => {
             targets.set(incoming, incoming.url ?? '');
             incoming.url = MADE_UP;
             outgoing.once('finish', () => letGo(incoming));
@@ -67,7 +89,20 @@ function httpServer(front: Front): Server {
         })) as typeof createServer,
         serverOptions: LIMITS,
     }) as Server;
-    return server.on('connection', keepAddress);
+}
+
+const plainServer = (front: Front): Server => httpServer(front, createServer).on('connection', keepAddress);
+
+/** The HTTPS server, and the end of every connection to it: Node knows only those whose handshake is done. */
+function tlsServer(front: Front, certificate: SecureContextOptions): { readonly server: TlsServer; cutAll(): void } {
+    const open = new Set<Socket>();
+    const server = httpServer(front, (options, listener) => createTlsServer({ ...options, ...TLS_LIMITS, ...certificate }, listener)) as TlsServer;
+    server.on('secureConnection', keepAddress);
+    server.on('connection', (socket: Socket) => {
+        open.add(socket);
+        socket.once('close', () => open.delete(socket));
+    });
+    return { server, cutAll: () => open.forEach((socket) => socket.destroy()) };
 }
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException).code;
@@ -94,18 +129,41 @@ async function listen(server: Server, port: number, addresses: readonly string[]
     }
 }
 
+const portOf = (server: Server): number => (server.address() as AddressInfo).port;
+
+const closed = (server: Server): Promise<void> => new Promise((resolve) => void server.close(() => resolve()));
+
 /** Opens every port, or none: it rejects with the port in the message. */
-export async function openListeners(front: Front, { httpPort, addresses = EVERY_ADDRESS }: ListenConfig, log: Log): Promise<Listeners> {
-    const http = httpServer(front);
-    await listen(http, httpPort, addresses);
-    http.on('error', (error) => log('error', 'server error', { port: httpPort, error: errorText(error) }));
+export async function openListeners(front: Front, { httpPort, tls = null, addresses = EVERY_ADDRESS }: ListenConfig, log: Log): Promise<Listeners> {
+    const secure = tls === null ? null : tlsServer(front, tls.certificate);
+    const plan: (readonly [Server, number])[] = [[plainServer(front), httpPort]];
+    if (tls !== null && secure !== null) plan.push([plainServer(front), tls.redirectPort ?? REDIRECT_PORT], [secure.server, tls.port]);
+    const twice = plan.map(([, port]) => port).find((port, i, all) => port !== 0 && all.indexOf(port) !== i);
+    if (twice !== undefined) throw new Error(`port ${twice} is set for HTTPS, but plain HTTP needs it`);
+
+    const servers: Server[] = [];
+    try {
+        for (const [server, port] of plan) {
+            await listen(server, port, addresses);
+            servers.push(server);
+            server.on('error', (error) => log('error', 'server error', { port, error: errorText(error) }));
+        }
+    } catch (error) {
+        const done = servers.map(closed);
+        servers.forEach((server) => server.closeAllConnections());
+        await Promise.all(done);
+        throw error;
+    }
     return {
-        httpPort: (http.address() as AddressInfo).port,
-        close: () => new Promise((resolve) => void http.close(() => resolve())),
-        closeIdleConnections: () => http.closeIdleConnections(),
-        closeAllConnections: () => http.closeAllConnections(),
+        httpPort: portOf(servers[0]!),
+        httpsPort: secure === null ? null : portOf(secure.server),
+        // A context of its own: what is left out here would go back to Node's default
+        swapCertificate: (certificate) => secure?.server.setSecureContext({ minVersion: TLS_LIMITS.minVersion, ...certificate }),
+        close: async () => void await Promise.all(servers.map(closed)),
+        closeIdleConnections: () => servers.forEach((server) => server.closeIdleConnections()),
+        closeAllConnections: () => {
+            servers.forEach((server) => server.closeAllConnections());
+            secure?.cutAll();
+        },
     };
 }
-
-/** Serves another certificate from the next connection on, without a restart. Without an HTTPS port it does nothing. */
-export function swapCertificate(_context: SecureContextOptions): void {}
