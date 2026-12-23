@@ -11,7 +11,6 @@ namespace InventoryStore.Tests;
 public class SharedDatabaseTests : IAsyncLifetime
 {
     private readonly StockDatabase _db = new();
-    private readonly string _folder = Directory.CreateTempSubdirectory("shared-").FullName;
 
     public async ValueTask InitializeAsync()
     {
@@ -23,11 +22,7 @@ public class SharedDatabaseTests : IAsyncLifetime
         });
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await _db.DisposeAsync();
-        Directory.Delete(_folder, recursive: true);
-    }
+    public ValueTask DisposeAsync() => _db.DisposeAsync();
 
     // Another program's connection: no pool, and it fails at once on a lock unless told to wait.
     private static SqliteConnection Open(string file)
@@ -42,12 +37,6 @@ public class SharedDatabaseTests : IAsyncLifetime
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         return command.ExecuteScalar();
-    }
-
-    private static object? Execute(string file, string sql)
-    {
-        using var connection = Open(file);
-        return Execute(connection, sql);
     }
 
     [Fact]
@@ -79,48 +68,5 @@ public class SharedDatabaseTests : IAsyncLifetime
         Assert.Equal(5, writer!.SqliteErrorCode); // SQLITE_BUSY
         Assert.Equal(1L, reader);
         Execute(other, "BEGIN IMMEDIATE; ROLLBACK");
-    }
-
-    // A copy of the file alone misses what is still in the -wal file. The backup goes through SQLite and has it all.
-    [Fact]
-    public async Task ABackup_HasWhatIsStillInTheWal()
-    {
-        using var holder = Open(_db.File); // as long as a connection is open, nothing is moved out of the WAL at close
-        Execute(holder, "PRAGMA wal_checkpoint(TRUNCATE)");
-        var id = await _db.AddAsync(new ConsumableItem { Name = "Only in the WAL", Quantity = 3 });
-        Assert.True(new FileInfo(_db.File + "-wal").Length > 0);
-
-        var copy = Path.Combine(_folder, "copy.db");
-        File.Copy(_db.File, copy);
-        Assert.Equal(0L, Execute(copy, $"SELECT COUNT(*) FROM InventoryItems WHERE Id = {id}"));
-
-        var backup = Path.Combine(_folder, "backup.db");
-        await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
-        Assert.Equal(1L, Execute(backup, $"SELECT COUNT(*) FROM InventoryItems WHERE Id = {id}"));
-    }
-
-    // A -wal file is played into whatever database file it lies next to.
-    [Fact]
-    public async Task ARestore_LeavesNoJournalThatBelongsToAnotherFile()
-    {
-        var backup = Path.Combine(_folder, "backup.db");
-        await _db.Use<DatabaseBackup>(b => b.CreateAsync(backup));
-        await _db.AddAsync(new ConsumableItem { Name = "Later", Quantity = 1 });
-
-        // A WAL of another database beside the place of the previous data, e.g. from a tool that was stopped
-        var stranger = Path.Combine(_folder, "stranger.db");
-        using (var open = Open(stranger))
-        {
-            Execute(open, "PRAGMA journal_mode = WAL; CREATE TABLE Strange (x); INSERT INTO Strange VALUES (1)");
-            File.Copy(stranger + "-wal", _db.File + ".bak-wal");
-        }
-
-        await _db.Use<DatabaseBackup>(b => b.RestoreAsync(backup));
-
-        Assert.Equal("ok", Execute(_db.File + ".bak", "PRAGMA integrity_check"));
-        Assert.Equal(1L, Execute(_db.File + ".bak", "SELECT COUNT(*) FROM InventoryItems"));
-        Assert.Equal(0L, await _db.Read(db => db.InventoryItems.LongCountAsync()));
-        Assert.Empty(Directory.GetFiles(_folder, "backup.db-*"));
-        Assert.Equal("wal", Execute(_db.File, "PRAGMA journal_mode"));
     }
 }

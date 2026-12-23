@@ -1,10 +1,7 @@
 [
   {
     "module": "sds",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
-    ],
+    "checks": [],
     "node": [
       "modules/inventory/data.ts",
       "modules/sds/routes.ts",
@@ -27,9 +24,7 @@
   },
   {
     "module": "cost",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
-    ],
+    "checks": [],
     "node": [
       "modules/cost/routes.ts",
       "modules/reports/tabs.ts",
@@ -50,9 +45,7 @@
   },
   {
     "module": "forecast",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
-    ],
+    "checks": [],
     "node": [
       "modules/forecast/routes.ts",
       "modules/reports/tabs.ts",
@@ -71,10 +64,7 @@
   },
   {
     "module": "webhooks",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
-    ],
+    "checks": [],
     "node": [
       "modules/settings/internet-list.ts",
       "notify/deliver.ts",
@@ -95,7 +85,6 @@
   {
     "module": "api",
     "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Program.cs: ConfigureApp"
     ],
     "node": [
@@ -125,9 +114,7 @@
   },
   {
     "module": "kits",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
-    ],
+    "checks": [],
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
@@ -190,11 +177,7 @@
   },
   {
     "module": "numbers",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
-      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
-      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync"
-    ],
+    "checks": [],
     "node": [
       "modules/clients/routes.ts",
       "modules/clients/store.ts",
@@ -231,10 +214,7 @@
   },
   {
     "module": "maintenance",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view"
-    ],
+    "checks": [],
     "node": [
       "modules/reports/tabs.ts",
       "modules/settings/module-sections.ts",
@@ -272,10 +252,7 @@
   },
   {
     "module": "email",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
-    ],
+    "checks": [],
     "node": [
       "modules/settings/internet-list.ts",
       "modules/settings/module-sections.ts",
@@ -307,9 +284,7 @@
   },
   {
     "module": "lookup",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
-    ],
+    "checks": [],
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/inventory/view/page.ts",
@@ -333,10 +308,7 @@
   },
   {
     "module": "reports",
-    "checks": [
-      "InventoryStore.App/Pages/Settings/Index.cshtml: view",
-      "InventoryStore.App/Pages/Settings/_Locations.cshtml: view"
-    ],
+    "checks": [],
     "node": [
       "modules/reports/routes.ts",
       "modules/settings/locations.ts",

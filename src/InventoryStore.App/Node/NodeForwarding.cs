@@ -121,10 +121,12 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
         {
             var proxied = await base.TransformResponseAsync(context, response, cancel);
             // What the app keeps in memory and Node changed, separated by commas: the stored time zone is read again, a running
-            // tunnel is stopped before the answer goes on (tunnels were switched off)
+            // tunnel is stopped before the answer goes on (tunnels were switched off), and the notice about a newer version goes
+            // (the update check was switched off)
             foreach (var what in context.Response.Headers["X-Internal-Reload"].ToString().Split(',', StringSplitOptions.TrimEntries))
                 if (what == "timezone") context.RequestServices.GetRequiredService<Services.AppTimeZone>().Reload();
                 else if (what == "tunnels") await context.RequestServices.GetRequiredService<Services.TunnelService>().StopAsync();
+                else if (what == "updates") context.RequestServices.GetRequiredService<Services.UpdateCheckService>().Forget();
             foreach (var name in context.Response.Headers.Keys.Where(NodeHostRules.IsInternal).ToList())
                 context.Response.Headers.Remove(name);
             return proxied;

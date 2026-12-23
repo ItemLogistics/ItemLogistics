@@ -17,18 +17,18 @@
 // itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
 // first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
 // (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), since 10i the items made,
-// edited, deleted and converted (modules/stock/item-routes.ts) or imported (modules/inventory/import-route.ts), and POST /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
+// edited, deleted and converted (modules/stock/item-routes.ts) or imported (modules/inventory/import-route.ts).
 // Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
 // since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
 // the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
 // (modules/stock/maintenance-routes.ts); since 10h the Inventory page (modules/inventory).
-// The Settings page of step 11 (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
-// password on the server (accounts/local-reset.ts) are served once routes/forwarded.ts has their entries; what a save changes that
-// the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
+// Since step 11 the Settings page (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
+// password on the server (accounts/local-reset.ts); what a save changes that the .NET app keeps in memory goes back in a
+// header of the answers (lib/reload.ts).
 
 import { Hono } from 'hono';
-import { registerLocalReset, RESET_ADMIN_PATH } from './accounts/local-reset.ts';
+import { registerLocalReset } from './accounts/local-reset.ts';
 import { registerHealth } from './front/health.ts';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
@@ -50,7 +50,6 @@ import { registerInventoryRoutes } from './modules/inventory/routes.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
-import { SETTINGS_PATH } from './modules/settings/answer.ts';
 import { NO_HOST, registerSettings } from './modules/settings/index.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
 import { registerItemRoutes } from './modules/stock/item-routes.ts';
@@ -71,11 +70,9 @@ import { registerRestart } from './hosting/restart.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerReload } from './lib/reload.ts';
-import { registerUpdateCheck, UPDATE_CHECK_PATH } from './lib/update-check.ts';
+import { registerUpdateCheck } from './lib/update-check.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
-import { FORWARDED } from './routes/forwarded.ts';
-import { registerPauseRoute } from './routes/pause.ts';
 import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
 import { registerForgotPage } from './signin/pages/forgot.ts';
@@ -144,7 +141,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerReload(app, options.db ?? null);
 
     app.get('/internal/health', (c) => c.text('ok'));
-    registerPauseRoute(app);
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
     registerSessionRoutes(app, sessions, log);
@@ -194,10 +190,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerResetPage(app, pages, log, signin, now);
     registerSetupPage(app, pages, sessions, options.zones ?? NO_ZONES, log, signin, now);
     const host = options.host ?? NO_HOST;
-    if (FORWARDED.some((r) => r.pattern === SETTINGS_PATH))
-        registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
-    if (FORWARDED.some((r) => r.pattern === UPDATE_CHECK_PATH)) registerUpdateCheck(app, db, texts, host.app);
-    if (FORWARDED.some((r) => r.pattern === RESET_ADMIN_PATH)) registerLocalReset(app, db, signin, log, now);
+    registerSettings(app, { ...pages, sessions, signIn: signin, zones: options.zones ?? NO_ZONES, app: host.app, host, log, now });
+    registerUpdateCheck(app, db, texts, host.app);
+    registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     if (options.hosting === true) {

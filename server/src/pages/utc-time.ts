@@ -1,5 +1,5 @@
 // A time of the database for the browser to show in the display zone (#65 step 8), as the .NET tag helper
-// <utc-time value fmt empty> writes it (UtcTimeTagHelper): <time class="js-dt" datetime="yyyy-MM-ddTHH:mm:ss.fffZ"
+// <utc-time value fmt empty> wrote it: <time class="js-dt" datetime="yyyy-MM-ddTHH:mm:ss.fffZ"
 // data-fmt="...">, the milliseconds cut, not rounded, and as its text the time in UTC in a fixed English form, which
 // site.js replaces on load.
 import { apiDate } from '../lib/answers.ts';

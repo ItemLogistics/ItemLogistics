@@ -1,9 +1,10 @@
 // t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
 // section opens without a script error and loads only its own file; then what the buttons do whose values come in data
-// attributes: edit and suspend a user, edit a category and a tag and put items into them, edit a number template,
-// the windows of the locations, the public view's switch and the address of a tunnel, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules.
+// attributes: edit and suspend a user, also with the box of the edit window, the own password with its brake, edit a category and a tag and put items into them, edit a number template,
+// the windows of the locations, the public view's switch and the address of a tunnel, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules;
+// at last what the section of the safety data sheets says while its module is off.
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, summary } from './lib.mjs';
+import { open, ok, summary, addUsers, signIn, session, PASS } from './lib.mjs';
 
 const port = +process.argv[2];
 const live = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -55,6 +56,35 @@ accept = true; asked.length = 0; await submit(row.locator('.js-suspend-user butt
 ok(asked.length === 1 && user().IsActive === 0, 'OK suspends');
 asked.length = 0; await submit(row.locator('.js-suspend-user button'));
 ok(asked.join() === 'Reactivate e2e-suspend?' && user().IsActive === 1, 'the other question reactivates', asked.join(' | '));
+// The box "Active" of the edit window: taken out it suspends, set it reactivates
+for (const [box, wanted] of [['uncheck', 0], ['check', 1]]) {
+  await go('users'); await row.locator('.js-edit-user').click(); await modal('editUserModal');
+  await page[box]('#editIsActive'); await submit(page.locator('#editUserModal button[type=submit]'));
+  ok(user().IsActive === wanted && user().FirstName === 'Su', `the edit window: ${box} the box "Active"`, JSON.stringify(user()));
+}
+
+// The own password, as a user of its own: another device is signed out, this one goes on; 5 wrong ones make even the right one wait
+await addUsers(page, [['e2e-own', 'Viewer']]);
+const NEW = 'E2e-Own-Only-43!', other = await signIn(port, false, 'e2e-own'), own = await signIn(port, false, 'e2e-own');
+const mine = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US' });
+await mine.addCookies([{ name: 'inv_session', value: own.cookie, url: `http://localhost:${port}` }]);
+const me = await mine.newPage(); me.on('pageerror', e => errors.push(`${me.url()} ${e.message}`));
+const change = async (current, next, again = next) => {
+  await me.goto('/Settings');
+  for (const [name, value] of Object.entries({ CurrentPassword: current, NewPassword: next, ConfirmPassword: again })) await me.fill(`[name=${name}]`, value);
+  await Promise.all([me.waitForNavigation(), me.locator('form[action*="ChangePassword"] button[type=submit]').click()]);
+  return (await me.locator('.alert:visible').first().innerText()).trim();
+};
+ok(await change(PASS, NEW, NEW + 'x') === 'Passwords do not match.', 'the own password: both new ones must be equal');
+ok(await change('wrong', NEW) === 'Current password is incorrect.', 'and the current one right');
+ok(await change(PASS, NEW) === 'Password updated successfully.', 'then it is changed');
+ok(session(live, own.cookie) !== undefined && (await me.goto('/Settings')).url().endsWith('/Settings'), 'this device stays signed in');
+const kept = await fetch(`http://localhost:${port}/Settings`, { headers: { cookie: `inv_session=${other.cookie}` }, redirect: 'manual' });
+ok(kept.status === 302 && kept.headers.get('location').includes('/Auth/Login'), 'the other one is signed out', `${kept.status} ${kept.headers.get('location')}`);
+const wrong = []; for (let i = 0; i < 5; i++) wrong.push(await change('wrong', PASS));
+const waits = await change(NEW, PASS);
+ok(wrong.every(m => m === 'Current password is incorrect.') && /^Too many failed sign-ins\. Try again in \d+ minutes?\.$/.test(waits), 'after 5 wrong ones the right one has to wait too', `${wrong.at(-1)} | ${waits}`);
+await mine.close();
 
 // Categories and tags: the windows, and an item put in and taken out again
 await go('tags');
@@ -144,6 +174,14 @@ for (const [section, table] of [['sds', 'sds-table'], ['cost', 'val'], ['forecas
   await go(`modules&section=${section}`);
   ok(await soon(async () => await page.locator(`#${table}-tbody tr`).count() > 0 || await page.locator(`#${table}-empty:not(.d-none)`).count() === 1)
     && await page.locator(`#${table}-error:not(.d-none)`).count() === 0, `${section}: the table is filled, or says that it is empty`);
+}
+// A module that is off: the section says only that, with the way to switch it on
+db("UPDATE AppSettings SET Value='false' WHERE Key='module.sds.enabled'");
+for (const [lang, text] of [['en', 'The Safety Data Sheets module is disabled. Enable it to manage safety data sheets.'],
+  ['de', 'Das Modul „Sicherheitsdatenblätter“ ist deaktiviert. Zum Verwalten der Sicherheitsdatenblätter aktivieren.']]) {
+  await page.goto(`/language/${lang}?returnUrl=${encodeURIComponent('/Settings?tab=modules&section=sds')}`);
+  const said = page.locator('.alert', { has: page.locator('a[href="/Settings?tab=modules"]') });
+  ok((await said.innerText()).replace(/\s+/g, ' ').trim() === text && await page.locator('#sds-tbody').count() === 0, `the sheets while their module is off (${lang})`, await said.innerText());
 }
 ok(!errors.length, 'no script error', errors.join(' | '));
 await browser.close(); summary();

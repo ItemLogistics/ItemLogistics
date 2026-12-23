@@ -1,13 +1,12 @@
-// race-kits.mjs: the bookings of kits by Node (#65 step 10e) against the writes the .NET app still makes, run by race.mjs.
+// race-kits.mjs: the bookings of kits by Node (#65 step 10e) against the writes of a second process, run by race.mjs.
 // round: KITS kits go out over HTTP (POST /api/inventory/kit/checkout, 10 at a time), each with one drill and two rolls
 //   of tape. One in four comes back with a count (one roll used), one in four is lost, one in four comes back without a
 //   count and is counted afterwards, and the last stays out; each of those bookings is sent twice at the same time, and
-//   exactly one may count. All the while the app shows the drill and the tape in turn on the public page and hides them again
-//   (/Settings?handler=TogglePublicItem): EF writes every column of the item, so a save that read before a booking and wrote
-//   after it would lose the booking. Wanted: the counters of both items match what was answered, their records and the
+//   exactly one may count. All the while the second process shows the drill and the tape in turn on the public page and hides them again
+//   (secondProcess in race-http.mjs): a save that read before a booking and wrote after it would lose the booking. Wanted: the counters of both items match what was answered, their records and the
 //   ledger; one message per booking; the last state of both on the public page in place; every answer within 10 s. With UNSAFE=1 a save
-//   that reads outside the lock takes the place of the app's, so the check must find lost changes (to see that it can).
-import { browser, open, saveItem, saveUnsafe, sleep, slowest } from './race-http.mjs';
+//   that reads outside the lock takes the place of the second process's, so the check must find lost changes (to see that it can).
+import { browser, open, repeated, saveItem, saveUnsafe, secondProcess, sleep, slowest } from './race-http.mjs';
 
 const KIT = 'Shared kit race', DRILL = 'Kit drill race', TAPE = 'Kit tape race';
 const START = 100_000, AT_ONCE = 10, KITS = 48, SAVES = 30, LIMIT_MS = 10_000;
@@ -30,7 +29,7 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     const read = name => db.prepare('SELECT Id, Name, Quantity, IsPublic AS shown, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Name = ?').get(name);
     const [kit, drill, tape] = [KIT, DRILL, TAPE].map(read);
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
-    const visitor = await browser(baseUrl, admin);
+    const visitor = await browser(baseUrl, admin), other = secondProcess(file);
     const post = (action, json) => visitor.post(`/api/inventory/kit/${action}`, { json });
     const answers = [], saves = [], done = { out: 0, counted: 0, lost: 0, reconciled: 0 };
     let next = 0, booking = true;
@@ -62,7 +61,7 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     while (booking) {
         // Each of the two in turn: shown, then hidden
         const item = saves.length % 2 ? tape : drill, shown = last[item.Name] = (saves.length >> 1) % 2 ? 0 : 1;
-        saves.push(process.env.UNSAFE ? await saveUnsafe(file, item.Id, shown) : await saveItem(visitor, item.Id, shown));
+        saves.push(process.env.UNSAFE ? await saveUnsafe(file, item.Id, shown) : await saveItem(other, item.Id, shown));
     }
     await all;
 
@@ -89,12 +88,12 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     const hooks = rows.filter(r => r.Kind === 'event').length, pushes = done.out + back + done.lost;
     while ((sent('/hook') < hooks || sent('/ntfy/race') < pushes) && performance.now() - end < LIMIT_MS) await sleep(50);
     await sleep(300); // a delivery sent twice would come now, not in the next round
-    if (sent('/hook') !== hooks || sent('/ntfy/race') !== pushes) problems.push(`${sent('/hook')} webhooks for ${hooks} events, ${sent('/ntfy/race')} pushes for ${pushes} notices`);
+    if (sent('/hook') !== hooks || sent('/ntfy/race') !== pushes) problems.push(`${sent('/hook')} webhooks for ${hooks} events, ${sent('/ntfy/race')} pushes for ${pushes} notices; ${repeated(got.slice(seen))} webhooks came again with the same key`);
     db.close();
     for (const r of saves.filter(r => !/"success":true/.test(r.text)).slice(0, 3)) problems.push(`save ${r.status}: ${r.text.slice(0, 200)}`);
     const lastAnswer = Math.max(...answers.map(r => r.at)), during = saves.filter(r => r.at < lastAnswer).length;
     if ([...answers, ...saves].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves])} ms`);
     console.log(`round ${n}, kits: ${done.out} out, ${done.counted} back with a count, ${done.reconciled} counted later, ${done.lost} lost (max ${slowest(answers)} ms), ${saves.length} saves of the members by `
-        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'}, ${during} of them before the last booking; tape ${tape.Quantity} -> ${found.tape}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+        + `${process.env.UNSAFE ? 'an unsafe writer' : 'the second process'}, ${during} of them before the last booking; tape ${tape.Quantity} -> ${found.tape}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
 }

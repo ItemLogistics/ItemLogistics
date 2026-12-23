@@ -12,6 +12,7 @@ import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
 import { askReload, TUNNELS_KEY } from '../../lib/reload.ts';
+import { UPDATES_KEY } from '../../lib/update-check.ts';
 import { switchOn } from '../../lib/settings.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
@@ -133,7 +134,9 @@ function ownSignIn({ c, deps }: Request): SignedIn | null {
 async function tellOthers({ deps }: Request): Promise<void> {
     askReload('timezone');
     try {
-        if (!deps.db!.read((d) => switchOn(d, TUNNELS_KEY))) await deps.host.stopTunnel();
+        const [updates, tunnels] = deps.db!.read((d) => [switchOn(d, UPDATES_KEY), switchOn(d, TUNNELS_KEY)]);
+        if (!updates) askReload('updates');
+        if (!tunnels) await deps.host.stopTunnel();
     } catch (error) {
         deps.log('error', 'a running tunnel could not be stopped after a restore', { event: 'restore-tunnel', error: errorText(error) });
     }

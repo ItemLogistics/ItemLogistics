@@ -63,13 +63,14 @@ function razorFile(path) {
 }
 
 // A page Node renders (#65 step 8f on): a page entry of the route tables of server/src/routes, its template
-// server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9, 10f and 10h) or of the sign-in pages (steps 8h to 8j);
+// server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9, 10f, 10h and 11) or of the sign-in pages (steps 8h to 8j);
 // it has no frame when the template never calls layout()
 const MODULE_VIEWS = {
     '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts',
     '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts', '/Auth/Setup': 'signin/pages/views.ts',
     '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
     '/Inventory': 'modules/inventory/view/page.ts',
+    '/Settings': 'modules/settings/index.ts',
 };
 const NODE_PAGES = [...FORWARDED, ...HOSTING].filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));

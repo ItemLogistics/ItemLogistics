@@ -1,5 +1,5 @@
 // The Settings page (modules/settings, #65 step 11) for its tests: a database file with every module on, registerSettings on an
-// app of its own (app.ts serves the page once the .NET app forwards it), and requests with the headers the .NET app sends. A test
+// app of its own, and requests with the headers the .NET app sends. A test
 // of one tab gives its part of the tables, or none for the real ones.
 import { Hono } from 'hono';
 import { CULTURE_HEADER, ROLES_HEADER } from '../src/app.ts';

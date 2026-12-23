@@ -1,5 +1,5 @@
 // The tab "Modules" of the Settings page (#65 step 11, modules/settings/{modules,module-sections,module-webhooks,module-api}.ts)
-// against what the contract test recorded of the .NET app's page: the list and every section, with the modules on and off,
+// against what the contract test recorded of the page: the list and every section, with the modules on and off,
 // in both languages. Then the script of each section, what the sections show of the saved values, who may switch the email
 // module, and the four handlers: their answers as recorded, the rows they write, and an odd form.
 import assert from 'node:assert/strict';
@@ -58,9 +58,6 @@ test('the list and every section with the modules on: the whole content is the r
 });
 
 test('with its module off the list has no button to a section, and the section says only that', async (t) => {
-    // The only text that changes (#85, sds-off-text in tests/contract/changes.mjs)
-    const SDS_OFF = { en: 'The Safety Data Sheets module is disabled. Enable it to manage safety data sheets.',
-        de: 'Das Modul „Sicherheitsdatenblätter“ ist deaktiviert. Zum Verwalten der Sicherheitsdatenblätter aktivieren .' };
     // The digest holds no values, checked boxes or labels: the switches are compared on their own
     const WORDS = { en: { on: 'Enabled', off: 'Disabled', hint: 'Enable to configure' }, de: { on: 'Aktiviert', off: 'Deaktiviert', hint: 'Zum Einrichten aktivieren' } };
     for (const module of [...SECTIONS, 'reports']) {
@@ -72,9 +69,8 @@ test('with its module off the list has no button to a section, and the section s
             const want = recordedDigest(`modules-off-${module}`, key);
             const page = await (await ask(query, { lang, shell: { returnUrl: encodeURIComponent(`/Settings${query}`) } })).text();
             const got = digest(page);
-            const alerts = name === 'sds' ? [SDS_OFF[lang], ...want.alerts.slice(1)] : want.alerts;
             assert.deepEqual({ forms: got.forms, headings: got.headings, tabs: got.tabs, buttons: got.buttons, nav: got.nav, alerts: got.alerts },
-                { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts }, key);
+                { forms: want.forms, headings: want.headings, tabs: want.tabs, buttons: want.buttons, nav: want.nav, alerts: want.alerts }, key);
             if (name === module) assert.deepEqual(ownScripts(page), [], key);
             if (name === null) assert.deepEqual(switchesOf(page), Object.fromEntries(MODULES.map((m) => {
                 const [on, configure] = [m.key !== module, SECTIONS.includes(m.key)];

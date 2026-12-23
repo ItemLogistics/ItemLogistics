@@ -1,6 +1,1 @@
-{
-  "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepLocationLabelsAsync :: ExecuteNonQuery": "Restore: writes the uploaded copy, not the live database (the live one is only attached to be read).",
-  "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepNumbersGoingForwardAsync :: ExecuteNonQuery": "Restore: writes the uploaded copy, not the live database.",
-  "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: KeepPreviousAsync :: BackupDatabase": "Restore: copies the live database into <db>.bak; the live one is only read.",
-  "src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs :: ReplaceAsync :: BackupDatabase": "Restore: replaces every page of the live database in one write transaction of the SQLite backup API, under StockTransaction.PauseAsync, which holds the same lock as RunAsync. Node's writes are held back around it (POST /internal/pause, server/src/lib/db-access.ts), until step 11."
-}
+{}

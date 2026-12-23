@@ -1,5 +1,5 @@
 // The tab "Network" of the Settings page (#65 step 11, modules/settings/network*.ts): its pages against what the contract test
-// recorded of the .NET app, with the intended changes, as installed and behind a reverse proxy. Then its forms: what each saves and
+// recorded, as installed and behind a reverse proxy. Then its forms: what each saves and
 // leaves alone, the check of a certificate file with its password, and what may not be in a page, an answer or the log.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ import type { AppInfo } from '../src/lib/app-info.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { LOGIN_PATH } from '../src/signin/pages/login.ts';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
-import { contract, recorded } from './contract-records.ts';
+import { recorded } from './contract-records.ts';
 import { rows, setting } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp, type Ask } from './settings-helpers.ts';
@@ -20,9 +20,6 @@ import { sentAgo } from './step7-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 type Values = Readonly<Record<string, string | null>>;
-interface Body { readonly answer?: { readonly fingerprint?: { readonly body?: string } } }
-const changes = (await contract('changes-settings.mjs')).default as { id: string; answers?: Record<string, Body> }[];
-const PAGES = changes.find(({ id }) => id === 'network-tunnel-state')!.answers!;
 
 const TAB = '?tab=network', AREA = 'writes-settings-network';
 const host = (app: Partial<AppInfo>, more: Partial<HostState> = {}): HostState => ({ ...NO_HOST, app: { ...NO_HOST.app, ...app }, ...more });
@@ -75,7 +72,7 @@ function network(t: { after(fn: () => void): void }, { values = {}, cert = null,
     return { ...app, path, page, post, send };
 }
 
-test('the page as installed equals the recorded one with the intended changes', async (t) => {
+test('the page as installed equals the recorded one', async (t) => {
     const cases: [string, 'en' | 'de', Values, boolean?][] = [
         ['network', 'en', {}], ['network-de', 'de', {}], ['network-lets-encrypt', 'en', LETS],
         ['network-lets-encrypt-off', 'en', { ...LETS, 'https.enabled': 'false', 'https.letsencrypt.tos': 'false' }],
@@ -87,10 +84,8 @@ test('the page as installed equals the recorded one with the intended changes', 
     ];
     for (const [name, lang, values, cert] of cases) {
         const key = `${name}|admin|${lang}`;
-        const changed = Object.entries(PAGES).find(([pattern]) => pattern === `${AREA}|${key}` || (pattern.includes('{') && pattern.includes(`{${name},`)))?.[1];
-        const want = changed?.answer?.fingerprint?.body ?? recorded(AREA, key).fingerprint!.body;
         const { page } = network(t, { values, cert: cert === true ? pfx(PASSWORD) : null });
-        assert.deepEqual(linesOf(await page({ lang })), fragment(want), key);
+        assert.deepEqual(linesOf(await page({ lang })), fragment(recorded(AREA, key).fingerprint!.body), key);
     }
 });
 

@@ -6,7 +6,7 @@
 // server/src/stock/change.ts each), while WORKERS worker threads here restock 2 pieces BOOKINGS times together, each with
 // its own connection: BEGIN IMMEDIATE, read the quantity, write it and a StockMovements row, COMMIT, with a short busy
 // timeout and retries. The different amounts show which side lost a change. With UNSAFE=1 the workers read before
-// BEGIN, so the check must find lost changes (to see that it can). Then .NET saves an item while Node checks it out over
+// BEGIN, so the check must find lost changes (to see that it can). Then a second process saves an item while the app checks it out over
 // HTTP, books lists of scanned items that are sent twice (step 10c) and kits (race-kits.mjs, step 10e), and after the rounds a backup is restored under
 // load (race-http.mjs, step 10a).
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
@@ -18,7 +18,7 @@
 // With SIGNINS=n (#65 step 8h) each round also signs in through the sign-in page while the bookings run: n sign-ins one
 // after the other and 10 at once, spread over the 5 accounts seed adds, 2 each at once (every request comes from
 // 127.0.0.1, and tries in flight count toward the 5 of the sign-in brake per address and account). Node writes each
-// sign-in in one transaction without .NET's stock gate; every one must answer 200 within 10 s, with its login row queued.
+// sign-in in one transaction; every one must answer 200 within 10 s, with its login row queued.
 // With SIGNINS (#65 step 8i) each round also resets the password of an account of its own through the reset page while
 // the bookings run: a link written into the database as the forgot page writes one, the form sent twice at once with
 // it, of which exactly one sets the password (302 to the sign-in page, within 10 s, one PasswordResetCompleted row);
@@ -39,7 +39,7 @@ import { kitRound, seedKit } from './race-kits.mjs';
 export const API_KEY = 'inv_sharedDbRaceKey' + '0'.repeat(24);
 const ITEM = 'Shared stock race';
 const START = 100_000;
-// Short, so that a long write of .NET (a restore) does not hold a Node request; the retries cover a busy moment.
+// Short, so that a long write (a restore) does not hold a worker; the retries cover a busy moment.
 const BUSY_MS = 2000, RETRIES = 10;
 
 // The way EF writes a date: UTC, without "Z", up to seven digits after the second.
@@ -69,7 +69,7 @@ if (!isMainThread) {
     Atomics.wait(start, 0, 0);
     const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
     for (let n = 0; n < count; n++) {
-        // Spread over the time .NET needs, as requests arrive at a server
+        // Spread over the time the app needs, as requests arrive at a server
         pause(Math.random() * gap);
         const t0 = performance.now();
         let tries = 0, error = null;
@@ -364,7 +364,7 @@ async function race(dir, baseUrl) {
     console.log(`${file}: journal mode ${mode}; ${rounds} rounds, ${bookings} bookings per side, ${workers} Node connections`
         + (signinCount ? `, ${signinCount} + 10 sign-ins` : ''));
     const deliveries = await receiver(file);
-    // The first bookings of a fresh app are slow; without these, Node would be done before .NET starts. They are
+    // The first bookings of a fresh app are slow; without these, the app would still be starting while the workers write. They are
     // counted in the quantity a round starts with.
     for (let i = 0; i < 5; i++) await fetch(`${baseUrl}/api/v1/consumables/${item.Id}/consume`, {
         method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' }, body: '{"quantity":1}',
@@ -393,9 +393,9 @@ async function race(dir, baseUrl) {
         if (!k.ok) failed = true;
         mostKitSaves = Math.max(mostKitSaves, k.during);
     }
-    if (mostSaves < 10) { console.log(`FAIL .NET hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
-    if (mostScanSaves < 10) { console.log(`FAIL .NET hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }
-    if (mostKitSaves < 10) { console.log(`FAIL .NET hardly saved during the kits (at most ${mostKitSaves} saves in a round)`); failed = true; }
+    if (mostSaves < 10) { console.log(`FAIL the second process hardly saved during the checkouts (at most ${mostSaves} saves in a round)`); failed = true; }
+    if (mostScanSaves < 10) { console.log(`FAIL the second process hardly saved during the scanned lists (at most ${mostScanSaves} saves in a round)`); failed = true; }
+    if (mostKitSaves < 10) { console.log(`FAIL the second process hardly saved during the kits (at most ${mostKitSaves} saves in a round)`); failed = true; }
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();

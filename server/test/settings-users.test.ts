@@ -54,7 +54,7 @@ function edit(active: boolean, more: Record<string, string> = {}): URLSearchPara
     return form;
 }
 
-test('the page of an admin equals the recorded one, but for the hidden field of the active box', async (t) => {
+test('the page of an admin equals the recorded one', async (t) => {
     const { ask, file } = settingsApp(t);
     sql(file, 'DELETE FROM Users');
     const names = [['c-admin', 'Contract', 'Admin', 0], ['c-mgr', 'Manager', 'Contract', 1], ['c-view', 'Viewer', 'Contract', 2], ['c-staff', 'Staff', 'Contract', 3],
@@ -65,11 +65,10 @@ test('the page of an admin equals the recorded one, but for the hidden field of 
     for (const lang of ['en', 'de']) {
         const page = await (await ask('?tab=users', { lang, shell: { returnUrl: '%2FSettings%3Ftab%3Dusers' } })).text();
         const { parts } = fingerprintLib.fingerprint(page, { maskTimes: true });
-        const want = recordedPage('fingerprints', `settings-users|admin|${lang}`).replace(BOX, `${HIDDEN}\n${BOX}`);
-        assert.equal(want.split(HIDDEN).length, 2);
+        const want = recordedPage('fingerprints', `settings-users|admin|${lang}`);
+        assert.equal(want.split(`${HIDDEN}\n${BOX}`).length, 2, 'the hidden field comes before the active box');
         assert.deepEqual(parts.find((p) => p.dir === 'fragments' && p.lines.includes(HIDDEN))?.lines ?? parts.map((p) => p.dir), want.trimEnd().split('\n'), lang);
         const { forms } = (recorded('settings', `settings-users|admin|${lang}`) as unknown as { body: { forms: { fields: string[] }[] } }).body;
-        forms.at(-1)!.fields.splice(-1, 0, 'Edit.IsActive');
         assert.deepEqual(digest(page).forms, forms, 'the forms and their fields');
         assert.equal([...page.matchAll(/<script src="\/js\/settings-users\.js\?v=/g)].length, 1);
     }

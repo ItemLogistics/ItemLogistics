@@ -1,16 +1,18 @@
-// The handlers of the Settings page (#65 step 11, modules/settings/{index,handlers,answer}.ts): the list against routes.json, who
+// The handlers of the Settings page (#65 step 11, modules/settings/{index,handlers,answer}.ts): the list against the route table, who
 // may use which and what the others get, how ?handler= is read, the form, the answers against the recorded addresses, the
 // fields of a form, the connection of a handler, the 503 when no lock or no turn comes in time, and the 500 after a save.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { get, type Db } from '../src/db/sqlite.ts';
+import { BODY_LIMITS } from '../src/front/limits.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
-import { done, failed, flag, jsonAnswer, number, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
-import { GET_HANDLERS, POST_HANDLERS } from '../src/modules/settings/handlers.ts';
+import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
+import { MAX_BACKUP_BYTES } from '../src/modules/settings/database.ts';
+import { GET_HANDLERS, POST_HANDLERS, READERS } from '../src/modules/settings/handlers.ts';
 import type { Handler, Request, Run } from '../src/modules/settings/types.ts';
+import { FORWARDED } from '../src/routes/forwarded.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import type { Form } from '../src/signin/logout.ts';
 import { recorded } from './contract-records.ts';
@@ -29,14 +31,14 @@ const seen = async (res: Response): Promise<[number, string | null, string]> => 
 /** One POST handler "Try" for every role of the page. */
 const one = (run: Run, more: Partial<Handler> = {}) => ({ tables: { tabs: [], get: {}, post: { Try: { roles: ['Admin', 'Manager', 'Viewer'], run, ...more } } } });
 
-test('every handler of the page in routes.json has its line, and no other', () => {
-    interface Route { readonly method: string; readonly path: string }
-    const routes = JSON.parse(readFileSync(new URL('../../tests/contract/routes.json', import.meta.url), 'utf8')) as Route[];
-    const names = (method: string): string[] => routes.filter((r) => r.method === method && r.path.startsWith('/Settings?handler='))
-        .map((r) => r.path.slice('/Settings?handler='.length)).sort();
-    assert.deepEqual(Object.keys(GET_HANDLERS).sort(), names('GET'));
-    assert.deepEqual(Object.keys(POST_HANDLERS).sort(), names('POST'));
-    assert.deepEqual([names('GET').length, names('POST').length], [5, 36]);
+test('every handler of the page has its line in the route table, which tests/contract reads, and no other', () => {
+    const [get, post] = ['GET', 'POST'].map((method) => FORWARDED.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
+    assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
+    assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
+    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 36]);
+    assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
+    assert.deepEqual(get!.upload, { handler: 'DownloadBackup', roles: GET_HANDLERS['DownloadBackup']!.roles.join(','), maxBody: BODY_LIMITS.max });
+    assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });
 });
 
 test('the role of each handler: who may, and what the others get', async (t) => {
@@ -96,8 +98,8 @@ test('back to a tab: the addresses as recorded, in both languages', () => {
         ['add-category-empty', (x: typeof t.en) => failed('categories', x('Category name is required.'))],
         ['add-category-taken', (x: typeof t.en) => failed('categories', x("A category named '{0}' already exists.", 'Tools'))],
         ['add-number-template-no-digits', (x: typeof t.en) => failed('numbers', x('A template ends with its next number, for example K-0001.'))],
-        ['delete-category-missing', (x: typeof t.en) => done('categories', x('Category deleted.'))],
-        ['delete-tag-missing', (x: typeof t.en) => done('tags', x('Tag deleted.'))],
+        ['delete-category-missing', (x: typeof t.en) => failed('categories', x('Category {0} not found.', 999))],
+        ['delete-tag-missing', (x: typeof t.en) => failed('tags', x('Tag {0} not found.', 999))],
     ] as const;
     for (const [id, answer] of cases) for (const lang of ['en', 'de'] as const) {
         const { status, location } = recorded('unsafe-pages-settings', `${id}|admin|${lang}`) as unknown as { status: number; location: string };
@@ -105,6 +107,7 @@ test('back to a tab: the addresses as recorded, in both languages', () => {
         assert.deepEqual([got.status, got.headers.get('location'), got.headers.get('content-length')], [status, location, '0'], `${id} ${lang}`);
     }
     assert.equal(failed('modules', 'No & <b>', 'cost').headers.get('location'), '/Settings?tab=modules&error=No%20%26%20%3Cb%3E&section=cost');
+    assert.equal(done('tags', t.de('Tag deleted.')).headers.get('location'), '/Settings?tab=tags&success=Schlagwort%20gel%C3%B6scht.');
     assert.equal(done('users', '', 'x').headers.get('location'), '/Settings?tab=users&section=x', 'nothing for an empty value');
     assert.ok(!done('users', 'a\r\nSet-Cookie: x=1').headers.get('location')!.includes('\n'));
 });

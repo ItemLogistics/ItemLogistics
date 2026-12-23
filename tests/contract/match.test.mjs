@@ -37,13 +37,17 @@ test('an unknown handler, a wrong method or a wrong spelling fails', () => {
     assert.match(match({ path: '/Settings?handler=categoryitemsjson' }).error, /not in routes\.json/);
 });
 
+// No page of the list has an alias any more: Node's pages have a row of their own for each address
 test('an alias leads only to the route without a handler, and the path is checked against the alias', () => {
-    assert.deepEqual(match({ path: '/Settings/Index' }), { route: 'GET /Settings' });
-    assert.deepEqual(match({ path: '/Settings/Index?tab=users' }), { route: 'GET /Settings' });
-    assert.match(match({ path: '/Settings/Index?handler=CategoryItemsJson' }).error, /not in routes\.json/);
-    assert.match(match({ method: 'POST', path: '/Settings/Index' }).error, /not in routes\.json/);
-    assert.match(match({ path: '/Settings', route: '/Settings/Index' }).error, /does not fit \/Settings\/Index/);
-    assert.match(match({ path: '/Settings/Index', route: '/Settings' }).error, /does not fit \/Settings$/);
+    const page = { method: 'GET', kind: 'page', aliases: ['/Old/Index'] };
+    const old = routeIndex([{ ...page, path: '/Old' }, { ...page, path: '/Old?handler=Rows' }]);
+    const at = c => matchCase(old, { method: 'GET', ...c });
+    assert.deepEqual(at({ path: '/Old/Index' }), { route: 'GET /Old' });
+    assert.deepEqual(at({ path: '/Old/Index?category=1' }), { route: 'GET /Old' });
+    assert.match(at({ path: '/Old/Index?handler=Rows' }).error, /not in routes\.json/);
+    assert.match(at({ method: 'POST', path: '/Old/Index' }).error, /not in routes\.json/);
+    assert.match(at({ path: '/Old', route: '/Old/Index' }).error, /does not fit \/Old\/Index/);
+    assert.match(at({ path: '/Old/Index', route: '/Old' }).error, /does not fit \/Old$/);
 });
 
 test('a lenient case: another case, a slash at the end and a handler no route has lead to the route it names', () => {

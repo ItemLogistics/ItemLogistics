@@ -129,7 +129,7 @@ test('too little free space: refused before the backup and before any change', (
     assert.match(reason(result.lines), /MB free/);
     assert.equal(fileHash(file), before);
     assert.deepEqual(readdirSync(join(file, '..')), ['inventory.db']);
-    // Only a restore's refusal has a code and its values, for the .NET app's text in the admin's language
+    // Only a restore's refusal has a code and its values, for the text in the admin's language (restore/run.ts)
     assert.equal(result.lines.at(-1)?.fields.code, undefined);
 });
 

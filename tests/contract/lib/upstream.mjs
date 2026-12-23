@@ -21,9 +21,9 @@ export const UPSTREAM_HOSTS = ['openlibrary.org', 'api.upcitemdb.com', 'world.op
 
 const FIXTURES = new URL('../fixtures/lookups/', import.meta.url);
 
-// makeCa(dir): a test CA and a certificate for the four hosts signed by it, in dir (made if missing): ca.pem (what the
+// makeCa(dir, hosts): a test CA and a certificate for the hosts (the four of the lookups) signed by it, in dir (made if missing): ca.pem (what the
 // app trusts), host.pem and host.key (what the proxy serves). Returns their paths.
-export function makeCa(dir) {
+export function makeCa(dir, hosts = UPSTREAM_HOSTS) {
     mkdirSync(dir, { recursive: true });
     const at = name => join(dir, name);
     const openssl = (...args) => execFileSync('openssl', args, { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -32,7 +32,7 @@ export function makeCa(dir) {
     openssl('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', at('host.key'), '-out', at('host.csr'), '-subj', '/CN=contract-upstream');
     writeFileSync(at('host.ext'), [
         'basicConstraints=CA:FALSE', 'keyUsage=critical,digitalSignature,keyEncipherment', 'extendedKeyUsage=serverAuth',
-        `subjectAltName=${UPSTREAM_HOSTS.map(h => `DNS:${h}`).join(',')}`, '',
+        `subjectAltName=${hosts.map(h => `DNS:${h}`).join(',')}`, '',
     ].join('\n'));
     openssl('x509', '-req', '-in', at('host.csr'), '-CA', at('ca.pem'), '-CAkey', at('ca.key'), '-CAcreateserial',
         '-out', at('host.pem'), '-days', '2', '-sha256', '-extfile', at('host.ext'));

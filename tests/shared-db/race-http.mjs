@@ -1,32 +1,30 @@
-// race-http.mjs: the bookings of Node over HTTP against the writes the .NET app still makes (#65 step 10a), run by race.mjs.
-// round: BOOKINGS checkouts of one reusable item through POST /api/inventory/checkout (Node, 10 at a time), while two more
-//   write the same item SAVES times each: the app shows and hides it on the public page (/Settings?handler=TogglePublicItem),
-//   and Node edits it (POST /api/inventory/edit, step 10i), each time with another minimum. EF writes every column of the
-//   item, CheckedOutCount and MinimumQuantity too, so a save that read before a checkout or an edit and wrote after it would
-//   lose it. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one checkout push and one item.checkout
-//   webhook each, the last minimum and the last state of the public page in place, every answer within 10 s. All
-//   the while the item's category and a tag change (step 11), in turn through the Settings page and by the function of the new
-//   page (server/src/stock/item-fields.ts) on a connection of its own. Wanted: a row in the activity log for each change, and
-//   the last one in place. With UNSAFE=1 a save that reads outside the lock takes the place of the app's, so the check must
-//   find lost checkouts (to see that it can).
+// race-http.mjs: the bookings of the app over HTTP against the writes of a second process (#65 step 10a), run by race.mjs. That
+//   process is this one: it writes with the server's own functions on a connection of its own (secondProcess).
+// round: BOOKINGS checkouts of one reusable item through POST /api/inventory/checkout (10 at a time), while two more
+//   write the same item SAVES times each: the second process shows and hides it on the public page (stock/item-fields.ts), and
+//   the app edits it (POST /api/inventory/edit, step 10i), each time with another minimum. A save that read before a checkout
+//   or an edit and wrote after it would lose it. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one
+//   checkout push and one item.checkout webhook each, the last minimum and the last state of the public page in place, every
+//   answer within 10 s. All the while the item's category and a tag change (step 11), in turn through the Settings page and by
+//   the second process. Wanted: a row in the activity log for each change, and the last one in place. With UNSAFE=1 a save that
+//   reads outside the lock takes the place of the second process's, so the check must find lost checkouts (to see that it can).
 // scans (step 10c): LISTS lists of "Scan several" to a person (POST /api/scan/move), each sent twice at the same time, as a page
 //   does that got no answer, every third one also asked about (GET, which discards a list that is not booked), and every
 //   fourth brought back by another list, beside the same saves and edits of the item. Wanted: both copies and the question agree, a
 //   list is booked once or never, and the counter, the records and the messages count each list once.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
-//   (.NET holds Node's writes back through /internal/pause, server/src/lib/db-access.ts). Every checkout carries a note
-//   of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
+//   (the server holds its own writes back, server/src/restore/run.ts). Every checkout carries a note of its own. Wanted: each one answered 200 is in <db>.bak or in the live file, none answered otherwise is in either,
 //   those answered before the restore began are all in <db>.bak, and the counters of both files match their open records.
 import { DatabaseSync } from 'node:sqlite';
 import { afToken, send } from '../contract/lib/http.mjs';
 import { signIn } from '../contract/lib/identities.mjs';
 import { dbAccess } from '../../server/src/lib/db-access.ts';
 import { bookStock } from '../../server/src/stock/change.ts';
-import { setItemCategory, setItemTag } from '../../server/src/stock/item-fields.ts';
+import { setItemCategory, setItemPublic, setItemTag } from '../../server/src/stock/item-fields.ts';
 
 export const DRILL = 'Shared drill race';
 const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
-const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000;
+const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000, PACE_MS = 15;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
 export const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
@@ -57,10 +55,33 @@ export async function browser(baseUrl, { username, password }) {
 const checkOut = (visitor, itemId, notes) =>
     visitor.post('/api/inventory/checkout', { json: { itemId, checkedOutBy: 'Race', quantity: 1, notes } });
 
-// The .NET app shows the item on the public page or hides it; Node edits it with another minimum
-export const saveItem = (visitor, itemId, shown) => visitor.post('/Settings?handler=TogglePublicItem', { form: { itemId: String(itemId), isPublic: String(!!shown) } });
+// The second process: books with the server's functions, body(change), on a connection of its own; answers like the page
+export function secondProcess(file) {
+    const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
+    return async body => {
+        const s = performance.now(), answer = (status, text) => ({ status, text, ms: performance.now() - s, at: performance.now() });
+        try {
+            await bookStock(access, { id: null, username: 'race' }, text, Date.now, body, { request: null });
+            return answer(200, '{"success":true}');
+        } catch (e) { return answer(0, e.message); }
+    };
+}
+// It shows the item on the public page or hides it, then rests PACE_MS; the app edits it with another minimum. The rest is for
+// this process, which is also the receiver of the webhooks and pushes: a save never lets the event loop go on unless the
+// lock was busy, so saves without a rest keep the receiver from answering. After a second (app.sh's pace, ten installed)
+// the app gives such a send up as timed out and sends it again with the same key, as it should: one delivery too many here.
+export const saveItem = async (book, itemId, shown) => {
+    const saved = await book(change => setItemPublic(change, itemId, !!shown));
+    await sleep(PACE_MS);
+    return saved;
+};
 const editItem = (visitor, itemId, minimum) =>
     visitor.post('/api/inventory/edit', { json: { id: itemId, name: DRILL, quantity: START, openingQuantity: START, minimumQuantity: minimum } });
+// How many deliveries came again with the key of an earlier one (a send that got no answer); any other surplus is a real duplicate
+export const repeated = (got, path = '/hook') => {
+    const keys = got.filter(r => r.path === path).map(r => r.key);
+    return keys.length - new Set(keys).size;
+};
 const isSaved = r => r.status === 200 && /"success":true/.test(r.text), isEdited = r => r.status === 200 && /"keptNumber":null/.test(r.text);
 
 // Edits the item again and again beside the saves, until more() says no: the answers and the last minimum
@@ -82,20 +103,12 @@ export async function saveUnsafe(file, itemId, shown) {
     return { status: 200, text: '{"success":true}', ms: 0, at: performance.now() };
 }
 
-// Changes the item's category and its tag, the nth time: category 1 or 2 and the tag on or off in turn, through the page or by Node's function
-function fieldChanges(file, visitor, itemId) {
+// Changes the item's category and its tag, the nth time: category 1 or 2 and the tag on or off in turn, through the page or by the second process
+function fieldChanges(file, visitor, book, itemId) {
     const db = open(file);
     const [one, two] = CATEGORIES.map(name => db.prepare('SELECT Id FROM Categories WHERE Name = ?').get(name).Id);
     const tag = db.prepare('SELECT Id FROM Tags WHERE Name = ?').get(TAG).Id;
     db.close();
-    const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
-    const book = async body => {
-        const s = performance.now();
-        try {
-            await bookStock(access, { id: null, username: 'race' }, text, Date.now, body, { request: null });
-            return { status: 200, text: '{"success":true}', ms: performance.now() - s };
-        } catch (e) { return { status: 0, text: e.message, ms: performance.now() - s }; }
-    };
     const page = (handler, form) => visitor.post(`/Settings?handler=${handler}`, { form });
     return async n => {
         const category = n % 2 ? two : one, assigned = n % 2 === 1;
@@ -116,26 +129,26 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     });
     const before = state(), seen = got.length;
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
-    const visitor = await browser(baseUrl, admin);
+    const visitor = await browser(baseUrl, admin), book = secondProcess(file);
     let next = 0, saving = true;
     const saves = [];
     const booking = Promise.all(Array.from({ length: AT_ONCE }, async () => {
         const answers = [];
         while (next < bookings) {
             const k = next++;
-            // Spread over the saves, or a slow .NET would save only once the checkouts are done
+            // Spread over the saves, or a slow second process would save only once the checkouts are done
             while (saves.length < Math.floor(k * SAVES / bookings) - 3 && saving) await sleep(1);
             answers.push(await checkOut(visitor, itemId, `round ${n}, ${k}`));
         }
         return answers;
     }));
-    const change = fieldChanges(file, visitor, itemId), changed = [];
+    const change = fieldChanges(file, visitor, book, itemId), changed = [];
     const changing = (async () => {
         for (let k = 0; saving || next < bookings; k++) changed.push(...await change(k));
         return changed.length;
     })();
     const edited = editing(visitor, itemId, n * 100 + 1, count => count < SAVES);
-    for (let i = 1; i <= SAVES; i++) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, i % 2) : await saveItem(visitor, itemId, i % 2));
+    for (let i = 1; i <= SAVES; i++) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, i % 2) : await saveItem(book, itemId, i % 2));
     saving = false;
     const answers = (await booking).flat(), end = performance.now(), changedBeside = await changing, { edits, last } = await edited;
     // The last two changes: the second category and the tag. They come after the edits, which name neither
@@ -175,8 +188,8 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     if (sent('/hook').length !== hooks || keys.size !== hooks) problems.push(`${sent('/hook').length} webhooks with ${keys.size} delivery keys for ${hooks} events`);
     if (sent('/ntfy/race').length !== booked) problems.push(`${sent('/ntfy/race').length} pushes for ${booked} checkouts`);
     if ([...answers, ...saves, ...edits, ...changed].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...edits, ...changed])} ms`);
-    console.log(`round ${n}, over HTTP: ${booked} checkouts by Node (max ${slowest(answers)} ms), ${saved} saves of the item by `
-        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'} (max ${slowest(saves)} ms), ${during} of them before the last checkout, ${editedOk} edits by Node (max ${slowest(edits)} ms), ${done} changes of category and tag (max ${slowest(changed)} ms); checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
+    console.log(`round ${n}, over HTTP: ${booked} checkouts by the app (max ${slowest(answers)} ms), ${saved} saves of the item by `
+        + `${process.env.UNSAFE ? 'an unsafe writer' : 'the second process'} (max ${slowest(saves)} ms), ${during} of them before the last checkout, ${editedOk} edits by the app (max ${slowest(edits)} ms), ${done} changes of category and tag (max ${slowest(changed)} ms); checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
 }
@@ -187,7 +200,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     const before = db.prepare('SELECT CheckedOutCount AS out FROM InventoryItems WHERE Id = ?').get(itemId).out;
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id, seen = got.length;
     const visitor = await browser(baseUrl, admin);
-    const lists = [], saves = [];
+    const lists = [], saves = [], other = secondProcess(file);
     let next = 0, booking = true;
     const move = (requestId, row, to) => visitor.post('/api/scan/move', { json: { requestId, rows: [{ itemId, quantity: 1, ...row }], to } });
     const book = async k => {
@@ -216,7 +229,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
         }
     })).finally(() => { booking = false; });
     const edited = editing(visitor, itemId, n * 100 + 50, () => booking);
-    while (booking) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, saves.length % 2) : await saveItem(visitor, itemId, saves.length % 2));
+    while (booking) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, saves.length % 2) : await saveItem(other, itemId, saves.length % 2));
     await all;
     const { edits, last } = await edited;
     const end = performance.now(), booked = lists.filter(l => l.booked).length, back = lists.filter(l => l.back).length;
@@ -231,7 +244,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     if (after.minimum !== last) problems.push(`minimum ${after.minimum}, the last one saved is ${last}`);
     const messages = [queued('item.checkout'), queued('item.checkin'), queued('item.updated'), queued('batch'), sent('/hook'), sent('/ntfy/race')].join();
     const wanted = [booked, back, edits.length, booked + back, hooks, booked + back].join();
-    if (messages !== wanted) problems.push(`item.checkout, item.checkin, item.updated, batch, webhooks, pushes: ${messages}, expected ${wanted}`);
+    if (messages !== wanted) problems.push(`item.checkout, item.checkin, item.updated, batch, webhooks, pushes: ${messages}, expected ${wanted}; ${repeated(got.slice(seen))} webhooks came again with the same key`);
     for (const r of [...saves.filter(r => !isSaved(r)), ...edits.filter(r => !isEdited(r))].slice(0, 3)) problems.push(`save ${r.status}: ${r.text.slice(0, 200)}`);
     const answers = lists.flatMap(l => l.answers), lastAnswer = Math.max(...answers.map(r => r.at)), during = saves.filter(r => r.at < lastAnswer).length;
     if ([...answers, ...saves, ...edits].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...edits])} ms`);
@@ -280,7 +293,7 @@ export async function restoreUnderLoad(file, baseUrl, admin, n) {
     await sleep(700);
     const from = performance.now();
     const restored = await owner.post('/Settings?handler=RestoreBackup', {
-        files: { backupFile: { name: 'race.db', type: 'application/octet-stream', content: backup } },
+        files: { body: { type: 'application/octet-stream', content: backup } },
     });
     const to = performance.now();
     // Until checkouts are booked again: the restore ended every sign-in, and a new one takes its time on a busy machine

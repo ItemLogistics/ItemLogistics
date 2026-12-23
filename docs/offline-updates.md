@@ -57,7 +57,7 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    `use` make the CA and server certificate and turn HTTPS on. A company certificate is the alternative (`cert
    import`, or the `.pfx` upload under Settings > Network). Then the air-gap checklist (section 6) and the CA on each
    client (7.3). Moving existing data: Settings > Database > Download Backup, then Restore from Backup on the new
-   server (`OnPostRestoreBackupAsync` in `src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`); everybody signs
+   server (`server/src/restore/run.ts`); everybody signs
    in again.
 
 ## 3. The update bundle
@@ -265,7 +265,7 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 - **Notifications** (#65 step 6, a queue in the database) over updates, rollbacks and restores: `docs/updating.md`.
 - **Lookups, API keys and costs** (#65 step 7) over updates and rollbacks, and without internet: `docs/updating.md`.
 - Backup sets are root-only (0700), so sign-in keys, `https.pfx` and the CA key leak nothing. Keep 5. The Settings >
-  Database download (`src/InventoryStore.Infrastructure/Data/DatabaseBackup.cs`) stays and never contains the CA key.
+  Database download (`server/src/restore/command.ts`) stays and never contains the CA key.
 - `.forgejo/min-from-version` holds `minFromVersion` for the next release. It started at `26.1217.2208` (then
   `-plus`), the first master commit without Windows; P1 raised it to the time P1 was built, so that only installs with
   the P1 layout count (an older install has no updater to take a bundle). The value must not be newer than the commit
@@ -300,7 +300,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   password)` (`Program.cs`); `offline: false` in `src/InventoryStore.Infrastructure/Https/AcmeCertificateSelector.cs`
   is Let's Encrypt only. Local-CA certificates carry no AIA/CRL/OCSP addresses; an imported company chain may.
   Verify in the smoke; if it hangs, put the chain in the `.pfx`.
-- Map links and tunnels off (`src/InventoryStore.App/Pages/Settings/InternetConnections.cs`); dead links in
+- Map links and tunnels off (`server/src/modules/settings/internet-list.ts`); dead links in
   `docs/user-guide.html` (map and tunnel sections).
 - Air-gap smoke (VM without NIC): fresh install and update, `/health?node=1`, first HTTPS handshake, every page via
   `tests/e2e/t-privacy.mjs` from a second VM, log after one hour without repeating connection errors.
@@ -311,7 +311,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 - **Reused unchanged (zero C#):** manual mode. Kestrel loads `<data>/https.pfx` with AppSettings
   `https.cert.password` at start and binds 80 + `https.port` (`Program.cs`); the Settings form sets
   `https.enabled/mode/port` with an optional upload, "Remove certificate" clears file and password
-  (`src/InventoryStore.App/Pages/Settings/Index.cshtml.cs`). For Kestrel a local-CA certificate is just a manual `.pfx`.
+  (`server/src/modules/settings/network-https.ts`). For Kestrel a local-CA certificate is just a manual `.pfx`.
 - **Not reused, C# that must not grow:** `AcmeCertificateSelector` (hot swap, one-day self-signed fallback),
   `AcmeFiles` (loads every `*.pfx` in `certs/`, so the CA never writes there), `AcmeSchedule`, `LetsEncryptService`
   (377 lines). A mode `localca` or a hot-swap selector would be new C#. `CreateSelfSigned` in

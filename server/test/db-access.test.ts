@@ -1,6 +1,6 @@
 // The database access of the step-7 routes (src/lib/db-access.ts): there only when the session store opened, so a
 // missing file or one without the tables answers 503 and no file is made; reads open the file read-only; and writes held
-// back during a restore (#65 step 10a, POST /internal/pause).
+// back during a restore (#65 step 10a, restore/run.ts).
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -142,25 +142,4 @@ test('a standstill past the deadline: a waiting write makes no further try, and 
     await assert.rejects(dbAccess(file).write(slow, { deadlineMs: 50, signal: new AbortController().signal }), /deadline passed/);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'a'"), []);
     assert.equal(await dbAccess(file).write(slow, { deadlineMs: 50 }), 1, 'without a request behind it a write that began is kept');
-});
-
-test('POST /internal/pause: with the key only, true or false and nothing else, also without a database', async (t) => {
-    t.after(releaseWrites);
-    const file = signinDb(t);
-    const key = newKey();
-    const app = createApp(key, repositoryTexts(), quiet, { db: null });
-    const post = async (body: string, k = key) => {
-        const res = await app.request('/internal/pause', { method: 'POST', body, headers: { 'X-Internal-Key': k, 'Content-Type': 'application/json' } });
-        return [res.status, await res.text()];
-    };
-    const short = () => dbAccess(file).write(() => 'written', { deadlineMs: 30 });
-    assert.deepEqual(await post('{"on":true}', 'wrong'), [401, '']);
-    assert.equal(await short(), 'written', 'no hold without the key');
-    assert.deepEqual(await post('{"on":true}'), [200, '']);
-    await assert.rejects(short(), isBusy);
-    for (const bad of ['', 'null', '[]', '{}', '{"on":1}', '{"on":"false"}', '{']) assert.deepEqual(await post(bad), [400, ''], bad);
-    await assert.rejects(short(), isBusy, 'a bad body changes nothing');
-    assert.deepEqual(await post('{"on":false}'), [200, '']);
-    assert.equal(await short(), 'written');
-    assert.equal((await app.request('/internal/pause', { headers: { 'X-Internal-Key': key } })).status, 404, 'POST only');
 });

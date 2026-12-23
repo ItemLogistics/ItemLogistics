@@ -115,9 +115,7 @@ fi
 "$E/app.sh" stop "$port"
 if [ "$mode" = test ]; then
   cp "$E/.data/log-$port" "$E/.data/log-$port-phase-l"
-  # Its setup page needs the zone list beside the server, and it opens the Settings page: both are still .NET's
-  if [ "${APP_FRONT:-dotnet}" = node ]; then echo "APP_FRONT=node: the fresh run is left out until Node has the zone list and the Settings page"
-  else PORT=$port "$H/run-fresh.sh" || failed=$?; fi
+  PORT=$port "$H/run-fresh.sh" || failed=$?
 fi
 if [ "${HOSTING:-1}" != 0 ]; then
   "$H/hosting.sh" "$mode" || failed=$?

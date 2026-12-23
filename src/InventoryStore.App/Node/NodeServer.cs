@@ -10,12 +10,12 @@ namespace InventoryStore.App.Node;
 /// <summary>
 /// Starts the Node server beside the app (#65 step 3) and keeps it running:
 /// node --disable-sigusr1 --use-system-ca &lt;ITEMLOGISTICS_NODE_SERVER&gt; serve --db &lt;database&gt; --wwwroot &lt;web root&gt;
-/// --zones &lt;zones.json&gt;, run by ITEMLOGISTICS_NODE_EXE (paths relative to the app's folder). Each start gets a new
+/// --zones &lt;zones.json&gt; --app &lt;JSON&gt;, run by ITEMLOGISTICS_NODE_EXE (paths relative to the app's folder). Each start gets a new
 /// random key as the first stdin line; Node listens on 127.0.0.1 on a free port, named in its ready line. A crash means a
 /// restart after 1, 2, 4 … 60 s. Closing stdin on shutdown stops Node, killed after 5 s. Until it is ready, its routes give 503.
 /// </summary>
 internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime lifetime, IWebHostEnvironment environment,
-    ILogger<NodeServer> log) : BackgroundService
+    Services.UpdateCheckService updates, Services.UpdateInfo version, ILogger<NodeServer> log) : BackgroundService
 {
     // No proxy, no redirects, no cookies and no decompression: Node's answers reach the client as Node sent them.
     internal static readonly HttpMessageInvoker Client = new(new SocketsHttpHandler
@@ -107,6 +107,18 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         }
     }
 
+    // What the Settings page shows of this app (server/src/lib/app-info.ts). Every user of the computer can read it: nothing secret
+    private string AboutTheApp()
+    {
+        var proxy = Utilities.ProxyOptions.Current;
+        return JsonSerializer.Serialize(new
+        {
+            version = version.CurrentVersion, repository = updates.IsConfigured ? config["GitHub:Repository"] : "",
+            proxy = new { enabled = proxy.Enabled, redirectToTls = proxy.RedirectToTls },
+            httpPort = Utilities.ProxyOptions.EffectiveHttpPort, supervised = Program.Supervised,
+        });
+    }
+
     // One run of Node, from its start to its end or to the app's shutdown.
     private async Task RunAsync(string exe, string server, CancellationToken stop)
     {
@@ -128,7 +140,7 @@ internal sealed class NodeServer(IConfiguration config, IHostApplicationLifetime
         string[] web = root is null ? [] : ["--wwwroot", Path.GetFullPath(root)];
         // The time zones the setup page offers (step 8j): this app's list, written again at every start
         string[] zones = WriteZones(Path.GetFullPath(Program.DatabaseFile)) is { } list ? ["--zones", list] : [];
-        foreach (var argument in (string[])["--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile), .. web, .. zones]) start.ArgumentList.Add(argument);
+        foreach (var argument in (string[])["--disable-sigusr1", "--use-system-ca", server, "serve", "--db", Path.GetFullPath(Program.DatabaseFile), .. web, .. zones, "--app", AboutTheApp()]) start.ArgumentList.Add(argument);
         NodeHostRules.CleanEnvironment(start.Environment);
         start.Environment["UV_THREADPOOL_SIZE"] = "8"; // DNS of the lookups (3) and the notifications (3) leave 2 for files (#65 7f)
 

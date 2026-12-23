@@ -280,7 +280,7 @@ test('a backup of step 7a restored: the copy loses the tables and settings, coun
     const last = refused.lines.at(-1);
     assert.equal(last?.event, 'refused');
     assert.match(String(last?.reason), /^the copy to restore could not be rebuilt, .*: \S+ has 0 MB free, the rebuild needs \d+ MB$/);
-    // A code and its values, for the .NET app's text in the admin's language
+    // A code and its values, for the text in the admin's language (restore/run.ts)
     assert.deepEqual([last?.code, last?.folder, last?.free, typeof last?.need], ['restore-wipe-room', dirname(other.file), 0, 'number']);
     assert.match(String(last?.note), /^the file was brought up to date but not rebuilt: .* run migrate --for-restore on it again/);
     assert.ok(!refused.lines.some((l) => l.event === 'wipe-skipped'));

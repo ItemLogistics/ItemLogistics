@@ -1,6 +1,6 @@
 // The unsafe routes of the administration, the local API and the Public API. Many of them act outside the database
-// on any request that gets through (restart the app, send a push, start or stop a tunnel, make an SSH key, ask for
-// updates), so they are sent with the token only to the identities they refuse (refusedBy), and without it to every
+// on any request that gets through (restart the app, send a push, start or stop a tunnel, make an SSH key), so they
+// are sent with the token only to the identities they refuse (refusedBy), and without it to every
 // signed-in identity, the allowed ones too: since #65 step 5 the token is checked right after the role, so an allowed
 // identity without it gets 400 and nothing runs. The others get a body the handler refuses before it acts. withoutCsrf
 // adds each request once more without the antiforgery token.
@@ -20,7 +20,8 @@ export default withoutCsrf([
     // Answers 409 without a service manager, but under one it stops the app: never sent to an admin with the token.
     refusalOnly('restart', '/api/admin/restart', ADMIN, 'an admin restarts the app'),
     refusalOnly('ntfy-test', '/api/ntfy/test', ADMIN, 'an admin sends a test push to the ntfy server'),
-    refusalOnly('updates-check', '/api/updates/check', SIGNED_IN, 'a signed-in user makes the app ask for updates online'),
+    // Node answers it and asks nobody (#65 step 11); with its switch off: phase B (writes/lookups.mjs)
+    { name: 'updates-check', method: 'POST', path: '/api/updates/check' },
 
     // The lookup switches and the saved lookups (#65 step 7f); the writes are phase B cases (writes/lookups.mjs)
     refusalOnly('lookup-sources-save', '/api/lookup/sources', ADMIN, 'an admin switches the lookup services'),

@@ -37,8 +37,8 @@ test('the search finds the stock writes it must know', () => {
         'InventoryService.cs :: SetItemCategoryAsync :: InventoryRepository.UpdateAsync',
         'LocationService.cs :: RenameAsync :: InventoryRepository.BulkUpdateLocationAsync'])
         assert.ok(inside.some(k => k.endsWith(key)), key);
-    // 18 after step 10i; it falls with every write that moves to Node
-    assert.ok(all.length > 15, `${all.length} writes found`);
+    // 14 after step 11; nothing calls them any more, they go with the .NET app
+    assert.ok(all.length > 12, `${all.length} writes found`);
 });
 
 // A small project in a temporary folder, to show what the search counts as inside and outside.

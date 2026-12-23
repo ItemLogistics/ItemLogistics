@@ -80,11 +80,12 @@ and forwards the routes that have moved (the list: `server/forwarded-routes.json
 | Node answers or does | Still .NET |
 |---|---|
 | setting up the database at every start | the network side: ports, HTTPS, proxy mode, tunnels |
-| the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the content of the Settings page |
-| the frame of the pages (menu, header, scan and item windows) | number templates |
+| the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the error page and `/health` |
+| the frame of the pages (menu, header, scan and item windows) | |
 | the dashboard, the Inventory page, My Account, the clients, the Terminal, the reports with their CSV files, the public page, the user guide and the offline page | |
-| pushes, webhooks and mail | users, settings, backup and restore in the browser |
-| vendors, item costs, valuation, forecast, the online lookups, safety data sheets | the error page and `/health` |
+| the Settings page: users, categories, tags, locations, number templates, modules, network settings, backup and restore | |
+| pushes, webhooks and mail | |
+| vendors, item costs, valuation, forecast, the online lookups, safety data sheets | |
 | bookings of one item: check out, return, lost, found, write off, use, restock, move; lists of scanned items ("Scan several"); kits and their members; maintenance; what the item window, the scanner and the search of items and clients read | |
 | making, editing, deleting, converting and importing items, a new category from the item window, quick-add in the scanner | |
 | the Public API and its keys; translations, language switch, app manifests | |
@@ -93,8 +94,8 @@ The C# handlers of these routes are deleted when Node takes them over, and there
 `itemlogistics-update rollback --keep-data` to the previous release. While Node is not ready (just after a start, or
 after a crash until it is started again after 1, 2, 4 … 60 s), these routes, `/health?node=1`, the framed pages and
 Node's own pages answer 503 "Node server unavailable" (a page that needs a sign-in: the sign-in check's 503); the error
-page, `/health` and static files work. Node sets up the tables before the app answers; both share one database file
-and both write the stock counts, each booking in one `BEGIN IMMEDIATE` transaction (`server/README.md`, "One database file";
+page, `/health` and static files work. Node sets up the tables before the app answers; both share one database file,
+and each booking and the import of items is one `BEGIN IMMEDIATE` transaction (`server/README.md`, "One database file";
 tested by `tests/shared-db`).
 
 New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of

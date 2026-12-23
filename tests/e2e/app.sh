@@ -89,7 +89,8 @@ start)
     [ -n "${ITEMLOGISTICS_NODE_SERVER:-}" ] || { echo "app.sh: APP_FRONT=node needs a worktree with server/" >&2; exit 1; }
     cd "$wt"
     run=("$ITEMLOGISTICS_NODE_EXE" --disable-sigusr1 --use-system-ca --openssl-legacy-provider "$ITEMLOGISTICS_NODE_SERVER" start)
-    certs+=("UV_THREADPOOL_SIZE=8")
+    # The repository of appsettings.json, as the .NET app of a development run has it: the pages then show the same
+    certs+=("UV_THREADPOOL_SIZE=8" "GitHub__Repository=JTCozart/inventory-store")
   else
   build "$wt" || exit 1
   cd "$wt/src/InventoryStore.App"

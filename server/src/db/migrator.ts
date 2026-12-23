@@ -420,7 +420,7 @@ export function finishRestore(db: Db, log: Log): void {
 
 /**
  * The last step of `--for-restore`, whatever ran before: the copy is rebuilt, as the restore copies every page of it, free
- * ones too, into the data in use (wipe.ts). A copy that cannot be rebuilt is refused, with a code for the .NET app's text.
+ * ones too, into the data in use (wipe.ts). A copy that cannot be rebuilt is refused, with a code for the text of restore/run.ts.
  */
 function rebuildCopy(db: Db, file: string, options: MigrateOptions): void {
     const skipped = wipe(db, file, options.log, options.statfs, true);

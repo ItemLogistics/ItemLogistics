@@ -6,6 +6,7 @@
 // comes first). Those are statusOnly: in Development the 400 is a stack trace as text/plain. Since #65 step 7f the
 // switches of the lookup services (all four on, as they are by default, so no later case finds a service off; a broken,
 // an empty or a partial body writes nothing) and the Clear of the saved lookups, on the row the write fixtures add.
+// Since #65 step 11 also the update check with its switch off, which is refused.
 import { W } from '../lib/write-fixtures.mjs';
 import { A } from '../lib/api-fixtures.mjs';
 
@@ -33,4 +34,7 @@ export default [
     { name: 'lookup-sources-empty-body', path: '/api/lookup/sources', json: {} },
     { name: 'lookup-sources-partial-body', path: '/api/lookup/sources', json: { openlibrary: false } },
     { name: 'lookup-cache-clear', path: '/api/lookup/cache/clear' },
+    ...['en', 'de'].map(lang => ({
+        name: `updates-check-off-${lang}`, path: '/api/updates/check', identity: 'staff', lang, setting: { 'privacy.updates': 'false' },
+    })),
 ];

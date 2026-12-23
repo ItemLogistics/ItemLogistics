@@ -1,5 +1,5 @@
 // POST /api/updates/check (lib/update-check.ts, #65 step 11): the answers with the switch on and off, for whom, and that nothing
-// goes out for them. createApp has the route once the route table does.
+// goes out for them.
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
 import dns from 'node:dns';
@@ -11,7 +11,6 @@ import { hostUnderDotnet } from '../src/hosting/under-dotnet.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { registerUpdateCheck, UPDATE_CHECK_PATH, UPDATES_KEY, updatesConfigured } from '../src/lib/update-check.ts';
-import { FORWARDED, type Forwarded } from '../src/routes/forwarded.ts';
 import { setting } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -56,16 +55,9 @@ test('any signed-in visitor may ask; 403 without a sign-in, 503 without a databa
     assert.deepEqual(await check(null)(), [503, null, '']);
 });
 
-test('createApp answers it, with the version of its host, once the route table has it', async (t) => {
+test('createApp answers it, with the version of its host', async (t) => {
     const key = 'update-check-test-'.padEnd(43, 'k');
-    const db = dbAccess(signinDb(t));
-    const ask = async () => answer(await createApp(key, texts, () => {}, { db, host: hostUnderDotnet(APP) })
-        .request(UPDATE_CHECK_PATH, { method: 'POST', headers: { [KEY_HEADER]: key, [ROLES_HEADER]: 'Viewer' } }));
-    const table = FORWARDED as Forwarded[];
-    const before = [...table];
-    t.after(() => void table.splice(0, table.length, ...before));
-    table.splice(0, table.length, ...before.filter((r) => r.pattern !== UPDATE_CHECK_PATH));
-    assert.equal((await ask())[0], 404);
-    table.push({ method: 'POST', pattern: UPDATE_CHECK_PATH, roles: '*' });
-    assert.deepEqual(await ask(), [200, JSON_TYPE, NONE]);
+    const res = await createApp(key, texts, () => {}, { db: dbAccess(signinDb(t)), host: hostUnderDotnet(APP) })
+        .request(UPDATE_CHECK_PATH, { method: 'POST', headers: { [KEY_HEADER]: key, [ROLES_HEADER]: 'Viewer' } });
+    assert.deepEqual(await answer(res), [200, JSON_TYPE, NONE]);
 });

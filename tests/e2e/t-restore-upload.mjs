@@ -2,8 +2,7 @@
 // 100 MB on a slow line that is refused while it is still being sent, because another backup is being restored right now, then the
 // restore itself. The text must be the server's own or "The upload was not complete. Nothing was changed.", never the one about a
 // connection lost during the restore. "room": only a file of 1000 MB that is refused, as the data folder has less than the 4 GB
-// it needs (t-restore-upload.sh starts the app so). While the page is still .NET's (server/forwarded-routes.json), whose form is
-// sent as it is, there is nothing to test here; Node's must have the mark its script looks for.
+// it needs (t-restore-upload.sh starts the app so). The form must have the mark its script looks for.
 import { open, ok, summary, dbFile, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs';
 const port = +process.argv[2], room = process.argv[3] === 'room', live = dbFile(port), dir = new URL(`./.data/${port}/`, import.meta.url).pathname;
 const NOTHING = 'Die Datei wurde nicht vollständig übertragen. Es wurde nichts geändert.';
@@ -12,11 +11,7 @@ const { browser, context, page } = await open(port, { locale: 'de-DE' });
 const errs = [], asked = []; let answer = true; page.on('pageerror', e => errs.push(e.message));
 page.on('dialog', d => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
 await page.goto('/Settings?tab=database');
-const node = JSON.parse(fs.readFileSync(new URL('../../server/forwarded-routes.json', import.meta.url), 'utf8')).some(r => r.pattern === '/Settings');
-if (node && !await page.locator('form[data-max-bytes]').count()) { ok(false, 'the form of Node\'s page has its mark, data-max-bytes'); await browser.close(); summary(); process.exit(1); }
-if (!node) {
-  ok(await page.locator('form[action*="RestoreBackup"]').count() === 1, 'the page is still the one of the .NET app: nothing to test'); await browser.close(); summary(); process.exit();
-}
+if (!await page.locator('form[data-max-bytes]').count()) { ok(false, 'the form has its mark, data-max-bytes'); await browser.close(); summary(); process.exit(1); }
 const db = (sql, ...a) => { const d = new DatabaseSync(live, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 // Copies of the database: beside it, never in out-<port>, which the CI keeps, and gone on every way out
 const small = dir + 'small.db', big = dir + 'big.db', tidy = () => { for (const f of [small, big]) fs.rmSync(f, { force: true }); }; tidy(); process.on('exit', tidy);

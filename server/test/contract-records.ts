@@ -1,5 +1,4 @@
-// What the contract test recorded of the .NET app's Reports page (tests/contract, #65 step 9), for the tests that
-// compare a part of it with a record.
+// What the contract test recorded of a page (tests/contract), for the tests that compare a part of it with a record.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
