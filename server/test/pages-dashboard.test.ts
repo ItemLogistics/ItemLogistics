@@ -28,7 +28,7 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
     return new Request('http://node/', { headers: h, method: values.method ?? 'GET' });
 }
 
-const EMPTY: DashboardSummary = { totalItems: 0, totalQuantity: 0, lowStockCount: 0, checkedOutCount: 0, lostItemCount: 0,
+const EMPTY: DashboardSummary = { totalItems: 0, totalQuantity: 0, lowStockCount: 0, checkedOutCount: 0, inCheckCount: 0, lostItemCount: 0,
     lowStock: [], checkedOut: [], lost: [], activity: [] };
 
 test('the body: the empty cards, and "Add Item" only for Admin and Manager', () => {

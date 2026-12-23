@@ -78,7 +78,56 @@
         }
     };
 
-    // Where the list goes: { place: { id, name } }, { person: name, clientId }, or null for back to the usual place.
+    // What of an item is out, as the server groups it (server/src/stock/check.ts): each checkout of a person alone, and all pieces in
+    // check at one place (#9) as one, with the id and the date of the oldest and the ids of them all. The status has the newest first.
+    function older(a, b) { return (Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id) < 0; }
+    function groupsOf(item) {
+        var groups = [];
+        (item.activeCheckouts || []).forEach(function (r) {
+            var held = r.check && groups.find(function (g) { return g.check && g.check.id === r.check.id; });
+            if (held) {
+                held.ids.push(r.id);
+                held.quantity += r.quantity;
+                if (older(r, held)) { held.id = r.id; held.checkedOutAt = r.checkedOutAt; }
+            }
+            else groups.push(r.check ? { id: r.id, ids: [r.id], check: r.check, checkedOutBy: holderText(r), quantity: r.quantity, checkedOutAt: r.checkedOutAt, jobNumber: null } : r);
+        });
+        return groups;
+    }
+    function named(groups, id) { return groups.find(function (g) { return g.id === id || !!g.ids && g.ids.indexOf(id) >= 0; }) || null; }
+
+    // Several checkouts to choose from, and none chosen yet
+    function whose(m) {
+        m.problem = m.ask.some(function (g) { return g.check || !g.id; }) ? t('Which pieces are meant?') : t('Several people have it. Whose is it?');
+        m.question = true;
+        return m;
+    }
+
+    function tooMany(row, record) {
+        if (row.quantity <= record.quantity) return null;
+        if (!record.id) return t('Only {0} available. Cannot check out {1}.', record.quantity, row.quantity);
+        return record.check ? t('Only {0} in check at {1}.', record.quantity, record.check.name || '-') : t('{0} has only {1} of them.', record.checkedOutBy, record.quantity);
+    }
+
+    // Onto a check place: from the person who has it, from the shelf (id 0) or from another check place
+    function intoCheck(row, place) {
+        var item = row.item;
+        if (item.itemType !== 1) return { kind: 'refused', problem: t('{0} is a consumable. Only reusable items can go into check.', item.name) };
+        var all = groupsOf(item), others = all.filter(function (g) { return !g.check || g.check.id !== place.id; });
+        var shelf = item.availableQuantity > 0 ? { id: 0, checkedOutBy: t('From the shelf into check'), quantity: item.availableQuantity, checkedOutAt: null, jobNumber: null } : null;
+        var ask = shelf ? others.concat([shelf]) : others;
+        if (!ask.length) return { kind: 'refused', problem: all.length ? t('{0} is already in check at {1}.', item.name, place.name) : t('Only {0} available. Cannot check out {1}.', 0, row.quantity) };
+        var record = row.recordId === null || row.recordId === undefined ? null : named(ask, row.recordId);
+        // Not chosen: the only one, or the only person, whose pieces come back also when others are on the shelf
+        if (!record && (ask.length === 1 || others.length === 1 && !others[0].check)) record = ask[0];
+        var m = { kind: 'check', record: record, ask: ask.length > 1 ? ask : null };
+        if (!record) return whose(m);
+        m.text = !record.id ? record.checkedOutBy : record.check ? t('Put into check') : t('Return from {0}, then into check', record.checkedOutBy);
+        m.problem = tooMany(row, record);
+        return m;
+    }
+
+    // Where the list goes: { place: { id, name, check } }, { person: name, clientId }, or null for back to the usual place.
     // What a row will do there. text: what it means; problem: why it cannot be booked yet; question: the problem is a question
     // to answer, not an error; ask: the checkouts to choose from.
     function meaning(row, target) {
@@ -91,14 +140,24 @@
                 problem: row.quantity > item.quantity ? t('Only {0} in stock. Cannot consume {1}.', item.quantity, row.quantity) : null };
         }
 
+        if (place && place.check) return intoCheck(row, place);
+
         // What is out comes back, also onto a shelf
-        var open = item.itemType === 1 ? item.activeCheckouts || [] : [];
+        var open = item.itemType === 1 ? groupsOf(item) : [];
         if (open.length) {
-            var record = open.find(function (r) { return r.id === row.recordId; }) || (open.length === 1 ? open[0] : null);
+            var record = named(open, row.recordId) || (open.length === 1 ? open[0] : null);
             var m = { kind: 'return', record: record, ask: open.length > 1 ? open : null };
-            if (!record) { m.problem = t('Several people have it. Whose is it?'); m.question = true; return m; }
+            if (!record) return whose(m);
+            if (tooMany(row, record)) m.problem = tooMany(row, record);
+            if (record.check) {
+                // Released: the usual place stays, unless there is none or all pieces move
+                var other = place && item.location !== place.name;
+                m.canMoveAll = !!(other && item.location);
+                m.text = other && (row.moveAll || !item.location) ? t('Check finished. Usual place becomes {0}', place.name)
+                    : item.location ? t('Check finished. Usual place stays {0}', item.location) : t('OK, back to stock');
+                return m;
+            }
             m.text = t('Return from {0}', record.checkedOutBy);
-            if (row.quantity > record.quantity) m.problem = t('{0} has only {1} of them.', record.checkedOutBy, record.quantity);
             // The same rule as on the server: pieces in stock keep their place, unless all of them move
             var keeps = !!item.location && item.availableQuantity > 0;
             if (place && item.location !== place.name) {
@@ -127,19 +186,21 @@
     function buttonText(rows, target) {
         var n = count(rows, target);
         if (!rows.length) return t('Scan the first item');
-        if (target && target.place) return t('Put {0} on {1}', n, target.place.name);
+        if (target && target.place) return target.place.check ? t('Put {0} into check at {1}', n, target.place.name) : t('Put {0} on {1}', n, target.place.name);
         if (target && target.person) return t('Check out {0} to {1}', n, target.person);
         if (rows.some(function (row) { return meaning(row, target).kind === 'missing'; })) return t('Scan a shelf or enter who gets it');
         return t('Return {0}', n);
     }
 
     function doneText(n, target) {
+        if (target && target.place && target.place.check) return tn(n, '{0} item is in check at {1}.', '{0} items are in check at {1}.', target.place.name);
         if (target && target.place) return tn(n, '{0} item put on {1}.', '{0} items put on {1}.', target.place.name);
         if (target && target.person) return tn(n, '{0} item checked out to {1}.', '{0} items checked out to {1}.', target.person);
         return tn(n, '{0} item returned.', '{0} items returned.');
     }
 
-    // What is sent: the rows as the server books them
+    // What is sent: the rows as the server books them. check: whether the page took the place for a check place; the server
+    // refuses the list when that is no longer so
     function request(requestId, rows, target, jobNumber) {
         return {
             requestId: requestId,
@@ -148,6 +209,7 @@
                 return { itemId: row.item.id, quantity: m.kind === 'move' ? 1 : row.quantity, recordId: m.record ? m.record.id : null, moveAll: !!row.moveAll };
             }),
             locationId: target && target.place ? target.place.id : null,
+            check: target && target.place ? !!target.place.check : null,
             to: target && target.person ? target.person : null,
             clientId: target && target.clientId || null,
             jobNumber: jobNumber

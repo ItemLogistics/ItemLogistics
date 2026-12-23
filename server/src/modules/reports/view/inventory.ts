@@ -4,14 +4,15 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
 import type { ReportItem } from '../../../stock/items.ts';
 import { typeName } from '../data/stock.ts';
-import { kitOption, pager, PAGERS, placeOptions, typeText } from './pagers.ts';
+import { inCheckLine, kitOption, pager, PAGERS, placeOptions, typeText } from './pagers.ts';
 
 export interface CountRow {
     readonly item: ReportItem;
     readonly available: number;
 }
 
-function row(ctx: PageContext, { item, available }: CountRow): Html {
+function row(ctx: PageContext, { item, available }: CountRow, inCheck: number): Html {
+    const out = item.checkedOut - inCheck;
     const type = typeName(item.type);
     return html`
                     <tr data-type="${type}"
@@ -22,15 +23,16 @@ function row(ctx: PageContext, { item, available }: CountRow): Html {
                         <td class="text-muted small d-none d-md-table-cell">${item.location ?? '-'}</td>
                         <td class="d-none d-md-table-cell"><span class="badge ${type === 'Reusable' ? 'bg-info' : 'bg-secondary'} small">${typeText(ctx.texts, type)}</span></td>
                         <td class="text-end d-none d-sm-table-cell">${item.quantity}</td>
-                        <td class="text-end">${available}</td>
-                        <td class="text-end d-none d-lg-table-cell">${item.checkedOut > 0 ? item.checkedOut : '-'}</td>
+                        <td class="text-end">${available}${inCheckLine(ctx.texts, inCheck)}</td>
+                        <td class="text-end d-none d-lg-table-cell">${out > 0 ? out : '-'}</td>
                         <td class="text-end d-none d-lg-table-cell">${item.lost > 0 ? item.lost : '-'}</td>
                         <td class="d-none d-print-table-cell"><div class="print-input-box"></div></td>
                         <td class="d-none d-print-table-cell"><div class="print-input-box wide"></div></td>
                     </tr>`;
 }
 
-export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[]): Generator<Html> {
+/** inCheck: the pieces in check by the Id of the item: they are in the house, but not available and not out. */
+export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[], inCheck: ReadonlyMap<number, number>): Generator<Html> {
     const { t, tn } = ctx.texts;
     const places = placeOptions(ctx, rows.map((r) => r.item.location));
     yield html`
@@ -76,7 +78,7 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[]): Gene
                     </tr>
                 </thead>
                 <tbody id="rinv-tbody">`;
-    yield* rows.values().map((r) => row(ctx, r));
+    yield* rows.values().map((r) => row(ctx, r, inCheck.get(r.item.id) ?? 0));
     yield html`
                 </tbody>
             </table>

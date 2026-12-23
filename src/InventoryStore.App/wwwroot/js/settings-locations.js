@@ -1,5 +1,6 @@
 // Settings > Locations (admins and managers): the question before a location is deleted, the window that renames a location or
-// puts two together, and the one with the items of a location. The pages of the list are in settings-catalog.js. Loaded by
+// puts two together, the one with the items of a location, and the switch that makes a location a check place (#9), with the
+// window that asks for another place for its items. The pages of the list are in settings-catalog.js. Loaded by
 // the Settings page on that tab only.
 var _mgrLocation = '';
 var _mgrModal = null;
@@ -116,18 +117,23 @@ async function mgrAddItem() {
     await mgrPost(parseInt(sel.value), _mgrLocation);
 }
 
+// A form sent to a handler of the page; the answer is its JSON
+async function postLocationForm(handler, fields) {
+    var token = document.getElementById('af-token').value;
+    var res = await apiFetch('/Settings?handler=' + handler, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
+        body: new URLSearchParams(Object.assign({}, fields, { __RequestVerificationToken: token })).toString()
+    });
+    return res.json();
+}
+
 async function mgrPost(itemId, newLocation) {
     document.getElementById('mgr-error').classList.add('d-none');
-    var token = document.getElementById('af-token').value;
     // Only the request itself can fail for lack of a connection; the list loads again on its own.
     var data;
     try {
-        var res = await apiFetch('/Settings?handler=SetItemLocation', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token },
-            body: new URLSearchParams({ itemId: itemId, newLocation: newLocation, __RequestVerificationToken: token }).toString()
-        });
-        data = await res.json();
+        data = await postLocationForm('SetItemLocation', { itemId: itemId, newLocation: newLocation });
     } catch (e) {
         document.getElementById('mgr-error').textContent = typeof e === 'string' ? e : t('Action failed.');
         document.getElementById('mgr-error').classList.remove('d-none');
@@ -141,4 +147,71 @@ async function mgrPost(itemId, newLocation) {
         document.getElementById('mgr-error').classList.remove('d-none');
         document.getElementById('mgr-error').scrollIntoView({ block: 'nearest' });
     }
+}
+
+var _checkSwitch = null;    // the switch whose items need another place first
+
+// Closed without another place for the items: the location stays as it was
+document.getElementById('checkPlaceModal').addEventListener('hidden.bs.modal', function () {
+    if (_checkSwitch) _checkSwitch.checked = false;
+    _checkSwitch = null;
+});
+
+function checkPlaceNote(message, type) {
+    var note = document.getElementById('check-place-note');
+    note.className = 'alert alert-' + type + ' py-2';
+    note.textContent = message;
+}
+
+async function setCheckPlace(input) {
+    var on = input.checked;
+    input.disabled = true;
+    try {
+        var data = await postLocationForm('SetCheckPlace', { id: input.dataset.checkPlace, on: on });
+        if (data.success) { checkPlaceNote(data.message, 'success'); return; }
+        input.checked = !on;
+        if (data.items) askNewPlace(input, data); else checkPlaceNote(data.error || t('Action failed.'), 'danger');
+    } catch (e) {
+        input.checked = !on;
+        checkPlaceNote(typeof e === 'string' ? e : t('Action failed.'), 'danger');
+    } finally {
+        input.disabled = false;
+    }
+}
+
+// The items that have their usual place there, and where to put them: every other location that is no check place
+function askNewPlace(input, data) {
+    _checkSwitch = input;
+    document.getElementById('check-place-why').textContent = data.error;
+    document.getElementById('check-place-error').classList.add('d-none');
+    var names = data.items.map(function (i) { return i.name; });
+    if (data.more) names.push(t('... and {0} more', data.more));
+    document.getElementById('check-place-items').replaceChildren.apply(document.getElementById('check-place-items'), names.map(function (name) {
+        var line = document.createElement('li');
+        line.textContent = name;
+        return line;
+    }));
+    var places = Array.from(document.querySelectorAll('#locs-tbody [data-check-place]')).filter(function (other) { return other !== input && !other.checked; });
+    document.getElementById('check-place-to').replaceChildren.apply(document.getElementById('check-place-to'), places.map(function (other) {
+        return new Option(other.dataset.name, other.dataset.checkPlace);
+    }));
+    document.getElementById('check-place-save').disabled = !places.length;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('checkPlaceModal')).show();
+}
+
+async function moveAndSetCheckPlace() {
+    var button = document.getElementById('check-place-save'), error = document.getElementById('check-place-error');
+    var failed = '';
+    button.disabled = true;
+    try {
+        var data = await postLocationForm('SetCheckPlace', { id: _checkSwitch.dataset.checkPlace, on: true, moveTo: document.getElementById('check-place-to').value });
+        // The numbers in the table are old now
+        if (data.success) { window.location.href = '/Settings?tab=locations'; return; }
+        failed = data.error || t('Action failed.');
+    } catch (e) {
+        failed = typeof e === 'string' ? e : t('Action failed.');
+    }
+    button.disabled = false;
+    error.textContent = failed;
+    error.classList.remove('d-none');
 }

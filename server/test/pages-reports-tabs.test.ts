@@ -26,11 +26,11 @@ const item = (more: Partial<ReportItem> = {}): ReportItem => ({
 });
 const KIT = item({ id: 2, name: 'Set', type: 2 });
 const checkoutRow = (quantity: number): CheckoutRow => ({
-    id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', clientId: null, clientName: null, quantity,
+    id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', storedBy: 'Sam', clientId: null, clientName: null, quantity,
     checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1,
 });
 const lostRow = (quantity: number): LostRow => ({
-    itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
+    itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', storedBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
     writtenOffAt: null, writtenOffBy: null,
 });
 const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
@@ -39,8 +39,8 @@ const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly Checkou
 const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
     text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));
 const stock = (ctx: PageContext, items: readonly ReportItem[]): string => text(stockTab(ctx,
-    { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY));
-const inventory = (ctx: PageContext, items: readonly ReportItem[]): string => text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 }))));
+    { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY, new Map()));
+const inventory = (ctx: PageContext, items: readonly ReportItem[]): string => text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 })), new Map()));
 
 test('what is out, what is lost and what is counted, with one and with more', () => {
     const cases: [string, number, string, string, string][] = [

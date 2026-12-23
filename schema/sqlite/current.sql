@@ -40,6 +40,18 @@ CREATE TABLE "Categories" (
     "NumberTemplateId" INTEGER NULL
 );
 
+CREATE TABLE "CheckPlaces" (
+    "LocationId" INTEGER NOT NULL CONSTRAINT "PK_CheckPlaces" PRIMARY KEY,
+    CONSTRAINT "FK_CheckPlaces_Locations_LocationId" FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE CASCADE
+);
+
+CREATE TABLE "CheckRecords" (
+    "CheckoutRecordId" INTEGER NOT NULL CONSTRAINT "PK_CheckRecords" PRIMARY KEY,
+    "LocationId" INTEGER NULL,
+    CONSTRAINT "FK_CheckRecords_CheckoutRecords_CheckoutRecordId" FOREIGN KEY ("CheckoutRecordId") REFERENCES "CheckoutRecords" ("Id") ON DELETE CASCADE,
+    CONSTRAINT "FK_CheckRecords_Locations_LocationId" FOREIGN KEY ("LocationId") REFERENCES "Locations" ("Id") ON DELETE SET NULL
+);
+
 CREATE TABLE "CheckoutRecords" (
     "Id" INTEGER NOT NULL CONSTRAINT "PK_CheckoutRecords" PRIMARY KEY AUTOINCREMENT,
     "InventoryItemId" INTEGER NOT NULL,
@@ -364,6 +376,8 @@ CREATE UNIQUE INDEX "IX_AppSettings_Key" ON "AppSettings" ("Key");
 
 CREATE UNIQUE INDEX "IX_Categories_Name" ON "Categories" ("Name");
 
+CREATE INDEX "IX_CheckRecords_LocationId" ON "CheckRecords" ("LocationId");
+
 CREATE INDEX "IX_CheckoutRecords_InventoryItemId" ON "CheckoutRecords" ("InventoryItemId");
 
 CREATE INDEX "IX_CheckoutRecords_KitCheckoutId" ON "CheckoutRecords" ("KitCheckoutId");
@@ -449,3 +463,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0005_no_usage_id', 
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0006_no_assistant', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0007_lookup_cache', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0008_activity_timestamp', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0009_check_places', '2000-01-01 00:00:00');

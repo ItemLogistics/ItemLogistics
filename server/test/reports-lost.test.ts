@@ -14,9 +14,9 @@ function seeded(t: { after(fn: () => void): void }): Seed {
 const LOST: Values = { InventoryItemId: 1, IsLost: 1, CheckedOutAt: '2026-03-01 08:00:00', CheckedInAt: '2026-03-02 08:00:00' };
 /** As writing off leaves a lost record: no longer lost, with who and when. */
 const WRITTEN_OFF: Values = { ...LOST, IsLost: 0, WrittenOffAt: '2026-03-31 23:30:00', WrittenOffBy: 'kim' };
-const lost = (seed: Seed): Promise<LostReport> => seed.read((db) => lostReport(db, 'Unknown'));
+const lost = (seed: Seed): Promise<LostReport> => seed.read((db) => lostReport(db, { unknown: 'Unknown' }));
 const writtenOff = (seed: Seed, from: string | null = null, to: string | null = null, zone = 'UTC'): Promise<LostReport> =>
-    seed.read((db) => writtenOffReport(db, { from, to }, zone, 'Unknown'));
+    seed.read((db) => writtenOffReport(db, { from, to }, zone, { unknown: 'Unknown' }));
 
 test('a piece written off is no longer in the list of lost ones', async (t) => {
     const seed = seeded(t);

@@ -5,6 +5,7 @@ import type { Db } from '../../../db/sqlite.ts';
 import { descending } from '../../../lib/collate.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks } from '../../../lib/zone.ts';
+import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { lostCheckouts, writtenOffCheckouts, type CheckoutRecord } from '../../../stock/checkouts.ts';
 import { sumOf } from '../../dashboard/summary.ts';
 import type { Days } from '../query.ts';
@@ -16,6 +17,8 @@ export interface LostRow {
     readonly itemLocation: string | null;
     readonly sku: string | null;
     readonly lastCheckedOutBy: string;
+    /** As stored, so in English for what was in check. */
+    readonly storedBy: string;
     readonly clientName: string | null;
     readonly quantity: number;
     /** The times as stored (UTC) */
@@ -32,14 +35,21 @@ export interface LostReport {
     readonly total: number;
 }
 
-async function report(db: Db, records: readonly CheckoutRecord[], unknown: string, newest: (row: LostRow) => string): Promise<LostReport> {
+interface Texts {
+    /** The request's text for an item whose row is gone. */
+    readonly unknown: string;
+    /** The request's text for who had pieces that were in check (#9); without it in English. */
+    readonly holder?: Holder;
+}
+
+async function report(db: Db, records: readonly CheckoutRecord[], { unknown, holder = holderInEnglish }: Texts, newest: (row: LostRow) => string): Promise<LostReport> {
     const [items, clients] = [await itemNames(db), clientNames(db)];
     const rows: { row: LostRow; at: bigint }[] = [];
     await inTurns(records, (r) => {
         const item = items.get(r.itemId);
         const row: LostRow = {
             itemId: r.itemId, itemName: item?.name ?? unknown, itemLocation: item?.location ?? null, sku: item?.sku ?? null,
-            lastCheckedOutBy: r.checkedOutBy, clientName: r.clientId === null ? null : clients.get(r.clientId)?.name ?? null,
+            lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, clientName: r.clientId === null ? null : clients.get(r.clientId)?.name ?? null,
             quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt, jobNumber: r.jobNumber, notes: r.notes,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy,
         };
@@ -49,8 +59,7 @@ async function report(db: Db, records: readonly CheckoutRecord[], unknown: strin
     return { rows: sorted, total: sumOf(sorted.map((r) => r.quantity)) };
 }
 
-/** unknown: the request's text for an item whose row is gone. */
-export const lostReport = async (db: Db, unknown: string): Promise<LostReport> => report(db, await lostCheckouts(db), unknown, (row) => row.lostAt);
+export const lostReport = async (db: Db, texts: Texts): Promise<LostReport> => report(db, await lostCheckouts(db), texts, (row) => row.lostAt);
 
-export const writtenOffReport = async (db: Db, { from, to }: Days, zone: string, unknown: string): Promise<LostReport> =>
-    report(db, await writtenOffCheckouts(db, dayRange(zone, from, to)), unknown, (row) => row.writtenOffAt!);
+export const writtenOffReport = async (db: Db, { from, to }: Days, zone: string, texts: Texts): Promise<LostReport> =>
+    report(db, await writtenOffCheckouts(db, dayRange(zone, from, to)), texts, (row) => row.writtenOffAt!);

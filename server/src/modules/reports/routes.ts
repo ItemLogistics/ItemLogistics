@@ -25,6 +25,7 @@ import { markPage } from '../../pages/error-page.ts';
 import { pageHandler } from '../../pages/handlers.ts';
 import { tokenHeaders } from '../../pages/headers.ts';
 import { partsResponse, renderParts, type Html } from '../../pages/html.ts';
+import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.ts';
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { language, roles } from '../../visitor.ts';
@@ -62,21 +63,21 @@ interface Moment {
     readonly today: string;
 }
 
-const lost = (db: Db, { lost: view }: ReportQuery, zone: string, unknown: string) =>
-    (view.writtenOff ? writtenOffReport(db, view, zone, unknown) : lostReport(db, unknown));
+const lost = (db: Db, { lost: view }: ReportQuery, zone: string, texts: { readonly unknown: string; readonly holder: Holder }) =>
+    (view.writtenOff ? writtenOffReport(db, view, zone, texts) : lostReport(db, texts));
 
 /** Reads what the tab shows; its markup is made when it is asked for, after the read. */
 async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone, today: day }: Moment, signal: AbortSignal): Promise<Iterable<Html>> {
     const { lang, texts } = ctx;
-    const unknown = texts.t('Unknown');
+    const unknown = texts.t('Unknown'), holder = holderIn(texts.t);
     switch (query.tab.name) {
-        case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day);
+        case 'stock': return stockTab(ctx, stockReport(await reportItems(db)), day, inCheckByItem(db));
         case 'checkout': {
-            const rows = await checkoutList(db, query.checkouts, { zone, now, unknown });
+            const rows = await checkoutList(db, query.checkouts, { zone, now, unknown, holder });
             return checkoutsTab(ctx, { filter: query.checkouts, rows, clients: clientNames(db) });
         }
-        case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, unknown));
-        case 'inventory': return inventoryTab(ctx, await takeInventory(await reportItems(db), lang));
+        case 'lost': return lostTab(ctx, query.lost, await lost(db, query, zone, { unknown, holder }));
+        case 'inventory': return inventoryTab(ctx, await takeInventory(await reportItems(db), lang), inCheckByItem(db));
         case 'kits': return kitsTab(ctx, incompleteKits(await reportItems(db), lang));
         case 'reconcile': return reconcileTab(ctx, pendingReconciliations(db));
         case 'expiry': return expiryTab(ctx, expiryReport(await reportItems(db), day));
@@ -119,8 +120,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
     const lang = language(c);
     const zone = zoneOfPage(requestShell(c));
     const day = today(zone, now);
-    const t = deps.texts.translator(lang);
-    const unknown = t('Unknown');
+    const t = deps.texts.translator(lang), unknown = t('Unknown'), holder = holderIn(t);
     const read = <T>(body: (db: Db, query: ReportQuery) => Promise<T>): Promise<T> => access.readPaged((db) => {
         stopWith(db, signal);
         return body(db, reportQuery(c.req.url, gatesOf(db, c), day));
@@ -131,7 +131,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             return csvDownload(c, fileName('inventory', day), await inventoryCsv(items, tags, signal));
         }
         case 'ExportCheckoutsCsv': {
-            const rows = await read((db, query) => checkoutList(db, query.checkouts, { zone, now, unknown }));
+            const rows = await read((db, query) => checkoutList(db, query.checkouts, { zone, now, unknown, holder }));
             return csvDownload(c, fileName('checkouts', day), await checkoutsCsv(rows, lang, signal));
         }
         case 'ExportJobsCsv': {
@@ -139,7 +139,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
             return jobs === null ? empty(c, 404) : csvDownload(c, fileName('jobs', day), await jobsCsv(jobs, lang, signal));
         }
         case 'ExportLostCsv': {
-            const { rows, writtenOff } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, unknown)).rows, writtenOff: query.lost.writtenOff }));
+            const { rows, writtenOff } = await read(async (db, query) => ({ rows: (await lost(db, query, zone, { unknown, holder })).rows, writtenOff: query.lost.writtenOff }));
             return csvDownload(c, fileName(writtenOff ? 'written-off' : 'lost', day), await lostCsv(rows, lang, signal));
         }
     }

@@ -25,6 +25,8 @@ export interface ItemPush {
     readonly item: string;
     readonly who: string;
     readonly quantity: number;
+    /** The check place the pieces came back to (#9); only there when they did. */
+    readonly check?: string;
 }
 
 type Payload = { readonly [key: string]: Json };
@@ -104,7 +106,7 @@ export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: 
         const pushes: ItemPush[] | null = options.batch === true ? [] : null;
         const result = body(new StockChange(db, actor, new Date(at), t, messages, pushes));
         if (pushes !== null && pushes.length > 0)
-            messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity }) => ({ out, item, who, quantity })) } });
+            messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity, check }) => ({ out, item, who, quantity, ...(check === undefined ? {} : { check }) })) } });
         for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
         return result;
     };

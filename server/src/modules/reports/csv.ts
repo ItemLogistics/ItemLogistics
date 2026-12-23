@@ -33,7 +33,7 @@ async function parts(header: string, lines: Iterable<string>, signal?: AbortSign
 export function checkoutsCsv(rows: readonly CheckoutRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Client', 'Person', 'Item', 'SKU', 'Quantity', 'Status', 'CheckedOut (UTC)', 'Ended (UTC)', 'Job', 'Notes', 'Kit'], separator),
-        rows.values().map((r) => csvLine([r.clientName, r.checkedOutBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
+        rows.values().map((r) => csvLine([r.clientName, r.standing === 'In check' ? '' : r.storedBy, r.itemName, r.sku, csvNumber(r.quantity), r.standing, csvTime(r.checkedOutAt),
             csvTime(endedAt(r)), r.jobNumber, r.notes, r.kitName], separator)), signal);
 }
 
@@ -57,7 +57,7 @@ export function jobsCsv(jobs: readonly JobSummary[], lang: string, signal?: Abor
 export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSignal): Promise<string[]> {
     const separator = csvSeparator(lang);
     return parts(csvLine(['Item', 'SKU', 'Location', 'Quantity', 'LastWith', 'Client', 'Job', 'Lost (UTC)', 'WrittenOff (UTC)', 'WrittenOffBy', 'Notes'], separator),
-        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.lastCheckedOutBy, r.clientName, r.jobNumber,
+        rows.values().map((r) => csvLine([r.itemName, r.sku, r.itemLocation, csvNumber(r.quantity), r.storedBy, r.clientName, r.jobNumber,
             csvTime(r.lostAt), csvTime(r.writtenOffAt), r.writtenOffBy, r.notes], separator)), signal);
 }
 

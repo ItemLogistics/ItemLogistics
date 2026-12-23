@@ -5,8 +5,8 @@
 #                         .NET -> rollback --keep-data -> forward -> rollback --keep-data -> a broken release without .NET
 #   front-switch-cut-a/b  on that server: the updater killed after a step and the power cut, twice (run.sh)
 #   back-by-hand          the steps of docs/updating.md, "Back to a release with .NET", with the release folder of N-1 gone
-# After each change the same requests must get the same answers, every table has as many rows, every browser is signed in
-# with the sign-in it had, the counters fit the records, and HTTPS serves the same certificate.
+# After each change the same requests get the same answers, every table keeps its rows and a new one is empty, every browser
+# is signed in with the sign-in it had, the counters fit the records, and HTTPS serves the same certificate.
 # shellcheck shell=sh
 
 program() { readlink "/proc/$(main_pid)/exe"; }
@@ -22,6 +22,17 @@ rows() {
     echo "$t $(sql "SELECT count(*) FROM \"$t\";")"
   done
 }
+# rows_lost <before> <now>: what a change of the release must not do to the data, a line each: a table that is gone, one
+# with another number of rows, a new one that is not empty. Only the list of the migrations may grow.
+rows_lost() {
+  [ -s "$1" ] && [ -s "$2" ] || { echo "no tables to compare"; return; }
+  awk 'NR == FNR { was[$1] = $2; next } { now[$1] = $2 }
+    END {
+      for (t in was) if (!(t in now)) print t " is gone"
+        else if (now[t] != was[t] && !(t == "SchemaMigrations" && now[t] > was[t])) print t " had " was[t] ", has " now[t]
+      for (t in now) if (!(t in was) && now[t] != 0) print t " is new and has " now[t]
+    }' "$1" "$2"
+}
 # taken <name>: what the server answers and holds now, kept under that name
 taken() {
   mkdir -p "$SNAPP" && rows >"$SNAPP/rows-$1"
@@ -31,8 +42,9 @@ taken() {
 # as_before "<when>" <name of before> <name of now> <journal time>
 as_before() {
   taken "$3"
-  if cmp -s "$SNAPP/rows-$2" "$SNAPP/rows-$3"; then ok "$1: each of the $(wc -l <"$SNAPP/rows-$3") tables has the rows it had"
-  else bad "$1: rows: $(diff "$SNAPP/rows-$2" "$SNAPP/rows-$3" | grep '^[<>]' | head -n 6 | tr '\n' ' ')"; fi
+  lost=$(rows_lost "$SNAPP/rows-$2" "$SNAPP/rows-$3")
+  if [ -z "$lost" ]; then ok "$1: each of the $(wc -l <"$SNAPP/rows-$2") tables has the rows it had, a new one is empty"
+  else bad "$1: rows: $(printf '%s\n' "$lost" | head -n 6 | tr '\n' ';')"; fi
   same_statuses "$1: every page answers each role as before" "$2" "$3"
   same_snap "$1: the reads of the API are the same, byte for byte" "$2" "$3"
   for j in admin alex kim sam; do

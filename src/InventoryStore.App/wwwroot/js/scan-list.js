@@ -195,7 +195,7 @@
         function changed() {
             requestId = newId();
             refused = null;
-            rows.forEach(function (row) { row.error = null; });
+            rows.forEach(function (row) { row.error = null; if (!row.recordId && !(target && target.place && target.place.check)) row.recordId = null; });    // 0, from the shelf: only into check
             draw();
         }
 
@@ -324,7 +324,7 @@
                 return h('button', { type: 'button', class: (chosen ? look.chosen || look.btn + ' active' : look.btn) + ' text-start', 'data-act': 'whose', 'data-record': r.id, 'aria-pressed': String(chosen) },
                     chosen ? icon('bi-check-circle-fill me-2') : null,
                     h('span', { class: 'fw-semibold' }, r.checkedOutBy), h('span', { class: 'ms-1' }, '×' + r.quantity),
-                    h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, fmtUtc(r.checkedOutAt, 'date') + (r.jobNumber ? ' · ' + r.jobNumber : '')));
+                    h('span', { class: 'small ms-2' + (chosen ? '' : ' text-muted') }, (r.checkedOutAt ? fmtUtc(r.checkedOutAt, 'date') : '') + (r.jobNumber ? ' · ' + r.jobNumber : '')));
             }))) : null;
             var moveAll = m.canMoveAll ? h('button', { type: 'button', class: look.btn + ' w-100 my-1', 'data-act': 'moveall' },
                 row.moveAll ? t('Keep usual place {0}', item.location) : t('Move all pieces to {0} instead', target.place.name)) : null;
@@ -456,7 +456,7 @@
             },
             setPlace: function (location) {
                 if (busy()) { on.failed(busy()); return false; }
-                setTarget({ place: { id: location.id, name: location.name } });
+                setTarget({ place: { id: location.id, name: location.name, check: !!location.check } });
                 return true;
             },
             // The client picked for everything: the list goes to them. Released, the list goes nowhere. Removing a shelf

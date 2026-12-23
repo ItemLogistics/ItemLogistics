@@ -123,11 +123,11 @@ function populateView(s) {
     const lostCol  = document.getElementById('stat-lost-col');
     availCol.classList.toggle('d-none', !isReusable);
     outCol.classList.toggle('d-none', !isReusable);
-    lostCol.classList.toggle('d-none', !isReusable);
+    lostCol.classList.toggle('d-none', !isReusable); lostCol.parentElement.querySelector('[data-in-check]')?.remove();
     if (isReusable) {
         document.getElementById('modal-stat-available').textContent = s.availableQuantity;
-        document.getElementById('modal-stat-out').textContent = s.checkedOutCount;
-        document.getElementById('modal-stat-lost').textContent = s.lostCount;
+        document.getElementById('modal-stat-out').textContent = outCount(s);
+        document.getElementById('modal-stat-lost').textContent = s.lostCount; lostCol.parentElement.insertAdjacentHTML('beforeend', checkLine(s));
     }
 
     // Colour the headline stock number by health (Available for reusables, In Stock for consumables).
@@ -254,7 +254,7 @@ function buildActiveCheckouts(checkouts) {
         <div class="border rounded p-2 mb-2">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                 <div>
-                    <strong>${esc(c.checkedOutBy)}</strong>
+                    <strong>${esc(holderText(c))}</strong>
                     <span class="badge bg-secondary ms-1">x${c.quantity}</span>
                     <span class="text-muted small ms-2">${dayLabel}</span>
                     ${c.jobNumber ? `<span class="badge text-bg-light border ms-2">${t('Job {0}', esc(c.jobNumber))}</span>` : ''}
@@ -265,8 +265,8 @@ function buildActiveCheckouts(checkouts) {
                     <input type="text" id="ci-notes-${c.id}" class="form-control form-control-sm"
                            style="width:140px" placeholder="${esc(t('Notes'))}">
                     <button class="btn btn-sm btn-outline-success"
-                            onclick="handleCheckIn(${c.id})">
-                        <i class="bi bi-box-arrow-in-down me-1"></i>${t('Check In')}
+                            onclick="handleCheckIn(${c.id}, ${!!c.check})">
+                        <i class="bi bi-box-arrow-in-down me-1"></i>${returnText(c)}
                     </button>
                     <button class="btn btn-sm btn-outline-danger"
                             onclick="handleMarkLost(${c.id})">
@@ -293,7 +293,7 @@ function buildLostCheckouts(checkouts) {
         <div class="border rounded p-2 mb-2 border-danger-subtle">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
                 <div>
-                    <strong>${esc(c.checkedOutBy)}</strong>
+                    <strong>${esc(holderText(c))}</strong>
                     <span class="badge bg-secondary ms-1">x${c.quantity}</span>
                     <span class="text-muted small ms-2">${t('lost {0}', lostAt)}</span>
                     ${c.jobNumber ? `<span class="badge text-bg-light border ms-2">${t('Job {0}', esc(c.jobNumber))}</span>` : ''}
@@ -365,7 +365,7 @@ async function bookRecord(action, recordId, field, done, failed) {
     }
 }
 
-function handleCheckIn(recordId) { return bookRecord('checkin', recordId, 'ci-notes-', t('Checked in successfully.'), t('Check in failed.')); }
+function handleCheckIn(recordId, check) { return bookRecord('checkin', recordId, 'ci-notes-', check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.')); }
 function handleMarkLost(recordId) { return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.')); }
 function handleMarkFound(recordId) { return bookRecord('found', recordId, 'found-notes-', t('Marked as found.'), t('Action failed.')); }
 
@@ -782,10 +782,11 @@ function populateEditForm(data) {
         typeDisplay.innerHTML += `<p class="text-muted small mt-1 mb-0">${t('A kit is a bundle of other items; its type cannot be changed.')}</p>`;
     } else if (_canWrite) {
         const targetType = isReusable ? 'Consumable' : 'Reusable';
-        const out  = isReusable ? (item.checkedOutCount || 0) : 0;
+        const out  = isReusable ? outCount(item) : 0;
         const lost = isReusable ? (item.lostCount       || 0) : 0;
         const blocking = [];
         if (out  > 0) blocking.push(t('{0} checked out', out));
+        if (item.inCheck) blocking.push(t('In check: {0}', item.inCheck));
         if (lost > 0) blocking.push(t('{0} lost', lost));
         if (blocking.length) {
             typeDisplay.innerHTML +=
@@ -815,9 +816,10 @@ function populateEditForm(data) {
     // below outstanding checkouts by accident.
     const qtyHelp = document.getElementById('edit-quantity-help');
     if (isReusable) {
-        const out  = item.checkedOutCount || 0;
+        const out  = outCount(item);
         const lost = item.lostCount || 0;
-        qtyHelp.textContent = t('{0} checked out · {1} lost · {2} available', out, lost, item.availableQuantity);
+        qtyHelp.textContent = t('{0} checked out · {1} lost · {2} available', out, lost, item.availableQuantity)
+            + (item.inCheck ? ' · ' + t('In check: {0}', item.inCheck) : '');
         qtyHelp.classList.remove('d-none');
     } else {
         qtyHelp.textContent = '';

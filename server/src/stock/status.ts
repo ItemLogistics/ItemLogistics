@@ -1,10 +1,12 @@
 // The status of one item (#65 step 10b, read only), as CheckoutService.GetItemStatusAsync built it for the item window,
 // the scan window and the Terminal: the item with its counts, its open and lost checkouts, a kit's lines and the kits
-// that are out, and its maintenance. The members and their order are those of ItemStatusDto.
+// that are out, and its maintenance. The members and their order are those of ItemStatusDto. Only while something of it is in
+// check (#9) there is inCheck, the number of those pieces, and in each such record check, where it is.
 import { all, get, int, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
-import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordJson, recordRow, textOrNull } from './dto.ts';
+import { marksOf, type Mark } from './check-places.ts';
+import { dateOnly, flag, intOrNull, RECORD_COLUMNS, recordJson, recordRow, textOrNull, type RecordRow } from './dto.ts';
 import { availableOf, byCulture, itemById, type StockItem } from './item-row.ts';
 import { int32, isLowStock, KIT, REUSABLE, type ItemType } from './items.ts';
 import { nextDueDate } from './maintenance-due.ts';
@@ -14,10 +16,10 @@ export type TypeAs = 'number' | 'name';
 const TYPE_NAMES = ['Consumable', 'Reusable', 'Kit'] as const;
 export const typeJson = (type: ItemType, as: TypeAs): Json => (as === 'name' ? TYPE_NAMES[type] : type);
 
-/** The item's checkout records that match, as JSON, in the given order; equal times as SQLite gives them. */
-const records = (db: Db, item: StockItem, where: string, order: string): Json[] =>
+/** The item's checkout records that match, in the given order; equal times as SQLite gives them. */
+const records = (db: Db, item: StockItem, where: string, order: string): RecordRow[] =>
     all(db, `SELECT ${RECORD_COLUMNS} FROM "CheckoutRecords" AS "r" WHERE "r"."InventoryItemId" = ? AND ${where} ORDER BY ${order} DESC`, int(item.id))
-        .map((r) => recordJson(recordRow(r), item.name));
+        .map(recordRow);
 
 /** KitComponentDto: the kit's lines by the name of the member. */
 export const kitLines = (kit: StockItem, as: TypeAs): Json[] =>
@@ -49,12 +51,19 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number'): Json {
     if (item === null) return null;
     const available = availableOf(item);
     const reusable = item.type === REUSABLE, kit = item.type === KIT;
+    const marks = reusable ? marksOf(db, id) : new Map<number, Mark>();
+    const asJson = (record: RecordRow): Json => {
+        const mark = marks.get(record.id);
+        return { ...(recordJson(record, item.name) as object), ...(mark === undefined ? {} : { check: { ...mark } }) };
+    };
+    const active = reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [];
+    const inCheck = active.reduce((sum, r) => sum + (marks.has(r.id) ? r.quantity : 0), 0);
     return {
         id: item.id, name: item.name, sku: item.sku, location: item.location, itemType: typeJson(item.type, as),
         quantity: item.quantity, availableQuantity: available, checkedOutCount: item.checkedOut, lostCount: item.lost,
         isLowStock: isLowStock(item, available), minimumQuantity: item.minimum, scanWarning: item.scanWarning,
-        activeCheckouts: reusable ? records(db, item, '"r"."CheckedInAt" IS NULL AND NOT ("r"."IsLost")', '"r"."CheckedOutAt"') : [],
-        lostCheckouts: reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"') : [],
+        activeCheckouts: active.map(asJson),
+        lostCheckouts: reusable ? records(db, item, '"r"."IsLost"', '"r"."CheckedInAt"').map(asJson) : [],
         expiryDate: item.expiryDate, categoryName: item.category?.name ?? null, categoryColor: item.category?.color ?? null,
         tags: item.tags.map((t) => ({ id: t.id, name: t.name })),
         metadataImageUrl: item.product?.imageUrl ?? null, metadataBrand: item.product?.brand ?? null,
@@ -63,5 +72,6 @@ export function itemStatus(db: Db, id: number, as: TypeAs = 'number'): Json {
         activeKitCheckouts: kit ? kitsOut(db, item.id) : null,
         outForMaintenanceCount: item.maintenance, nextMaintenanceDue: dueDate(db, item.id),
         maintenanceOut: get(db, 'SELECT 1 FROM "MaintenanceVisits" AS "v" WHERE "v"."InventoryItemId" = ? AND "v"."ReturnedAt" IS NULL LIMIT 1', int(item.id)) !== undefined,
+        ...(inCheck === 0 ? {} : { inCheck }),
     };
 }

@@ -31,10 +31,11 @@ export function expiryText(texts: PageTexts, expiry: string | null, today: strin
     return daysLeft <= WARN_DAYS ? html`<span class="badge bg-warning text-dark">${t('Exp {0}', dayMonth(texts, expiry))}</span>` : shortDate(texts, expiry);
 }
 
-/** The first that applies: low, lost, out (pieces in maintenance do not count), else OK. */
-export const statusBadge = ({ t }: PageTexts, { item, low }: InventoryRow): Html => (low ? html`<span class="badge bg-warning text-dark">${t('Low Stock')}</span>`
+/** The first that applies: low, lost, out, in check (pieces in maintenance do not count), else OK. */
+export const statusBadge = ({ t }: PageTexts, { item, low, inCheck }: InventoryRow): Html => (low ? html`<span class="badge bg-warning text-dark">${t('Low Stock')}</span>`
     : item.lost > 0 ? html`<span class="badge bg-danger">${t('Lost')}</span>`
-    : item.checkedOut > 0 ? html`<span class="badge bg-info text-dark">${t('Out')}</span>` : html`<span class="badge bg-success">${t('OK')}</span>`);
+    : item.checkedOut > inCheck ? html`<span class="badge bg-info text-dark">${t('Out')}</span>`
+    : inCheck > 0 ? html`<span class="badge bg-info text-dark">${t('In check')}</span>` : html`<span class="badge bg-success">${t('OK')}</span>`);
 
 const deleteCell = ({ t }: PageTexts, id: number, name: string): Html => html`<td class="text-end" onclick="event.stopPropagation()">
                                 <button type="button" class="btn btn-sm btn-outline-danger" data-item-id="${id}" data-item-name="${name}"

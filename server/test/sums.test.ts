@@ -50,8 +50,8 @@ test('the stock report and the barcode sheet built on it', async (t) => {
 
 test('the lost and the written-off pieces', async (t) => {
     const seed = seeded(t);
-    assert.equal((await seed.read((db) => lostReport(db, 'Unknown'))).total, TWICE);
-    assert.equal((await seed.read((db) => writtenOffReport(db, { from: null, to: null }, 'UTC', 'Unknown'))).total, TWICE);
+    assert.equal((await seed.read((db) => lostReport(db, { unknown: 'Unknown' }))).total, TWICE);
+    assert.equal((await seed.read((db) => writtenOffReport(db, { from: null, to: null }, 'UTC', { unknown: 'Unknown' }))).total, TWICE);
 });
 
 test('a job: what was used, and the pieces lost and written off of an item and of the job', async (t) => {

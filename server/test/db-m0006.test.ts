@@ -110,8 +110,8 @@ function step7aDb(t: { after(fn: () => void): void }): { file: string; keeper: D
 
 /** Every table but the assistant's and AppSettings, the sequences without the assistant's, and the shape. */
 function othersOf(d: Digest): unknown {
-    // LookupCache: the empty table of m0007, which runs after m0006
-    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, ...tables } = d.tables;
+    // LookupCache, CheckPlaces, CheckRecords: the empty tables of m0007 and m0009, which run after m0006
+    const { AppSettings: _s, ChatConversations: _c, ChatMessages: _m, LookupCache: _l, CheckPlaces: _p, CheckRecords: _r, ...tables } = d.tables;
     const { ChatConversations: _cs, ChatMessages: _ms, ...sequences } = d.sequences;
     return { tables, sequences };
 }

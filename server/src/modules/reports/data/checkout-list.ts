@@ -1,13 +1,15 @@
 // The checkouts of Reports > Checked Out and of a client's window (#65 step 9, modules/clients/history.ts), with one
 // filter for both: what is out the longest first; in every other list what is still out first, then
 // from the last that ended to the first. withUsed adds the consumables used for the client, one row for each kit
-// checkout and item or single movement, less what came back unused.
+// checkout and item or single movement, less what came back unused. What is in check (#9) is listed with what is out, but nobody
+// has it, so it is never overdue; once it is released it is no checkout that ended: the return before it is in the list.
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, descending } from '../../../lib/collate.ts';
 import { containsIgnoreCase } from '../../../lib/dotnet-case.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks, MAX_TICKS, msToTicks } from '../../../lib/zone.ts';
 import { activeCheckouts, allCheckouts, clientCheckouts, daysOut, endedAt, standing, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
+import { holderInEnglish, type Holder } from '../../../stock/check-places.ts';
 import { kitCheckouts } from '../../../stock/kits.ts';
 import { clientMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
 import type { CheckoutState } from '../query.ts';
@@ -32,6 +34,8 @@ export interface CheckoutRow {
     readonly sku: string | null;
     readonly kitName: string | null;
     readonly checkedOutBy: string;
+    /** As stored, so in English for what is or was in check. */
+    readonly storedBy: string;
     readonly clientId: number | null;
     readonly clientName: string | null;
     readonly quantity: number;
@@ -52,10 +56,12 @@ export interface ListOptions {
     readonly now: number;
     /** The request's text for an item whose row is gone */
     readonly unknown: string;
+    /** The request's text for who has pieces in check; without it in English */
+    readonly holder?: Holder;
 }
 
 export const OVERDUE_DAYS = 7;
-export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.daysOut > OVERDUE_DAYS;
+export const isOverdue = (row: CheckoutRow): boolean => endedAt(row) === null && row.standing !== 'In check' && row.daysOut > OVERDUE_DAYS;
 
 const STANDINGS: Readonly<Record<Exclude<CheckoutState, 'All'>, Standing>> = {
     Out: 'Checked out', Returned: 'Returned', Lost: 'Lost', WrittenOff: 'Written off', Used: 'Used',
@@ -76,7 +82,7 @@ function uses(movements: readonly StockMovement[]): { first: StockMovement; used
     return [...groups.values()].map((group) => ({ first: group[0]!, used: group.reduce((sum, m) => sum + usedPieces(m), 0) })).filter(({ used }) => used > 0);
 }
 
-export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown }: ListOptions): Promise<CheckoutRow[]> {
+export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, unknown, holder = holderInEnglish }: ListOptions): Promise<CheckoutRow[]> {
     const { show, clientId, text } = filter;
     const records = clientId !== null ? clientCheckouts(db, clientId) : await (show === 'Out' ? activeCheckouts(db) : allCheckouts(db));
     const [items, clients, kits] = [await itemNames(db), clientNames(db), await kitCheckouts(db)];
@@ -103,8 +109,9 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
     };
     await inTurns(records, (r) => {
         const state = standing(r);
-        if (show === 'All' || state === standingOf(show)) add({
-            id: r.id, ...about(r), checkedOutBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
+        if (r.check !== null && state === 'Returned') return;
+        if (show === 'All' || state === standingOf(show) || (show === 'Out' && state === 'In check')) add({
+            id: r.id, ...about(r), checkedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), storedBy: r.checkedOutBy, quantity: r.quantity, checkedOutAt: r.checkedOutAt, checkedInAt: r.checkedInAt,
             writtenOffAt: r.writtenOffAt, writtenOffBy: r.writtenOffBy, jobNumber: r.jobNumber, notes: r.notes,
             standing: state, daysOut: daysOut(r, nowTicks),
         });
@@ -113,7 +120,7 @@ export async function checkoutList(db: Db, filter: CheckoutFilter, { zone, now, 
         for (const { first, used } of uses(clientMovements(db, clientId))) {
             const names = about(first);
             add({
-                id: first.id, ...names, checkedOutBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
+                id: first.id, ...names, checkedOutBy: names.clientName ?? '', storedBy: names.clientName ?? '', quantity: used, checkedOutAt: first.timestamp, checkedInAt: first.timestamp,
                 writtenOffAt: null, writtenOffBy: null, jobNumber: first.jobNumber, notes: first.notes, standing: 'Used', daysOut: 0,
             });
         }

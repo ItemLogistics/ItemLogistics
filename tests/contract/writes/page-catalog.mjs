@@ -70,4 +70,8 @@ export default [
     post('toggle-public-item', 'TogglePublicItem', { itemId: String(item.public), isPublic: 'true' }),
     // A tag that does not exist: the item keeps its tags, the activity log gets a row with the number
     post('set-item-tag-unknown', 'SetItemTag', { itemId: String(item.tagRemove), tagId: '999999', assigned: 'true' }),
+    // A check place (#9): an empty location, one whose item moves to another place in the same step, and an ordinary location again
+    post('set-check-place-en', 'SetCheckPlace', { id: '<create-location-en:Locations:1>', on: 'true' }, { after: 'create-location-en' }),
+    post('set-check-place-move', 'SetCheckPlace', { id: String(location.rename), on: 'true', moveTo: String(location.mergeInto) }, { after: 'rename-location-en' }),
+    post('set-check-place-off-de', 'SetCheckPlace', { id: '<create-location-en:Locations:1>', on: 'false' }, { ...de, after: 'set-check-place-en' }),
 ];

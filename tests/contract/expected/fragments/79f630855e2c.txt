@@ -1,50 +1,29 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="h3 mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <select class="form-select page-sidenav-select" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
-</option>
-<option value="/Settings?tab=general">
-"General"
-</option>
-<option value="/Settings?tab=users">
-"Users"
-</option>
-<option value="/Settings?tab=network">
-"Network"
-</option>
-<option value="/Settings?tab=publicview">
-"Public View"
-</option>
-<option value="/Settings?tab=database">
-"Database"
-</option>
-<option value="/Settings?tab=notifications">
-"Notifications"
-</option>
-<option value="/Settings?tab=modules">
-"Modules"
+"Passwort ändern"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option selected="selected" value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
 <div class="page-layout">
@@ -52,93 +31,57 @@
 <a class="nav-link" href="/Settings?tab=account">
 <i class="bi bi-person">
 </i>
-"Change Password"
+"Passwort ändern"
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
-</div>
-<a class="nav-link" href="/Settings?tab=general">
-<i class="bi bi-sliders">
-</i>
-"General"
-</a>
-<a class="nav-link" href="/Settings?tab=users">
-<i class="bi bi-people">
-</i>
-"Users"
-</a>
-<a class="nav-link" href="/Settings?tab=network">
-<i class="bi bi-diagram-3">
-</i>
-"Network"
-</a>
-<a class="nav-link" href="/Settings?tab=publicview">
-<i class="bi bi-eye">
-</i>
-"Public View"
-</a>
-<a class="nav-link" href="/Settings?tab=database">
-<i class="bi bi-database">
-</i>
-"Database"
-</a>
-<a class="nav-link" href="/Settings?tab=notifications">
-<i class="bi bi-bell">
-</i>
-"Notifications"
-</a>
-<a class="nav-link" href="/Settings?tab=modules">
-<i class="bi bi-puzzle">
-</i>
-"Modules"
-</a>
-<div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link" href="/Settings?tab=categories">
 <i class="bi bi-tags">
 </i>
-"Categories"
+"Kategorien"
 </a>
 <a class="nav-link" href="/Settings?tab=tags">
 <i class="bi bi-tag">
 </i>
-"Tags"
+"Schlagwörter"
 </a>
 <a class="nav-link active" href="/Settings?tab=locations">
 <i class="bi bi-geo-alt">
 </i>
-"Locations"
+"Lagerorte"
 </a>
 <a class="nav-link" href="/Settings?tab=numbers">
 <i class="bi bi-123">
 </i>
-"Number Templates"
+"Nummernvorlagen"
 </a>
 <a class="nav-link" href="/Settings?tab=vendors">
 <i class="bi bi-truck">
 </i>
-"Vendors"
+"Dienstleister"
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link" href="/Settings?tab=info">
 <i class="bi bi-info-circle">
 </i>
-"App Info"
+"App-Info"
 </a>
 </nav>
 <div class="page-content">
 <div class="d-flex justify-content-between align-items-center mb-3">
 <h5 class="mb-0">
-"Locations"
+"Lagerorte"
 </h5>
 <button class="btn btn-primary btn-sm" data-bs-target="#addLocationModal" data-bs-toggle="modal">
 <i class="bi bi-plus-lg me-1">
 </i>
-"Add Location"
+"Lagerort hinzufügen"
 </button>
+</div>
+<div class="d-none" id="check-place-note" role="status">
 </div>
 <div class="card">
 <div class="table-responsive">
@@ -146,13 +89,16 @@
 <thead class="table-light">
 <tr>
 <th>
-"Location"
+"Lagerort"
 </th>
 <th class="text-end">
-"Items"
+"Artikel"
+</th>
+<th class="text-center">
+"Prüfplatz"
 </th>
 <th class="text-end no-print">
-"Actions"
+"Aktionen"
 </th>
 </tr>
 </thead>
@@ -164,23 +110,28 @@
 <td class="text-end text-muted">
 "1"
 </td>
+<td class="text-center">
+<div class="form-check form-switch d-inline-block mb-0">
+<input aria-label="Prüfplatz" autocomplete="off" class="form-check-input" data-check-place="1" data-name="Shelf A" onchange="setCheckPlace(this)" role="switch" type="checkbox">
+</div>
+</td>
 <td class="text-end">
-<button class="btn btn-sm btn-outline-primary me-1" data-name="Shelf A" onclick="openManageLocationModal(this.dataset.name)" title="Manage items">
+<button class="btn btn-sm btn-outline-primary me-1" data-name="Shelf A" onclick="openManageLocationModal(this.dataset.name)" title="Artikel verwalten">
 <i class="bi bi-list-ul">
 </i>
 </button>
-<a aria-label="Print label" class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&show=locations&pick=1" title="Print label">
+<a aria-label="Etikett drucken" class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&show=locations&pick=1" title="Etikett drucken">
 <i class="bi bi-printer">
 </i>
 </a>
-<button class="btn btn-sm btn-outline-secondary me-1" data-id="1" data-name="Shelf A" onclick="openRenameLocationModal(this.dataset)" title="Rename">
+<button class="btn btn-sm btn-outline-secondary me-1" data-id="1" data-name="Shelf A" onclick="openRenameLocationModal(this.dataset)" title="Umbenennen">
 <i class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteLocation" class="d-inline" data-count="1" data-name="Shelf A" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
 <input name="id" type="hidden" value="1">
 <input name="items" type="hidden" value="1">
-<button class="btn btn-sm btn-outline-danger" title="Delete" type="submit">
+<button class="btn btn-sm btn-outline-danger" title="Löschen" type="submit">
 <i class="bi bi-trash">
 </i>
 </button>
@@ -195,23 +146,28 @@
 <td class="text-end text-muted">
 "3"
 </td>
+<td class="text-center">
+<div class="form-check form-switch d-inline-block mb-0">
+<input aria-label="Prüfplatz" autocomplete="off" class="form-check-input" data-check-place="2" data-name="Workbench" onchange="setCheckPlace(this)" role="switch" type="checkbox">
+</div>
+</td>
 <td class="text-end">
-<button class="btn btn-sm btn-outline-primary me-1" data-name="Workbench" onclick="openManageLocationModal(this.dataset.name)" title="Manage items">
+<button class="btn btn-sm btn-outline-primary me-1" data-name="Workbench" onclick="openManageLocationModal(this.dataset.name)" title="Artikel verwalten">
 <i class="bi bi-list-ul">
 </i>
 </button>
-<a aria-label="Print label" class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&show=locations&pick=2" title="Print label">
+<a aria-label="Etikett drucken" class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&show=locations&pick=2" title="Etikett drucken">
 <i class="bi bi-printer">
 </i>
 </a>
-<button class="btn btn-sm btn-outline-secondary me-1" data-id="2" data-name="Workbench" onclick="openRenameLocationModal(this.dataset)" title="Rename">
+<button class="btn btn-sm btn-outline-secondary me-1" data-id="2" data-name="Workbench" onclick="openRenameLocationModal(this.dataset)" title="Umbenennen">
 <i class="bi bi-pencil">
 </i>
 </button>
 <form action="/Settings?handler=DeleteLocation" class="d-inline" data-count="3" data-name="Workbench" method="post" onsubmit="return confirmDeleteLocation(this.dataset)">
 <input name="id" type="hidden" value="2">
 <input name="items" type="hidden" value="3">
-<button class="btn btn-sm btn-outline-danger" title="Delete" type="submit">
+<button class="btn btn-sm btn-outline-danger" title="Löschen" type="submit">
 <i class="bi bi-trash">
 </i>
 </button>
@@ -228,16 +184,16 @@
 <div class="d-flex align-items-center gap-1">
 <select class="form-select form-select-sm py-0" onchange="pgSz('locs-pg',this.value)" style="width:auto">
 <option value="5">
-"5 / page"
+"5 / Seite"
 </option>
 <option selected="" value="10">
-"10 / page"
+"10 / Seite"
 </option>
 <option value="50">
-"50 / page"
+"50 / Seite"
 </option>
 <option value="100">
-"100 / page"
+"100 / Seite"
 </option>
 </select>
 <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="locs-pg-prev" onclick="pgGo('locs-pg',-1)">
@@ -251,12 +207,18 @@
 </div>
 </div>
 </div>
+<p class="text-muted small mt-2 mb-0">
+<strong>
+"Prüfplatz"
+</strong>
+": Zurückgegebene Artikel warten hier bis zur Freigabe. Bis dahin sind sie nicht verfügbar."
+</p>
 <div class="modal fade" id="addLocationModal" tabindex="-1">
 <div class="modal-dialog modal-sm">
 <div class="modal-content">
 <div class="modal-header">
 <h5 class="modal-title">
-"Add Location"
+"Lagerort hinzufügen"
 </h5>
 <button class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
@@ -264,19 +226,19 @@
 <form action="/Settings?handler=CreateLocation" method="post">
 <div class="modal-body">
 <label class="form-label" for="add-loc-name">
-"Location Name"
+"Name des Lagerorts"
 <span class="text-danger">
 "*"
 </span>
 </label>
-<input autocomplete="off" class="form-control" id="add-loc-name" maxlength="200" name="name" placeholder="e.g. Shelf A3, Bin 12" required="" type="text">
+<input autocomplete="off" class="form-control" id="add-loc-name" maxlength="200" name="name" placeholder="z. B. Regal A3, Fach 12" required="" type="text">
 </div>
 <div class="modal-footer">
 <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn btn-primary" type="submit">
-"Add"
+"Hinzufügen"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
@@ -289,7 +251,7 @@
 <div class="modal-content">
 <div class="modal-header">
 <h5 class="modal-title">
-"Rename Location"
+"Lagerort umbenennen"
 </h5>
 <button class="btn-close" data-bs-dismiss="modal" type="button">
 </button>
@@ -300,13 +262,13 @@
 <input disabled="" id="renameLocMerge" name="mergeInto" type="hidden">
 <div class="mb-3">
 <label class="form-label">
-"Current name"
+"Aktueller Name"
 </label>
 <input class="form-control" id="renameLocFromDisplay" readonly="">
 </div>
 <div class="mb-3">
 <label class="form-label">
-"New name"
+"Neuer Name"
 <span class="text-danger">
 "*"
 </span>
@@ -314,21 +276,55 @@
 <input autocomplete="off" class="form-control" id="renameLocTo" maxlength="200" name="name" oninput="checkNewLocationName()" required="">
 </div>
 <p class="text-muted small mb-0" id="renameLocHint">
-"All items currently at this location will be updated. The printed label stays valid."
+"Alle Artikel an diesem Lagerort werden angepasst. Das gedruckte Etikett bleibt gültig."
 </p>
 <div class="alert alert-warning small py-2 mb-0 d-none" id="renameLocWarning">
 </div>
 </div>
 <div class="modal-footer">
 <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
-"Cancel"
+"Abbrechen"
 </button>
 <button class="btn btn-primary" id="renameLocSubmit" type="submit">
-"Rename"
+"Umbenennen"
 </button>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
+</div>
+</div>
+</div>
+<div class="modal fade" id="checkPlaceModal" tabindex="-1">
+<div class="modal-dialog">
+<div class="modal-content">
+<div class="modal-header">
+<h5 class="modal-title">
+"Prüfplatz"
+</h5>
+<button class="btn-close" data-bs-dismiss="modal" type="button">
+</button>
+</div>
+<div class="modal-body">
+<p id="check-place-why">
+</p>
+<ul class="small text-break" id="check-place-items">
+</ul>
+<label class="form-label" for="check-place-to">
+"Neuer Platz für diese Artikel"
+</label>
+<select autocomplete="off" class="form-select" id="check-place-to">
+</select>
+<div class="text-danger small mt-2 d-none" id="check-place-error">
+</div>
+</div>
+<div class="modal-footer">
+<button class="btn btn-secondary" data-bs-dismiss="modal" type="button">
+"Abbrechen"
+</button>
+<button class="btn btn-primary" id="check-place-save" onclick="moveAndSetCheckPlace()" type="button">
+"Speichern"
+</button>
+</div>
 </div>
 </div>
 </div>
@@ -337,7 +333,7 @@
 <div class="modal-content">
 <div class="modal-header">
 <h5 class="modal-title">
-"Items at"
+"Artikel am Lagerort"
 <span id="mgr-loc-name">
 </span>
 </h5>
@@ -351,12 +347,12 @@
 </div>
 <div class="d-none" id="mgr-content">
 <h6 class="fw-semibold mb-2">
-"Currently here"
+"Aktuell hier"
 </h6>
 <div class="mb-4" id="mgr-at-list">
 </div>
 <h6 class="fw-semibold mb-2">
-"Add an item to this location"
+"Artikel zu diesem Lagerort hinzufügen"
 </h6>
 <div class="d-flex gap-2">
 <select class="form-select form-select-sm" id="mgr-add-select">
@@ -364,7 +360,7 @@
 <button class="btn btn-sm btn-primary flex-shrink-0" onclick="mgrAddItem()" type="button">
 <i class="bi bi-plus-lg me-1">
 </i>
-"Add"
+"Hinzufügen"
 </button>
 </div>
 </div>

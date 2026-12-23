@@ -25,8 +25,8 @@ import { sentAgo } from './step7-helpers.ts';
 const LOGIN = [302, '/Auth/Login', ''];
 const REFUSED = { en: 'Insufficient permissions.', de: 'Keine Berechtigung.' } as const;
 const BUSY = 'Signing in is not possible just now. Try again in a minute.';
-/** The handlers of the item windows, which a script calls (#83) */
-const JSON_REFUSAL = ['SetItemCategory', 'SetItemLocation', 'SetItemTag', 'TogglePublicItem'];
+/** The handlers of the item windows (#83) and of the check place (#9), which a script calls */
+const JSON_REFUSAL = ['SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'TogglePublicItem'];
 
 const seen = async (res: Response): Promise<[number, string | null, string]> => [res.status, res.headers.get('location'), await res.text()];
 /** One POST handler "Try" for every role of the page. */
@@ -36,7 +36,7 @@ test('every handler of the page has its line in the route table, which tests/con
     const [get, post] = ['GET', 'POST'].map((method) => FORWARDED.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
     assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
     assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
-    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 36]);
+    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 37]);
     assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
     assert.deepEqual(get!.upload, { handler: 'DownloadBackup', roles: GET_HANDLERS['DownloadBackup']!.roles.join(','), maxBody: BODY_LIMITS.max });
     assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });

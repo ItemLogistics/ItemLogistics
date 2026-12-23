@@ -73,16 +73,23 @@ function object(value: unknown): Record<string, unknown> {
     return value as Record<string, unknown>;
 }
 
+/** The check place of a return; a row without one has no such member. */
+const checkOf = (record: Record<string, unknown>): { check?: string } =>
+    (record['check'] === undefined ? {} : { check: text(record, 'check') });
+
 /** One booking of a list (ItemPush): out = checked out, else returned. */
 export interface ItemPush {
     readonly out: boolean;
     readonly item: string;
     readonly who: string;
     readonly quantity: number;
+    /** The check place it came back to (#9), if any. */
+    readonly check?: string;
 }
 
 const checkedOut = (who: string, item: string): Push => ({ title: 'Item Checked Out', body: `${who} checked out ${item}`, tags: 'arrow_up', priority: 'default' });
-const returned = (who: string, item: string): Push => ({ title: 'Item Returned', body: `${who} returned ${item}`, tags: 'white_check_mark', priority: 'low' });
+const inCheck = (place: string | undefined): string => (place === undefined ? '' : ` (in check: ${place})`);
+const returned = (who: string, item: string, check?: string): Push => ({ title: 'Item Returned', body: `${who} returned ${item}${inCheck(check)}`, tags: 'white_check_mark', priority: 'low' });
 
 /** BatchPush.MaxBytes (before 6c): a little room below ntfy's 4096, above which a message arrives as a file. */
 export const BATCH_MAX_BYTES = 4000;
@@ -100,14 +107,14 @@ export function batchTitle(pushes: readonly ItemPush[]): { title: string; tags: 
 
 /** BatchPush.Body (before 6c): one line per kind, item and person in the order first seen, cut below maxBytes with "…and N more". */
 export function batchBody(pushes: readonly ItemPush[], maxBytes = BATCH_MAX_BYTES): string {
-    const groups = new Map<string, { out: boolean; item: string; who: string; quantity: number }>();
+    const groups = new Map<string, { out: boolean; item: string; who: string; quantity: number; check?: string }>();
     for (const p of pushes) {
-        const key = JSON.stringify([p.out, p.item, p.who]);
+        const key = JSON.stringify([p.out, p.item, p.who, p.check]);
         const group = groups.get(key);
         if (group) group.quantity += p.quantity;
         else groups.set(key, { ...p });
     }
-    const lines = [...groups.values()].map((g) => `${g.who} ${g.out ? 'checked out' : 'returned'} ${g.quantity}x ${g.item}`);
+    const lines = [...groups.values()].map((g) => `${g.who} ${g.out ? 'checked out' : 'returned'} ${g.quantity}x ${g.item}${inCheck(g.check)}`);
     let body = '';
     for (let i = 0; i < lines.length; i++) {
         const rest = lines.length - i - 1;
@@ -126,13 +133,13 @@ function batch(record: Record<string, unknown>, on: NoticeSwitches): Push | null
     const pushes: ItemPush[] = list.map((value) => {
         const p = object(value);
         if (typeof p['out'] !== 'boolean') throw new BadRow('out is not a boolean');
-        return { out: p['out'], item: text(p, 'item'), who: text(p, 'who'), quantity: count(p, 'quantity') };
+        return { out: p['out'], item: text(p, 'item'), who: text(p, 'who'), quantity: count(p, 'quantity'), ...checkOf(p) };
     });
     const wanted = pushes.filter((p) => (p.out ? on.checkout : on.checkin));
     if (wanted.length === 0) return null;
     if (wanted.length === 1) {
         const [p] = wanted as [ItemPush];
-        return p.out ? checkedOut(p.who, p.item) : returned(p.who, p.item);
+        return p.out ? checkedOut(p.who, p.item) : returned(p.who, p.item, p.check);
     }
     const { title, tags } = batchTitle(wanted);
     return { title, body: batchBody(wanted), tags, priority: wanted.some((p) => p.out) ? 'default' : 'low' };
@@ -157,7 +164,7 @@ export function noticePush(name: string, payload: unknown, on: NoticeSwitches): 
                 : { ...checkedOut(by, text(p, 'item')), body: `${by} (${client}) checked out ${text(p, 'item')}` };
         }
         case 'checkin':
-            return on.checkin ? returned(text(p, 'by'), text(p, 'item')) : null;
+            return on.checkin ? returned(text(p, 'by'), text(p, 'item'), checkOf(p).check) : null;
         case 'batch':
             return batch(p, on);
         case 'lost':

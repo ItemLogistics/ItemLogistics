@@ -21,7 +21,7 @@ function load(localStorage = storage()) {
     const page = { console, localStorage, navigator: { languages: ['en'] }, document: { addEventListener() {}, documentElement: { lang: 'en' } } };
     page.window = page;
     vm.createContext(page);
-    for (const name of ['i18n.js', 'scan-list-core.js', 'scan-list.js'])
+    for (const name of ['i18n.js', 'location-card.js', 'scan-list-core.js', 'scan-list.js'])
         vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page.scanList;
 }
@@ -72,7 +72,7 @@ test('several people have it: the row asks whose it is', () => {
     const item = drill({ activeCheckouts: [anna, ben] });
     const asked = meaning(row(item), null);
     assert.equal(asked.problem, 'Several people have it. Whose is it?');
-    assert.deepEqual(asked.ask.map(r => r.id), [1, 2]);
+    assert.deepEqual([...asked.ask.map(r => r.id)], [1, 2]);
 
     const chosen = meaning(row(item, 1, { recordId: 2 }), null);
     assert.equal(chosen.problem, undefined);
@@ -232,7 +232,8 @@ test('the request sends a move as one piece, and the Terminal says what waits wh
     const { request, openText } = loadCore({ localStorage: storage() });
     const body = request('r1', [row(drill(), 2), row(screws, 3)], shelfB, 'J-1');
     assert.deepEqual(JSON.parse(JSON.stringify(body)), { requestId: 'r1', rows: [{ itemId: 7, quantity: 2, recordId: 1, moveAll: false }, { itemId: 8, quantity: 1, recordId: null, moveAll: false }],
-        locationId: 2, to: null, clientId: null, jobNumber: 'J-1' });
+        locationId: 2, check: false, to: null, clientId: null, jobNumber: 'J-1' });
+    assert.equal(request('r2', [], toAnna, null).check, null);
     assert.equal(openText({ old: [], more: 0 }), null);
     assert.equal(openText({ old: [], more: 2 }).text.startsWith('2 more open bookings are waiting'), true);
     const said = openText({ old: [{ rows: [row(screws)] }], more: 0 });
@@ -261,4 +262,97 @@ test('a quantity typed into a row and not confirmed counts before the rows are d
     elsewhere.inBox = false;
     typing(elsewhere);
     assert.deepEqual([rows[1].quantity, elsewhere.blurred], [3, false]);
+});
+
+const returns = { place: { id: 9, name: 'Returns', check: true } };
+const held = (id, quantity = 1, place = { id: 9, name: 'Returns' }) => ({ id, checkedOutBy: 'In check: x', quantity, checkedOutAt: `2026-12-0${id}T08:00:00Z`, check: place });
+
+test('onto a check place: the one person first with the shelf as the other choice, the shelf alone, several people', () => {
+    const one = meaning(row(drill()), returns);
+    assert.deepEqual([one.text, one.problem, one.record.id, [...one.ask.map(r => r.id)]], ['Return from Anna, then into check', null, 1, [1, 0]]);
+    const shelf = meaning(row(drill(), 2, { recordId: 0 }), returns);
+    assert.deepEqual([shelf.text, shelf.record.quantity], ['From the shelf into check', 7]);
+    const none = meaning(row(drill({ activeCheckouts: [] })), returns);
+    assert.deepEqual([none.text, none.ask], ['From the shelf into check', null]);
+    assert.equal(meaning(row(drill({ activeCheckouts: [] }), 8), returns).problem, 'Only 7 available. Cannot check out 8.');
+    assert.equal(meaning(row(drill(), 4), returns).problem, 'Anna has only 3 of them.');
+    const both = meaning(row(drill({ availableQuantity: 0, activeCheckouts: [anna, ben] })), returns);
+    assert.deepEqual([both.problem, both.question, both.record], ['Several people have it. Whose is it?', true, null]);
+    assert.equal(meaning(row(drill({ activeCheckouts: [anna, ben] })), returns).problem, 'Which pieces are meant?', 'the shelf is a choice too');
+    assert.equal(meaning(row(screws), returns).problem, 'Screws is a consumable. Only reusable items can go into check.');
+    const full = drill({ availableQuantity: 0, activeCheckouts: [held(3)] });
+    assert.equal(meaning(row(full), returns).problem, 'Drill is already in check at Returns.');
+});
+
+test('pieces in check: one entry for each place, released onto a shelf, and moved to another check place', () => {
+    const item = drill({ availableQuantity: 7, activeCheckouts: [held(5), held(4), held(3)] });    // the newest first, as the status has them
+    const back = meaning(row(item, 3), null);
+    assert.deepEqual([back.text, back.problem, back.ask, back.record.id, back.record.checkedOutBy], ['Check finished. Usual place stays Shelf A', undefined, null, 3, 'In check: Returns']);
+    assert.equal(meaning(row(item, 4), null).problem, 'Only 3 in check at Returns.');
+    assert.equal(meaning(row(item), shelfB).text, 'Check finished. Usual place stays Shelf A');
+    assert.equal(meaning(row(item), shelfB).canMoveAll, true);
+    assert.equal(meaning(row(item, 1, { moveAll: true }), shelfB).text, 'Check finished. Usual place becomes Shelf B');
+    assert.equal(meaning(row(drill({ location: null, activeCheckouts: [held(3)] })), shelfB).text, 'Check finished. Usual place becomes Shelf B');
+    const mixed = drill({ activeCheckouts: [held(4), anna, held(3)] });
+    assert.deepEqual([meaning(row(mixed), null).problem, meaning(row(mixed), null).ask.length], ['Which pieces are meant?', 2]);
+    assert.equal(meaning(row(mixed, 1, { recordId: 4 }), null).record.id, 3, 'any record of the entry names it');
+    assert.equal(meaning(row(mixed), null).ask[0].checkedOutAt, '2026-12-03T08:00:00Z', 'with the date of the oldest');
+    const at = (id, checkedOutAt) => ({ ...held(3), id, checkedOutAt });
+    const oldest = (...records) => meaning(row(drill({ activeCheckouts: records })), null).record.id;
+    assert.equal(oldest(at(8, '2026-12-03T08:00:00.5Z'), at(9, '2026-12-03T08:00:00Z')), 9, 'by the time, not by the text or the id');
+    assert.equal(oldest(at(9, '2026-12-03T08:00:00Z'), at(8, '2026-12-03T08:00:00Z')), 8, 'parts of one record: the first');
+    const second = { place: { id: 10, name: 'Second', check: true } };
+    assert.equal(meaning(row(item), second).question, true, 'in check and on the shelf: nothing is guessed');
+    assert.equal(meaning(row(item, 1, { recordId: 3 }), second).text, 'Put into check');
+    assert.equal(meaning(row(drill({ activeCheckouts: [held(3, 1, { id: null, name: null })] })), null).record.checkedOutBy, 'In check');
+});
+
+// A page with location-card.js, and elements with what the offer of the card uses of them
+function cardPage() {
+    const element = tag => ({ tag, attributes: {}, children: [], handlers: {}, disabled: false,
+        get value() { return this.typed ?? this.attributes.value; }, set value(text) { this.typed = text; },
+        setAttribute(name, value) { this.attributes[name] = value; }, appendChild(child) { this.children.push(child); },
+        addEventListener(name, handler) { this.handlers[name] = handler; } });
+    const page = { console, navigator: { languages: ['en'] },
+        document: { documentElement: { lang: 'en' }, createElement: element, createTextNode: text => ({ text, children: [], attributes: {} }) } };
+    page.window = page;
+    vm.createContext(page);
+    for (const name of ['i18n.js', 'location-card.js', 'scan-list-core.js'])
+        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+    return page;
+}
+const inside = (node, name) => name in node.attributes ? node : node.children.reduce((found, child) => found ?? inside(child, name), null);
+
+test('the button of the card: a second tap after a lost answer is the same request, another quantity a new one', async () => {
+    const page = cardPage(), sent = [], said = [];
+    let answer = () => Promise.reject('No connection.');
+    page.apiSend = (url, body) => { sent.push(JSON.parse(JSON.stringify({ url, ...body }))); return answer(); };
+    const offer = page.checkOffer({ id: 9, name: 'Returns', check: true }, drill(), { move: 'btn' },
+        { moved: message => said.push(`moved: ${message}`), failed: message => said.push(`failed: ${message}`) });
+    const field = inside(offer, 'data-check-qty'), button = inside(offer, 'data-check');
+    const tap = async () => { button.handlers.click(); assert.deepEqual([button.disabled, field.disabled], [true, true]); await new Promise(setImmediate); };
+    const type = value => { field.value = value; field.handlers.change(); };
+    await tap();
+    assert.deepEqual([button.disabled, field.disabled], [false, false], 'it can be tapped again');
+    await tap();
+    type('3');
+    await tap();
+    type('99');
+    assert.equal(field.value, '3', 'at most what the person has');
+    answer = () => Promise.resolve({});
+    await tap();
+    assert.deepEqual(sent.map(({ url, locationId, check, rows }) => [url, locationId, check, rows.length, rows[0].quantity, rows[0].recordId]),
+        [1, 1, 3, 3].map(quantity => ['/api/scan/move', 9, true, 1, quantity, 1]));
+    const ids = sent.map(body => body.requestId);
+    assert.equal(ids[1], ids[0]);
+    assert.equal(new Set([ids[0], ids[2], ids[3]]).size, 3);
+    assert.deepEqual(said, [...Array(3).fill('failed: No connection.'), 'moved: 3 items are in check at Returns.']);
+});
+
+test('the button, the message and the request for a check place; 0 is sent as it is', () => {
+    const { scanListCore: core } = cardPage();
+    assert.equal(buttonText([row(drill(), 2)], returns), 'Put 2 into check at Returns');
+    assert.deepEqual([1, 2].map(n => core.doneText(n, returns)), ['1 item is in check at Returns.', '2 items are in check at Returns.']);
+    const sent = core.request('x', [row(drill(), 2, { recordId: 0 }), row(drill())], returns, null);
+    assert.deepEqual([sent.locationId, sent.check, sent.rows.map(r => [r.quantity, r.recordId])], [9, true, [[2, 0], [1, 1]]]);
 });

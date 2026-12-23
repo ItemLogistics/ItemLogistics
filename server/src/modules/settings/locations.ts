@@ -1,27 +1,33 @@
 // The tab "Locations" of the Settings page (#65 step 11; _Locations.cshtml before): the list, the windows that add, rename (or
-// put together) and fill a location, and their handlers. The rules are in stock/locations.ts and stock/item-location.ts,
+// put together) and fill a location or make it a check place (#9), and their handlers. The rules are in stock/locations.ts and stock/item-location.ts,
 // the script is wwwroot/js/settings-locations.js.
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { PageContext } from '../../pages/context.ts';
-import { html, type Html } from '../../pages/html.ts';
+import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { setItemLocation as placeItem } from '../../stock/item-location.ts';
 import * as places from '../../stock/locations.ts';
 import { language } from '../../visitor.ts';
-import { jsonAnswer, number, textOrNull } from './answer.ts';
+import { flag, jsonAnswer, number, textOrNull } from './answer.ts';
 import { bookClick, bookForm } from './booking.ts';
 import { pageSizes, twoLists } from './item-list.ts';
 import type { Run, TabContent } from './types.ts';
 
 const TAB = 'locations';
 
-function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items }: places.LocationRow): Html {
+function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, check }: places.LocationRow): Html {
     const { t } = ctx.texts;
     return html`
                         <tr>
                             <td class="fw-semibold">${name}</td>
                             <td class="text-end text-muted">${items}</td>
+                            <td class="text-center">
+                                <div class="form-check form-switch d-inline-block mb-0">
+                                    <input type="checkbox" class="form-check-input" role="switch" autocomplete="off" data-check-place="${id}"
+                                           data-name="${name}" onchange="setCheckPlace(this)" aria-label="${t('Check place')}"${attrs({ checked: check })}>
+                                </div>
+                            </td>
                             <td class="text-end">
                                 <button class="btn btn-sm btn-outline-primary me-1"
                                         data-name="${name}" onclick="openManageLocationModal(this.dataset.name)"
@@ -61,6 +67,7 @@ function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.L
         return;
     }
     yield html`
+    <div id="check-place-note" class="d-none" role="status"></div>
     <div class="card">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -68,6 +75,7 @@ function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.L
                     <tr>
                         <th>${t('Location')}</th>
                         <th class="text-end">${t('Items')}</th>
+                        <th class="text-center">${t('Check place')}</th>
                         <th class="text-end no-print">${t('Actions')}</th>
                     </tr>
                 </thead>
@@ -87,7 +95,8 @@ function* list(ctx: PageContext, raw: Uint8Array | null, rows: readonly places.L
                 <button class="btn btn-sm btn-outline-secondary py-0 px-2" id="locs-pg-next" onclick="pgGo('locs-pg',1)">&#8250;</button>
             </div>
         </div>
-    </div>`;
+    </div>
+    <p class="text-muted small mt-2 mb-0"><strong>${t('Check place')}</strong>: ${t('Returned items wait here until they are released. Until then they are not available.')}</p>`;
 }
 
 const windows = ({ texts: { t, THtml } }: PageContext, raw: Uint8Array | null): Html => html`
@@ -142,6 +151,28 @@ const windows = ({ texts: { t, THtml } }: PageContext, raw: Uint8Array | null): 
                 </div>
                 ${tokenField(raw)}
             </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="checkPlaceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">${t('Check place')}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="check-place-why"></p>
+                <ul id="check-place-items" class="small text-break"></ul>
+                <label class="form-label" for="check-place-to">${t('New place for these items')}</label>
+                <select id="check-place-to" class="form-select" autocomplete="off"></select>
+                <div id="check-place-error" class="text-danger small mt-2 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('Cancel')}</button>
+                <button type="button" class="btn btn-primary" id="check-place-save" onclick="moveAndSetCheckPlace()">${t('Save')}</button>
+            </div>
         </div>
     </div>
 </div>
@@ -201,7 +232,8 @@ export const locationItemsJson: Run = async (r) => {
     return jsonAnswer({ atLocation: inside, others });
 };
 
-export const locationsJson: Run = (r) => jsonAnswer(places.locationRows(r.db, language(r.c)).map((l) => l.name));
+/** The names an item can have as its usual place, so none of a check place. */
+export const locationsJson: Run = (r) => jsonAnswer(places.locationRows(r.db, language(r.c)).filter((l) => !l.check).map((l) => l.name));
 
 export const createLocation: Run = (r) => {
     const name = textOrNull(r.form, 'name');
@@ -226,3 +258,10 @@ export const deleteLocation: Run = (r) => bookForm(r, TAB, (change) => {
 
 export const setItemLocation: Run = (r) =>
     bookClick(r, (change) => placeItem(change, number(r.form, 'itemId') ?? 0, textOrNull(r.form, 'newLocation')));
+
+/** Makes a location a check place, or an ordinary one again. Its items are listed when they need another place first (moveTo). */
+export const setCheckPlace: Run = (r) => bookClick(r, (change) => {
+    const on = flag(r.form, 'on') === true;
+    const name = places.setCheckPlace(change, number(r.form, 'id') ?? 0, on, number(r.form, 'moveTo'));
+    return { message: on ? r.t("'{0}' is now a check place.", name) : r.t("'{0}' is no longer a check place.", name) };
+}, (error) => (error instanceof places.ItemsThere ? { items: error.items.map((i) => ({ ...i })), more: error.more } : {}));
