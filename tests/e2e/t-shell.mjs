@@ -13,8 +13,10 @@
 // language switch both ways and sets the chosen theme; the sign-in and public pages set only APP_TZ. Fails on any
 // answer 400 of the app as well, but the one asked for. Last, as Admin with the Reports module switched off on the Settings page
 // (#65 step 9): no link to the reports in the frame, on the dashboard, beside a location or in the maintenance settings, their
-// page and files an empty 404; switched on again, all of it is back. The settings and items it changes are put back at the end.
-import { open, launch, ok, summary, dbFile, WAIT_MS } from './lib.mjs';
+// page and files an empty 404 to a script; opened in the browser, that page and an address without a page show the page "not found" (#170), also
+// through the service worker; not signed in the browser shows its own error page. Switched on again, all of it is back. The settings
+// and items it changes are put back at the end.
+import { open, launch, ok, out, summary, dbFile, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2], base = `http://localhost:${port}`;
@@ -197,6 +199,31 @@ async function toggleReports(page, on) {
   return storedModules().reports === on;
 }
 
+// The page "not found" in the frame, in German: an address without a page, and the Reports page while its module is off
+async function notFound(page, w) {
+  w.refused = 404;     // the browser logs each page that answers 404
+  const seen = async url => { w.at = url; const answer = await page.goto(url); return { status: answer.status(), menu: await page.locator('#topnav a[href="/Inventory"]').count() > 0,
+    text: await page.innerText('#page-not-found'), title: await page.title(), modules: await page.locator('#page-not-found a[href="/Settings?tab=modules"]').count() }; };
+  const none = await seen('/gibt/es/nicht?a=1');
+  ok(none.status === 404 && none.menu && none.title.startsWith('Seite nicht gefunden') && none.text.includes('Unter dieser Adresse gibt es keine Seite.') && !none.modules,
+    'not found: a page of our own with the menu, in German', none);
+  await page.screenshot({ path: `${out(port)}not-found.png` });
+  const en = await switchLanguage(page, 'en'), title = await page.title(), de = await switchLanguage(page, 'de');
+  ok(en.address === '/gibt/es/nicht?a=1' && en.lang === 'en' && title.startsWith('Page not found') && de.address === en.address && de.lang === 'de',
+    'not found: the language switch comes back to the address', [en, title, de]);
+  // A reload goes through the service worker, which has taken over the page by then
+  await page.waitForFunction(() => navigator.serviceWorker.controller); await page.reload();
+  ok(await page.locator('#page-not-found').count() === 1, 'not found: the same page through the service worker');
+  const off = await seen('/Reports?tab=activity');
+  ok(off.status === 404 && off.menu && off.text.includes('Das Modul „Berichte“ ist deaktiviert.') && off.modules === 1, 'reports off: its page says that the module is off', off);
+  await page.screenshot({ path: `${out(port)}module-off.png` });
+  await Promise.all([page.waitForNavigation(), page.click('#page-not-found a[href="/Settings?tab=modules"]')]);
+  ok(await page.locator('form[action="/Settings?handler=ToggleModule"]').count() > 0, 'reports off: the link leads to the modules');
+  await page.goto('/gibt/es/nicht'); await Promise.all([page.waitForNavigation(), page.click('#page-not-found a[href="/"]')]);
+  ok(new URL(page.url()).pathname === '/', 'not found: the button leads to the dashboard');
+  w.refused = false;
+}
+
 async function reportsOff() {
   const w = { at: 'sign-in', errors: [] }, old = stored('module.reports.enabled');
   let browser;
@@ -224,7 +251,8 @@ async function reportsOff() {
     w.at = 'reports off'; w.refused = 404;     // the browser logs the refusals it asked for
     const off = await answers(page);
     w.refused = false;
-    ok(off.every(a => a === '404 false'), 'reports off: the page and its files are an empty 404', off);
+    ok(off.every(a => a === '404 false'), 'reports off: the page and its files are an empty 404 to a script', off);
+    await notFound(page, w);
     ok(await toggleReports(page, true), 'reports: switched on again');
     const after = await counts(page), back = await answers(page);
     ok(JSON.stringify(after) === JSON.stringify(on) && back.every(a => a === '200 true'), 'reports on again: the links, the page and its files are back', { after, back });
@@ -263,6 +291,10 @@ async function anonymous() {
       await page.goto(u); const values = await pageValues(page), zone = storedZone();
       ok(values.tz === zone && !values.signedInOnly.length, `not signed in: ${u} sets only the time zone`, { values, zone });
     }
+    // The last step: the console message comes after goto has failed, so it stays expected until the browser is closed
+    w.at = 'not found'; w.refused = 404;
+    const own = await page.goto('/gibt/es/nicht').then(async () => (await page.content()).length, e => e.message);
+    ok(String(own).includes('ERR_HTTP_RESPONSE_CODE_FAILURE'), 'not signed in: an address without a page tells nothing, the browser shows its own page', own);
   } catch (e) {
     ok(false, 'not signed in: the run went through', `at ${w.at}: ${e.message.split('\n')[0]}`);
   } finally {

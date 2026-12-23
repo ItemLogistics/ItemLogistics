@@ -7,6 +7,7 @@
 // The order decides the answer: a file needs neither sign-in nor setup; a role is refused before the token is looked at,
 // and both before the first run sends everything to the setup; an unknown path (404) and a method no route takes (405) are
 // answered last. /Error was a Razor page: it takes every method, and checks its token only after the first run.
+// A 404 for a page a signed-in visitor opens in the browser is shown as a page of our own (not-found.ts).
 import type { HttpBindings } from '@hono/node-server';
 import { KEY_HEADER } from '../app.ts';
 import type { AppInfo } from '../lib/app-info.ts';
@@ -19,6 +20,7 @@ import { CULTURE_HEADER, SENT_HEADER } from '../visitor.ts';
 import { clientHeaders, isInternal, type ProxySettings, type RequestAddress, type requestAddress } from './addresses.ts';
 import { checkHead } from './limits.ts';
 import { readTarget, type Match, type Matcher } from './match.ts';
+import { notFoundMatch } from './not-found.ts';
 
 /** The front as the listeners call it (hosting/listen.ts). */
 export type Front = (request: Request, env: HttpBindings) => Response | Promise<Response>;
@@ -143,6 +145,15 @@ async function callApp(call: FrontCall, path: string, method: string, parts: Fro
     return steps.limits(call, bodiless ? null : call.body ?? call.request.body, send);
 }
 
+/** The 404 of an address, or the page that says so. Should the app fail to make the page, the 404 without a body stays. */
+async function notFound(call: FrontCall, plain: Response, parts: FrontParts, steps: Steps): Promise<Response> {
+    const match = notFoundMatch(call);
+    if (match === null) return plain;
+    call.match = match;
+    const page = await callApp(call, match.path, call.request.method, parts, steps);
+    return page.status === 404 ? page : plain;
+}
+
 async function answer(request: Request, env: HttpBindings, parts: FrontParts, steps: Steps): Promise<Response> {
     const { incoming } = env;
     const head = checkHead(incoming);
@@ -170,9 +181,12 @@ async function answer(request: Request, env: HttpBindings, parts: FrontParts, st
         : first(steps.visitor, steps.token, steps.docs, steps.firstRun));
     if (refused !== null) return refused;
 
-    if (match.kind === 'none') return new Response(null, { status: 404, headers: { 'Content-Length': '0' } });
+    if (match.kind === 'none') return notFound(call, new Response(null, { status: 404, headers: { 'Content-Length': '0' } }), parts, steps);
     if (match.kind === 'method') return new Response(null, { status: 405, headers: { Allow: match.allow } });
-    if (!isError) return callApp(call, match.path, request.method, parts, steps);
+    if (!isError) {
+        const answered = await callApp(call, match.path, request.method, parts, steps);
+        return answered.status === 404 ? notFound(call, answered, parts, steps) : answered;
+    }
     if (request.method === 'OPTIONS') return new Response(null, { status: 200 });
     // In a frame like a page; its entry does not say so, because the route list has no HEAD row for it (routes/table.ts)
     call.match = { ...match, entry: { ...match.entry, page: true } };

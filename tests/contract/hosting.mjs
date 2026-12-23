@@ -53,6 +53,12 @@ const PATHS = [
         'absolute-own-host': 'http://127.0.0.1:5051/Reports?a=1', 'absolute-other-host': 'http://other.example.test/Reports', 'no-slash': 'Reports', 'star': '*',
         'api': '/api/vendors', 'api-other-case': '/API/Vendors/', 'api-double': '/api//vendors',
     }).map(([name, target]) => get(name, target, { as: BOTH })),
+    // Opened in the browser (#170)
+    ...Object.entries({ 'unknown': '/nope', 'unknown-html': '/nope.html?a=1', 'unknown-file': '/css/nope.css', 'unknown-api': '/api/nope' })
+        .map(([name, target]) => get(`${name}-opened`, target, { as: BOTH, headers: [['Accept', 'text/html']] })),
+    get('unknown-opened-head', '/nope', { as: BOTH, method: 'HEAD', headers: [['Accept', 'text/html']] }),
+    get('unknown-opened-de', '/nope', { as: ['viewer'], headers: [['Accept', 'text/html'], ['Accept-Language', 'de']] }),
+    get('unknown-prefetch', '/nope', { as: ['viewer'], headers: [['Accept', 'text/html'], ['Sec-Purpose', 'prefetch']] }),
     get('empty-target', '/', { as: BOTH, head: 'GET  HTTP/1.1\r\nHost: 127.0.0.1:5051\r\n\r\n' }),
     // {id:int}: a 32-bit number
     ...Object.entries({
