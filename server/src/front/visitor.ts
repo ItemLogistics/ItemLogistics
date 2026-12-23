@@ -11,7 +11,6 @@
 //     role: 403 under /api, else to the sign-in page;
 //   - when the sign-in cannot be checked (the database is locked), 503 where one is needed, and nobody is signed out.
 import { randomBytes } from 'node:crypto';
-import { KEY_HEADER } from '../app.ts';
 import { decodeQueryPart, unescapeDataString } from '../lib/aspnet-query.ts';
 import type { DbAccess } from '../lib/db-access.ts';
 import { equalsIgnoreCase, escapeDataString, lowerChar, upperChar } from '../lib/dotnet-case.ts';
@@ -26,7 +25,7 @@ import { parseCookies, sessionValue } from '../signin/cookies.ts';
 import { ZONE_SETTING } from '../signin/pages/setup.ts';
 import { isToken } from '../signin/rules.ts';
 import { isBusy, type SignedIn } from '../signin/store.ts';
-import { CULTURE_HEADER, ROLES_HEADER, SENT_HEADER, USER_HEADER } from '../visitor.ts';
+import { ROLES_HEADER, USER_HEADER } from '../visitor.ts';
 import { closed, type FrontCall, type FrontParts, type Step } from './pipeline.ts';
 
 /** An answer without a body. */
@@ -178,7 +177,7 @@ export function titleCase(name: string): string {
 export const accountKey = (user: Pick<SignedIn, 'userId' | 'createdAt'>): string => `${user.userId}-${efTicks(user.createdAt).toString(16)}`;
 
 /** The query without the messages of the page before, written anew: the language links come back with it. */
-const MESSAGES: readonly string[] = ['success', 'error', 'importResult'];
+const MESSAGES: readonly string[] = ['success', 'error', 'importResult', 'imported', 'problem'];
 function keptQuery(query: string): string {
     const byName = new Map<string, { name: string; readonly values: string[] }>();
     for (const pair of query.slice(1).split('&')) {
@@ -216,61 +215,29 @@ function requestId(): string {
     return `${[...bytes.subarray(0, 13)].map((b) => ID_LETTERS[b & 31]).join('')}:${bytes.toString('hex', 13).toUpperCase()}`;
 }
 
-/** What the headers need beside the request. */
-export interface AppSide {
-    /** The key of this start (../key.ts): the app answers only requests that carry it */
-    readonly key: string;
-    /** The first 8 hex digits of the commit the package was built from: a new build is a new service worker */
-    readonly build: string;
-    /** A newer version, once something looks for one */
-    readonly update?: ShellContext['update'];
-}
-
 /** What a page's frame shows of the request, the sign-in and the server (../pages/context.ts). */
-export function shellOf(call: FrontCall, parts: FrontParts, side: AppSide): ShellContext {
+export function shellOf(call: FrontCall, parts: FrontParts): ShellContext {
     const { user, address } = call;
     const path = decodedPath(call.path);
     const tz = zoneSetting(parts.db);
     return {
         v: SHELL_VERSION, path, returnUrl: escapeDataString(uriPath(path) + keptQuery(call.query)),
         https: address.scheme === 'https', host: address.host, client: address.remote, trace: requestId(), year: new Date().getFullYear(),
-        tz, zone: isZone(tz) ? tz : processZone(), sw: `/sw.js?v=${escapeDataString(`${parts.info.version}-${side.build}`)}`,
-        update: side.update ?? null,
+        tz, zone: isZone(tz) ? tz : processZone(), // A new build is a new service worker
+        sw: `/sw.js?v=${escapeDataString(`${parts.info.version}-${parts.commit.slice(0, 8)}`)}`,
+        update: null, // no package names a repository to ask (lib/update-check.ts)
         user: user === null ? null : { displayName: titleCase(user.name), name: user.name, account: accountKey(user), csrf: user.csrf },
     };
 }
 
-const INTERNAL = 'x-internal-';
-// With _ for - too: some programs take the two for the same. Headers gives every name in lower case
-const plainName = (name: string): string => name.replaceAll('_', '-');
-const isInternal = (name: string): boolean => plainName(name).startsWith(INTERNAL);
-/** A header a client may not pass to the app: the internal ones, and those of a proxy, which the front has read. */
-const isKeptBack = (name: string): boolean =>
-    isInternal(name) || ['x-forwarded-', 'x-original-'].some((start) => plainName(name).startsWith(start)) || plainName(name) === 'forwarded';
-
-/**
- * The headers of the request to the app: the client's without those it may not send, then the front's own. Built just
- * before the call: X-Internal-Sent is when the time of a booking starts (../lib/guard.ts bookingTime).
- */
-export function appHeaders(call: FrontCall, parts: FrontParts, side: AppSide): Headers {
-    const headers = new Headers();
-    for (const [name, value] of call.request.headers) if (!isKeptBack(name)) headers.append(name, value);
+/** The headers that tell the app who the visitor is, and on a page what its frame shows; the front's others are in pipeline.ts. */
+export function visitorHeaders(call: FrontCall, parts: FrontParts): Record<string, string> {
     const { user, match } = call;
-    if (user !== null) {
-        headers.set(ROLES_HEADER, user.role);
-        headers.set(USER_HEADER, Buffer.from(JSON.stringify({ id: user.userId, username: user.username, account: accountKey(user) })).toString('base64url'));
-    }
-    if (match?.kind === 'route' && match.entry.page === true) headers.set(SHELL_HEADER, encodeShell(shellOf(call, parts, side)));
-    headers.set(CULTURE_HEADER, call.language);
-    headers.set(KEY_HEADER, side.key);
-    headers.set(SENT_HEADER, String(process.hrtime.bigint()));
-    return headers;
-}
-
-/** The app's answer without its internal headers, which no client sees. X-Internal-Reload needs nothing: zoneSetting keeps no old value. */
-export function withoutInternalHeaders(answer: Response): Response {
-    if (![...answer.headers.keys()].some(isInternal)) return answer;
-    const headers = new Headers();
-    for (const [name, value] of answer.headers) if (!isInternal(name)) headers.append(name, value);
-    return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers });
+    return {
+        ...(user === null ? {} : {
+            [ROLES_HEADER]: user.role,
+            [USER_HEADER]: Buffer.from(JSON.stringify({ id: user.userId, username: user.username, account: accountKey(user) })).toString('base64url'),
+        }),
+        ...(match?.kind === 'route' && (match.entry.page === true || match.entry.shell === true) ? { [SHELL_HEADER]: encodeShell(shellOf(call, parts)) } : {}),
+    };
 }

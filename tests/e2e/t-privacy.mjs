@@ -2,8 +2,8 @@
 // says there is no connection, step 8e); the switches for tunnels, update checks and map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
 import { open, out, program } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { readFileSync, readlinkSync } from 'node:fs';
-const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), wt=process.argv[3]||readlinkSync(`/proc/${readFileSync(`${H}.data/pid-${port}`,'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/,''), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
+import { readFileSync } from 'node:fs';
+const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), wt=process.argv[3]||readFileSync(`${H}.data/wt-${port}`,'utf8').trim(), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
 let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
 const app=(...a)=>execFileSync(H+'app.sh',a,{stdio:['ignore','ignore','inherit']});

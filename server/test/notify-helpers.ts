@@ -20,9 +20,9 @@ export const notifyDb = (t: { after(fn: () => void): void }, options: { wal?: bo
 // The tests' own connections wait for a lock as the app's do: a server under test writes every few milliseconds.
 const open = (file: string): DatabaseSync => new DatabaseSync(file, { timeout: 5_000 });
 
-/** Waits until done() holds, at most 5 s (a fixed pause is too short on a busy machine). */
-export async function until(done: () => boolean): Promise<void> {
-    for (let i = 0; i < 250 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+/** Waits until done() holds, at most 5 s or ms (a fixed pause is too short on a busy machine). */
+export async function until(done: () => boolean, ms = 5_000): Promise<void> {
+    for (let i = 0; i < ms / 20 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
 }
 
 export function sql(file: string, statement: string, ...values: Value[]): void {

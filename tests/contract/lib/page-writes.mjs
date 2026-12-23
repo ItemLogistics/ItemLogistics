@@ -13,7 +13,7 @@ import { signIn } from './identities.mjs';
 import { dbFile } from './db-rows.mjs';
 import { PASSWORD } from './fixtures.mjs';
 
-export const signedIn = async (baseUrl, jar) => (await send(baseUrl, { path: '/Inventory', jar })).status === 200;
+export const signedIn = async (baseUrl, jar) => (await send(baseUrl, { path: '/Account', jar })).status === 200;
 const signsIn = (baseUrl, username, password) => signIn(baseUrl, username, password).then(() => true, () => false);
 
 const HOUR = 3_600_000;

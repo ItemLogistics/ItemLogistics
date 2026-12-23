@@ -12,8 +12,8 @@ const H = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
 const [port, phase, dataArg] = [+process.argv[2], process.argv[3], process.argv[4]];
 if (!phase) {
   // No phase given (as suite.sh runs it): all of them, with a restart of the app between setup and after.
-  const { readlinkSync, rmSync } = await import('fs');
-  const wt = readlinkSync(`/proc/${readFileSync(`${H}/.data/pid-${port}`, 'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/, '');
+  const { rmSync } = await import('fs');
+  const wt = readFileSync(`${H}/.data/wt-${port}`, 'utf8').trim();
   rmSync(`${H}/.data/stay-${port}.json`, { force: true });
   let rc = 0;
   for (const ph of ['setup', 'after', 'revoke', 'roles']) {

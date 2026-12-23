@@ -1,0 +1,152 @@
+// The end of `start` (front/stop.ts): its order and its limits, a webhook on its way, a name server that never answers,
+// a client that sends half a request, an error nobody caught.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { crash, stopServer } from '../src/front/stop.ts';
+import type { Listeners } from '../src/hosting/listen.ts';
+import type { Log } from '../src/signin/store.ts';
+import { tempFolder } from './db-helpers.ts';
+import type { LogLine } from './front-helpers.ts';
+import { exitWithin, freePort, start, START_MS } from './helpers.ts';
+import { addEndpoint, deliveries, notify, receiver, rows, until } from './notify-helpers.ts';
+import { signinDb } from './signin-helpers.ts';
+
+const CHILD = fileURLToPath(new URL('./front-start-child.ts', import.meta.url));
+const STOP = new URL('../src/front/stop.ts', import.meta.url).href;
+
+function dataFolder(t: { after(fn: () => void): void }): { data: string; db: string } {
+    const data = tempFolder(t);
+    const db = join(data, 'inventory.db');
+    copyFileSync(signinDb(t), db);
+    return { data, db };
+}
+
+const settings = (data: string, port: number): Record<string, string> => ({
+    INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', COZART_LOG_DIR: data,
+});
+
+test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment', async () => {
+    const steps: string[] = [];
+    let release = (): void => {};
+    const listeners: Listeners = {
+        httpPort: 1, closeIdleConnections: () => void steps.push('idle'),
+        close: () => new Promise((resolve) => { steps.push('close'); release = resolve; }),
+        closeAllConnections: () => { steps.push('cut'); release(); },
+    };
+    const codes: number[] = [];
+    const from = performance.now();
+    await stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    assert.deepEqual(steps, ['close', 'sender', 'tunnel', 'idle', 'cut']);
+    assert.deepEqual(codes, [0]);
+    const took = performance.now() - from;
+    assert.ok(took >= 450 && took < 3_000, String(took));
+});
+
+test('a stop that hangs ends after 5 s with 1', async () => {
+    const never = new Promise<void>(() => {});
+    const listeners: Listeners = { httpPort: 1, close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
+    const from = performance.now();
+    const code = await new Promise((resolve) => void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never }, 'SIGTERM', () => {}, resolve));
+    assert.equal(code, 1);
+    assert.ok(performance.now() - from < 6_000);
+});
+
+test('the last step: the exit code, or SIGKILL while a name lookup is open', () => {
+    const run = (code: string) => {
+        const { status, signal } = spawnSync(process.execPath, ['--input-type=module', '-e', `import { endProcess } from '${STOP}';\n${code}`], { encoding: 'utf8', timeout: 30_000 });
+        return [status, signal];
+    };
+    assert.deepEqual(run('endProcess(3);'), [3, null]);
+    assert.deepEqual(run("import { lookup } from 'node:dns';\nlookup('localhost', () => {}); endProcess(0);"), [null, 'SIGKILL']);
+});
+
+test('an error nobody caught is one line with its place, and ends the process with 1', () => {
+    const lines: LogLine[] = [];
+    const log: Log = (level, msg, fields = {}) => void lines.push({ level, msg, ...fields });
+    const codes: number[] = [];
+    crash(new TypeError('no such thing'), 'unhandledRejection', log, (c) => void codes.push(c));
+    crash('a text', 'uncaughtException', log, (c) => void codes.push(c));
+    assert.deepEqual(codes, [1, 1]);
+    assert.equal(lines.length, 2);
+    assert.match(String(lines[0]!['at']), /^at .*front-stop\.test\.ts/);
+    assert.deepEqual([lines[0]!['error'], lines[1]!['error'], lines[1]!['at']], ['no such thing', 'a text', null]);
+});
+
+test('an error nobody caught in the running server: one line, no stack, 1', async (t) => {
+    for (const [path, origin, error] of [['/throw', 'uncaughtException', 'thrown later'], ['/reject', 'unhandledRejection', 'rejected later']] as const) {
+        const { data } = dataFolder(t);
+        const port = await freePort();
+        const running = start(CHILD, { key: null, args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+        t.after(() => running.kill());
+        await running.ready;
+        assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 404);
+        assert.deepEqual(await exitWithin(running, 6_000), { code: 1, signal: null });
+        const said = running.lines().filter((l) => l['level'] === 'error');
+        assert.deepEqual(said.map((l) => [l['msg'], l['origin'], l['error']]), [['the server ends after an error nobody caught', origin, error]]);
+        assert.equal(running.stderr(), '');
+    }
+});
+
+test('SIGTERM with a webhook on its way and a client that sent half a request: gone in time, no row lost', async (t) => {
+    const { data, db } = dataFolder(t);
+    const target = await receiver(t, [{ hang: true }]);
+    addEndpoint(db, `${target.base}/hook`);
+    const port = await freePort();
+    const running = start(CHILD, { key: null, args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    t.after(() => running.kill());
+    await running.ready;
+    notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
+    await until(() => target.got.length > 0);
+    assert.equal(target.got.length, 1, running.stdout());
+    const half = connect(port, '127.0.0.1', () => half.write('POST /api/vendors HTTP/1.1\r\nHost: h\r\nContent-Length: 100\r\n\r\nhalf'));
+    half.on('error', () => {});
+    await new Promise((resolve) => half.once('connect', resolve));
+    running.child.kill('SIGTERM');
+    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+    const left = deliveries(db);
+    assert.equal(left.length, 1);
+    assert.ok(['pending', 'sending'].includes(String(left[0]!['State'])), JSON.stringify(left));
+});
+
+// A network of its own with nothing but loopback, and resolv.conf naming the child's silent name server (SILENT_DNS)
+const NAMESPACE = 'ip link set lo up && mount --bind "$1" /etc/resolv.conf && mount --bind "$2" /etc/nsswitch.conf && shift 2 && exec "$@"';
+const inNamespace = (folder: string, ...command: string[]): string[] =>
+    ['-rnm', 'sh', '-c', NAMESPACE, 'sh', join(folder, 'resolv.conf'), join(folder, 'nsswitch.conf'), ...command];
+
+test('SIGTERM while a name server never answers a webhook: gone within 6 s, no row lost', async (t) => {
+    const folder = tempFolder(t);
+    writeFileSync(join(folder, 'resolv.conf'), 'nameserver 127.0.0.1\noptions timeout:30 attempts:5\n');
+    writeFileSync(join(folder, 'nsswitch.conf'), 'hosts: files dns\n');
+    if (spawnSync('unshare', inNamespace(folder, 'true'), { stdio: 'ignore' }).status !== 0) {
+        t.skip('user, network and mount namespaces (unshare -rnm) are not allowed here');
+        return;
+    }
+    const { data, db } = dataFolder(t);
+    addEndpoint(db, 'http://hook.example.test/hook');
+    const child = spawn('unshare', inNamespace(folder, process.execPath, CHILD), {
+        env: { ...process.env, ...settings(data, 5050), SILENT_DNS: '1' }, stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    t.after(() => void child.kill('SIGKILL'));
+    let out = '';
+    child.stdout.setEncoding('utf8').on('data', (s: string) => (out += s));
+    const ended = new Promise<[number | null, string | null]>((resolve) => child.once('exit', (code, signal) => resolve([code, signal])));
+    await until(() => out.includes('"event":"ready"') || child.exitCode !== null, START_MS);
+    assert.ok(out.includes('"event":"ready"'), out);
+    notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
+    await until(() => deliveries(db)[0]?.['State'] === 'sending');
+    assert.equal(deliveries(db)[0]?.['State'], 'sending', out);
+    const from = performance.now();
+    child.kill('SIGTERM');
+    const end = await ended;
+    const took = performance.now() - from;
+    assert.ok(took < 6_000, `${took} ms`);
+    assert.deepEqual(end, [null, 'SIGKILL'], out);
+    assert.match(out, /"msg":"stopped"/);
+    assert.equal(deliveries(db).length, 1);
+    assert.equal(rows(db, 'PRAGMA integrity_check')[0]!['integrity_check'], 'ok');
+});

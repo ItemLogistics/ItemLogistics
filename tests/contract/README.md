@@ -12,6 +12,7 @@ tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
+APP_FRONT=node tests/contract/run.sh   # against `server.mjs start`: only routes Node answers, the rest counted (lib/front.mjs)
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 tests/contract/run-fresh.sh       # only the fresh run, on a database without an account
 tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them

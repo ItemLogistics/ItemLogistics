@@ -9,6 +9,8 @@ import type { Forwarded } from './forwarded.ts';
 
 export interface Hosting extends Forwarded {
     readonly extra?: true;
+    /** The front sends the shell context (pages/context.ts) as for a page, with the client's address; the route is none, so no HEAD. */
+    readonly shell?: true;
 }
 
 const ADMIN = 'Admin';
@@ -17,7 +19,7 @@ export const HOSTING: readonly Hosting[] = [
     { method: 'GET', pattern: '/health', roles: null },
     { method: 'GET', pattern: '/Error', roles: null },
     // For programs on this computer: the key of accounts/local-key.ts instead of a sign-in
-    { method: 'GET', pattern: '/api/local/status', roles: null },
+    { method: 'GET', pattern: '/api/local/status', roles: null, shell: true },
     { method: 'GET', pattern: '/api/tunnel/status', roles: ADMIN },
     { method: 'POST', pattern: '/api/tunnel/start-quick', roles: ADMIN },
     { method: 'POST', pattern: '/api/tunnel/start-named', roles: ADMIN },

@@ -7,7 +7,8 @@ import { connect, type AddressInfo } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { getRequestListener } from '@hono/node-server';
-import { BODY_CLOCK, checkToken, readBody } from '../src/front/token.ts';
+import { BODY_LIMITS, type BodyClock } from '../src/front/limits.ts';
+import { checkToken, readBody } from '../src/front/token.ts';
 import { checkVisitor } from '../src/front/visitor.ts';
 import { CSRF_COOKIE, decodeRaw, FIELD_NAME, mask } from '../src/signin/csrf.ts';
 import { ROLES } from '../src/signin/rules.ts';
@@ -293,7 +294,7 @@ test('a form that is too large: 413, as the sign-in pages answer it, and no more
 });
 
 test('a form that comes too slowly is given up on: 408, and the connection ends', async () => {
-    assert.deepEqual(BODY_CLOCK, { grace: 5000, rate: 240, longest: 300_000 });
+    assert.deepEqual(BODY_LIMITS.clock, { grace: 5000, rate: 240, longest: 300_000 });
     /** Chunks of so many bytes, one every so many ms. */
     const pace = (bytes: number, everyMs: number, count: number): Request => new Request('http://shop.test/', {
         method: 'POST', duplex: 'half',
@@ -304,7 +305,7 @@ test('a form that comes too slowly is given up on: 408, and the connection ends'
             }
         })()),
     });
-    const outcome = async (request: Request, clock: typeof BODY_CLOCK): Promise<unknown> => {
+    const outcome = async (request: Request, clock: BodyClock): Promise<unknown> => {
         const read = await readBody(request, 1_000_000, clock);
         return read instanceof Response ? [read.status, read.headers.get('Connection')] : read.byteLength;
     };

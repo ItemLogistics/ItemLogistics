@@ -10,9 +10,9 @@
 // open delivery is dropped (restore) and not sent; the Test buttons of
 // ntfy and webhooks show their messages on the Settings page.
 import { open, ok, summary, apiPost, dbFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
-import { execFileSync } from 'node:child_process'; import { existsSync, readFileSync, readlinkSync, readdirSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process'; import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, file = dbFile(port);
-const WT = readlinkSync(`/proc/${readFileSync(H + `.data/pid-${port}`, 'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/, '');
+const WT = readFileSync(H + `.data/wt-${port}`, 'utf8').trim();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const db = (sql, ...a) => { const d = new DatabaseSync(file, { timeout: 20000 }); try { return d.prepare(sql).all(...a); } finally { d.close(); } };
 const setting = (k, v) => { db('delete from AppSettings where Key=?', k); if (v !== null) db("insert into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", k, v); };

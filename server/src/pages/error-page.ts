@@ -1,10 +1,11 @@
 // The error page (Error.cshtml) in the frame: what a page route answers with status 500 when its handler fails
 // (#65 step 8c, used by the first Node pages from 8f on). The request id is the one the .NET app logs (shell context).
-import type { Context } from 'hono';
+import type { Context, Hono } from 'hono';
 import { unescapeDataString } from '../lib/aspnet-query.ts';
 import { escapeDataString } from '../lib/dotnet-case.ts';
-import { html, PAGE_TYPE, type Html } from './html.ts';
-import type { PageContext, ShellContext } from './context.ts';
+import { tokenHeaders } from './headers.ts';
+import { html, PAGE_TYPE, pageResponse, type Html } from './html.ts';
+import { pageContext, signedIn, type PageContext, type PageDeps, type ShellContext } from './context.ts';
 import { layout } from './layout/index.ts';
 
 export function errorBody(ctx: PageContext): Html {
@@ -22,7 +23,7 @@ export function errorBody(ctx: PageContext): Html {
 }
 
 /** The path .NET's exception handler runs the error page under (UseExceptionHandler("/Error"); the app has no PathBase). */
-const ERROR_PATH = '/Error';
+export const ERROR_PATH = '/Error';
 
 /**
  * The shell of the error page: .NET runs /Error with the failing request's query, so the language links return to
@@ -50,6 +51,16 @@ export function errorPage(failed: PageContext): Response {
     const page = layout(ctx, { title: ctx.texts.t('Error'), active: null, body: errorBody(ctx) });
     const frame = ctx.shell.user === null ? {} : { 'X-Frame-Options': 'SAMEORIGIN' };
     return new Response(page.toString(), { status: 500, headers: { ...frame, ...ERROR_CACHE, 'Content-Type': PAGE_TYPE } });
+}
+
+/** GET /Error, the page asked for by its own address: with status 200, for anyone (#65 step 12, PR 12b-1). */
+export function registerErrorPage(app: Hono, deps: PageDeps): void {
+    app.get(ERROR_PATH, (c) => {
+        markPage(c, (failed) => pageContext(failed, deps));
+        const ctx = pageContext(c, deps);
+        if (signedIn(ctx)) tokenHeaders(c);
+        return pageResponse(c, layout(ctx, { title: ctx.texts.t('Error'), active: null, body: errorBody(ctx) }));
+    });
 }
 
 // The page routes mark their requests, so the app's error handler answers them with the error page (app.ts); every other

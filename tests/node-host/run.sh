@@ -14,6 +14,8 @@ set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$H/../.." && pwd)
 export PORT=${PORT:-7155}
+# What it tests is .NET in front of Node
+export APP_FRONT=dotnet
 exe=${ITEMLOGISTICS_NODE_EXE:-$(command -v node)}
 server=${ITEMLOGISTICS_NODE_SERVER:-server/dist/server.mjs}
 case $exe in /*) ;; */*) exe="$root/$exe" ;; *) exe=$(command -v "$exe") ;; esac
