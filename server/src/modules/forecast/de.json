@@ -1,0 +1,8 @@
+{
+  "Consumption Forecasting": "Verbrauchsprognose",
+  "Could not load forecast.": "Die Prognose konnte nicht geladen werden.",
+  "No consumption recorded yet in this window.": "In diesem Zeitraum wurde noch nichts verbraucht.",
+  "Project run-out dates for consumables from their real usage history.": "Aus dem bisherigen Verbrauch berechnen, wann Verbrauchsartikel voraussichtlich leer sind.",
+  "Run-out dates are projected from average daily use over this many recent days.": "Die Prognose beruht auf dem durchschnittlichen Tagesverbrauch in diesem Zeitraum.",
+  "Usage window (days)": "Zeitraum (Tage)"
+}

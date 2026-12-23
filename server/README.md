@@ -272,19 +272,26 @@ connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets the f
 
 ## Translations
 
-The texts are read once at the start; English is the key language and has no file. The folder is the first of:
+The texts are read once at the start; English is the key language and has no file. A text that only the folder of one module
+uses is in that folder, `src/modules/<key>/de.json`; its manifest imports the file, so it is in the bundle. Every other text
+is in `server/texts/de.json`: also one that two modules use, or a module and the frame, a shared script or `src/notify`.
+`src/modules/texts/catalog.ts` joins them to one catalog. The files are sorted without regard to case, and the module texts are
+sorted in by the same rule, so moving a text to another file does not change the catalog.
+
+The folder of `server/texts` is the first of:
 
 1. `ITEMLOGISTICS_NODE_TEXTS` (environment only): a folder, absolute or relative to the folder of the server file.
 2. `texts/` next to the server file: the package, where `server.mjs`, `texts/`, `guide/` and `api-docs/` are side by side.
 3. `../texts` from the server file: `server/texts` of the repository, for `src/main.ts` and `dist/server.mjs` alike. The guide
    is found the same way, without a setting: `guide/`, else `../../docs`.
 
-A missing `de.json`, a file that is not one JSON object of texts, or an integer-like key (JavaScript would move it to
-the front and change the order) stops the start with exit code 2. The log line `files loaded` names the folder of
-the translations (`texts`) and the one of the pages' scripts and style sheets (`webroot`; `src/pages/assets.ts`:
-`ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of the modules,
+A missing `de.json`, a file that is not one JSON object of texts, an integer-like key (JavaScript would move it to
+the front and change the order), or the same text in two files stops the start with exit code 2. The log line
+`files loaded` names the folder of the translations (`texts`) and the one of the pages' scripts and style sheets
+(`webroot`; `src/pages/assets.ts`: `ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of the modules,
 `src/pages/module-scripts.ts`), and how many static files, files of the API page and of the
-guide, and time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations.
+guide, and time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations
+and names the file a text belongs in.
 
 `/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`. The pages link it as `/i18n/de.js?v=<version>` and let browsers keep
 it a year; the version is the first 12 hex characters of the SHA-256 of that JSON, so the address changes whenever the texts

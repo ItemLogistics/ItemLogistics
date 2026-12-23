@@ -91,6 +91,8 @@ export interface Module {
     readonly connections?: readonly Connection[];
     /** The tables only this module gives a meaning; others may read them. They are made in db/migrations, as all are. */
     readonly tables?: readonly string[];
+    /** The translations of the texts only its folder uses, by language: its de.json. texts/catalog.ts joins them with the others. */
+    readonly texts?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 /** A text kept in English, to be translated when it is shown (pages/texts.ts N) */

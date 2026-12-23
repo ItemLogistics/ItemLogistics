@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 /** A mail about an event, on or off for the whole site */
 const event = <K extends string, D extends boolean>(key: K, label: string, byDefault: D) =>
@@ -47,4 +48,5 @@ export const email = {
     panel: true, // the mail server, whose markup names its script, and the mail notifications
     scripts: ['/js/mail-notify.js'],
     connections: [{ name: N('Email Delivery'), servers: N('the mail server entered there'), hosts: [] }],
+    texts: { de },
 } as const satisfies Module;

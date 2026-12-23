@@ -1,0 +1,20 @@
+{
+  "Clear saved lookups": "Gespeicherte Ergebnisse löschen",
+  "Could not load metadata.": "Produktdaten konnten nicht geladen werden.",
+  "Deleted.": "Gelöscht.",
+  "Deleted. Unlinked from {0} item.": "Gelöscht. Von {0} Artikel getrennt.",
+  "Deleted. Unlinked from {0} items.": "Gelöscht. Von {0} Artikeln getrennt.",
+  "Each service gets the barcode that is looked up. The server never contacts a service that is off; product pictures saved earlier still load in the browser while the module is on.": "Jeder Dienst erhält den Barcode, der nachgeschlagen wird. Der Server kontaktiert einen ausgeschalteten Dienst nie; früher gespeicherte Produktbilder lädt der Browser weiterhin, solange das Modul eingeschaltet ist.",
+  "Every product lookup service is off; switch the module off to hide the buttons.": "Alle Dienste zum Nachschlagen von Produkten sind aus; das Modul ausschalten, um die Schaltflächen auszublenden.",
+  "Look up barcodes in public product databases and show product pictures from them.": "Barcodes in öffentlichen Produktdatenbanken nachschlagen und Produktbilder daraus anzeigen.",
+  "Metadata not found.": "Produktdaten nicht gefunden.",
+  "Metadata refreshed.": "Produktdaten aktualisiert.",
+  "No data returned from the source.": "Die Quelle hat keine Daten geliefert.",
+  "Online Product Lookup": "Online-Produktdaten",
+  "picture servers": "Server mit den Bildern",
+  "Product pictures": "Produktbilder",
+  "Refresh failed.": "Aktualisierung fehlgeschlagen.",
+  "Refresh from source": "Von der Quelle aktualisieren",
+  "Saved lookups": "Gespeicherte Ergebnisse",
+  "The server keeps the answers of the lookup services for a while: one day when a service found nothing, 30 days for the safety data from PubChem. Clearing deletes the answers of all services, and the next lookup asks them again. Stored product data and safety data sheets stay.": "Der Server bewahrt die Antworten der Dienste zum Nachschlagen eine Weile auf: einen Tag, wenn ein Dienst nichts gefunden hat, 30 Tage bei den Sicherheitsdaten von PubChem. Das Löschen entfernt die Antworten aller Dienste, und beim nächsten Nachschlagen werden sie neu gefragt. Gespeicherte Produktdaten und Sicherheitsdatenblätter bleiben erhalten."
+}

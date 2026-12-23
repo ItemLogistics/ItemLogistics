@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Hono } from 'hono';
 import { createApp, KEY_HEADER } from '../src/app.ts';
+import { MODULES } from '../src/modules/registry.ts';
 import { loadTexts, type Texts } from '../src/modules/texts/catalog.ts';
 
 export const REPOSITORY_TEXTS = fileURLToPath(new URL('../texts', import.meta.url));
@@ -11,7 +12,7 @@ const CONTRACT = new URL('../../tests/contract/expected/', import.meta.url);
 
 let texts: Texts | undefined;
 export function repositoryTexts(): Texts {
-    texts ??= loadTexts(REPOSITORY_TEXTS);
+    texts ??= loadTexts(REPOSITORY_TEXTS, MODULES);
     return texts;
 }
 

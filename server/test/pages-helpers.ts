@@ -3,18 +3,17 @@
 // recorded shells of the .NET app's frame were made with.
 import { fileURLToPath } from 'node:url';
 import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
-import { loadTexts } from '../src/modules/texts/catalog.ts';
 import { loadAssets } from '../src/pages/assets.ts';
 import { moduleScripts, webFile } from '../src/pages/module-scripts.ts';
 import { makeContext, type PageContext, type ShellContext, type ShellUser } from '../src/pages/context.ts';
-import { REPOSITORY_TEXTS } from './texts-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 
 export const REPOSITORY_WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
 /** The scripts in the folders of the modules: js/x.js and the path. */
 export const MODULE_SCRIPTS = moduleScripts(REPOSITORY_WEBROOT);
 /** The path of a file by its address, such as /js/reports.js. */
 export const webPath = (address: string): string => webFile(REPOSITORY_WEBROOT, MODULE_SCRIPTS, address.replace(/^\//, ''));
-export const texts = loadTexts(REPOSITORY_TEXTS);
+export const texts = repositoryTexts();
 export const assets = loadAssets(REPOSITORY_WEBROOT, (msg, fields) => {
     throw new Error(`${msg} ${JSON.stringify(fields)}`);
 });

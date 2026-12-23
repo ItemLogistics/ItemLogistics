@@ -9,7 +9,7 @@
 #   LICENSE             Node's license (it also covers what Node bundles)
 #   server.mjs          the bundle of server/ (npm run build)
 #   update.mjs          the updater that runs as root (server/src/update, no third-party code; docs/offline-updates.md 8.1)
-#   texts/<code>.json   the translations of this same commit
+#   texts/<code>.json   the translations of this same commit; those of single modules are in server.mjs
 #   guide/              the user guide's files under their docs/ names (server/src/modules/guide/copy.ts, #65 step 8f)
 #   api-docs/           the page of the Public API's document, server/api-docs/ as it is (#65 step 12c)
 #   zones.json          the time zones a site can choose, server/data/zones.json as it is (#65 step 12g)

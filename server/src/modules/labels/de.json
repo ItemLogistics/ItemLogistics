@@ -1,0 +1,22 @@
+{
+  "Add size": "Größe hinzufügen",
+  "At most {0} label sizes can be saved.": "Höchstens {0} Etikettengrößen lassen sich speichern.",
+  "Each size needs a name with at most {0} characters.": "Jede Größe braucht einen Namen mit höchstens {0} Zeichen.",
+  "Everyone can choose these sizes when printing labels.": "Diese Größen stehen beim Etikettendruck allen zur Auswahl.",
+  "Label sizes": "Etikettengrößen",
+  "Labels": "Etiketten",
+  "Location labels": "Etiketten für Lagerorte",
+  "No size set": "Keine Größe festgelegt",
+  "Print barcodes and QR codes for items and locations, as a list, as labels on A4 or on a label printer. The Barcode Sheet is a tab of the reports, so it is only there while the Reports module is on.": "Barcodes und QR-Codes für Artikel und Lagerorte drucken, als Liste, als Etiketten auf A4 oder mit einem Etikettendrucker. Der Barcode-Bogen ist ein Reiter der Berichte und deshalb nur da, solange das Modul „Berichte“ eingeschaltet ist.",
+  "Printer resolution": "Auflösung des Druckers",
+  "The label sizes were changed in the meantime. Reload the page and try again.": "Die Etikettengrößen wurden inzwischen geändert. Seite neu laden und erneut versuchen.",
+  "The name '{0}' is used twice.": "Der Name „{0}“ kommt doppelt vor.",
+  "The width and height of '{0}' must be {1} to {2} mm.": "Breite und Höhe von „{0}“ müssen {1} bis {2} mm betragen.",
+  "The width must be {0} to {1} mm and the height {0} to {2} mm.": "Die Breite muss {0} bis {1} mm betragen, die Höhe {0} bis {2} mm.",
+  "Which labels use which size": "Welche Etiketten welche Größe haben",
+  "Without a size: {0}": "Ohne Größe: {0}",
+  "{0} code does not fit as a barcode and is printed as text only.": "{0} Code passt nicht als Barcode und wird nur als Text gedruckt.",
+  "{0} code is too long for this size and is printed as text only.": "{0} Code ist für diese Größe zu lang und wird nur als Text gedruckt.",
+  "{0} codes are too long for this size and are printed as text only.": "{0} Codes sind für diese Größe zu lang und werden nur als Text gedruckt.",
+  "{0} codes do not fit as a barcode and are printed as text only.": "{0} Codes passen nicht als Barcode und werden nur als Text gedruckt."
+}

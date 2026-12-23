@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const webhooks = {
     key: 'webhooks', name: N('Webhooks & Integrations'), icon: 'bi-broadcast', enabledByDefault: false,
@@ -7,4 +8,5 @@ export const webhooks = {
     scripts: ['/js/settings-webhooks.js'],
     connections: [{ name: N('Webhooks & Integrations'), servers: N('addresses entered there'), hosts: [] }],
     tables: ['WebhookEndpoints'],
+    texts: { de },
 } as const satisfies Module;

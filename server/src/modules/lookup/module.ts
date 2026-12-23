@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 const service = <K extends string>(key: K, label: string, hint: string) => ({ type: 'switch', key, label, hint, default: true, off: 'false' }) as const;
 
@@ -21,4 +22,5 @@ export const lookup = {
         { name: N('Product pictures'), servers: N('picture servers'), hosts: [] },
     ],
     tables: ['ProductMetadata', 'LookupCache'],
+    texts: { de },
 } as const satisfies Module;

@@ -136,8 +136,7 @@ test('nobody reads the old name of the app: it is left in technical names and in
         .map((line) => `${path}: ${line.trim()}`));
     assert.deepEqual(found, CREDIT);
     // The name is one word everywhere, and a German compound has a hyphen
-    const german = JSON.parse(source('server/texts/de.json')) as Record<string, string>;
-    for (const [key, value] of Object.entries(german)) {
+    for (const [key, value] of texts.catalog('de')!) {
         assert.doesNotMatch(`${key} ${value}`, /Item[ -]Logistics|Itemlogistics/);
         assert.doesNotMatch(value, /ItemLogistics (?:Konto|Terminal|Server)/);
     }

@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const maintenance = {
     key: 'maintenance', name: N('Maintenance'), icon: 'bi-tools', enabledByDefault: false,
@@ -9,4 +10,5 @@ export const maintenance = {
         { label: N('Maintenance Due Report'), href: '/Reports?tab=maintenance', icon: 'bi-bar-chart', needs: 'reports' },
     ],
     tables: ['MaintenanceSchedules', 'MaintenanceVisits', 'Vendors'],
+    texts: { de },
 } as const satisfies Module;

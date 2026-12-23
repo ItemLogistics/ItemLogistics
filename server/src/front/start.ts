@@ -26,6 +26,7 @@ import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
 import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
+import { MODULES } from '../modules/registry.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
 import { holdOpen } from '../lib/db-access.ts';
@@ -52,7 +53,7 @@ interface Files {
 
 /** The translations, without which nothing starts, and the files the pages show, each missing one with a warning. */
 async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot, development }: FrontConfig): Promise<Files> {
-    const texts = loadTexts(textsFolder(env, serverFolder));
+    const texts = loadTexts(textsFolder(env, serverFolder), MODULES);
     const statics = loadStaticFiles(webroot, warn, development);
     // Without the folder the line of loadStaticFiles says it all
     const assets = loadAssets(webroot, existsSync(webroot) ? warn : () => {});

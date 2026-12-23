@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const sds = {
     key: 'sds', name: N('Safety Data Sheets'), icon: 'bi-eyedropper', enabledByDefault: false,
@@ -13,4 +14,5 @@ export const sds = {
     scripts: ['/js/settings-lookups.js', '/js/settings-sds.js'],
     connections: [{ name: N('Safety Data Sheets'), servers: 'PubChem', hosts: ['pubchem.ncbi.nlm.nih.gov'], switch: 'pubchem' }],
     tables: ['SafetyDataSheets'],
+    texts: { de },
 } as const satisfies Module;

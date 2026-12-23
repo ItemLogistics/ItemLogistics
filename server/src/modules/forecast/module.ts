@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const forecast = {
     key: 'forecast', name: N('Consumption Forecasting'), icon: 'bi-graph-down-arrow', enabledByDefault: false,
@@ -11,4 +12,5 @@ export const forecast = {
     },
     panel: true, // the forecast
     scripts: ['/js/settings-forecast.js'],
+    texts: { de },
 } as const satisfies Module;
