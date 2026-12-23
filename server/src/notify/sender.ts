@@ -40,6 +40,8 @@ import {
 export interface NotifyContext {
     readonly file: string;
     readonly second: number;
+    /** How long one send may take (config.ts notifyLimit, tests only); without it the seconds of rules.ts */
+    readonly limitMs?: number | undefined;
     readonly outbound: Outbound;
     readonly now: () => number;
     readonly log: Log;
@@ -49,7 +51,7 @@ export interface NotifyContext {
  * The context of the database file `serve --db` names, or null without a file or without the queue (m0004): then the
  * sender does not run and the routes answer 503. The reason is logged by the session store already, or here once.
  */
-export function openNotify(file: string | undefined, log: Log, options: { second: number; outbound: Outbound; now?: () => number }): NotifyContext | null {
+export function openNotify(file: string | undefined, log: Log, options: { second: number; limitMs?: number | undefined; outbound: Outbound; now?: () => number }): NotifyContext | null {
     if (file === undefined || !existsSync(file)) return null;
     let db: Db | undefined;
     try {
@@ -64,7 +66,7 @@ export function openNotify(file: string | undefined, log: Log, options: { second
     } finally {
         db?.close();
     }
-    return { file, log, second: options.second, outbound: options.outbound, now: options.now ?? Date.now };
+    return { file, log, second: options.second, limitMs: options.limitMs, outbound: options.outbound, now: options.now ?? Date.now };
 }
 
 /** One try for the write lock (the busy timeout of the sender's connections); the tries of one tick, at most LOCK_WAIT_MS. */
@@ -219,7 +221,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
     // are looked at; cut sends and the backlog are left to the tick.
     function claimStep(db: Db, chained: boolean): InFlight[] {
         const now = ctx.now();
-        const window = { now, nextMaxMs: ms(Math.max(...ROW_RETRY_S), second), leaseMaxMs: maxLeaseMs(second) };
+        const window = { now, nextMaxMs: ms(Math.max(...ROW_RETRY_S), second), leaseMaxMs: maxLeaseMs(second, ctx.limitMs) };
         if (!chained) rest.clear();
         const looked = scan(db, window, false, chained);
         const done = looked.act ? withImmediate(db, () => scan(db, window, true, chained), 0) : looked;
@@ -315,7 +317,7 @@ export function createSender(ctx: NotifyContext, times: { tick: boolean; cleanUp
             if (full(key)) continue;
             if (!acts()) return out;
             const token = newKey();
-            if (claim(db, row.Id, token, now + leaseMs(row.Channel as Channel, second))) {
+            if (claim(db, row.Id, token, now + leaseMs(row.Channel as Channel, second, ctx.limitMs))) {
                 out.claimed.push({ row, token, key, resolved });
                 taken.add(key);
             }

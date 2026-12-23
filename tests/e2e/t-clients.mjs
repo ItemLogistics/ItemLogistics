@@ -3,7 +3,7 @@
 // after a reload and after the language switch), a refused file, a name full of markup, and what a Viewer sees. The Terminal
 // makes a new client from a typed name. Customer numbers and the Terminal's bookings are in t-client.
 import { DatabaseSync } from 'node:sqlite';
-import { addUsers, launch, ok, open, out, PASS, summary } from './lib.mjs';
+import { addUsers, launch, ok, open, out, PASS, summary, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], shots = out(port);
 const db = (sql, ...a) => {
   const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -18,7 +18,7 @@ const watch = p => {
 };
 watch(page);
 const row = name => page.locator('tbody tr', { hasText: name });
-const toast = text => page.getByText(text, { exact: true }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+const toast = text => page.getByText(text, { exact: true }).first().waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
 
 // Add: a first name is needed, then the client is in the list
 await page.goto('/Clients'); const before = count();

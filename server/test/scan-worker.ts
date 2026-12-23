@@ -4,6 +4,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { bookStock } from '../src/stock/change.ts';
 import { bookList, discardUnlessBooked } from '../src/stock/move.ts';
 import { list, row } from './scan-helpers.ts';
+import { LONG_WRITE_MS } from './step7-helpers.ts';
 import { ALEX, english } from './stock-helpers.ts';
 
 const { file, item, ids, ask, start, out } = workerData as { file: string; item: number; ids: string[]; ask: boolean; start: SharedArrayBuffer; out: SharedArrayBuffer };
@@ -14,5 +15,5 @@ for (const [i, id] of ids.entries()) {
     // 1: booked, 2: discarded or refused as discarded
     answers[i] = await bookStock(access, ALEX, english, Date.now, (c) =>
         (ask ? discardUnlessBooked(c, id) !== null : bookList(c, list([row(item)], { requestId: id, to: 'Anna' })).rows === 1) ? 1 : 2,
-    { request: null, batch: true }).catch((error: Error) => error.message === 'This list was discarded.' ? 2 : 3);
+    { request: { deadlineMs: LONG_WRITE_MS }, batch: true }).catch((error: Error) => error.message === 'This list was discarded.' ? 2 : 3);
 }

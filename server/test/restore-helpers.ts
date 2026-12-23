@@ -117,7 +117,7 @@ export function site(t: { after(fn: () => void): void }) {
         restore: (upload: string, { limits, statfs, ...children }: RestoreOptions = {}): Promise<Outcome> => restoreInto(live, upload, {
             log, run: runner(log, testSpawn(children)), ...(limits === undefined ? {} : { limits }), ...(statfs === undefined ? {} : { statfs }),
         }),
-        consume: () => s.book((c) => void consume(c, { itemId: screws, quantity: 1, notes: null, jobNumber: null, clientId: null, usedBy: null })),
+        consume: (access = s.access) => s.book((c) => void consume(c, { itemId: screws, quantity: 1, notes: null, jobNumber: null, clientId: null, usedBy: null }), { access }),
         quantity: (file = live): number => Number(value(file, `SELECT Quantity FROM InventoryItems WHERE Id = ${screws}`)),
         /** The files of the safety copy that are there */
         copies: (): string[] => readdirSync(folder).filter((n) => n.includes('.bak')).sort(),

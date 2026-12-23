@@ -11,7 +11,7 @@ import { crash, stopServer, type Running as Stopping } from '../src/front/stop.t
 import type { Log } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
-import { exitWithin, freePort, start, START_MS } from './helpers.ts';
+import { exitWithin, freePort, PATIENT_MS, start, START_MS } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver, rows, until } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -29,7 +29,8 @@ const settings = (data: string, port: number): Record<string, string> => ({
     INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', COZART_LOG_DIR: data,
 });
 
-test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment, the database last', async () => {
+test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment, the database last', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const steps: string[] = [];
     let release = (): void => {};
     const listeners: Stopping['listeners'] = {
@@ -38,21 +39,28 @@ test('the order: no new requests, the sender, the tunnel; open connections are c
         closeAllConnections: () => { steps.push('cut'); release(); },
     };
     const codes: number[] = [];
-    const from = performance.now();
-    await stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel'), closeDatabase: () => void steps.push('database') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
-    assert.deepEqual(steps, ['close', 'sender', 'tunnel', 'idle', 'cut', 'database']);
+    const stopped = stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel'), closeDatabase: () => void steps.push('database') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    const first = ['close', 'sender', 'tunnel', 'idle'];
+    assert.deepEqual(steps, first);
+    t.mock.timers.tick(499);
+    assert.deepEqual(steps, first, 'the moment is 500 ms');
+    t.mock.timers.tick(1);
+    assert.deepEqual(steps, [...first, 'cut']);
+    await stopped;
+    assert.deepEqual(steps, [...first, 'cut', 'database']);
     assert.deepEqual(codes, [0]);
-    const took = performance.now() - from;
-    assert.ok(took >= 450 && took < 3_000, String(took));
 });
 
-test('a stop that hangs ends after 5 s with 1', async () => {
+test('a stop that hangs ends after 5 s with 1', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const never = new Promise<void>(() => {});
     const listeners: Stopping['listeners'] = { close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
-    const from = performance.now();
-    const code = await new Promise((resolve) => void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never, closeDatabase() {} }, 'SIGTERM', () => {}, resolve));
-    assert.equal(code, 1);
-    assert.ok(performance.now() - from < 6_000);
+    const codes: number[] = [];
+    void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never, closeDatabase() {} }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    t.mock.timers.tick(4_999);
+    assert.deepEqual(codes, []);
+    t.mock.timers.tick(1);
+    assert.deepEqual(codes, [1]);
 });
 
 test('the last step: the exit code, or SIGKILL while a name lookup is open', () => {
@@ -84,7 +92,7 @@ test('an error nobody caught in the running server: one line, no stack, 1', asyn
         t.after(() => running.kill());
         await running.ready;
         assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 404);
-        assert.deepEqual(await exitWithin(running, 6_000), { code: 1, signal: null });
+        assert.deepEqual(await exitWithin(running), { code: 1, signal: null });
         const said = running.lines().filter((l) => l['level'] === 'error');
         assert.deepEqual(said.map((l) => [l['msg'], l['origin'], l['error']]), [['the server ends after an error nobody caught', origin, error]]);
         assert.equal(running.stderr(), '');
@@ -106,7 +114,7 @@ test('SIGTERM with a webhook on its way and a client that sent half a request: g
     half.on('error', () => {});
     await new Promise((resolve) => half.once('connect', resolve));
     running.child.kill('SIGTERM');
-    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+    assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
     const left = deliveries(db);
     assert.equal(left.length, 1);
     assert.ok(['pending', 'sending'].includes(String(left[0]!['State'])), JSON.stringify(left));
@@ -117,7 +125,7 @@ const NAMESPACE = 'ip link set lo up && mount --bind "$1" /etc/resolv.conf && mo
 const inNamespace = (folder: string, ...command: string[]): string[] =>
     ['-rnm', 'sh', '-c', NAMESPACE, 'sh', join(folder, 'resolv.conf'), join(folder, 'nsswitch.conf'), ...command];
 
-test('SIGTERM while a name server never answers a webhook: gone within 6 s, no row lost', async (t) => {
+test('SIGTERM while a name server never answers a webhook: it does not wait for the lookup, no row lost', async (t) => {
     const folder = tempFolder(t);
     writeFileSync(join(folder, 'resolv.conf'), 'nameserver 127.0.0.1\noptions timeout:30 attempts:5\n');
     writeFileSync(join(folder, 'nsswitch.conf'), 'hosts: files dns\n');
@@ -143,7 +151,7 @@ test('SIGTERM while a name server never answers a webhook: gone within 6 s, no r
     child.kill('SIGTERM');
     const end = await ended;
     const took = performance.now() - from;
-    assert.ok(took < 6_000, `${took} ms`);
+    assert.ok(took < PATIENT_MS, `${took} ms`); // the lookup takes 150 s (resolv.conf above)
     assert.deepEqual(end, [null, 'SIGKILL'], out);
     assert.match(out, /"msg":"stopped"/);
     assert.equal(deliveries(db).length, 1);

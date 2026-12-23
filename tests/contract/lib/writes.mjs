@@ -83,7 +83,7 @@ import { answerHeaders } from './headers.mjs';
 import { utcTimes } from './fingerprint.mjs';
 import { DATA_USERS, UTC_TIMES } from './data-fixtures.mjs';
 import { dbFile, diffRows, keyHash, maskDiff, readRows, todays } from './db-rows.mjs';
-import { recordDelivery, recordPush } from './receiver.mjs';
+import { WAIT_MS, recordDelivery, recordPush } from './receiver.mjs';
 import { ntfyOn, pointHook, putSettings, switchOff } from './modules.mjs';
 import { recordUpstream } from './upstream.mjs';
 import { sendWithToken, signIn } from './identities.mjs';
@@ -300,7 +300,7 @@ export function keepSent(record, c, sent, late) {
 // webhook delivery with its result). Due as the sender sees it: a row of a target that is paused, or down until a
 // later retryAt (NodeState notify.targets), waits for its target; all mail is one target, mail:server. Throws after timeout ms. Without the queue tables
 // (an older server) it returns.
-export async function queueDrained(dataDir, timeout = 8000) {
+export async function queueDrained(dataDir, timeout = WAIT_MS) {
     const end = Date.now() + timeout;
     for (;;) {
         const db = new DatabaseSync(dbFile(dataDir), { readOnly: true, timeout: 5000 });
@@ -329,7 +329,7 @@ export async function queueDrained(dataDir, timeout = 8000) {
 // requests, or null when nothing came. The runners fail on anything.
 export async function leftAfterRun(receiver, upstream) {
     receiver.mark();
-    await receiver.settle({ quiet: 1500, timeout: 8000 });
+    await receiver.settle({ quiet: 1500 });
     const left = receiver.take();
     const asked = upstream?.take() ?? [];
     if (!anySent(left) && !asked.length) return null;
@@ -381,7 +381,7 @@ export async function runWrite(who, c, { dataDir, receiver, run, baseUrl, upstre
             // Counted from the answer; with nothing expected a full second, so that a late one is still caught
             const webhook = c.webhook ?? 0, push = c.push ?? 0;
             receiver.mark();
-            await receiver.settle({ webhook, push, quiet: webhook || push ? 500 : 1500, timeout: 8000 });
+            await receiver.settle({ webhook, push, quiet: webhook || push ? 500 : 1500 });
         }
         // Every case: what it queued is sent (and the status of a delivery written) before its module, ntfy or endpoint
         // is put back, and before the next case can switch one on

@@ -136,9 +136,12 @@ each('a strict umask, and Ctrl-C and a hangup at the terminal while the app star
     const exited = new Promise((resolve) => child.on('exit', resolve));
     for (let i = 0; i < 1200 && child.exitCode === null && !existsSync(join(s.state, 'starting')); i++) await new Promise((r) => setTimeout(r, 50));
     assert.ok(existsSync(join(s.state, 'starting')), `${stdout}\n${stderr}`);
-    process.kill(-child.pid, 'SIGINT');
-    await new Promise((r) => setTimeout(r, 200));
-    process.kill(-child.pid, 'SIGHUP');
+    // The start goes on only when the updater has seen both.
+    for (const signal of ['SIGINT', 'SIGHUP']) {
+        process.kill(-child.pid, signal);
+        for (let i = 0; i < 1200 && child.exitCode === null && !stderr.includes(`${signal} ignored`); i++) await new Promise((r) => setTimeout(r, 50));
+    }
+    s.mark('go-on');
     assert.equal(await exited, 0, `${stdout}\n${stderr}`);
     assert.match(stderr, /SIGINT ignored/);
     assert.match(stderr, /SIGHUP ignored/);

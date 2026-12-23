@@ -15,6 +15,7 @@ import { installedRelease, linkedVersion, pointAt, putUnits } from '../src/updat
 import { parseTimespan, startWatched, waitHealthy, type Result, type Systemctl } from '../src/update/service.ts';
 import { checkSpace, checkTree, SPACE_MARGIN, stagePackage, unpackRelease, type FileSystems } from '../src/update/staging.ts';
 import { checkSigned, UpdateRefused } from '../src/update/verify.ts';
+import { until } from './notify-helpers.ts';
 import { newKey, trust, workFolder } from './update-helpers.ts';
 import { DB, installRelease, makeRoot, NEW, OLD, releaseFiles, WAL, writeSignedPackage } from './update-root.ts';
 
@@ -307,8 +308,8 @@ test('a crash loop is seen while systemctl start still waits, and during the hea
 
 test('Ctrl-C or a hangup at the terminal does not reach systemctl: it runs in its own process group', async () => {
     const { root, l } = makeRoot(dir);
-    const flag = join(root, 'started-systemctl');
-    writeFileSync(l.tool('systemctl'), `#!/bin/sh\nPATH=/usr/bin:/bin\ntouch '${flag}'\nsleep 2\nexit 0\n`, { mode: 0o755 });
+    const flag = join(root, 'started-systemctl'), go = join(root, 'go-on');
+    writeFileSync(l.tool('systemctl'), `#!/bin/sh\nPATH=/usr/bin:/bin\ntouch '${flag}'\ni=0; while [ ! -e '${go}' ] && [ $i -lt 1200 ]; do sleep 0.1; i=$((i+1)); done\nexit 0\n`, { mode: 0o755 });
     const script = join(root, 'start.mjs');
     const url = (p: string) => JSON.stringify(pathToFileURL(join(import.meta.dirname, p)).href);
     writeFileSync(script, `import { startService, systemctl } from ${url('../src/update/service.ts')};
@@ -323,12 +324,13 @@ catch (error) { console.log('failed:', error.message); process.exitCode = 1; }
     child.stdout.on('data', (chunk) => { out += chunk; });
     child.stderr.on('data', (chunk) => { out += chunk; });
     const exited = new Promise<number | null>((resolve) => child.on('exit', resolve));
-    for (let i = 0; i < 100 && !existsSync(flag); i++) await new Promise((r) => setTimeout(r, 50));
-    assert.ok(existsSync(flag), 'the stand-in systemctl started');
-    process.kill(-child.pid!, 'SIGINT');
-    await new Promise((r) => setTimeout(r, 200));
-    process.kill(-child.pid!, 'SIGHUP');
+    await until(() => existsSync(flag));
+    // The stand-in systemctl runs until both signals have come
+    for (const signal of ['SIGINT', 'SIGHUP'] as const) {
+        process.kill(-child.pid!, signal);
+        await until(() => out.includes(`ignored ${signal}`));
+    }
+    writeFileSync(go, '');
     assert.equal(await exited, 0, out);
-    assert.match(out, /ignored SIGINT/);
     assert.match(out, /^started$/m);
 });

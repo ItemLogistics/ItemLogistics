@@ -1,8 +1,8 @@
-// relay(): a mail server on a free port of 127.0.0.1 without encryption or login that takes every mail, for the tests of
+// relay(port): a mail server on that port of 127.0.0.1 (default: a free one) without encryption or login that takes every mail, for the tests of
 // the mail pages (t-mail-page.mjs, t-mail-notify.mjs): { port, mails, close() }; a mail is { to, text } with the raw text.
 import { createServer } from 'node:net';
 
-export async function relay() {
+export async function relay(port = 0) {
   const mails = [];
   const server = createServer(socket => {
     let buffer = '', body = null, to = '';
@@ -23,6 +23,6 @@ export async function relay() {
     });
     say('220 e2e ESMTP');
   });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  await new Promise(done => server.listen(port, '127.0.0.1', done));
   return { port: String(server.address().port), mails, close: () => server.close() };
 }

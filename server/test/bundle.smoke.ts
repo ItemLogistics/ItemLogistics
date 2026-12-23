@@ -39,5 +39,5 @@ test('start: the bundle sets up an empty data folder with its own migrate, opens
     assert.ok(existsSync(join(folder, 'data', 'inventory.db')));
     await (await fetch(`http://127.0.0.1:${port}/health`)).arrayBuffer();
     running.child.kill('SIGTERM');
-    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+    assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
 });

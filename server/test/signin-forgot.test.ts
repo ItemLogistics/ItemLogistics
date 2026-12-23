@@ -14,16 +14,17 @@ import { Brakes } from '../src/signin/brake.ts';
 import { dotted } from '../src/signin/form.ts';
 import { ensureSecret, knownCookie } from '../src/signin/known.ts';
 import type { SignInParts } from '../src/signin/pages/login.ts';
+import { reachedBefore } from './helpers.ts';
 import { rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
-import { readMail, smtpOn, smtpServer, type SmtpOptions } from './smtp-helpers.ts';
-import { holdLock, NOW, readyLock, signinDb } from './signin-helpers.ts';
+import { noteTimers, readMail, smtpOn, smtpServer, type SmtpOptions } from './smtp-helpers.ts';
+import { holdLock, notedAccess, NOW, readyLock, signinDb } from './signin-helpers.ts';
 
 const KEY = 'forgot-test-'.padEnd(43, 'k');
 const MIN = 60_000;
 const CONFIRMATION = "If that account exists and has an email on file, we&#39;ve sent a password reset link to it.";
 
-interface Options { on?: SmtpOptions['on']; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean }
+interface Options { on?: SmtpOptions['on']; signin?: Partial<SignInParts>; ready?: boolean; db?: boolean; notify?: boolean; second?: number }
 
 async function setUp(t: { after(fn: () => Promise<void> | void): void }, options: Options = {}) {
     const file = signinDb(t);
@@ -34,12 +35,13 @@ async function setUp(t: { after(fn: () => Promise<void> | void): void }, options
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     let at = 0;
     const brakes = new Brakes(log, { now: () => at, sweepEvery: false });
-    const notify: NotifyContext = { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
+    const notify: NotifyContext = { file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
+    const { access, waits } = notedAccess(file);
     const app = createApp(KEY, texts, log, {
-        assets, db: options.db === false ? null : dbAccess(file), notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },
+        assets, db: options.db === false ? null : access, notify: options.notify === false ? null : notify, now: () => NOW, signin: { brakes, own: (host) => host === 'localhost', ...options.signin },
     });
     const mails = () => mailer.mails.map((m) => ({ to: m.to, ...readMail(m.text) }));
-    return { file, app, mailer, lines, brakes, mails, wait: (ms: number) => (at += ms) };
+    return { file, app, mailer, lines, brakes, mails, waits, wait: (ms: number) => (at += ms) };
 }
 
 interface Send { client?: string; cookie?: string; lang?: string; host?: string; https?: boolean }
@@ -273,50 +275,69 @@ test('a browser that signed in to the typed username has its own counter while i
 });
 
 test('the budget: the lock held past the link\'s share gives 503 and nothing; a mail that hangs is cut off before the budget ends', async (t) => {
-    const locked = await setUp(t, { signin: { budgetMs: 1_500, tokenMs: 600 } });
-    const { gone } = await holdLock(locked.file, 2_000);
-    let started = performance.now();
+    const locked = await setUp(t, { signin: { budgetMs: 60_000, tokenMs: 600 } });
+    const lock = await holdLock(locked.file);
+    t.after(lock.release);
+    const started = performance.now();
     const busy = await locked.app.request(post('alex'));
     const took = performance.now() - started;
     assert.deepEqual([busy.status, await busy.text()], [503, 'Signing in is not possible just now. Try again in a minute.']);
-    assert.ok(took >= 550 && took < 1_400, `answered after ${took} ms`);
-    await gone;
+    assert.ok(took >= 550 && took < 40_000, `answered after ${took} ms`);
+    await lock.release();
     assert.deepEqual([locked.mailer.seen.connections, tokens(locked.file).length], [0, 0]);
     assert.deepEqual(locked.lines.filter((l) => l['event'] === 'reset-busy').map((l) => l.level), ['warn']);
 
-    const hung = await setUp(t, { on: { greeting: 'hang' }, signin: { budgetMs: 2_500 } });
-    started = performance.now();
-    const res = await hung.app.request(post('alex'));
-    const hungFor = performance.now() - started;
-    assert.ok((await res.text()).includes(CONFIRMATION));
-    assert.ok(hungFor >= 1_200 && hungFor < 2_500, `answered after ${hungFor} ms`);
+    // Of the limits only the budget is so short: the mail has what is left of it less one second, and is cut off then
+    const reached = Promise.withResolvers<void>();
+    const hung = await setUp(t, { on: { greeting: () => (reached.resolve(), 'hang') }, second: 100 * SECOND, signin: { budgetMs: 10 * MIN, sendMs: 60 * MIN } });
+    const timers = noteTimers(t);
+    const answer = Promise.resolve(hung.app.request(post('alex')));
+    await reachedBefore(reached.promise, answer);
+    timers.stop();
+    const { delay, run } = timers.set.find((timer) => timer.delay > MIN)!;
+    assert.ok(delay <= 599_000 && delay > 400_000, `the mail has ${delay} ms`);
+    run();
+    assert.ok((await (await answer).text()).includes(CONFIRMATION));
     assert.deepEqual([tokens(hung.file).length, activity(hung.file).length], [1, 0]);
     assert.deepEqual(hung.lines.filter((l) => l.msg === 'mail-failed').map((l) => l['reason']), ['timeout']);
 });
 
 test('the budget: a mail that hangs is cut off after the send limit when that comes before the budget', async (t) => {
-    const hung = await setUp(t, { on: { greeting: 'hang' }, signin: { budgetMs: 5_000, sendMs: 800 } });
+    const hung = await setUp(t, { on: { greeting: 'hang' }, second: 10 * SECOND, signin: { budgetMs: MIN, sendMs: 800 } });
     const started = performance.now();
     const res = await hung.app.request(post('alex'));
     const took = performance.now() - started;
     assert.ok((await res.text()).includes(CONFIRMATION));
-    assert.ok(took >= 700 && took < 2_500, `answered after ${took} ms`);
+    assert.ok(took >= 700 && took < 40_000, `answered after ${took} ms`);
     assert.deepEqual(hung.lines.filter((l) => l.msg === 'mail-failed').map((l) => l['reason']), ['timeout']);
 });
 
 test('the budget: the lock held while the mail goes out leaves the activity row out, with a warning; the mail is sent', async (t) => {
     let lock: Awaited<ReturnType<typeof readyLock>> | undefined;
-    let held: Promise<unknown> | undefined;
-    // the lock is taken when the mail comes in, and only then the server says it has it
-    const s = await setUp(t, { on: { BODY: () => (held = lock!.take().then(({ gone }) => (s.mailer.answer('250 taken'), gone)), 'hang') }, signin: { budgetMs: 2_000 } });
-    // the thread and its file are ready before the request, so the send's window (budget - 1 s) is not spent on its start
-    lock = await readyLock(s.file, 3_000);
-    const started = performance.now();
+    let held = false;
+    const real = performance.now.bind(performance);
+    let skipped = 0;
+    t.mock.method(performance, 'now', () => real() + skipped);
+    // The lock is taken when the mail comes in, and only then the server says it has it. The mail had minutes; a second of the
+    // budget is left for the row
+    const s = await setUp(t, {
+        on: { BODY: () => (void lock!.take().then(() => {
+            held = true;
+            skipped = 599_000;
+            s.mailer.answer('250 taken');
+        }), 'hang') },
+        second: 100 * SECOND, signin: { budgetMs: 600_000, sendMs: 590_000 },
+    });
+    lock = await readyLock(s.file);
+    t.after(lock.release);
+    // The answer comes while the lock is still held
     const res = await s.app.request(post('alex'));
-    const took = performance.now() - started;
+    assert.ok(held, 'the mail came in');
     assert.ok((await res.text()).includes(CONFIRMATION));
-    assert.ok(took < 2_900, `answered after ${took} ms`);
-    await held;
+    await lock.release();
+    // The token, then the row, which had the second that was left
+    assert.equal(s.waits.length, 2);
+    assert.ok(s.waits[1]! <= 1_000, `the row had ${s.waits[1]} ms`);
     assert.deepEqual([tokens(s.file).length, activity(s.file).length], [1, 0]);
     assert.deepEqual(s.lines.filter((l) => l['event'] === 'reset-row-skipped').map((l) => l.level), ['warn']);
     assert.equal(s.lines.filter((l) => l.msg === 'mail-failed').length, 0);

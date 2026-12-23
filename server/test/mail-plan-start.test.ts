@@ -48,5 +48,5 @@ test('serve --db plans the mails', async (t) => {
     await until(() => deliveries(file).length > 0);
     assert.deepEqual(deliveries(file).map((d) => [d['Channel'], d['Target'], d['State']]), [['mail', 'mona@example.test', 'pending']]);
     server.child.kill('SIGTERM');
-    assert.equal((await exitWithin(server, 10_000)).code, 0);
+    assert.equal((await exitWithin(server)).code, 0);
 });

@@ -247,8 +247,15 @@ test('the settings and the file change together: a commit that fails, or a file 
     reader.prepare('BEGIN').run();
     reader.prepare('SELECT count(*) FROM AppSettings').get();
     let put = 0;
-    const watch = setInterval(() => { if (existsSync(`${path}.old`)) put++; }, 1);
-    const answer = await save({ headers: sentAgo(11_500) });
+    // Once the new file was in place the client leaves, which ends the tries
+    const gone = new AbortController();
+    const watch = setInterval(() => {
+        if (!existsSync(`${path}.old`)) return;
+        put++;
+        gone.abort();
+    }, 1);
+    t.after(() => clearInterval(watch));
+    const answer = await save({ signal: gone.signal });
     clearInterval(watch);
     assert.equal(answer.status, 503);
     assert.ok(put > 0, 'the new file was in place before the commit');

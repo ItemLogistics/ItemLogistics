@@ -1,7 +1,7 @@
 // t-currency.mjs <port>: the valuation shows the currency text exactly as entered, on Reports > Valuation and on
 // Settings > Modules > Cost & Valuation. A longer currency text is saved with the form of the settings, and every amount
 // of both pages starts with exactly that text. The currency of before is put back at the end and shows again.
-import { open, ok, summary, dbFile } from './lib.mjs';
+import { open, ok, summary, dbFile, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2], CURRENCY = '<b>CHF</b>';
@@ -27,7 +27,7 @@ async function save(currency) {
 // The amounts of the page: the two totals, then unit cost, line value and book value of every row
 async function amounts(url) {
   await page.goto(url);
-  await page.locator('#val-tbody tr').first().waitFor({ timeout: 15000 });
+  await page.locator('#val-tbody tr').first().waitFor({ timeout: WAIT_MS });
   return page.evaluate(() => {
     const cells = [...[...document.querySelectorAll('#val-summary .fs-5')].slice(0, 2),
       ...document.querySelectorAll('#val-tbody td:nth-child(n+4)')];

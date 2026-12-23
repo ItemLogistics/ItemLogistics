@@ -6,7 +6,7 @@
 import { createHmac } from 'node:crypto';
 import { hostOf, type Post } from '../../lib/outbound/http.ts';
 import { isBlank } from '../render.ts';
-import { ms, TIMEOUT_S } from '../rules.ts';
+import { sendMs } from '../rules.ts';
 import type { Endpoint } from '../settings.ts';
 
 export const USER_AGENT = 'InventoryStore/1.0 (webhooks)';
@@ -14,13 +14,13 @@ export const USER_AGENT = 'InventoryStore/1.0 (webhooks)';
 export const signature = (body: string, secret: string): string =>
     `sha256=${createHmac('sha256', Buffer.from(secret, 'utf8')).update(body, 'utf8').digest('hex')}`;
 
-export function webhookPost(endpoint: Endpoint, event: string, body: string, key: string, second: number): Post {
+export function webhookPost(endpoint: Endpoint, event: string, body: string, key: string, second: number, limitMs?: number): Post {
     const headers: Record<string, string> = {
         'Content-Type': 'application/json; charset=utf-8', 'User-Agent': USER_AGENT, 'X-InventoryStore-Event': event,
     };
     if (!isBlank(endpoint.secret)) headers['X-InventoryStore-Signature'] = signature(body, endpoint.secret!);
     headers['X-ItemLogistics-Delivery'] = key;
-    return { url: endpoint.url, headers, body, timeoutMs: ms(TIMEOUT_S.webhook, second) };
+    return { url: endpoint.url, headers, body, timeoutMs: sendMs('webhook', second, limitMs) };
 }
 
 /** The target in a log line: the endpoint's id and host, never its path or query. */

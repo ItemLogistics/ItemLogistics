@@ -9,6 +9,7 @@ import { openListeners, type Listeners } from '../src/hosting/listen.ts';
 import type { Level } from '../src/log.ts';
 import { FORWARDED } from '../src/routes/forwarded.ts';
 import { HOSTING, type Hosting } from '../src/routes/hosting.ts';
+import { PATIENT_MS } from './helpers.ts';
 import { texts } from './pages-helpers.ts';
 
 type Test = { after(fn: () => Promise<void> | void): void };
@@ -67,12 +68,12 @@ export const echo = async (request: Request, _env: HttpBindings): Promise<Respon
     return Response.json(seen);
 };
 
-/** Sends the text as it is and gives what comes back until the server closes, at most 5 s. */
+/** Sends the text as it is and gives what comes back until the server closes, at most PATIENT_MS. */
 export function raw(port: number, text: string): Promise<string> {
     return new Promise((resolve, reject) => {
         let got = '';
         const socket = connect(port, '127.0.0.1', () => socket.write(text));
-        socket.setTimeout(5_000, () => socket.destroy(new Error(`no end within 5 s: ${got}`)));
+        socket.setTimeout(PATIENT_MS, () => socket.destroy(new Error(`no end within ${PATIENT_MS} ms: ${got}`)));
         socket.setEncoding('latin1').on('data', (s: string) => (got += s)).on('error', reject).on('close', () => resolve(got));
     });
 }

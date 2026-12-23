@@ -129,7 +129,7 @@ export function pack(version, { minFrom = '26.1218.0014-il', name } = {}) {
 
 // The stand-in systemctl: logs its calls. start first runs the resume unit's command (as Requires= does; the updater
 // that runs and calls start is made visible in <root>/proc for its lock), then fails for a version marked
-// fail-start-<v>, takes 2 s with slow-start (touching starting first), crash-loops with crash-loop (SubState
+// fail-start-<v>, waits with slow-start for go-on, at most 60 s (touching starting first), crash-loops with crash-loop (SubState
 // auto-restart, the start client waits 90 s, as an old systemd's does for a Type=notify unit), else marks the app
 // active, copies <state>/migrate-<v> over the database and points <root>/proc/4242/exe to the program of the installed
 // unit in the current release.
@@ -150,7 +150,7 @@ case $1 in
       || { echo "Dependency failed for itemlogistics.service." >&2; exit 1; }
     [ ! -e "$S/fail-start-$v" ] || { echo "Job for itemlogistics.service failed." >&2; exit 1; }
     if [ -e "$S/crash-loop" ]; then touch "$S/looping"; exec sleep 90; fi
-    if [ -e "$S/slow-start" ]; then touch "$S/starting"; sleep 2; fi
+    if [ -e "$S/slow-start" ]; then touch "$S/starting"; i=0; while [ ! -e "$S/go-on" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done; fi
     touch "$S/active"
     if [ -e "$S/migrate-$v" ]; then cp "$S/migrate-$v" "$R/var/lib/itemlogistics/inventory.db"; rm -f "$R/var/lib/itemlogistics/inventory.db-wal"; fi
     p=$(sed -n 's#^ExecStart=/opt/itemlogistics/current/\\([^ ]*\\).*#\\1#p' "$R/etc/systemd/system/itemlogistics.service")

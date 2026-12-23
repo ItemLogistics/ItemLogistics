@@ -12,6 +12,7 @@ import { matcher, readTarget } from '../src/front/match.ts';
 import { FORWARDED } from '../src/routes/forwarded.ts';
 import { HOSTING } from '../src/routes/hosting.ts';
 import { readForm } from '../src/signin/logout.ts';
+import { PATIENT_MS } from './helpers.ts';
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const KB = new Uint8Array(1024);
@@ -189,8 +190,11 @@ const server = serve({
 }) as Server;
 after(() => server.close());
 
-/** Sends a head and then the parts, one every 50 ms; gives the first line of the answer and whether the server closed. */
-function talk(start: string, parts: readonly string[] = []): Promise<{ line: string; closed: boolean; text: string }> {
+/**
+ * Sends a head and then the parts, one every 50 ms; gives the first line of the answer and whether the server closed.
+ * closes: it has to, and is waited for; else it has 400 ms after the first piece of the answer to do so.
+ */
+function talk(start: string, parts: readonly string[] = [], closes = false): Promise<{ line: string; closed: boolean; text: string }> {
     return new Promise((resolve) => {
         const socket = connect((server.address() as AddressInfo).port, '127.0.0.1');
         let text = '';
@@ -204,7 +208,8 @@ function talk(start: string, parts: readonly string[] = []): Promise<{ line: str
         };
         socket.on('error', () => {});
         socket.on('close', () => { closed = true; end(); });
-        socket.on('data', (data) => { if (text === '') setTimeout(end, 400); text += data.toString('latin1'); });
+        socket.on('data', (data) => { if (text === '' && !closes) setTimeout(end, 400); text += data.toString('latin1'); });
+        if (closes) socket.setTimeout(PATIENT_MS, end);
         socket.write(start);
     });
 }
@@ -221,9 +226,10 @@ test('over a socket: 413 and 408 reach the client, then the connection closes; a
         ['head too long', `GET /${'a'.repeat(8200)} HTTP/1.1\r\nHost: x\r\n\r\n`, [], 414, true],
         ['two hosts', 'GET /health HTTP/1.1\r\nHost: x\r\nHost: y\r\n\r\n', [], 400, true],
     ] as const).map(async ([name, start, parts, status, closed]) => {
-        const answer = await talk(start, parts);
+        const answer = await talk(start, parts, closed);
         assert.equal(answer.line.split(' ')[1], `${status}`, `${name}: ${answer.text}`);
         assert.equal(answer.closed, closed, name);
+        if (closed) assert.match(answer.text, /\r\nconnection: close\r\n/i, name);
     }));
 });
 

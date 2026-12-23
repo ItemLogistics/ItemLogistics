@@ -7,6 +7,8 @@ import test from 'node:test';
 import { BRIDGE_UNTIL_KEY, displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, isBusy, LateStart, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
+import { timed } from './helpers.ts';
+import { until } from './notify-helpers.ts';
 import { addSession, ALEX, clock, DAY, HOUR, holdLock, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
 const MIN = 60_000;
@@ -338,12 +340,11 @@ test('the clean-up runs on its timers and logs what it deleted', async (t) => {
     const lines: { level: string; msg: string; fields: unknown }[] = [];
     const stop = scheduleCleanUp(store, (level, msg, fields) => lines.push({ level, msg, fields }), { firstMs: 5, everyMs: 5 });
     t.after(stop);
-    for (let i = 0; i < 200 && sessions(file).length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.deepEqual(sessions(file), []);
+    await until(() => sessions(file).length === 0);
     assert.deepEqual(lines[0], { level: 'info', msg: 'sessions cleaned up', fields: { event: 'sessions-cleaned', deleted: 1, batches: 1 } });
 });
 
-test('while another program holds the write lock, a check counts without renewing and the clean-up waits', (t) => {
+test('while another program holds the write lock, a check counts without renewing and the clean-up waits', async (t) => {
     const { file, store } = setUp(t);
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     addSession(file, { Id: 'old', UserId: 1, EndedAt: NOW - 2 * DAY });
@@ -351,10 +352,8 @@ test('while another program holds the write lock, a check counts without renewin
     other.prepare('BEGIN IMMEDIATE').run();
     try {
         const late = createSessionStore(file, { now: () => NOW + 5 * HOUR });
-        const began = performance.now();
-        assert.notEqual(late.check(token), null);
-        const took = performance.now() - began;
-        assert.ok(took >= 40 && took < 1_000, `the check took ${took} ms`);
+        const took = await timed(1_000, () => assert.notEqual(late.check(token), null));
+        assert.ok(took.every((ms) => ms >= 40) && took.at(-1)! < 1_000, `the check took ${took.join(', ')} ms`);
         assert.equal(late.cleanUp().busy, true);
     } finally {
         other.prepare('ROLLBACK').run();
@@ -364,7 +363,7 @@ test('while another program holds the write lock, a check counts without renewin
     assert.equal(sessions(file, "Id = 'old'").length, 1);
 });
 
-test('while another program holds the write lock, start, end, keep and bridge give up after the 2 s busy timeout and write nothing', (t) => {
+test('while another program holds the write lock, start, end, keep and bridge give up after the 2 s busy timeout and write nothing', async (t) => {
     const { file, store } = setUp(t);
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     const other = open(file);
@@ -377,10 +376,8 @@ test('while another program holds the write lock, start, end, keep and bridge gi
             ['bridge', () => store.bridge(ticket({ token: 'k'.repeat(43) }))],
         ];
         for (const [name, write] of writes) {
-            const began = performance.now();
-            assert.throws(write, (error) => isBusy(error), name);
-            const took = performance.now() - began;
-            assert.ok(took >= 1_500 && took < 3_000, `${name} took ${took} ms`);
+            const took = await timed(3_000, () => assert.throws(write, (error) => isBusy(error), name));
+            assert.ok(took.every((ms) => ms >= 1_500) && took.at(-1)! < 3_000, `${name} took ${took.join(', ')} ms`);
         }
     } finally {
         other.prepare('ROLLBACK').run();

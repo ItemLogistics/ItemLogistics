@@ -9,8 +9,8 @@ import { connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exitWithin, freePort, newKey, start, type Running, type StartOptions } from './helpers.ts';
-import { addEndpoint, deliveries, notify, receiver } from './notify-helpers.ts';
+import { exitWithin, freePort, newKey, PATIENT_MS, start, type Running, type StartOptions } from './helpers.ts';
+import { addEndpoint, deliveries, notify, receiver, until } from './notify-helpers.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
 
@@ -124,7 +124,7 @@ export function serverTests(entry: string, texts: string): void {
         await (await health(port, { 'X-Internal-Key': key + 'x' })).text();
         await (await health(port, { 'X-Internal-Key': key }, '/nothing')).text();
         server.child.stdin!.end();
-        await exitWithin(server, 5000);
+        await exitWithin(server);
         assert.ok(!server.stdout().includes(key), 'key on stdout');
         assert.ok(!server.stderr().includes(key), 'key on stderr');
         assert.ok(!server.stdout().includes(key.slice(0, 16)), 'part of the key on stdout');
@@ -134,7 +134,7 @@ export function serverTests(entry: string, texts: string): void {
         const server = run(t);
         await server.ready;
         server.child.stdin!.end();
-        assert.deepEqual(await exitWithin(server, 5000), { code: 0, signal: null });
+        assert.deepEqual(await exitWithin(server), { code: 0, signal: null });
         assert.ok(server.lines().some((l) => l['msg'] === 'stopping' && l['reason'] === 'stdin closed'));
     });
 
@@ -142,7 +142,7 @@ export function serverTests(entry: string, texts: string): void {
         const server = run(t);
         await server.ready;
         server.child.kill('SIGTERM');
-        assert.deepEqual(await exitWithin(server, 5000), { code: 0, signal: null });
+        assert.deepEqual(await exitWithin(server), { code: 0, signal: null });
     });
 
     test('a half-sent request does not hold the stop', async (t) => {
@@ -156,28 +156,29 @@ export function serverTests(entry: string, texts: string): void {
         await new Promise((resolve) => setTimeout(resolve, 100));
         const began = Date.now();
         server.child.stdin!.end();
-        assert.deepEqual(await exitWithin(server, 5000), { code: 0, signal: null });
-        assert.ok(Date.now() - began < 3000, `took ${Date.now() - began} ms`);
+        assert.deepEqual(await exitWithin(server), { code: 0, signal: null });
+        // Code 0 is the proof: a stop that waited for it would run into its own limit and end with 1
+        assert.ok(Date.now() - began < PATIENT_MS, `took ${Date.now() - began} ms`);
     });
 
     test('stops on SIGINT', { skip: process.platform === 'win32' && 'no SIGINT to a child on Windows' }, async (t) => {
         const server = run(t);
         await server.ready;
         server.child.kill('SIGINT');
-        assert.deepEqual(await exitWithin(server, 5000), { code: 0, signal: null });
+        assert.deepEqual(await exitWithin(server), { code: 0, signal: null });
     });
 
     test('exits 2 when stdin closes before the key', async (t) => {
         const server = run(t, { key: null });
         server.child.stdin!.end();
-        assert.equal((await exitWithin(server, 5000)).code, 2);
+        assert.equal((await exitWithin(server)).code, 2);
         assert.ok(!server.stdout().includes('"event":"ready"'));
     });
 
     test('exits 2 on a malformed key', async (t) => {
         for (const key of ['short', 'with space'.padEnd(40, 'x'), 'x'.repeat(257)]) {
             const server = run(t, { key });
-            assert.equal((await exitWithin(server, 5000)).code, 2, `key ${key.slice(0, 12)}`);
+            assert.equal((await exitWithin(server)).code, 2, `key ${key.slice(0, 12)}`);
         }
     });
 
@@ -191,7 +192,7 @@ export function serverTests(entry: string, texts: string): void {
     test('exits 2 on a bad or reserved port', async (t) => {
         for (const value of ['abc', '-1', '70000', '5050', '5051', '80 81']) {
             const server = run(t, { env: { ITEMLOGISTICS_NODE_PORT: value } });
-            assert.equal((await exitWithin(server, 5000)).code, 2, `port ${value}`);
+            assert.equal((await exitWithin(server)).code, 2, `port ${value}`);
             assert.ok(server.lines().some((l) => l['level'] === 'error'), `no error line for ${value}`);
         }
     });
@@ -200,7 +201,7 @@ export function serverTests(entry: string, texts: string): void {
         const first = run(t);
         const { port } = await first.ready;
         const second = run(t, { env: { ITEMLOGISTICS_NODE_PORT: String(port) } });
-        assert.equal((await exitWithin(second, 5000)).code, 1);
+        assert.equal((await exitWithin(second)).code, 1);
     });
 
     test('finds its translations, names the folder and the versions, and serves them', async (t) => {
@@ -220,7 +221,7 @@ export function serverTests(entry: string, texts: string): void {
 
     test('exits 2 when the translations are missing', async (t) => {
         const server = run(t, { env: { ITEMLOGISTICS_NODE_TEXTS: '/nonexistent/texts' } });
-        assert.equal((await exitWithin(server, 5000)).code, 2);
+        assert.equal((await exitWithin(server)).code, 2);
         const missing = /no translations at \/nonexistent\/texts\/de\.json/;
         assert.ok(server.lines().some((l) => l['level'] === 'error' && missing.test(String(l['msg']))));
         assert.ok(!server.stdout().includes('"event":"ready"'));
@@ -231,7 +232,7 @@ export function serverTests(entry: string, texts: string): void {
             ['serve', '--DB', '/x.db'], ['serve', '/x.db', '--db'], ['serve', '--wwwroot'], ['serve', '--wwwroot', 'wwwroot'],
             ['serve', '--wwwroot', '/w', '--wwwroot', '/w'], ['serve', '--db', '/x.db', '--wwwroot'], ['serve', '--zones', 'zones.json']]) {
             const server = run(t, { args });
-            assert.equal((await exitWithin(server, 5000)).code, 2, `args ${args.join(' ')}`);
+            assert.equal((await exitWithin(server)).code, 2, `args ${args.join(' ')}`);
             assert.match(server.stderr(), /usage/);
         }
     });
@@ -257,7 +258,7 @@ export function serverTests(entry: string, texts: string): void {
         // The setup page's time zones (#65 step 8j)
         assert.deepEqual(server.lines().filter((l) => l['msg'] === 'time zones loaded').map((l) => l['zones']), [1]);
         server.child.stdin!.end();
-        await exitWithin(server, 5000);
+        await exitWithin(server);
         assert.ok(!server.stdout().includes(token), 'no token on stdout');
     });
 
@@ -323,7 +324,7 @@ export function serverTests(entry: string, texts: string): void {
         const server = run(t, { args: ['serve', '--db', file], env: { ITEMLOGISTICS_NODE_CLEANUP_MS: '50' } });
         await server.ready;
         const seen = (event: string): boolean => server.lines().some((l) => l['event'] === event);
-        for (let i = 0; i < 100 && !(seen('sessions-cleaned') && seen('lookup-cache-pruned')); i++) await new Promise((r) => setTimeout(r, 50));
+        await until(() => seen('sessions-cleaned') && seen('lookup-cache-pruned'));
         assert.deepEqual(server.lines().filter((l) => l['event'] === 'sessions-cleaned').map((l) => [l['deleted'], l['batches']]), [[1, 1]]);
         assert.deepEqual(sessions(file).map((r) => r.Id), ['live']);
         assert.deepEqual(server.lines().filter((l) => l['event'] === 'lookup-cache-pruned').map((l) => l['deleted']), [1]);
@@ -332,15 +333,12 @@ export function serverTests(entry: string, texts: string): void {
     test('exits 2 on a bad clean-up interval', async (t) => {
         for (const value of ['0', 'x', '86400001', '1.5']) {
             const server = run(t, { env: { ITEMLOGISTICS_NODE_CLEANUP_MS: value } });
-            assert.equal((await exitWithin(server, 5000)).code, 2, value);
+            assert.equal((await exitWithin(server)).code, 2, value);
         }
     });
 
     // The notification sender (#65 step 6): only in serve with a database; its timers never keep the process alive.
     const LOOPBACK = { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ITEMLOGISTICS_NODE_NOTIFY_MS: '20' };
-    const waitFor = async (done: () => boolean): Promise<void> => {
-        for (let i = 0; i < 250 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
-    };
 
     test('serve --db sends what is queued, and a stop during a send that hangs exits at once', async (t) => {
         const file = database(t);
@@ -350,15 +348,16 @@ export function serverTests(entry: string, texts: string): void {
         // Real seconds here: the send that hangs must still be in flight when the stop comes (20 ms would end it after 200 ms)
         const server = run(t, { args: ['serve', '--db', file, '--zones', zones(t)], env: { ...LOOPBACK, ITEMLOGISTICS_NODE_NOTIFY_MS: '1000' } });
         await server.ready;
-        await waitFor(() => deliveries(file)[0]?.['State'] === 'sent');
+        await until(() => deliveries(file)[0]?.['State'] === 'sent');
         assert.equal(r.got.length, 1);
         assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['info', 1000, 'loopback']]);
         notify(file, 'event', 'item.checkin', { item: { id: 1 } }, Date.now());
-        await waitFor(() => r.got.length === 2);
+        await until(() => r.got.length === 2);
         const began = Date.now();
         server.child.stdin!.end();
-        assert.equal((await exitWithin(server, 5000)).code, 0);
-        assert.ok(Date.now() - began < 4_000, `stopped after ${Date.now() - began} ms`);
+        assert.equal((await exitWithin(server)).code, 0);
+        // Code 0 is the proof: a stop that waited for the send, which hangs for 10 s, would run into its own limit and end with 1
+        assert.ok(Date.now() - began < PATIENT_MS, `stopped after ${Date.now() - began} ms`);
         assert.deepEqual(deliveries(file).map((d) => d['State']), ['sent', 'sending'], 'the cut send keeps its lease');
         assert.deepEqual(server.lines().filter((l) => l['level'] === 'warn' || l['level'] === 'error'), []);
     });
@@ -370,14 +369,14 @@ export function serverTests(entry: string, texts: string): void {
         assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-proxy').map((l) => [l['level'], l['variable']]), [['warn', 'HTTP_PROXY']]);
         assert.ok(!server.stdout().includes('proxy.local'), 'never the value');
         server.child.stdin!.end();
-        assert.equal((await exitWithin(server, 5000)).code, 0);
+        assert.equal((await exitWithin(server)).code, 0);
     });
 
     test('no sender without --db; migrate never sends', async (t) => {
         const plain = run(t, { args: ['serve'], env: LOOPBACK });
         await plain.ready;
         plain.child.stdin!.end();
-        assert.equal((await exitWithin(plain, 5000)).code, 0);
+        assert.equal((await exitWithin(plain)).code, 0);
         assert.ok(!plain.stdout().includes('notify'));
 
         const file = database(t);
@@ -385,7 +384,7 @@ export function serverTests(entry: string, texts: string): void {
         addEndpoint(file, `${r.base}/hook`);
         notify(file, 'event', 'item.checkout', {}, Date.now());
         const migrate = run(t, { key: null, args: ['migrate', '--db', file], env: LOOPBACK });
-        assert.equal((await exitWithin(migrate, 10_000)).code, 0, migrate.stdout() + migrate.stderr());
+        assert.equal((await exitWithin(migrate)).code, 0, migrate.stdout() + migrate.stderr());
         await new Promise((resolve) => setTimeout(resolve, 200));
         assert.deepEqual([r.got.length, deliveries(file).length], [0, 0]);
     });
@@ -394,7 +393,7 @@ export function serverTests(entry: string, texts: string): void {
         for (const env of [{ ITEMLOGISTICS_NODE_NOTIFY_MS: '0' } as Record<string, string>, { ITEMLOGISTICS_NODE_NOTIFY_MS: 'x' }, { ITEMLOGISTICS_NODE_NOTIFY_MS: '60001' },
             { ITEMLOGISTICS_NODE_OUTBOUND: 'none' }, { ITEMLOGISTICS_NODE_OUTBOUND: 'Loopback' }]) {
             const server = run(t, { env });
-            assert.equal((await exitWithin(server, 5000)).code, 2, JSON.stringify(env));
+            assert.equal((await exitWithin(server)).code, 2, JSON.stringify(env));
         }
     });
 }

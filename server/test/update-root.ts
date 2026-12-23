@@ -13,6 +13,7 @@ import { layout, type Layout } from '../src/update/paths.ts';
 import { assetName, manifestText } from '../src/update/rules.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
 import { tarArchive, type TarEntry } from '../src/update/tar-write.ts';
+import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 import { signed, type TestKey } from './update-helpers.ts';
 
@@ -212,7 +213,7 @@ export function fakeService(l: Layout, port: number): FakeService {
                 case 'show': {
                     const property = args[2];
                     if (property === 'Environment') return ok(`INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=${port}\n`);
-                    if (property === 'TimeoutStartUSec') return ok('15min\n');
+                    if (property === 'TimeoutStartUSec') return ok(`${fake.unhealthy.has(current) ? UNHEALTHY_MS : PATIENT_MS}ms\n`);
                     if (property === 'MainPID') return ok(fake.active ? '4242\n' : '0\n');
                     if (property === 'SubState') return ok(waiting ? 'auto-restart\n' : fake.active ? 'running\n' : 'dead\n');
                     if (property === 'ActiveState') return ok(waiting ? 'activating\n' : fake.active ? 'active\n' : 'inactive\n');
@@ -224,6 +225,12 @@ export function fakeService(l: Layout, port: number): FakeService {
     };
     return fake;
 }
+
+/**
+ * How long the updater waits for a version that never answers Healthy (the TimeoutStartSec of its fake unit). The others have
+ * PATIENT_MS, also the one a run goes back to, as a machine may stand still.
+ */
+const UNHEALTHY_MS = 1_500;
 
 /** The answer of /health for a root and its fake service: Healthy unless stopped or the current release is unhealthy. */
 export function healthAnswer(l: Layout, fake: FakeService): string {

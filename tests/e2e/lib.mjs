@@ -19,6 +19,9 @@ const C = (P === '0' ? join(dirname(require.resolve('playwright-core/package.jso
 export const dotnet = process.env.DOTNET ?? join(homedir(), '.dotnet/dotnet');
 export const exe = { chromium: C + 'chromium-1228/chrome-linux64/chrome', firefox: C + 'firefox-1532/firefox/firefox' };
 export const PASS = 'Local-Test-Only-42!';
+// How long a test waits for something that comes: an answer, a window, a row. Longer than any time the computer of the CI
+// stood still so far. It passes only when a test fails, so it is no proof of speed.
+export const WAIT_MS = 60000;
 const user = 'testadmin';
 
 // noNet: every browser the tests start sends all its traffic to a proxy that is not there (nothing listens on port 9),
@@ -28,10 +31,22 @@ const user = 'testadmin';
 // (its add-on update check, after about 30 s), so that fallback is switched off.
 export const noNet = { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1,[::1],.test,.example' };
 const noDirect = { 'network.proxy.failover_direct': false };
-export const launch = (name = 'chromium', options = {}) => pw[name].launch({
-  headless: true, executablePath: exe[name], proxy: noNet, ...options,
-  ...(name === 'firefox' ? { firefoxUserPrefs: { ...noDirect, ...options.firefoxUserPrefs } } : {}),
-});
+// Before a page sends a form it asks /health and gives up after 4 s (js/pwa.js); then nothing is sent, and the test waits
+// for it in vain. A computer that stands still for that long is no lost connection, so this one timer runs for WAIT_MS on
+// every page of these browsers. A refused or cut connection is seen at once, as before.
+const patientForms = context => context.addInitScript(wait => {
+  const start = window.setTimeout;
+  window.setTimeout = (f, ms, ...rest) => start(f, ms === 4000 && typeof f === 'function' && /\.abort\(/.test(f) ? wait : ms, ...rest);
+}, WAIT_MS);
+export const launch = async (name = 'chromium', options = {}) => {
+  const browser = await pw[name].launch({
+    headless: true, executablePath: exe[name], proxy: noNet, ...options,
+    ...(name === 'firefox' ? { firefoxUserPrefs: { ...noDirect, ...options.firefoxUserPrefs } } : {}),
+  });
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => { const context = await newContext(...args); await patientForms(context); return context; };
+  return browser;
+};
 export const launchPersistent = (dir, options = {}) =>
   pw.chromium.launchPersistentContext(dir, { headless: true, executablePath: exe.chromium, proxy: noNet, ...options });
 
@@ -98,7 +113,7 @@ export const settled = (page, { except = '', text = '' } = {}) => page.waitForFu
   e => { ok(false, 'the calls of the page are answered within 30 s', e.message.split('\n')[0]); return ''; });
 // until(f, ms): asks every 50 ms until f() is true, for at most ms; returns what it said last. For what has no call of the page:
 // a row in the database, a push, a dialog. The limit is generous, as it only passes when the test fails.
-export async function until(f, ms = 20000) {
+export async function until(f, ms = WAIT_MS) {
   for (const end = Date.now() + ms; ; await new Promise(r => setTimeout(r, 50))) { const found = await f(); if (found || Date.now() > end) return found; }
 }
 

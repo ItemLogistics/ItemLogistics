@@ -9,16 +9,16 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { efDate } from '../src/db/sqlite.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes, isRefused } from '../src/signin/brake.ts';
 import { HashTurns, NoTurn } from '../src/signin/hash-turns.ts';
 import type { SignInParts } from '../src/signin/pages/login.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
 import { issueToken, TOKEN_LIFETIME_MS } from '../src/signin/reset-tokens.ts';
 import { rows, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
-import { holdLock, NOW, signinDb } from './signin-helpers.ts';
+import { holdLock, notedAccess, NOW, signinDb } from './signin-helpers.ts';
 
 const KEY = 'reset-test-'.padEnd(43, 'k');
 const NEW = 'new password 42';
@@ -31,12 +31,13 @@ function setUp(t: { after(fn: () => void): void }, signin: Partial<SignInParts> 
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const brakes = signin.brakes ?? new Brakes(log, { now: () => 0, sweepEvery: false });
     const hashes: string[] = [];
+    const { access, waits } = notedAccess(file);
     const app = createApp(KEY, texts, log, {
-        assets, db: options.db === false ? null : dbAccess(file), now: () => NOW,
+        assets, db: options.db === false ? null : access, now: () => NOW,
         signin: { brakes, hash: async (pw) => (hashes.push(pw), hashPassword(pw)), ...signin },
     });
     const issue = async (userId = 1, at = NOW): Promise<string> => dbAccess(file).write((d) => issueToken(d, userId, at));
-    return { file, app, lines, brakes, hashes, issue };
+    return { file, app, lines, brakes, hashes, waits, issue };
 }
 
 const post = (form: Record<string, string>, client = '192.0.2.10'): Request => new Request('http://node/Auth/ResetPassword', {
@@ -165,30 +166,30 @@ test('the hash runs in the turns of the sign-in page with no lock held; no turn 
     const res = await none.app.request(reset(token));
     assert.deepEqual([res.status, await res.text()], [503, 'Signing in is not possible just now. Try again in a minute.']);
     const locked = setUp(t, { writeMs: 300 }, { file: none.file });
-    const { gone } = await holdLock(none.file, 1_500);
+    const lock = await holdLock(none.file);
+    t.after(lock.release);
     const busy = await locked.app.request(reset(token));
     assert.equal(busy.status, 503);
-    await gone;
+    await lock.release();
     assert.deepEqual(locked.lines.filter((l) => l['event'] === 'reset-busy').map((l) => l.level), ['warn']);
     assert.equal(completed(none.file).length, 0);
     assert.equal((await locked.app.request(reset(token))).status, 302, 'the link was still open');
 });
 
 test('the 12 s budget: a slow hash leaves the write only what is left of it, so the answer comes before the forwarder gives up', async (t) => {
-    // writeMs alone would wait 5 s; the hash takes 550 ms of a 700 ms budget counted from the POST's start, so the
-    // write waits about 150 ms (a budget counted after the hash would answer after about 1,250 ms)
+    // The hash takes 550 ms of a 700 ms budget counted from the POST's start, so the write may wait 150 ms at most (writeMs alone
+    // would give it 5 s, a budget counted after the hash 700 ms)
     const s = setUp(t, { writeMs: 5_000, budgetMs: 700, hash: async (pw) => {
         await new Promise((resolve) => setTimeout(resolve, 550));
         return hashPassword(pw);
     } });
     const token = await s.issue();
-    const { gone } = await holdLock(s.file, 2_500);
-    const at = performance.now();
-    const res = await s.app.request(reset(token));
-    const took = performance.now() - at;
-    assert.equal(res.status, 503);
-    assert.ok(took < 1_000, `answered after ${Math.round(took)} ms`);
-    await gone;
+    const lock = await holdLock(s.file);
+    t.after(lock.release);
+    assert.equal((await s.app.request(reset(token))).status, 503);
+    assert.equal(s.waits.length, 1);
+    assert.ok(s.waits[0]! <= 150, `the write had ${s.waits[0]} ms`);
+    await lock.release();
     assert.equal(completed(s.file).length, 0);
     assert.deepEqual(s.lines.filter((l) => l['event'] === 'reset-busy').map((l) => l.level), ['warn']);
 });

@@ -8,6 +8,7 @@ import {
     containsIgnoreCase, equalsIgnoreCase, escapeDataString, isBlank, lowerChar, toLowerNet, trimEnds, trimNet, upperChar, upperOrdinal,
 } from '../src/lib/dotnet-case.ts';
 import { tryParseInt } from '../src/lib/dotnet-number.ts';
+import { computing } from './helpers.ts';
 
 const records = JSON.parse(readFileSync(new URL('../../tests/contract/expected/writes-reads.json', import.meta.url), 'utf8'));
 const fixtures = await import(new URL('../../tests/contract/lib/api-fixtures.mjs', import.meta.url).href);
@@ -79,9 +80,9 @@ test('trimming takes white space from both ends only, and long text takes no lon
         assert.equal(trimNet(text), want, JSON.stringify(text));
     }
     assert.equal(trimEnds(' \0true\0 ', /[ \0]/), 'true');
-    const gap = ' '.repeat(1_000_000), started = performance.now();
+    const gap = ' '.repeat(1_000_000), took = computing();
     assert.equal(trimNet(` a${gap}b `), `a${gap}b`);
     assert.equal(tryParseInt(`${'\0'.repeat(1_000_000)}1`), null);
     // a few milliseconds; with a time that grows with the square of the length this would be many minutes
-    assert.ok(performance.now() - started < 5000);
+    assert.ok(took() < 5000);
 });

@@ -34,7 +34,7 @@ import { startServer } from './front/start.ts';
 import { hostUnderDotnet } from './hosting/under-dotnet.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
-import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound, requestTimes } from './config.ts';
+import { cleanUpTimes, ConfigError, loadConfig, lookupSecond, notifyLimit, notifySecond, outbound, requestTimes } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { NO_HOST } from './modules/settings/index.ts';
@@ -80,9 +80,10 @@ function usageError(error: unknown): never {
     process.exit(2);
 }
 
-const [config, cleanUp, notifyTimes, requests] = (() => {
+const [config, cleanUp, notifyTimes, lookupTimes, requests] = (() => {
     try {
-        return [loadConfig(process.env), cleanUpTimes(process.env), { second: notifySecond(process.env), outbound: outbound(process.env) }, requestTimes(process.env)] as const;
+        return [loadConfig(process.env), cleanUpTimes(process.env), { second: notifySecond(process.env), limitMs: notifyLimit(process.env), outbound: outbound(process.env) },
+            { second: lookupSecond(process.env) }, requestTimes(process.env)] as const;
     } catch (error) {
         return usageError(error);
     }
@@ -108,7 +109,7 @@ const zones = loadTimeZones(serveArgs.zones, log.bind(null, 'warn'));
 if (zones.file !== null) log('info', 'time zones loaded', { file: zones.file, zones: zones.options.length });
 const key = await stdin.key.catch(usageError);
 
-const parts = openParts({ db: serveArgs.db, env: process.env, texts, log, cleanUp, notify: notifyTimes });
+const parts = openParts({ db: serveArgs.db, env: process.env, texts, log, cleanUp, notify: notifyTimes, lookups: lookupTimes });
 parts.begin();
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the

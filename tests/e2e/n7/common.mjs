@@ -1,8 +1,8 @@
 // n7/common.mjs: what the parts of t-n7.mjs share: the database, the settings, the ntfy stub that collects the pushes,
 // a signed-in session per role and the helpers of the Terminal's list.
-import { open, ok, out, PASS, watchCalls, settled, until } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
+import { open, ok, out, PASS, watchCalls, settled, until, WAIT_MS } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
 import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
-export { ok, settled, until };
+export { ok, settled, until, WAIT_MS };
 export const port=+process.argv[2], H=new URL('..',import.meta.url).pathname, dir=H+`.data/${port}/`, O=out(port);
 // The worktree of the running app, for a restart: app.sh writes it beside the pid
 export const WT=readFileSync(H+`.data/wt-${port}`,'utf8').trim();
@@ -55,9 +55,9 @@ export async function scanKeys(page,code,gap=4){
   await Promise.all(sent); lastKey.set(page,Math.max(Date.now(),at()*1000));
 }
 // hold(page, what, then): requests to `what` wait in the browser until go(), then go on (or whatever `then` does with them).
-// come: the first one is there (or 20 s are over, and the checks after it fail). off(): later ones are not held.
+// come: the first one is there (or a minute is over, and the checks after it fail). off(): later ones are not held.
 export async function hold(page,what,then=r=>r.continue()){
-  let go, there; const gate=new Promise(r=>{go=r;}), come=new Promise(r=>{there=r; setTimeout(r,20000).unref();}), on=async r=>{ there(); await gate; await then(r); };
+  let go, there; const gate=new Promise(r=>{go=r;}), come=new Promise(r=>{there=r; setTimeout(r,WAIT_MS).unref();}), on=async r=>{ there(); await gate; await then(r); };
   await page.route(what,on); return {go,come,off:()=>page.unroute(what,on)};
 }
 export const tools=page=>{

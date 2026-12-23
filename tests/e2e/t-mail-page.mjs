@@ -4,7 +4,7 @@
 // answer and belongs to its server name. In German, dark and at phone width too. Then the page for a forgotten password,
 // reached under a name that is not this computer's (lager.example): no reset link is sent, and the page says why.
 import { DatabaseSync } from 'node:sqlite';
-import { dbFile, launch, ok, open, out, summary } from './lib.mjs';
+import { dbFile, launch, ok, open, out, summary, WAIT_MS } from './lib.mjs';
 import { relay } from './relay.mjs';
 
 const port = +process.argv[2], shots = out(port);
@@ -16,7 +16,8 @@ const db = (sql, ...a) => {
 const stored = key => db('SELECT Value FROM AppSettings WHERE Key = ?', `module.email.${key}`)[0]?.Value ?? null;
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
 
-const server = await relay(), mails = server.mails, relayPort = server.port;
+// A port below those the system gives out, so that nobody takes it once the server is closed
+const server = await relay(port + 1000), mails = server.mails, relayPort = server.port;
 
 const errors = [];
 // A refused request is logged by the browser as "Failed to load resource"; the refusals here are meant
@@ -29,7 +30,7 @@ watch(page);
 const card = async p => { await p.goto(CARD); await p.locator('#mail-form').waitFor(); };
 const said = async (p, form, kind) => {
   const alert = p.locator(`${form} [role=status] .alert-${kind}`);
-  await alert.waitFor({ timeout: 20000 }).catch(() => {});
+  await alert.waitFor({ timeout: WAIT_MS }).catch(() => {});
   return await alert.count() ? (await alert.innerText()).trim() : '';
 };
 const TEST = '#mail-settings > .card:last-child';
@@ -120,7 +121,7 @@ await p.goto(`http://lager.example:${port}/Auth/ForgotPassword`);
 await p.fill('input[name="Input.UsernameOrEmail"]', 'testadmin');
 await p.click('button[type=submit]');
 const warning = p.locator('.alert-warning');
-await warning.waitFor({ timeout: 10000 }).catch(() => {});
+await warning.waitFor({ timeout: WAIT_MS }).catch(() => {});
 ok(await warning.count() === 1, 'no link for lager.example, the page says so', (await p.locator('.alert').first().innerText().catch(() => '')).trim());
 await p.screenshot({ path: `${shots}t-mail.png` });
 await other.close();

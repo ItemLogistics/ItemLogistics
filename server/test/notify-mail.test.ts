@@ -8,10 +8,10 @@ import { mailUp, queueStatus, TARGETS, targetKey } from '../src/db/notify-queue.
 import { openDb, withImmediate } from '../src/db/sqlite.ts';
 import { freePort } from './helpers.ts';
 import {
-    addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, setting, sql, until, type Harness, type LogLine,
+    addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, receiver, rows, SECOND, setting, sql, until, type Harness, type LogLine,
 } from './notify-helpers.ts';
 import { ALEX, KIM } from './signin-helpers.ts';
-import { addressCertificate, smtpOn, smtpServer, trust, type SmtpServer } from './smtp-helpers.ts';
+import { addressCertificate, noteTimers, smtpOn, smtpServer, trust, type SmtpServer } from './smtp-helpers.ts';
 
 const HOUR = 60 * MINUTE;
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -128,19 +128,25 @@ test('a refused sender address pauses the mail server with the reason "sender" u
 
 test('a server that hangs on one recipient: the next tick sends the other mail; the first fails after 5 attempts', async (t) => {
     const file = notifyDb(t);
-    const server = await smtpServer(t, { on: { RCPT: (line) => (line.includes('anna') ? 'hang' : undefined) } });
+    const second = 10 * SECOND;
+    // Every send's limit is far away; for the first mail it is run by hand once the server hangs on its recipient
+    const timers = noteTimers(t);
+    const server = await smtpServer(t, { on: { RCPT: (line) => {
+        if (!line.includes('anna')) return undefined;
+        timers.set.findLast((timer) => timer.delay === 15 * second)!.run();
+        return 'hang';
+    } } });
     smtpOn(file, { port: String(server.port) });
-    // 15 s of a mail are 300 ms
-    const h = harness(t, file, { second: 20 });
+    const h = harness(t, file, { second });
     mail(file, 1, 'anna@example.test');
     mail(file, 2, 'bert@example.test');
-    sql(file, 'UPDATE NotificationDeliveries SET NotAfter = ?', NOW + 24 * HOUR);
+    sql(file, 'UPDATE NotificationDeliveries SET NotAfter = ?', NOW + 240 * HOUR);
     await h.run();
     assert.deepEqual([states(file)[0], target(file)], [['pending', 1, 'stalled'], undefined], 'no outage');
     await h.run();
     assert.deepEqual(server.mails.map((m) => m.to), ['bert@example.test']);
     for (const wait of [1, 5, 15, 60]) {
-        h.clock.add(wait * 60 * 20);
+        h.clock.add(wait * 60 * second);
         await h.run();
     }
     assert.deepEqual(states(file), [['failed', 5, 'stalled'], ['sent', 1, '250']]);

@@ -17,7 +17,7 @@ import { USER_HEADER } from '../src/visitor.ts';
 import { assets, shell, texts, type ShellOptions } from './pages-helpers.ts';
 import { ALEX, NOW, signinDb } from './signin-helpers.ts';
 import { setting } from './notify-helpers.ts';
-import { sentAgo } from './step7-helpers.ts';
+import { justSent, longer } from './step7-helpers.ts';
 
 export const ZONES = timeZones(null, [{ id: 'Europe/Berlin', display: '(UTC+01:00) Berlin' }, { id: 'Etc/UTC', display: '(UTC) UTC' }]);
 
@@ -32,6 +32,8 @@ export interface Ask {
     readonly body?: string | FormData;
     readonly method?: string;
     readonly headers?: Record<string, string>;
+    /** The request's signal (a client that leaves) */
+    readonly signal?: AbortSignal;
 }
 
 export interface SettingsOptions {
@@ -49,7 +51,7 @@ export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptio
     const lines: { level: string; msg: string; [field: string]: unknown }[] = [];
     const log = (level: string, msg: string, fields = {}): void => void lines.push({ level, msg, ...fields });
     const host = o.host ?? NO_HOST;
-    const db = dbAccess(file);
+    const db = longer(dbAccess(file));
     const app = new Hono();
     registerReload(app, db);
     registerSettings(app, {
@@ -63,14 +65,14 @@ export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptio
     /** query: "?tab=users"; a POST with form or body, else a GET */
     const request = (query = '', a: Ask = {}): Request => {
         const headers: Record<string, string> = {
-            [CULTURE_HEADER]: a.lang ?? 'en', ...sentAgo(),
+            [CULTURE_HEADER]: a.lang ?? 'en', ...justSent(),
             [SHELL_HEADER]: encodeShell(shell({ user: {}, path: '/Settings', returnUrl: '%2FSettings', ...a.shell })), ...a.headers,
         };
         if (a.roles !== null) headers[ROLES_HEADER] = a.roles ?? 'Admin';
         const who = a.user === undefined ? { id: ALEX.id, username: ALEX.username, account: '1:1' } : a.user;
         if (who !== null) headers[USER_HEADER] = Buffer.from(JSON.stringify(who)).toString('base64url');
         const body = a.body ?? (a.form === undefined ? undefined : new URLSearchParams(a.form));
-        return new Request(`http://node/Settings${query}`, { method: a.method ?? (body === undefined ? 'GET' : 'POST'), headers, ...(body === undefined ? {} : { body }) });
+        return new Request(`http://node/Settings${query}`, { method: a.method ?? (body === undefined ? 'GET' : 'POST'), headers, signal: a.signal ?? null, ...(body === undefined ? {} : { body }) });
     };
     const ask = async (query?: string, a?: Ask): Promise<Response> => app.request(request(query, a));
     return { file, app, ask, request, lines };

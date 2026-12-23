@@ -38,17 +38,18 @@ export function choose(versions, { keep, sha, now }) {
     }).reverse();
 }
 
+// clock: the time the budget is counted by, in ms; the tests move their own.
 export async function prune({
     api, owner, pkg, token, sha = '', keep = 10, dryRun = false,
-    requestTimeoutMs = 90_000, budgetMs = 240_000, now = Date.now(), log = console.log, warn,
+    requestTimeoutMs = 90_000, budgetMs = 240_000, now = Date.now(), clock = Date.now, log = console.log, warn,
 }) {
     warn ??= (line) => log(`::warning::${line}`);
     if (!Number.isInteger(keep) || keep < MIN_KEEP) {
         warn(`prune: KEEP must be a whole number of at least ${MIN_KEEP}, not '${keep}'; nothing deleted`);
         return { deleted: [], failed: [], refused: true };
     }
-    const started = Date.now();
-    const left = () => budgetMs - (Date.now() - started);
+    const started = clock();
+    const left = () => budgetMs - (clock() - started);
     const call = async (method, path) => {
         const ms = Math.min(requestTimeoutMs, left());
         if (ms <= 0) throw new Error('the time budget is used up');

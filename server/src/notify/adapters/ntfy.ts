@@ -3,18 +3,18 @@
 // when a token is set. The server, topic and token are read at each send.
 import { hostOf, type Post } from '../../lib/outbound/http.ts';
 import { isBlank, type Push } from '../render.ts';
-import { fingerprint, ms, TIMEOUT_S } from '../rules.ts';
+import { fingerprint, sendMs } from '../rules.ts';
 import type { NtfySettings } from '../settings.ts';
 
 /** The one ntfy target. */
 export const NTFY_TARGET = 'ntfy';
 
-export function ntfyPost(s: NtfySettings, push: Push, second: number): Post {
+export function ntfyPost(s: NtfySettings, push: Push, second: number, limitMs?: number): Post {
     const headers: Record<string, string> = {
         'Content-Type': 'text/plain; charset=utf-8', Title: push.title, Priority: push.priority, Tags: push.tags,
     };
     if (!isBlank(s.token)) headers['Authorization'] = `Bearer ${s.token}`;
-    return { url: `${s.server}/${s.topic ?? ''}`, headers, body: push.body, timeoutMs: ms(TIMEOUT_S.ntfy, second) };
+    return { url: `${s.server}/${s.topic ?? ''}`, headers, body: push.body, timeoutMs: sendMs('ntfy', second, limitMs) };
 }
 
 /** The target in a log line: the server's host, never the topic (on a public server it is the access control). */

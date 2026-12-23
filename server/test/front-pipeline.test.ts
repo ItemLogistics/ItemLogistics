@@ -193,6 +193,7 @@ test('/health: the database decides, on every method but GET 405', async (t) => 
         assert.deepEqual([answer.status, answer.headers.get('cache-control'), await answer.text()], [503, 'no-store', 'Database unavailable']);
     }
     const lock = await readyLock(file, 300);
+    t.after(lock.release);
     const { gone } = await lock.take();
     assert.equal(reachable(file), true);
     await gone;

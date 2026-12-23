@@ -74,7 +74,7 @@ export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, tex
         if (id === null || moduleOff()) return empty(c, 404);
         const dropped = await write((db) => {
             db.prepare('DELETE FROM WebhookEndpoints WHERE Id = ?').run(int(id));
-            const count = dropTarget(db, { now: ctx!.now(), leaseMaxMs: maxLeaseMs(ctx!.second) }, 'webhook', String(id), 'endpoint-gone');
+            const count = dropTarget(db, { now: ctx!.now(), leaseMaxMs: maxLeaseMs(ctx!.second, ctx!.limitMs) }, 'webhook', String(id), 'endpoint-gone');
             targetUp(db, `webhook:${id}`);
             return count;
         });

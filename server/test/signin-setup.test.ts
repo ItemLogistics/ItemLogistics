@@ -191,9 +191,10 @@ test('the hash runs in the turns of the sign-in page with no lock held; no turn 
     const res = await none.app.request(post(account()));
     assert.deepEqual([res.status, await res.text()], [503, 'Signing in is not possible just now. Try again in a minute.']);
     const locked = setUp(t, { writeMs: 300, turns: new HashTurns() }, { file: none.file });
-    const { gone } = await holdLock(none.file, 1_500);
+    const lock = await holdLock(none.file);
+    t.after(lock.release);
     assert.equal((await locked.app.request(post(account()))).status, 503);
-    await gone;
+    await lock.release();
     assert.deepEqual(locked.lines.filter((l) => l['event'] === 'setup-busy').map((l) => l.level), ['warn']);
     assert.deepEqual(counts(none.file), { users: 0, logs: 0, sessions: 0, zones: 0 });
     assert.equal((await locked.app.request(post(account()))).status, 302, 'the setup is still open');

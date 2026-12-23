@@ -1,16 +1,18 @@
 // The safety data sheets of #65 step 7g against a loopback PubChem: one plain HTTP server on 127.0.0.1 answers its
 // paths (by default from the fixtures of the contract's phase L, tests/contract/fixtures/lookups), so nothing leaves the
-// machine (the loopback guard is on). Seconds are real (the budget is 10 s); the tests of the budget and the down state
-// pass SECOND (100 ms, a budget of 1 s).
+// machine (the loopback guard is on). A second of the lookups is 10 real ones (a budget of 100 s), so a computer that
+// stands still for a while drops no answer; the tests of the budget and the write's deadline pass a clock only they move.
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { createLookups, type Service, type ServiceHost } from '../src/lib/outbound/get.ts';
+import type { DbAccess } from '../src/lib/db-access.ts';
 import type { Log } from '../src/signin/store.ts';
-import type { LogLine, Reply } from './lookup-helpers.ts';
+import { LONG_SECOND, SECOND, type LogLine, type Reply } from './lookup-helpers.ts';
+import type { TestClock } from './outbound-clock.ts';
 import { addItem, rows, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
-export { SECOND } from './lookup-helpers.ts';
+export { SECOND };
 export const SDS_UA = 'InventoryStore/1.0 (sds-lookup)';
 const FIXTURES = new URL('../../tests/contract/fixtures/lookups/', import.meta.url);
 
@@ -37,16 +39,21 @@ export const ACETONE = {
     sdsUrl: 'https://pubchem.ncbi.nlm.nih.gov/compound/180#section=Safety-and-Hazards',
 };
 
-/** A loopback PubChem, its lookups, and the app with the sds module on and an item to attach to. */
-export async function sdsApp(t: T & { after(fn: () => void): void }, answer: PubChem = () => undefined, second = 1000) {
+/**
+ * A loopback PubChem, its lookups, and the app with the sds module on and an item to attach to. With a clock the lookups
+ * run on it, SECOND ms per second.
+ */
+export async function sdsApp(t: T & { after(fn: () => void): void }, answer: PubChem = () => undefined,
+    { clock, wrap }: { readonly clock?: TestClock; readonly wrap?: (db: DbAccess) => DbAccess } = {}) {
     const got: string[] = [];
+    const hung: string[] = [];
     const agents: string[] = [];
     const sockets = new Set<Socket>();
     const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
         got.push(req.url!);
         agents.push(String(req.headers['user-agent']));
         const reply = (await answer(req.url!, req)) ?? fixture(req.url!);
-        if (reply === 'hang') return;
+        if (reply === 'hang') return void hung.push(req.url!);
         const [status, body] = reply;
         res.writeHead(status, { 'Content-Type': 'application/json' }).end(typeof body === 'string' ? body : JSON.stringify(body));
     });
@@ -61,15 +68,15 @@ export async function sdsApp(t: T & { after(fn: () => void): void }, answer: Pub
         .map((s) => [s, { origin, domain: `${s}.invalid` }])) as Record<Service, ServiceHost>;
     const lines: LogLine[] = [];
     const log: Log = (level, msg, fields = {}) => void lines.push({ level, msg, fields });
-    const lookups = createLookups({ log, outbound: 'loopback', second, services });
+    const lookups = createLookups({ log, outbound: 'loopback', second: clock === undefined ? LONG_SECOND : SECOND, services, ...clock });
     const file = stepDb(t, 'sds');
     const item = addItem(file, 'Solvent');
-    const app = stepApp(file, undefined, undefined, { outbound: lookups, log });
+    const app = stepApp(file, undefined, wrap, { outbound: lookups, log });
     const lookUp = (name: string, options: { itemId?: number | string; culture?: string; roles?: string } = {}) =>
         app.call(`/api/sds/lookup?itemId=${options.itemId ?? item}&name=${encodeURIComponent(name)}`,
             { method: 'POST', type: null, culture: options.culture, roles: options.roles ?? 'Manager' });
     const sheets = () => rows(file, 'SELECT * FROM SafetyDataSheets ORDER BY Id');
     const cache = () => rows(file, 'SELECT Service, Query, Outcome, Result, FetchedAt, ExpiresAt FROM LookupCache ORDER BY Query');
-    return { file, item, got, agents, services, lookups, lines, ...app, lookUp, sheets, cache, setting: (k: string, v: string | null) => setting(file, k, v),
+    return { file, item, got, hung, agents, services, lookups, lines, ...app, lookUp, sheets, cache, setting: (k: string, v: string | null) => setting(file, k, v),
         sql: (statement: string, ...values: (string | number | null)[]) => sql(file, statement, ...values) };
 }

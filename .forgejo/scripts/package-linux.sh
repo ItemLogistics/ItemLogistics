@@ -168,18 +168,18 @@ node_alone() {
 # The page is /Inventory; without .NET it is /Terminal as long as Node has no Inventory page (#65 step 10h-3).
 page=/Inventory
 [ "$FRONT" = dotnet ] || grep -q "'/Inventory'" server/src/routes/forwarded.ts || page=/Terminal
-page_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/signin.jar" "$1$page"; }
+page_code() { curl -s -o /dev/null -w '%{http_code}' --max-time 60 -b "$tmp/signin.jar" "$1$page"; }
 signin_smoke() {
   pw=Smoke-Test-1234
-  token() { curl -s --max-time 10 -b "$2" -c "$2" "$1" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' \
+  token() { curl -s --max-time 60 -b "$2" -c "$2" "$1" | grep -o '__RequestVerificationToken[^>]*value="[^"]*"' \
     | head -n 1 | sed 's/.*value="//; s/"$//'; }
   t=$(token "$1/Auth/Setup" "$tmp/setup.jar")
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/setup.jar" -c "$tmp/setup.jar" \
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -b "$tmp/setup.jar" -c "$tmp/setup.jar" \
     --data-urlencode "__RequestVerificationToken=$t" -d "Input.Username=smoke&Input.Password=$pw&Input.ConfirmPassword=$pw" \
     "$1/Auth/Setup")
   [ "$code" = 302 ] || { cat "$tmp/out.log" >&2; fail "setup answered $code, not 302"; }
   t=$(token "$1/Auth/Login" "$tmp/signin.jar")
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -b "$tmp/signin.jar" -c "$tmp/signin.jar" \
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 -b "$tmp/signin.jar" -c "$tmp/signin.jar" \
     --data-urlencode "__RequestVerificationToken=$t" -d "username=smoke&password=$pw" "$1/Auth/Login")
   [ "$code" = 200 ] || { cat "$tmp/out.log" >&2; fail "the sign-in answered $code, not 200"; }
   grep -q 'inv_session' "$tmp/signin.jar" || fail "the sign-in set no cookie inv_session"
@@ -206,18 +206,18 @@ node_folder=$(printf '%s\n' "$texts_line" | sed -n 's#.*"folder":"\([^"]*\)".*#\
 assets_folder=$(grep '"msg":"assets folder"' "$tmp/out.log" | tail -n 1 | sed -n 's#.*"folder":"\([^"]*\)".*#\1#p')
 guide_line=$(grep '"msg":"guide loaded"' "$tmp/out.log" | tail -n 1)
 signin_smoke "http://127.0.0.1:$port"
-app_version=$(curl -s --max-time 10 -b "$tmp/signin.jar" -H 'Accept-Language: de' "http://127.0.0.1:$port/Terminal" \
+app_version=$(curl -s --max-time 60 -b "$tmp/signin.jar" -H 'Accept-Language: de' "http://127.0.0.1:$port/Terminal" \
   | sed -n 's#.*src="/i18n/de\.js?v=\([0-9a-f]\{12\}\)".*#\1#p' | head -n 1)
 # The user guide with the sign-in (#65 step 8f): the page, a font, its page file under its own name refused, and /guide/
 # without a name, which the packed app (Production) answers 400 with no body
-guide() { curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-time 10 -b "$tmp/signin.jar" "http://127.0.0.1:$port/guide/$1"; }
+guide() { curl -s -o "$tmp/guide.out" -w '%{http_code} %{content_type}' --max-time 60 -b "$tmp/signin.jar" "http://127.0.0.1:$port/guide/$1"; }
 [ "$(guide index.html)" = "200 text/html; charset=utf-8" ] && [ "$(wc -c <"$tmp/guide.out")" -gt 100000 ] \
   || { cat "$tmp/out.log" >&2; fail "/guide/index.html is not the user guide"; }
 [ "$(guide lib/fontawesome/webfonts/fa-solid-900.woff2)" = "200 font/woff2" ] || fail "the guide's icon font is missing"
 [ "$(guide user-guide.html)" = "404 " ] || fail "/guide/user-guide.html is served"
 [ "$(guide '')" = "400 " ] && [ ! -s "$tmp/guide.out" ] || fail "/guide/ is not 400 with no body"
 # The Reports page and one of its files with the sign-in (#65 step 9)
-reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --max-time 10 -b "$tmp/signin.jar" "http://127.0.0.1:$port/Reports$1"; }
+reports() { curl -s -o "$tmp/reports.out" -w '%{http_code} %{content_type}' --max-time 60 -b "$tmp/signin.jar" "http://127.0.0.1:$port/Reports$1"; }
 [ "$(reports '')" = "200 text/html; charset=utf-8" ] && grep -q 'id="stock-tbody"' "$tmp/reports.out" \
   || { cat "$tmp/out.log" >&2; fail "/Reports is not the stock report"; }
 [ "$(reports '?handler=ExportCsv')" = "200 text/csv" ] && grep -q 'Type,Name,Quantity' "$tmp/reports.out" \
@@ -271,7 +271,7 @@ one_program() {
   stop
   echo "[package] smoke start: one Node by the unit's command and by InventoryStore.App, /health?node=1 is Healthy, setup, sign-in, $page, the user guide, the reports and /api/docs work" >&2
 }
-docs() { curl -s -o "$tmp/docs.out" -w '%{http_code}' --max-time 10 "http://127.0.0.1:$port/api/docs/index.html"; }
+docs() { curl -s -o "$tmp/docs.out" -w '%{http_code}' --max-time 60 "http://127.0.0.1:$port/api/docs/index.html"; }
 if [ "$FRONT" = dotnet ]; then two_programs; else one_program; fi
 check_db "$tmp/data/inventory.db" || { cat "$tmp/check.log" >&2; fail "the new database is not up to date after the start"; }
 

@@ -18,7 +18,9 @@
 #      with a restore of another database), makes a test CA (lib/upstream.mjs ca) and starts the app with the fake upstream of lib/upstream.mjs as
 #      its https proxy, trusting only that CA; then the write area lookups-online, the lookups with sources that answer,
 #      as in step 5 (CONTRACT_AREAS=lookups-online, or record.mjs writes lookups-online). UPSTREAM_PORT picks the
-#      upstream's port on 127.0.0.1 (default: a free one). The test CA and the copy are removed at the end of the run.
+#      upstream's port on 127.0.0.1 (default: PORT + 10000; below those the system gives out, so that nobody takes it
+#      between the start of the app and that of the upstream). There a second of the lookups lasts 6 (ITEMLOGISTICS_NODE_LOOKUP_MS),
+#      so that a computer that stands still for a while does not end one that is answered. The test CA and the copy are removed at the end of the run.
 #      Then the fresh run (run-fresh.sh, not with "record"): the app on a fresh database once more, for the first-run setup,
 #      the guide's files, the largest allowed request and the limits of an API key.
 #   7. phase H (#65 step 12): stops the app and runs hosting.sh, the front door records (hosting.mjs), with "record" too;
@@ -105,8 +107,8 @@ cp "$E/.data/log-$port" "$E/.data/log-$port-phase-b"
 node "$H/lib/upstream.mjs" ca "$upstream"
 [ -s "$upstream/ca.pem" ] && [ -s "$upstream/host.pem" ] && [ -s "$upstream/host.key" ] \
   || { echo "run.sh: no test CA in $upstream (lib/upstream.mjs ca)" >&2; exit 1; }
-up=${UPSTREAM_PORT:-$(node -e "const s = require('node:net').createServer().listen(0, '127.0.0.1', () => { console.log(s.address().port); s.close(); })")}
-APP_HTTPS_PROXY="http://127.0.0.1:$up" APP_CA_FILE="$upstream/ca.pem" "$E/app.sh" start "$root" "$port"
+up=${UPSTREAM_PORT:-$((port + 10000))}
+APP_HTTPS_PROXY="http://127.0.0.1:$up" APP_CA_FILE="$upstream/ca.pem" ITEMLOGISTICS_NODE_LOOKUP_MS=6000 "$E/app.sh" start "$root" "$port"
 export UPSTREAM_PORT=$up UPSTREAM_DIR=$upstream
 if [ "$mode" = record ]; then
   node "$H/record.mjs" writes lookups-online

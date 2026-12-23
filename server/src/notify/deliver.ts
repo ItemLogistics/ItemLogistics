@@ -11,11 +11,12 @@ import type { Db } from '../db/sqlite.ts';
 import { mailFingerprint, mailOutcome, mailReady, sendMail, type Message } from './adapters/mail/index.ts';
 import { NTFY_TARGET, ntfyFingerprint, ntfyName, ntfyPost } from './adapters/ntfy.ts';
 import { webhookName, webhookPost } from './adapters/webhook.ts';
-import { post, type Outbound } from '../lib/outbound/http.ts';
+import { post } from '../lib/outbound/http.ts';
 import { mailUsers } from './mail-people.ts';
 import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
 import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Outcome } from './rules.ts';
 import { moduleOn } from '../lib/settings.ts';
+import type { NotifyContext } from './sender.ts';
 import {
     enabledEndpoints, endpoint, mailSettings, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
 } from './settings.ts';
@@ -107,13 +108,13 @@ export interface Sent {
 }
 
 /** Sends a resolved delivery once. */
-export async function send(r: Exclude<Resolved, { drop: string }>, key: string, options: { second: number; outbound: Outbound }): Promise<Sent> {
+export async function send(r: Exclude<Resolved, { drop: string }>, key: string, options: Pick<NotifyContext, 'second' | 'limitMs' | 'outbound'>): Promise<Sent> {
     if (r.channel === 'mail') {
         const result = await sendMail(r.settings, r.message, { ...options, key });
         return { outcome: mailOutcome(result), status: result.status > 0 ? String(result.status) : 'error' };
     }
-    const request = r.channel === 'ntfy' ? ntfyPost(r.settings, r.push, options.second)
-        : webhookPost(r.endpoint, r.event, r.body, key, options.second);
+    const request = r.channel === 'ntfy' ? ntfyPost(r.settings, r.push, options.second, options.limitMs)
+        : webhookPost(r.endpoint, r.event, r.body, key, options.second, options.limitMs);
     const answer = await post(request, options.outbound);
     return { outcome: classify(r.channel, answer), status: 'status' in answer ? String(answer.status) : 'error' };
 }

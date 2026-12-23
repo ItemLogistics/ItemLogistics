@@ -7,12 +7,11 @@ import assert from 'node:assert/strict';
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { X509Certificate } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { forServiceUser, makeDatabase, runuserStub, settingsOf } from './cert-helpers.ts';
-import { portsToTry } from './ports.ts';
+import { freePort } from './helpers.ts';
 import { newKey, workFolder } from './update-helpers.ts';
 
 const dir = workFolder();
@@ -104,17 +103,6 @@ test('a normal build has the certificate tool too', () => {
     assert.match(r.stderr, /^usage: itemlogistics-cert init/);
     assert.doesNotMatch(readFileSync(plain, 'utf8'), /node_modules/);
 });
-
-/** A port that nothing listens on now. */
-async function freePort(): Promise<number> {
-    for (const port of portsToTry()) {
-        const free = await new Promise<boolean>((resolve) => {
-            const probe = createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
-        });
-        if (free) return port;
-    }
-    throw new Error('no free port');
-}
 
 const mainTs = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 // The app as the stand-in systemctl starts it: <data>/https.pfx served over TLS on the given port.

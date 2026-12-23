@@ -21,9 +21,10 @@ export interface PartsOptions {
     readonly env: Record<string, string | undefined>;
     readonly texts: Texts;
     readonly log: Log;
-    /** config.ts cleanUpTimes, notifySecond and outbound */
+    /** config.ts cleanUpTimes, notifySecond, notifyLimit and outbound, and lookupSecond */
     readonly cleanUp: CleanUpTimes | undefined;
-    readonly notify: { readonly second: number; readonly outbound: Outbound };
+    readonly notify: { readonly second: number; readonly limitMs?: number | undefined; readonly outbound: Outbound };
+    readonly lookups?: { readonly second: number | undefined };
 }
 
 export interface Parts {
@@ -37,7 +38,7 @@ export interface Parts {
     stop(): void;
 }
 
-export function openParts({ db: file, env, texts, log, cleanUp, notify: times }: PartsOptions): Parts {
+export function openParts({ db: file, env, texts, log, cleanUp, notify: times, lookups }: PartsOptions): Parts {
     if (file !== undefined && existsSync(file)) {
         settleSafetyCopy(file, log);
         clearTransfers(file, log);
@@ -50,7 +51,7 @@ export function openParts({ db: file, env, texts, log, cleanUp, notify: times }:
     // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
     // session store, that is without --db, without the file or without its tables.
     const db = stepDbAccess(file, sessions);
-    const outbound = createLookups({ log, outbound: times.outbound });
+    const outbound = createLookups({ log, outbound: times.outbound, second: lookups?.second });
     // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up
     if (db !== null) schedulePrune(db, log, cleanUp ?? CLEANUP_TIMES);
 

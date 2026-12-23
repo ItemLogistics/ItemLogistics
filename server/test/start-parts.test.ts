@@ -22,6 +22,8 @@ async function waiting(t: TestContext): Promise<{ file: string; parts: Parts; ho
 }
 
 const checkout = (file: string): number => notify(file, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());
+/** The deliveries it got: one whose answer came too late is sent again under the same key. */
+const got = (hook: Receiver): number => new Set(hook.got.map((r) => r.headers['x-itemlogistics-delivery'])).size;
 const planned = (file: string): boolean => fact(file, 'mail.planned-to') !== undefined;
 
 test('nothing is sent or planned before begin, and nothing new after stop', async (t) => {
@@ -31,14 +33,14 @@ test('nothing is sent or planned before begin, and nothing new after stop', asyn
 
     parts.begin();
     await until(() => planned(file) && deliveries(file)[0]?.['State'] === 'sent');
-    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [1, 1, true]);
+    assert.deepEqual([got(hook), deliveries(file).length, planned(file)], [1, 1, true]);
 
     parts.stop();
     await pause(100); // a tick that was going
     sql(file, "DELETE FROM NodeState WHERE Key = 'mail.planned-to'");
     checkout(file);
     await pause(700);
-    assert.deepEqual([hook.got.length, deliveries(file).length, planned(file)], [1, 1, false]);
+    assert.deepEqual([got(hook), deliveries(file).length, planned(file)], [1, 1, false]);
 });
 
 test('a begin after stop starts nothing', async (t) => {

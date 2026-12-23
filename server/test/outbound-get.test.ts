@@ -1,10 +1,9 @@
 // The GETs of the online lookups (src/lib/outbound/get.ts) against a loopback fake: a proxy on 127.0.0.1 that answers
 // the plain requests itself as the services would, and refuses every tunnel but those to a local https source of the
 // test (its CA trusted only while the test runs). Nothing leaves the machine: the services are hosts under .invalid,
-// reached only through the fake (the loopback guard is on). Most rules run with short seconds (SECOND ms each); the
-// budget's own 10 s run once in real time. A call that has to answer gets its own long signal (long()), and a budget
-// that has to end a call as 'budget' or 'timeout' leaves 3 short seconds or more on either side of the 5 s line, so a
-// busy runner does not change the outcome.
+// reached only through the fake (the loopback guard is on). A call that has to answer gets its own long signal (long()).
+// The rules that count seconds run on a clock the test moves (clocked()), so a busy or halted runner does not change the
+// outcome; the real clock is used once for the budget's own 10 s and once for the hold of a slot.
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -16,15 +15,17 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { gzipSync } from 'node:zlib';
 import { createLookups, DOWN_S, MAX_BODY_BYTES, type Lookups, type Service, type ServiceHost } from '../src/lib/outbound/get.ts';
 import { useProxy } from '../src/lib/outbound/proxy.ts';
+import { LOOKUP_HOLD_S } from '../src/notify/rules.ts';
 import { freePort } from './helpers.ts';
+import { answered, LIMIT, reached, testClock, type TestClock } from './outbound-clock.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
 type T = { after(fn: () => Promise<void> | void): void };
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 
 const SECOND = 100;
-/** The signal of a call that has to answer: no budget ends it on a busy runner. */
-const long = (): AbortSignal => AbortSignal.timeout(10_000);
+/** The signal of a call that has to answer: far over any pause of the runner. */
+const long = (): AbortSignal => AbortSignal.timeout(120_000);
 const HOST = 'svc.example.invalid';
 const plain = (origin: string): Record<Service, ServiceHost> =>
     Object.fromEntries((['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'] as const).map((s) => [s, { origin, domain: 'example.invalid' }])) as
@@ -99,31 +100,42 @@ interface Line {
     msg: string;
     [field: string]: unknown;
 }
-function lookups(second = SECOND, origin = `http://${HOST}`): { l: Lookups; lines: Line[] } {
+function lookups(second = SECOND, origin = `http://${HOST}`, clock?: TestClock): { l: Lookups; lines: Line[] } {
     const lines: Line[] = [];
     const l = createLookups({ log: (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), outbound: 'loopback', second,
-        services: plain(origin) });
+        services: plain(origin), ...clock });
     return { l, lines };
+}
+/** The lookups on a clock that stands until the test moves it, SECOND ms per second. */
+function clocked(origin?: string): { l: Lookups; lines: Line[]; clock: TestClock } {
+    const clock = testClock();
+    return { ...lookups(SECOND, origin, clock), clock };
 }
 
 const hang: Handler = () => {};
 const json = (value: unknown): Handler => (_req, res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
 const reset: Handler = (req) => req.socket.destroy();
+const asked = (f: { got: string[] }, path: string): number => f.got.filter((g) => g.endsWith(path)).length;
 const failure = (got: Awaited<ReturnType<Lookups['get']>>): string => (got.answered ? `answered ${got.status}` : got.failure);
 
-test('a source that never answers: the budget of 10 s ends the call, the answer is there within 0.1 s of its end', async (t) => {
+test('a source that never answers: the budget of 10 s ends the call, the answer is there at once', async (t) => {
     await fake(t, { '/hang': hang });
     const { l } = lookups(1000);
     const started = performance.now();
     const budget = l.budget();
-    // When the budget's timer ran: a timer that a busy machine runs late does not count against the call
-    let ended = 0;
-    budget.addEventListener('abort', () => (ended = performance.now()), { once: true });
+    // From the moment the budget's timer ran the turns of the event loop are counted, not the time: a runner that stands
+    // still makes none, an answer that waited for another timer would let thousands go by
+    let ended = 0, turns = 0, answered = false;
+    const count = (): void => void (answered || (turns++, setImmediate(count)));
+    budget.addEventListener('abort', () => {
+        ended = performance.now();
+        count();
+    }, { once: true });
     const got = await l.get('openlibrary', '/hang', budget);
-    const answered = performance.now();
+    answered = true;
     assert.equal(failure(got), 'timeout', 'in flight for 5 s or more: a timeout');
     assert.ok(ended - started >= 9_900, `the budget ended after ${ended - started} ms`);
-    assert.ok(answered - ended < 100, `the answer came ${answered - ended} ms after the budget ended`);
+    assert.ok(turns < 50, `the answer came ${turns} turns after the budget ended`);
     assert.equal(l.isDown('openlibrary'), false, 'one timeout does not mark it down');
 });
 
@@ -151,11 +163,11 @@ test('redirects: 5 are followed inside the service\'s domain over https, a 6th i
     });
     await fake(t, {}, source);
     const { l } = lookups(SECOND, 'https://svc.example.invalid');
-    assert.deepEqual(await l.get('pubchem', '/chain/5', AbortSignal.timeout(5000)), { answered: true, status: 200, json: { end: true } });
+    assert.deepEqual(await l.get('pubchem', '/chain/5', long()), { answered: true, status: 200, json: { end: true } });
     assert.deepEqual(source.got, ['svc.example.invalid/chain/5', 'a.svc.example.invalid/chain/4', 'svc.example.invalid/chain/3',
         'a.svc.example.invalid/chain/2', 'svc.example.invalid/chain/1', 'a.svc.example.invalid/chain/0']);
     source.got.length = 0;
-    assert.equal(failure(await l.get('pubchem', '/chain/6', AbortSignal.timeout(5000))), 'redirect');
+    assert.equal(failure(await l.get('pubchem', '/chain/6', long())), 'redirect');
     assert.equal(source.got.length, 6, 'the request after the 5th redirect, not the one the 6th points to');
     assert.equal(l.isDown('pubchem'), false);
 });
@@ -273,63 +285,73 @@ test('the down state: one reset does not count, two in a row do; a probe goes th
     assert.deepEqual(lines.filter((x) => x.level === 'warn').map((x) => x.event), ['lookup-down', 'lookup-up']);
 });
 
-test('a probe the budget ended stays the probe while it holds its slot; a failed probe keeps the service down 5 minutes more', async (t) => {
+test('a probe the budget ended stays the probe while it holds its slot; a failed probe keeps the service down 5 minutes more', LIMIT, async (t) => {
     const f = await fake(t, { '/r': reset, '/slow': hang });
-    // 20 ms per second: a budget of 200 ms, the 5 s line at 100 ms, a hold of 1.2 s, 5 minutes of 6 s
-    const second = 20;
-    const { l, lines } = lookups(second);
+    const { l, lines, clock } = clocked();
     assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'reset');
     assert.equal(failure(await l.get('upcitemdb', '/r', long())), 'reset');
-    const downAt = performance.now();
     assert.equal(l.isDown('upcitemdb'), true);
     // Half the window later a refresh probes a service that hangs: the budget ends it after 10 s in flight
-    await sleep((DOWN_S / 2) * second);
-    assert.equal(failure(await l.get('upcitemdb', '/slow', l.budget(), { probe: true })), 'timeout');
+    await clock.advance((DOWN_S / 2) * SECOND);
+    const probe = l.get('upcitemdb', '/slow', l.budget(), { probe: true });
+    await reached(() => asked(f, '/slow') === 1, 'the probe is in flight');
+    await clock.advance(10 * SECOND);
+    assert.equal(failure(await answered(probe, 'the end of the budget')), 'timeout');
     // Refreshes one after another, each after the one before answered: the hung probe still holds its slot
-    for (let i = 0; i < 3; i++) assert.equal(failure(await l.get('upcitemdb', '/slow', l.budget(), { probe: true })), 'down', `refresh ${i + 2}`);
-    assert.equal(f.got.filter((g) => g.endsWith('/slow')).length, 1, 'one call');
+    const refresh = (what: string) => answered(l.get('upcitemdb', '/slow', long(), { probe: true }), what);
+    for (let i = 2; i <= 4; i++) assert.equal(failure(await refresh(`refresh ${i}`)), 'down', `refresh ${i}`);
+    await clock.advance(LOOKUP_HOLD_S * SECOND - 1);
+    assert.equal(failure(await refresh('a refresh within the hold')), 'down', 'to the end of the hold');
+    assert.equal(asked(f, '/slow'), 1, 'one call');
     // Past the first window: still down, 5 minutes from the failed probe (one timeout is enough)
-    await sleep(Math.max(0, downAt + DOWN_S * second + 500 - performance.now()));
+    await clock.advance(DOWN_S * SECOND + 1 - clock.now());
     assert.equal(l.isDown('upcitemdb'), true);
-    // The hold has ended, so the next refresh probes again
+    // The hold has ended, so the next refresh probes again, inside the window of the failed one
     assert.equal(failure(await l.get('upcitemdb', '/r', long(), { probe: true })), 'reset');
     assert.equal(l.isDown('upcitemdb'), true);
     assert.deepEqual(lines.filter((x) => x.level === 'warn').map((x) => x.event), ['lookup-down']);
 });
 
-test('the budget: under 5 s in flight it never counts, 5 s or more twice in a row marks the service down', async (t) => {
-    await fake(t, { '/slow': hang });
-    const { l } = lookups();
+test('the budget: under 5 s in flight it never counts, 5 s or more twice in a row marks the service down', LIMIT, async (t) => {
+    const f = await fake(t, { '/slow': hang });
+    /** A call that hangs, its signal ended once it was in flight for so many seconds. */
+    const endedAfter = async ({ l, clock }: { l: Lookups; clock: TestClock }, seconds: number): Promise<string> => {
+        const before = asked(f, '/slow');
+        const call = l.get('pubchem', '/slow', clock.timeout(seconds * SECOND));
+        await reached(() => asked(f, '/slow') === before + 1, 'the call is in flight');
+        await clock.advance(seconds * SECOND);
+        return failure(await answered(call, 'the end of its signal'));
+    };
     // Ended after 2 of its 5 s in flight, three times: budget, never down
-    for (let i = 0; i < 3; i++) assert.equal(failure(await l.get('pubchem', '/slow', AbortSignal.timeout(2 * SECOND))), 'budget');
-    assert.equal(l.isDown('pubchem'), false);
+    const short = clocked();
+    for (let i = 0; i < 3; i++) assert.equal(await endedAfter(short, 2), 'budget');
+    assert.equal(short.l.isDown('pubchem'), false);
     // The whole budget (10 s, more than 5 in flight): a timeout; the second in a row marks it down
-    const { l: l2 } = lookups();
-    assert.equal(failure(await l2.get('pubchem', '/slow', l2.budget())), 'timeout');
-    assert.equal(l2.isDown('pubchem'), false);
-    assert.equal(failure(await l2.get('pubchem', '/slow', l2.budget())), 'timeout');
-    assert.equal(l2.isDown('pubchem'), true);
+    const whole = clocked();
+    assert.equal(await endedAfter(whole, 10), 'timeout');
+    assert.equal(whole.l.isDown('pubchem'), false);
+    assert.equal(await endedAfter(whole, 10), 'timeout');
+    assert.equal(whole.l.isDown('pubchem'), true);
 });
 
-test('the down state lasts 5 minutes, then the next call goes out; two strikes count only within 5 minutes', async (t) => {
+test('the down state lasts 5 minutes, then the next call goes out; two strikes count only within 5 minutes', LIMIT, async (t) => {
     const f = await fake(t, { '/r': reset });
-    // 5 ms per second: 5 minutes are 1.5 s. Each call has its own long signal, so no budget ends it
-    const ms = 5;
-    const signal = long;
-    const { l: a } = lookups(ms, 'https://svc.example.invalid');
-    assert.equal(failure(await a.get('openlibrary', '/x', signal())), 'unreachable');
-    assert.equal(failure(await a.get('openlibrary', '/x', signal())), 'down');
-    await sleep(DOWN_S * ms + 100);
+    const { l: a, clock: aClock } = clocked('https://svc.example.invalid');
+    assert.equal(failure(await a.get('openlibrary', '/x', long())), 'unreachable');
+    await aClock.advance(DOWN_S * SECOND - 1);
+    assert.equal(failure(await a.get('openlibrary', '/x', long())), 'down');
+    await aClock.advance(1);
     assert.equal(a.isDown('openlibrary'), false, 'the window ended');
-    assert.equal(failure(await a.get('openlibrary', '/x', signal())), 'unreachable', 'the next call is not held back');
+    assert.equal(failure(await a.get('openlibrary', '/x', long())), 'unreachable', 'the next call is not held back');
     assert.equal(f.got.filter((g) => g.startsWith('CONNECT')).length, 2);
     assert.equal(a.isDown('openlibrary'), true, 'down again');
-    const { l: b } = lookups(ms);
-    assert.equal(failure(await b.get('upcitemdb', '/r', signal())), 'reset');
-    await sleep(DOWN_S * ms + 100);
-    assert.equal(failure(await b.get('upcitemdb', '/r', signal())), 'reset');
+    const { l: b, clock: bClock } = clocked();
+    assert.equal(failure(await b.get('upcitemdb', '/r', long())), 'reset');
+    await bClock.advance(DOWN_S * SECOND + 1);
+    assert.equal(failure(await b.get('upcitemdb', '/r', long())), 'reset');
     assert.equal(b.isDown('upcitemdb'), false, 'two resets more than 5 minutes apart');
-    assert.equal(failure(await b.get('upcitemdb', '/r', signal())), 'reset');
+    await bClock.advance(DOWN_S * SECOND);
+    assert.equal(failure(await b.get('upcitemdb', '/r', long())), 'reset');
     assert.equal(b.isDown('upcitemdb'), true, 'two resets within 5 minutes');
 });
 
@@ -338,106 +360,112 @@ test('a call waiting for a slot takes the first one that is freed', async (t) =>
     const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/fast': json({ fast: true }) });
     const { l } = lookups();
     const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
-    while (open.length < 3) await sleep(5);
+    await reached(() => open.length === 3, 'three calls in flight');
     const fourth = l.get('openfoodfacts', '/fast', long());
     await sleep(50);
     assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 0, 'it waits while three are in flight');
     const freed = performance.now();
     open[0]!.writeHead(200).end('{}');
     assert.deepEqual(await fourth, { answered: true, status: 200, json: { fast: true } });
-    assert.ok(performance.now() - freed < 5000, 'the freed slot, not the end of its own wait (10 s)');
+    assert.ok(performance.now() - freed < 60_000, 'the freed slot, not the end of its own wait (120 s)');
     for (const res of open.slice(1)) res.writeHead(200).end('{}');
     assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
 });
 
-test('a call to a suspect service that waited and gets its slot with under 5 s of its budget left does not go out', async (t) => {
+test('a call to a suspect service that waited and gets its slot with under 5 s of its budget left does not go out', LIMIT, async (t) => {
     const open: ServerResponse[] = [];
-    const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/r': reset, '/slow': hang, '/fast': json({ fast: true }) });
-    // 50 ms per second: a budget of 500 ms, the 5 s line at 250 ms, a hold of 3 s
-    const second = 50;
-    const { l } = lookups(second);
+    const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/r': reset, '/late': json({ late: true }), '/fast': json({ fast: true }) });
+    const { l, clock } = clocked();
     // One reset: a strike, not down
     assert.equal(failure(await l.get('pubchem', '/r', long())), 'reset');
     assert.equal(l.isDown('pubchem'), false);
     const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
-    while (open.length < 3) await sleep(5);
-    const late = l.get('pubchem', '/slow', l.budget());
+    await reached(() => open.length === 3, 'three calls in flight');
+    const late = l.get('pubchem', '/late', l.budget());
     // 7 of its 10 s later a slot is freed: 3 s are left, under the 5 s line
-    await sleep(7 * second);
+    await clock.advance(7 * SECOND);
     open.shift()!.writeHead(200).end('{}');
     assert.equal(failure(await late), 'budget');
-    assert.equal(f.got.filter((g) => g.endsWith('/slow')).length, 0, 'it never went out');
+    assert.equal(asked(f, '/late'), 0, 'it never went out');
     assert.equal(l.isDown('pubchem'), false);
-    // The slot went on at once: the next call answers without waiting for a hold of 60 s (3 s here)
-    const next = performance.now();
-    assert.deepEqual(await l.get('openfoodfacts', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
-    assert.ok(performance.now() - next < 1500, `answered after ${performance.now() - next} ms`);
+    // The slot went on at once: the next call answers while the clock stands, so no hold of 60 s has ended
+    assert.deepEqual(await answered(l.get('openfoodfacts', '/fast', long()), 'the next call'), { answered: true, status: 200, json: { fast: true } });
     for (const res of open.splice(0)) res.writeHead(200).end('{}');
     assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
 });
 
-test('a down service is suspect after its window too: the first call after it, late for its slot, does not go out', async (t) => {
+test('a down service is suspect after its window too: the first call after it, late for its slot, does not go out', LIMIT, async (t) => {
     const open: ServerResponse[] = [];
     const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/r': reset, '/fast': json({ fast: true }) });
-    // 20 ms per second: a budget of 200 ms, the 5 s line at 100 ms, 5 minutes of 6 s
-    const second = 20;
-    const { l } = lookups(second);
+    const { l, clock } = clocked();
     // Two resets: down, and its strikes start again at 0, so only the down state makes it suspect
     for (let i = 0; i < 2; i++) assert.equal(failure(await l.get('pubchem', '/r', long())), 'reset');
     assert.equal(l.isDown('pubchem'), true);
-    await sleep(DOWN_S * second + 200);
+    await clock.advance(DOWN_S * SECOND);
     assert.equal(l.isDown('pubchem'), false, 'the window ended');
     const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
-    while (open.length < 3) await sleep(5);
+    await reached(() => open.length === 3, 'three calls in flight');
     const late = l.get('pubchem', '/fast', l.budget());
-    await sleep(7 * second);
+    await clock.advance(7 * SECOND);
     open.shift()!.writeHead(200).end('{}');
     assert.equal(failure(await late), 'budget');
-    assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 0, 'it never went out');
+    assert.equal(asked(f, '/fast'), 0, 'it never went out');
     // A call that does not wait still goes out as the first call after the window, and its answer brings it up
     assert.deepEqual(await l.get('pubchem', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
     for (const res of open.splice(0)) res.writeHead(200).end('{}');
     assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
 });
 
-test('a call to a healthy service that waited and gets its slot with under 5 s of its budget left still goes out', async (t) => {
+test('a call to a healthy service that waited and gets its slot with under 5 s of its budget left still goes out', LIMIT, async (t) => {
     const open: ServerResponse[] = [];
     const f = await fake(t, { '/gate': (_q, res) => void open.push(res), '/fast': json({ fast: true }) });
-    // Real seconds: after 5.5 s of waiting, 4.5 s of the budget are left for the call, under the 5 s line by a margin
-    // that a late timer or a busy runner does not use up
-    const second = 1000;
-    const { l } = lookups(second);
-    // One answer first, so the start-up work of the process's first answer is not part of what is left
-    assert.deepEqual(await l.get('openfoodfacts', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
+    const { l, clock } = clocked();
     const three = [1, 2, 3].map(() => l.get('openlibrary', '/gate', long()));
-    while (open.length < 3) await sleep(5);
+    await reached(() => open.length === 3, 'three calls in flight');
     const late = l.get('openfoodfacts', '/fast', l.budget());
-    await sleep(5.5 * second);
+    // Just under the 5 s line
+    await clock.advance(5 * SECOND + 1);
     open.shift()!.writeHead(200).end('{}');
     assert.deepEqual(await late, { answered: true, status: 200, json: { fast: true } }, 'it answers in what is left');
-    assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 2);
+    assert.equal(asked(f, '/fast'), 1);
     for (const res of open.splice(0)) res.writeHead(200).end('{}');
     assert.deepEqual((await Promise.all(three)).map(failure), ['answered 200', 'answered 200', 'answered 200']);
 });
 
-test('at most 3 calls in flight; a call waiting for a slot never counts; a call the budget ended keeps its slot 60 s', async (t) => {
+test('at most 3 calls in flight; a call waiting for a slot never counts; a call the budget ended keeps its slot 60 s', LIMIT, async (t) => {
     const f = await fake(t, { '/slow': hang, '/fast': json({ fast: true }) });
-    // 50 ms per second: a budget of 500 ms, the 5 s line at 250 ms, a hold of 3 s
+    const { l, clock } = clocked();
+    // Three calls the budget ends hold their slots for LOOKUP_HOLD_S more
+    const three = Promise.all([1, 2, 3].map(() => l.get('openlibrary', '/slow', l.budget())));
+    await reached(() => asked(f, '/slow') === 3, 'three calls in flight');
+    await clock.advance(10 * SECOND);
+    assert.deepEqual((await answered(three, 'the end of the budgets')).map(failure), ['timeout', 'timeout', 'timeout']);
+    assert.equal(l.isDown('openlibrary'), true, 'three timeouts in a row');
+    // Further calls wait for a slot inside their time, the last one to 1 ms before the end of the hold: they never reach
+    // their service and never count
+    const signals = [l.budget(), l.budget(), l.budget(), clock.timeout(LOOKUP_HOLD_S * SECOND - 1)];
+    const waiting = Promise.all(signals.map((signal) => l.get('openfoodfacts', '/fast', signal)));
+    await clock.advance(LOOKUP_HOLD_S * SECOND - 1);
+    assert.deepEqual((await answered(waiting, 'the end of their time')).map(failure), ['budget', 'budget', 'budget', 'budget']);
+    assert.equal(l.isDown('openfoodfacts'), false);
+    // The next call gets its slot as the hold ends
+    const next = l.get('openfoodfacts', '/fast', long());
+    await clock.advance(1);
+    assert.deepEqual(await answered(next, 'the call after the hold'), { answered: true, status: 200, json: { fast: true } });
+    assert.equal(asked(f, '/fast'), 1, 'only the call after the hold went out');
+});
+
+test('the hold of a slot on the real clock', async (t) => {
+    await fake(t, { '/slow': hang, '/fast': json({ fast: true }) });
+    // 50 ms per second: a budget of 500 ms, a hold of 3 s. Measured from before the budgets, so a pause only adds to it
     const second = 50;
     const { l } = lookups(second);
-    // Three calls the budget ends hold their slots for LOOKUP_HOLD_S more
+    const started = performance.now();
     const held = await Promise.all([1, 2, 3].map(() => l.get('openlibrary', '/slow', l.budget())));
-    const heldAt = performance.now();
-    assert.deepEqual(held.map(failure), ['timeout', 'timeout', 'timeout']);
-    assert.equal(l.isDown('openlibrary'), true, 'three timeouts in a row');
-    // Further calls wait for a slot inside their budget, never reach their service and never count
-    const waited = await Promise.all([1, 2, 3].map(() => l.get('openfoodfacts', '/fast', l.budget())));
-    assert.deepEqual(waited.map(failure), ['budget', 'budget', 'budget']);
-    assert.equal(l.isDown('openfoodfacts'), false);
-    assert.equal(f.got.filter((g) => g.endsWith('/fast')).length, 0);
-    // A call with a long signal gets a slot once the hold (60 s of 50 ms) has ended, not before
+    assert.ok(held.every((got) => !got.answered));
     assert.deepEqual(await l.get('openfoodfacts', '/fast', long()), { answered: true, status: 200, json: { fast: true } });
-    assert.ok(performance.now() - heldAt >= 60 * second - 50, `answered ${performance.now() - heldAt} ms after the timeouts`);
+    const took = performance.now() - started;
+    assert.ok(took >= (10 + LOOKUP_HOLD_S) * second - 50, `answered ${took} ms after the start of the budgets`);
 });
 
 test('the loopback guard: a hop goes only to a loopback address or through a loopback proxy', async (t) => {

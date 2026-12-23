@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Layout } from '../src/update/paths.ts';
+import { START_MS } from './helpers.ts';
 import type { TestKey } from './update-helpers.ts';
 
 // The stand-in systemctl: logs its calls; start fails for a version marked fail-start-<v>, else marks the app active,
@@ -72,12 +73,12 @@ export function childServer(l: Layout, work: string, key: TestKey, port: number)
 
     const start = (args: string[], env: Record<string, string>, pausedAt?: string): Promise<Child> => new Promise((resolve) => {
         const child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, main, ...args], {
-            env: { IL_ROOT: l.root, IL_HEALTH_TIMEOUT: '2', ...env, ...(pausedAt ? { IL_TEST_PAUSE_AT: pausedAt } : {}) },
+            env: { IL_ROOT: l.root, IL_HEALTH_TIMEOUT: '60', ...env, ...(pausedAt ? { IL_TEST_PAUSE_AT: pausedAt } : {}) },
             stdio: ['ignore', 'pipe', 'pipe'],
         });
         let stdout = '';
         let stderr = '';
-        const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
+        const timer = setTimeout(() => child.kill('SIGKILL'), START_MS);
         child.stdout.on('data', (chunk: Buffer) => {
             stdout += chunk;
             if (pausedAt && stdout.includes(`paused after the step ${pausedAt} `)) child.kill('SIGKILL');

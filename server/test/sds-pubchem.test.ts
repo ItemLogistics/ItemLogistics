@@ -3,10 +3,11 @@
 // same time, what makes a result complete (and so saved; one view without data is not), and the budget and the down
 // state as the lookup meets them.
 import assert from 'node:assert/strict';
-import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { cidOf, readCas, readGhs, readSuggestions, type Sheet } from '../src/modules/sds/pubchem.ts';
 import { Drop, Num, reviver } from '../src/modules/lookup/sources.ts';
+import { ended } from './lookup-helpers.ts';
+import { answered, LIMIT, reached, testClock } from './outbound-clock.ts';
 import { ACETONE, fixtureJson, sdsApp, SDS_UA, SECOND } from './sds-helpers.ts';
 
 const empty = (): Sheet => ({ cid: '1', casNumber: null, signalWord: null, pictograms: null, hazardStatements: null, precautionaryStatements: null,
@@ -141,17 +142,29 @@ test('one view without data (5xx, 404, no JSON): attached with the other view\'s
     assert.equal(app.lookups.isDown('pubchem'), false);
 });
 
-test('GHS and CAS ended by the budget after a slow CID: answered without them, not saved, PubChem not marked down', async (t) => {
+test('GHS and CAS ended by the budget after a slow CID: answered without them, not saved, PubChem not marked down', LIMIT, async (t) => {
+    const clock = testClock();
+    let release = (): void => {};
     const app = await sdsApp(t, async (path) => {
-        if (path.includes('/cids/')) return (await sleep(8 * SECOND), [200, { IdentifierList: { CID: [180] } }]);
-        return 'hang';
-    }, SECOND);
-    for (const name of ['Acetone', 'Ethanol']) {
-        const at = performance.now();
-        const body = await (await app.lookUp(name)).json() as { success: boolean; sheets: Record<string, unknown>[] };
-        // The budget (10 of SECOND) and the write, with room for a busy runner as the 7f tests give it
-        const ms = performance.now() - at;
-        assert.ok(ms >= 10 * SECOND - 20 && ms < 10 * SECOND + 500, `${ms} ms: within the budget and the write`);
+        if (!path.includes('/cids/')) return 'hang';
+        await new Promise<void>((resolve) => (release = resolve));
+        return [200, { IdentifierList: { CID: [180] } }];
+    }, { clock });
+    // The first lookup's two calls keep their slots, so of the second's only one goes out and the other waits for a slot
+    for (const [name, hanging] of [['Acetone', 2], ['Ethanol', 1]] as const) {
+        const before = ended(app.lines).length, hung = app.hung.length;
+        app.got.length = 0;
+        const lookup = app.lookUp(name);
+        await reached(() => app.got.length === 1, 'the CID is asked');
+        await clock.advance(8 * SECOND);
+        release();
+        await reached(() => app.hung.length === hung + hanging, 'GHS and CAS are asked');
+        // The budget began with the CID: 2 of its 10 s are left
+        await clock.advance(2 * SECOND - 1);
+        assert.deepEqual(ended(app.lines).slice(before), [['ok', 8 * SECOND]], 'the budget has not ended yet');
+        await clock.advance(1);
+        const body = await (await answered(lookup, 'the end of the budget')).json() as { success: boolean; sheets: Record<string, unknown>[] };
+        assert.deepEqual(ended(app.lines).slice(before + 1), Array(2).fill(['budget', 2 * SECOND]), 'both ended by the budget');
         assert.deepEqual([body.success, body.sheets[0]!['cid'], body.sheets[0]!['signalWord'], body.sheets[0]!['casNumber']], [true, '180', null, null]);
         assert.equal(app.lookups.isDown('pubchem'), false, name);
     }

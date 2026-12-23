@@ -75,6 +75,8 @@ export interface Lookups {
     /** GET of a path (with its query) of a service. Never rejects. */
     get(service: Service, path: string, signal: AbortSignal, options?: GetOptions): Promise<Got>;
     isDown(service: Service): boolean;
+    /** The milliseconds its budgets and windows are counted on: what a request measures beside its budget reads them too. */
+    now(): number;
     /** Milliseconds per second of its rules (1000; shorter in the tests): the writes of a lookup request follow it. */
     readonly second: number;
 }
@@ -86,6 +88,12 @@ export interface LookupsOptions {
     readonly second?: number;
     /** Other origins for the tests. */
     readonly services?: Readonly<Record<Service, ServiceHost>>;
+    /** The clock of the budgets and windows: performance.now; the tests set their own, which stands until they move it. */
+    readonly now?: () => number;
+    /** A signal that aborts after ms (the budget): AbortSignal.timeout, or the tests' clock. */
+    readonly timeout?: (ms: number) => AbortSignal;
+    /** Calls fn after ms (the end of a hold): a timer that does not keep the process alive, or the tests' clock. */
+    readonly after?: (ms: number, fn: () => void) => void;
 }
 
 export const BUDGET_S = 10;
@@ -163,7 +171,9 @@ export function createLookups(o: LookupsOptions): Lookups {
         if (st === undefined) states.set(s, (st = { down: false, downUntil: 0, strikes: 0, lastStrikeAt: -Infinity, probing: false }));
         return st;
     };
-    const now = (): number => performance.now();
+    const now = o.now ?? ((): number => performance.now());
+    const timeout = o.timeout ?? ((ms: number): AbortSignal => AbortSignal.timeout(ms));
+    const after = o.after ?? ((ms: number, fn: () => void): void => void setTimeout(fn, ms).unref());
     /** Its last counted call failed: a strike within 5 minutes, or down (also after the window, until an answer). */
     const suspect = (st: State): boolean => st.down || (st.strikes >= 1 && now() - st.lastStrikeAt <= DOWN_S * second);
 
@@ -280,10 +290,10 @@ export function createLookups(o: LookupsOptions): Lookups {
                 signal.removeEventListener('abort', end);
                 if (hold) {
                     heldProbe = probing;
-                    setTimeout(() => {
+                    after(LOOKUP_HOLD_S * second, () => {
                         slots.release();
                         if (heldProbe) st.probing = false;
-                    }, LOOKUP_HOLD_S * second).unref();
+                    });
                 } else slots.release();
             }
             count(service, st, got);
@@ -295,12 +305,13 @@ export function createLookups(o: LookupsOptions): Lookups {
 
     return {
         budget: () => {
-            const signal = AbortSignal.timeout(BUDGET_S * second);
+            const signal = timeout(BUDGET_S * second);
             deadlines.set(signal, now() + BUDGET_S * second);
             return signal;
         },
         get,
         isDown: (service) => state(service).down && now() < state(service).downUntil,
+        now,
         second,
     };
 }

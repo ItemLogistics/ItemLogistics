@@ -17,7 +17,7 @@ import { createSessionStore } from '../src/signin/store.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, ALEX, holdLock, NOW, signinDb } from './signin-helpers.ts';
-import { sentAgo } from './step7-helpers.ts';
+import { justSent, longer, sentAgo } from './step7-helpers.ts';
 
 const KEY = '0123456789ABCDEF'.repeat(4);
 const PASSWORD = 'New-Admin-Password-1';
@@ -29,10 +29,10 @@ function setUp(t: TestContext, turns = new HashTurns()) {
     const lines: unknown[] = [];
     let hashed = 0;
     const app = new Hono();
-    registerLocalReset(app, dbAccess(file), { turns, hash: async (p) => { hashed += 1; return `h:${p}`; } }, (...line) => void lines.push(line), () => NOW);
+    registerLocalReset(app, longer(dbAccess(file)), { turns, hash: async (p) => { hashed += 1; return `h:${p}`; } }, (...line) => void lines.push(line), () => NOW);
     /** key null: no header; client: the address the .NET app saw */
     const reset = async (o: { key?: string | null; client?: string; body?: string; type?: string; sent?: Record<string, string> } = {}) => {
-        const headers: Record<string, string> = { [SHELL_HEADER]: encodeShell({ ...shell(), client: o.client ?? '127.0.0.1' }), 'Content-Type': o.type ?? 'application/json', ...(o.sent ?? sentAgo()) };
+        const headers: Record<string, string> = { [SHELL_HEADER]: encodeShell({ ...shell(), client: o.client ?? '127.0.0.1' }), 'Content-Type': o.type ?? 'application/json', ...(o.sent ?? justSent()) };
         if (o.key !== null) headers[LOCAL_KEY_HEADER] = o.key ?? KEY;
         const res = await app.request(`http://node${RESET_ADMIN_PATH}`, { method: 'POST', headers, body: o.body ?? JSON.stringify({ newPassword: PASSWORD }) });
         return [res.status, await res.text()] as const;
@@ -102,9 +102,10 @@ test('no admin account, no turn, a held database, no database: a clear answer, n
     assert.deepEqual(await reset(), [503, '"The server is busy. Try again in a minute."']);
     free();
     await busy;
-    const lock = await holdLock(file, 1_500);
+    const lock = await holdLock(file);
+    t.after(lock.release);
     assert.equal((await reset({ sent: sentAgo(11_500) }))[0], 503);
-    await lock.gone;
+    await lock.release();
     assert.deepEqual([admin()['PasswordHash'], log(), lines.length], ['x', [], 2]);
     sql(file, 'UPDATE Users SET Role = 1 WHERE Role = 0');
     assert.deepEqual(await reset(), [400, '"No admin account found."']);

@@ -11,7 +11,7 @@
 // tab is on the tour, and is put back at the end.
 // As Admin on the desktop also the searches of the two label sheets (Reports > Barcodes), each remembered on its own.
 // Console errors are listed for information; the failed load of /Activity (404) is expected.
-import { open, ok, summary, dbFile, session, apiPost } from './lib.mjs';
+import { open, ok, summary, dbFile, session, apiPost, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 const { devices } = createRequire(import.meta.url)('playwright-core');
@@ -99,7 +99,7 @@ async function labelSearches(page) {
     await page.goto('/Reports?tab=barcodes' + sheet); held.push(await field.inputValue());
     if (!search) return;
     await field.fill(search);      // remembered a moment after the last key
-    await page.waitForFunction(s => Object.values(sessionStorage).some(v => v.includes(s)), search, { timeout: 5000 });
+    await page.waitForFunction(s => Object.values(sessionStorage).some(v => v.includes(s)), search, { timeout: WAIT_MS });
   };
   await visit('', 'NB-14'); await visit('&show=locations', 'Workb'); await visit(''); await visit('&show=locations');
   return held;
@@ -121,9 +121,9 @@ async function checkOutAndIn(page, who) {
   await page.evaluate(id => openItemModal(id), itemId); await page.locator('#co-by').waitFor({ state: 'visible' });
   await page.fill('#co-by', who); await page.click('button[onclick="handleCheckOut()"]');
   const row = page.locator('#active-checkouts-list .border', { hasText: who });
-  await row.waitFor({ timeout: 10000 }).catch(() => {});
+  await row.waitFor({ timeout: WAIT_MS }).catch(() => {});
   const out = stillOut(who) - out0;
-  if (await row.count()) { await row.locator('button[onclick^="handleCheckIn"]').click(); await row.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {}); }
+  if (await row.count()) { await row.locator('button[onclick^="handleCheckIn"]').click(); await row.waitFor({ state: 'detached', timeout: WAIT_MS }).catch(() => {}); }
   const back = checkedIn(who) - in0;
   await page.keyboard.press('Escape');
   return { out, back };
@@ -136,12 +136,12 @@ async function bookOnTerminal(page, who) {
   const before = stillOut(who);
   await page.goto('/Terminal'); await page.click('#term-list-btn');
   await page.fill('#term-search-input', 'SFP-10G-SR'); await page.press('#term-search-input', 'Enter');
-  await page.locator('#term-list-box [data-i]').first().waitFor({ timeout: 10000 });
+  await page.locator('#term-list-box [data-i]').first().waitFor({ timeout: WAIT_MS });
   await page.fill('#term-list-box .position-relative > input[type=text]', who);
   await page.locator('#term-list-box .client-list').waitFor(); // its matches, which go when the cursor leaves the field
   await page.evaluate(() => document.activeElement.blur());
   await page.click('#term-list-box [data-act=send]');
-  await page.waitForFunction(() => document.querySelectorAll('#term-list-box [data-i]').length === 0, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelectorAll('#term-list-box [data-i]').length === 0, null, { timeout: WAIT_MS }).catch(() => {});
   const booked = stillOut(who) - before, back = [];
   for (const recordId of outRecords(who)) back.push((await apiPost(page, '/api/inventory/checkin', { recordId, notes: null })).status());
   return { booked, back, left: stillOut(who) };

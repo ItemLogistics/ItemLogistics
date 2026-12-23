@@ -95,7 +95,7 @@ function setup(rows: typeof AT_UPDATE | null = AT_UPDATE): Setup {
     const t: Setup = {
         l, fake, out: [], err: [], seen: null, migrated: [],
         run: (...argv) => run(argv, {
-            keys: trust([key, 'test']), root: l.root, systemctl: fake.sc, healthTimeoutMs: 1500,
+            keys: trust([key, 'test']), root: l.root, systemctl: fake.sc,
             io: { out: (line) => t.out.push(line), err: (line) => t.err.push(line) }, selftest: async () => true,
         }),
     };

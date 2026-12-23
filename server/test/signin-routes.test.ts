@@ -8,6 +8,7 @@ import { urlEncode } from '../src/lib/url-encode.ts';
 import { isLocalUrl } from '../src/signin/local-url.ts';
 import { bridgeToken, newToken, sessionId } from '../src/signin/rules.ts';
 import { createSessionStore, START_LIMIT_MS, type SessionStore } from '../src/signin/store.ts';
+import { timed } from './helpers.ts';
 import { ALEX, clock, DAY, HOUR, holdLock, NOW, open, sessions, signinDb } from './signin-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
@@ -237,24 +238,28 @@ test('the sign-out reads the cookies as ASP.NET does', async (t) => {
 test('while another program holds the write lock, a write answers 503 without a body, and the sign-out touches no cookie', async (t) => {
     const { file, store, post, logout, lines } = setUp(t);
     const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
+    let said: string[] = [];
     const other = open(file);
     other.prepare('BEGIN IMMEDIATE').run();
     try {
-        let began = performance.now();
-        const res = await post('start', startBody({ replaces: [token] }));
-        assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text()], [503, '0', '']);
-        assert.ok(performance.now() - began < 3_000, `start took ${performance.now() - began} ms`);
-        began = performance.now();
-        const out = await logout(`inv_session=${token}`, 'returnUrl=%2FTerminal');
-        assert.deepEqual([out.status, await out.text(), out.headers.getSetCookie(), out.headers.get('Location')], [503, '', [], null]);
-        assert.ok(performance.now() - began < 3_000, `the sign-out took ${performance.now() - began} ms`);
+        // Each waits 2 s for the lock
+        const started = await timed(3_000, async () => {
+            const res = await post('start', startBody({ replaces: [token] }));
+            assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text()], [503, '0', '']);
+        });
+        const ended = await timed(3_000, async () => {
+            const out = await logout(`inv_session=${token}`, 'returnUrl=%2FTerminal');
+            assert.deepEqual([out.status, await out.text(), out.headers.getSetCookie(), out.headers.get('Location')], [503, '', [], null]);
+        });
+        for (const took of [started, ended]) assert.ok(took.at(-1)! < 3_000, `start or the sign-out took ${took.join(', ')} ms`);
+        said = [...started.map(() => '/internal/session/start'), ...ended.map(() => '/Auth/Logout')];
     } finally {
         other.prepare('ROLLBACK').run();
         other.close();
     }
     assert.deepEqual(sessions(file).map((r) => [r.Id, r.EndedAt]), [[sessionId(token), null]]);
     assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
-        [['warn', 'sessions-busy', '/internal/session/start'], ['warn', 'sessions-busy', '/Auth/Logout']]);
+        said.map((path) => ['warn', 'sessions-busy', path]));
     assert.ok(lines.every((line) => !line.includes(token) && !line.includes(sessionId(token))), 'no token or id in the log');
 });
 

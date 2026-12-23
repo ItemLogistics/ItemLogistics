@@ -2,7 +2,7 @@
 // node:http tidy a path, refuse a broken header and follow their own rules for a body, and what is recorded there is what
 // a server answers to exactly these bytes.
 //
-// rawRequest({ port, tls, target, method, version, host, headers, body, chunked, length, fill, pace, head, waitMs, closeWaitMs }):
+// rawRequest({ port, tls, target, method, version, host, headers, body, chunked, length, fill, pace, head, waitMs, closeWaitMs, steady }):
 //   target   the request target as it goes on the wire (default "/"), nothing escaped or tidied
 //   headers  [[name, value], ...] in this order, after Host; host: the value of Host (default 127.0.0.1:<port>), null: none
 //   body     a text or bytes, sent with Content-Length, or chunked: true in chunks without a length; length: another
@@ -11,17 +11,19 @@
 //            there. What a busy machine sends late is caught up with, so the speed over the whole time stays
 //   head     instead of all of the above but port and tls: the whole head as a text, sent as it is, then the body
 //   closeWaitMs  how long an answered connection is watched for the server's own close (default: not at all)
+//   steady   a clock of steady-clock.mjs, for steadyMs
 //   tls      { servername, alpn }: over TLS, without checking the certificate
-// Returns { status, headers ([[name, value], ...] as sent), body (a Buffer), closed, ms, alpn }: closed says that the
-// server closed the connection by itself, within closeWaitMs after its answer, ms how long the answer took. status is
-// null when the connection closed, or waitMs went by, without an answer.
+// Returns { status, headers ([[name, value], ...] as sent), body (a Buffer), closed, ms, steadyMs, alpn }: closed says that the
+// server closed the connection by itself, within closeWaitMs after its answer, ms how long the answer took, steadyMs (with
+// steady) the same without the time the computer stood still. status is null when the connection closed, or
+// waitMs went by, without an answer.
 import { connect } from 'node:net';
 import { connect as connectTls } from 'node:tls';
 
 const CHUNK = 64 * 1024;
 
 export function rawRequest({ port, tls, target = '/', method = 'GET', version = 'HTTP/1.1', host = `127.0.0.1:${port}`, headers = [], body,
-    fill, chunked = false, length, pace, head, waitMs = 60_000, closeWaitMs = 0 }) {
+    fill, chunked = false, length, pace, head, waitMs = 60_000, closeWaitMs = 0, steady }) {
     const payload = body === undefined ? Buffer.alloc(fill ?? 0) : Buffer.from(body);
     const hasBody = body !== undefined || fill !== undefined;
     const lines = [`${method} ${target} ${version}`, ...(host === null ? [] : [`Host: ${host}`]), ...headers.map(([k, v]) => `${k}: ${v}`)];
@@ -31,7 +33,8 @@ export function rawRequest({ port, tls, target = '/', method = 'GET', version = 
     const start = Buffer.from(head ?? `${lines.join('\r\n')}\r\n\r\n`, 'latin1');
 
     return new Promise(resolve => {
-        const started = performance.now();
+        const started = performance.now(), watch = steady?.watch();
+        const took = () => ({ ms: performance.now() - started, ...(watch ? { steadyMs: watch().steady } : {}) });
         const parser = new AnswerParser(method);
         let done = null, timer = null, stopped = false, pacer = null, alpn = null;
         const socket = tls ? connectTls({ port, host: '127.0.0.1', rejectUnauthorized: false, servername: tls.servername, ALPNProtocols: tls.alpn })
@@ -45,7 +48,7 @@ export function rawRequest({ port, tls, target = '/', method = 'GET', version = 
             clearInterval(pacer);
             socket.destroy();
             const answer = done ?? parser.atEnd();
-            resolve({ status: null, headers: [], body: Buffer.alloc(0), ms: performance.now() - started, ...answer, closed, ...(tls ? { alpn } : {}) });
+            resolve({ status: null, headers: [], body: Buffer.alloc(0), ...took(), ...answer, closed, ...(tls ? { alpn } : {}) });
         };
         const limit = setTimeout(() => finish(false), waitMs);
         // A server that refuses a body may close while it is still sent: what came before counts
@@ -56,7 +59,7 @@ export function rawRequest({ port, tls, target = '/', method = 'GET', version = 
             if (done) return;
             const answer = parser.push(bytes);
             if (!answer) return;
-            done = { ...answer, ms: performance.now() - started };
+            done = { ...answer, ...took() };
             clearInterval(pacer);
             if (closeWaitMs === 0) return finish(false);
             timer = setTimeout(() => finish(false), closeWaitMs);
