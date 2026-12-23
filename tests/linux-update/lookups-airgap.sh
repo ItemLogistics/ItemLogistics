@@ -172,7 +172,8 @@ for f in files:
 s_lookups_dns_hang() {
   printf 'nameserver 127.0.0.1\nnameserver 127.0.0.2\nnameserver 127.0.0.3\n' >/etc/resolv.conf
   systemd-run --quiet --unit il-ctest-dns python3 -c "$DNS_PY"
-  sleep 1
+  # On a busy computer it takes its time; before it listens, a lookup is refused at once
+  for _ in $(seq 100); do ss -Hlun 'sport = :53' | grep -q 0.0.0.0:53 && break; sleep 0.1; done
   timeout 3 getent hosts openlibrary.org >/dev/null 2>&1
   rc=$?
   expect "outside the app: a name lookup still hangs after 3 s (the resolver never answers)" "$rc" 124
