@@ -1,6 +1,6 @@
 // n7/en-phone.mjs: English, 390 px, touch: the button and rows, the lock, a lost answer, a refused row on a long list,
 // two tabs (D1) and a switch of the mode (D5), touch targets of at least 44 px, a long message on a low screen (#8).
-import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools, signInAgain, hold, settled } from './common.mjs';
+import { ok, shared, port, H, O, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools, signInAgain, hold, settled, until } from './common.mjs';
 export async function run(){
 const {browser,page,errs}=await session(0,{locale:'en-US',viewport:{width:390,height:844},hasTouch:true,isMobile:true}); const {w,keys,scan,button,alert,heard,row,count,book,to,note,inView,listOn}=tools(page); let said;
 await page.goto('/Terminal'); await w();
@@ -38,7 +38,7 @@ await page.evaluate(i=>fetch('/api/inventory/checkout',{method:'POST',headers:{'
 await page.locator('#term-list-box [data-act=send]').scrollIntoViewIfNeeded(); await page.tap('#term-list-box [data-act=send]'); await w();
 const redRow=row('Optical Power Meter'); ok((await redRow.getAttribute('class')).includes('border-danger')&&await inView(redRow),'refused on a long list: the red row is scrolled into view',await page.evaluate(()=>scrollY));
 ok((await note()).startsWith('Nothing was saved:'),'the reason is under the button too',await note()); await page.screenshot({path:O+'n7-phone-red.png'});
-await redRow.locator('[data-act=remove]').tap(); await w(); ok(!(await note()),'the reason goes with the change');
+await redRow.locator('[data-act=remove]').tap(); await until(async()=>!(await note())); ok(!(await note()),'the reason goes with the change',await note());
 await page.tap('#term-list-box [data-act=clear]'); await w();
 // D1, D5 in English on the phone
 {
