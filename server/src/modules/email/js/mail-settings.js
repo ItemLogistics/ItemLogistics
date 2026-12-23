@@ -1,5 +1,5 @@
 // The mail settings (Settings > Modules > Email Delivery, admins only; #12): the mail server, the sender, and a test mail.
-// The server is notify/mail-routes.ts (site.js adds the token). The page never gets the stored password, only whether there
+// The server is ../mail-routes.ts (site.js adds the token). The page never gets the stored password, only whether there
 // is one; an empty field keeps it, but not for another server name. The checks here only help with the form: the server
 // makes them all again and says what is wrong. The test mail uses the saved settings, so changes not saved yet are named
 // beside its button. The card below (mail-notify.js) hears of a save and of a test mail that got through.

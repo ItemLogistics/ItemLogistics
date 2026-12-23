@@ -1,5 +1,5 @@
 // The hand-written part of the module's screen in the settings: a new endpoint with its events, and the table of the endpoints,
-// which wwwroot/js/settings-webhooks.js fills from /api/webhooks.
+// which js/settings-webhooks.js fills from /api/webhooks.
 import { html, join, type Html } from '../../pages/html.ts';
 import type { View } from '../settings/types.ts';
 
