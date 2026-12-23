@@ -1,5 +1,11 @@
 /* Inventory item detail/edit modal */
 
+// The parts of the modules in both windows, one for each that is on: { module, view(status), edit(item) }, kits with pieces of
+// its actions as well (populateKitView, handleKitCheckin). Their scripts, item-<module>.js in the folder of the module, come
+// after this one, and the page has them only while the module is on. So nothing here may name a function of theirs.
+const itemParts = [];
+const kitsPart = () => itemParts.find(part => part.module === 'kits');
+
 let _currentItemId = null;
 let _needsReload = false;
 let _editNext = null;    // the item to edit once the view window has closed
@@ -12,7 +18,6 @@ let _editTagInput = null;
 let _editOwnNumber = null;
 let _canWrite = false;
 let _currentItemData = null;
-let _currentSdsRows = [];
 
 const _SWATCH_COLORS = ['#0d6efd','#198754','#dc3545','#ffc107','#fd7e14','#6f42c1','#d63384','#0dcaf0','#20c997','#6c757d','#212529'];
 
@@ -229,14 +234,7 @@ function populateView(s) {
     if (isKit) {
         populateKitView(s);
     }
-
-    // SDS module: reveal the "View SDS Info" button only when this item has data attached.
-    setupViewSds(s.id);
-    // Cost module: show the cost line when this item has a unit cost on file.
-    setupViewCost(s);
-    // Maintenance module: schedule/out-return tab + due/overdue banner.
-    setupViewMaintenance(s);
-    setupViewJobs(s);
+    for (const part of itemParts) part.view?.(s);
 
     document.getElementById('modal-content').classList.remove('d-none');
 }
@@ -416,12 +414,10 @@ async function handleRestock() {
 
 // ── Kit detail view ───────────────────────────────────────────────────────────
 
-function kitsOn() { return !!(window.modules && window.modules.kits); }
-
 // Renders the read-only contents + whole-kit actions into #actions-kit. While the kits module is off a kit that is out can
-// still be checked in, nothing else.
+// still be checked in, nothing else: the rest is in the part of that module.
 function populateKitView(s) {
-    const canWrite = document.getElementById('actions-kit').dataset.canWrite === '1', canCheckOut = canWrite && kitsOn();
+    const canWrite = document.getElementById('actions-kit').dataset.canWrite === '1', kits = kitsPart();
     const comps = s.components || [];
     const checkouts = s.activeKitCheckouts || [];
 
@@ -436,7 +432,7 @@ function populateKitView(s) {
             <td class="text-end">${c.perKitQuantity}</td>
             <td class="text-end ${short ? 'text-danger fw-semibold' : ''}">${c.availableQuantity}</td>
         </tr>`;
-    }).join('') : `<tr><td colspan="4" class="text-muted">${kitsOn() ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
+    }).join('') : `<tr><td colspan="4" class="text-muted">${kits ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
 
     const membersTable = `
         <h6 class="fw-semibold mb-2">${t('Kit Contents')}</h6>
@@ -459,30 +455,12 @@ function populateKitView(s) {
                     <span class="text-muted small ms-2">${when}</span></div>
                 ${canWrite ? `<div class="d-flex gap-2">
                     <button class="btn btn-sm btn-outline-success" onclick="handleKitCheckin(${k.id})"><i class="bi bi-box-arrow-in-down me-1"></i>${t('Check In')}</button>
-                    ${kitsOn() ? `<button class="btn btn-sm btn-outline-danger" onclick="handleKitLost(${k.id})"><i class="bi bi-x-circle me-1"></i>${t('Mark Lost')}</button>` : ''}
+                    ${kits ? kits.lostButton(k) : ''}
                 </div>` : ''}
             </div>`;
         }).join('')}</div>` : '';
 
-    const actionPanel = canCheckOut ? `
-        <div id="kit-shortage" class="alert alert-warning d-none"></div>
-        <h6 class="fw-semibold mb-2">${t('Check Out Kit')}</h6>
-        ${window.modules && window.modules.jobs ? `<div class="mb-2"><label class="form-label small mb-1" for="kit-co-job">${t('Job number')}</label>
-            <input type="text" id="kit-co-job" class="form-control form-control-sm" maxlength="50" placeholder="${esc(t('Optional'))}" autocomplete="off"></div>` : ''}
-        <div class="row g-2 mb-3 align-items-end">
-            <div class="col"><label class="form-label small mb-1">${t('Borrower')}</label>
-                <div class="position-relative"><input type="text" id="kit-co-by" class="form-control form-control-sm" placeholder="${esc(t('Search by name…'))}" autocomplete="off">
-                <input type="hidden" id="kit-co-client-id"><div id="kit-co-dd" class="client-list d-none"></div></div></div>
-            <div class="col-2"><label class="form-label small mb-1">${t('Kits')}</label>
-                <input type="number" id="kit-co-qty" class="form-control form-control-sm" value="1" min="1"></div>
-            <div class="col-auto"><button class="btn btn-sm btn-primary" onclick="handleKitCheckout()">
-                <i class="bi bi-box-arrow-up-right me-1"></i>${t('Check Out')}</button></div>
-        </div>
-    ` : '';
-
-    document.getElementById('actions-kit').innerHTML = membersTable + checkoutsHtml + actionPanel;
-    if (canCheckOut) clientField(document.getElementById('kit-co-by'), document.getElementById('kit-co-client-id'), document.getElementById('kit-co-dd'),
-        { failed: message => showAlert('modal-alert', message, 'danger') });
+    document.getElementById('actions-kit').innerHTML = membersTable + checkoutsHtml + (canWrite && kits ? kits.checkOutPanel() : '');
 }
 
 // POSTs JSON to a /api/inventory/kit/* endpoint. Resolves to the parsed body, or throws the
@@ -498,64 +476,6 @@ async function kitApiGet(path) {
     try { return await res.json(); } catch { return null; }
 }
 
-function kitShortageHtml(result) {
-    const lines = (result.shortages || []).map(sh =>
-        `<li>${t('{0}: need {1}, {2} available', esc(sh.name), sh.required, sh.available)}</li>`).join('');
-    return `<div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>${t('Some items are short')}</div>
-        <ul class="mb-0 small">${lines}</ul>`;
-}
-
-// Runs a kit checkout/consume, handling the "needs confirmation" shortage flow. `path` is
-// 'checkout' or 'consume'; `body` carries the kit id/qty (+ borrower for checkout).
-async function runKitAction(path, body, successMsg) {
-    const box = document.getElementById('kit-shortage');
-    try {
-        let result = await kitApiPost(path, body);
-        if (result.needsConfirmation) {
-            if (!result.allowPartial) {
-                // Whole-only kit: block and explain. Cancel is the only way out.
-                box.className = 'alert alert-danger';
-                box.innerHTML = kitShortageHtml(result) +
-                    `<div class="small mt-1">${t('This kit must be complete to proceed.')}</div>`;
-                box.classList.remove('d-none');
-                return;
-            }
-            // Partials allowed: offer to proceed with what's available.
-            box.className = 'alert alert-warning';
-            box.innerHTML = kitShortageHtml(result) +
-                `<div class="mt-2 d-flex gap-2">
-                    <button class="btn btn-sm btn-warning" id="kit-partial-go"><i class="bi bi-check2 me-1"></i>${t('Proceed with available')}</button>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('kit-shortage').classList.add('d-none')">${t('Cancel')}</button>
-                </div>`;
-            box.classList.remove('d-none');
-            document.getElementById('kit-partial-go').onclick = async () => {
-                box.classList.add('d-none');
-                try {
-                    await kitApiPost(path, Object.assign({}, body, { allowPartialFallback: true }));
-                    showAlert('modal-alert', successMsg, 'success');
-                    _needsReload = true;
-                    await refreshModal();
-                } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
-            };
-            return;
-        }
-        box.classList.add('d-none');
-        showAlert('modal-alert', successMsg, 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) {
-        showAlert('modal-alert', msg || t('Action failed.'), 'danger');
-    }
-}
-
-window.handleKitCheckout = function () {
-    const by  = (document.getElementById('kit-co-by').value || '').trim();
-    const clientId = parseInt(document.getElementById('kit-co-client-id').value) || null;
-    const qty = parseInt(document.getElementById('kit-co-qty').value) || 1;
-    if (!by) { showAlert('modal-alert', t('Enter a borrower name first.'), 'warning'); return; }
-    runKitAction('checkout', { kitId: _currentItemId, quantity: qty, checkedOutBy: by, clientId, jobNumber: jobNumberFrom('kit-co-job') }, t('Kit checked out.'));
-};
-
 async function doKitCheckin(kitCheckoutId, usage) {
     try {
         await kitApiPost('checkin', usage ? { kitCheckoutId, usage } : { kitCheckoutId });
@@ -566,80 +486,12 @@ async function doKitCheckin(kitCheckoutId, usage) {
 }
 
 window.handleKitCheckin = async function (kitCheckoutId) {
-    // When reconciliation is on, ask how many consumables were used before checking in.
-    const meta = await kitApiGet('reconcile/meta/' + kitCheckoutId);
+    // When reconciliation is on, ask how many consumables were used before checking in. While kits is off the server wants no count.
+    const meta = await kitApiGet('reconcile/meta/' + kitCheckoutId), kits = kitsPart();
     if (!meta || !meta.enabled || !(meta.lines || []).length) { doKitCheckin(kitCheckoutId, null); return; }
-    showKitReconcileModal(kitCheckoutId, meta.mode || 'used', meta.lines);
-};
-
-// Modal listing each consumable with a +/- stepper. The user counts up from zero. "used" mode
-// counts what got used; "remain" mode counts what came back unused. Confirm reconciles inline;
-// Skip checks in and flags the kit for the reconciliation report, so without the reports nothing can be skipped.
-function showKitReconcileModal(kitCheckoutId, mode, lines) {
-    const existing = document.getElementById('kit-recon-modal');
-    if (existing) existing.parentNode.removeChild(existing);
-
-    const remainMode = (mode === 'remain');
-    const title = remainMode ? t('How many came back unused?') : t('How many did you use?');
-
-    const rows = lines.map(l =>
-        `<div class="d-flex align-items-center justify-content-between border-bottom py-2" data-id="${l.consumableItemId}" data-alloc="${l.allocatedQuantity}">
-            <div class="me-2"><div class="fw-semibold">${esc(l.name)}</div>
-            <div class="text-muted small">${t('{0} went out', l.allocatedQuantity)}</div></div>
-            <div class="input-group input-group-sm" style="width:150px">
-                <button class="btn btn-outline-secondary" type="button" onclick="kitReconStep(this,-1)">&minus;</button>
-                <input type="number" class="form-control text-center kit-recon-input" value="0" min="0" max="${l.allocatedQuantity}">
-                <button class="btn btn-outline-secondary" type="button" onclick="kitReconStep(this,1)">+</button>
-            </div></div>`).join('');
-
-    const html =
-        `<div class="modal fade" id="kit-recon-modal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-                <div class="modal-header"><h5 class="modal-title">${title}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${esc(t('Close'))}"></button></div>
-                <div class="modal-body">${rows}</div>
-                <div class="modal-footer">
-                    ${window.modules?.reports === false ? '' : `<button type="button" class="btn btn-outline-secondary" id="kit-recon-skip">${t('Skip for now')}</button>`}
-                    <button type="button" class="btn btn-primary" id="kit-recon-confirm">${esc(t('Confirm & check in'))}</button>
-                </div></div></div></div>`;
-
-    const wrap = document.createElement('div');
-    wrap.innerHTML = html;
-    document.body.appendChild(wrap.firstChild);
-
-    const el = document.getElementById('kit-recon-modal');
-    const modal = bootstrap.Modal.getOrCreateInstance(el);
-    el.addEventListener('hidden.bs.modal', () => el.parentNode.removeChild(el));
-
-    document.getElementById('kit-recon-confirm').onclick = () => {
-        const usage = Array.from(el.querySelectorAll('[data-id]')).map(row => {
-            const alloc = parseInt(row.dataset.alloc, 10) || 0;
-            let n = parseInt(row.querySelector('.kit-recon-input').value, 10) || 0;
-            n = Math.max(0, Math.min(alloc, n));
-            return { consumableItemId: parseInt(row.dataset.id, 10), usedQuantity: remainMode ? (alloc - n) : n };
-        });
-        modal.hide();
-        doKitCheckin(kitCheckoutId, usage);
-    };
-    document.getElementById('kit-recon-skip')?.addEventListener('click', () => { modal.hide(); doKitCheckin(kitCheckoutId, null); });
-
-    modal.show();
-}
-
-window.kitReconStep = function (btn, delta) {
-    const input = btn.parentElement.querySelector('.kit-recon-input');
-    const max = parseInt(input.max, 10);
-    let v = (parseInt(input.value, 10) || 0) + delta;
-    input.value = Math.max(0, isNaN(max) ? v : Math.min(max, v));
-};
-
-window.handleKitLost = async function (kitCheckoutId) {
-    try {
-        await kitApiPost('lost', { kitCheckoutId });
-        showAlert('modal-alert', t('Kit marked as lost.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
+    // Loaded while kits was off, which is on again: this page cannot ask for the count, and without one all of it counts as used
+    if (!kits) { showAlert('modal-alert', t('This page is out of date. Reload it and try again.'), 'danger'); return; }
+    kits.countDialog(kitCheckoutId, meta.mode || 'used', meta.lines);
 };
 
 // A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has.
@@ -813,7 +665,7 @@ function populateEditForm(data) {
     document.getElementById('edit-quantity-label').textContent = isReusable ? t('Total Quantity') : t('In Stock');
     document.getElementById('edit-quantity-col').classList.toggle('d-none', isKit);
     document.getElementById('edit-expiry-col').classList.toggle('d-none', isReusable || isKit);
-    setupEditKit(item, isKit);
+    if (isKit) document.getElementById('edit-kit-allow-partial').checked = !!item.allowPartial;    // saving sends it, also while the kits module is off
 
     // Safety context: for reusables, show what's currently out so the total isn't set
     // below outstanding checkouts by accident.
@@ -865,9 +717,7 @@ function populateEditForm(data) {
     _editOwnNumber = window.ownItemNumber
         ? ownItemNumber(document.getElementById('edit-own-number'), document.getElementById('edit-sku'), catSel, !!item.sku)
         : null;
-    setupEditSds(item);
-    setupEditCost(item);
-    setupEditMaintenance(item);
+    for (const part of itemParts) part.edit?.(item);
 }
 
 // Shows the star when the item or its category needs a location. Kits hide the checkbox and never need one.
@@ -958,101 +808,6 @@ function initEditCategoryWidget() {
     });
 }
 
-// ── Edit modal: kit contents editor ───────────────────────────────────────────
-
-// Shown while the kits module is on. The box is filled in any case, as saving sends it.
-function setupEditKit(item, isKit) {
-    const block = document.getElementById('edit-kit-block');
-    if (!block) return;
-    block.classList.toggle('d-none', !isKit || !kitsOn());
-    if (!isKit) return;
-    document.getElementById('edit-kit-allow-partial').checked = !!item.allowPartial;
-    if (!kitsOn()) return;
-    document.getElementById('edit-kit-search').value = '';
-    hideKitDd();
-    renderKitMembers(item.components || []);
-}
-
-function kitMemberTypeBadge(type) {
-    // type may arrive as a string ('Reusable') from the edit payload or a number from search.
-    const reusable = type === 'Reusable' || type === 1;
-    return reusable
-        ? `<span class="badge bg-info">${t('Reusable')}</span>`
-        : `<span class="badge bg-secondary">${t('Consumable')}</span>`;
-}
-
-function renderKitMembers(components) {
-    const el = document.getElementById('edit-kit-members');
-    if (!components.length) {
-        el.innerHTML = `<div class="text-muted">${t('No items yet. Search above to add some.')}</div>`;
-        return;
-    }
-    el.innerHTML = components.map(c => `
-        <div class="d-flex align-items-center gap-2 border rounded p-2 mb-1">
-            <span class="flex-grow-1">${esc(c.name)} ${kitMemberTypeBadge(c.itemType)}</span>
-            <input type="number" class="form-control form-control-sm" style="width:72px" value="${c.perKitQuantity}" min="1"
-                   onchange="changeKitMemberQty(${c.componentItemId}, this.value)">
-            <span class="text-muted small">${t('per kit')}</span>
-            <button class="btn btn-sm btn-outline-danger" title="${esc(t('Remove'))}" onclick="removeKitMember(${c.componentItemId})"><i class="bi bi-x"></i></button>
-        </div>`).join('');
-}
-
-async function refreshKitMembers() {
-    // Without an answer the current list stays
-    const kit = await kitApiGet(_editItemId + '/components').catch(() => null);
-    if (kit) renderKitMembers(kit.components);
-}
-
-// Changes the kit in the edit window and shows its members again, also when refused: another window may have changed them.
-async function changeKit(path, member, failed) {
-    try { await kitApiPost(path, { kitId: _editItemId, ...member }); }
-    catch (msg) { showEditAlert(msg || failed, 'danger'); }
-    await refreshKitMembers();
-}
-
-var _kitSearchTimer = null;
-window.onKitSearchInput = function () {
-    clearTimeout(_kitSearchTimer);
-    const q = (document.getElementById('edit-kit-search').value || '').trim();
-    if (q.length < 2) { hideKitDd(); return; }
-    _kitSearchTimer = setTimeout(function () {
-        fetch('/api/inventory/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-            .then(r => r.json())
-            .then(rows => showKitDd(rows || []))
-            .catch(() => hideKitDd());
-    }, 200);
-};
-
-function showKitDd(rows) {
-    // Exclude kits (itemType 2) and the kit being edited; a kit can't contain another kit or itself.
-    const candidates = rows.filter(r => r.itemType !== 2 && r.id !== _editItemId);
-    const dd = document.getElementById('edit-kit-dd');
-    if (!candidates.length) { hideKitDd(); return; }
-    dd.innerHTML = candidates.map(r =>
-        `<div class="px-2 py-1" style="cursor:pointer"
-              onmousedown="addKitMember(${r.id})"
-              onmouseover="this.classList.add('bg-body-secondary')" onmouseout="this.classList.remove('bg-body-secondary')">
-            ${esc(r.name)} <span class="text-muted ms-1">${esc(r.sku || r.sKU || '')}</span>
-        </div>`).join('');
-    dd.classList.remove('d-none');
-}
-
-function hideKitDd() {
-    const dd = document.getElementById('edit-kit-dd');
-    if (dd) dd.classList.add('d-none');
-}
-
-window.addKitMember = async function (componentItemId) {
-    hideKitDd();
-    document.getElementById('edit-kit-search').value = '';
-    await changeKit('link', { componentItemId, quantity: 1 }, t('Could not add item to kit.'));
-};
-
-window.removeKitMember = componentItemId => changeKit('unlink', { componentItemId }, t('Could not remove item.'));
-
-window.changeKitMemberQty = (componentItemId, value) =>
-    changeKit('quantity', { componentItemId, quantity: Math.max(1, parseInt(value) || 1) }, t('Could not update quantity.'));
-
 // Waits for the edit modal to fully close, then reopens the refreshed view so the two never stack. The list is loaded again
 // when that one closes. If the window was opened again in the meantime, it stays and only a note is shown.
 function showSavedItem(opening) {
@@ -1136,184 +891,6 @@ function showEditAlert(msg, type) {
     el.scrollIntoView({ block: 'nearest' });
 }
 
-// ── Safety Data Sheets module ─────────────────────────────────────────────────
-
-async function fetchItemSds(itemId) {
-    try {
-        const res = await fetch(`/api/sds/item/${itemId}`);
-        if (!res.ok) return [];   // 404 when the module is disabled
-        return await res.json();
-    } catch { return []; }
-}
-
-// Shared SDS card markup, used by the edit panel, the view modal and lookups.
-function sdsCardHtml(s) {
-    const signal = s.signalWord
-        ? `<span class="badge ${/danger/i.test(s.signalWord) ? 'bg-danger' : 'bg-warning text-dark'} me-2">${esc(t(s.signalWord))}</span>`
-        : '';
-    const cas = s.casNumber
-        ? `<div class="small mb-1"><span class="text-muted">CAS:</span> ${esc(s.casNumber)}</div>` : '';
-    const pics = s.pictograms
-        ? `<div class="small mb-1"><span class="text-muted">${t('Pictograms:')}</span> ${esc(s.pictograms.split(';').map(p => t(p.trim())).join('; '))}</div>` : '';
-    const hazards = s.hazardStatements
-        ? `<div class="small mb-1"><span class="text-muted">${t('Hazards:')}</span><br>${esc(s.hazardStatements).replace(/\n/g, '<br>')}</div>` : '';
-    const precaution = s.precautionaryStatements
-        ? `<div class="small mb-1"><span class="text-muted">${t('Precautions:')}</span><br>${esc(s.precautionaryStatements).replace(/\n/g, '<br>')}</div>` : '';
-    const link = s.sdsUrl
-        ? `<a href="${esc(s.sdsUrl)}" target="_blank" class="btn btn-sm btn-outline-secondary mt-1"><i class="bi bi-box-arrow-up-right me-1"></i>${t('Open in PubChem')}</a>` : '';
-    return `<div class="border rounded p-2 mb-2">
-        <div class="d-flex align-items-center mb-1">${signal}<strong>${esc(s.chemicalName)}</strong></div>
-        ${cas}${pics}${hazards}${precaution}${link}
-    </div>`;
-}
-
-// Edit panel: reveal the SDS section, prefill the chemical name, show any attached data.
-function setupEditSds(item) {
-    const section = document.getElementById('edit-sds-section');
-    if (!section) return;
-    if (!(window.modules && window.modules.sds)) { section.classList.add('d-none'); setTabVisible('edit-tab-safety', false); return; }
-    section.classList.remove('d-none');
-    setTabVisible('edit-tab-safety', true);
-    document.getElementById('edit-sds-name').value = item.name || '';
-    document.getElementById('edit-sds-status').innerHTML = '';
-    document.getElementById('edit-sds-result').innerHTML = '';
-    fetchItemSds(_editItemId).then(renderEditSds);
-}
-
-function renderEditSds(rows) {
-    const el = document.getElementById('edit-sds-result');
-    if (!el) return;
-    el.innerHTML = (rows && rows.length)
-        ? rows.map(sdsCardHtml).join('')
-        : `<div class="text-muted small">${t('No SDS attached yet.')}</div>`;
-}
-
-// Look up safety data from PubChem and attach it to the current item (persists immediately).
-async function lookupSds() {
-    const name   = (document.getElementById('edit-sds-name').value || '').trim();
-    const status = document.getElementById('edit-sds-status');
-    const btn    = document.getElementById('edit-sds-lookup-btn');
-    if (!name) { status.innerHTML = `<span class="text-danger">${t('Enter a chemical name first.')}</span>`; return; }
-    btn.disabled = true;
-    status.innerHTML = `<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>${t('Searching PubChem…')}</span>`;
-    try {
-        const res = await fetch(`/api/sds/lookup?itemId=${_editItemId}&name=${encodeURIComponent(name)}`, { method: 'POST' });
-        if (!res.ok) { status.innerHTML = `<span class="text-danger">${t('Lookup failed.')}</span>`; return; }
-        const data = await res.json();
-        if (!data.success) {
-            // Switched off or no connection: the name was not the problem, and the item's sheets are still there
-            const unasked = [t('This source is switched off.'), t('Lookup failed: no connection.')].includes(data.error);
-            let html = `<span class="text-warning">${esc(data.error || t('No data found.'))}</span>`;
-            if (data.suggestions && data.suggestions.length) {
-                html += `<div class="mt-1"><span class="text-muted">${t('Did you mean:')}</span> ` +
-                    data.suggestions.map(s =>
-                        `<button type="button" class="btn btn-sm btn-outline-secondary me-1 mb-1" data-name="${esc(s)}" onclick="sdsSuggest(this.dataset.name)">${esc(s)}</button>`
-                    ).join('') + '</div>';
-            } else if (!unasked) {
-                html += `<div class="text-muted small mt-1">${t('Try a chemical name (e.g. “sodium hypochlorite”) rather than a brand or product name.')}</div>`;
-            }
-            status.innerHTML = html;
-            if (!unasked) renderEditSds([]);
-            return;
-        }
-        status.innerHTML = `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Safety data attached.')}</span>`;
-        renderEditSds(data.sheets);
-    } catch {
-        status.innerHTML = `<span class="text-danger">${t('Network error.')}</span>`;
-    } finally {
-        btn.disabled = false;
-    }
-}
-
-// Apply a PubChem suggestion and re-run the lookup with the exact chemical name.
-function sdsSuggest(name) {
-    document.getElementById('edit-sds-name').value = name;
-    lookupSds();
-}
-
-// View modal: show the "View SDS Info" button only when this item has data attached.
-function setupViewSds(itemId) {
-    const block = document.getElementById('modal-sds-block');
-    if (!block) return;
-    _currentSdsRows = [];
-    block.classList.add('d-none');
-    setTabVisible('view-tab-safety', false);
-    if (!(window.modules && window.modules.sds)) return;
-    fetchItemSds(itemId).then(rows => {
-        _currentSdsRows = rows || [];
-        const has = _currentSdsRows.length > 0;
-        block.classList.toggle('d-none', !has);
-        setTabVisible('view-tab-safety', has);
-        if (!has) return;
-        const signal = (_currentSdsRows.find(r => r.signalWord) || {}).signalWord;
-        window.applySignalBadge(document.getElementById('modal-sds-signal'), signal);
-        const pics = _currentSdsRows.map(r => r.pictograms || '').filter(Boolean).join('; ');
-        window.renderPictograms(document.getElementById('modal-sds-pictograms'), pics, 30);
-    });
-}
-
-function viewSds() {
-    const body = document.getElementById('sds-info-body');
-    body.innerHTML = (_currentSdsRows && _currentSdsRows.length)
-        ? _currentSdsRows.map(sdsCardHtml).join('')
-        : `<div class="text-muted">${t('No safety data attached.')}</div>`;
-    bootstrap.Modal.getOrCreateInstance(document.getElementById('sdsInfoModal')).show();
-}
-
-// ── Cost & Valuation module ───────────────────────────────────────────────────
-
-function moduleCurrency() { return window.costCurrency || '$'; }
-
-function fmtMoney(n) {
-    if (n == null || isNaN(n)) return '-';
-    return moduleCurrency() + Number(n).toLocaleString(APP_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function setupEditCost(item) {
-    const section = document.getElementById('edit-cost-section');
-    if (!section) return;
-    if (!(window.modules && window.modules.cost)) { section.classList.add('d-none'); setTabVisible('edit-tab-cost', false); return; }
-    section.classList.remove('d-none');
-    setTabVisible('edit-tab-cost', true);
-    document.getElementById('edit-cost-currency').textContent = moduleCurrency();
-    document.getElementById('edit-cost-status').innerHTML = '';
-    document.getElementById('edit-cost-unit').value = '';
-    document.getElementById('edit-cost-purchase').value = '';
-    document.getElementById('edit-cost-life').value = '';
-    fetch(`/api/cost/item/${_editItemId}`).then(r => r.ok ? r.json() : null).then(c => {
-        if (!c) return;
-        document.getElementById('edit-cost-unit').value = c.unitCost ?? '';
-        document.getElementById('edit-cost-purchase').value = c.purchaseDate || '';
-        document.getElementById('edit-cost-life').value = c.usefulLifeMonths ?? '';
-    }).catch(() => {});
-}
-
-async function saveCost() {
-    const status = document.getElementById('edit-cost-status');
-    const btn    = document.getElementById('edit-cost-save-btn');
-    const unit   = parseFloat(document.getElementById('edit-cost-unit').value);
-    if (isNaN(unit) || unit < 0) { status.innerHTML = `<span class="text-danger">${t('Enter a valid unit cost.')}</span>`; return; }
-    const payload = {
-        unitCost: unit,
-        purchaseDate: document.getElementById('edit-cost-purchase').value || null,
-        usefulLifeMonths: parseInt(document.getElementById('edit-cost-life').value) || null
-    };
-    btn.disabled = true;
-    status.innerHTML = '';
-    try {
-        const res = await fetch(`/api/cost/item/${_editItemId}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-        });
-        status.innerHTML = res.ok
-            ? `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Saved.')}</span>`
-            : `<span class="text-danger">${t('Save failed.')}</span>`;
-    } catch {
-        status.innerHTML = `<span class="text-danger">${t('Network error.')}</span>`;
-    } finally {
-        btn.disabled = false;
-    }
-}
-
 // ── Convert item type ─────────────────────────────────────────────────────────
 
 function handleConvertTypeClick() {
@@ -1357,336 +934,7 @@ async function doConvertType() {
     } finally { _converting = false; }
 }
 
-function setupViewCost(s) {
-    const block = document.getElementById('modal-cost-block');
-    if (!block) return;
-    block.classList.add('d-none');
-    setTabVisible('view-tab-cost', false);
-    if (!(window.modules && window.modules.cost)) return;
-    fetch(`/api/cost/item/${s.id}`).then(r => r.ok ? r.json() : null).then(c => {
-        if (!c || c.unitCost == null) return;
-        document.getElementById('modal-cost-unit').textContent = fmtMoney(c.unitCost);
-        document.getElementById('modal-cost-line').textContent = fmtMoney(c.unitCost * (s.quantity || 0));
-        block.classList.remove('d-none');
-        setTabVisible('view-tab-cost', true);
-    }).catch(() => {});
-}
-
-// ── Maintenance module ─────────────────────────────────────────────────────────
-
-// 'overdue' when the next-due date is in the past, 'due' when within 14 days, else null.
-function maintenanceDueState(dateStr) {
-    if (!dateStr) return null;
-    const d = new Date(dateStr + 'T00:00:00');
-    if (isNaN(d)) return null;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const days = Math.round((d - today) / 86400000);
-    if (days < 0) return 'overdue';
-    if (days <= 14) return 'due';
-    return null;
-}
-
-function fmtMaintDate(dateStr) {
-    if (!dateStr) return null;
-    const d = new Date(dateStr + 'T00:00:00');
-    if (isNaN(d)) return esc(dateStr);
-    return d.toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-// Top-of-modal banner: out for maintenance, or due/overdue. Driven by the status fields.
-function applyMaintenanceBanner(s) {
-    const banner = document.getElementById('modal-maintenance-banner');
-    const text   = document.getElementById('modal-maintenance-text');
-    if (!banner) return;
-    banner.classList.add('d-none');
-    if (!(window.modules && window.modules.maintenance)) return;
-    if (s.maintenanceOut) {
-        banner.className = 'alert alert-info d-flex align-items-start gap-2 mb-3';
-        text.innerHTML = `<strong>${t('Out for maintenance.')}</strong> ${t('This item is currently being serviced.')}`;
-        banner.classList.remove('d-none');
-        return;
-    }
-    const state = maintenanceDueState(s.nextMaintenanceDue);
-    if (state === 'overdue') {
-        banner.className = 'alert alert-danger d-flex align-items-start gap-2 mb-3';
-        text.innerHTML = `<strong>${t('Maintenance overdue.')}</strong> ${t('Service was due {0}.', fmtMaintDate(s.nextMaintenanceDue))}`;
-        banner.classList.remove('d-none');
-    } else if (state === 'due') {
-        banner.className = 'alert alert-warning d-flex align-items-start gap-2 mb-3';
-        text.innerHTML = `<strong>${t('Maintenance due.')}</strong> ${t('Service is due {0}.', fmtMaintDate(s.nextMaintenanceDue))}`;
-        banner.classList.remove('d-none');
-    }
-}
-
-// View modal: maintenance tab (reusable items only) + the due/overdue banner.
-function setupViewMaintenance(s) {
-    setTabVisible('view-tab-maintenance', false);
-    applyMaintenanceBanner(s);
-    if (!(window.modules && window.modules.maintenance)) return;
-    if (s.itemType !== 'Reusable') return;
-    setTabVisible('view-tab-maintenance', true);
-    document.getElementById('modal-maint-last').textContent = '-';
-    document.getElementById('modal-maint-next').textContent = '-';
-    document.getElementById('modal-maintenance-actions').innerHTML = '';
-    fetch('/api/inventory/maintenance/status/' + s.id)
-        .then(r => r.ok ? r.json() : null)
-        .then(m => { if (m) renderViewMaintenance(s, m); })
-        .catch(() => {});
-}
-
-function maintNextBadge(dateStr) {
-    const state = maintenanceDueState(dateStr);
-    const pretty = fmtMaintDate(dateStr);
-    if (state === 'overdue') return `<span class="badge bg-danger">${t('Overdue')}</span> <span class="text-muted small">${pretty}</span>`;
-    if (state === 'due')     return `<span class="badge bg-warning text-dark">${t('Due soon')}</span> <span class="text-muted small">${pretty}</span>`;
-    return esc(pretty);
-}
-
-function renderViewMaintenance(s, m) {
-    const canWrite = document.getElementById('view-pane-maintenance').dataset.canWrite === '1';
-    const sched = m.schedule;
-    const visit = m.openVisit;
-
-    document.getElementById('modal-maint-last').textContent =
-        sched && sched.lastMaintainedDate ? fmtMaintDate(sched.lastMaintainedDate) : t('Never');
-    document.getElementById('modal-maint-next').innerHTML =
-        sched && sched.nextDueDate ? maintNextBadge(sched.nextDueDate) : t('Not scheduled');
-
-    const actions = document.getElementById('modal-maintenance-actions');
-    if (visit) {
-        const since  = window.fmtUtc(visit.outForMaintenanceAt, 'date');
-        const out    = visit.vendorName ? t('Out for maintenance to <strong>{0}</strong>', esc(visit.vendorName)) : t('Out for maintenance');
-        actions.innerHTML = `
-            <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div><i class="bi bi-tools me-1"></i>${out}
-                    <span class="badge bg-secondary ms-1">x${visit.quantity}</span>
-                    <span class="text-muted small ms-2">${t('since {0}', since)}</span></div>
-                ${canWrite ? `<button class="btn btn-sm btn-outline-success" onclick="handleMaintenanceReturn()">
-                    <i class="bi bi-box-arrow-in-down me-1"></i>${t('Return from maintenance')}</button>` : ''}
-            </div>`;
-        return;
-    }
-
-    if (!canWrite) { actions.innerHTML = `<p class="text-muted small mb-0">${t('This item is not out for maintenance.')}</p>`; return; }
-    if (s.availableQuantity <= 0) {
-        actions.innerHTML = `<p class="text-muted small mb-0">${t('No units available to send out for maintenance.')}</p>`;
-        return;
-    }
-
-    actions.innerHTML = `
-        <h6 class="fw-semibold mb-2">${t('Send Out for Maintenance')}</h6>
-        <div class="mb-2">
-            <label class="form-label small mb-1">${t('Vendor')} <span class="text-muted">${t('(optional)')}</span></label>
-            <div class="position-relative">
-                <input type="text" id="maint-vendor-input" class="form-control form-control-sm" placeholder="${esc(t('Search vendors…'))}" oninput="onMaintVendorInput()" autocomplete="off" />
-                <input type="hidden" id="maint-vendor-id" />
-                <div id="maint-vendor-dd" class="d-none position-absolute w-100 border rounded bg-body shadow-sm"
-                     style="top:100%;z-index:1060;max-height:180px;overflow-y:auto;font-size:.875rem"></div>
-            </div>
-        </div>
-        <div class="row g-2 mb-1 align-items-end">
-            <div class="col-3"><label class="form-label small mb-1">${t('Qty')}</label><input type="number" id="maint-qty" class="form-control form-control-sm" value="1" min="1" max="${s.availableQuantity}"></div>
-            <div class="col"><label class="form-label small mb-1">${t('Notes')}</label><input type="text" id="maint-notes" class="form-control form-control-sm" placeholder="${esc(t('Optional'))}"></div>
-            <div class="col-auto"><button class="btn btn-sm btn-primary" onclick="handleMaintenanceOut()"><i class="bi bi-tools me-1"></i>${t('Send Out')}</button></div>
-        </div>`;
-}
-
-function maintApiPost(path, body) {
-    return apiSend('/api/inventory/maintenance/' + path, body);
-}
-
-window.handleMaintenanceOut = async function () {
-    const vendorId = parseInt(document.getElementById('maint-vendor-id').value) || null;
-    const qty      = parseInt(document.getElementById('maint-qty').value) || 1;
-    const notes    = (document.getElementById('maint-notes').value || '').trim();
-    try {
-        await maintApiPost('out', { itemId: _currentItemId, quantity: qty, vendorId, notes });
-        showAlert('modal-alert', t('Sent out for maintenance.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
-};
-
-window.handleMaintenanceReturn = async function () {
-    try {
-        await maintApiPost('return', { itemId: _currentItemId });
-        showAlert('modal-alert', t('Returned from maintenance.'), 'success');
-        _needsReload = true;
-        await refreshModal();
-    } catch (msg) { showAlert('modal-alert', msg || t('Action failed.'), 'danger'); }
-};
-
-// Vendor typeahead for the out-for-maintenance panel (mirrors the client typeahead).
-var _maintVendorTimer = null;
-window.onMaintVendorInput = function () {
-    clearTimeout(_maintVendorTimer);
-    document.getElementById('maint-vendor-id').value = '';
-    const q = (document.getElementById('maint-vendor-input').value || '').trim();
-    if (q.length < 1) { hideMaintVendorDd(); return; }
-    _maintVendorTimer = setTimeout(function () {
-        fetch('/api/vendors/search?q=' + encodeURIComponent(q), { credentials: 'include' })
-            .then(r => r.json())
-            .then(vendors => showMaintVendorDd(vendors, q))
-            .catch(() => hideMaintVendorDd());
-    }, 200);
-};
-
-function showMaintVendorDd(vendors, query) {
-    const dd = document.getElementById('maint-vendor-dd');
-    if (!dd) return;
-    const rows = (vendors || []).map(v =>
-        '<div class="px-2 py-1" style="cursor:pointer" ' +
-        'data-name="' + escHtml(v.name) + '" onmousedown="selectMaintVendor(' + v.id + ', this.dataset.name)" ' +
-        'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        escHtml(v.name) + (v.phone ? '<span class="text-muted ms-2">' + escHtml(v.phone) + '</span>' : '') + '</div>');
-    rows.push('<div class="px-2 py-1 text-primary" style="cursor:pointer;border-top:1px solid var(--bs-border-color)" ' +
-        'data-name="' + escHtml(query) + '" onmousedown="quickCreateMaintVendor(this.dataset.name)" ' +
-        'onmouseover="this.classList.add(\'bg-body-secondary\')" onmouseout="this.classList.remove(\'bg-body-secondary\')">' +
-        '<i class="bi bi-plus-circle me-1"></i>' + t('Create "{0}"', escHtml(query)) + '</div>');
-    dd.innerHTML = rows.join('');
-    dd.classList.remove('d-none');
-}
-
-function hideMaintVendorDd() {
-    const dd = document.getElementById('maint-vendor-dd');
-    if (dd) dd.classList.add('d-none');
-}
-
-window.selectMaintVendor = function (id, name) {
-    document.getElementById('maint-vendor-id').value = id;
-    document.getElementById('maint-vendor-input').value = name;
-    hideMaintVendorDd();
-};
-
-window.quickCreateMaintVendor = function (name) {
-    hideMaintVendorDd();
-    fetch('/api/vendors/quick-create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ name: name })
-    })
-    .then(r => r.json())
-    .then(v => selectMaintVendor(v.id, v.name))
-    .catch(() => {});
-};
-
-// Edit modal: maintenance schedule form (reusable items only).
-function setupEditMaintenance(item) {
-    const section = document.getElementById('edit-maintenance-section');
-    if (!section) return;
-    const on = window.modules && window.modules.maintenance && item.itemType === 'Reusable';
-    setTabVisible('edit-tab-maintenance', !!on);
-    if (!on) return;
-    document.getElementById('edit-maint-last').value = '';
-    document.getElementById('edit-maint-interval').value = '';
-    document.getElementById('edit-maint-unit').value = '1';
-    document.getElementById('edit-maint-notes').value = '';
-    document.getElementById('edit-maint-next').textContent = '';
-    document.getElementById('edit-maint-status').innerHTML = '';
-    fetch('/api/inventory/maintenance/status/' + _editItemId)
-        .then(r => r.ok ? r.json() : null)
-        .then(m => {
-            if (!m || !m.schedule) return;
-            const sc = m.schedule;
-            if (sc.lastMaintainedDate) document.getElementById('edit-maint-last').value = sc.lastMaintainedDate.substring(0, 10);
-            document.getElementById('edit-maint-interval').value = sc.intervalValue || '';
-            document.getElementById('edit-maint-unit').value = String(sc.intervalUnit ?? 1);
-            document.getElementById('edit-maint-notes').value = sc.notes || '';
-            updateEditMaintNext();
-        })
-        .catch(() => {});
-}
-
-function updateEditMaintNext() {
-    const el = document.getElementById('edit-maint-next');
-    if (!el) return;
-    const last = document.getElementById('edit-maint-last').value;
-    const val  = parseInt(document.getElementById('edit-maint-interval').value) || 0;
-    const unit = document.getElementById('edit-maint-unit').value;
-    if (!last || val <= 0) { el.textContent = ''; return; }
-    const d = new Date(last + 'T00:00:00');
-    if (isNaN(d)) { el.textContent = ''; return; }
-    if (unit === '0') d.setDate(d.getDate() + val);
-    else if (unit === '1') d.setMonth(d.getMonth() + val);
-    else d.setFullYear(d.getFullYear() + val);
-    el.textContent = t('Next due: {0}', d.toLocaleDateString(APP_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }));
-}
-
-async function saveMaintenance() {
-    const status = document.getElementById('edit-maint-status');
-    const btn    = document.getElementById('edit-maint-save-btn');
-    const payload = {
-        itemId: _editItemId,
-        lastMaintainedDate: document.getElementById('edit-maint-last').value || null,
-        intervalValue: parseInt(document.getElementById('edit-maint-interval').value) || 0,
-        intervalUnit: Number(document.getElementById('edit-maint-unit').value),    // 0 means days
-        notes: document.getElementById('edit-maint-notes').value.trim() || null
-    };
-    btn.disabled = true;
-    status.innerHTML = '';
-    try {
-        await maintApiPost('schedule', payload);
-        status.innerHTML = `<span class="text-success"><i class="bi bi-check-lg me-1"></i>${t('Saved.')}</span>`;
-        updateEditMaintNext();
-        _needsReload = true;
-    } catch (msg) {
-        status.innerHTML = `<span class="text-danger">${esc(msg)}</span>`;
-    } finally {
-        btn.disabled = false;
-    }
-}
-
-// Job Numbers module: every job this item has been used on. Kits hold no history of their own.
-let _jobHistory = [];
-
-async function setupViewJobs(s) {
-    setTabVisible('view-tab-jobs', false);
-    if (!(window.modules && window.modules.jobs) || s.itemType === 'Kit') return;
-    setTabVisible('view-tab-jobs', true);
-    const filter = document.getElementById('jobs-filter');
-    if (filter.dataset.itemId !== String(s.id)) {
-        filter.value = '';
-        filter.dataset.itemId = s.id;
-    }
-    _jobHistory = [];
-    document.getElementById('jobs-summary').innerHTML = '';
-    document.getElementById('jobs-list').innerHTML = `<p class="text-muted small">${t('Loading...')}</p>`;
-    const res = await fetch('/api/jobs/item/' + s.id);
-    if (s.id !== _currentItemId) return;
-    if (!res.ok) {
-        document.getElementById('jobs-list').innerHTML = `<p class="text-danger small">${t('Could not load job history.')}</p>`;
-        return;
-    }
-    _jobHistory = await res.json();
-    renderJobHistory();
-}
-
-window.filterJobHistory = function (jobNumber) {
-    document.getElementById('jobs-filter').value = jobNumber;
-    renderJobHistory();
-};
-
-window.renderJobHistory = function () {
-    const query = document.getElementById('jobs-filter').value.trim().toLowerCase();
-    const jobs = [...new Set(_jobHistory.map(e => e.jobNumber))];
-    const summary = document.getElementById('jobs-summary');
-    summary.innerHTML = jobs.map(j =>
-        `<button type="button" class="btn btn-sm btn-outline-secondary" data-job="${esc(j)}">${esc(j)}</button>`).join('');
-    summary.querySelectorAll('button').forEach(b => b.onclick = () => filterJobHistory(b.dataset.job));
-
-    const rows = _jobHistory.filter(e => !query || `${e.jobNumber} ${e.who}`.toLowerCase().includes(query));
-    document.getElementById('jobs-list').innerHTML = rows.length
-        ? `<table class="table table-sm small mb-0">
-            <thead><tr><th>${t('Job')}</th><th>${t('Date')}</th><th>${t('Who')}</th><th>${t('Action')}</th><th class="text-end">${t('Qty')}</th></tr></thead>
-            <tbody>${rows.map(e => `<tr><td>${esc(e.jobNumber)}</td><td>${window.fmtUtc(e.at, 'date')}</td>
-                <td>${esc(e.who)}</td><td>${esc(t(e.action))}</td><td class="text-end">${e.quantity}</td></tr>`).join('')}</tbody>
-          </table>`
-        : `<p class="text-muted small">${_jobHistory.length ? t('No matching entries.') : t('No job numbers recorded for this item yet.')}</p>`;
-};
-
-// Show/hide a nav-tab list item by id, used to gate module tabs (Safety, Cost)
-// the same way their content sections are gated.
+// Show/hide a nav-tab list item by id. The tabs of the modules are hidden in the page; the parts show them.
 function setTabVisible(tabItemId, visible) {
     const el = document.getElementById(tabItemId);
     if (el) el.classList.toggle('d-none', !visible);

@@ -20,7 +20,9 @@ each as one whole page (`fingerprints.mjs`, `whole: true`).
 
 1. **The template:** the body takes a `PageContext` and is framed with `layout()`. Inline scripts stay out: values go into a
    `jsonData` block, code into a file in `wwwroot/js`, or in `src/modules/<key>/js` when only that module uses it. Either
-   way its address is `/js/x.js`, no two files have one name, and it is added to `ASSETS` in `src/pages/assets.ts`. A page of
+   way its address is `/js/x.js`, no two files have one name, and it is added to `ASSETS` in `src/pages/assets.ts`. What a
+   module shows in the item window and the edit window is its own script `item-<key>.js`, which adds itself to `itemParts`
+   (`wwwroot/js/inventory-detail.js`) and is linked by `src/pages/layout/tail.ts` only while the module is on. A page of
    many rows (the reports, one file per tab in `view/`) writes its body as a generator of small pieces and answers with
    `renderParts` and `partsResponse`: the event loop is free every 500 pieces, and a request given up stops there.
 2. **The handler** checks the role (`refused` of `src/lib/guard.ts`), calls `markPage` (so an error gives the error page in the

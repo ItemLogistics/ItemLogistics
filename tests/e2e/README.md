@@ -121,6 +121,11 @@ window saves a kit without a change to what is in it, and a kit that is out come
 with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
 the Reports page only; a control that is there then and gone with the modules off must be one the test knows as a
 module's. It puts back the switches.
+`t-item-parts` opens a tool, a consumable and a kit in the item window and the edit window with every module on, with every
+module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
+modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
+work in the windows once; in every state an item and a kit are saved, and a kit that is out comes back. A Viewer sees the
+three in the item window without a control.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the

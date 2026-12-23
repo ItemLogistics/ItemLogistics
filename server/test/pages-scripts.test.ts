@@ -71,6 +71,22 @@ test('the frame links own-number.js only with the numbers module, the list scrip
     assert.doesNotMatch(page({ user: null }), /scanner\.js|af-token|installAppModal/);
 });
 
+test('the frame links the part of a module in the item window right after the window, and only while that module is on', () => {
+    const parts = ['kits', 'sds', 'cost', 'maintenance', 'jobs'];
+    const off = Object.fromEntries(MODULES.map((m) => [m.key, false]));
+    const states: Record<string, boolean>[] = [allOn(), off, ...MODULES.flatMap((m) => [allOn(m.key), { ...off, [m.key]: true }])];
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer'])
+        for (const modules of states) {
+            const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
+            const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!), window = scripts.indexOf('inventory-detail');
+            const linked = parts.filter((key) => modules[key]).map((key) => `item-${key}`);
+            assert.ok(window > 0);
+            assert.deepEqual(scripts.slice(window + 1, window + 1 + linked.length), linked, JSON.stringify(modules));
+            assert.equal(scripts.filter((name) => name.startsWith('item-')).length, linked.length, JSON.stringify(modules));
+        }
+    assert.doesNotMatch(layout(context({ user: null, modules: allOn() }), { title: 'T', active: null, body: html`` }).toString(), /\/js\/item-/);
+});
+
 test('the offline page loads no script that changes something, and none that waits', () => {
     const scripts = [...offlinePage(texts).toString().matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
     assert.equal(scripts.length, 1);
