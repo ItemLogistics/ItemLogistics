@@ -58,7 +58,7 @@ test('the three tabs for every role and language: the whole content and the scri
     }
 });
 
-test('the email module off: the card of the emails says so, and nothing else changes, as recorded', async (t) => {
+test('the email module off: the line about the emails leads to the list of the modules, and nothing else changes, as recorded', async (t) => {
     const digest = (await contract('lib/digest.mjs')).htmlDigest as (html: string) => Record<string, unknown>;
     const on = settingsApp(t), off = settingsApp(t, { off: ['email'] });
     for (const lang of LANGS) {
@@ -67,9 +67,10 @@ test('the email module off: the card of the emails says so, and nothing else cha
         const page = await (await off.ask(NOTIFICATIONS, { lang, shell: { returnUrl: encodeURIComponent(`/Settings${NOTIFICATIONS}`) } })).text();
         const got = digest(page);
         for (const part of ['forms', 'headings', 'buttons', 'alerts', 'nav', 'tabs']) assert.deepEqual(got[part], want[part], `${key} ${part}`);
-        const module = (text: string): string => text.replace('data-module="off"', 'data-module="on"');
-        assert.ok(contentOf(page).text.includes('data-module="off"'));
-        assert.equal(module(contentOf(page).text), contentOf(await (await on.ask(NOTIFICATIONS, { lang })).text()).text);
+        const usual = await (await on.ask(NOTIFICATIONS, { lang })).text(), name = lang === 'de' ? 'E-Mail-Versand' : 'Email Delivery';
+        const link = (section: string): string => `<a href="/Settings?tab=modules${section}">${name}</a>`;
+        assert.ok(usual.includes(link('&amp;section=email')) && !usual.includes('id="mail-notify"'));
+        assert.equal(contentOf(page).text, contentOf(usual.replace(link('&amp;section=email'), link(''))).text);
     }
 });
 

@@ -40,7 +40,9 @@ function moduleCard(v: View, module: Module, mayManageMail: boolean): Html {
                         <div class="flex-grow-1">
                             <div class="fw-semibold">${t(module.name)}</div>
                             <p class="text-muted small mb-2">${t(module.description)}</p>${module.key === 'email' && !mayManageMail ? html`
-                            <span class="text-muted small"><i class="bi bi-lock me-1"></i>${t('Managed by the system administrator')}</span>` : html`
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                <span class="text-muted small"><i class="bi bi-lock me-1"></i>${t('Managed by the system administrator')}</span>${on ? configureLink(v, module, on) : ''}
+                            </div>` : html`
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                                 <form method="post" action="/Settings?handler=ToggleModule">
                                     <input type="hidden" name="key" value="${module.key}" />

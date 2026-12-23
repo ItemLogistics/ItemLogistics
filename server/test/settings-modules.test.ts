@@ -84,7 +84,7 @@ test('with its module off the list has no button to a section, and the section s
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
     const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
-        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js'], maintenance: [], kits: [], numbers: [] };
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js', '/js/mail-notify.js'], maintenance: [], kits: [], numbers: [] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());
@@ -180,17 +180,21 @@ test('the email module and its card: for the account that may change the mail se
     const seen = async (user: typeof second) => {
         const list = await (await ask('?tab=modules', { user })).text();
         const card = await (await ask(section('email'), { user })).text();
-        return [list.includes('name="key" value="email"'), list.includes('Managed by the system administrator'), ownScripts(card).length, card.includes('id="mail-settings"')];
+        const configure = list.includes('href="/Settings?tab=modules&amp;section=email"');
+        return [list.includes('name="key" value="email"'), configure, list.includes('Managed by the system administrator'), ownScripts(card), card.includes('id="mail-settings"'), card.includes('id="mail-notify"')];
     };
     const toggle = async (key: string, user: typeof second) => (await ask('?handler=ToggleModule', { form: { key, enabled: 'false' }, user })).headers.get('location')!;
+    // Who gets mails about what is there for every admin
+    const all = [true, true, false, ['/js/mail-settings.js', '/js/mail-notify.js'], true, true];
     hosted(t, 'false');
-    for (const user of [first, second]) assert.deepEqual(await seen(user), [true, false, 1, true]);
+    for (const user of [first, second]) assert.deepEqual(await seen(user), all);
     hosted(t, 'true');
-    assert.deepEqual(await seen(first), [true, false, 1, true]);
-    assert.deepEqual(await seen(second), [false, true, 0, false]);
+    assert.deepEqual(await seen(first), all);
+    assert.deepEqual(await seen(second), [false, true, true, ['/js/mail-notify.js'], false, true]);
     for (const key of ['email', 'Email']) assert.equal(await toggle(key, second), '/Auth/Login');
     assert.equal(stored(file, 'module.email.enabled'), 'true');
     assert.match(await toggle('sds', second), /success=/);
     assert.match(await toggle('EMAIL', first), /success=/);
+    assert.deepEqual(await seen(second), [false, false, true, [], false, false]);
     assert.equal(stored(file, 'module.email.enabled'), null);
 });

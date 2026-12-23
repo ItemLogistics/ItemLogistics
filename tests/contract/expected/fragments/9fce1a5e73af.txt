@@ -152,5 +152,7 @@
 </div>
 <script src="/js/mail-settings.js?v=<v>">
 </script>
+<div id="mail-notify" style="max-width: 720px;">
+</div>
 </div>
 </div>

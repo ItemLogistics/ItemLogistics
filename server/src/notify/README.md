@@ -47,9 +47,10 @@ The settings are rows of `AppSettings`: `email.roles`, `email.recipients`, `emai
 `email.language`, and `email.off.<user id>` with what a person switched off.
 
 - `/api/mail/notify` (GET, POST) and `POST /api/mail/summary` (`mail-notify-routes.ts`, `mail-notify.ts`) belong to the
-  card "Email notifications": Admin only, never cached, 404 while the module is off. The answers count the people of a
-  role with an address and never name one. A save writes everything or nothing, and removes the switches of accounts that
-  are gone. Hosted: only the first admin can change the extra addresses.
+  card "Email notifications" on the screen of the module, below the mail server: Admin only, never cached, 404 while the
+  module is off. The answers count the people of a role with an address and never name one. A save writes everything or
+  nothing, and removes the switches of accounts that are gone. Hosted: every admin has the card, but only the first admin
+  can change the extra addresses.
 - The line about the last mail leaves out failures older than 7 days: clean-up keeps failed rows for 30 days, but sent
   ones only for 7, so an old failure would look like the newest mail.
 - "Send summary now" (`mail-write.ts` `summaryNow`) uses the saved settings, whatever the mode, and does not touch

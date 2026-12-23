@@ -1,50 +1,50 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="h3 mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <select class="form-select page-sidenav-select" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option value="/Settings?tab=general">
-"Allgemein"
+"General"
 </option>
 <option value="/Settings?tab=users">
-"Benutzer"
+"Users"
 </option>
 <option value="/Settings?tab=network">
-"Netzwerk"
+"Network"
 </option>
 <option value="/Settings?tab=publicview">
-"Öffentliche Ansicht"
+"Public View"
 </option>
 <option value="/Settings?tab=database">
-"Datenbank"
+"Database"
 </option>
 <option selected="selected" value="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </option>
 <option value="/Settings?tab=modules">
-"Module"
+"Modules"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
 <div class="page-layout">
@@ -52,81 +52,81 @@
 <a class="nav-link" href="/Settings?tab=account">
 <i class="bi bi-person">
 </i>
-"Passwort ändern"
+"Change Password"
 </a>
 <div class="page-sidenav-section">
-"Administration"
+"ADMIN"
 </div>
 <a class="nav-link" href="/Settings?tab=general">
 <i class="bi bi-sliders">
 </i>
-"Allgemein"
+"General"
 </a>
 <a class="nav-link" href="/Settings?tab=users">
 <i class="bi bi-people">
 </i>
-"Benutzer"
+"Users"
 </a>
 <a class="nav-link" href="/Settings?tab=network">
 <i class="bi bi-diagram-3">
 </i>
-"Netzwerk"
+"Network"
 </a>
 <a class="nav-link" href="/Settings?tab=publicview">
 <i class="bi bi-eye">
 </i>
-"Öffentliche Ansicht"
+"Public View"
 </a>
 <a class="nav-link" href="/Settings?tab=database">
 <i class="bi bi-database">
 </i>
-"Datenbank"
+"Database"
 </a>
 <a class="nav-link active" href="/Settings?tab=notifications">
 <i class="bi bi-bell">
 </i>
-"Benachrichtigungen"
+"Notifications"
 </a>
 <a class="nav-link" href="/Settings?tab=modules">
 <i class="bi bi-puzzle">
 </i>
-"Module"
+"Modules"
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link" href="/Settings?tab=categories">
 <i class="bi bi-tags">
 </i>
-"Kategorien"
+"Categories"
 </a>
 <a class="nav-link" href="/Settings?tab=tags">
 <i class="bi bi-tag">
 </i>
-"Schlagwörter"
+"Tags"
 </a>
 <a class="nav-link" href="/Settings?tab=locations">
 <i class="bi bi-geo-alt">
 </i>
-"Lagerorte"
+"Locations"
 </a>
 <a class="nav-link" href="/Settings?tab=numbers">
 <i class="bi bi-123">
 </i>
-"Nummernvorlagen"
+"Number Templates"
 </a>
 <a class="nav-link" href="/Settings?tab=vendors">
 <i class="bi bi-truck">
 </i>
-"Dienstleister"
+"Vendors"
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a class="nav-link" href="/Settings?tab=info">
 <i class="bi bi-info-circle">
 </i>
-"App-Info"
+"App Info"
 </a>
 </nav>
 <div class="page-content">
@@ -135,54 +135,54 @@
 <div class="card-header fw-semibold">
 <i class="bi bi-bell me-2">
 </i>
-"Push-Benachrichtigungen mit ntfy"
+"ntfy Push Notifications"
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"Push-Benachrichtigungen über"
+"Send push notifications via"
 <a href="https://ntfy.sh" rel="noopener" target="_blank">
 "ntfy.sh"
 </a>
-"oder einen eigenen ntfy-Server senden. Ohne Thema sind alle Benachrichtigungen ausgeschaltet."
+"or a self-hosted ntfy server. Leave Topic blank to disable all notifications."
 </p>
 <div class="row g-3">
 <div class="col-12">
 <label class="form-label">
-"Server-URL"
+"Server URL"
 </label>
 <input class="form-control" name="ntfyServer" placeholder="https://ntfy.sh" type="url" value="https://ntfy.sh">
 <div class="form-text">
-"https://ntfy.sh oder die URL des eigenen Servers."
+"Use https://ntfy.sh or your own server URL."
 </div>
 </div>
 <div class="col-12">
 <label class="form-label">
-"Thema"
+"Topic"
 <span class="text-muted small">
-"(nötig für Benachrichtigungen)"
+"(required to enable notifications)"
 </span>
 </label>
 <input class="form-control" name="ntfyTopic" placeholder="my-inventory-alerts" type="text">
 </div>
 <div class="col-12">
 <label class="form-label">
-"Zugriffstoken"
+"Auth Token"
 <span class="text-muted small">
 "(optional)"
 </span>
 </label>
-<input autocomplete="new-password" class="form-control" name="ntfyToken" placeholder="Leer lassen, um das Token zu behalten" type="password">
+<input autocomplete="new-password" class="form-control" name="ntfyToken" placeholder="Leave blank to keep current token" type="password">
 </div>
 </div>
 </div>
 </div>
 <div class="card mb-3" style="max-width:560px">
 <div class="card-header fw-semibold">
-"Ereignisse"
+"Events"
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"Auswählen, welche Ereignisse eine Benachrichtigung senden."
+"Choose which events send a notification."
 </p>
 <div class="d-flex flex-column gap-2">
 <div class="form-check form-switch">
@@ -190,7 +190,7 @@
 <label class="form-check-label" for="ntfy-checkout">
 <i class="bi bi-box-arrow-up-right text-success me-1">
 </i>
-"Artikel ausgeliehen"
+"Item checked out"
 </label>
 </div>
 <div class="form-check form-switch">
@@ -198,7 +198,7 @@
 <label class="form-check-label" for="ntfy-checkin">
 <i class="bi bi-box-arrow-in-left text-info me-1">
 </i>
-"Artikel zurückgegeben"
+"Item returned (checked in)"
 </label>
 </div>
 <div class="form-check form-switch">
@@ -206,7 +206,7 @@
 <label class="form-check-label" for="ntfy-lost">
 <i class="bi bi-x-circle text-danger me-1">
 </i>
-"Artikel als verloren gemeldet"
+"Item marked lost"
 </label>
 </div>
 <div class="form-check form-switch">
@@ -214,7 +214,7 @@
 <label class="form-check-label" for="ntfy-lowstock">
 <i class="bi bi-exclamation-triangle text-warning me-1">
 </i>
-"Bestand wird knapp (nach Verbrauch)"
+"Low stock alert (after consume)"
 </label>
 </div>
 <div class="form-check form-switch">
@@ -222,7 +222,7 @@
 <label class="form-check-label" for="ntfy-login">
 <i class="bi bi-key text-muted me-1">
 </i>
-"Benutzeranmeldung"
+"User login"
 </label>
 </div>
 </div>
@@ -232,20 +232,25 @@
 <button class="btn btn-primary" type="submit">
 <i class="bi bi-floppy me-1">
 </i>
-"Speichern"
+"Save"
 </button>
 <button class="btn btn-outline-secondary" id="btn-test-ntfy" onclick="testNtfy()" type="button">
 <i class="bi bi-send me-1">
 </i>
-"Test senden"
+"Send Test"
 </button>
 <span class="ms-1 small align-self-center" id="ntfy-test-result">
 </span>
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<div class="mt-4" data-module="on" id="mail-notify" style="max-width:560px">
-</div>
+<p class="text-muted small mt-4" style="max-width:560px">
+"Who gets emails about what is set in the module"
+<a href="/Settings?tab=modules&section=email">
+"Email Delivery"
+</a>
+"."
+</p>
 <script src="/js/notifications.js?v=<v>">
 </script>
 </div>

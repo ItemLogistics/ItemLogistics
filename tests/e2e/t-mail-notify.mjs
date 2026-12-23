@@ -1,14 +1,15 @@
-// t-mail-notify.mjs <port>: the card "Email notifications" (Settings > Notifications, #13, wwwroot/js/notifications.js) and
-// My Account, with a mail server of its own (relay.mjs): the way to Email Delivery while mail is not set up, a wrong
-// address named, a role ticked and saved, the summary once a minute, and the mails about two checkouts and a lost item once
-// the collecting time is over (a minute, here 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find no way
-// to the password. In German, dark and at phone width too. The push form above the card (save, Clear token) as before;
-// Send Test is in t-notify.mjs.
+// t-mail-notify.mjs <port>: the card "Email notifications" (Settings > Modules > Email Delivery, #13, wwwroot/js/mail-notify.js)
+// and My Account, with a mail server of its own (relay.mjs): the way from Settings > Notifications to the module, on or off,
+// the card before a mail server is saved above it and right after, a wrong address named, a role ticked and saved, the
+// summary once a minute, and the mails about two checkouts and a lost item once the collecting time is over (a minute, here
+// 6 s: app.sh): one mail to each who gets it, without what the person switched off. Staff open My Account and find no way
+// to the password. In German, dark and at phone width too. The push form on Notifications (save, Clear token) too; Send Test
+// is in t-notify.mjs.
 import { DatabaseSync } from 'node:sqlite';
-import { addUsers, apiPost, dbFile, ok, open, out, PASS, summary, WAIT_MS } from './lib.mjs';
+import { addUsers, apiPost, dbFile, ok, open, out, PASS, settled, summary, WAIT_MS, watchCalls } from './lib.mjs';
 import { relay } from './relay.mjs';
 
-const port = +process.argv[2], shots = out(port), PAGE = '/Settings?tab=notifications';
+const port = +process.argv[2], shots = out(port), PAGE = '/Settings?tab=modules&section=email', PUSH = '/Settings?tab=notifications';
 const db = (sql, ...a) => {
   const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
@@ -26,11 +27,11 @@ const watch = page => {
   // A refused request is logged by the browser as "Failed to load resource"; the refusals here are meant
   page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text()); });
 };
-const { browser, context, page } = await open(port, { locale: 'en-US' });
+const { browser, context, page } = await open(port, { locale: 'en-US', onContext: watchCalls });
 watch(page);
 await addUsers(page, [['mona', 'Manager'], ['stan', 'Staff']]);
 for (const name of ['mona', 'stan']) db('UPDATE Users SET Email = ? WHERE Username = ?', `${name}@example.test`, name);
-const card = async (p, form = '#mail-notify-form') => { await p.goto(PAGE); await p.locator(`#mail-notify ${form}`).waitFor(); };
+const card = async (p, form = '#mail-notify-form') => { await p.goto(PAGE); await p.locator(`#mail-notify ${form}`).waitFor(); await p.locator('#mail-form').waitFor(); };
 const said = async (p, kind) => {
   const alert = p.locator(`#mail-notify-form [role=status] .alert-${kind}`);
   await alert.waitFor({ timeout: WAIT_MS }).catch(() => {});
@@ -39,11 +40,47 @@ const said = async (p, kind) => {
 
 for (const on of ['false', 'true']) { // the module off, then on without a mail server
   set('module.email.enabled', on);
-  await card(page, 'a[href="/Settings?tab=modules&section=email"]');
-  ok((await page.innerText('#mail-notify p')).trim() === 'Emails need Email Delivery. Email Delivery' && await page.locator('#mail-notify-form').count() === 0,
-    `email module ${on === 'true' ? 'on, no mail server' : 'off'}: only the way to its settings`, await page.innerText('#mail-notify'));
+  await page.goto(PUSH);
+  const way = page.locator('.page-content p a', { hasText: 'Email Delivery' }), to = on === 'true' ? PAGE : '/Settings?tab=modules';
+  ok(await page.locator('#mail-notify').count() === 0 && await way.count() === 1 && await way.getAttribute('href') === to,
+    `email module ${on === 'true' ? 'on: Notifications has only the way to its screen' : 'off: only the way to the list of the modules'}`);
+  await Promise.all([page.waitForURL(`**${to}`), way.click()]);
 }
-for (const [key, value] of Object.entries({ smtpHost: '127.0.0.1', smtpPort: server.port, smtpSecurity: 'none', fromAddress: 'inventory@example.test' })) set(`module.email.${key}`, value);
+await page.locator('#mail-notify p').waitFor();
+ok((await page.innerText('#mail-notify p')).trim() === 'Email is not set up yet.' && await page.locator('#mail-notify-form').count() === 0, 'no mail server: the card says so', await page.innerText('#mail-notify'));
+// The mail server is saved above it: the form is there without a reload
+const saveServer = async (name) => {
+  await page.fill('#mail-name', name);
+  await page.click('#mail-save');
+  await page.locator('#mail-form [role=status] .alert-success').waitFor();
+  await settled(page);
+  ok(stored('module.email.fromName') === name, `the mail server is saved (${name})`);
+};
+await page.locator('#mail-form').waitFor();
+await page.fill('#mail-host', '127.0.0.1');
+await page.selectOption('#mail-security', 'none');
+await page.fill('#mail-port', server.port);
+await page.fill('#mail-from', 'inventory@example.test');
+await saveServer('One');
+ok(await page.locator('#mail-notify-form').count() === 1, 'and the card has its form at once');
+await page.check('#mail-notify-login');
+await saveServer('Two');
+ok(await page.isChecked('#mail-notify-login') && await page.isVisible('#mail-notify-unsaved') && stored('email.notify.login') === null, 'a change of the card that is not saved yet stays when the mail server is saved again');
+// The mail server was down: a test mail that gets through takes the error off the card too, also next to an unsaved change
+for (const unsaved of [false, true]) {
+  const now = Date.now(), down = { 'mail:server': { state: 'down', reason: 'no-server', since: now, retryAt: now + 600000, step: 5, fingerprint: null } };
+  db("INSERT INTO NodeState (Key, Value) VALUES ('notify.targets', ?) ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", JSON.stringify(down));
+  await card(page);
+  const before = await page.innerText('#mail-notify-last');
+  if (unsaved) await page.check('#mail-notify-login');
+  await page.fill('#mail-to', 'ops@example.test');
+  await page.click('#mail-test');
+  await page.locator('.alert-success', { hasText: 'Test email sent to ops@example.test.' }).waitFor();
+  await settled(page);
+  ok(/^No mail server can be reached/.test(before) && await page.locator('#mail-notify-last').count() === 0 && await page.isChecked('#mail-notify-login') === unsaved,
+    `the mail server was down: a test mail that got through takes the error off the card${unsaved ? ', an unsaved change stays' : ''}`, before);
+}
+mails.length = 0;
 
 await card(page);
 const roles = await page.locator('#mail-notify fieldset').first().innerText();
@@ -130,7 +167,8 @@ ok(forMona[0] && items.every(i => textOf(forMona[0]).includes(i.Name)) && !/lost
 await card(page);
 ok(/^Last email sent .*\d (AM|PM)\.$/.test((await page.innerText('#mail-notify-last')).trim()), 'the card says when the last mail was sent', await page.innerText('#mail-notify-last'));
 
-// The push form above the card, as before
+// The push form on its own tab
+await page.goto(PUSH);
 await page.fill('[name=ntfyTopic]', 'e2e-topic');
 await page.fill('[name=ntfyToken]', 'e2e-token');
 await Promise.all([page.waitForNavigation(), page.click('form[action*="SaveNotifications"] button[type=submit]')]);
@@ -145,7 +183,7 @@ await phone.addInitScript(() => localStorage.setItem('it-theme', 'dark'));
 const small = await phone.newPage();
 watch(small);
 const fits = async (what, box) => {
-  const wide = await small.evaluate(sel => ({ dark: document.documentElement.getAttribute('data-bs-theme'), page: document.documentElement.scrollWidth - innerWidth,
+  const wide = await small.evaluate(sel => ({ dark: document.documentElement.getAttribute('data-bs-theme'), page: Math.max(...[document.documentElement, document.getElementById('content-wrapper')].filter(e => e).map(e => e.scrollWidth - e.clientWidth)),
     out: [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).map(e => e.id || e.tagName) }), box);
   ok(wide.dark === 'dark' && wide.page <= 0 && wide.out.length === 0, `${what}: dark, and nothing wider than the phone`, wide);
 };
@@ -162,6 +200,11 @@ await small.goto('/Account');
 ok((await small.locator('#account-mails').innerText()).includes('Artikel ') && (await small.innerText('h1')).trim() === 'Mein Konto', 'My Account in German', await small.innerText('body'));
 await fits('My Account', '#account-mails *');
 await small.screenshot({ path: `${shots}account-phone.png`, fullPage: true });
+await small.goto(PUSH);
+const line = small.locator('.page-content p', { has: small.locator('a[href="/Settings?tab=modules&section=email"]') });
+ok((await line.innerText()).trim() === 'Wer worüber E-Mails erhält, wird im Modul E-Mail-Versand festgelegt.', 'the way from Notifications in German', await line.innerText());
+await fits('Notifications', '.page-content *');
+await small.screenshot({ path: `${shots}notifications-phone.png`, fullPage: true });
 ok(errors.length === 0, 'no error in the console', errors);
 await browser.close();
 server.close();

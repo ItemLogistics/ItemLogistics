@@ -1230,7 +1230,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <h2><i class="fa-solid fa-bell"></i> Notifications</h2>
       <p>Inventory Store can tell you when something important happens - an item is checked out, stock runs low, or someone logs in: as a push notification on your phone, or as an email (see <a href="#email-notifications">Email notifications</a> below).</p>
       <p>Push notifications are sent through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>, a free and open-source service.</p>
-      <p>Go to <strong>Settings → Notifications</strong> (Admin only) to configure this feature.</p>
+      <p>Go to <strong>Settings → Notifications</strong> (Admin only) to set up push notifications.</p>
 
       <h3>How ntfy works</h3>
       <p>ntfy is a simple push notification service. You create a private "topic" (think of it like a private channel name), and anyone subscribed to that topic receives the messages sent to it. The free tier at <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy.sh</a> works for most teams, or you can run your own ntfy server if you prefer to keep everything self-hosted.</p>
@@ -1271,7 +1271,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <p>If you need to remove a saved auth token, click <strong>Clear token</strong> next to the token field. The token is deleted and future notifications are sent without authentication.</p>
 
       <h3 id="email-notifications">Email notifications</h3>
-      <p>The card <strong>Email notifications</strong> on the same page decides who gets emails about what. It needs a mail server first, see <a href="#password-reset">Email &amp; Password Reset</a>.</p>
+      <p>Who gets emails about what is set in the card <strong>Email notifications</strong> under <strong>Settings → Modules → Email Delivery → Configure</strong> (Admin only), below the mail server. Set up the mail server first, see <a href="#password-reset">Email &amp; Password Reset</a>.</p>
       <table>
         <tr><th>Field</th><th>Notes</th></tr>
         <tr><td><strong>Send to</strong></td><td>The roles whose users get the emails. Beside each role the card shows how many of its people have an email address; the address is set in <strong>Settings → Users</strong>. Suspended users get none.</td></tr>
@@ -1312,7 +1312,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <tr><td><strong>From address</strong></td><td>The sender. Most mail servers accept only an address that belongs to the account.</td></tr>
         <tr><td><strong>From name</strong></td><td>The name recipients see, e.g. "Inventory Store"</td></tr>
       </table>
-      <p>Click <strong>Save</strong>, then send a test email with the card below the form. If it fails, the card says why, for example a refused login, a wrong port or a certificate that is not trusted.</p>
+      <p>Click <strong>Save</strong>, then send a test email with the card below the form. If it fails, the card says why, for example a refused login, a wrong port or a certificate that is not trusted. The last card on the page, <a href="#email-notifications">Email notifications</a>, sets who gets emails about what happens in the inventory.</p>
       <p>The password is stored as plain text in the database and is part of every backup, so use an account that can only send. The page never shows a saved password: an empty field keeps it. When the server name changes, the password must be entered again.</p>
       <p><strong>A mail server with a certificate of your own authority:</strong> the certificate is always checked. To trust your own certificate authority, copy its certificate (PEM format, the file name ending in <code>.crt</code>) to <code>/usr/local/share/ca-certificates/</code> on the server that runs Inventory Store, then run:</p>
       <pre><code>sudo update-ca-certificates
