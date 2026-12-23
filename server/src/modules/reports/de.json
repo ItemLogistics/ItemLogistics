@@ -76,7 +76,6 @@
   "No items have SKUs assigned. <a href=\"/Inventory\">Add SKUs to inventory items</a> to generate barcodes.": "Noch kein Artikel hat eine SKU. Für Barcodes zuerst <a href=\"/Inventory\">SKUs im Inventar eintragen</a>.",
   "No items linked to this kit yet.": "Dieses Kit hat noch keine Artikel.",
   "Nothing has been checked out or used against a job number yet.": "Bisher wurde nichts auf eine Auftragsnummer ausgeliehen oder verbraucht.",
-  "Nothing matches the filter.": "Nichts passt zum Filter.",
   "Nothing to reconcile. Every checked-in kit has been accounted for.": "Nichts abzugleichen. Alle zurückgegebenen Kits sind erledigt.",
   "Nothing was written off.": "Nichts abgeschrieben.",
   "Out for Maintenance": "In Wartung",

@@ -73,6 +73,16 @@ window.addEventListener('beforeprint', function () {
         } catch {}
     }
 
+    // Nothing left by the filters of a list: said below it, with the way to take them all back
+    function noMatch(list, none, apply) {
+        showNoMatch(list, none, function () {
+            _filters.forEach(function(el) { if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
+            apply();
+            saveFilters();
+            _filters[0].focus();
+        });
+    }
+
     // Init pagers before filters so pgFilter finds them when filters apply on load.
     [['stock-pg','stock-tbody'],['rco-pg','rco-tbody'],['rlost-pg','rlost-tbody'],
      ['rinv-pg','rinv-tbody'],['rexp-pg','rexp-tbody'],['rexpiring-pg','rexpiring-tbody'],
@@ -90,7 +100,7 @@ window.addEventListener('beforeprint', function () {
         'activity-table': 'ract-pg'
     };
 
-    function filterTable(tableId, countId, getFilters) {
+    function filterTable(tableId, countId, getFilters, apply) {
         var pgId = _tablePagerIds[tableId];
         var hasPager = pgId && typeof window.pgFilter === 'function' && document.getElementById(pgId + '-bar');
         var rows = document.querySelectorAll('#' + tableId + ' tbody tr');
@@ -105,6 +115,7 @@ window.addEventListener('beforeprint', function () {
                 if (show) visible++;
             });
         }
+        noMatch(document.getElementById(tableId).closest('.table-responsive'), rows.length > 0 && !visible, apply);
         var countEl = document.getElementById(countId);
         if (countEl) {
             countEl.textContent = tableId === 'activity-table'
@@ -131,7 +142,7 @@ window.addEventListener('beforeprint', function () {
                 return matches(row, q)
                     && (!typ || (row.dataset.type || '').toLowerCase() === typ)
                     && (!low || row.dataset.low === 'true');
-            });
+            }, applyStock);
         }
         function applyStockAndSave() { applyStock(); saveFilters(); }
         stockQ?.addEventListener('input', debounce(applyStockAndSave, 150));
@@ -145,7 +156,7 @@ window.addEventListener('beforeprint', function () {
     if (lostQ) {
         function applyLost() {
             var q = lostQ.value.toLowerCase().trim();
-            filterTable('lost-table', 'f-lost-count', function (row) { return matches(row, q); });
+            filterTable('lost-table', 'f-lost-count', function (row) { return matches(row, q); }, applyLost);
         }
         lostQ.addEventListener('input', debounce(function() { applyLost(); saveFilters(); }, 150));
         applyLost();
@@ -164,7 +175,7 @@ window.addEventListener('beforeprint', function () {
                 return matches(row, q)
                     && (!typ || (row.dataset.type || '').toLowerCase() === typ)
                     && (!loc || row.dataset.location === loc);
-            });
+            }, applyInventory);
         }
         function applyInventoryAndSave() { applyInventory(); saveFilters(); }
         invQ?.addEventListener('input', debounce(applyInventoryAndSave, 150));
@@ -193,7 +204,9 @@ window.addEventListener('beforeprint', function () {
             var countEl = document.getElementById('f-bc-count');
             if (countEl) countEl.textContent = document.getElementById('print-filter').dataset.unit === 'locations'
                 ? t('{0} of {1} locations', visible, cards.length) : t('{0} of {1} items', visible, cards.length);
-            document.getElementById('barcode-grid').dispatchEvent(new Event('filtered'));
+            var grid = document.getElementById('barcode-grid');
+            noMatch(grid, cards.length > 0 && !visible, applyBarcodes);
+            grid.dispatchEvent(new Event('filtered'));
         }
         bcQ?.addEventListener('input', debounce(function() { applyBarcodes(); saveFilters(); }, 150));
         bcLoc?.addEventListener('change', function() { applyBarcodes(); saveFilters(); });
@@ -210,7 +223,7 @@ window.addEventListener('beforeprint', function () {
             filterTable('activity-table', 'f-act-count', function (row) {
                 return matches(row, q)
                     && (!act || row.dataset.action === act);
-            });
+            }, applyActivity);
         }
         function applyActivityAndSave() { applyActivity(); saveFilters(); }
         actQ?.addEventListener('input', debounce(applyActivityAndSave, 150));

@@ -18,6 +18,8 @@ export interface CertContext {
     readonly protect?: () => void;
     /** Test builds only (IL_HEALTH_TIMEOUT): how long to wait for the new certificate and for health. */
     readonly healthTimeoutMs?: number;
+    /** Tests only: how long one question to the app may take, 0 for no limit (else ASK_MS, service.ts). */
+    readonly askMs?: number;
     /** Tests only. */
     readonly systemctl?: Systemctl;
     /** Tests only: the app's plain HTTP port for the health check (else the unit's, as the updater finds it). */

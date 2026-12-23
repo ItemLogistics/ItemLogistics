@@ -20,8 +20,8 @@
 </button>
 </div>
 </div>
-<div class="alert alert-success alert-dismissible fade show">
-"3 items: imported"
+<div class="alert alert-danger alert-dismissible fade show">
+"Item not found."
 <button class="btn-close" data-bs-dismiss="alert" type="button">
 </button>
 </div>
@@ -88,9 +88,9 @@
 <i class="bi bi-inbox display-4">
 </i>
 <p class="mt-2">
-"No items found."
-<a href="#" onclick="openAddItemModal();return false;">
-"Add your first item."
+"Nothing matches the filter."
+<a href="/Inventory">
+"Clear filters"
 </a>
 </p>
 </div>

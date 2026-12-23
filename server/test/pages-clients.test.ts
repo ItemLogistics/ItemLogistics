@@ -77,7 +77,11 @@ test('the search: the clients found, the text kept in its field, and what a blan
     for (const [query, found] of [['?q=c-1', ['Ada Example']], ['?q=%C3%B6zg', ['Özgür']], ['?Q=555', ['Ada Example']], ['?q=nobody', []], ['?q=%20', ['Özgür', 'Ada Example']], ['?q=', ['Özgür', 'Ada Example']]] as const)
         assert.deepEqual(names(await page(`/Clients${query}`)), [...found], query);
     const none = await page('/Clients?q=%22%3E%3Cb%3E');
-    assert.ok(none.includes('value="&quot;&gt;&lt;b&gt;"') && none.includes('No clients found.') && !none.includes('"><b>'));
+    assert.ok(none.includes('value="&quot;&gt;&lt;b&gt;"') && none.includes('Nothing matches the filter. <a href="/Clients">Clear filters</a>') && !none.includes('No clients found.')
+        && !none.includes('"><b>'));
+    // Without a client and without a search it stays the empty list
+    const empty = await serve(signinDb(t)).page('/Clients');
+    assert.ok(empty.includes('No clients found.') && !empty.includes('Nothing matches'));
 });
 
 test('?open= opens the window of one client; the page says whether an address links to a map', async (t) => {

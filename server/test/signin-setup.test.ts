@@ -19,6 +19,7 @@ import { createFirst } from '../src/signin/pages/setup.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { ownHeaders } from './contract-records.ts';
+import { endsFirst } from './db-helpers.ts';
 import { rows, type LogLine } from './notify-helpers.ts';
 import { assets, fingerprintLib, shell, texts, type FingerprintRecord } from './pages-helpers.ts';
 import { holdLock, NOW, open, signinDb, write } from './signin-helpers.ts';
@@ -221,7 +222,7 @@ test('two processes send the form at the same moment, 50 times on one file each:
     const child = fileURLToPath(new URL('signin-setup-child.ts', import.meta.url));
     const start = (name: string) => {
         const proc = spawn(process.execPath, [child, name], { stdio: ['pipe', 'pipe', 'inherit'] });
-        t.after(() => proc.kill());
+        endsFirst(t, { kill: () => void proc.kill(), exited: new Promise((resolve) => proc.once('exit', (code, signal) => resolve({ code, signal }))) });
         const lines = createInterface({ input: proc.stdout! })[Symbol.asyncIterator]();
         return {
             async say(line: string): Promise<string> {

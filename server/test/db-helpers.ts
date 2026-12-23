@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { readSchema } from '../src/db/schema.ts';
 import { ident, int, roundTripDate, runScript } from '../src/db/sqlite.ts';
+import type { Running } from './helpers.ts';
 
 export const FIXTURES = new URL('fixtures/db/', import.meta.url).pathname;
 export const MAIN = new URL('../src/main.ts', import.meta.url).pathname;
@@ -16,10 +17,36 @@ export const CURRENT_SQL = new URL('../../schema/sqlite/current.sql', import.met
 /** The shapes of earlier releases in fixtures/db/history (schema only, from the public history; see README.md). */
 export const HISTORY = readdirSync(join(FIXTURES, 'history')).filter((n) => n.endsWith('.sql')).map((n) => n.slice(0, -4)).sort();
 
-export function tempFolder(t: { after(fn: () => void): void }): string {
+type Test = { after(fn: () => void): void };
+type Program = Pick<Running, 'kill' | 'exited'>;
+const programs = new WeakMap<Test, Program[]>();
+
+/** Ends the programs of endsFirst; undefined when the test has none, so that a caller without promises can remove its folder at once. */
+function endPrograms(t: Test): Promise<unknown> | undefined {
+    const mine = programs.get(t);
+    for (const program of mine ?? []) program.kill();
+    return mine && Promise.all(mine.map((program) => program.exited));
+}
+
+/**
+ * Ends a program with its test, before the folders of tempFolder are removed. In the order of t.after the folder of a program
+ * goes first, as it is made first, while the program still writes there.
+ */
+export function endsFirst<P extends Program>(t: Test, program: P): P {
+    const mine = programs.get(t);
+    if (mine !== undefined) mine.push(program);
+    else {
+        programs.set(t, [program]);
+        t.after(() => endPrograms(t));
+    }
+    return program;
+}
+
+export function tempFolder(t: Test): string {
     const dir = mkdtempSync(join(tmpdir(), 'db-test-'));
-    // This runs before what the test ends later: a server that still writes here can put a file into a folder that is being removed
-    t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
+    // Tried again, as a file that a program not in endsFirst writes meanwhile makes it fail
+    const remove = (): void => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    t.after(() => endPrograms(t)?.then(remove) ?? remove());
     return dir;
 }
 

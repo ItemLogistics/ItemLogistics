@@ -3,11 +3,6 @@
 "Inventar"
 </h1>
 </div>
-<div class="alert alert-success alert-dismissible fade show">
-"3 items: imported"
-<button class="btn-close" data-bs-dismiss="alert" type="button">
-</button>
-</div>
 <div class="card mb-3">
 <div class="card-body py-2">
 <form class="d-flex gap-2 flex-wrap" method="get">
@@ -71,6 +66,9 @@
 <i class="bi bi-inbox display-4">
 </i>
 <p class="mt-2">
-"Keine Artikel gefunden."
+"Nichts passt zum Filter."
+<a href="/Inventory">
+"Filter zurücksetzen"
+</a>
 </p>
 </div>

@@ -44,6 +44,15 @@ window.escHtml = function(s) {
     return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 };
 
+// Says below a list that its filter leaves nothing (none), with a button that calls clear, or takes that away again.
+window.showNoMatch = function (list, none, clear) {
+    list.parentNode.querySelector(':scope > .no-match')?.remove();
+    if (!none) return;
+    list.insertAdjacentHTML('afterend', '<div class="no-match text-center text-muted py-4 no-print" role="status">' + escHtml(t('Nothing matches the filter.')) +
+        ' <button type="button" class="btn btn-link p-0 align-baseline">' + escHtml(t('Clear filters')) + '</button></div>');
+    list.nextElementSibling.querySelector('button').addEventListener('click', clear);
+};
+
 // ── Requests to our own server ───────────────────────────────────────────────
 // Changing requests carry the page's antiforgery token (#65 step 5): only to this site's own origin, so it never leaves
 // for another host or scheme; never to /api/v1 (API key) or /api/local (local secret); never over the caller's own header.
@@ -223,9 +232,7 @@ window.sendScansTo = function (input, isActive) {
 // Maintenance module: the warning for an item that is due, overdue or away. Returns {text, cls} or null.
 window.maintenanceWarning = function (item) {
     if (!item || !(window.modules && window.modules.maintenance)) return null;
-    if (item.maintenanceOut) {
-        return { text: t('This item is currently out for maintenance.'), cls: 'alert-info' };
-    }
+    if (item.maintenanceOut) return { text: t('This item is currently out for maintenance.'), cls: 'alert-info' };
     if (!item.nextMaintenanceDue) return null;
     var d = new Date(item.nextMaintenanceDue + 'T00:00:00');
     if (isNaN(d)) return null;
@@ -318,11 +325,8 @@ window.showFlashToast = function(msg, type) {
 // ── Dark mode ────────────────────────────────────────────────────────────────
 
 window.quickScan = function () {
-    if (typeof openScannerModal === 'function') {
-        openScannerModal(null);
-    } else {
-        window.location.href = '/?scan=1';
-    }
+    if (typeof openScannerModal === 'function') openScannerModal(null);
+    else window.location.href = '/?scan=1';
 };
 
 window.toggleMobileNav = function () {
@@ -339,11 +343,9 @@ window.toggleTheme = function () {
 };
 
 function applyThemeButton(theme) {
-    var cls = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon';
-    var icon = document.getElementById('theme-icon');
-    if (icon) icon.className = cls;
-    var mobileIcon = document.getElementById('mobile-theme-icon');
-    if (mobileIcon) mobileIcon.className = cls;
+    document.querySelectorAll('#theme-icon, #mobile-theme-icon').forEach(function (icon) {
+        icon.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon';
+    });
 }
 
 // ── Bootstrap DOMContentLoaded ────────────────────────────────────────────────
@@ -372,9 +374,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Mobile nav toggle
     var mobileNav = document.getElementById('mobile-nav');
     document.querySelectorAll('#mobile-nav a').forEach(function (link) {
-        link.addEventListener('click', function () {
-            if (mobileNav) mobileNav.classList.remove('open');
-        });
+        link.addEventListener('click', function () { mobileNav.classList.remove('open'); });
     });
 
     // Quick SKU field - press Enter to open scanner modal

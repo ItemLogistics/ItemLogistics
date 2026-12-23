@@ -51,6 +51,8 @@ export interface Context {
     readonly io: Io;
     /** Test builds only (main.ts): a shorter health wait, a failure injected after a step. */
     readonly healthTimeoutMs?: number;
+    /** Tests only: how long one question of the certificate tool to the app may take, 0 for no limit (else ASK_MS, service.ts). */
+    readonly askMs?: number;
     readonly failAfter?: string;
     readonly pauseAt?: string;
     /** Test builds only (IL_TEST_NOW): the clock of the certificate tool. */
@@ -303,7 +305,7 @@ export async function run(argv: readonly string[], context: Context): Promise<nu
             case 'cert':
                 return await certCommand(args, {
                     root: context.root, io, now: context.now, host: context.host, protect: context.protect,
-                    healthTimeoutMs: context.healthTimeoutMs, systemctl: context.systemctl, httpPort: context.httpPort, prompt: context.prompt,
+                    healthTimeoutMs: context.healthTimeoutMs, askMs: context.askMs, systemctl: context.systemctl, httpPort: context.httpPort, prompt: context.prompt,
                 });
             default:
                 if (command in LATER) {

@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runMigrate } from '../src/front/migrate.ts';
 import type { Log } from '../src/signin/store.ts';
-import { MAIN, tempFolder } from './db-helpers.ts';
+import { endsFirst, MAIN, tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
 import { exitWithin, freePort, start, START_MS, type Running } from './helpers.ts';
 import { rows, until } from './notify-helpers.ts';
@@ -18,9 +18,7 @@ import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 const CHILD = fileURLToPath(new URL('./front-start-child.ts', import.meta.url));
 
 function run(t: { after(fn: () => void): void }, env: Record<string, string>, entry = CHILD): Running {
-    const running = start(entry, { env: { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: tempFolder(t), ...env } });
-    t.after(() => running.kill());
-    return running;
+    return endsFirst(t, start(entry, { env: { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: tempFolder(t), ...env } }));
 }
 
 /** `start` runs this file for migrate; the translations then have to be named, as they lie beside the server file. */

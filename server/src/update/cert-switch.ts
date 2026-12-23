@@ -19,7 +19,7 @@ import { CertRefused } from './cert-store.ts';
 import { createNew, lstatOrNull, openForReading, syncDir, type Owner } from './files.ts';
 import { SERVICE_USER, type Layout } from './paths.ts';
 import {
-    crashed, runApart, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
+    ASK_MS, crashed, runApart, servicePort, startTimeout, startWatched, stopService, systemctl, waitHealthy, type Systemctl,
 } from './service.ts';
 
 /** The settings `https use-local` reports (server/src/https-cli.ts; the updater bundle takes no code from outside). */
@@ -87,10 +87,10 @@ async function putData(path: string, want: { bytes: Buffer; mode: number } | nul
     }
 }
 
-/** The SHA-256 fingerprint of the certificate served on 127.0.0.1:port, as node:tls gives it; null when none. */
-export function servedFingerprint(port: number, timeoutMs = 5000): Promise<string | null> {
+/** The SHA-256 fingerprint of the certificate served on 127.0.0.1:port, as node:tls gives it; null when none within askMs (0: no limit). */
+function servedFingerprint(port: number, askMs = ASK_MS): Promise<string | null> {
     return new Promise((resolve) => {
-        const socket = connect({ host: '127.0.0.1', port, rejectUnauthorized: false, timeout: timeoutMs });
+        const socket = connect({ host: '127.0.0.1', port, rejectUnauthorized: false, timeout: askMs });
         const end = (value: string | null): void => {
             socket.destroy();
             resolve(value);
@@ -102,11 +102,11 @@ export function servedFingerprint(port: number, timeoutMs = 5000): Promise<strin
 }
 
 /** Waits until the new certificate is served; the reason when it is not within timeoutMs, else null. */
-async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: number): Promise<string | null> {
+async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: number, askMs?: number): Promise<string | null> {
     const deadline = Date.now() + timeoutMs;
     let seen: string | null = null;
     for (;;) {
-        seen = await servedFingerprint(port);
+        seen = await servedFingerprint(port, askMs);
         if (seen === want) return null;
         const down = await crashed(sc);
         if (down) return down;
@@ -202,7 +202,7 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
             throw error;
         }
         say(`settings: manual HTTPS on port ${settings.port}, no certificate password; starting the app`);
-        why = await startWatched(sc) ?? await waitServed(sc, settings.port, want, timeoutMs);
+        why = await startWatched(sc) ?? await waitServed(sc, settings.port, want, timeoutMs, context.askMs);
     } catch (error) {
         why = (error as Error).message;
     }
@@ -237,7 +237,7 @@ export async function switchIn(s: SwitchIn, context: CertContext, l: Layout): Pr
             + 'put back and the app was left stopped: run this again, or sudo systemctl start itemlogistics and check the '
             + 'HTTPS settings');
     } else if (await step(() => startWatched(sc))) {
-        await step(async () => waitHealthy(sc, { port: context.httpPort ?? await servicePort(sc), timeoutMs }));
+        await step(async () => waitHealthy(sc, { port: context.httpPort ?? await servicePort(sc), timeoutMs, askMs: context.askMs }));
     }
     const kept = placed.prev ? `; the earlier certificate is kept as ${files.prev}` : '';
     throw new Error(`${why}. ${back.length === 0

@@ -112,11 +112,11 @@ export function* clientRows(ctx: PageContext, canManage: boolean, clients: reado
     for (const client of clients) yield row(ctx, canManage, client);
 }
 
-function list({ texts: { t, tn } }: PageContext, count: number, rows: Html): Html {
+function list({ texts: { t, tn } }: PageContext, { count, query }: ClientsView, rows: Html): Html {
     if (count === 0) return html`
     <div class="text-center py-5 text-muted">
         <i class="bi bi-people display-4"></i>
-        <p class="mt-2">${t('No clients found.')}</p>
+        <p class="mt-2">${query === null ? t('No clients found.') : html`${t('Nothing matches the filter.')} <a href="/Clients">${t('Clear filters')}</a>`}</p>
     </div>${rows}`;
     return html`
     <div class="card">
@@ -276,7 +276,7 @@ ${canManage ? importWindow(ctx, view) : ''}
         </form>
     </div>
 </div>
-${list(ctx, view.count, rows)}
+${list(ctx, view, rows)}
 ${windows(ctx, canManage)}`;
     const scripts = html`
 ${jsonData('clients-page', { mapLinks: view.mapLinks, open: view.open })}

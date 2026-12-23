@@ -95,7 +95,7 @@ export function* inventoryBody(ctx: PageContext, view: InventoryView): Generator
     yield filters(ctx, query, list);
     // Without a search, total counts every item there is
     if (list.total === 0 && query.search === null) yield emptyInventory(ctx.texts, canWrite);
-    else if (list.rows.length === 0) yield noItems(ctx.texts, canWrite);
+    else if (list.rows.length === 0) yield noItems(ctx.texts);
     else {
         yield* itemTable(ctx, list.rows, view);
         yield countLine(ctx, query, list);
