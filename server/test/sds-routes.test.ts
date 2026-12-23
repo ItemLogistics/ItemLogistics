@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { answer, DAY, JSON_TYPE, rows, stepApp } from './step7-helpers.ts';
+import { writeDeadlines } from './lookup-helpers.ts';
+import { LIMIT, testClock } from './outbound-clock.ts';
 import { ACETONE, sdsApp, SECOND } from './sds-helpers.ts';
 
 const ANY = ['Admin', 'Manager', 'Staff', 'Viewer', ''];
@@ -257,10 +259,11 @@ test('the delete also deletes the saved answer of the sheet\'s name, so the next
     assert.equal(app.sheets().length, 0);
 });
 
-test('a saved answer that cannot be read or written fails no lookup; a write that waits too long ends within the deadline of the lookup', async (t) => {
-    // Three of SECOND: a budget of 3 s, so a loaded machine still fetches within it, and a write deadline of 3.6 s
-    const unit = 3 * SECOND;
-    const app = await sdsApp(t, undefined, unit);
+test('a saved answer that cannot be read or written fails no lookup; a write that waits too long ends within the deadline of the lookup', LIMIT, async (t) => {
+    // The answer of a name takes 4 s of the lookups' clock, which stands otherwise: 8 of the 12 s are left for the write
+    const clock = testClock();
+    const deadlines = writeDeadlines();
+    const app = await sdsApp(t, async (path) => (path.includes('/cids/') && await clock.advance(4 * SECOND), undefined), { clock, wrap: deadlines.wrap });
     app.sql('DROP TABLE LookupCache');
     assert.equal((await (await app.lookUp('Acetone')).json() as { success: boolean }).success, true, 'attached without the cache');
     assert.equal((await (await app.lookUp('Ethanol', { itemId: 0 })).json() as { success: boolean }).success, true, 'a preview too');
@@ -270,8 +273,8 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
     assert.equal(app.lines.filter((l) => l.fields['event'] === 'lookup-cache-error').length, 1, 'one line until it works again');
     app.sql('CREATE TABLE LookupCache (Service TEXT NOT NULL, Query TEXT NOT NULL, Version INTEGER NOT NULL, Outcome TEXT NOT NULL, Result TEXT NULL, '
         + 'FetchedAt TEXT NOT NULL, ExpiresAt TEXT NOT NULL, PRIMARY KEY (Service, Query))');
-    // Another connection holds the write lock past the write's deadline (12 units, not the 12 s of a plain write):
-    // the preview answers all the same, an attach fails and the item keeps its sheet, both within that deadline
+    // Another connection holds the write lock past the write's deadline (what is left of the lookup's, not the
+    // 12 s of a plain write): the preview answers all the same, an attach fails and the item keeps its sheet
     const lock = new DatabaseSync(app.file);
     lock.prepare('BEGIN IMMEDIATE').run();
     t.after(() => {
@@ -279,6 +282,7 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
         lock.close();
     });
     const sheets = app.sheets();
+    deadlines.given.length = 0;
     const timed = async (name: string, itemId: number): Promise<[Response, number]> => {
         const t0 = performance.now();
         const res = await app.lookUp(name, { itemId });
@@ -288,7 +292,8 @@ test('a saved answer that cannot be read or written fails no lookup; a write tha
     assert.equal((await preview.json() as { success: boolean }).success, true);
     const [attached, attachMs] = await timed('Toluene', app.item);
     assert.equal(attached.status, 500);
-    for (const ms of [previewMs, attachMs]) assert.ok(ms >= 8 * unit && ms < 50 * unit, `waited ${ms} ms`);
+    assert.deepEqual(deadlines.given, [8 * SECOND, 8 * SECOND], 'the deadline of each write');
+    for (const ms of [previewMs, attachMs]) assert.ok(ms >= 8 * SECOND, `waited ${ms} ms`);
     lock.prepare('ROLLBACK').run();
     assert.deepEqual([app.cache(), app.sheets()], [[], sheets]);
 });

@@ -59,7 +59,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
     app.get('/api/metadata', (c) => refused(c, db, SIGNED_IN) ?? moduleOff(c) ?? ok(c, db!.read(listMetadata)));
 
     app.post('/api/metadata/:id/refresh', async (c) => {
-        const started = performance.now();
+        const started = o.lookups?.now() ?? 0; // without the lookups: 503 below
         // The write gets what is left of 12 s (brief 9.4), so the answer comes before the forwarder's 15 s
         const left = () => writeLeft(o.lookups!, started);
         const stop = stopped(c, WRITERS);

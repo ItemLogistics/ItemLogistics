@@ -45,10 +45,11 @@ function insertProduct(db: Db, barcode: string, p: Product, at: Date): Row {
 
 /**
  * The deadline of a lookup request's write: what is left of 12 s (WRITE_DEADLINE_MS, brief 9.4) since started, so the
- * answer comes before the forwarder's 15 s. It runs on the seconds of the lookups, as their budget does.
+ * answer comes before the forwarder's 15 s. It runs on the seconds and the clock of the lookups (started is their now()),
+ * as their budget does.
  */
 export const writeLeft = (lookups: Lookups, started: number): { readonly deadlineMs: number } =>
-    ({ deadlineMs: Math.max(0, (WRITE_DEADLINE_MS / 1000) * lookups.second - (performance.now() - started)) });
+    ({ deadlineMs: Math.max(0, (WRITE_DEADLINE_MS / 1000) * lookups.second - (lookups.now() - started)) });
 
 export interface BarcodeDeps {
     readonly db: DbAccess;
@@ -65,7 +66,7 @@ export function createBarcodeLookup(deps: BarcodeDeps): (barcode: string) => Pro
     const inFlight = new Map<string, Promise<BarcodeAnswer>>();
 
     async function lookUp(barcode: string): Promise<BarcodeAnswer> {
-        const started = performance.now();
+        const started = deps.lookups.now();
         const signal = deps.lookups.budget();
         const at = new Date(deps.now());
         // Switches and saved misses in one read: a source that is on, fits the code and has no saved miss is asked

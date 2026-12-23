@@ -4,10 +4,10 @@
 // tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { addItem, answer, JSON_TYPE, rows, setting, sql, stepApp } from './step7-helpers.ts';
-import { FOOD, lookupApp, SECOND, UPC, type Reply } from './lookup-helpers.ts';
+import { clockedApp, ended, FOOD, lookupApp, SECOND, UPC, writeDeadlines, type Reply } from './lookup-helpers.ts';
+import { LIMIT, reached } from './outbound-clock.ts';
 
 const ANY = ['Admin', 'Manager', 'Staff', 'Viewer', ''];
 const ROUTES: [string, 'GET' | 'POST', string[]][] = [
@@ -162,9 +162,11 @@ test('the switches: read as booleans, on unless "false"; all four required, else
     ]);
 });
 
-test('the writes get what is left of 12 s: a source that answers late and a held lock still answer by then', async (t) => {
-    // SECOND ms per second: the budget 10 of them, the write's deadline 12
-    const app = await lookupApp(t, { upcitemdb: async (): Promise<Reply> => (await sleep(9 * SECOND), [200, UPC()]) }, SECOND);
+test('the writes get what is left of 12 s: a source that answers late and a held lock still answer by then', LIMIT, async (t) => {
+    // Both answers of the source come at 9 s of the lookups' clock, inside the budget of 10 s
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const deadlines = writeDeadlines();
+    const app = await clockedApp(t, { upcitemdb: async (): Promise<Reply> => (await released, [200, UPC()]) }, deadlines.wrap);
     old(app.file, '4000000000031');
     // Another connection (a write of the .NET app) holds the write lock the whole time
     const lock = new DatabaseSync(app.file);
@@ -173,15 +175,12 @@ test('the writes get what is left of 12 s: a source that answers late and a held
         if (lock.isTransaction) lock.prepare('ROLLBACK').run();
         lock.close();
     });
-    const timed = async (res: Promise<Response>): Promise<[number, number]> => {
-        const at = performance.now();
-        return [(await res).status, performance.now() - at];
-    };
-    const answers = await Promise.all([timed(app.lookUp('4000000000024')), timed(app.call('/api/metadata/1/refresh', { method: 'POST', type: null }))]);
-    for (const [status, ms] of answers) {
-        assert.equal(status, 500, 'the write gave up');
-        assert.ok(ms >= 9 * SECOND && ms < 12 * SECOND + 500, `answered after ${ms} ms`);
-    }
+    const answers = Promise.all([app.lookUp('4000000000024'), app.call('/api/metadata/1/refresh', { method: 'POST', type: null })]);
+    await reached(() => app.got.filter((g) => g.startsWith('upcitemdb')).length === 2 && ended(app.lines).length === 1, 'both calls in flight');
+    await app.clock.advance(9 * SECOND);
+    release();
+    assert.deepEqual((await answers).map((r) => r.status), [500, 500], 'each write gave up');
+    assert.deepEqual(deadlines.given, [3 * SECOND, 3 * SECOND], 'what the 9 s left of the 12');
     lock.prepare('ROLLBACK').run();
     assert.deepEqual(rows(app.file, 'SELECT Name FROM ProductMetadata'), [{ Name: 'Old' }], 'nothing written');
     assert.deepEqual(rows(app.file, 'SELECT * FROM LookupCache'), []);

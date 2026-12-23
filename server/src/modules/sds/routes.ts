@@ -104,7 +104,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
     });
 
     app.post('/api/sds/lookup', async (c) => {
-        const started = performance.now();
+        const started = o.lookups?.now() ?? 0; // without the lookups: 503 below
         // Without the outbound lookups (a test app) it answers 503, as without the database
         const stop = refused(c, o.lookups === null ? null : db, WRITERS);
         if (stop !== null) return stop;

@@ -7,7 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import { DOWN_S } from '../src/lib/outbound/get.ts';
 import { asks, publicImage, readAnswer, sendable } from '../src/modules/lookup/sources.ts';
-import { BARCODE_UA, BOOK, FIELDS, FOOD, lookupApp, SECOND, UPC, type Reply } from './lookup-helpers.ts';
+import { BARCODE_UA, BOOK, clockedApp, ended, FIELDS, FOOD, lookupApp, SECOND, UPC, type Reply } from './lookup-helpers.ts';
+import { answered, LIMIT, reached } from './outbound-clock.ts';
 import { rows, setting, sql } from './step7-helpers.ts';
 
 const ISBN = '9780000000002';
@@ -150,16 +151,14 @@ test('a switched-off source is never asked; with all three off the answer is [] 
     assert.equal((await (await app.lookUp('4000000000031')).json() as unknown[]).length, 1);
 });
 
-test('a source that hangs: the others answer by the budget\'s end, and stay up; twice in a row marks it down', async (t) => {
-    const app = await lookupApp(t, { upcitemdb: () => [200, UPC()], openfoodfacts: () => 'hang' }, SECOND);
-    const started = performance.now();
-    assert.deepEqual((await (await app.lookUp('4000000000024')).json() as { source: string }[]).map((r) => r.source), ['upcitemdb']);
-    const ms = performance.now() - started;
-    assert.ok(ms >= 10 * SECOND - 20 && ms < 10 * SECOND + 500, `${ms} ms`);
+test('a source that hangs: the others answer by the budget\'s end, and stay up; twice in a row marks it down', LIMIT, async (t) => {
+    const app = await clockedApp(t, { upcitemdb: () => [200, UPC()], openfoodfacts: () => 'hang' });
+    const res = await app.timesOut(() => app.lookUp('4000000000024'));
+    assert.deepEqual((await res.json() as { source: string }[]).map((r) => r.source), ['upcitemdb']);
     assert.equal(app.lookups.isDown('upcitemdb'), false);
     assert.equal(app.lookups.isDown('openfoodfacts'), false, 'one timeout is one strike');
     // The slots the budget ended stay held for LOOKUP_HOLD_S; the next lookups find a free one (3 in all)
-    await app.lookUp('4000000000031');
+    await app.timesOut(() => app.lookUp('4000000000031'));
     assert.equal(app.lookups.isDown('openfoodfacts'), true);
     assert.equal(app.lines.filter((l) => l.fields['event'] === 'lookup-down').length, 1);
     app.got.length = 0;
@@ -169,77 +168,81 @@ test('a source that hangs: the others answer by the budget\'s end, and stay up; 
     assert.ok(!JSON.stringify(app.lines).includes('40000000000'));
 });
 
-test('a refresh probes a service that is down, one at a time; the second answers at once', async (t) => {
+test('a refresh probes a service that is down, one at a time; the second answers at once', LIMIT, async (t) => {
     let hang = true;
-    const app = await lookupApp(t, { upcitemdb: async (): Promise<Reply> => (hang ? 'hang' : (await sleep(200), [200, UPC('New')])) }, SECOND);
-    for (const b of ['4000000000017', '4000000000024']) {
-        await app.lookUp(b);
-    }
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const app = await clockedApp(t, { upcitemdb: async (): Promise<Reply> => (hang ? 'hang' : (await released, [200, UPC('New')])) });
+    for (const b of ['4000000000017', '4000000000024']) await app.timesOut(() => app.lookUp(b));
     assert.equal(app.lookups.isDown('upcitemdb'), true);
     sql(app.file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES ('4000000000055', 'upcitemdb', 'Old', '2026-01-01 00:00:00'), "
         + "('4000000000062', 'UpcItemDb', 'Old', '2026-01-01 00:00:00')");
     hang = false;
     app.got.length = 0;
     const refresh = (id: number) => app.call(`/api/metadata/${id}/refresh`, { method: 'POST', type: null });
-    const [first, second] = await Promise.all([refresh(1), (async () => (await sleep(20), refresh(2)))()]);
-    assert.deepEqual(await second.json(), { success: false, error: 'Lookup failed: no connection.' });
-    assert.equal(((await first.json()) as { success: boolean }).success, true);
+    // The source answers the first only after the second was answered
+    const first = refresh(1);
+    await reached(() => app.got.length === 1, 'the probe is in flight');
+    assert.deepEqual(await (await answered(refresh(2), 'the second refresh')).json(), NO_CONNECTION);
+    release();
+    assert.equal(((await (await first).json()) as { success: boolean }).success, true);
     assert.equal(app.got.length, 1, 'one probe');
     assert.equal(app.lookups.isDown('upcitemdb'), false, 'an answer brings it up');
     assert.equal(((await (await refresh(2)).json()) as { item: { name: string } }).item.name, 'New');
 });
 
-test('repeated refreshes while a service hangs hold at most one call of it; the rest answer at once', async (t) => {
-    const app = await lookupApp(t, { upcitemdb: () => 'hang' }, SECOND);
+test('repeated refreshes while a service hangs hold at most one call of it; the rest answer at once', LIMIT, async (t) => {
+    const app = await clockedApp(t, { upcitemdb: () => 'hang' });
     // Two lookups mark it down (two timeouts in a row); their calls keep their slots for LOOKUP_HOLD_S
-    await app.lookUp('4000000000017');
-    await app.lookUp('4000000000024');
+    for (const b of ['4000000000017', '4000000000024']) await app.timesOut(() => app.lookUp(b));
     assert.equal(app.lookups.isDown('upcitemdb'), true);
     for (let i = 0; i < 5; i++)
         sql(app.file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES (?, 'upcitemdb', 'U', '2026-01-01 00:00:00')", `40000000001${i}0`);
     app.got.length = 0;
-    const started = performance.now();
-    const answers = await Promise.all(Array.from({ length: 5 }, (_, i) =>
-        app.call(`/api/metadata/${i + 1}/refresh`, { method: 'POST', type: null }).then((r) => r.json())));
-    assert.ok(performance.now() - started < 10 * SECOND + 500);
-    assert.deepEqual(new Set(answers.map((a) => JSON.stringify(a))), new Set([JSON.stringify(NO_CONNECTION)]));
+    // The clock stands: four of the five are answered while the one probe hangs, the fifth by the end of its budget
+    const answers: unknown[] = [];
+    const five = Promise.all(Array.from({ length: 5 }, async (_, i) =>
+        answers.push(await (await app.call(`/api/metadata/${i + 1}/refresh`, { method: 'POST', type: null })).json())));
+    await reached(() => answers.length === 4 && app.got.length === 1, 'four answers and one call');
+    await app.clock.advance(10 * SECOND);
+    await answered(five, 'the fifth answer');
+    assert.deepEqual(answers, Array(5).fill(NO_CONNECTION));
     assert.deepEqual(app.got.map((g) => g.split(' ')[0]), ['upcitemdb'], 'one probe');
     assert.equal(app.lookups.isDown('upcitemdb'), true);
     // Refreshes one after another: the probe the budget ended still holds its slot, so each answers at once
-    for (let i = 1; i <= 3; i++) {
-        const asked = performance.now();
-        assert.deepEqual(await (await app.call(`/api/metadata/${i}/refresh`, { method: 'POST', type: null })).json(), NO_CONNECTION);
-        assert.ok(performance.now() - asked < 5 * SECOND, `refresh ${i}: ${performance.now() - asked} ms`);
-    }
+    // (the clock stands, so none of them waits for the end of a budget)
+    for (let i = 1; i <= 3; i++)
+        assert.deepEqual(await (await answered(app.call(`/api/metadata/${i}/refresh`, { method: 'POST', type: null }), `refresh ${i}`)).json(), NO_CONNECTION);
     assert.deepEqual(app.got.map((g) => g.split(' ')[0]), ['upcitemdb'], 'still one probe');
     // The three calls the budget ended still hold every slot: each source asked ends waiting for one, said as no connection
     app.got.length = 0;
-    assert.deepEqual(await (await app.lookUp('9780000000002')).json(), NO_CONNECTION);
+    const before = ended(app.lines).length;
+    const waiting = app.lookUp('9780000000002');
+    await reached(() => ended(app.lines).length === before + 1, 'UPC Item DB answered as down, the other two wait');
+    await app.clock.advance(10 * SECOND);
+    assert.deepEqual(await (await answered(waiting, 'the end of the budget')).json(), NO_CONNECTION);
     assert.deepEqual(app.got, [], 'no slot left for Open Library and Open Food Facts within the hold');
 });
 
-test('a refresh that fails keeps a down service down 5 minutes from then; refreshes one after another send one call', async (t) => {
-    // 20 ms per second: a budget of 200 ms, the 5 s line at 100 ms, a hold of 1.2 s, 5 minutes of 6 s
-    const second = 20;
-    const app = await lookupApp(t, { upcitemdb: () => 'hang' }, second);
-    await app.lookUp('4000000000017');
-    await app.lookUp('4000000000024');
-    const downAt = performance.now();
+test('a refresh that fails keeps a down service down 5 minutes from then; refreshes one after another send one call', LIMIT, async (t) => {
+    const app = await clockedApp(t, { upcitemdb: () => 'hang' });
+    for (const b of ['4000000000017', '4000000000024']) await app.timesOut(() => app.lookUp(b));
+    const downAt = app.clock.now();
     assert.equal(app.lookups.isDown('upcitemdb'), true);
     for (let i = 0; i < 3; i++)
         sql(app.file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES (?, 'upcitemdb', 'U', '2026-01-01 00:00:00')", `40000000002${i}0`);
     // Half the window later (the slots of the two lookups free again), refreshes one after another
-    await sleep((DOWN_S / 2) * second);
+    await app.clock.advance((DOWN_S / 2) * SECOND);
     app.got.length = 0;
-    for (let i = 1; i <= 3; i++)
-        assert.deepEqual(await (await app.call(`/api/metadata/${i}/refresh`, { method: 'POST', type: null })).json(), NO_CONNECTION, `refresh ${i}`);
+    const refresh = (id: number) => app.call(`/api/metadata/${id}/refresh`, { method: 'POST', type: null });
+    assert.deepEqual(await (await app.timesOut(() => refresh(1), 1, 0)).json(), NO_CONNECTION, 'refresh 1');
+    for (const id of [2, 3]) assert.deepEqual(await (await answered(refresh(id), `refresh ${id}`)).json(), NO_CONNECTION);
     assert.deepEqual(app.got.map((g) => g.split(' ')[0]), ['upcitemdb'], 'one call: the first probe holds its slot');
-    await sleep(Math.max(0, downAt + DOWN_S * second + 500 - performance.now()));
+    await app.clock.advance(downAt + DOWN_S * SECOND + 500 - app.clock.now());
     assert.equal(app.lookups.isDown('upcitemdb'), true, 'past the first window: down 5 minutes from the failed probe');
 });
 
 test('every source asked refused: the answer says no connection in the visitor\'s language, and nothing is saved', async (t) => {
-    const app = await lookupApp(t, {}, 1000, ['openlibrary', 'upcitemdb', 'openfoodfacts']);
+    const app = await lookupApp(t, {}, { closed: ['openlibrary', 'upcitemdb', 'openfoodfacts'] });
     const res = await app.lookUp('4000000000024');
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), NO_CONNECTION, 'a UPC: Open Library is not asked, the two asked both failed');
@@ -262,18 +265,16 @@ test('every source asked refused: the answer says no connection in the visitor\'
     assert.deepEqual(app.got, []);
 });
 
-test('every source asked timed out within the budget: no connection', async (t) => {
-    const app = await lookupApp(t, { upcitemdb: () => 'hang', openfoodfacts: () => 'hang' }, SECOND);
-    const started = performance.now();
-    assert.deepEqual(await (await app.lookUp('4000000000024')).json(), NO_CONNECTION);
-    assert.ok(performance.now() - started < 10 * SECOND + 500);
+test('every source asked timed out within the budget: no connection', LIMIT, async (t) => {
+    const app = await clockedApp(t, { upcitemdb: () => 'hang', openfoodfacts: () => 'hang' });
+    assert.deepEqual(await (await app.timesOut(() => app.lookUp('4000000000024'), 2, 0)).json(), NO_CONNECTION);
     assert.deepEqual(rows(app.file, 'SELECT * FROM LookupCache'), []);
 });
 
 test('an answer of any source asked keeps today\'s answer: a miss, a 5xx, no JSON, a product', async (t) => {
     const replies: Record<string, Reply> = { '4000000000017': [404, {}], '4000000000024': [503, {}], '4000000000031': [200, 'not json'],
         '4000000000048': [200, UPC()] };
-    const app = await lookupApp(t, { upcitemdb: (b) => replies[b]! }, 1000, ['openfoodfacts']);
+    const app = await lookupApp(t, { upcitemdb: (b) => replies[b]! }, { closed: ['openfoodfacts'] });
     for (const barcode of ['4000000000017', '4000000000024', '4000000000031'])
         assert.deepEqual(await (await app.lookUp(barcode)).json(), [], barcode);
     assert.deepEqual((await (await app.lookUp('4000000000048')).json() as { source: string }[]).map((r) => r.source), ['upcitemdb']);
