@@ -3,14 +3,13 @@
 // The tables of the safety data sheets, the valuation and the forecast are filled by wwwroot/js/settings-modules.js, the mail
 // card by mail-settings.js, both from routes of this server.
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { tryParseInt } from '../../lib/dotnet-number.ts';
-import { setting } from '../../lib/settings.ts';
 import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
+import { cost } from '../cost/module.ts';
+import { forecast } from '../forecast/module.ts';
+import { kits } from '../kits/module.ts';
+import { read } from '../manifest.ts';
 import type { View } from './types.ts';
-
-/** The days the forecast looks back when nothing else is set. */
-export const DEFAULT_WINDOW_DAYS = 30;
 
 /** A section: the way back, then its content while its module is on. off: how the line of a module that is off ends. */
 export function section(v: View, key: string, name: string, content: () => Html, off?: Html): Html {
@@ -72,7 +71,7 @@ export function costSection(v: View): Html {
             <form method="post" class="row g-2 align-items-end" action="/Settings?handler=SaveCostSettings">
                 <div class="col-auto">
                     <label class="form-label small mb-1">${t('Currency symbol')}</label>
-                    <input type="text" name="currency" value="${v.ctx.currency}" maxlength="8" class="form-control" style="width:120px" />
+                    <input type="text" name="currency" value="${v.ctx.currency}" maxlength="${cost.form.currency.max}" class="form-control" style="width:120px" />
                 </div>
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary">${t('Save')}</button>
@@ -116,13 +115,9 @@ export function maintenanceSection(v: View): Html {
     </div>`);
 }
 
-function windowDays(v: View): number {
-    const days = tryParseInt(setting(v.db, 'module.forecast.windowdays'));
-    return days !== null && days > 0 ? days : DEFAULT_WINDOW_DAYS;
-}
-
 export function forecastSection(v: View): Html {
     const { t } = v.ctx.texts;
+    const { windowDays } = forecast.form;
     return section(v, 'forecast', t('Consumption Forecasting'), () => html`
     <div class="card mb-3" style="max-width: 720px;">
         <div class="card-header fw-semibold"><i class="bi bi-graph-down-arrow me-2"></i>${t('Consumption Forecasting')}</div>
@@ -130,7 +125,7 @@ export function forecastSection(v: View): Html {
             <form method="post" class="row g-2 align-items-end" action="/Settings?handler=SaveForecastSettings">
                 <div class="col-auto">
                     <label class="form-label small mb-1">${t('Usage window (days)')}</label>
-                    <input type="number" name="windowDays" value="${windowDays(v)}" min="1" class="form-control" style="width:120px" />
+                    <input type="number" name="windowDays" value="${read(v.db, windowDays)}" min="${windowDays.min}" class="form-control" style="width:120px" />
                 </div>
                 <div class="col-auto"><button type="submit" class="btn btn-primary">${t('Save')}</button></div>
                 <div class="col-12"><span class="form-text">${t('Run-out dates are projected from average daily use over this many recent days.')}</span></div>
@@ -159,7 +154,7 @@ export function forecastSection(v: View): Html {
 export function kitsSection(v: View): Html {
     const { t, THtml } = v.ctx.texts;
     return section(v, 'kits', t('Kits & Bundles'), () => {
-        const remain = setting(v.db, 'module.kits.reconcile.mode') === 'remain';
+        const remain = read(v.db, kits.form.mode) === 'remain';
         return html`
     <div class="card" style="max-width: 720px;">
         <div class="card-header fw-semibold"><i class="bi bi-box-seam me-2"></i>${t('Kits & Bundles')}</div>
@@ -167,7 +162,7 @@ export function kitsSection(v: View): Html {
             <form method="post" action="/Settings?handler=SaveKitsSettings">
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" role="switch" id="kits-reconcile"
-                           name="reconcileEnabled" value="true"${attrs({ checked: setting(v.db, 'module.kits.reconcile') === 'true' })} />
+                           name="reconcileEnabled" value="true"${attrs({ checked: read(v.db, kits.form.reconcileEnabled) })} />
                     <label class="form-check-label" for="kits-reconcile">${t('Reconcile consumables at check-in')}</label>
                     <div class="form-text">${t('When a kit is checked in, ask how many consumables were used and return the unused remainder to stock.')} ${THtml('A kit can be checked in without counting; it is then flagged on the <strong>Reports &rarr; Reconciliation</strong> tab to count later.')}</div>
                 </div>

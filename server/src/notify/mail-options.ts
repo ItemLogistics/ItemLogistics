@@ -1,4 +1,5 @@
-// What the mails about events and the summary go by (#13), read from AppSettings on the caller's connection, each time:
+// What the mails about events and the summary go by (#13), read from AppSettings on the caller's connection, each time
+// (their keys and defaults: modules/email/module.ts):
 //   email.roles               the ticked roles (mail-people.ts)
 //   email.recipients          more addresses, separated by commas; they get every event that is on, and the summary
 //   email.notify.<event>      "true" or "false"; no row: on for lost and lowstock, else off
@@ -8,7 +9,8 @@
 //                             of what is off, so an event added later is on for everybody.
 import type { Db } from '../db/sqlite.ts';
 import { setting } from '../lib/settings.ts';
-import { DEFAULT_LANGUAGE, LANGUAGES } from '../modules/texts/catalog.ts';
+import { email } from '../modules/email/module.ts';
+import { read, type Value } from '../modules/manifest.ts';
 import { isMailAddress, mailUsers } from './mail-people.ts';
 
 export const MAIL_EVENTS = ['checkout', 'checkin', 'lost', 'lowstock', 'login'] as const;
@@ -16,33 +18,18 @@ export type MailEvent = (typeof MAIL_EVENTS)[number];
 /** What a person can turn off for itself. */
 export const MAIL_TOPICS = [...MAIL_EVENTS, 'summary'] as const;
 export type MailTopic = (typeof MAIL_TOPICS)[number];
-export type SummaryMode = 'off' | 'daily' | 'weekly';
+export type SummaryMode = Value<typeof email.own.summary>;
 
-export const MAIL_RECIPIENTS_KEY = 'email.recipients';
-export const MAIL_SUMMARY_KEY = 'email.summary.mode';
-export const MAIL_LANGUAGE_KEY = 'email.language';
-export const mailEventKey = (event: MailEvent): string => `email.notify.${event}`;
 export const mailOffKey = (userId: number): string => `email.off.${userId}`;
-
-const ON_BY_DEFAULT: ReadonlySet<MailEvent> = new Set(['lost', 'lowstock']);
 
 /** The events that are on for the site. */
 export function mailEvents(db: Db): ReadonlySet<MailEvent> {
-    return new Set(MAIL_EVENTS.filter((event) => {
-        const stored = setting(db, mailEventKey(event));
-        return ON_BY_DEFAULT.has(event) ? stored !== 'false' : stored === 'true';
-    }));
+    return new Set(MAIL_EVENTS.filter((event) => read(db, email.own[event])));
 }
 
-export function summaryMode(db: Db): SummaryMode {
-    const stored = setting(db, MAIL_SUMMARY_KEY);
-    return stored === 'daily' || stored === 'weekly' ? stored : 'off';
-}
+export const summaryMode = (db: Db): SummaryMode => read(db, email.own.summary);
 
-export function mailLanguage(db: Db): string {
-    const stored = setting(db, MAIL_LANGUAGE_KEY);
-    return LANGUAGES.find((code) => code === stored) ?? DEFAULT_LANGUAGE;
-}
+export const mailLanguage = (db: Db): string => read(db, email.own.language);
 
 /** What this person turned off; unknown names are ignored. */
 export function mailOff(db: Db, userId: number): ReadonlySet<MailTopic> {
@@ -53,7 +40,7 @@ export function mailOff(db: Db, userId: number): ReadonlySet<MailTopic> {
 /** The usable addresses of email.recipients, as written, each once (compared without case). */
 export function extraAddresses(db: Db): string[] {
     const found = new Map<string, string>();
-    for (const part of (setting(db, MAIL_RECIPIENTS_KEY) ?? '').split(',')) {
+    for (const part of read(db, email.own.recipients).split(',')) {
         const address = part.trim();
         if (isMailAddress(address) && !found.has(address.toLowerCase())) found.set(address.toLowerCase(), address);
     }

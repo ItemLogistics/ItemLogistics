@@ -4,7 +4,8 @@
 import { all, get, int, run, type Db } from '../db/sqlite.ts';
 import { apiDate } from '../lib/answers.ts';
 import type { Json } from '../lib/dotnet-json.ts';
-import { setting } from '../lib/settings.ts';
+import { kits } from '../modules/kits/module.ts';
+import { read, readStored } from '../modules/manifest.ts';
 import { isOn } from '../modules/registry.ts';
 import { Refused, type StockChange } from './change.ts';
 import { addMovement, INT_MAX, setQuantity } from './consume.ts';
@@ -99,7 +100,7 @@ export function reconcileKit(change: StockChange, kitCheckoutId: number, usage: 
 }
 
 /** Whether kits are counted when they come back: the module and its setting. */
-export const countsKits = (db: Db): boolean => isOn(db, 'kits') && setting(db, 'module.kits.reconcile') === 'true';
+export const countsKits = (db: Db): boolean => isOn(db, 'kits') && read(db, kits.form.reconcileEnabled);
 
 /**
  * Whether a kit that comes back without a count is set aside for one. The list of those kits is a report, so while the
@@ -107,11 +108,11 @@ export const countsKits = (db: Db): boolean => isOn(db, 'kits') && setting(db, '
  */
 export const setsKitsAside = (db: Db): boolean => countsKits(db) && isOn(db, 'reports');
 
-/** What the check-in window asks for: whether kits are counted, what the number means, and the consumables to count. */
+/** What the check-in window asks for: whether kits are counted, what the number means (as it is stored), and the consumables to count. */
 export function countRequest(db: Db, kitCheckoutId: number): Json {
-    if (!countsKits(db)) return { enabled: false, mode: 'used', lines: [] };
+    if (!countsKits(db)) return { enabled: false, mode: kits.form.mode.default, lines: [] };
     const lines = uncounted(db, kitCheckoutId).map(({ itemId, allocated }) => lineJson({ itemId, itemName: itemName(db, itemId), allocated }));
-    return { enabled: true, mode: setting(db, 'module.kits.reconcile.mode') ?? 'used', lines };
+    return { enabled: true, mode: readStored(db, kits.form.mode) ?? kits.form.mode.default, lines };
 }
 
 const itemName = (db: Db, id: number): string => textOrNull(get(db, 'SELECT "Name" FROM "InventoryItems" WHERE "Id" = ?', int(id))?.['Name'] ?? null) ?? String(id);

@@ -1,7 +1,7 @@
 // GET /api/forecast (#65 step 7e), Admin and Manager, answered as the .NET handler answered it (Program.cs before 7e;
 // the answers are recorded in tests/contract/expected/writes-reads.json with every number as written):
 // - With the module off: 404 without a body.
-// - The window: module.forecast.windowdays when int.TryParse reads it and it is above 0, else 30 days. The cutoff is
+// - The window: the setting windowDays (module.ts), 30 days without a whole number above 0. The cutoff is
 //   now minus the window, compared as EF's text with StockMovements.Timestamp, ChangeType exactly 'Consume'.
 // - Consumables only (ItemType 0), in Id order; used = the sum of their consumes since the cutoff (a checked int: a sum
 //   past the 32 bits answers 500, as .NET's checked sum threw); an item without use is left out.
@@ -14,13 +14,14 @@ import type { Hono } from 'hono';
 import { all, efDate, type Db } from '../../db/sqlite.ts';
 import { empty, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
-import { dotnetDouble, tryParseInt } from '../../lib/dotnet-number.ts';
+import { dotnetDouble } from '../../lib/dotnet-number.ts';
 import { JsonNumber, type Json } from '../../lib/dotnet-json.ts';
 import { refused } from '../../lib/guard.ts';
-import { moduleOn, setting } from '../../lib/settings.ts';
+import { moduleOn } from '../../lib/settings.ts';
+import { read } from '../manifest.ts';
+import { forecast as module } from './module.ts';
 
 const DAY_MS = 86_400_000;
-const DEFAULT_WINDOW = 30;
 /** DateTime.MinValue and the last millisecond of DateTime.MaxValue, in ms since 1970. */
 export const MIN_MS = -62_135_596_800_000;
 export const MAX_MS = 253_402_300_799_999;
@@ -28,15 +29,9 @@ const INT_MAX = 2_147_483_647;
 
 const clampMs = (ms: number): number => Math.min(Math.max(ms, MIN_MS), MAX_MS);
 
-/** The window in days: the setting when it is an int above 0, else 30. */
-export function windowDays(stored: string | null | undefined): number {
-    const days = tryParseInt(stored);
-    return days !== null && days > 0 ? days : DEFAULT_WINDOW;
-}
-
 /** The forecast rows of a database at a time (ms since 1970). */
 export function forecast(db: Db, nowMs: number): Json {
-    const window = windowDays(setting(db, 'module.forecast.windowdays'));
+    const window = read(db, module.form.windowDays);
     const cutoff = efDate(new Date(clampMs(nowMs - window * DAY_MS)));
     const used = new Map<number, number>();
     for (const m of all(db, `SELECT "InventoryItemId", "Quantity" FROM "StockMovements" AS "s" WHERE "s"."ChangeType" = 'Consume' AND "s"."Timestamp" >= ?`, cutoff)) {

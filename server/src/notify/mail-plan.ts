@@ -10,7 +10,7 @@
 import { MAIL_PLANNED_TO, MAIL_SUMMARY_DAY } from '../db/notify-data.ts';
 import { get, int, openDb, run, scalar, type Db } from '../db/sqlite.ts';
 import { dbAccess } from '../lib/db-access.ts';
-import { moduleOn } from '../lib/settings.ts';
+import { isOn } from '../modules/registry.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy } from '../signin/store.ts';
@@ -172,7 +172,7 @@ export function createMailPlan(ctx: NotifyContext, texts: Texts): MailPlan {
         const now = ctx.now();
         const data = await look(async (db) => {
             const s = summaryNow(db, now);
-            return s.step === 'due' && s.people().length > 0 ? summaryData(db, s.today, moduleOn(db, 'maintenance')) : null;
+            return s.step === 'due' && s.people().length > 0 ? summaryData(db, s.today, isOn(db, 'maintenance')) : null;
         });
         await write((db) => {
             const s = summaryNow(db, now);

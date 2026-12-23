@@ -14,7 +14,7 @@ import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { equalsIgnoreCase, isBlank, trimNet } from '../../lib/dotnet-case.ts';
-import { moduleOn } from '../../lib/settings.ts';
+import { isOn } from '../registry.ts';
 import { errorText } from '../../log.ts';
 import type { Log } from '../../signin/store.ts';
 import { hashKey } from './keys.ts';
@@ -85,7 +85,7 @@ export class KeyCheck {
         const wait = this.rate.take(key.id);
         if (wait > 0)
             return apiError(c, 429, 'RATE_LIMITED', `Too many requests for this API key. Wait ${wait} seconds and try again.`, { 'Retry-After': String(wait) });
-        if (!this.db.read((d) => moduleOn(d, 'api')))
+        if (!this.db.read((d) => isOn(d, 'api')))
             return apiError(c, 404, 'API_DISABLED', 'The Public API is turned off. An administrator can enable it under Settings > Modules.');
         await this.touch(key.id, key.lastUsedAt, at);
         return { name: key.name };

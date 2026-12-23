@@ -119,6 +119,9 @@ test('a wrong form is a sentence in the visitor\'s language, which names a wrong
     ] as [object, string][]) assert.deepEqual(await s.save(change, { lang: 'de' }), [400, { error }], JSON.stringify(change).slice(0, 60));
     assert.deepEqual(s.stored(), before);
     assert.deepEqual(await s.save({ recipients: `${many(20)},A0@example.test` }), [200, { success: true }]); // twenty, one of them twice
+    // The field: 8,000 characters are taken, one more is not
+    const long = 'a@example.test'.padEnd(8_000, ',');
+    assert.deepEqual([await s.save({ recipients: long }), await s.save({ recipients: `${long},` })], [[200, { success: true }], [400, { error: 'The request is not valid.' }]]);
 });
 
 test('a save drops the switches of accounts that are gone, and only those', async (t) => {

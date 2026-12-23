@@ -1,24 +1,24 @@
 // The settings of the card "Email notifications" (#13, routes in mail-notify-routes.ts): what the card shows, the check of
-// what it sends, and the save. The keys and what they mean are in mail-options.ts. No answer names the address of a user:
+// what it sends, and the save. What the settings mean is in mail-options.ts, their keys are in
+// modules/email/module.ts. No answer names the address of a user:
 // the card only learns how many people of a role have one.
 import { all, get, int, run, type Db } from '../db/sqlite.ts';
 import { MAIL_TARGET, readTargets } from '../db/notify-queue.ts';
-import { setSwitch, setValue } from '../lib/settings.ts';
+import { setValue } from '../lib/settings.ts';
+import { email } from '../modules/email/module.ts';
+import { isOption, switchText } from '../modules/manifest.ts';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { ROLES } from '../signin/rules.ts';
 import { mailReady } from './adapters/mail/index.ts';
 import { isFullAddress } from './mail-config.ts';
 import { statusText } from './mail-errors.ts';
-import {
-    extraAddresses, mailEventKey, mailEvents, MAIL_EVENTS, MAIL_LANGUAGE_KEY, MAIL_RECIPIENTS_KEY, MAIL_SUMMARY_KEY, summaryMode, type MailEvent,
-} from './mail-options.ts';
-import { isMailAddress, mailRoles, MAIL_ROLES_KEY } from './mail-people.ts';
+import { extraAddresses, mailEvents, MAIL_EVENTS, summaryMode, type MailEvent } from './mail-options.ts';
+import { isMailAddress, mailRoles } from './mail-people.ts';
 import { KEEP_SENT_MS } from './rules.ts';
 import { mailSettings } from './settings.ts';
 
-/** The most extra addresses, and the most characters the field may have. */
+/** The most extra addresses. */
 export const MAX_ADDRESSES = 20;
-const MAX_TEXT = 8_000;
 
 /** What the card sends, every field each time. */
 export interface NotifyForm extends Readonly<Record<MailEvent, boolean>> {
@@ -83,8 +83,8 @@ const sorted = (addresses: readonly string[]): string => JSON.stringify([...new 
  */
 export function saveNotify(db: Db, form: NotifyForm, locked: boolean, lang: string, t: Translate, now: number): Refusal | null {
     const fail = (error: string, status: 400 | 403 = 400): Refusal => ({ status, error });
-    const at = new Date(now), roles = listed(form.roles), addresses = listed(form.recipients);
-    if (form.recipients.length > MAX_TEXT || !['off', 'daily', 'weekly'].includes(form.summary)
+    const own = email.own, at = new Date(now), roles = listed(form.roles), addresses = listed(form.recipients);
+    if (form.recipients.length > own.recipients.max || !isOption(own.summary, form.summary)
         || roles.some((role) => !(ROLES as readonly string[]).includes(role))) return fail(t('The request is not valid.'));
     if (locked) {
         if (sorted(addresses) !== sorted(extraAddresses(db))) return fail(t('Only the system administrator can change these addresses.'), 403);
@@ -93,12 +93,12 @@ export function saveNotify(db: Db, form: NotifyForm, locked: boolean, lang: stri
         if (wrong !== undefined) return fail(t('{0} is not a valid email address.', wrong));
         const each = addresses.filter((address, i) => addresses.findIndex((other) => other.toLowerCase() === address.toLowerCase()) === i);
         if (each.length > MAX_ADDRESSES) return fail(t('Enter at most {0} addresses.', MAX_ADDRESSES));
-        setValue(db, MAIL_RECIPIENTS_KEY, each.join(','), at);
+        setValue(db, own.recipients.key, each.join(','), at);
     }
-    setValue(db, MAIL_ROLES_KEY, ROLES.filter((role) => roles.includes(role)).join(','), at);
-    for (const event of MAIL_EVENTS) setSwitch(db, mailEventKey(event), form[event], at);
-    setValue(db, MAIL_SUMMARY_KEY, form.summary, at);
-    setValue(db, MAIL_LANGUAGE_KEY, lang, at);
+    setValue(db, own.roles.key, ROLES.filter((role) => roles.includes(role)).join(','), at);
+    for (const event of MAIL_EVENTS) setValue(db, own[event].key, switchText(own[event], form[event]), at);
+    setValue(db, own.summary.key, form.summary, at);
+    setValue(db, own.language.key, lang, at);
     run(db, "DELETE FROM AppSettings WHERE Key LIKE 'email.off.%' AND substr(Key, 11) NOT IN (SELECT CAST(Id AS TEXT) FROM Users)");
     return null;
 }

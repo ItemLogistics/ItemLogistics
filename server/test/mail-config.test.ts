@@ -80,6 +80,26 @@ test('what is refused, and nothing is written', (t) => {
     assert.deepEqual(stored(), {});
 });
 
+test('the limits: the longest value of each field is saved, one more is refused', (t) => {
+    const { save, stored } = setUp(t);
+    const address = (length: number): string => '@b.test'.padStart(length, 'a');
+    const HOST = 'Enter a server name without a port, for example mail.example.com.', PORT = 'Enter a port between 1 and 65535.', INVALID = 'The request is not valid.', ADDRESS = 'Enter a valid email address.';
+    const cases: [field: keyof MailForm, row: string, longest: string | number, more: string | number, error: string][] = [
+        ['host', 'smtpHost', 'h'.repeat(253), 'h'.repeat(254), HOST], ['port', 'smtpPort', 1, 0, PORT], ['port', 'smtpPort', 65_535, 65_536, PORT],
+        ['user', 'smtpUser', 'u'.repeat(320), 'u'.repeat(321), INVALID], ['password', 'smtpPassword', 'p'.repeat(1_024), 'p'.repeat(1_025), INVALID],
+        ['fromAddress', 'fromAddress', address(320), address(321), ADDRESS], ['fromName', 'fromName', 'n'.repeat(1_024), 'n'.repeat(1_025), INVALID],
+    ];
+    for (const [field, row, longest, more, error] of cases) {
+        assert.equal(save({ [field]: longest }), null, `${field} ${String(longest).length}`);
+        assert.equal(stored()[row], String(longest), field);
+        assert.equal(save({ [field]: more }), error, `${field} ${String(more).length}`);
+        assert.equal(stored()[row], String(longest), field);
+    }
+    // Too long for a server name or an address: the sentence about it, but above 1,024 characters it is no request of the card
+    assert.deepEqual([save({ host: 'h'.repeat(1_024) }), save({ host: 'h'.repeat(1_025) })], [HOST, INVALID]);
+    assert.deepEqual([save({ fromAddress: address(1_024) }), save({ fromAddress: address(1_025) })], [ADDRESS, INVALID]);
+});
+
 test('a stored port that is no number, or a security nobody knows, is not ready and shows the usual one', (t) => {
     const { file, db, save } = setUp(t);
     save();

@@ -2,12 +2,10 @@
 // that have one usable address. Read each time on the caller's connection, as settings.ts reads its rows: when mails
 // are planned, and again before one is sent, so a suspended account or a role no longer ticked counts at once.
 import { all, int, type Db } from '../db/sqlite.ts';
-import { setting } from '../lib/settings.ts';
+import { email } from '../modules/email/module.ts';
+import { read } from '../modules/manifest.ts';
 import { ROLES } from '../signin/rules.ts';
 import { isAddress } from './send-one.ts';
-
-/** AppSettings: the names of the ticked roles, separated by commas ("Admin,Manager"); no row: nobody. */
-export const MAIL_ROLES_KEY = 'email.roles';
 
 export interface MailUser {
     readonly id: number;
@@ -18,9 +16,9 @@ export interface MailUser {
 /** An address a mail of #13 may go to: one address (send-one.ts isAddress) with exactly one @. */
 export const isMailAddress = (text: string): boolean => isAddress(text) && text.split('@').length === 2;
 
-/** The ticked roles by their stored numbers (Users.Role), each once, in the order of ROLES; unknown names are ignored. */
+/** The ticked roles by their stored numbers (Users.Role), each once, in the order of ROLES; unknown names are ignored, no row: nobody. */
 export function mailRoles(db: Db): number[] {
-    const names = (setting(db, MAIL_ROLES_KEY) ?? '').split(',').map((name) => name.trim());
+    const names = read(db, email.own.roles).split(',').map((name) => name.trim());
     return ROLES.flatMap((role, number) => (names.includes(role) ? [number] : []));
 }
 

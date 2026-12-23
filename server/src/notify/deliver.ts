@@ -15,7 +15,7 @@ import { post } from '../lib/outbound/http.ts';
 import { mailUsers } from './mail-people.ts';
 import { BadRow, envelope, noticePush, subscribes, type Push } from './render.ts';
 import { classify, MAX_AGE_S, MAX_PAYLOAD_CHARS, ms, TOO_OLD_S, type Outcome } from './rules.ts';
-import { moduleOn } from '../lib/settings.ts';
+import { isOn } from '../modules/registry.ts';
 import type { NotifyContext } from './sender.ts';
 import {
     enabledEndpoints, endpoint, mailSettings, ntfyConfigured, ntfySettings, type Endpoint, type MailSettings, type NtfySettings,
@@ -43,7 +43,7 @@ export function planner(db: Db, now: number, second: number): (row: Notification
             return { deliveries: push === null ? [] : [{ channel: 'ntfy', target: NTFY_TARGET, body: JSON.stringify(push), notAfter }] };
         }
         if (row.Kind === 'event') {
-            hooks ??= moduleOn(db, 'webhooks') ? { on: true, endpoints: enabledEndpoints(db) } : { on: false, endpoints: [] };
+            hooks ??= isOn(db, 'webhooks') ? { on: true, endpoints: enabledEndpoints(db) } : { on: false, endpoints: [] };
             const body = envelope(row.Name, row.CreatedAt, row.Payload);
             const notAfter = row.CreatedAt + ms(MAX_AGE_S.webhook, second);
             return { deliveries: hooks.endpoints.filter((e) => subscribes(e.events, row.Name)).map((e) => ({ channel: 'webhook', target: String(e.id), body, notAfter })) };
@@ -78,7 +78,7 @@ export function resolve(db: Db, row: Delivery): Resolved {
             return { channel: 'ntfy', name: ntfyName(settings), fingerprint: ntfyFingerprint(settings), settings, push };
         }
         case 'webhook': {
-            if (!moduleOn(db, 'webhooks')) return { drop: 'module-off' };
+            if (!isOn(db, 'webhooks')) return { drop: 'module-off' };
             const target = /^[0-9]{1,10}$/.test(row.Target) ? endpoint(db, Number(row.Target)) : undefined;
             if (target === undefined || !target.enabled) return { drop: 'endpoint-gone' };
             const event = parsed<{ event?: unknown }>(row.Body)?.event;
@@ -86,7 +86,7 @@ export function resolve(db: Db, row: Delivery): Resolved {
             return { channel: 'webhook', name: webhookName(target), fingerprint: null, endpoint: target, event, body: row.Body };
         }
         case 'mail': {
-            if (!moduleOn(db, 'email')) return { drop: 'module-off' };
+            if (!isOn(db, 'email')) return { drop: 'module-off' };
             const settings = mailSettings(db);
             if (!mailReady(settings)) return { drop: 'not-configured' };
             // A mail to users (#13) goes while any active one with a ticked role has this address: two may share it

@@ -20,9 +20,11 @@ import { Decimal } from '../../lib/decimal.ts';
 import { JsonNumber } from '../../lib/dotnet-json.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindBody } from '../../lib/json-body.ts';
-import { moduleOn, setting } from '../../lib/settings.ts';
+import { moduleOn } from '../../lib/settings.ts';
+import { read } from '../manifest.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
+import { cost as module } from './module.ts';
 import { costOf, Valuation, type Cost } from './valuation.ts';
 
 const COST_INPUT = { unitCost: 'decimal', purchaseDate: 'string?', usefulLifeMonths: 'int?' } as const;
@@ -110,7 +112,7 @@ export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts,
         // One snapshot, read in pages of PAGE rows by Id with the event loop free in between: every cost row (as EF
         // read them all), then every item with its category name, in Id order
         const answer = await db!.readPaged(async (d) => {
-            const v = new Valuation(today, setting(d, 'module.cost.currency') ?? '$', t('Uncategorized'));
+            const v = new Valuation(today, read(d, module.form.currency), t('Uncategorized'));
             const costs = new Map<number, Cost>();
             await paged(d, 'SELECT "Id", "InventoryItemId", "PurchaseDate", "UnitCost", "UsefulLifeMonths" FROM "ItemCosts" WHERE "Id" > ? ORDER BY "Id" LIMIT ?',
                 (r) => void costs.set(Number(r['InventoryItemId']), costOf(r)));
