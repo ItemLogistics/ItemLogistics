@@ -267,22 +267,22 @@ test('a safety copy left over from before is put in its place first, so the next
     assert.deepEqual([fileHash(left), fileHash(s.bak)], [good, good]);
 });
 
-test('a copy that takes longer than the writes are held back for: they still wait until it is done', async (t) => {
+test('the server stands still while the copy is about to begin: a waiting booking still waits, and is not lost', async (t) => {
     const s = site(t);
     const upload = s.backup("UPDATE InventoryItems SET Name = 'New'"), go = join(s.folder, 'go');
     let booked = false, early: boolean | null = null, booking: Promise<void> | null = null;
-    // Half a minute at a time, so a hold of one minute only lasts when it is renewed, also when the machine stands still for a while
+    // On its clock a minute and a half, so a hold with a time limit of a minute would be over
     const real = performance.now.bind(performance);
     let skipped = 0;
     t.mock.method(performance, 'now', () => real() + skipped);
     assert.equal(await s.restore(upload, {
-        env: { RESTORE_STOP: 'kept', RESTORE_GO: go }, limits: { holdMs: 60_000, renewMs: 100 },
+        env: { RESTORE_STOP: 'kept', RESTORE_GO: go },
         at: async () => {
             booking = s.consume(patient(s.access)).then(() => void (booked = true));
-            for (let i = 0; i < 3; i++) {
-                skipped += 30_000;
-                await sleep(300);
-            }
+            await sleep(100);
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_500);
+            skipped = 90_000;
+            await sleep(100);
             early = booked;
             writeFileSync(go, '');
         },

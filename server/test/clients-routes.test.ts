@@ -195,7 +195,7 @@ test('a request sent on too long ago or left by its client changes nothing, also
     for (const [method, path, body] of WRITES) {
         for (const headers of [sentAgo(12_000), { [SENT_HEADER]: '' }]) assert.equal((await f.send(method, path, body, { headers }))[0], 503, `${method} ${path}`);
         const request = new AbortController();
-        holdWrites(60_000);
+        holdWrites();
         const waiting = f.send(method, path, body, { signal: request.signal });
         await sleep(20);
         request.abort();

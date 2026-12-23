@@ -128,7 +128,7 @@ test('a request its caller has given up is not booked by any of the seven, also 
         for (const headers of [sentAgo(12_000), sentAgo(60_000), { [SENT_HEADER]: '' }, { [SENT_HEADER]: '-1' }, { [SENT_HEADER]: '1, 2' }])
             assert.equal((await f.post(action, body, { headers }))[0], 503, `${action} ${headers[SENT_HEADER]}`);
         const request = new AbortController();
-        holdWrites(60_000);
+        holdWrites();
         const waiting = f.post(action, body, { signal: request.signal });
         await sleep(20);
         request.abort();
@@ -137,7 +137,7 @@ test('a request its caller has given up is not booked by any of the seven, also 
         assert.equal(f.everything(), before, action);
     }
     // What is left of the 12 s is the time a booking waits
-    holdWrites(60_000);
+    holdWrites();
     const took = await timed(5_000, async () => assert.equal((await f.post('consume', bodies.consume, { headers: sentAgo(11_900) }))[0], 503));
     assert.ok(took.at(-1)! < 5_000, `${took.join(', ')} ms`);
     releaseWrites();

@@ -81,7 +81,7 @@ test('a request sent on too long ago or left by its client, and a database that 
     const busy = refusal(503, 'The data is in use right now. Try again. Nothing was imported.');
     for (const headers of [sentAgo(12_000), sentAgo(60_000), { [SENT_HEADER]: '' }]) assert.deepEqual(await f.send(form(FILE), { headers }), busy);
     const request = new AbortController();
-    holdWrites(60_000);
+    holdWrites();
     const waiting = f.send(form(FILE), { signal: request.signal });
     await sleep(50);
     request.abort();
