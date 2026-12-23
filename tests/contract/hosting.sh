@@ -3,7 +3,7 @@
 # It starts the app once per entry of STARTS, with the settings below, and compares the answers with
 # expected/hosting.json, or with "record" rewrites the records of these starts. run.sh runs it as its last phase.
 #   HOSTING_STARTS   only these starts, comma-separated (default: all). "setup" is always started, as it makes the database
-#   HOSTING_SKIP     leaves out these groups of cases, comma-separated (static,tunnel,local; see startCases); "static"
+#   HOSTING_SKIP     leaves out these groups of cases, comma-separated (static,local; see startCases); "static"
 #                    leaves out every case that a static file or the page of the API answers, in the other groups too,
 #                    "local" those of the local API and of the restart
 # The app listens on 5051 outside proxy mode (Development), and with HTTPS on 80 and the HTTPS port as well. So

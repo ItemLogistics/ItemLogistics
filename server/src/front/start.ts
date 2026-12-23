@@ -18,10 +18,11 @@ import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
 import { makeLocalKey } from '../hosting/local-status.ts';
 import { openLogFile } from '../hosting/log-file.ts';
+import { removeTunnelFiles, reportTunnelAddress } from '../hosting/old-tunnel-files.ts';
 import { readyMessage } from '../hosting/ready.ts';
 import { redirectToHttps } from '../hosting/redirects.ts';
 import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
-import { openTunnels } from '../hosting/tunnel/manager.ts';
+import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
 import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
@@ -40,9 +41,9 @@ import { crash, endProcess, stopServer } from './stop.ts';
 
 const warn = log.bind(null, 'warn');
 
-/** What the pages show of this server: its tunnels, and what its certificate lacks. */
-export const hostOf = <H extends HostState>(tunnels: H, served: Pick<Certificate, 'missingIssuer'> | null): H =>
-    ({ ...tunnels, missingIssuer: served?.missingIssuer ?? null });
+/** What the pages show of this server: its settings, and what its certificate lacks. */
+export const hostOf = (app: AppInfo, served: Pick<Certificate, 'missingIssuer'> | null): HostState =>
+    ({ app, missingIssuer: served?.missingIssuer ?? null });
 
 interface Files {
     readonly texts: Texts; readonly assets: Assets; readonly guide: Guide; readonly zones: TimeZones;
@@ -126,6 +127,8 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     if (failed !== null) return giveUp(`the database could not be set up, so the server does not start: ${failed}`);
     reportCounters(config.database, log);
     makeLocalKey(config.dataDir, log);
+    removeTunnelFiles(config.dataDir, log);
+    reportTunnelAddress(config.database, log);
 
     const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify, lookups });
     const closeDatabase = holdOpen(config.database, log);
@@ -133,11 +136,10 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const https = config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log);
     const acme = await openAcme(https, { dataDir: config.dataDir, env, version: config.info.version, outbound: notify.outbound, log });
     const tls = acme?.tls ?? await httpsAtStart(https, config.dataDir, log);
-    const host = hostOf(openTunnels({ app: config.info, db: parts.db, dataDir: config.dataDir, env, log, outbound: notify.outbound }), tls);
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets, guide: files.guide,
-        zones: files.zones, host,
+        zones: files.zones, host: hostOf(config.info, tls),
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,
@@ -152,7 +154,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     } catch (error) {
         return giveUp('cannot listen', error);
     }
-    const running = { listeners, parts, stopTunnel: () => host.stopTunnel(), closeDatabase };
+    const running = { listeners, parts, closeDatabase };
     let stopping = false;
     stop = (reason) => {
         if (stopping) return;
@@ -163,7 +165,6 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     if (!await ready()) return giveUp('the server ends');
     log('info', 'ready', { event: 'ready', port: listeners.httpPort, https: listeners.httpsPort, pid: process.pid });
     parts.begin();
-    host.begin();
     void acme?.begin(listeners);
     return new Promise(() => {});
 }

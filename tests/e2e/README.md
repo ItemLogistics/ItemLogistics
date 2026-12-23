@@ -32,8 +32,7 @@ BASE_PORT=7150 ./ci.sh
 
 CI keeps `.data` in memory (`e2e.yml`, step "Data in memory": a link to a folder in `/dev/shm`), so that no booking waits
 for the disk. The same helps here when many suites run at once; `.data` must not exist yet:
-`mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`. Nothing can be run from there in a container: a test puts
-a stand-in for a program there with `program` of `lib.mjs`.
+`mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data .data`.
 
 A test must not fail because the machine is slow. After a click it waits for the result, never for a fixed time:
 `settled(page)` for the answers to the page's own calls, `until(f)` for a row, a push or a dialog, a locator's `waitFor()`
@@ -87,8 +86,8 @@ entered.
 `t-settings` checks the scripts of the Settings page (`wwwroot/js/settings-*.js`, #65 step 11): every tab and module section
 opens without a script error and loads only its own file; then the windows and questions whose values come in data
 attributes (edit and suspend a user, categories and tags with their items, a number template), the windows of the locations
-(add, rename, put two together after the warning, their items, delete), the switch of the public view and the address of a
-running tunnel there, vendors, webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast.
+(add, rename, put two together after the warning, their items, delete), the switch of the public view, vendors,
+webhook endpoints, and the tables of the safety data sheets, the valuation and the forecast.
 `t-check` covers the check place (#9): a location becomes one in Settings, pieces go into check from the card and from the
 list of the Terminal, every page says so, and they come back into stock by the button or by the scan of a shelf; a viewer may
 do none of it.
@@ -98,9 +97,7 @@ hand just before a scan, a sticker the detector reports in turns with the label,
 `t-network` checks Settings > Network of an app as installed, without a reverse proxy in front: `t-network.sh` stops the
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens
-there). With a stand-in for `cloudflared` it starts and stops a tunnel by the buttons, checks the address and the QR code,
-checks what the page says when a new SSH key cannot be made,
-uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
+there). It uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
 started it, and the test starts it again).
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text
 with its minutes (in English and German) and the right password refused too; another account from the same address and
@@ -122,7 +119,7 @@ test knows as a module's. It puts back the switches.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the
-  worktree while it runs. It cannot reach out: `ssh` and `cloudflared` are the stubs in `bin/`, HTTP goes to a dead proxy
+  worktree while it runs. It cannot reach out: HTTP goes to a dead proxy
   (`127.0.0.1:9`, where nothing listens). `stop` waits until the server and every process it started are gone. It builds
   nothing: it runs `ITEMLOGISTICS_NODE_EXE` (default `node` from `PATH`) with `ITEMLOGISTICS_NODE_SERVER` (default the bundle
   `server/dist/server.mjs`, else `server/src/main.ts`; relative paths count from the worktree). So before the first run:

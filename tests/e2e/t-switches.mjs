@@ -1,31 +1,11 @@
-// Findings of the review: stopping during a start, restore, long address.
-import { open, out, program, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+// Findings of the review: an info page opened before the update check was switched off, and a long address on a phone.
+import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
-const fake=wait=>program(dir+'tools/cloudflared',`#!/bin/sh\nsleep ${wait}\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 311\n`);
-const procs=()=>{try{return execFileSync('pgrep',['-f',dir+'tools/cloudflared|^sleep 311']).toString().trim().split('\n').length;}catch{return 0;}};
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const {browser,context,page}=await open(port,{locale:'de-DE'}); await page.goto('/Settings?tab=general');
-const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); return r.status;},p), state=()=>page.evaluate(async()=>(await (await fetch('/api/tunnel/status')).json()).state);
-const general=async o=>{await page.goto('/Settings?tab=general'); for(const[k,v]of Object.entries(o))await page.locator('#inet-'+k).setChecked(v); await Promise.all([page.waitForNavigation(),page.locator('form[action*=SaveInternet] button').click()]);};
-fake(4); await post('/api/tunnel/start-quick'); await wait(300); await general({tunnels:false}); await general({tunnels:true});
-  ok(await state()==='Stopped','off and on during a start: stopped'); await wait(5000);
-  ok(await state()==='Stopped','it does not start by itself later',procs()+' processes');
-await post('/api/tunnel/start-quick'); await wait(300); await general({tunnels:false}); await general({tunnels:true}); await post('/api/tunnel/start-quick');
-  await wait(6000); ok(await state()==='Running','second start runs',procs()+' processes'); await general({tunnels:false}); await wait(500);
-  ok(await state()==='Stopped'&&procs()===0,'off: stopped, no process left',procs());
-// restore of a backup with tunnels off
-const backup=dir+'off.db'; fs.rmSync(backup,{force:true}); {const d=new DatabaseSync(live,{timeout:20000}); d.exec(`vacuum into '${backup}'`); d.close();}
-fake(0); await general({tunnels:true}); await post('/api/tunnel/start-quick'); await wait(1500); ok(await state()==='Running','running before the restore');
-const r=await restoreFile(context,fs.readFileSync(backup));
-  ok((r.location||'').includes('success'),'restored');
-  ok(await state()==='Stopped'&&procs()===0,'restore with tunnels off stops the tunnel',procs()+' processes');
-// open page from before
-await general({tunnels:true,updates:true}); await page.goto('/Settings?tab=network'); set({'privacy.tunnels':'false'});
-  const btn=page.locator(`button[onclick*="startTunnel(\\'quick"]`);
-  if(await btn.count()){await Promise.all([page.waitForNavigation({timeout:5000}).catch(()=>{}),btn.click()]); await wait(800);
-  ok(!await page.locator('#tunnel-badge').count(),'old network page reloads without tunnels');} else console.log('     no quick button found');
-await page.goto('/Settings?tab=info'); set({'privacy.updates':'false'}); if(await page.locator('#btn-check-updates').count()){await page.locator('#btn-check-updates').click(); await wait(1500); ok(!await page.locator('#btn-check-updates').count(),'old info page reloads without the button');}
+const {browser,page}=await open(port,{locale:'de-DE'}); set({'privacy.updates':null});
+await page.goto('/Settings?tab=info'); set({'privacy.updates':'false'});
+const reloaded=page.waitForEvent('load',{timeout:15000}).then(()=>true,()=>false); await page.locator('#btn-check-updates').click();
+  ok(await reloaded&&await page.locator('#btn-check-updates').count()===0,'old info page reloads without the button');
 // long address on a phone, Let's Encrypt
 set({'ntfy.enabled':'true','ntfy.server':'https://benachrichtigungen.musterfirma-mit-langem-namen.example.com','https.enabled':'true','https.mode':'letsencrypt'});
   await page.setViewportSize({width:360,height:800}); await page.goto('/Settings?tab=general');
@@ -33,4 +13,4 @@ set({'ntfy.enabled':'true','ntfy.server':'https://benachrichtigungen.musterfirma
   ok(over===0,'badges stay on the screen at 360 px',over);
 await page.locator('form[action*=SaveInternet]').locator('xpath=ancestor::*[contains(@class,"card")][1]').screenshot({path:out(port)+'card-360.png'});
   console.log("     Let's Encrypt row:",await page.evaluate(()=>[...document.querySelectorAll('li,tr,div.d-flex')].map(e=>e.innerText.replace(/\s+/g,' ')).find(t=>/Let's Encrypt/.test(t)&&t.length<120)));
-set({'https.enabled':null,'https.mode':null,'ntfy.enabled':null,'ntfy.server':null,'privacy.tunnels':null,'privacy.updates':null}); await browser.close(); console.log(bad?bad+' FAILED':'all ok');
+set({'https.enabled':null,'https.mode':null,'ntfy.enabled':null,'ntfy.server':null,'privacy.updates':null}); await browser.close(); console.log(bad?bad+' FAILED':'all ok');

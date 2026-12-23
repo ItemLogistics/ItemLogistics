@@ -4,7 +4,7 @@
 // the cases after run with the configuration they expect. The German case works on the row the English one wrote, so
 // it names it in after; it is marked cleanup, so it is sent also when the English one failed. Secrets (the ntfy
 // token, the mail password) are recorded as <secret>; whether each was stored as sent is checked before
-// (secrets). Nothing here reaches outside: no tunnel runs, ntfy is only asked by other routes,
+// (secrets). Nothing here reaches outside: ntfy is only asked by other routes,
 // and the mails (two test mails and the forgotten password, while email delivery is set up, #12) go to port 9 of this
 // computer, where nothing listens. The card's routes are here too: they save the same table; so are who gets mails
 // about what and the switches of My Account (#13), which show while mail is set up. The forms
@@ -41,8 +41,8 @@ export default [
     ...pair('save-general', 'SaveGeneral', { timeZoneId: 'Asia/Tokyo' }, { timeZoneId: 'Europe/Berlin' }),
     // A trailing slash is dropped; empty clears it
     ...pair('save-public-base-url', 'SavePublicBaseUrl', { publicBaseUrl: ' https://inventory.example.test/ ' }, { publicBaseUrl: '' }),
-    ...pair('save-internet', 'SaveInternet', { maps: 'false', updates: 'false', tunnels: 'false' },
-        { maps: 'true', updates: 'true', tunnels: 'true' }),
+    ...pair('save-internet', 'SaveInternet', { maps: 'false', updates: 'false' },
+        { maps: 'true', updates: 'true' }),
     // A token and two of the five switches; then the token is cleared, then everything goes back to the defaults
     post('save-notifications-en', 'SaveNotifications', {
         ntfyServer: ' https://ntfy.example.test ', ntfyTopic: ' p-topic ', ntfyToken: secret.ntfy, ntfyOnCheckout: 'false',
@@ -58,7 +58,7 @@ export default [
     // No field at all: each saves all the same; the German case puts the values of the seed back where they changed
     ...pair('save-general-none', 'SaveGeneral', {}, { timeZoneId: 'Europe/Berlin' }),
     post('save-public-base-url-none', 'SavePublicBaseUrl', {}),
-    ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true', updates: 'true', tunnels: 'true' }),
+    ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true', updates: 'true' }),
     post('save-notifications-none', 'SaveNotifications', {}),
     post('save-cost-settings-none', 'SaveCostSettings', {}),
     post('save-forecast-settings-none', 'SaveForecastSettings', {}),

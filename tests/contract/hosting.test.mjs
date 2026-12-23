@@ -34,7 +34,7 @@ test('HOSTING_STARTS and HOSTING_SKIP choose known names only', () => {
     for (const name of ['paths/docs-openapi', 'paths/guide-file', 'methods/file-put', 'limits/body-largest', 'local/status']) assert.ok(names.has(name), name);
     for (const name of ['paths/docs-index', 'methods/file-head', 'methods/docs-head', 'limits/file-too-large', 'static/range']) assert.ok(!names.has(name), name);
     // Without "local" nothing is left that needs the restart or the local API itself
-    const base = selection({ HOSTING_SKIP: 'static,tunnel,local' }).runs('plain');
+    const base = selection({ HOSTING_SKIP: 'static,local' }).runs('plain');
     assert.deepEqual(base.filter(c => c.target === '/api/admin/restart' || (c.target === '/api/local/status' && recorded[c.key].status !== 405)), []);
     assert.ok(base.some(c => c.key === 'plain|hosting/error|anonymous'));
 });

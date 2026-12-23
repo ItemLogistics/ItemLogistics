@@ -18,7 +18,6 @@ import { attrs, html, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { readForm, type Form } from '../../signin/logout.ts';
 import { done, failed, flag, number, textOrNull } from './answer.ts';
-import { lockedByProxy } from './network-tunnel.ts';
 import type { Request, Run, SettingsDeps, View } from './types.ts';
 
 const PASSWORD = 'https.cert.password';
@@ -163,6 +162,10 @@ function trimmed(form: Form, name: string): string | null {
     const value = textOrNull(form, name);
     return value === null ? null : trimNet(value);
 }
+
+/** The answer of every form of the tab behind a reverse proxy, for a page that is old or a post without one; else null. */
+const lockedByProxy = ({ deps, t }: Request): Response | null => (deps.app.proxy.enabled
+    ? failed('network', t('Network settings are disabled when in a hosted environment. The reverse proxy owns the public address and TLS.')) : null);
 
 /** The form with the file, sent as multipart/form-data; without a file any form does. */
 async function sentHttps({ c }: Request): Promise<Upload | 400 | 413> {

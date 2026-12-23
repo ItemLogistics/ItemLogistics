@@ -134,7 +134,7 @@ export const DATA_FILES: Record<string, string> = {
     'keys/key-1.xml': '<key id="1"/>', 'https.pfx': 'pfx bytes', 'local-api.key': 'api key',
 };
 export const NOT_SAVED: Record<string, string> = {
-    'logs/app.log': 'a log line', 'backups/nightly.tar.gz': 'an archive', 'tools/cloudflared': 'a program',
+    'logs/app.log': 'a log line', 'backups/nightly.tar.gz': 'an archive', 'tools/cloudflared': 'a program of an older release',
 };
 
 /** A root with one installed release, its units and air-gap drop-in, a database with a -wal file, more data, ca/. */

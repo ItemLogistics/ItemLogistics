@@ -255,7 +255,6 @@ const TOKEN = [
 ];
 
 // 9. The routes only the hosting answers
-const START = ['start-quick', 'start-named', 'start-localtunnel', 'start-serveo'];
 const HOSTING = [
     ...['/health', '/health?node=1', '/Health/', '/health?node=0', '/Error', '/error?a=1', '/Error/'].flatMap(target => {
         const name = target.slice(1).replace('?', '-').replace('=', '-').replace('/', '-slash').replace(/^([HE])(?=.*slash)/, 'upper-$1').toLowerCase();
@@ -276,16 +275,6 @@ const LOCAL = [
     get('status-two-keys', '/api/local/status', { as: ['local'], headers: [['X-Local-Secret', '0'.repeat(64)]] }),
     get('status-other-case', '/API/Local/Status/', { as: ['anonymous', 'local'] }),
 ];
-const TUNNEL = [
-    get('status', '/api/tunnel/status', { as: ['anonymous', 'viewer', 'manager', 'admin'] }),
-    // Tunnels are switched off (hosting-seed.mjs), so none starts
-    ...START.flatMap(name => [
-        { name, target: `/api/tunnel/${name}`, ...JSON_BODY, header: 'own', as: ['anonymous', 'viewer', 'admin'] },
-        { name: `${name}-missing-token`, target: `/api/tunnel/${name}`, ...JSON_BODY, as: ['viewer', 'admin'] },
-    ]),
-    { name: 'start-named-no-body', target: '/api/tunnel/start-named', method: 'POST', header: 'own', as: ['admin'] },
-    { name: 'start-named-de', target: '/api/tunnel/start-named', method: 'POST', header: 'own', headers: [['Accept-Language', 'de']], as: ['admin'] },
-];
 
 // 10. The names in the frame
 const SHELL = NAME_USERS.flatMap(({ username }) => [
@@ -301,7 +290,7 @@ const SETUP = [
         'health': '/health', 'health-node': '/health?node=1', 'health-slash': '/health/', 'error': '/Error', 'offline': '/Offline', 'offline-slash': '/Offline/',
         'offline-other-case': '/offline', 'manifest': '/manifest.webmanifest', 'terminal-manifest': '/terminal.webmanifest',
         'i18n': '/i18n/xx.js', 'language': '/language/de?returnUrl=/x', 'guide': '/guide/theme.css', 'docs': '/api/docs', 'docs-index': '/api/docs/index.html',
-        'openapi': '/api/docs/v1/openapi.json', 'local': '/api/local/status', 'tunnel': '/api/tunnel/status',
+        'openapi': '/api/docs/v1/openapi.json', 'local': '/api/local/status',
         'unknown': '/nope', 'unknown-api': '/api/nope', 'unknown-css': '/css/nope.css', 'unknown-css-prefix': '/cssx', 'unknown-js': '/js/nope.js',
         'unknown-lib': '/library', 'unknown-ico': '/a/b.ico', 'unknown-ico-upper': '/a.ICO', 'internal': '/internal/health', 'acme': '/.well-known/acme-challenge/x',
     }).map(([name, target]) => get(name, target)),
@@ -318,7 +307,7 @@ const group = (name, cases) => cases.map(c => ({ ...c, group: name }));
 export const startCases = files => ({
     setup: [...group('setup', SETUP), ...group('setup-methods', SETUP_METHODS)],
     plain: [...group('paths', PATHS), ...group('methods', METHODS), ...group('static', staticCases(files)), ...group('sign-in', SIGN_IN), ...group('token', TOKEN),
-        ...group('limits', LIMITS), ...group('hosting', HOSTING), ...group('local', LOCAL), ...group('tunnel', TUNNEL), ...group('shell', SHELL), ...group('forwarded', FORWARDED.plain)],
+        ...group('limits', LIMITS), ...group('hosting', HOSTING), ...group('local', LOCAL), ...group('shell', SHELL), ...group('forwarded', FORWARDED.plain)],
     'proxy-listed': group('forwarded', FORWARDED.all),
     'proxy-not-listed': group('forwarded', FORWARDED.few),
     'proxy-list-of-rubbish': group('forwarded', FORWARDED.few),

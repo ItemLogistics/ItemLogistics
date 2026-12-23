@@ -1,5 +1,5 @@
 // The unsafe routes of the administration, the local API and the Public API. Many of them act outside the database
-// on any request that gets through (restart the app, send a push, start or stop a tunnel, make an SSH key), so they
+// on any request that gets through (restart the app, send a push), so they
 // are sent with the token only to the identities they refuse (refusedBy), and without it to every
 // signed-in identity, the allowed ones too: since #65 step 5 the token is checked right after the role, so an allowed
 // identity without it gets 400 and nothing runs. The others get a body the handler refuses before it acts. withoutCsrf
@@ -33,18 +33,6 @@ export default withoutCsrf([
     // Who gets mails about what, and the summary now, which needs a mail server first (#13)
     { name: 'mail-notify-save-empty', module: 'email', method: 'POST', path: '/api/mail/notify', json: {}, partial: 'a whole form saves the settings' },
     { name: 'mail-summary-not-ready', module: 'email', method: 'POST', path: '/api/mail/summary', partial: 'with a mail server it queues the summary' },
-
-    refusalOnly('tunnel-start-quick', '/api/tunnel/start-quick', ADMIN, 'an admin starts a tunnel'),
-    refusalOnly('tunnel-stop', '/api/tunnel/stop', ADMIN, 'an admin stops the tunnel and changes its settings'),
-    refusalOnly('tunnel-serveo-key', '/api/tunnel/generate-serveo-key', ADMIN, 'an admin makes an SSH key in the data folder'),
-    refusalOnly('tunnel-serveo-key-new', '/api/tunnel/regenerate-serveo-key', ADMIN, 'an admin replaces the SSH key in the data folder'),
-    // Without a token or subdomain the tunnel is not started (the Tunnels switch is on by default).
-    { name: 'tunnel-start-named-empty', method: 'POST', path: '/api/tunnel/start-named', json: {}, partial: 'a token starts a tunnel' },
-    {
-        name: 'tunnel-start-localtunnel-empty', method: 'POST', path: '/api/tunnel/start-localtunnel', json: {},
-        partial: 'a subdomain starts a tunnel',
-    },
-    { name: 'tunnel-start-serveo-empty', method: 'POST', path: '/api/tunnel/start-serveo', json: { subdomain: ' ' }, partial: 'a subdomain starts a tunnel' },
 
     // The reset of the admin password through the local API (reset-admin-password.sh): only with the secret, and only a password of 8 characters or
     // more is taken.

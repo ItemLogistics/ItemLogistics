@@ -1,3 +1,0 @@
-#!/bin/sh
-echo "cloudflared is blocked in the test harness" >&2
-exit 255

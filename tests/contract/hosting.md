@@ -11,7 +11,7 @@ without a server.
 
 ```bash
 tests/contract/hosting.sh                                    # all starts, about 100 s
-HOSTING_STARTS=plain HOSTING_SKIP=static,tunnel tests/contract/hosting.sh   # one start (or more), without two groups;
+HOSTING_STARTS=plain HOSTING_SKIP=static,local tests/contract/hosting.sh    # one start (or more), without two groups;
                                                              # "static": also what a file or the API page answers elsewhere;
                                                              # "local": the local API and the restart
 tests/contract/hosting.sh record                             # rewrites the records (of HOSTING_STARTS)
@@ -20,7 +20,7 @@ tests/contract/hosting.sh record                             # rewrites the reco
 The app runs once per start, each time on port 5051: `setup` (no account yet), `plain` (no proxy mode), `proxy-listed`
 (the sender is in the list of trusted proxies), `proxy-not-listed`, `proxy-list-of-rubbish` (no entry is an address),
 `proxy-no-list-redirect` (no list, redirect to TLS), `https-443` and `https-8443` (own certificate, port 80 open).
-`hosting-seed.mjs` adds the accounts and items of `lib/hosting-fixtures.mjs` to the base seed and switches Tunnels off.
+`hosting-seed.mjs` adds the accounts and items of `lib/hosting-fixtures.mjs` to the base seed.
 Everything runs in a network of its own (`unshare`), where the ports are free; a CI container already is one.
 
 One record per line, `"<start>|<group>/<case>|<identity>": {...}`, in the order of the cases:

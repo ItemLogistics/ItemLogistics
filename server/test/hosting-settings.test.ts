@@ -1,10 +1,10 @@
-// The settings of HTTPS and of the tunnels (hosting/settings.ts) on a database of this release.
+// The settings of HTTPS (hosting/settings.ts) on a database of this release.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
-import { HTTPS_OFF, httpsSettings, loadHttpsSettings, tunnelSettings } from '../src/hosting/settings.ts';
+import { HTTPS_OFF, httpsSettings, loadHttpsSettings } from '../src/hosting/settings.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
 function current(t: TestContext, file = ':memory:'): Db {
@@ -45,19 +45,6 @@ test('HTTPS: only "true" is on; a port that is none is 443', (t) => {
     }
 });
 
-test('tunnels: none without rows; each kind of the automatic start, and no other', (t) => {
-    const db = current(t);
-    assert.deepEqual(tunnelSettings(db), { autostart: null, token: null, url: null, localtunnelSubdomain: null, serveoSubdomain: null });
-    set(db, { 'tunnel.token': 'tok', 'tunnel.url': 'https://a.example', 'tunnel.lt.subdomain': 'lt', 'tunnel.serveo.subdomain': 'so' });
-    for (const kind of ['quick', 'named', 'localtunnel', 'serveo']) {
-        set(db, { 'tunnel.autostart': kind });
-        assert.deepEqual(tunnelSettings(db), { autostart: kind, token: 'tok', url: 'https://a.example', localtunnelSubdomain: 'lt', serveoSubdomain: 'so' });
-    }
-    for (const value of ['', 'none', 'Quick', null]) {
-        set(db, { 'tunnel.autostart': value });
-        assert.equal(tunnelSettings(db).autostart, null, String(value));
-    }
-});
 
 test('the start reads the file; one that cannot be read turns HTTPS off with one warning', (t) => {
     const dir = tempFolder(t);

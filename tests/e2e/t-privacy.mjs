@@ -1,14 +1,10 @@
-// t-privacy.mjs <port> [worktree]: no request leaves the machine, also on the lookup pages (#65 step 7i; the product modal
-// says there is no connection, step 8e); the switches for tunnels, update checks and map links. Needs the app
+// t-privacy.mjs <port>: no request leaves the machine, also on the lookup pages (#65 step 7i; the product modal
+// says there is no connection, step 8e); the switches for update checks and map links. Needs the app
 // outside proxy mode: NOPROXY=1 ./suite.sh ../.. 5051 t-privacy (see suite.sh).
-import { open, out, program } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), wt=process.argv[3]||readFileSync(`${H}.data/wt-${port}`,'utf8').trim(), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
+import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+const H=new URL('.',import.meta.url).pathname, port=+process.argv[2], O=out(port), dir=`${H}.data/${port}/`, live=dir+'inventory-dev.db';
 let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
-const app=(...a)=>execFileSync(H+'app.sh',a,{stdio:['ignore','ignore','inherit']});
-// A stand-in for cloudflared: prints an address and stays.
-program(dir+'tools/cloudflared',`#!/bin/sh\necho started >> ${dir}cf.log\nsleep 1\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 300\n`);
 const mods=Object.fromEntries(['sds','cost','forecast','webhooks','api','kits','jobs','maintenance','email','lookup'].map(k=>['module.'+k+'.enabled','true']));
 set({...mods,'public.view.enabled':'true','module.lookup.enabled':'false'});
 const outside=[]; const watch=async ctx=>{await ctx.route(u=>!['localhost','127.0.0.1'].includes(u.hostname)&&/^https?:|^wss?:/.test(u.protocol),r=>{outside.push(r.request().url()+'  <- '+(r.request().frame()?.url()||'')); r.abort();});};
@@ -55,19 +51,11 @@ for(const name of ['chromium','firefox']){
  {const d=new DatabaseSync(live,{timeout:9000}); d.prepare("delete from SafetyDataSheets where ChemicalName='Ctest Ethanol'").run(); d.close();} set({'module.lookup.enabled':'false'}); outside.length=0;
  await page.goto('/UserGuide'); const f=page.frameLocator('iframe'); ok(await f.locator('#internet h2').count()===1&&await f.locator('.site-header').isHidden(),name+': guide shown without website header'); await page.waitForTimeout(400); await page.screenshot({path:O+`guide-${name}.png`});
  if(name==='chromium'){
-  const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST'}); return r.status+' '+(await r.text()).slice(0,90);},p), status=()=>page.evaluate(async()=>(await (await fetch('/api/tunnel/status')).json()).state);
+  const post=p=>page.evaluate(async p=>{const r=await fetch(p,{method:'POST'}); return r.status+' '+(await r.text()).slice(0,90);},p);
   const general=async o=>{await page.goto('/Settings?tab=general'); for(const[k,v]of Object.entries(o))await page.locator('#inet-'+k).setChecked(v); await Promise.all([page.waitForNavigation(),page.locator('form[action*=SaveInternet] button').click()]);};
-  await page.goto('/Settings?tab=general'); ok(await page.locator('#inet-maps').isChecked()&&await page.locator('#inet-updates').isChecked()&&await page.locator('#inet-tunnels').isChecked(),'all switches on at first'); await page.screenshot({path:O+'card.png',fullPage:true});
-  await page.goto('/Settings?tab=network'); console.log('     start:',await post('/api/tunnel/start-quick')); await page.waitForTimeout(3500); await page.reload();
-    await page.waitForTimeout(500); ok(await status()==='Running','tunnel runs');
-    ok(await page.locator('#qr-container canvas').count()===1,'QR code of the tunnel address shown'); await page.screenshot({path:O+'network-on.png'});
-  const cf=()=>{try{return execFileSync('pgrep',['-f',dir+'tools/cloudflared|sleep 300']).toString().trim().split('\n').length;}catch{return 0;}};
-  const before=cf(); await general({tunnels:false}); ok(await status()==='Stopped','switching off stops it',before+' -> '+cf()+' processes'); for(const p of ['quick','named','localtunnel','serveo']){const r=await post('/api/tunnel/start-'+p); ok(r.startsWith('403'),'start-'+p+' refused',r);} 
+  await page.goto('/Settings?tab=general'); ok(await page.locator('#inet-maps').isChecked()&&await page.locator('#inet-updates').isChecked()&&await page.locator('#inet-tunnels').count()===0,'both switches on at first'); await page.screenshot({path:O+'card.png',fullPage:true});
   await page.goto('/Settings?tab=network');
-    ok(!await page.locator('#tunnel-badge').count()&&!await page.locator('#serveo-section').count()&&!await page.locator('#lt-section').count()&&!await page.locator('#autostart-section').count()&&await page.locator('#https-section').count()===1,'tunnel section gone, HTTPS stays');
-    await page.screenshot({path:O+'network-off.png'});
-  // off while starting
-  await general({tunnels:true}); await post('/api/tunnel/start-quick'); await general({tunnels:false}); await page.waitForTimeout(3000); ok(await status()==='Stopped','off while starting ends stopped',cf()+' processes');
+    ok(await page.locator('#https-section').count()===1&&await page.locator('#tunnel-badge,#qr-container,#autostart-section').count()===0,'the network tab is about HTTPS alone');
   console.log('     check:',await post('/api/updates/check')); await page.goto('/Settings?tab=info');
     ok(await page.locator('#btn-check-updates').count()===1,'update button there'); await general({updates:false});
     ok((await post('/api/updates/check')).startsWith('403'),'update check refused'); await page.goto('/Settings?tab=info');
@@ -77,9 +65,5 @@ for(const name of ['chromium','firefox']){
     return page.evaluate(()=>({link:!!document.querySelector('#view-modal-body a[href*="maps.google"]'),text:document.getElementById('view-modal-body').innerText.includes('Hauptstr. 1 <b>')}));
     };
   let a=await addr(); ok(a.link&&a.text,'map link on',JSON.stringify(a)); await general({maps:false}); a=await addr(); ok(!a.link&&a.text,'map link off',JSON.stringify(a));
-  set({'tunnel.autostart':'quick'}); const starts=()=>fs.readFileSync(dir+'cf.log','utf8').split('\n').length; const s0=starts(); app('start',wt,String(port));
-    await new Promise(r=>setTimeout(r,2500)); ok(await status()==='Stopped'&&starts()===s0,'no automatic tunnel while off'); set({'privacy.tunnels':null});
-    app('start',wt,String(port)); await new Promise(r=>setTimeout(r,3000)); ok(await status()==='Running','automatic tunnel while on'); await post('/api/tunnel/stop');
-    set({'tunnel.autostart':null});
  } await browser.close(); }
 console.log(bad?bad+' FAILED':'all ok');

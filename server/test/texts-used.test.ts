@@ -23,17 +23,6 @@ const NODE = readdirSync(join(ROOT, 'server/src'), { recursive: true, withFileTy
     .filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => relative(ROOT, join(e.parentPath, e.name))).sort();
 const SCRIPTS = files('server/wwwroot/js', /\.js$/);
 
-// Translated for the messages of the tunnels, which come with PR 12f: it takes this list away
-const TUNNELS = [
-    'Cannot reach serveo.net: {0}. Check port 22 is not blocked.', 'localtunnel.me returned an unexpected response.', 'No output received within 45s.',
-    'Port forwarding rejected: {0}', 'Process exited (code {0}) with no output.', 'Serveo tunnel failed.',
-    'SSH auth failed (Permission denied). Make sure your public key is added to your Serveo account at console.serveo.net.',
-    'SSH key not found. Complete the Serveo setup in Settings first.',
-    'ssh not found: ssh not found. Install the OpenSSH client (e.g. sudo apt install openssh-client).',
-    "Subdomain '{0}' is already in use. Choose a different name.", 'Tunnel did not return a URL within 30 seconds.',
-    'Tunnel process exited early — check your token.',
-];
-
 const LITERAL = String.raw`(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')`;
 const USED = [
     String.raw`\b(?:T|THtml|N|t)\(\s*${LITERAL}`,
@@ -74,7 +63,7 @@ for (const [code, catalog] of translations) {
     });
 
     test(`${code}: no translation is left over`, () => {
-        assert.deepEqual([...catalog.keys()].filter((text) => !used.has(text) && !TUNNELS.includes(text)), []);
+        assert.deepEqual([...catalog.keys()].filter((text) => !used.has(text)), []);
     });
 
     test(`${code}: a translation is not empty and has the placeholders and the markup of its text`, () => {

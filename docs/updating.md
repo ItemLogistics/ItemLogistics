@@ -305,11 +305,37 @@ docs/linux-tests.md checks the first three rows and the last with it and with a 
 | the release before restores a backup made by this release | A release with step 5 or later refuses it (newer); `v26.1218.0849-il` takes it. |
 | a key made or rotated under this release, used by the release before | Works: same format, hash and prefix; a rotated key's old value works there within the grace set here. |
 
+## The tunnels after the update that removes them
+
+The app no longer opens tunnels through Cloudflare, localtunnel or Serveo. It is reached in its own network, over HTTPS
+(Settings > Network) or behind a reverse proxy ([operation.md](operation.md)). Whoever used a tunnel sets up one of
+these first: its address stops working with the update. **If Public Base URL (Settings > General) holds the tunnel's
+address, enter the new one before the update**, or empty the field: links in emails, such as those for a new password,
+start with it. The update does not change this setting. While it names a host of loca.lt, serveousercontent.com, serveo.net
+or trycloudflare.com, every start says so (log line `tunnel-address`), which can be ignored if a tunnel of one's own serves
+that address; a tunnel's own domain at Cloudflare is not recognised.
+
+The first start deletes the settings of the tunnels from the database, among them the Cloudflare token, the private SSH
+key for Serveo and the switch "Tunnels" (log line `tunnels-removed`, with counts only), and rebuilds the database file once
+(`wiped`; when it says `wipe-skipped`, see the section on the assistant's data above). It also removes the files the tunnels
+left in the data folder: `serveo_ed25519`, `serveo_ed25519.pub`, `serveo_key`, `tools/cloudflared` with its unfinished
+downloads, and `.ssh/known_hosts` when it names nobody but serveo.net (log line `tunnel-files`). Other files there stay.
+
+- **Copies made before the update** still hold the token and the key: the backup sets, `backups/`, `inventory.db.bak`,
+  the nightly backup and copies made by hand. Revoke the token at Cloudflare and take the key out of the Serveo account.
+- **Back with `--keep-data`** to a release with tunnels: it finds no tunnel settings and shows them as never set. Its switch
+  "Tunnels" is on then, as after a first installation, but no tunnel starts by itself. What is saved there again is
+  deleted at the next start of this release (`dropped-again`). The copy that start makes in `backups/` first still holds it,
+  so delete the copy once the start went well, revoke a token saved there too, and take a key made there out of the Serveo
+  account.
+- **Back with the data** (`rollback --yes`): the settings are those of before the update, so a tunnel with auto-start
+  starts again; that release downloads the program again, as `tools/` is in no backup set.
+
 ## What a backup set holds
 
 - `inventory.db` with its `-wal`, `-shm` and `-journal` files, exactly as they were after the stop;
 - the rest of the data folder `/var/lib/itemlogistics`: sign-in keys (`keys/`), `https.pfx`, `local-api.key` and
-  anything else there, except the app's own `backups/`, its `logs/` and downloaded `tools/` (cloudflared);
+  anything else there, except the app's own `backups/`, its `logs/` and `tools/` (a program older releases downloaded there);
 - the certificate tool's folder `/var/lib/itemlogistics-update/ca/`;
 - the units and the air-gap drop-in;
 - `backup.json` with the size, sha256, mode and owner of each file, and what was skipped.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # app.sh start <worktree> <port> [fresh] | app.sh stop <port>
-# No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent; Node's notifications
+# No way out of the machine: HTTP goes to a dead proxy; Node's notifications
 # reach 127.0.0.1 and ::1 only (ITEMLOGISTICS_NODE_OUTBOUND, server/README.md). The browsers the tests start get a dead
 # proxy of their own (lib.mjs noNet). Node's sender runs ten times as fast as installed (ITEMLOGISTICS_NODE_NOTIFY_MS,
 # default 100 here: a tick every 0.1 s, the first retry after 6 s), so that a push or webhook arrives within a few tenths of
@@ -69,8 +69,8 @@ start)
     ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
     ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS=${ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS:-30000} \
-    HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
-    env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup "${supervised[@]}" "${run[@]}" >"$D/log-$port" 2>&1 </dev/null &
+    HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 \
+    env "${certs[@]}" setsid nohup "${supervised[@]}" "${run[@]}" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"
   for _ in $(seq 300); do
     [ "$(curl -s -m 3 "http://127.0.0.1:$at${APP_HEALTH:-/health}" || true)" = Healthy ] && { echo "up on http://localhost:$at, db in $D/$port"; exit 0; }

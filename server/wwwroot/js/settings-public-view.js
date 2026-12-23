@@ -1,5 +1,4 @@
-// Settings > Public View (admins only): the switch of each item, the pages of the list, the code that embeds the page and
-// the address of a running tunnel.
+// Settings > Public View (admins only): the switch of each item, the pages of the list and the code that embeds the page.
 // Loaded by the Settings page on that tab only.
 document.addEventListener('DOMContentLoaded', function () {
     if (document.getElementById('pubview-tbody')) pgInit('pubview-pg', 'pubview-tbody', 50);
@@ -38,21 +37,4 @@ function copyEmbedCode(btn) {
                 .catch(function () { chk.checked = !isPublic; });
         });
     });
-})();
-
-// A running tunnel gives the page an address for the internet, shown beside the direct link
-(function () {
-    var embed = document.getElementById('embed-code');
-    if (!embed) return;
-    fetch('/api/tunnel/status').then(function (r) { return r.json(); }).then(function (tunnel) {
-        if (!tunnel.url) return;
-        var link = document.createElement('a');
-        link.href = link.textContent = tunnel.url + '/public';
-        link.target = '_blank';
-        var span = document.createElement('span');
-        span.className = 'ms-3';
-        span.innerHTML = '<i class="bi bi-cloud me-1"></i>';
-        span.append(t('Tunnel:') + ' ', link);
-        embed.closest('.card-body').querySelector('.form-text').append(' ', span);
-    }).catch(function () {});    // without an answer the page shows no tunnel
 })();

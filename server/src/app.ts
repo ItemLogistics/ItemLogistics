@@ -42,7 +42,6 @@ import type { NotifyContext } from './notify/sender.ts';
 import type { HostState } from './hosting/host-state.ts';
 import { registerLocalStatus } from './hosting/local-status.ts';
 import { registerRestart } from './hosting/restart.ts';
-import { registerTunnelRoutes } from './hosting/tunnel/routes.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerUpdateCheck } from './lib/update-check.ts';
@@ -86,7 +85,7 @@ export interface AppOptions {
     readonly zones?: TimeZones;
     /** The sign-in pages' brake, hash turns, address rules, hashes and times (signin/pages/login.ts); the tests set some. */
     readonly signin?: Partial<SignInParts>;
-    /** What the server knows about itself and its tunnel (hosting/host-state.ts); without it, NO_HOST. */
+    /** What the server knows about itself (hosting/host-state.ts); without it, NO_HOST. */
     readonly host?: HostState | null;
 }
 
@@ -166,7 +165,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerNotFoundPage(app, pages);
     registerRestart(app, host.app.supervised, log);
     registerLocalStatus(app, db, host);
-    registerTunnelRoutes(app, db, texts, host, log);
 
     app.notFound((c) => c.body(null, 404));
     // A request the client cut off, as a body read it ends (the client hung up, or the front ended a

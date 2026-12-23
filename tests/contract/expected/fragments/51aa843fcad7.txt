@@ -1,50 +1,50 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="h3 mb-0">
-"Einstellungen"
+"Settings"
 </h1>
 </div>
 <select class="form-select page-sidenav-select" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Passwort ändern"
+"Change Password"
 </option>
 <option selected="selected" value="/Settings?tab=general">
-"Allgemein"
+"General"
 </option>
 <option value="/Settings?tab=users">
-"Benutzer"
+"Users"
 </option>
 <option value="/Settings?tab=network">
-"Netzwerk"
+"Network"
 </option>
 <option value="/Settings?tab=publicview">
-"Öffentliche Ansicht"
+"Public View"
 </option>
 <option value="/Settings?tab=database">
-"Datenbank"
+"Database"
 </option>
 <option value="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </option>
 <option value="/Settings?tab=modules">
-"Module"
+"Modules"
 </option>
 <option value="/Settings?tab=categories">
-"Kategorien"
+"Categories"
 </option>
 <option value="/Settings?tab=tags">
-"Schlagwörter"
+"Tags"
 </option>
 <option value="/Settings?tab=locations">
-"Lagerorte"
+"Locations"
 </option>
 <option value="/Settings?tab=numbers">
-"Nummernvorlagen"
+"Number Templates"
 </option>
 <option value="/Settings?tab=vendors">
-"Dienstleister"
+"Vendors"
 </option>
 <option value="/Settings?tab=info">
-"App-Info"
+"App Info"
 </option>
 </select>
 <div class="page-layout">
@@ -52,81 +52,81 @@
 <a class="nav-link" href="/Settings?tab=account">
 <i class="bi bi-person">
 </i>
-"Passwort ändern"
+"Change Password"
 </a>
 <div class="page-sidenav-section">
-"Administration"
+"ADMIN"
 </div>
 <a class="nav-link active" href="/Settings?tab=general">
 <i class="bi bi-sliders">
 </i>
-"Allgemein"
+"General"
 </a>
 <a class="nav-link" href="/Settings?tab=users">
 <i class="bi bi-people">
 </i>
-"Benutzer"
+"Users"
 </a>
 <a class="nav-link" href="/Settings?tab=network">
 <i class="bi bi-diagram-3">
 </i>
-"Netzwerk"
+"Network"
 </a>
 <a class="nav-link" href="/Settings?tab=publicview">
 <i class="bi bi-eye">
 </i>
-"Öffentliche Ansicht"
+"Public View"
 </a>
 <a class="nav-link" href="/Settings?tab=database">
 <i class="bi bi-database">
 </i>
-"Datenbank"
+"Database"
 </a>
 <a class="nav-link" href="/Settings?tab=notifications">
 <i class="bi bi-bell">
 </i>
-"Benachrichtigungen"
+"Notifications"
 </a>
 <a class="nav-link" href="/Settings?tab=modules">
 <i class="bi bi-puzzle">
 </i>
-"Module"
+"Modules"
 </a>
 <div class="page-sidenav-section">
-"Inventar"
+"Inventory"
 </div>
 <a class="nav-link" href="/Settings?tab=categories">
 <i class="bi bi-tags">
 </i>
-"Kategorien"
+"Categories"
 </a>
 <a class="nav-link" href="/Settings?tab=tags">
 <i class="bi bi-tag">
 </i>
-"Schlagwörter"
+"Tags"
 </a>
 <a class="nav-link" href="/Settings?tab=locations">
 <i class="bi bi-geo-alt">
 </i>
-"Lagerorte"
+"Locations"
 </a>
 <a class="nav-link" href="/Settings?tab=numbers">
 <i class="bi bi-123">
 </i>
-"Nummernvorlagen"
+"Number Templates"
 </a>
 <a class="nav-link" href="/Settings?tab=vendors">
 <i class="bi bi-truck">
 </i>
-"Dienstleister"
+"Vendors"
 </a>
 <div class="page-sidenav-section">
-"Über"
+"About"
 </div>
 <a class="nav-link" href="/Settings?tab=info">
 <i class="bi bi-info-circle">
 </i>
-"App-Info"
+"App Info"
 </a>
 </nav>
 <div class="page-content">
@@ -134,22 +134,22 @@
 <div class="col-12">
 <div class="card">
 <div class="card-header fw-semibold">
-"Zeitzone"
+"Time Zone"
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"Zeiten werden in UTC gespeichert und in der hier gewählten Zeitzone angezeigt, also der Zeitzone des Standorts. So sehen alle dieselbe Uhrzeit, egal wo der Server läuft oder welches Gerät verwendet wird. Ohne Auswahl gilt die Zeitzone des jeweiligen Geräts."
+"Times are stored in UTC and shown in the time zone you pick here — the time zone of your location. This keeps everyone on the same clock no matter where the server runs or which device people use. If left unset, each person sees times in their own device's time zone."
 </p>
 <form action="/Settings?handler=SaveGeneral" method="post">
 <div class="mb-3">
 <label class="form-label">
-"Zeitzone"
+"Time zone"
 </label>
 <select class="form-select" name="timeZoneId">
 </select>
 </div>
 <button class="btn btn-primary" type="submit">
-"Speichern"
+"Save"
 </button>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
@@ -159,25 +159,25 @@
 <div class="col-12">
 <div class="card">
 <div class="card-header fw-semibold">
-"Öffentliche Basis-URL"
+"Public Base URL"
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"Die Adresse, unter der die App von außen erreichbar ist. Sie wird überall verwendet, wo der Server einen vollständigen Link auf die App erstellt (derzeit: E-Mails zum Zurücksetzen des Passworts und der Link auf „Mein Konto“ in anderen E-Mails)."
+"The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails)."
 <strong>
-"Angeben, wenn die App über das Internet"
+"Set this if the app is reachable over the internet"
 </strong>
-"(auch über einen Tunnel) oder über einen Proxy erreichbar ist. Sonst werden E-Mails zum Zurücksetzen des Passworts nur gesendet, wenn die App mit dem Namen oder der IP-Adresse dieses Rechners geöffnet wurde, und andere E-Mails enthalten den Link nicht."
+"or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link."
 </p>
 <form action="/Settings?handler=SavePublicBaseUrl" method="post">
 <div class="mb-3">
 <label class="form-label">
-"Öffentliche Basis-URL"
+"Public base URL"
 </label>
 <input class="form-control" name="publicBaseUrl" placeholder="https://inventory.example.com" style="max-width:420px" type="url">
 </div>
 <button class="btn btn-primary" type="submit">
-"Speichern"
+"Save"
 </button>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
@@ -187,42 +187,33 @@
 <div class="col-12">
 <div class="card">
 <div class="card-header fw-semibold">
-"Verbindungen ins Internet"
+"Connections to the internet"
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"Die Anwendung läuft ohne Internet. Nur diese Funktionen verbinden sich mit anderen Servern."
+"The app works without internet. Only these functions contact other servers."
 </p>
 <form action="/Settings?handler=SaveInternet" method="post">
 <div class="form-check form-switch mb-2">
 <input checked="checked" class="form-check-input" id="inet-maps" name="maps" type="checkbox" value="true">
 <label class="form-check-label" for="inet-maps">
-"Karten-Links"
+"Map links"
 </label>
 <div class="form-text mt-0">
-"Öffnet die Adresse eines Kunden in Google Maps. Ausgeschaltet steht die Adresse nur als Text da."
-</div>
-</div>
-<div class="form-check form-switch mb-2">
-<input checked="checked" class="form-check-input" id="inet-updates" name="updates" type="checkbox" value="true">
-<label class="form-check-label" for="inet-updates">
-"Suche nach Updates"
-</label>
-<div class="form-text mt-0">
-"Fragt einmal am Tag bei GitHub nach einer neueren Version."
+"Opens a client's address in Google Maps. When off, the address is plain text."
 </div>
 </div>
 <div class="form-check form-switch mb-3">
-<input checked="checked" class="form-check-input" id="inet-tunnels" name="tunnels" type="checkbox" value="true">
-<label class="form-check-label" for="inet-tunnels">
-"Tunnel"
+<input checked="checked" class="form-check-input" id="inet-updates" name="updates" type="checkbox" value="true">
+<label class="form-check-label" for="inet-updates">
+"Update check"
 </label>
 <div class="form-text mt-0">
-"Fernzugriff über Cloudflare, localtunnel oder Serveo. Ausschalten beendet einen laufenden Tunnel."
+"Asks GitHub once a day for a newer version."
 </div>
 </div>
 <button class="btn btn-primary" type="submit">
-"Speichern"
+"Save"
 </button>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
@@ -233,92 +224,92 @@
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=modules">
-"Online-Produktdaten"
+"Online Product Lookup"
 </a>
 <span class="text-muted d-block">
 "Open Library, UPC Item DB, Open Food Facts"
 </span>
 </span>
 <span class="badge bg-success">
-"An"
+"On"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=modules">
-"Produktbilder"
+"Product pictures"
 </a>
 <span class="text-muted d-block">
-"Server mit den Bildern"
+"picture servers"
 </span>
 </span>
 <span class="badge bg-success">
-"An"
+"On"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=modules">
-"Sicherheitsdatenblätter"
+"Safety Data Sheets"
 </a>
 <span class="text-muted d-block">
 "PubChem"
 </span>
 </span>
 <span class="badge bg-success">
-"An"
+"On"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=modules">
-"E-Mail-Versand"
+"Email Delivery"
 </a>
 <span class="text-muted d-block">
-"der dort eingetragene Mailserver"
+"the mail server entered there"
 </span>
 </span>
 <span class="badge bg-success">
-"An"
+"On"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=modules">
-"Webhooks & Integrationen"
+"Webhooks & Integrations"
 </a>
 <span class="text-muted d-block">
-"dort eingetragene Adressen"
+"addresses entered there"
 </span>
 </span>
 <span class="badge bg-success">
-"An"
+"On"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=notifications">
-"Benachrichtigungen"
+"Notifications"
 </a>
 <span class="text-muted d-block">
 "https://ntfy.sh"
 </span>
 </span>
 <span class="badge bg-secondary">
-"Aus"
+"Off"
 </span>
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
 <a href="/Settings?tab=network">
-"Automatisches Zertifikat (Let's Encrypt)"
+"Automatic certificate (Let's Encrypt)"
 </a>
 <span class="text-muted d-block">
 "Let's Encrypt"
 </span>
 </span>
 <span class="badge bg-secondary">
-"Aus"
+"Off"
 </span>
 </li>
 </ul>

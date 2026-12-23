@@ -142,13 +142,6 @@ export const NO_WRITE_CASE = {
     'POST /Settings': 'without a handler of the page it only shows it (cases/unsafe-pages-settings.mjs)',
     'POST /Settings/Index': 'the same page',
     'POST /api/admin/restart': 'restarts the app (stops it under a service manager)',
-    'POST /api/tunnel/start-quick': 'starts a tunnel',
-    'POST /api/tunnel/start-named': 'starts a tunnel',
-    'POST /api/tunnel/start-localtunnel': 'starts a tunnel',
-    'POST /api/tunnel/start-serveo': 'starts a tunnel',
-    'POST /api/tunnel/stop': 'stops the tunnel process',
-    'POST /api/tunnel/generate-serveo-key': 'makes an SSH key in the data folder',
-    'POST /api/tunnel/regenerate-serveo-key': 'replaces the SSH key in the data folder',
 };
 
 // The page posts without a write case.

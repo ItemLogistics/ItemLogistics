@@ -1,6 +1,6 @@
 // The local API of the hosting (#65 step 12, PR 12g): the key file that lets the programs of this computer in, and
-// GET /api/local/status, which tells them under which address the server is reached and what the tunnel does. No sign-in:
-// the request has to come from this computer and with the key (accounts/local-key.ts), else 403.
+// GET /api/local/status, which tells them under which address the server is reached. No sign-in: the request has to come from
+// this computer and with the key (accounts/local-key.ts), else 403.
 import { randomBytes } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -65,7 +65,6 @@ export function registerLocalStatus(app: Hono, db: DbAccess | null, host: HostSt
     app.get('/api/local/status', async (c) => {
         if (db === null) return empty(c, 503);
         if (!localKeyFits(requestShell(c).client, c.req.header(LOCAL_KEY_HEADER), dirname(db.file))) return empty(c, 403);
-        const { state, url } = host.tunnel();
-        return ok(c, { networkUrl: `http://${await address()}:${host.app.httpPort}`, tunnelState: state, tunnelUrl: url });
+        return ok(c, { networkUrl: `http://${await address()}:${host.app.httpPort}` });
     });
 }

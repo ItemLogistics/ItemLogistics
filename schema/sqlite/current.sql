@@ -464,3 +464,4 @@ INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0006_no_assistant',
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0007_lookup_cache', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0008_activity_timestamp', '2000-01-01 00:00:00');
 INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0009_check_places', '2000-01-01 00:00:00');
+INSERT INTO "SchemaMigrations" ("Id", "AppliedAt") VALUES ('m0010_no_tunnels', '2000-01-01 00:00:00');

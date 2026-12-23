@@ -66,7 +66,7 @@ The pictures show made-up demo data.
 - English and German. A user guide is built in at `/UserGuide`.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
-leave the network, with switches for map links, the update check, tunnels and the four lookup services. On an offline
+leave the network, with switches for map links, the update check and the four lookup services. On an offline
 site, switch the lookup services off, or Online Product Lookup and Safety Data Sheets under Settings > Modules.
 
 ### Modules

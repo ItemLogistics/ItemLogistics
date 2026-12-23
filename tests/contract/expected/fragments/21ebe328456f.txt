@@ -131,198 +131,8 @@
 </nav>
 <div class="page-content">
 <div class="row g-4">
-<div class="col-lg-5">
-<div class="card">
-<div class="card-header fw-semibold d-flex align-items-center justify-content-between">
-<span>
-<i class="bi bi-cloud me-2">
-</i>
-"Remote Access"
-</span>
-<span class="badge bg-secondary" id="tunnel-badge">
-"Stopped"
-</span>
-</div>
-<div class="card-body">
-<div class="d-none mb-3" id="tunnel-url-section">
-<div class="fw-semibold small mb-1">
-"Public URL"
-</div>
-<div class="d-flex align-items-center gap-2 mb-2">
-<a class="text-break small" id="tunnel-url-link" target="_blank">
-</a>
-<button class="btn btn-sm btn-outline-secondary flex-shrink-0" onclick="navigator.clipboard.writeText(document.getElementById('tunnel-url-link').textContent)" title="Copy URL">
-<i class="bi bi-clipboard">
-</i>
-</button>
-</div>
-<div class="text-center" id="qr-container">
-</div>
-</div>
-<div class="d-none alert alert-danger small py-2 mb-3" id="tunnel-error">
-</div>
-<div data-lt-subdomain="my lt" data-serveo-subdomain="" id="tunnel-controls">
-<div class="d-grid gap-2 d-none">
-<button class="btn btn-sm btn-primary" onclick="startTunnel('quick')">
-<i class="bi bi-lightning me-1">
-</i>
-"Quick Tunnel"
-<span class="text-white-50 ms-1 small">
-"random URL"
-</span>
-</button>
-<button class="btn btn-sm btn-outline-success" onclick="startTunnel('localtunnel')">
-<i class="bi bi-link-45deg me-1">
-</i>
-"my lt .loca.lt"
-</button>
-</div>
-</div>
-<div class="form-text mt-2">
-"Tunnels provide HTTPS remote access and enable the camera barcode scanner from any device."
-</div>
-</div>
-</div>
-</div>
 <div class="col-lg-7">
-<div class="accordion" id="tunnelAccordion">
-<div class="accordion-item">
-<h2 class="accordion-header">
-<button class="accordion-button collapsed" data-bs-target="#serveo-section" data-bs-toggle="collapse" type="button">
-<i class="bi bi-shield-lock me-2 text-success">
-</i>
-"Serveo"
-<span class="text-muted ms-2 small">
-"free persistent subdomain"
-</span>
-</button>
-</h2>
-<div class="accordion-collapse collapse" id="serveo-section">
-<div class="accordion-body">
-<div class="mb-4">
-<div class="d-flex align-items-center gap-2 mb-2">
-<span class="badge bg-primary rounded-pill">
-"1"
-</span>
-<strong>
-"Generate your SSH key"
-</strong>
-</div>
-<p class="text-muted small mb-2">
-"The app generates a unique SSH key pair. The private key is stored securely in the app database. You only do this once."
-</p>
-<button class="btn btn-sm btn-primary" onclick="generateServeoKey(this)">
-<i class="bi bi-key me-1">
-</i>
-"Generate SSH Key"
-</button>
-<div class="form-text mt-1" id="key-gen-status">
-</div>
-</div>
-<div class="mb-4">
-<div class="d-flex align-items-center gap-2 mb-2">
-<span class="badge bg-primary rounded-pill">
-"2"
-</span>
-<strong>
-"Create a Serveo account & add your SSH key"
-</strong>
-</div>
-<ol class="small ps-3 mb-2">
-<li>
-"Go to"
-<a href="https://serveo.net" target="_blank">
-"serveo.net"
-</a>
-"and sign up for a free account."
-</li>
-<li>
-"In the Serveo Console, go to"
-<strong>
-"SSH Keys"
-</strong>
-"and add your public key from Step 1."
-</li>
-<li>
-"With a free account your subdomain is persistent. Upgrade to Pro ($6/mo) to remove the interstitial warning page for visitors."
-</li>
-</ol>
-<a class="btn btn-sm btn-outline-secondary" href="https://console.serveo.net" target="_blank">
-<i class="bi bi-box-arrow-up-right me-1">
-</i>
-"Open Serveo Console"
-</a>
-</div>
-<div>
-<div class="d-flex align-items-center gap-2 mb-2">
-<span class="badge bg-primary rounded-pill">
-"3"
-</span>
-<strong>
-"Choose your subdomain"
-</strong>
-</div>
-<p class="small text-muted mb-2">
-"Pick a name — once your SSH key is registered it's permanently yours:"
-<code>
-"https://yourname.serveousercontent.com"
-</code>
-</p>
-<form action="/Settings?handler=SaveTunnelConfig" method="post">
-<div class="input-group input-group-sm mb-2">
-<span class="input-group-text">
-"https://"
-</span>
-<input class="form-control" name="serveoSubdomain" placeholder="myinventory">
-<span class="input-group-text">
-".serveousercontent.com"
-</span>
-</div>
-<button class="btn btn-sm btn-primary" type="submit">
-"Save Subdomain"
-</button>
-<input name="__RequestVerificationToken" type="hidden" value="<af>">
-</form>
-</div>
-</div>
-</div>
-</div>
-<div class="accordion-item">
-<h2 class="accordion-header">
-<button class="accordion-button" data-bs-target="#lt-section" data-bs-toggle="collapse" type="button">
-<i class="bi bi-link-45deg me-2 text-success">
-</i>
-"localtunnel"
-<span class="text-muted ms-2 small">
-"free persistent subdomain"
-</span>
-</button>
-</h2>
-<div class="accordion-collapse collapse show" id="lt-section">
-<div class="accordion-body">
-<form action="/Settings?handler=SaveTunnelConfig" method="post">
-<div class="input-group input-group-sm mb-2">
-<span class="input-group-text">
-"https://"
-</span>
-<input class="form-control" name="ltSubdomain" placeholder="InventoryStore" value="my lt">
-<span class="input-group-text">
-".loca.lt"
-</span>
-</div>
-<div class="form-text mb-2">
-"No account needed. Subdomain is first-come-first-served."
-<br>
-"First-time visitors need to bypass the loca.lt landing page once."
-</div>
-<button class="btn btn-sm btn-primary" type="submit">
-"Save"
-</button>
-<input name="__RequestVerificationToken" type="hidden" value="<af>">
-</form>
-</div>
-</div>
-</div>
+<div class="accordion">
 <div class="accordion-item">
 <h2 class="accordion-header">
 <button class="accordion-button collapsed" data-bs-target="#https-section" data-bs-toggle="collapse" type="button">
@@ -363,7 +173,7 @@
 <label class="form-label small mb-1">
 "Domain"
 </label>
-<input class="form-control form-control-sm" name="leDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+<input class="form-control form-control-sm" name="leDomain" placeholder="e.g. inventory.mycompany.com" type="text" value="inventory.example.test">
 </div>
 <div class="col-md-6">
 <label class="form-label small mb-1">
@@ -372,7 +182,7 @@
 "(renewal notices)"
 </span>
 </label>
-<input autocomplete="email" class="form-control form-control-sm" name="leEmail" placeholder="you@example.com" type="email">
+<input autocomplete="email" class="form-control form-control-sm" name="leEmail" placeholder="you@example.com" type="email" value="admin@example.test">
 </div>
 <div class="col-12">
 <div class="form-check">
@@ -423,7 +233,7 @@
 "(for display only)"
 </span>
 </label>
-<input class="form-control form-control-sm" name="httpsDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+<input class="form-control form-control-sm" name="httpsDomain" placeholder="e.g. inventory.mycompany.com" type="text" value="inventory.example.test">
 </div>
 <div class="col-md-4">
 <label class="form-label small mb-1">
@@ -465,39 +275,6 @@
 "openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem"
 </code>
 </div>
-</div>
-</div>
-</div>
-<div class="accordion-item">
-<h2 class="accordion-header">
-<button class="accordion-button collapsed" data-bs-target="#autostart-section" data-bs-toggle="collapse" type="button">
-<i class="bi bi-play-circle me-2">
-</i>
-"Auto-start"
-</button>
-</h2>
-<div class="accordion-collapse collapse" id="autostart-section">
-<div class="accordion-body">
-<form action="/Settings?handler=SaveTunnelConfig" method="post">
-<select class="form-select form-select-sm mb-2" name="autostart">
-<option value="">
-"Disabled"
-</option>
-<option value="quick">
-"Quick Tunnel (random URL)"
-</option>
-<option value="serveo">
-"Serveo (recommended)"
-</option>
-<option value="localtunnel">
-"localtunnel (loca.lt)"
-</option>
-</select>
-<button class="btn btn-sm btn-primary" type="submit">
-"Save"
-</button>
-<input name="__RequestVerificationToken" type="hidden" value="<af>">
-</form>
 </div>
 </div>
 </div>

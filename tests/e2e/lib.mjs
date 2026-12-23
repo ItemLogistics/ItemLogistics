@@ -3,9 +3,9 @@
 // signing in. Both give the browser a dead proxy, so that it cannot reach the internet (see noNet). The sign-in is the cookie
 // inv_session, a row of the table Sessions behind it (#65 step 5): session(), ageSession(), apiPost().
 import { createRequire } from 'module';
-import { homedir, tmpdir } from 'os';
-import { basename, dirname, join } from 'path';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { homedir } from 'os';
+import { join } from 'path';
+import { mkdirSync } from 'fs';
 import { createHash } from 'crypto';
 import { DatabaseSync } from 'node:sqlite';
 const require = createRequire(import.meta.url);
@@ -116,16 +116,6 @@ export async function until(f, ms = WAIT_MS) {
 }
 
 // ok(condition, what, detail): prints "  ok" or "FAIL" and the detail on one line. Any FAIL makes the exit code 1.
-/** Puts a stand-in for a program at path. In the CI .data is in memory, where nothing can be run, so path is only a link to it. */
-export function program(path, script) {
-  const folder = mkdtempSync(join(tmpdir(), 'e2e-program-')), real = join(folder, basename(path));
-  process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(real, script, { mode: 0o755 });
-  rmSync(path, { force: true });
-  symlinkSync(real, path);
-}
-
 export let failures = 0;
 export function ok(c, what, detail = '') {
   const x = detail === '' ? '' : String(typeof detail === 'string' ? detail : JSON.stringify(detail)).replace(/\s+/g, ' ').slice(0, 300);

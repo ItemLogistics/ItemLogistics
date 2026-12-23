@@ -1,7 +1,7 @@
 // The Admin-only page handlers of the Settings page that change the configuration: the general tab, connections,
-// notifications, HTTPS and tunnels, modules, the database restore and the public view. Where a form can be
+// notifications, HTTPS, modules, the database restore and the public view. Where a form can be
 // refused before anything is saved, Admin gets such a form (a time zone or address that is none, an unknown module,
-// no file); a contract run has a reverse proxy in front (app.sh), so the HTTPS and tunnel forms stop at
+// no file); a contract run has a reverse proxy in front (app.sh), so the HTTPS forms stop at
 // its lock. The others save whatever they get, so they are sent only to the identities they refuse; the antiforgery
 // check still runs first for every signed-in role, Admin included (noCsrfAs). withoutCsrf adds each request once
 // more without the token.
@@ -20,15 +20,14 @@ export default withoutCsrf([
     post('save-general-bad-zone', 'SaveGeneral', { timeZoneId: 'Mars/Olympus_Mons' }),
     post('save-public-base-url-bad', 'SavePublicBaseUrl', { publicBaseUrl: 'ftp://inventory.example.test' }),
 
-    refusalOnly('save-internet', 'SaveInternet', { maps: 'false', updates: 'false', tunnels: 'false' },
-        'saves the switches on any form and stops a running tunnel (C7)'),
+    refusalOnly('save-internet', 'SaveInternet', { maps: 'false', updates: 'false' },
+        'saves the switches on any form (C7)'),
     refusalOnly('save-notifications', 'SaveNotifications', { ntfyServer: '', ntfyTopic: '' }, 'saves the settings on any form (C7)'),
     refusalOnly('clear-ntfy-token', 'ClearNtfyToken', {}, 'clears the token on any request (C7)'),
 
     post('save-https', 'SaveHttps', { httpsEnabled: 'false', httpsPort: '443' }, { partial: proxyLock }),
     post('save-lets-encrypt-no-domain', 'SaveLetsEncrypt', { leEnabled: 'true', leDomain: '', leEmail: '' }, { partial: proxyLock }),
     post('clear-https-cert', 'ClearHttpsCert', {}, { partial: proxyLock }),
-    post('save-tunnel-config', 'SaveTunnelConfig', { tunnelToken: '' }, { partial: proxyLock }),
 
     post('toggle-module-unknown', 'ToggleModule', { key: 'nope', enabled: 'false' }),
     post('toggle-module-none', 'ToggleModule', {}, { identities: ADMIN }),

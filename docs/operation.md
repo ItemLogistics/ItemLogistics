@@ -50,7 +50,7 @@ Then `sudo systemctl restart itemlogistics`.
 | `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Other folders for the translation files and for the scripts and style sheets of the pages. A relative path is from the folder of `server.mjs`. Default: `node/texts` and `wwwroot` of the package. |
 | `COZART_LOG_DIR` | Root folder for the log file. Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
 | `Https__AcmeDirectory` | The address (https) of another certificate authority that works like Let's Encrypt. Default: Let's Encrypt. |
-| `http_proxy`, `https_proxy`, `no_proxy` | The proxy for what the app itself asks for: lookups, webhooks, ntfy, Let's Encrypt, the download of cloudflared. |
+| `http_proxy`, `https_proxy`, `no_proxy` | The proxy for what the app itself asks for: lookups, webhooks, ntfy, Let's Encrypt. |
 
 ## HTTPS and reverse proxy
 
@@ -83,10 +83,6 @@ The proxy port listens on all addresses. Block it in the firewall except for the
 [updating.md](updating.md#sign-ins-after-the-update-to-65-step-5), "Behind a reverse proxy"). With the air-gap
 drop-in, a proxy on another computer must be in one of its networks.
 
-**Tunnels.** Settings > Network can also open a Cloudflare tunnel, a Serveo tunnel (needs `openssh-client`) or
-localtunnel for remote access. They need internet and make the app reachable from outside; turn them off under
-Settings > General on an offline site.
-
 ## Data, backup and restore
 
 Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
@@ -99,7 +95,6 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
-| `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
 | `keys/`, `zones.json` | left by a release with .NET, if one was installed. This version does not read them, [going back](updating.md#back-to-a-release-with-net) to such a release needs them |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:

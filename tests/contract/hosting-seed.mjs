@@ -1,6 +1,6 @@
 // hosting-seed.mjs <data dir> [https <port>]: the rows of the front door records (hosting.mjs), added to a database that
-// has the base seed of seed-contract.mjs, with the server stopped: the accounts and items of lib/hosting-fixtures.mjs,
-// and the Tunnels switch off, so that no tunnel starts. With "https <port>" instead: the certificate mode of the HTTPS
+// has the base seed of seed-contract.mjs, with the server stopped: the accounts and items of lib/hosting-fixtures.mjs.
+// With "https <port>" instead: the certificate mode of the HTTPS
 // settings, with that port and no password; the .pfx is made by .forgejo/scripts/https-smoke.mjs (hosting.sh). The .NET
 // server reads these settings from inventory.db, also in Development, where its other data is in inventory-dev.db; so the
 // database is copied there.
@@ -37,7 +37,6 @@ if (mode === 'https') {
             Name: `Item ${SKU}`, Quantity: 5, LocationRequired: 0, SKU, MinimumQuantity: 0, CategoryId: 1, IsPublic: 0, IsMetadataMatched: 0,
             CreatedAt: T, UpdatedAt: T, CreatedByUserId: 1, ItemType: 0,
         });
-    setting('privacy.tunnels', 'false');
     // Used before, so that the list of keys is the same whether a case with the key ran first or not (HOSTING_SKIP)
     db.prepare('UPDATE ApiKeys SET LastUsedAt = ?').run(T);
 }
