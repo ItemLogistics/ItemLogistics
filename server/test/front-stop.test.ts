@@ -27,7 +27,7 @@ function dataFolder(t: { after(fn: () => void): void }): { data: string; db: str
 }
 
 const settings = (data: string, port: number): Record<string, string> => ({
-    INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000',
+    INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', COZART_LOG_DIR: data,
 });
 
 test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment', async () => {

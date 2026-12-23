@@ -352,7 +352,7 @@ export function serverTests(entry: string, texts: string): void {
         await server.ready;
         await waitFor(() => deliveries(file)[0]?.['State'] === 'sent');
         assert.equal(r.got.length, 1);
-        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['debug', 1000, 'loopback']]);
+        assert.deepEqual(server.lines().filter((l) => l['event'] === 'notify-started').map((l) => [l['level'], l['second'], l['outbound']]), [['info', 1000, 'loopback']]);
         notify(file, 'event', 'item.checkin', { item: { id: 1 } }, Date.now());
         await waitFor(() => r.got.length === 2);
         const began = Date.now();

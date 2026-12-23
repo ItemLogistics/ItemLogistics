@@ -64,6 +64,8 @@ import { registerMailRoutes } from './notify/mail-routes.ts';
 import { registerNotifyRoutes } from './notify/routes.ts';
 import type { NotifyContext } from './notify/sender.ts';
 import type { HostState } from './hosting/host-state.ts';
+import { registerLocalStatus } from './hosting/local-status.ts';
+import { registerRestart } from './hosting/restart.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerReload } from './lib/reload.ts';
@@ -198,6 +200,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         // The routes of routes/hosting.ts register here, one line each (#65 step 12)
         registerHealth(app, db);
         registerErrorPage(app, pages);
+        registerRestart(app, host.app.supervised, log);
+        registerLocalStatus(app, db, host);
     }
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options

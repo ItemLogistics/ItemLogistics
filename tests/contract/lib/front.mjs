@@ -8,7 +8,6 @@ import { loadRoutes, matchCase, routeIndex, splitTarget } from './cases.mjs';
 // What the front itself answers but does not yet, so it would only show as differences: the PR that builds it takes its
 // line out. The static files are in neither table.
 export const NOT_BUILT = [
-    /^GET \/api\/local\/status$/, /^POST \/api\/admin\/restart$/, // 12g
     /^(GET|POST) \/api\/tunnel\//, // the tunnels
 ];
 

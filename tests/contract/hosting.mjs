@@ -342,7 +342,7 @@ export function selection({ HOSTING_STARTS, HOSTING_SKIP }, files = []) {
     };
     const named = names(HOSTING_STARTS, STARTS, 'HOSTING_STARTS');
     const skip = names(HOSTING_SKIP, [...new Set(Object.values(startCases([])).flat().map(c => c.group))], 'HOSTING_SKIP');
-    const runs = start => runsOf(start, files).filter(c => !skip.includes(c.group) && !(skip.includes('local') && c.name === 'local-key') && !(skip.includes('static') && isStatic(c)));
+    const runs = start => runsOf(start, files).filter(c => !skip.includes(c.group) && !(skip.includes('static') && isStatic(c)));
     for (const start of named) if (!runs(start).length) throw new Error(`HOSTING_SKIP leaves nothing of the start ${start}`);
     return { starts: named.length ? named : STARTS, runs };
 }

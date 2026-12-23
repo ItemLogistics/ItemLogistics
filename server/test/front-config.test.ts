@@ -81,7 +81,7 @@ test('version and commit come from the files of the package beside the server fo
     assert.deepEqual([c.info.version, c.commit], ['26.1222.0900-il', 'abc123']);
 });
 
-test('systemd starts the server again only when it is the parent process', (t) => {
+test('systemd starts the server again only when it started this process', (t) => {
     const folder = tempFolder(t);
     const supervised = (name: string | null): boolean => {
         const file = join(folder, name === null ? 'none' : 'comm');
@@ -89,6 +89,9 @@ test('systemd starts the server again only when it is the parent process', (t) =
         return frontConfig({}, '/nowhere/node', file).info.supervised;
     };
     assert.deepEqual(['systemd', 'bash', 'systemd-run', '', null].map(supervised), [true, false, false, false, false]);
+    // systemd names the process it started; a name a program inherited is another one's
+    const named = (pid: number): boolean => frontConfig({ SYSTEMD_EXEC_PID: String(pid) }, '/nowhere/node', '/nowhere').info.supervised;
+    assert.deepEqual([named(process.pid), named(process.ppid)], [true, false]);
 });
 
 test('every NODE_ name leaves the environment, in any case', () => {

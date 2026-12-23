@@ -12,6 +12,7 @@
 #   texts/<code>.json   the translations of this same commit
 #   guide/              the user guide's files under their docs/ names (server/src/modules/guide/copy.ts, #65 step 8f)
 #   api-docs/           the page of the Public API's document, server/api-docs/ as it is (#65 step 12c)
+#   zones.json          the time zones a site can choose, server/data/zones.json as it is (#65 step 12g)
 # TEST_UPDATE_KEYS="test-<name>:<base64 public key> ..." makes a test build whose updater also trusts these test keys
 # (docs/update-signing.md); release.yml refuses such a build. Without it the updater trusts only
 # server/src/update/trusted-keys.ts.
@@ -64,6 +65,7 @@ cp src/InventoryStore.Application/Localization/*.json "$dir/texts/"
 # missing file, which stops the build
 "$node_dir/bin/node" "$tmp/server/src/modules/guide/copy.ts" docs "$dir/guide" >&2
 cp -R server/api-docs "$dir/api-docs"
+cp server/data/zones.json "$dir/zones.json"
 
 cmp -s "$dir/$program" "$source" || fail "$dir/$program is not the pinned Node"
 [ -x "$dir/$program" ] || fail "$dir/$program cannot be run"
@@ -83,4 +85,4 @@ if [ -n "$test_keys" ]; then
   printf '%s\n' "$keys" | grep -q '"slot":"test"' || fail "$dir/update.mjs lacks the test keys"
   echo "[node-folder] TEST BUILD: update.mjs trusts the test keys of TEST_UPDATE_KEYS; never release it" >&2
 fi
-echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, guide ($guide_size bytes), api-docs" >&2
+echo "[node-folder] $dir: Node v$node_version ($target) as $program, server.mjs ($bundle_size bytes), update.mjs, texts, guide ($guide_size bytes), api-docs, zones.json" >&2

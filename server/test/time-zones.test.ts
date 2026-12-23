@@ -2,10 +2,11 @@
 // once; an id counts only exactly as listed; without the file, or with one that cannot be read, an empty list and one
 // warning.
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { loadTimeZones, NO_ZONES } from '../src/lib/time-zones.ts';
+import { fileURLToPath } from 'node:url';
+import { loadTimeZones, NO_ZONES, ownTimeZones, zonesFile } from '../src/lib/time-zones.ts';
 import { tempFolder } from './db-helpers.ts';
 
 const collect = () => {
@@ -54,4 +55,35 @@ test('without --zones, without the file or with one of another shape: no zones a
         assert.deepEqual([zones.options, zones.has('Europe/Berlin'), warned.length], [[], false, 1], name);
         assert.equal(warned[0]![1]['file'], file, name);
     }
+});
+
+const REPOSITORY = fileURLToPath(new URL('../data/zones.json', import.meta.url));
+
+test("the list of start is the one of the repository, west to east, and Node knows every zone in it", () => {
+    for (const folder of ['../src', '../dist']) assert.equal(zonesFile(fileURLToPath(new URL(folder, import.meta.url))), REPOSITORY);
+    const { warned, warn } = collect();
+    const zones = ownTimeZones(join(dirname(REPOSITORY), '../src'), warn);
+    assert.deepEqual([warned, zones.file], [[], REPOSITORY]);
+    assert.deepEqual(zones.options, JSON.parse(readFileSync(REPOSITORY, 'utf8')));
+    assert.ok(zones.options.length > 400);
+    assert.equal(new Set(zones.options.map((z) => z.id)).size, zones.options.length);
+    for (const id of ['Europe/Berlin', 'America/New_York', 'Asia/Kolkata', 'UTC']) assert.ok(zones.has(id), id);
+    const minutes = zones.options.map(({ display }) => {
+        const m = /^\(UTC(?:([+-])(\d\d):(\d\d))?\) \S/.exec(display);
+        assert.ok(m !== null, display);
+        return (m[1] === '-' ? -1 : 1) * (Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0));
+    });
+    assert.deepEqual(minutes, minutes.toSorted((a, b) => a - b));
+});
+
+test('in the package the list stands beside the server file; a zone Node does not know is left out', (t) => {
+    const folder = tempFolder(t);
+    // Asia/Calcutta: an older name, known but not in the list of the current ones
+    writeFileSync(join(folder, 'zones.json'), JSON.stringify(['Mars/Olympus', 'Europe/Berlin', 'Asia/Calcutta', 'Asia/Kolkata'].map((id) => ({ id, display: id }))));
+    const { warned, warn } = collect();
+    const zones = ownTimeZones(folder, warn);
+    assert.equal(zones.file, join(folder, 'zones.json'));
+    assert.deepEqual(zones.options.map((z) => z.id), ['Europe/Berlin', 'Asia/Calcutta', 'Asia/Kolkata']);
+    assert.ok(!zones.has('Mars/Olympus'));
+    assert.deepEqual(warned, []);
 });

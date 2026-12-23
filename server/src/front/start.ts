@@ -9,18 +9,22 @@
 // could not be opened, an error nobody caught, or not stopped in time; 2 a wrong setting or missing translations.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { createApp } from '../app.ts';
 import { cleanUpTimes, ConfigError, notifySecond, outbound } from '../config.ts';
 import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
+import { makeLocalKey } from '../hosting/local-status.ts';
+import { openLogFile } from '../hosting/log-file.ts';
+import { readyMessage } from '../hosting/ready.ts';
 import type { AppInfo } from '../lib/app-info.ts';
-import { loadTimeZones, NO_ZONES, type TimeZones } from '../lib/time-zones.ts';
+import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
 import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
 import { openParts } from '../start-parts.ts';
+import { reportCounters } from '../stock/counter-check.ts';
 import { apiDocsFolder, loadApiDocs, serveApiDocs, type ApiDocs } from './api-docs.ts';
 import { cleanEnvironment, frontConfig, type FrontConfig } from './config.ts';
 import { runMigrate } from './migrate.ts';
@@ -49,10 +53,7 @@ async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot
     const assets = loadAssets(webroot, existsSync(webroot) ? warn : () => {});
     const docs = await loadApiDocs(apiDocsFolder(serverFolder), warn);
     const guide = await loadGuide(guideFolder(serverFolder), warn);
-    const list = join(serverFolder, 'zones.json');
-    let zones = NO_ZONES;
-    if (existsSync(list)) zones = loadTimeZones(list, warn);
-    else warn('no time zone list: the setup page offers only the device time zone', { file: list });
+    const zones = ownTimeZones(serverFolder, warn);
     log('info', 'files loaded', { texts: texts.folder, webroot, statics: statics.names.length, docs: docs.files.size, guide: guide.files.size, zones: zones.options.length });
     return { texts, assets, guide, zones, statics, docs };
 }
@@ -100,7 +101,9 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
         return giveUp('a setting is wrong', error);
     }
     const { config, cleanUp, notify } = set;
-    // log file
+    // Taken out of the environment before any other program is started
+    const ready = readyMessage(env, log);
+    openLogFile({ env, dataDir: config.dataDir });
     sayStart(config);
     if (removed.length > 0) warn('NODE_* variables are set for the server; no program it starts gets them', { names: removed.join(', ') });
 
@@ -114,7 +117,8 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const failed = await runMigrate({ entry, db: config.database, log, signal: starting.signal });
     if (starting.signal.aborted) return new Promise(() => {});
     if (failed !== null) return giveUp(`the database could not be set up, so the server does not start: ${failed}`);
-    // counter report
+    reportCounters(config.database, log);
+    makeLocalKey(config.dataDir, log);
 
     const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify });
     const host = withoutTunnel(config.info);
@@ -142,7 +146,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
         stopping = true;
         void stopServer(running, reason, log);
     };
-    // ready to systemd
+    if (!await ready()) return giveUp('the server ends');
     log('info', 'ready', { event: 'ready', port: listeners.httpPort, pid: process.pid });
     parts.begin();
     // tunnel

@@ -18,7 +18,7 @@ import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 const CHILD = fileURLToPath(new URL('./front-start-child.ts', import.meta.url));
 
 function run(t: { after(fn: () => void): void }, env: Record<string, string>, entry = CHILD): Running {
-    const running = start(entry, { key: null, args: ['start'], env: { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', ...env } });
+    const running = start(entry, { key: null, args: ['start'], env: { ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: tempFolder(t), ...env } });
     t.after(() => running.kill());
     return running;
 }

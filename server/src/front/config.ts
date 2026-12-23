@@ -78,8 +78,9 @@ function packaged(serverFolder: string, name: string): string {
     }
 }
 
-/** Whether systemd started this process, so that it starts it again (Restart=always): parent, the file with its parent's name, says so. */
-function bySystemd(parent: string): boolean {
+/** Whether systemd started this process, so that it starts it again (Restart=always): it names the process, or parent, the file with its parent's name, says so. */
+function bySystemd(env: Env, parent: string): boolean {
+    if (env['SYSTEMD_EXEC_PID'] === String(process.pid)) return true;
     try {
         return readFileSync(parent, 'utf8').trim() === 'systemd';
     } catch {
@@ -116,7 +117,7 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
             repository: section(env, 'GitHub__Repository')?.trim() ?? '',
             proxy: { enabled: proxy.enabled, redirectToTls: proxy.redirectToTls },
             httpPort: port ?? (development ? DEVELOPMENT_PORT : PORT),
-            supervised: bySystemd(parent),
+            supervised: bySystemd(env, parent),
         },
     };
 }

@@ -4,7 +4,12 @@
 // at the start. An id counts only when it is in this list, so the .NET app can always resolve it and Settings shows it
 // selected. Without the file, or with one that cannot be read, the list is empty: the page offers only each viewer's
 // device time zone and stores none, and one warning says so.
-import { readFileSync } from 'node:fs';
+//
+// `start` has no .NET app to ask (#65 step 12g): its list is server/data/zones.json, in the package node/zones.json, which is
+// what the .NET app wrote on 2026-12-23. The zones.json beside the database is left alone.
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { isZone as isKnown } from './zone.ts';
 
 export interface TimeZone {
     readonly id: string;
@@ -52,4 +57,18 @@ export function loadTimeZones(file: string | undefined, warn: Warn): TimeZones {
     }
     if (value.length === 0) warn('the time zone list is empty: the setup page offers only the device time zone', { file });
     return timeZones(file, value.map((z) => ({ id: z.id, display: z.display })));
+}
+
+/** The list beside the server file (the package), else server/data/zones.json of the repository (src/ and dist/ alike). */
+export function zonesFile(serverFolder: string): string {
+    const shipped = join(serverFolder, 'zones.json');
+    return existsSync(shipped) ? shipped : resolve(serverFolder, '..', 'data', 'zones.json');
+}
+
+/** The zones of `start`: those of the list that this Node knows too, as it counts the days of a site in them. */
+export function ownTimeZones(serverFolder: string, warn: Warn): TimeZones {
+    const { file, options } = loadTimeZones(zonesFile(serverFolder), warn);
+    // Asking for each one alone takes a tenth of a second; this list has all but some older names
+    const known = new Set(Intl.supportedValuesOf('timeZone'));
+    return timeZones(file, options.filter(({ id }) => known.has(id) || isKnown(id)));
 }

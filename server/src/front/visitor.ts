@@ -238,6 +238,6 @@ export function visitorHeaders(call: FrontCall, parts: FrontParts): Record<strin
             [ROLES_HEADER]: user.role,
             [USER_HEADER]: Buffer.from(JSON.stringify({ id: user.userId, username: user.username, account: accountKey(user) })).toString('base64url'),
         }),
-        ...(match?.kind === 'route' && match.entry.page === true ? { [SHELL_HEADER]: encodeShell(shellOf(call, parts)) } : {}),
+        ...(match?.kind === 'route' && (match.entry.page === true || match.entry.shell === true) ? { [SHELL_HEADER]: encodeShell(shellOf(call, parts)) } : {}),
     };
 }

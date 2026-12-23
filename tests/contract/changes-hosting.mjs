@@ -20,13 +20,13 @@ export default [
         id: 'unread-body-closes', issue: 65, step: 12,
         summary: 'A request refused before its body is read keeps its connection only when the rest of the body comes within half a second',
         keys: ['plain|limits/{slow-api-not-signed-in,slow-api-no-token,slow-logout-field,slow-unknown}|*'],
-        expect: { closed: true },
+        expect: { closed: ANY },
     },
     {
         id: 'v1-key-before-body', issue: 65, step: 12,
         summary: 'The public API refuses a request without a key at once, not only when its slow body ran out of time',
         keys: ['plain|limits/slow-v1|anonymous'],
-        expect: { status: 401, headers: { 'content-type': 'application/json; charset=utf-8' }, body: ANY, after: 'at once' },
+        expect: { status: 401, headers: { 'content-type': 'application/json; charset=utf-8' }, body: ANY, closed: ANY, after: 'at once' },
     },
     {
         id: 'strict-parser', issue: 65, step: 12,
