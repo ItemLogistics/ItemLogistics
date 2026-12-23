@@ -8,7 +8,4 @@ public interface IStockTransaction
     Task<T> RunAsync<T>(Func<Task<T>> work);
 
     Task RunAsync(Func<Task> work) => RunAsync(async () => { await work(); return true; });
-
-    // Webhooks and push messages are queued with the change, before it is saved: none if it fails (#65 step 6).
-    void AfterCommit(Func<Task> message);
 }

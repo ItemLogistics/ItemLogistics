@@ -1,7 +1,7 @@
 // The names an item is saved with (#65 step 10i): its tags and its category, with the rules of the .NET app's TagRepository
 // and CategoryService. A name typed in another case means the one that is there; both sides are compared here, as SQLite
 // ignores the case only for A to Z.
-import { all, int, run, type Db } from '../db/sqlite.ts';
+import { all, insert, int, run, type Db } from '../db/sqlite.ts';
 import { isBlank, toLowerNet, trimNet, upperOrdinal } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { flag, intOrNull } from './dto.ts';
@@ -14,7 +14,12 @@ export class Spellings<T extends { readonly name: string }> {
     private readonly folded = new Map<string, T>();
     private readonly fold: (name: string) => string;
     constructor(rows: readonly T[], fold: (name: string) => string) {
-        this.fold = fold;
+        // A name that is not found is added next: folded once for both
+        let last = '', folded = '';
+        this.fold = (name) => {
+            if (name !== last) [last, folded] = [name, fold(name)];
+            return folded;
+        };
         rows.forEach((row) => this.add(row));
     }
 
@@ -114,13 +119,17 @@ export function findOrCreateTags(change: StockChange, wanted: readonly string[],
         if (name === '' || ids.has(lower)) continue;
         let tag = names.tags.find(name);
         if (tag === undefined) {
-            tag = { id: Number(change.db.prepare('INSERT INTO "Tags" ("Name") VALUES (?)').run(name).lastInsertRowid), name };
+            tag = { id: insert(change.db, 'INSERT INTO "Tags" ("Name") VALUES (?)', name), name };
             names.tags.add(tag);
         }
         ids.set(lower, tag.id);
     }
     return [...ids.values()];
 }
+
+/** Gives an item a tag it does not have. */
+export const addItemTag = (change: StockChange, itemId: number, tagId: number): number =>
+    run(change.db, 'INSERT INTO "InventoryItemTags" ("InventoryItemId", "TagId") VALUES (?, ?)', int(itemId), int(tagId));
 
 /** Gives an item exactly these tags. */
 export function setTags(change: StockChange, itemId: number, ids: readonly number[]): void {
@@ -130,7 +139,7 @@ export function setTags(change: StockChange, itemId: number, ids: readonly numbe
     for (const id of has)
         if (!wanted.has(id)) run(db, 'DELETE FROM "InventoryItemTags" WHERE "InventoryItemId" = ? AND "TagId" = ?', int(itemId), int(id));
     for (const id of wanted)
-        if (!has.has(id)) run(db, 'INSERT INTO "InventoryItemTags" ("InventoryItemId", "TagId") VALUES (?, ?)', int(itemId), int(id));
+        if (!has.has(id)) addItemTag(change, itemId, id);
 }
 
 /** Whether another row of the table has this name, ignoring case; exceptId: the row that may have it. */
@@ -142,7 +151,7 @@ export function nameTaken(db: Db, table: 'Categories' | 'Tags', name: string, ex
 
 /** Stores a category whose name has been checked; its Id. */
 export function insertCategory(change: StockChange, name: string, color: string | null, names?: Names): number {
-    const id = Number(change.db.prepare('INSERT INTO "Categories" ("Name", "Color", "LocationRequired") VALUES (?, ?, 0)').run(name, color).lastInsertRowid);
+    const id = insert(change.db, 'INSERT INTO "Categories" ("Name", "Color", "LocationRequired") VALUES (?, ?, 0)', name, color);
     names?.addCategory({ id, name, locationRequired: false, templateId: null });
     return id;
 }

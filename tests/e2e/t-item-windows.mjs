@@ -38,14 +38,14 @@ const csv = 'Type,Name,Quantity\nConsumable,Window Test,3\n', file = { name: 'it
 const count = () => db("select count(*) n from InventoryItems where Name='Window Test'")[0].n;
 const spoil = () => page.evaluate(() => { const token = document.getElementById('af-token'); token.dataset.was = token.value; token.value = 'x'; });
 const restore = () => page.evaluate(() => { const token = document.getElementById('af-token'); token.value = token.dataset.was; });
-let posts = 0; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/Inventory?handler=')) posts++; });
+let posts = 0; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/inventory/import')) posts++; });
 await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click(); await page.locator('#importModal.show').waitFor();
 await page.locator('#importModal input[type=file]').setInputFiles(file);
 await spoil(); await page.locator('#importModal button[type=submit]').click(); await page.locator('#import-alert:not(.d-none)').waitFor({ timeout: 10000 });
 ok(/out of date/.test(await page.locator('#import-alert').innerText()) && count() === 0, 'import refused: the reason is in the window', await page.locator('#import-alert').innerText());
 await restore();
 // No answer: the window stays open while the request runs, and its message is still there when it is opened again
-const importUrl = /handler=ImportCsv/, importAlert = page.locator('#import-alert'), submit = page.locator('#importModal button[type=submit]');
+const importUrl = /api\/inventory\/import/, importAlert = page.locator('#import-alert'), submit = page.locator('#importModal button[type=submit]');
 const reopen = async () => { await page.keyboard.press('Escape'); await page.locator('#importModal').waitFor({ state: 'hidden' });
   await page.locator('[data-bs-target="#importModal"]').click(); await page.locator('#importModal.show').waitFor(); };
 let lose; const lost = new Promise(done => { lose = done; });
@@ -56,8 +56,8 @@ ok(await page.locator('#importModal.show').isVisible() && await page.locator('#i
 lose(); await importAlert.filter({ hasText: 'No answer from the server' }).waitFor({ timeout: 10000 }); await page.unroute(importUrl); await reopen();
 ok(/may have been saved/.test(await importAlert.innerText()), 'import without an answer: opened again, the window still says so', await importAlert.innerText());
 // Over the size the server takes: said before anything is sent
-posts = 0; await page.locator('#importModal input[type=file]').setInputFiles({ ...file, buffer: Buffer.alloc(31e6, 'x') }); await submit.click();
-await importAlert.filter({ hasText: 'The file is larger than 28 MB.' }).waitFor({ timeout: 10000 }); ok(posts === 0, 'import: a file that is too large is not sent');
+posts = 0; await page.locator('#importModal input[type=file]').setInputFiles({ ...file, buffer: Buffer.alloc(2 * 1024 * 1024 + 1, 'x') }); await submit.click();
+await importAlert.filter({ hasText: 'The file is larger than 2 MB.' }).waitFor({ timeout: 10000 }); ok(posts === 0, 'import: a file that is too large is not sent');
 await page.locator('#importModal input[type=file]').setInputFiles(file);
 posts = 0;
 await Promise.all([page.waitForURL(/importResult=ok/), page.locator('#importModal button[type=submit]').dblclick()]);

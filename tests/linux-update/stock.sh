@@ -2,7 +2,7 @@
 # forward again (docs/linux-tests.md), sourced by scenarios.sh after n1.sh and notify.sh, whose helpers it uses (get,
 # post, admin_in, api_ready, api, setting, apply_v2).
 # N makes a category, a consumable at a new place with tags, two reusable items, a kit and one more item, edits one,
-# converts one and deletes one. N-1 must be able to do all that with them: open, edit, lend, take back, convert, delete,
+# converts one and deletes one, and imports three from a CSV file. N-1 must be able to do all that with them: open, edit, lend, take back, convert, delete,
 # and show one on the public page, with the page handlers of .NET or, once N-1 has step 10i, the routes of Node.
 # shellcheck shell=sh
 
@@ -57,6 +57,13 @@ opens() {
   [ "$r" = 200 ] && grep -q '"success":true' /tmp/page.html || { echo "EditItemData: $r $(head -c 200 /tmp/page.html)"; return 1; }
 }
 create() { sent /api/inventory/create "$1"; }
+# import_csv <row>...: a CSV file with these rows, all of which must be imported
+import_csv() {
+  printf '%s\n' 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags' "$@" >/tmp/items.csv
+  r=$(curl -s -o /tmp/api.out -w '%{http_code}' -b "$JARS/admin" --max-time 30 -H "RequestVerificationToken: $(cat "$JARS/admin.token")" \
+    -F 'csvFile=@/tmp/items.csv;type=text/csv' "$URL/api/inventory/import")
+  [ "$r" = 200 ] && grep -q '"result":"ok:' /tmp/api.out || { echo "import: $r $(head -c 200 /tmp/api.out)"; return 1; }
+}
 # lend_and_return <id> <pieces>: a checkout of an item, seen in its counter, and its return
 lend_and_return() {
   sent /api/inventory/checkout "{\"itemId\":$1,\"checkedOutBy\":\"ctest-kim\",\"quantity\":$2}" || return 1
@@ -95,6 +102,10 @@ s_n1_stock() {
   expect "N: the edited one" "$(drill_line)" '6 1 0 0 0 Regal Ü'
   expect "N: the converted one is reusable" "$(item 'Ctest Lampe' "ItemType || ' ' || CheckedOutCount")" '1 0'
   expect "N: the deleted one is gone, from the kit too" "$(item 'Ctest Weg' 'count(*)') $(sql "SELECT count(*) FROM KitComponents WHERE KitItemId = $K;")" '0 1'
+  check "N: three imported from a CSV file" import_csv 'Consumable,Ctest Import Kabel,20,5,CT-I1,Regal Ä,Ctest Eingelesen,2028-01-31,"Zwei
+Zeilen",Vorsicht,klein;import' 'Reusable,Ctest Import Zange,4,0,,Regal Ä,ctest eingelesen,,,,import' 'Reusable,Ctest Import Leiter,2,0,,,,,,,'
+  IK=$(item 'Ctest Import Kabel' Id) IZ=$(item 'Ctest Import Zange' Id) IL=$(item 'Ctest Import Leiter' Id)
+  expect "  ... one new category for both rows" "$(sql "SELECT count(*) || ' ' || count(DISTINCT CategoryId) FROM InventoryItems WHERE Id IN ($IK, $IZ) AND CategoryId IS NOT NULL;")" '2 1'
   sound N
 
   out=$(update rollback --keep-data --yes 2>&1)
@@ -104,8 +115,8 @@ s_n1_stock() {
   check "healthy on N-1 with N's data" wait_health 60
   check "N-1: the token" api_ready
   expect "N-1: its list opens" "$(get admin /Inventory)" 200
-  for n in Schrauben Bohrer Lampe Kit; do check "  ... with Ctest $n" grep -q "Ctest $n" /tmp/page.html; done
-  for i in "$S" "$D" "$L" "$K"; do check "N-1 opens the item $i for editing" opens "$i"; done
+  for n in Schrauben Bohrer Lampe Kit 'Import Kabel' 'Import Zange' 'Import Leiter'; do check "  ... with Ctest $n" grep -q "Ctest $n" /tmp/page.html; done
+  for i in "$S" "$D" "$L" "$K" "$IK" "$IZ" "$IL"; do check "N-1 opens the item $i for editing" opens "$i"; done
   expect "N-1: the tags of N" "$(tags_of 'Ctest Schrauben') $(tags_of 'Ctest Kit')" 'M8,klein klein'
   check "N-1 edits one" edit "$S" 'Ctest Schrauben 2' 100 90 'Regal 9' 'klein,neu'
   expect "  ... its row" "$(item 'Ctest Schrauben 2' "Quantity || ' ' || MinimumQuantity || ' ' || Location")" '90 1 Regal 9'
@@ -116,6 +127,12 @@ s_n1_stock() {
   check "  ... and again" convert "$L"
   check "N-1 shows one on the public page" page_post '/Settings?handler=TogglePublicItem' "itemId=$D" isPublic=true
   expect "  ... in its row" "$(item 'Ctest Bohrer' IsPublic)" 1
+  check "N-1 edits an imported one" edit "$IK" 'Ctest Import Kabel 2' 20 18 'Regal 9' 'import,neu'
+  expect "  ... its row" "$(item 'Ctest Import Kabel 2' "Quantity || ' ' || Location") $(tags_of 'Ctest Import Kabel 2')" '18 Regal 9 import,neu'
+  check "N-1 lends an imported one and takes it back" lend_and_return "$IZ" 4
+  check "N-1 converts an imported one" convert "$IK"
+  check "  ... lends it and takes it back" lend_and_return "$IK" 18
+  check "N-1 deletes an imported one" delete "$IL"
   check "N-1 deletes the consumable" delete "$S"
   check "N-1 deletes the kit" delete "$K"
   expect "N-1: both are gone" "$(sql "SELECT count(*) FROM InventoryItems WHERE Id IN ($S, $K);")" 0
@@ -128,6 +145,9 @@ s_n1_stock() {
   check "N again: lent and taken back" lend_and_return "$D" 1
   check "N again: converted" convert "$L"
   check "N again: deleted" delete "$L"
+  expect "N again: the imported ones" "$(sql "SELECT group_concat(Name || ' ' || Quantity || ' ' || ItemType, ', ') FROM (SELECT * FROM InventoryItems WHERE Id IN ($IK, $IZ, $IL) ORDER BY Id);")" \
+    'Ctest Import Kabel 2 18 1, Ctest Import Zange 4 1'
+  check "N again: an imported one lent and taken back" lend_and_return "$IZ" 1
   expect "N again: the edited one" "$(drill_line)" '7 1 0 0 0 Regal Ü'
   sound "N again"
 }

@@ -33,11 +33,11 @@ test('the search finds the stock writes it must know', () => {
     const all = findStockWrites(root);
     const inside = all.filter(w => w.inside).map(w => w.key);
     // A few that RunAsync guards today, so a broken search cannot pass by finding nothing
-    for (const key of ['InventoryService.cs :: CreateItemAsync :: InventoryRepository.CreateAsync',
+    for (const key of ['InventoryService.cs :: SetItemLocationAsync :: InventoryRepository.UpdateAsync',
         'InventoryService.cs :: SetItemCategoryAsync :: InventoryRepository.UpdateAsync',
         'LocationService.cs :: RenameAsync :: InventoryRepository.BulkUpdateLocationAsync'])
         assert.ok(inside.some(k => k.endsWith(key)), key);
-    // 20 after steps 10e and 10i-1c; it falls with every write that moves to Node
+    // 18 after step 10i; it falls with every write that moves to Node
     assert.ok(all.length > 15, `${all.length} writes found`);
 });
 

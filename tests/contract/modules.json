@@ -193,8 +193,7 @@
     "checks": [
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
-      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
-      "InventoryStore.Application/Services/NumberTemplateService.cs: TakeManyAsync"
+      "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync"
     ],
     "node": [
       "modules/clients/routes.ts",

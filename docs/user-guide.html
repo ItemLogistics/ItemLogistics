@@ -974,9 +974,9 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <h2><i class="fa-solid fa-file-csv"></i> CSV Import &amp; Export</h2>
       <h3>Exporting</h3>
       <p>Go to <strong>Reports</strong> and click <strong>Export inventory (CSV)</strong> (top right). A dated file is downloaded containing all items with all fields. The Checked Out, Lost Items and Jobs reports and the window of a client have the button <strong>Export CSV</strong> instead, which saves their own list. In these lists the columns are separated by semicolons if the app runs in German, as Excel expects it there, otherwise by commas. Staff cannot open Reports, but can export the list in the window of a client.</p>
-      <p>A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>, with the full-width form of one of these (<code>＝</code>, <code>＋</code>, <code>－</code>, <code>＠</code>), or with a tab, a carriage return or a line feed gets a leading apostrophe in every exported file, so that a spreadsheet shows it as text. Whole numbers such as <code>-5</code> or <code>+49301234</code> stay as they are. The import takes one such apostrophe off again.</p>
+      <p>A cell that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code>, with the full-width form of one of these (<code>＝</code>, <code>＋</code>, <code>－</code>, <code>＠</code>), or with a tab, a carriage return or a line feed gets a leading apostrophe in every exported file, so that a spreadsheet shows it as text. Whole numbers such as <code>-5</code> or <code>+49301234</code> stay as they are. The import takes one such apostrophe off again. So that every name comes back as it was, <strong>Export inventory (CSV)</strong> also adds one to a cell that already starts with apostrophes followed by such a sign.</p>
       <h3>Importing</h3>
-      <p>Requires Admin or Manager role. The Import button is not shown to Viewers.</p>
+      <p>Requires Admin or Manager role. The Import button is not shown to Staff and Viewers. A file can have up to 2 MB, 5,000 rows and 15,000 tags (those of all rows counted together); split a longer list into several files.</p>
       <ol>
         <li>Go to <strong>Inventory</strong> and click <strong>Import</strong></li>
         <li>Prepare a CSV file. The first row must be the header:</li>
@@ -986,20 +986,20 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <tr><th>Column</th><th>Required</th><th>Notes</th></tr>
         <tr><td>Type</td><td>Yes</td><td><code>Reusable</code> or <code>Consumable</code> (case-insensitive). Kits cannot be imported from CSV; build them in the app instead.</td></tr>
         <tr><td>Name</td><td>Yes</td><td>Item name</td></tr>
-        <tr><td>Quantity</td><td>Yes</td><td>Whole number, 0 or higher</td></tr>
+        <tr><td>Quantity</td><td>Yes</td><td>Whole number, 0 or higher. If the row ends before this column, the quantity is 0</td></tr>
         <tr><td>MinimumQuantity</td><td>No</td><td>Defaults to 0</td></tr>
         <tr><td>SKU</td><td>No</td><td>Leave blank to skip</td></tr>
         <tr><td>Location</td><td>No</td><td>Free text. A row without one fails if its category needs a location</td></tr>
-        <tr><td>Category</td><td>No</td><td>Category name - created automatically if it doesn't exist</td></tr>
+        <tr><td>Category</td><td>No</td><td>Category name - created automatically if it doesn't exist and the row is imported</td></tr>
         <tr><td>ExpiryDate</td><td>No</td><td>Format: <code>YYYY-MM-DD</code> (e.g. <code>2027-06-01</code>)</td></tr>
         <tr><td>Description</td><td>No</td><td>Free text</td></tr>
         <tr><td>ScanWarning</td><td>No</td><td>Free text</td></tr>
         <tr><td>Tags</td><td>No</td><td>One or more tag names separated by <code>;</code> (or commas inside a quoted field) - created automatically if they don't exist</td></tr>
       </table>
-      <p>After upload, a summary shows how many rows were imported and any rows that failed (with row number and reason).</p>
+      <p>After upload, a summary shows how many rows were imported and any rows that failed (the first five with row number and reason). If the window or the page shows an error instead, nothing was imported, unless it says that the answer was lost.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
-        Wrap field values in double-quotes if they contain commas. Use <code>""</code> to escape a literal quote within a quoted field.
+        Wrap field values in double-quotes if they contain commas or line breaks. Use <code>""</code> to escape a literal quote within a quoted field. If a quotation mark is missing or in the wrong place, the whole file is refused and the message names the row, because the rows after it could no longer be told apart. A mark inside an unquoted value, as in <code>Monitor 27"</code>, is fine.
       </div>
     </section>
 

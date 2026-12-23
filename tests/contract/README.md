@@ -268,10 +268,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
   `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
   `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
-  they move no other record. They were recorded from .NET as it was, its faults too; `page-items-edge` is Node's since
-  step 10i, recorded again when it took over, and `changes.mjs` names each one of the import that goes, but for one that went
-  with the page itself (step 10h): on an empty list the 18 records of Viewer and Staff no longer have the link "Add your
-  first item.", which did nothing for them. These records hold Node's answer.
+  they move no other record. Both are Node's since step 10i, recorded again when it took over. One record went with the page
+  itself (step 10h): on an empty list the 18 records of Viewer and Staff no longer have the link "Add your first item.",
+  which did nothing for them.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
@@ -497,6 +496,5 @@ those answers, and it must not fail the contract for them either.
     the maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `item-routes.test.ts`,
     `clients-routes.test.ts`).
 
-  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
-  silent redirect of `ImportCsv` for viewer and staff, the unified module-off answers of #85's
-  design note, and whether a sheet whose GHS and CAS views answered 404 is cached (`sds-attach-cid-only`).
+  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), the
+  unified module-off answers of #85's design note, and whether a sheet whose GHS and CAS views answered 404 is cached (`sds-attach-cid-only`).

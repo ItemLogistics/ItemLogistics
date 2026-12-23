@@ -171,7 +171,7 @@ function trimmed(form: Form, name: string): string | null {
 async function sentHttps({ c }: Request): Promise<Upload | 400 | 413> {
     if (/^multipart\/form-data/i.test(c.req.header('Content-Type') ?? '')) return readUpload(c, 'certFile', CERT_MAX_BYTES);
     const form = await readForm(c);
-    return form === null ? 413 : { file: null, form };
+    return form === null ? 413 : { file: null, form, waitedAt: null };
 }
 
 interface Checked {

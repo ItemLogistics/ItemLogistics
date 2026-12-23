@@ -15,8 +15,6 @@ public class LocationRepository : ILocationRepository
 
     public Task<Location?> GetByIdAsync(int id) => _context.Locations.FirstOrDefaultAsync(l => l.Id == id);
 
-    public Task<Location?> GetByNameAsync(string name) => _context.Locations.FirstOrDefaultAsync(l => l.Name == name);
-
     public async Task<Location> CreateAsync(Location location)
     {
         _context.Locations.Add(location);

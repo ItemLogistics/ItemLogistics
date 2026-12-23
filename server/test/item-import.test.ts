@@ -1,0 +1,234 @@
+// The rows of an item import (src/modules/inventory/import.ts, #65 step 10i): what each cell means, which rows and which whole
+// files are refused, that everything is saved or nothing, the numbers, the length of the answer, and that the exported
+// inventory comes back as it was. The route: item-import-route.test.ts; the quotation marks one by one: item-csv.test.ts.
+import assert from 'node:assert/strict';
+import { test, type TestContext } from 'node:test';
+import { fileText } from '../src/lib/csv-read.ts';
+import { openDb } from '../src/db/sqlite.ts';
+import { bookImport, MAX_ROWS, MAX_TAGS, readImport, resultText } from '../src/modules/inventory/import.ts';
+import { inventoryCsv } from '../src/modules/reports/csv.ts';
+import { itemTags, reportItems } from '../src/stock/items.ts';
+import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
+import { CONSUMABLE, items, REUSABLE, rows } from './item-helpers.ts';
+import { addItem, addTag } from './stock-read-helpers.ts';
+import { ALEX, english, refusal, sql } from './stock-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
+
+const HEADER = 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n';
+const BAD_QUOTE = (line: number): string => `Row ${line}: A quotation mark is missing or in the wrong place. Nothing was imported.`;
+const plural = (count: number, one: string, many: string): string => english(count === 1 ? one : many, count);
+
+function fixture(t: TestContext) {
+    const s = items(t);
+    const load = async (csv: string | Uint8Array, giveNumbers = false): Promise<string> => {
+        const file = await readImport(fileText(typeof csv === 'string' ? Buffer.from(csv) : csv), english);
+        const { imported, errors } = await s.book((change) => bookImport(change, file, giveNumbers));
+        return resultText(imported, [...file.errors, ...errors], english, plural);
+    };
+    const all = (columns: string): unknown[][] => rows(s.file, `SELECT ${columns} FROM InventoryItems ORDER BY Id`).map((r) => Object.values(r));
+    return { ...s, load, all, skus: () => all('SKU').flat() };
+}
+/** A row of a file for an item, with what else is in it by column. */
+const line = (name: string, { type = 'Consumable', quantity = '1', sku = '', place = '', category = '', tags = '' } = {}): string =>
+    `${type},${name},${quantity},,${sku},${place},${category},,,,${tags}\n`;
+
+test('every column, the two types in any case, and what an empty or a missing cell means', async (t) => {
+    const f = fixture(t);
+    const tools = f.category('Tools');
+    assert.equal(await f.load(HEADER + ' reusable , Drill ,5,2, DR-1 , Shelf A ,TOOLS,31.12.2026,"two\r\nlines",Sharp,"a; b,,A"\n\n  \nCONSUMABLE,Bolt\n'
+        + 'Consumable,Nut,,\nConsumable,Nail,3,many,,,Metal,,,,\n'), 'warn:3 imported, 1 failed. Row 7: Quantity must be a non-negative integer.');
+    assert.deepEqual(f.all('Name, Quantity, MinimumQuantity, ItemType, SKU, Location, CategoryId, ExpiryDate, Description, ScanWarning, LocationRequired, CreatedByUserId'), [
+        ['Drill', 5, 2, REUSABLE, 'DR-1', 'Shelf A', tools, '2026-12-31', 'two\r\nlines', 'Sharp', 0, ALEX.id],
+        ['Bolt', 0, 0, CONSUMABLE, null, null, null, null, null, null, 0, ALEX.id],
+        ['Nail', 3, 0, CONSUMABLE, null, null, tools + 1, null, null, null, 0, ALEX.id],
+    ]);
+    assert.deepEqual([f.tagsOf(1), f.names('Categories'), f.names('Locations')], [['a', 'b'], ['Tools', 'Metal'], ['Shelf A']]);
+    assert.deepEqual(f.logs().map((l) => [l['Action'], l['EntityId']]), [['Created', 1], ['Created', 2], ['Created', 3]]);
+    assert.deepEqual(f.messages().map((m) => m[1]), ['item.created', 'item.created', 'item.created']);
+    f.sound();
+});
+
+test('each check of a row, in its order, with the line of the file', async (t) => {
+    const f = fixture(t);
+    const place = f.category('Needs a place', true);
+    const cases: [string, string][] = [
+        ['Consumable', 'too few columns.'],
+        ['Table,', 'too few columns.'],
+        ['Table, ,-1', 'Name is required.'],
+        ['kit,Case,-1', "Kits can't be imported from CSV; build them in the app."],
+        ['Table,Case,-1', "Type must be 'Reusable' or 'Consumable' (got 'Table')."],
+        ['Consumable,Case,-1,,,,,never', 'Quantity must be a non-negative integer.'],
+        ['Consumable,Case,1.5', 'Quantity must be a non-negative integer.'],
+        ['Consumable,Case,2147483648', 'Quantity must be a non-negative integer.'],
+        ['Consumable,Case,1,,,,Needs a place,31/12/2026', "ExpiryDate must look like 2026-12-31 (got '31/12/2026')."],
+        ['Consumable,Case,1,,,,needs A PLACE', "Location is required for items in category 'Needs a place'."],
+    ];
+    const before = f.whole();
+    for (const [row, error] of cases) assert.equal(await f.load(`${HEADER}\n${row}\n`), `warn:0 imported, 1 failed. Row 3: ${error}`);
+    assert.equal(f.whole(), before);
+    assert.equal(await f.load(`${HEADER}Consumable,Case,1,,,Shelf,NEEDS a place\n`), 'ok:1 item imported successfully.');
+    assert.deepEqual(f.all('CategoryId, Location'), [[place, 'Shelf']]);
+    for (const text of ['', HEADER, `${HEADER}\n \n`]) assert.equal(await f.load(text), 'ok:0 items imported successfully.');
+});
+
+test('a mark that is missing or in the wrong place refuses the file, also when a mark further down closes the cell', async () => {
+    const read = (csv: string): Promise<string> => refusal(readImport(HEADER + csv, english));
+    assert.equal(await read('Consumable,Bolt,1\nConsumable,"Nut" M4,1\nConsumable,Nail,1\n'), BAD_QUOTE(3));
+    assert.equal(await read('Consumable,Bolt,1\nConsumable,"Nut,1\nConsumable,Nail,1\n'), BAD_QUOTE(3));
+    for (const type of ['Consumable', '  Consumable ', '\tREUSABLE\t', 'kit', '"Consumable"', ' " Reusable " '])
+        for (const end of ['\n', '\r', '\r\n'])
+            assert.equal(await read(`Consumable,"Bolt,1${end}${type.replaceAll('"', '""')},Nut,1${end}Consumable,Nail,1${end}Consumable,Monitor 27",1${end}`), BAD_QUOTE(2), JSON.stringify([type, end]));
+    // Good files: marks inside a cell, a description with lines, one with a type but no comma
+    const good = await readImport(`${HEADER}Consumable,Monitor 27",1\nReusable,"Say ""hi""",1,,,,,,"First, then\nConsumable\nmore, much more"\n`, english);
+    assert.deepEqual(good.rows.map((r) => [r.line, r.item.name, r.item.description]),
+        [[2, 'Monitor 27"', null], [3, 'Say "hi"', 'First, then\nConsumable\nmore, much more']]);
+});
+
+test('a file with the byte order mark of UTF-8 or UTF-16 is read', async (t) => {
+    const f = fixture(t);
+    const text = `\uFEFF${HEADER}Consumable,Säge,1\n`;
+    const big = Buffer.from(text, 'utf16le').swap16();
+    for (const bytes of [Buffer.from(text), Buffer.from(text, 'utf16le'), big]) assert.equal(await f.load(bytes), 'ok:1 item imported successfully.');
+    assert.deepEqual(f.all('Name'), [['Säge'], ['Säge'], ['Säge']]);
+});
+
+test('one apostrophe is taken off before a sign the export guards, and before more of them', async (t) => {
+    const f = fixture(t);
+    await f.load(`${HEADER}Consumable,'-20 °C freezer,1,0,'@1,,,,"'=1+1, ""x"""\nConsumable,'＝x,1,0,-5,,,,'t Hooft\nConsumable,''=x,1,0,'＠3,,,,'\n`
+        + "Consumable,'+5V supply,1,0,'＋1,,,,'－2\n");
+    assert.deepEqual(f.all('Name, SKU, Description'), [['-20 °C freezer', '@1', '=1+1, "x"'], ['＝x', '-5', "'t Hooft"], ["'=x", '＠3', "'"], ['+5V supply', '＋1', '－2']]);
+});
+
+test('a refused row leaves no category, location or tag behind, and the errors come in the order of the file', async (t) => {
+    const f = fixture(t);
+    f.category('Strict', true);
+    assert.equal(await f.load(HEADER + line('A', { category: 'Strict', tags: 'gone' }) + line('B', { category: 'New', quantity: 'x', place: 'Gone' })
+        + line('C', { category: 'Strict' }) + line('D') + line('', { category: 'Never' })),
+    "warn:1 imported, 4 failed. Row 2: Location is required for items in category 'Strict'. | Row 3: Quantity must be a non-negative integer."
+        + " | Row 4: Location is required for items in category 'Strict'. | Row 6: Name is required.");
+    assert.deepEqual([f.names('InventoryItems'), f.names('Categories'), f.names('Tags'), f.names('Locations')], [['D'], ['Strict'], [], []]);
+    f.sound();
+});
+
+test('an error nobody expected in the last row leaves nothing of the others', async (t) => {
+    const f = fixture(t);
+    f.template('N-');
+    sql(f.file, "CREATE TRIGGER Broken BEFORE INSERT ON InventoryItems WHEN NEW.Name = 'Last' BEGIN SELECT RAISE(ABORT, 'broken'); END");
+    const before = f.whole();
+    const csv = HEADER + line('First', { category: 'New', place: 'Shelf', tags: 'a;b' }) + line('Last');
+    await assert.rejects(f.load(csv), /broken/);
+    assert.equal(f.whole(), before);
+    sql(f.file, 'DROP TRIGGER Broken');
+    assert.equal(await f.load(csv), 'ok:2 items imported successfully.');
+    f.sound();
+});
+
+test('numbers are only given when asked for, by the category of the row, and never twice', async (t) => {
+    const f = fixture(t);
+    // Two templates that make the same numbers, and prefixes beyond A to Z
+    const first = f.template('GERÄT-', 1, 3), second = f.template('gerät-', 1, 3);
+    for (const [name, id] of [['One', first], ['Two', second]] as const) f.insert('Categories', { Name: name, LocationRequired: 0, NumberTemplateId: id });
+    f.reusable('Old', 1, 'gerät-002');
+    const csv = HEADER + line('a', { category: 'One' }) + line('b', { category: 'Two' }) + line('c', { category: 'One', sku: 'Gerät-005' }) + line('d', { category: 'two' })
+        + line('e', { category: 'One' }) + line('f', { category: 'New' }) + line('g') + line('h', { category: 'Two', sku: 'GERÄT-007', quantity: 'x' }) + line('i', { category: 'Two' });
+    assert.match(await f.load(csv, true), /^warn:8 imported, 1 failed\. Row 9:/);
+    const given = f.skus().slice(1) as (string | null)[];
+    assert.deepEqual(given, ['GERÄT-001', 'gerät-003', 'Gerät-005', 'gerät-004', 'GERÄT-006', null, null, 'gerät-008']);
+    const taken = f.skus().filter((sku) => sku !== null).map((sku) => String(sku).toUpperCase());
+    assert.equal(new Set(taken).size, taken.length);
+    assert.deepEqual(f.next(), [7, 9]);
+
+    await f.load(HEADER + line('j', { category: 'One' }));
+    assert.equal(f.skus().at(-1), null, 'not asked for');
+    f.sound();
+});
+
+test('a number template that is gone, or gives client numbers, refuses the row; a typed SKU needs none', async (t) => {
+    const f = fixture(t);
+    for (const [Name, id] of [['Gone', 99], ['Of clients', f.template('C-', 1, 1, CLIENT_NUMBER)]] as const)
+        f.insert('Categories', { Name, LocationRequired: 0, NumberTemplateId: id });
+    const csv = HEADER + line('a', { category: 'gone', place: 'Never', tags: 'never' }) + line('b', { category: 'Of clients' }) + line('c', { category: 'Gone', sku: 'S-1' });
+    const gone = 'This number template no longer exists. Choose another one or type a number.';
+    assert.equal(await f.load(csv, true), `warn:1 imported, 2 failed. Row 2: ${gone} | Row 3: ${gone}`);
+    assert.deepEqual([f.all('Name, SKU'), f.names('Locations'), f.names('Tags'), f.next()], [[['c', 'S-1']], [], [], [1]]);
+    assert.equal(await f.load(csv), 'ok:3 items imported successfully.', 'without numbers no template is asked');
+});
+
+test('five rows with cells of 5,000 characters fit into the address the answer becomes', async (t) => {
+    const f = fixture(t);
+    for (const cell of ['ä'.repeat(5_000), '😀'.repeat(5_000), `"${'x\r\n,'.repeat(1_250)}"`]) {
+        const result = await f.load(HEADER + `${cell},Bolt,1\n`.repeat(4) + `Consumable,Bolt,1,,,,,${cell}\nConsumable,Nut,1\n`);
+        assert.match(result, /^warn:1 imported, 5 failed\. Row 2: Type must be/);
+        assert.ok(encodeURIComponent(result).length < 4_000, String(result.length));
+        assert.ok(result.isWellFormed() && !/[\r\n]/.test(result) && result.includes('…'));
+    }
+    const long = f.category('😀'.repeat(300), true);
+    assert.ok(long > 0);
+    const result = await f.load(HEADER + line('x', { category: '😀'.repeat(300) }).repeat(5));
+    assert.ok(encodeURIComponent(result).length < 4_000 && result.isWellFormed() && result.includes('Row 2:'));
+    // Each error is cut to 200 characters, so a long name does not push the other rows out
+    const name = 'x'.repeat(1_500);
+    f.category(name, true);
+    const start = `: Location is required for items in category '${name}`;
+    assert.equal(await f.load(HEADER + line('x', { category: name }).repeat(6)),
+        `warn:0 imported, 6 failed. ${[2, 3, 4, 5, 6].map((n) => `${`Row ${n}${start}`.slice(0, 200)}…`).join(' | ')}`);
+});
+
+test('a file at the row limit is read, one more row refuses it; blank lines and the header do not count', async () => {
+    const full = `${HEADER}\n\n${line('x').repeat(MAX_ROWS)}\n`;
+    assert.equal((await readImport(full, english)).rows.length, 5_000);
+    assert.equal(await refusal(readImport(`${full}x\n`, english)), 'The file has more than 5000 rows. Split it into several files.');
+});
+
+test('a file with the most tags is read, one more refuses it; those of a refused row do not count', async () => {
+    const tags = (n: number): string => Array.from({ length: n }, (_, i) => i.toString(36)).join(';');
+    const full = `${HEADER}${line('x', { tags: tags(10) }).repeat(MAX_TAGS / 10)}${line('y', { quantity: 'x', tags: 'a;b' })}`;
+    assert.deepEqual([(await readImport(full, english)).rows.length, MAX_TAGS], [1_500, 15_000]);
+    assert.equal(await refusal(readImport(`${full}${line('z', { tags: 'a' })}`, english)),
+        'The rows of the file have more than 15000 tags in total. Split it into several files.');
+});
+
+test('the event loop is free again and again while a long file is read', async () => {
+    let turns = 0, reading = true;
+    const count = (): void => { if (reading) { turns++; setImmediate(count); } };
+    setImmediate(count);
+    await readImport(HEADER + line('x').repeat(MAX_ROWS), english);
+    reading = false;
+    assert.ok(turns >= 10, `${turns} turns`);
+});
+
+test('the exported inventory comes back as it was', async (t) => {
+    const f = fixture(t), other = fixture(t);
+    const names = ['=1+1', "'=1", "''-5", '-1', "'a", "''a", "'", 'Monitor 27"', '"quoted"', 'a, b; c', '＝x', "'＠x", '+49 30', '@home'];
+    const tools = f.category("'=Tools");
+    for (const [i, Name] of names.entries()) addItem(f.file, i + 1, i % 2 === 0 ? CONSUMABLE : REUSABLE, {
+        Name, Quantity: i, MinimumQuantity: 2, SKU: i % 3 === 0 ? null : `'-${i}`, Location: i % 4 === 0 ? null : `'=Shelf ${i % 2}`,
+        CategoryId: i % 5 === 0 ? null : tools, ExpiryDate: i % 2 === 0 ? null : '2027-02-28', Description: i % 3 === 0 ? 'First\nsecond, "third"\r\n=fourth' : null, ScanWarning: i % 4 === 1 ? '-careful' : null,
+    });
+    for (const [i, name] of ['=red', "'+blue", 'plain'].entries()) addTag(f.file, i + 1, name, i + 1, 5);
+    const exported = async (from: typeof f): Promise<string> => {
+        const db = openDb(from.file, { readOnly: true });
+        try {
+            return (await inventoryCsv((await reportItems(db)).items, await itemTags(db))).join('');
+        } finally {
+            db.close();
+        }
+    };
+    const csv = await exported(f);
+    assert.equal(await other.load(csv), `ok:${names.length} items imported successfully.`);
+    const sorted = (from: typeof f): string[] => from.all('Id, Name, ItemType, Quantity, MinimumQuantity, SKU, Location, ExpiryDate, Description, ScanWarning')
+        .map(([id, ...cells]) => JSON.stringify([...cells, from.tagsOf(Number(id)).sort()])).sort();
+    assert.deepEqual(sorted(other), sorted(f));
+    assert.deepEqual([other.names('Categories'), other.names('Tags').sort()], [f.names('Categories'), f.names('Tags').sort()]);
+    // The tags of an item come in the order they were made in; everything else of a second file is the same
+    const untagged = (text: string): string => text.replace(/[^,\n]*\n/g, '\n');
+    assert.equal(untagged(await exported(other)), untagged(csv));
+    other.sound();
+});
+
+test('the German texts', () => {
+    const texts = repositoryTexts();
+    const say = (imported: number, errors: { line: number; text: string }[]): string => resultText(imported, errors, texts.translator('de'), texts.plural('de'));
+    assert.equal(say(1, []), 'ok:1 Artikel importiert.');
+    assert.equal(say(2, [{ line: 9, text: 'b' }, { line: 3, text: 'a' }]), 'warn:2 importiert, 2 fehlgeschlagen. a | b');
+});

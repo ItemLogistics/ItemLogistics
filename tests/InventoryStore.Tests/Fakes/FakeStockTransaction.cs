@@ -6,5 +6,4 @@ namespace InventoryStore.Tests.Fakes;
 public class FakeStockTransaction : IStockTransaction
 {
     public Task<T> RunAsync<T>(Func<Task<T>> work) => work();
-    public void AfterCommit(Func<Task> message) { }
 }

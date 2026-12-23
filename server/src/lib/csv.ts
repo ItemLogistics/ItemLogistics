@@ -29,7 +29,7 @@ function isLong(text: string): boolean {
 /**
  * A text that starts with =, +, -, @ (or the full-width form of one), a tab, a carriage return or a line feed gets a
  * leading apostrophe, so a spreadsheet shows it as text; a whole number stays as it is. The import of the inventory
- * takes the apostrophe off again (InventoryService.ParseCsvLine, the same signs).
+ * takes the apostrophe off again (modules/inventory/import.ts, the same signs).
  */
 export const guarded = (text: string): string =>
     (/^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !isLong(text) ? `'${text}` : text);

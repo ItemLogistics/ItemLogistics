@@ -50,6 +50,7 @@
 {"method":"POST","pattern":"/api/inventory/edit","roles":"Admin,Manager"},
 {"method":"GET","pattern":"/api/inventory/form-data","roles":"*"},
 {"method":"POST","pattern":"/api/inventory/found","roles":"Admin,Manager"},
+{"method":"POST","pattern":"/api/inventory/import","roles":"Admin,Manager"},
 {"method":"GET","pattern":"/api/inventory/item/{id:int}","roles":"*"},
 {"method":"POST","pattern":"/api/inventory/kit/checkin","roles":"Admin,Manager,Staff"},
 {"method":"POST","pattern":"/api/inventory/kit/checkout","roles":"Admin,Manager,Staff"},

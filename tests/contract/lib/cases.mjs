@@ -167,10 +167,10 @@ export function expand(c, off = false) {
 
 // runCase(who, c, identity, lang, options): sends the case and returns the record to compare.
 export async function runCase(who, c, identity, lang, options) {
-    const { method, path, json, owner, csrf, tokenOf, statusOnly } = c;
+    const { method, path, json, files, owner, csrf, tokenOf, statusOnly } = c;
     const bytes = c.bytes || !!c.firstBytes;
     const form = typeof c.form === 'function' ? c.form({ lang }) : c.form;
-    const res = await who.request(identity, { method, path, lang, form, json, owner, csrf, tokenOf, bytes });
+    const res = await who.request(identity, { method, path, lang, form, json, files, owner, csrf, tokenOf, bytes });
     return caseRecord(res, c, statusOnly ? { ...options, statusOnly } : options);
 }
 

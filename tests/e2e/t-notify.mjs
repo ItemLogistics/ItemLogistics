@@ -118,11 +118,11 @@ const hangId = await endpoint('hang', 'item.checkout'); only(hangId); await drai
 const nodes = readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => { try { const c = readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); return c.includes('serve') && c.includes(file); } catch { return false; } });
 ok(nodes.length === 1, 'the Node server of the app found', JSON.stringify(nodes));
 // Within the send's timeout (1 s here), so in the receiver's handler as the send arrives, with no wait between: paused
-// as `notify pause` does it, then a second change written as QueuedMessages writes it in its stock change, so that it
+// as `notify pause` does it, then a second change written as a stock change writes it, so that it
 // is committed and not yet fanned out, then Node is killed
 const killed = new Promise(resolve => { onHang = () => {
   db("insert into NodeState(Key,Value) values('notify.paused','1') on conflict(Key) do update set Value='1'");
-  db("insert into Notifications (Kind, Name, Payload, Source, CreatedAt) values ('event', 'item.checkout', ?, 'dotnet', ?)", JSON.stringify({
+  db("insert into Notifications (Kind, Name, Payload, Source, CreatedAt) values ('event', 'item.checkout', ?, 'node', ?)", JSON.stringify({
     item: { id: tools[7].Id, name: tools[7].Name, sku: null, quantity: 51 }, actor: 'admin', checkedOutBy: 'Finn', quantity: 1 }), Date.now());
   const inFlight = db("select State from NotificationDeliveries where Channel='webhook' and Target=? order by Id", String(hangId)).map(r => r.State).join();
   const unexpanded = db('select max(Id) m from Notifications')[0].m > mark();

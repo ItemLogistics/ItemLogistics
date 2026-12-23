@@ -106,7 +106,7 @@ internal sealed class NodeForwarding(RequestDelegate next, NodeServer node, IHtt
                     request.Headers.TryAddWithoutValidation(name, value.ToString());
             request.Headers.Add(NodeHostRules.KeyHeader, key);
             request.Headers.Add(NodeHostRules.CultureHeader, Texts.Current.Code);
-            // The monotonic clock, in ns: 12 s after it Node books nothing, so never after the 503 of Config (guard.ts bookingTime)
+            // The monotonic clock, in ns: 12 s after it (or after an upload) Node books nothing, so never after the 503 of Config (guard.ts)
             request.Headers.Add("X-Internal-Sent", $"{System.Diagnostics.Stopwatch.GetTimestamp()}");
             if (context.User.Identity?.IsAuthenticated == true) // the roles the app's sign-in check gave, as IsInRole, and who it is
             {

@@ -93,28 +93,6 @@ async function sendFromWindow(form, alertEl, send) {
     }
 }
 
-// Sends the form to a page handler, which leads to the page with the result. Any other answer (400, 413) is a message.
-function sendItemForm(form, handler, alertEl) {
-    return sendFromWindow(form, alertEl, async function () {
-        if (navigator.onLine === false) throw noConnection();
-        // Not apiFetch: it takes a sign-in that ended while the request ran for one that ended before it
-        var res = await fetch('/Inventory?handler=' + handler, { method: 'POST', body: new FormData(form) });
-        if (refusedAtSignIn(res)) throw t('You have been signed out. Nothing was saved.');
-        if (!res.redirected) await throwIfFailed(res);
-        return res.redirected ? res.url : '/Inventory';
-    });
-}
-
-// The sign-in page says where it was asked for: at the request itself, which was not carried out then, or at the page with the
-// result, after the work was done. In the second case it is the way to the result.
-function refusedAtSignIn(res) {
-    if (res.status === 401) return true;
-    var at = res.redirected ? new URL(res.url) : null;
-    if (!at || at.pathname !== '/Auth/Login') return false;
-    var back = at.searchParams.get('ReturnUrl');
-    return !back || new URL(back, at.origin).searchParams.has('handler');
-}
-
 function showInWindow(alertEl, msg) {
     alertEl.className = 'alert alert-danger mb-3';
     fillAlert(alertEl, msg);

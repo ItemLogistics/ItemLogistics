@@ -13,6 +13,30 @@ export interface Upload {
     readonly file: Uint8Array | null;
     /** The text fields. */
     readonly form: Form;
+    /** The last moment (performance.now) at which the body was not all sent yet; null when it came too fast to tell (bookingTime). */
+    readonly waitedAt: number | null;
+}
+
+const LOOK_MS = 100;
+
+/**
+ * bodyUpTo, and the last moment at which the sender still had something to send. That is not the moment the last piece was
+ * read: Node may have stood still since it came, for longer than the .NET app waits. So only a turn of the event loop that
+ * looked for data and found none counts, with the time from before the look: whatever came later was sent later.
+ */
+async function bodyAndWait(request: Request, limit: number): Promise<{ body: Uint8Array | null; waitedAt: number | null }> {
+    let pieces = 0, waitedAt: number | null = null;
+    // A timer runs before the event loop reads from the connections, setImmediate right after it
+    const looks = setInterval(() => {
+        const at = performance.now(), before = pieces;
+        setImmediate(() => { if (pieces === before) waitedAt = at; });
+    }, LOOK_MS);
+    try {
+        const body = await bodyUpTo(request, limit, () => { pieces++; });
+        return { body, waitedAt };
+    } finally {
+        clearInterval(looks);
+    }
 }
 
 /**
@@ -21,7 +45,7 @@ export interface Upload {
  */
 export async function readUpload(c: Context, field: string, maxBytes: number): Promise<Upload | 400 | 413> {
     const type = c.req.header('Content-Type') ?? '';
-    const body = await bodyUpTo(c.req.raw, maxBytes + REST);
+    const { body, waitedAt } = await bodyAndWait(c.req.raw, maxBytes + REST);
     if (!MULTIPART.test(type)) return 400;
     if (body === null) return 413;
     const texts: [string, string][] = [], files: [string, File][] = [];
@@ -40,6 +64,6 @@ export async function readUpload(c: Context, field: string, maxBytes: number): P
     const form = Object.assign((name: string) => texts.filter(named(name)).map(([, value]) => value),
         { names: texts.map(([name]) => name), files: files.map(([name]) => name) });
     const file = files.find(named(field))?.[1];
-    if (file === undefined || file.size === 0) return { file: null, form };
-    return file.size > maxBytes ? 413 : { file: new Uint8Array(await file.arrayBuffer()), form };
+    if (file === undefined || file.size === 0) return { file: null, form, waitedAt };
+    return file.size > maxBytes ? 413 : { file: new Uint8Array(await file.arrayBuffer()), form, waitedAt };
 }

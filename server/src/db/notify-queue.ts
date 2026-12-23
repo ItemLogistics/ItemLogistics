@@ -6,7 +6,7 @@
 // the fan-out its plan as a function: src/db imports only node: modules and its own files.
 import { randomBytes } from 'node:crypto';
 import { EXPANDED_TO } from './notify-data.ts';
-import { all, get, int, run, scalar, type Db } from './sqlite.ts';
+import { all, get, insert, int, run, scalar, type Db } from './sqlite.ts';
 
 /** NodeState: "1" while an operator has paused the sender (server.mjs notify pause). */
 export const PAUSED = 'notify.paused';
@@ -29,8 +29,7 @@ export const hasQueue = (db: Db): boolean =>
 
 /** A producer's insert, inside the caller's transaction (a sign-in's start, later Node's stock changes); its id. */
 export function enqueue(db: Db, kind: Kind, name: string, payloadText: string, now: number): number {
-    return Number(db.prepare('INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES (?, ?, ?, ?, ?)')
-        .run(kind, name, payloadText, 'node', int(now)).lastInsertRowid);
+    return insert(db, 'INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES (?, ?, ?, ?, ?)', kind, name, payloadText, 'node', int(now));
 }
 
 const fact = (db: Db, key: string): string | undefined => scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', key) as string | undefined;

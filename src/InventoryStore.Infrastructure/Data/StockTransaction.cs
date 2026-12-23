@@ -9,7 +9,6 @@ public class StockTransaction : IStockTransaction
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
     private readonly AppDbContext _context;
-    private readonly List<Func<Task>> _messages = new();
     private bool _running;
     private bool _failed;
 
@@ -29,14 +28,11 @@ public class StockTransaction : IStockTransaction
             await using var transaction = await _context.Database.BeginTransactionAsync();
             result = await work();
             if (_failed) throw new InvalidOperationException("A part of this stock change failed, so none of it was saved.");
-            // Queued with the change (#65 step 6, QueuedMessages): a message that cannot be written fails the change
-            foreach (var message in _messages) await message();
             await transaction.CommitAsync();
         }
         finally
         {
             // After a failure the context still holds the unsaved values, and the next save would store them.
-            _messages.Clear();
             _context.ChangeTracker.Clear();
             _running = false;
             _failed = false;
@@ -56,12 +52,6 @@ public class StockTransaction : IStockTransaction
     }
 
     internal static Task PauseAsync(Func<Task> work) => PauseAsync(async () => { await work(); return true; });
-
-    public void AfterCommit(Func<Task> message)
-    {
-        if (!_running) throw new InvalidOperationException("Messages can only be added while a stock change is running.");
-        _messages.Add(message);
-    }
 
     private async Task<T> JoinAsync<T>(Func<Task<T>> work)
     {

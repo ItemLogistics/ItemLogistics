@@ -50,8 +50,8 @@ const ASCII = /^[\x00-\x7f]*$/;
 /** string.ToUpperInvariant as OrdinalIgnoreCase sees it (ASCII text as JavaScript maps it: only a-z change). */
 export const upperOrdinal = (text: string): string => (ASCII.test(text) ? text.toUpperCase() : mapChars(text, upperChar));
 
-/** string.ToLower() on a server without a locale (the invariant culture). */
-export const toLowerNet = (text: string): string => mapChars(text, lowerChar);
+/** string.ToLower() on a server without a locale (the invariant culture); ASCII text as in upperOrdinal. */
+export const toLowerNet = (text: string): string => (ASCII.test(text) ? text.toLowerCase() : mapChars(text, lowerChar));
 
 /** string.Equals(a, b, StringComparison.OrdinalIgnoreCase). */
 export const equalsIgnoreCase = (a: string, b: string): boolean => a.length === b.length && upperOrdinal(a) === upperOrdinal(b);

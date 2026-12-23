@@ -1,5 +1,4 @@
-// DateInput.Parse ported (src/lib/date-input.ts) on the rows of tests/fixtures/date-input.json, which the xUnit theory
-// in TextsTests.cs reads too. A row with an offset depends on the time zone of the process, so each zone runs in a child
+// Typed dates (src/lib/date-input.ts) on the rows of tests/fixtures/date-input.json, whose answers were taken from .NET. A row with an offset depends on the time zone of the process, so each zone runs in a child
 // process with its TZ, and only the rows without a zone and those of that zone count.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

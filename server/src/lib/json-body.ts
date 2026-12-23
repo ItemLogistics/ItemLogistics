@@ -283,11 +283,13 @@ export async function isJsonNull(c: Context, maxBytes?: number): Promise<boolean
 /**
  * The body, or null when it has more than `limit` bytes. It is read to its end either way, the rest without being kept: with
  * a body left unread the server closes the connection after half a second, and the .NET app could be using it again by then.
+ * onPiece: called for each piece that came.
  */
-export async function bodyUpTo(request: Request, limit: number): Promise<Uint8Array | null> {
+export async function bodyUpTo(request: Request, limit: number, onPiece?: () => void): Promise<Uint8Array | null> {
     const chunks: Uint8Array[] = [];
     let size = 0;
     for await (const chunk of request.body ?? []) {
+        onPiece?.();
         size += chunk.byteLength;
         if (size <= limit) chunks.push(chunk);
         else chunks.length = 0;

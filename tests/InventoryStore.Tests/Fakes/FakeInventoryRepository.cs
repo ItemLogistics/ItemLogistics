@@ -10,13 +10,6 @@ public class FakeInventoryRepository : IInventoryRepository
     public Task<InventoryItem?> GetByIdAsync(int id) => Task.FromResult(Items.FirstOrDefault(i => i.Id == id));
     public Task UpdateAsync(InventoryItem item) => Task.CompletedTask;
 
-    public Task<InventoryItem> CreateAsync(InventoryItem item)
-    {
-        item.Id = Items.Count + 1;
-        Items.Add(item);
-        return Task.FromResult(item);
-    }
-
     public Task BulkUpdateLocationAsync(string from, string? to)
     {
         foreach (var item in Items.Where(i => i.Location == from)) item.Location = to;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { efDate, int, openDb, roundTripDate, run, runScript, scalar, walNormal, withImmediate } from '../src/db/sqlite.ts';
+import { all, efDate, insert, int, keepStatements, openDb, roundTripDate, run, runScript, scalar, walNormal, withImmediate } from '../src/db/sqlite.ts';
 import { tempFolder } from './db-helpers.ts';
 
 test('a whole number bound as BigInt stays an integer; a JS number would be stored as REAL', () => {
@@ -69,5 +69,22 @@ test('walNormal sets synchronous NORMAL in WAL mode only; another journal mode k
     const db = openDb(join(dir, 'wal.db'));
     assert.equal(walNormal(db, false), false);
     assert.equal(scalar(db, 'PRAGMA synchronous'), FULL);
+    db.close();
+});
+
+test('keepStatements prepares each statement once, only while it runs, also after an error', () => {
+    const db = openDb(':memory:');
+    db.exec('CREATE TABLE T (Id INTEGER PRIMARY KEY, Name TEXT)');
+    let prepared = 0;
+    const counting = new Proxy(db, { get: (target, key) => {
+        if (key === 'prepare') prepared++;
+        const value = Reflect.get(target, key) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+    } });
+    const add = (name: string): number => insert(counting, 'INSERT INTO T (Name) VALUES (?)', name);
+    assert.deepEqual(keepStatements(counting, () => ['a', 'b', 'c'].map((name) => add(name) + keepStatements(counting, () => all(counting, 'SELECT * FROM T').length))), [2, 4, 6]);
+    assert.equal(prepared, 2);
+    assert.throws(() => keepStatements(counting, () => { add('d'); throw new Error('no'); }), /no/);
+    assert.deepEqual([add('e'), add('f'), prepared], [5, 6, 5]);
     db.close();
 });

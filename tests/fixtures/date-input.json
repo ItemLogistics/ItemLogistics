@@ -1,5 +1,5 @@
 {
- "about": "DateInput.Parse (Application/Localization/DateInput.cs) and its Node port (server/src/lib/date-input.ts, #65 step 7): text and the date it means as yyyy-MM-dd, or null for no date. Read by TextsTests.cs (in the languages en, de and en-GB) and server/test/date-input.test.ts. A row with a zone has an offset that is converted to the server's local time: it is checked only in a process running in that time zone (TZ). The dates were taken from .NET 11.",
+ "about": "Typed dates (server/src/lib/date-input.ts, #65 step 7): text and the date it means as yyyy-MM-dd, or null for no date. Read by server/test/date-input.test.ts. A row with a zone has an offset that is converted to the server's local time: it is checked only in a process running in that time zone (TZ). The dates were taken from .NET 11.",
  "rows": [
   {"text":"2026-05-06","date":"2026-05-06"},
   {"text":" 06.05.2026 ","date":"2026-05-06"},

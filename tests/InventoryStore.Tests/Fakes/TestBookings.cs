@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace InventoryStore.Tests.Fakes;
 
-// Bookings of one item as a .NET stock change makes them: read, check, write, messages, all in StockTransaction.RunAsync. The
+// Bookings of one item as a .NET stock change makes them: read, check, write, all in StockTransaction.RunAsync. The
 // app's own are Node's (server/src/stock, #65 step 10); the tests of StockTransaction and of a restore need some beside theirs.
 public static class TestBookings
 {
@@ -20,8 +20,6 @@ public static class TestBookings
             await db.SaveChangesAsync();
             drill.CheckedOutCount += quantity;
             await services.Save(drill, "CheckOut");
-            services.GetRequiredService<IStockTransaction>().AfterCommit(() => services.GetRequiredService<IWebhookService>().DispatchAsync("item.booked", new { item = drill.Name, by = who, quantity }));
-            services.GetRequiredService<IStockTransaction>().AfterCommit(() => services.GetRequiredService<IWebhookService>().DispatchAsync("item.checkout", new { item }));
             return record.Id;
         });
 

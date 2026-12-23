@@ -96,24 +96,11 @@ public class LocationService : ILocationService
     public async Task<string> FindOrCreateAsync(string name)
     {
         name = Required(name);
-        // The exact spelling comes first
-        if (await _locations.GetByNameAsync(name) is not null) return name;
-
-        _spellings ??= await SpellingsAsync();
-        if (_spellings.TryGetValue(name, out var known) && await _locations.GetByNameAsync(known) is null)
-            (_spellings = await SpellingsAsync()).TryGetValue(name, out known);
-        if (known is not null) return known;
+        if (SameName(await _locations.GetAllAsync(), name) is { } known) return known.Name;
 
         await _locations.CreateAsync(new Location { Name = name });
-        _spellings.Add(name);
         return name;
     }
-
-    // Read only once per request, because an import can ask for thousands of names
-    private HashSet<string>? _spellings;
-
-    private async Task<HashSet<string>> SpellingsAsync() =>
-        (await _locations.GetAllAsync()).Select(l => l.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Compared here, because SQLite ignores the case only for the letters A to Z
     private static Location? SameName(IEnumerable<Location> locations, string name)

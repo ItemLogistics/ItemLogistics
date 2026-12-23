@@ -9,7 +9,6 @@ public class FakeLocationRepository : ILocationRepository
 
     public Task<IReadOnlyList<Location>> GetAllAsync() => Task.FromResult<IReadOnlyList<Location>>(Locations.ToList());
     public Task<Location?> GetByIdAsync(int id) => Task.FromResult(Locations.FirstOrDefault(l => l.Id == id));
-    public Task<Location?> GetByNameAsync(string name) => Task.FromResult(Locations.FirstOrDefault(l => l.Name == name));
     public Task UpdateAsync(Location location) => Task.CompletedTask;
     public Task DeleteAsync(Location location) { Locations.Remove(location); return Task.CompletedTask; }
 

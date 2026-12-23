@@ -67,8 +67,8 @@ export function freeNumbers(db: Db, t: NumberTemplate, count: number, alsoInUse:
     known?: ReadonlySet<string>): FreeNumber[] {
     const free: FreeNumber[] = [];
     for (let start = t.next; free.length < count;) {
-        // A few more than needed, because typed numbers can be among them
-        const batch = Math.min(Math.max(count - free.length + 10, 10), 500);
+        // A few more than needed, because typed numbers can be among them; with known no look costs a read
+        const batch = known === undefined ? Math.min(count - free.length + 10, 500) : count - free.length;
         const candidates = Array.from({ length: batch }, (_, i) => ({ number: formatNumber(t, start + i), value: start + i }))
             .filter((c) => !alsoInUse.has(upperOrdinal(c.number)));
         const used = known ?? numbersInUse(db, candidates.map((c) => c.number));
@@ -79,7 +79,7 @@ export function freeNumbers(db: Db, t: NumberTemplate, count: number, alsoInUse:
 }
 
 /**
- * Takes the next free numbers of a template (NumberTemplateService.TakeManyAsync): none without a template, for a count of
+ * Takes the next free numbers of a template: none without a template, for a count of
  * 0 or while the module is off; refused when the template is gone or gives numbers of the other kind. alsoInUse, known: as
  * for freeNumbers.
  */
