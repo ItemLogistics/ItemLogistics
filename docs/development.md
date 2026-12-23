@@ -9,7 +9,8 @@ How the repository is laid out, and how to build, run and test the server. How t
 server/src/          the server: TypeScript, run by Node without a build step
 server/wwwroot/      scripts, style sheets, pictures and libraries of the pages; the scripts of one module are in
                      server/src/modules/<key>/js
-server/texts/        translations; the English texts are in the code
+server/texts/        translations; the English texts are in the code; the translations only one module uses are in
+                     server/src/modules/<key>/de.json
 server/api-docs/     Swagger UI for the documentation of the Public API
 server/data/         the time zones a site can choose
 server/test/         tests of the server

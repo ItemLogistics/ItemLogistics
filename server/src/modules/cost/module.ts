@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const cost = {
     key: 'cost', name: N('Cost & Valuation'), icon: 'bi-cash-coin', enabledByDefault: false,
@@ -7,4 +8,5 @@ export const cost = {
     panel: true, // the valuation
     scripts: ['/js/settings-cost.js'],
     tables: ['ItemCosts'],
+    texts: { de },
 } as const satisfies Module;

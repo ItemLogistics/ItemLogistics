@@ -132,16 +132,17 @@ test('a key of a manifest is written only there', () => {
     assert.deepEqual(found.sort(), MODULES.flatMap((m) => settingsOf(m).map(([, s]) => `modules/${m.key}/module.ts: ${s.key}`)).sort());
 });
 
-test('a manifest imports only its types and N, and the registry no package', () => {
+test('a manifest imports only its types, N and its translations, and the registry no package', () => {
     assert.equal(manifests.length, MODULES.length);
-    const imports = (file: string): RegExpMatchArray[] => [...code(file).matchAll(/^(?:import|export)\s+(type\s)?[^;]*?from\s+'([^']+)';/gm)];
-    for (const file of manifests) assert.deepEqual(imports(file).map((m) => m[0]), ["import { N, type Module } from '../manifest.ts';"], file);
+    const imports = (file: string): RegExpMatchArray[] => [...code(file).matchAll(/^(?:import|export)\s+(type\s)?[^;]*?from\s+'([^']+)'(?: with \{ type: 'json' \})?;/gm)];
+    for (const file of manifests) assert.deepEqual(imports(file).map((m) => m[0]), ["import { N, type Module } from '../manifest.ts';", "import de from './de.json' with { type: 'json' };"], file);
     const seen = new Set<string>(), packages: string[] = [];
     const follow = (file: string): void => {
         if (seen.has(file)) return;
         seen.add(file);
         for (const [, type, from] of imports(file)) {
             if (type !== undefined) continue;
+            if (from!.endsWith('.json')) continue;
             if (from!.startsWith('.')) follow(join(dirname(file), from!)); else if (!from!.startsWith('node:')) packages.push(`${file}: ${from}`);
         }
     };

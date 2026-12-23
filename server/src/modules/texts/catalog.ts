@@ -1,7 +1,10 @@
-// The translations: the <code>.json files (server/texts), read
-// once at start. English is the key language: its file is optional, and a text without a translation stays English.
+// The translations, joined once at start: the <code>.json files (server/texts) and those of the modules. English is the
+// key language: its file is optional, and a text without a translation stays English.
 //
-// Where the files are (the first that applies):
+// A text that only the folder of one module uses is in modules/<key>/<code>.json. The manifest imports that file, so it is
+// part of the bundle. Every other text is in server/texts. test/texts-used.test.ts says where a text belongs.
+//
+// Where the files of server/texts are (the first that applies):
 // 1. ITEMLOGISTICS_NODE_TEXTS: a folder, absolute or relative to the folder of the server file.
 // 2. texts/ next to the server file: the shipped layout, server.mjs and texts/de.json side by side.
 // 3. ../texts from the server file: the repository, server/texts for both server/src/main.ts and server/dist/server.mjs.
@@ -12,8 +15,9 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { ConfigError } from '../../config.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { format, type TextValue } from '../../lib/texts.ts';
+import type { Module } from '../manifest.ts';
 
-// To add a language, add it here, its name in pages/layout/nav.ts and its json file.
+// To add a language, add it here, its name in pages/layout/nav.ts, its json file and those of the modules.
 export const LANGUAGES: readonly string[] = ['en', 'de'];
 export const DEFAULT_LANGUAGE = 'en';
 
@@ -23,7 +27,7 @@ export type TranslatePlural = (count: number, one: string, many: string, ...valu
 
 export interface Texts {
     readonly folder: string;
-    // The translations of one language, in the order of its file; empty for English. undefined for an unknown code.
+    // The translations of one language, those of the modules sorted in; empty for English. undefined for an unknown code.
     catalog(code: string): ReadonlyMap<string, string> | undefined;
     // The catalog as .NET's JsonSerializer writes it (default encoder): the body of /i18n/<code>.js.
     json(code: string): string | undefined;
@@ -63,6 +67,11 @@ function readCatalog(folder: string, code: string): Map<string, string> {
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
         throw new ConfigError(`${file} must hold one object of texts`);
+    return checked(file, parsed);
+}
+
+/** The texts of a file. */
+function checked(file: string, parsed: object): Map<string, string> {
     const catalog = new Map<string, string>();
     for (const [key, value] of Object.entries(parsed)) {
         if (typeof value !== 'string') throw new ConfigError(`${file}: the translation of '${key.slice(0, 60)}' is not a text`);
@@ -72,8 +81,40 @@ function readCatalog(folder: string, code: string): Map<string, string> {
     return catalog;
 }
 
-export function loadTexts(folder: string): Texts {
-    const catalogs = new Map(LANGUAGES.map((code) => [code, readCatalog(folder, code)] as const));
+/** Whether a text stands before another in the files: by its letters without case, then capitals first. */
+function before(a: string, b: string): boolean {
+    const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+    return x === y ? a < b : x < y;
+}
+
+/** Two catalogs as one: each keeps its own order, and of the two next texts the first one comes first. */
+function sortIn(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): Map<string, string> {
+    const joined = new Map<string, string>(), rest = [...b];
+    for (const entry of a) {
+        while (rest.length > 0 && before(rest[0]![0], entry[0])) joined.set(...rest.shift()!);
+        joined.set(...entry);
+    }
+    for (const entry of rest) joined.set(...entry);
+    return joined;
+}
+
+/** The texts of the folder and of the modules. The same text in two files stops the start: one would win unseen. */
+function joinCatalog(folder: string, modules: readonly Pick<Module, 'key' | 'texts'>[], code: string): Map<string, string> {
+    const files = [{ file: join(folder, `${code}.json`), catalog: readCatalog(folder, code) }];
+    for (const { key, texts } of modules) {
+        const own = texts?.[code], file = `${code}.json of the module ${key}`;
+        if (own !== undefined) files.push({ file, catalog: checked(file, own) });
+    }
+    const first = new Map<string, string>();
+    for (const { file, catalog } of files) for (const text of catalog.keys()) {
+        if (first.has(text)) throw new ConfigError(`the text '${text.slice(0, 60)}' is in two files: ${first.get(text)} and ${file}`);
+        first.set(text, file);
+    }
+    return files.map(({ catalog }) => catalog).reduce(sortIn);
+}
+
+export function loadTexts(folder: string, modules: readonly Pick<Module, 'key' | 'texts'>[]): Texts {
+    const catalogs = new Map(LANGUAGES.map((code) => [code, joinCatalog(folder, modules, code)] as const));
     const jsons = new Map([...catalogs].map(([code, map]) => [code, toJson(Object.fromEntries(map), 'default')] as const));
     const versions = new Map(
         [...jsons].map(([code, json]) => [code, createHash('sha256').update(json, 'utf8').digest('hex').slice(0, 12)] as const),

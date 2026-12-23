@@ -1,0 +1,23 @@
+{
+  "(deleted item)": "(gelöschter Artikel)",
+  "Chemical": "Stoff",
+  "Could not load safety data sheets.": "Sicherheitsdatenblätter konnten nicht geladen werden.",
+  "Hazards": "Gefahren",
+  "Hazards:": "Gefahrenhinweise:",
+  "Look up chemical hazard data (GHS) for items from PubChem and keep it on file.": "Gefahrstoffdaten (GHS) zu Artikeln bei PubChem nachschlagen und speichern.",
+  "No exact chemical match for \"{0}\".": "Kein genauer Treffer für den Stoff „{0}“.",
+  "No safety data attached.": "Keine Sicherheitsdaten angehängt.",
+  "No safety data sheets yet. Attach one from an item's edit panel.": "Noch keine Sicherheitsdatenblätter. Sie werden beim Bearbeiten eines Artikels hinzugefügt.",
+  "No SDS attached yet.": "Noch kein SDS angehängt.",
+  "Open in PubChem": "In PubChem öffnen",
+  "Pictograms:": "Piktogramme:",
+  "Precautions:": "Sicherheitshinweise:",
+  "PubChem gets the chemical name that is looked up. While it is off, the server never contacts it; the sheets already stored stay.": "PubChem erhält den Stoffnamen, der nachgeschlagen wird. Ist PubChem ausgeschaltet, kontaktiert der Server den Dienst nie; bereits gespeicherte Datenblätter bleiben erhalten.",
+  "Remove this safety data sheet?": "Dieses Sicherheitsdatenblatt entfernen?",
+  "Safety data attached to inventory items. Deleting a row removes the SDS info from that item.": "Sicherheitsdaten, die bei Artikeln hinterlegt sind. Beim Löschen einer Zeile werden sie vom Artikel entfernt.",
+  "Safety data attached.": "Sicherheitsdaten angehängt.",
+  "Safety Data Sheets": "Sicherheitsdatenblätter",
+  "Safety Data Sheets — Metadata": "Sicherheitsdatenblätter – Daten",
+  "Signal": "Signalwort",
+  "Try a chemical name (e.g. “sodium hypochlorite”) rather than a brand or product name.": "Statt eines Marken- oder Produktnamens einen chemischen Namen verwenden (z. B. „sodium hypochlorite“)."
+}

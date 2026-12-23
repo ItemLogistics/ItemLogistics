@@ -1,4 +1,5 @@
 import { N, type Module } from '../manifest.ts';
+import de from './de.json' with { type: 'json' };
 
 export const kits = {
     key: 'kits', name: N('Kits & Bundles'), icon: 'bi-box-seam', enabledByDefault: false,
@@ -18,4 +19,5 @@ export const kits = {
         },
     },
     tables: ['KitComponents', 'KitCheckouts', 'KitConsumableAllocations'],
+    texts: { de },
 } as const satisfies Module;

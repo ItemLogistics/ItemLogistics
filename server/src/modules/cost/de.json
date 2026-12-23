@@ -1,0 +1,14 @@
+{
+  "Book value": "Buchwert",
+  "Book value (after depreciation)": "Buchwert (nach Abschreibung)",
+  "Cost & Valuation": "Kosten & Bewertung",
+  "Could not load valuation.": "Die Bewertung konnte nicht geladen werden.",
+  "Currency symbol": "Währungssymbol",
+  "Enter a valid unit cost.": "Einen gültigen Stückpreis eingeben.",
+  "Items costed": "Artikel mit Preis",
+  "No item costs recorded yet. Add a unit cost on an item's edit panel.": "Noch keine Preise erfasst. Der Stückpreis wird beim Bearbeiten eines Artikels eingetragen.",
+  "Record a unit cost per item and see total inventory value and depreciation.": "Stückpreise erfassen und Gesamtwert und Abschreibung des Inventars sehen.",
+  "Total value": "Gesamtwert",
+  "Unit cost cannot be negative.": "Der Stückpreis darf nicht negativ sein.",
+  "Valuation summary": "Bewertung im Überblick"
+}
