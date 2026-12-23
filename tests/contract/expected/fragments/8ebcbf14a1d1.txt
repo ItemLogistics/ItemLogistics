@@ -8,9 +8,12 @@
 "Inventory Store"
 </h2>
 </div>
+<div class="alert alert-success">
+"<b>Passwort geändert</b> & fertig"
+</div>
 <div class="alert alert-danger d-none" id="login-error">
 </div>
-<form autocomplete="on" id="login-form">
+<form autocomplete="on" id="login-form" method="post">
 <input id="af-token" name="__RequestVerificationToken" type="hidden" value="<af>">
 <input id="returnUrl" type="hidden">
 <div class="mb-3">
