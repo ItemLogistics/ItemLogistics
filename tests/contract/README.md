@@ -488,13 +488,8 @@ the reports, step 9, were the last, so the list is empty). The new body of a fin
   where the entry leaves the recorded answer open. With `CONTRACT_STEP=<n>` only the `must` entries of step `n` and
   before fail. From step 3 on, the new server runs the contract with `CONTRACT_TARGET=next` and `CONTRACT_STEP` set to
   the step it has reached.
-- **Open.** Decided, but without a record to carry it (needs a case):
-  - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`) answer 404 while
-    their module is off. Today they save, so the case belongs in phase B, with the module off. The mail settings do so
-    already (`/api/mail/*`, `expected/modules-off-email.json`).
-  - #80 item 2 on the other routes that read a JSON body (`/api/tunnel/start-*`): only move, checkout, quick-add, the cost
-    route and the vendors have a case with a broken body. The bookings and changes of one item, the scanned lists, the kits,
-    the maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `item-routes.test.ts`,
-    `clients-routes.test.ts`).
+- **Open.** Decided, but without a record here: a body that cannot be read (#80), apart from move, checkout, quick-add, the
+  cost route and the vendors, and the forms of the modules while their module is off (#85). `server/test` has both
+  (`stock-*-routes`, `item-routes`, `clients-routes`, `tunnel-routes`, `settings-modules`).
 
   Not decided yet: #85's unified module-off answers, and whether a sheet without GHS and CAS views is cached (`sds-attach-cid-only`).

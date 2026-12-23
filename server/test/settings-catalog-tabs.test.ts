@@ -153,7 +153,7 @@ test('categories: the answers of the forms, and what a form without a field leav
     const s = app(t);
     contractRows(s);
     const say = (kind: string, text: string) => ['302', 'tab=categories', `${kind}=${text}`];
-    assert.deepEqual(await s.post('AddCategory', { name: ' New ', color: '#112233', locationRequired: 'true', numberTemplateId: '1' }), say('success', "Category ' New ' created."));
+    assert.deepEqual(await s.post('AddCategory', { name: ' New ', color: '#112233', locationRequired: 'true', numberTemplateId: '1' }), say('success', "Category 'New' created."));
     assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'New', Color: '#112233', LocationRequired: 1, NumberTemplateId: 1 });
     assert.deepEqual(await s.post('EditCategory', { categoryId: '3', name: 'Newer', color: '' }, 'de'), say('success', 'Kategorie geändert.'));
     assert.deepEqual(s.all('Categories')[2], { Id: 3, Name: 'Newer', Color: null, LocationRequired: 1, NumberTemplateId: 1 });

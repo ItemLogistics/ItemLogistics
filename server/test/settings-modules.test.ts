@@ -202,3 +202,12 @@ test('the three forms of the sections: the recorded answers, and what they store
         assert.deepEqual([stored(file, 'module.kits.reconcile'), stored(file, 'module.kits.reconcile.mode')], [reconcile, mode], JSON.stringify(form));
     }
 });
+
+test('the form of a module that is off: 404, and nothing is stored (#85)', async (t) => {
+    const { file, ask } = settingsApp(t, { off: ['cost', 'forecast', 'kits'] });
+    for (const [handler, form, keys] of [['SaveCostSettings', { currency: '€' }, ['module.cost.currency']], ['SaveForecastSettings', { windowDays: '45' }, ['module.forecast.windowdays']],
+        ['SaveKitsSettings', { reconcileEnabled: 'true', mode: 'remain' }, ['module.kits.reconcile', 'module.kits.reconcile.mode']]] as [string, Record<string, string>, string[]][]) {
+        const before = keys.map((key) => stored(file, key)), answer = await ask(`?handler=${handler}`, { form });
+        assert.deepEqual([answer.status, await answer.text(), keys.map((key) => stored(file, key))], [404, '', before], handler);
+    }
+});

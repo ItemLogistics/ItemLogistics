@@ -73,13 +73,16 @@ test('start, status and stop; a second start is answered the same and does nothi
     assert.deepEqual(await admin('GET', 'status', { language: 'de' }), [200, '{"state":"Error","url":null,"error":"Der Tunnel wurde sofort wieder beendet. Das Token prüfen."}']);
 });
 
+const UNREAD = '{"error":"The request is not valid."}';
+
 test('a start without its token or name, or with a body that cannot be read, starts nothing', async (t) => {
     const { admin, host } = served(t);
-    for (const [name, text] of [['start-named', '"Token is required."'], ['start-localtunnel', '"Subdomain is required."'], ['start-serveo', '"Subdomain is required."']] as const) {
-        for (const body of ['{}', 'null', '{"token":" ","subdomain":""}', '{"token":null,"subdomain":null}']) assert.deepEqual(await admin('POST', name, { body }), [400, text], `${name} ${body}`);
-        for (const body of ['', '[1]', '{"token":1,"subdomain":1}', 'x']) assert.deepEqual(await admin('POST', name, { body }), [400, ''], `${name} ${body}`);
-        assert.deepEqual(await admin('POST', name, { body: '{"token":"a","subdomain":"a"}', type: 'text/plain' }), [415, '']);
-        assert.deepEqual(await admin('POST', name, { body: `{"token":"${'a'.repeat(70_000)}"}` }), [413, '']);
+    for (const [name, text, german] of [['start-named', 'Token is required.', 'Das Token fehlt.'], ['start-localtunnel', 'Subdomain is required.', 'Die Subdomain fehlt.'], ['start-serveo', 'Subdomain is required.', 'Die Subdomain fehlt.']] as const) {
+        for (const body of ['{}', 'null', '{"token":" ","subdomain":""}', '{"token":null,"subdomain":null}']) assert.deepEqual(await admin('POST', name, { body }), [400, JSON.stringify({ error: text })], `${name} ${body}`);
+        assert.deepEqual(await admin('POST', name, { body: '{}', language: 'de' }), [400, JSON.stringify({ error: german })]);
+        for (const body of ['', '[1]', '{"token":1,"subdomain":1}', 'x']) assert.deepEqual(await admin('POST', name, { body }), [400, UNREAD], `${name} ${body}`);
+        assert.deepEqual(await admin('POST', name, { body: '{"token":"a","subdomain":"a"}', type: 'text/plain' }), [400, UNREAD]);
+        assert.deepEqual(await admin('POST', name, { body: `{"token":"${'a'.repeat(70_000)}"}` }), [413, UNREAD]);
     }
     assert.equal(host.tunnel().state, 'Stopped');
 });

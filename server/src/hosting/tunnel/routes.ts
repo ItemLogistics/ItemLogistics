@@ -44,9 +44,9 @@ export function registerTunnelRoutes(app: Hono, db: DbAccess | null, texts: Text
         }));
     /** The body with a text that is not blank under the name, or the refusal. */
     const body = async <F extends Fields>(c: Context, t: Translate, fields: F, name: keyof F & string, missing: string) => {
-        if (await isJsonNull(c, MAX_BODY)) return ok(c, missing, 400);
-        const bound = await bindBody(c, { fields, phase: 'handler', onError: 'aspnet', maxBytes: MAX_BODY }, t, () => null);
-        return !(bound instanceof Response) && isBlank((bound[name] as string | null) ?? '') ? ok(c, missing, 400) : bound;
+        if (await isJsonNull(c, MAX_BODY)) return jsonError(c, 400, missing);
+        const bound = await bindBody(c, { fields, phase: 'handler', onError: 'json', maxBytes: MAX_BODY }, t, () => null);
+        return !(bound instanceof Response) && isBlank((bound[name] as string | null) ?? '') ? jsonError(c, 400, missing) : bound;
     };
     const key = (renew: boolean) => admin(async (c, t) => {
         if (tunnels === undefined) return empty(c, 503);
@@ -64,11 +64,11 @@ export function registerTunnelRoutes(app: Hono, db: DbAccess | null, texts: Text
     }));
     start('/api/tunnel/start-quick', async () => ({ kind: 'quick' }));
     start('/api/tunnel/start-named', async (c, t) => {
-        const given = await body(c, t, NAMED, 'token', 'Token is required.');
+        const given = await body(c, t, NAMED, 'token', t('Token is required.'));
         return given instanceof Response ? given : { kind: 'named', token: given.token ?? '', url: given.publicUrl };
     });
     for (const kind of ['localtunnel', 'serveo'] as const) start(`/api/tunnel/start-${kind}`, async (c, t) => {
-        const given = await body(c, t, SUBDOMAIN, 'subdomain', 'Subdomain is required.');
+        const given = await body(c, t, SUBDOMAIN, 'subdomain', t('Subdomain is required.'));
         return given instanceof Response ? given : { kind, subdomain: given.subdomain ?? '' };
     });
     app.post('/api/tunnel/generate-serveo-key', key(false));
