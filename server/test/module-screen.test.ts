@@ -60,7 +60,7 @@ test('what each form stores: the values at the limits, trimmed; an empty text is
     // No field at all: the default as well
     await save({ key: 'cost' });
     assert.equal(stored(file, 'module.cost.currency'), '$');
-    for (const [windowDays, value] of [['45', '45'], [' 007 ', '7'], ['1', '1'], ['2147483647', '2147483647']] as const) {
+    for (const [windowDays, value] of [['45', '45'], [' 007 ', '7'], ['1', '1'], ['3650', '3650']] as const) {
         assert.equal(await save({ key: 'forecast', windowDays }), saved('forecast'), windowDays);
         assert.equal(stored(file, 'module.forecast.windowdays'), value, windowDays);
     }
@@ -78,11 +78,11 @@ test('a value outside the limits: the message names the field, and nothing of th
     const { file, ask, save } = savesIn(t);
     setting(file, 'module.kits.reconcile', 'true');
     const before = everything(file);
-    const days = "'Usage window (days)': enter a whole number from 1 to 2147483647. Nothing was saved.";
-    for (const windowDays of ['0', '-1', 'x', '', ' ', '1.5', '1e3', '2147483648']) assert.equal(await save({ key: 'forecast', windowDays }), refusedBy('forecast', days), windowDays);
+    const days = "'Usage window (days)': enter a whole number from 1 to 3650. Nothing was saved.";
+    for (const windowDays of ['0', '-1', 'x', '', ' ', '1.5', '1e3', '3651']) assert.equal(await save({ key: 'forecast', windowDays }), refusedBy('forecast', days), windowDays);
     assert.equal(await save({ key: 'forecast' }), refusedBy('forecast', days));
     assert.equal(await save({ key: 'forecast', windowDays: '0' }, 'de'),
-        refusedBy('forecast', '„Zeitraum (Tage)“: eine ganze Zahl von 1 bis 2147483647 eingeben. Es wurde nichts gespeichert.'));
+        refusedBy('forecast', '„Zeitraum (Tage)“: eine ganze Zahl von 1 bis 3650 eingeben. Es wurde nichts gespeichert.'));
     for (const currency of ['x'.repeat(9), '<b>CHF</b>']) assert.equal(await save({ key: 'cost', currency }), refusedBy('cost', "'Currency symbol': at most 8 characters. Nothing was saved."), currency);
     // The switch of the same form is right, and is not saved either
     for (const form of [{}, { mode: '' }, { mode: 'Remain' }, { mode: 'other' }] as Form[])
