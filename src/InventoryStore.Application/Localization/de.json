@@ -1288,6 +1288,7 @@
   "The template of an item is chosen where its category is edited.": "Die Vorlage eines Artikels wird beim Bearbeiten seiner Kategorie gewählt.",
   "The template {0} already gives numbers that start like this.": "Die Vorlage {0} vergibt schon Nummern mit diesem Anfang.",
   "The template {0} was added.": "Die Vorlage {0} wurde hinzugefügt.",
+  "The tunnel has ended by itself.": "Der Tunnel hat sich von selbst beendet.",
   "The update check is turned off.": "Die Suche nach Updates ist ausgeschaltet.",
   "The upload was not complete. Nothing was changed.": "Die Datei wurde nicht vollständig übertragen. Es wurde nichts geändert.",
   "The uploaded backup could not be brought up to date: {0} has {1} MB free, {2} MB are needed. Free some space and restore again. The data in use was not changed.": "Die hochgeladene Sicherung konnte nicht auf den aktuellen Stand gebracht werden: in {0} sind {1} MB frei, nötig sind {2} MB. Speicherplatz freigeben und erneut wiederherstellen. Die Daten in Verwendung wurden nicht geändert.",

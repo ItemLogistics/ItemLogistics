@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import { hostOf } from '../src/front/start.ts';
+import type { HostState } from '../src/hosting/host-state.ts';
 import { certificateOf, httpsAtStart, issuerNotice, loadPfx } from '../src/hosting/certificate.ts';
 import { HTTPS_OFF, type HttpsSettings } from '../src/hosting/settings.ts';
 import type { Log } from '../src/signin/store.ts';
@@ -61,9 +62,12 @@ test('a file with the certificate of the server alone: served, with one warning 
     assert.equal(https.missingIssuer, caName);
     assert.deepEqual(lines, [{ level: 'warn', msg: 'the certificate file lacks the certificate of its issuer: some devices will refuse the connection', file, issuer: caName }]);
     // What the pages get of it
-    const app = { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false };
-    assert.equal(hostOf(app, https).missingIssuer, caName);
-    assert.equal(hostOf(app, null).missingIssuer, null);
+    const tunnels: HostState = {
+        app: { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
+        tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {},
+    };
+    assert.equal(hostOf(tunnels, https).missingIssuer, caName);
+    assert.equal(hostOf(tunnels, null).missingIssuer, null);
     assert.match(issuerNotice(texts.translator('de'), caName), new RegExp(`Zertifikat des Ausstellers ${caName} nicht`));
 });
 

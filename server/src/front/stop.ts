@@ -12,9 +12,15 @@ const STOP_TIMEOUT_MS = 5_000;
 /** Requests are short: what is still open after this is cut, a client that sent only half of its request among them. */
 const GRACE_MS = 500;
 
-/** The last step: ends the process with the code, or at once while a name lookup is open. */
+/**
+ * The last step: ends the process with the code, or at once while a name lookup is open. Then too the handlers of 'exit' run:
+ * they end the program of a tunnel (hosting/tunnel/program.ts), which would go on without this server.
+ */
 export function endProcess(code: number, resources: () => readonly string[] = () => process.getActiveResourcesInfo()): void {
-    if (resources().includes('GetAddrInfoReqWrap')) process.kill(process.pid, 'SIGKILL');
+    if (resources().includes('GetAddrInfoReqWrap')) {
+        process.emit('exit', code);
+        process.kill(process.pid, 'SIGKILL');
+    }
     process.exit(code);
 }
 

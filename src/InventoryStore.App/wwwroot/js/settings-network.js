@@ -63,8 +63,16 @@
         btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
         fetch('/api/tunnel/regenerate-serveo-key', { method: 'POST', credentials: 'include' })
             .then(function (r) { return r.json(); })
-            .then(function () { location.reload(); })
-            .catch(function () { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>'; });
+            .then(function (data) {
+                if (!data.publicKey) throw data;
+                location.reload();
+            })
+            .catch(function (failed) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
+                // Without a new key the page still shows the old one
+                alert(failed.error || t('Request failed.'));
+            });
     };
 
     window.copyServeoKey = function (btn) {

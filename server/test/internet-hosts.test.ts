@@ -41,12 +41,14 @@ const ONLY_MENTIONED = [
     'learn.microsoft.com', 'letsencrypt.org', 'console.serveo.net', 'yourname.serveousercontent.com', 'inventory.example.com', 'example.com', 'sqlite.org',
 ];
 
+const TUNNEL = 'the tunnels, for which the card has the switch "Tunnels"';
 /**
  * The files of server/src that can open a connection: the rows of the card it belongs to, or in one text why it needs none.
- * The .NET app's own, Let's Encrypt and the tunnels, are not in the source here; the card has them (the last test).
+ * The .NET app's own, Let's Encrypt, is not in the source here; the card has it (the last test).
  */
 const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'lib/outbound/http.ts': 'the way out itself, for the files that import it',
+    'lib/outbound/names.ts': 'the name lookups of the tunnels',
     'lib/outbound/proxy.ts': 'the proxy of the environment, for the same',
     'lib/outbound/get.ts': 'the lookups, which start-parts.ts makes',
     'start-parts.ts': ['Online Product Lookup', 'Safety Data Sheets'],
@@ -63,6 +65,11 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'restore/children.ts': 'this program itself, as the child of a restore or a backup',
     'hosting/local-status.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'hosting/ready.ts': 'systemd-notify, a program of the system on this computer',
+    'hosting/tunnel/get.ts': TUNNEL,
+    'hosting/tunnel/keys.ts': 'ssh-keygen, which makes a key on this computer',
+    'hosting/tunnel/localtunnel.ts': TUNNEL,
+    'hosting/tunnel/manager.ts': TUNNEL,
+    'hosting/tunnel/program.ts': TUNNEL,
     'lib/local-address.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'pages/offline.ts': 'the browser asks this server',
     'update/cert-switch.ts': 'this server, on this computer',
@@ -143,7 +150,7 @@ test('every file that can open a connection belongs to a row of the card, or CAL
     const found = files(SRC).map((file) => relative(SRC, file)).filter((file) => opens(readFileSync(join(SRC, file), 'utf8'), file));
     assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS and to modules/settings/internet-list.ts');
     assert.deepEqual(Object.keys(CALLS).filter((file) => existsSync(join(SRC, file)) && !found.includes(file)), [], 'opens none any more');
-    // The rows, and what the .NET app opens itself: Let's Encrypt and the tunnels; the browser: map links; the update check
+    // The rows, and what the .NET app opens itself: Let's Encrypt; the switches: map links in the browser, the update check, the tunnels
     const page = await (await settingsApp(t).ask('?tab=general')).text();
     const rows = Object.values(CALLS).flatMap((row) => (typeof row === 'string' ? [] : row));
     for (const row of [...rows, 'Product pictures', "Automatic certificate (Let's Encrypt)"])

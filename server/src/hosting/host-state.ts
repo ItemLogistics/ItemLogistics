@@ -28,6 +28,6 @@ export interface HostState {
     /** How the tunnel stands, its error in English */
     tunnel(): TunnelStatus;
     stopTunnel(): Promise<void>;
-    /** Missing under .NET, whose own the tunnels are, and as long as this server has none: every start is refused then */
+    /** Missing under .NET, whose own the tunnels are */
     readonly tunnels?: TunnelControl;
 }
