@@ -85,7 +85,7 @@
 <div class="card mb-3">
 <div class="card-body py-2">
 <form class="d-flex gap-2" method="get">
-<input class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" style="max-width:340px" type="search" value="aDA">
+<input class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" style="max-width:340px" type="search" value="C-\">">
 <button class="btn btn-outline-secondary" type="submit">
 <i class="bi bi-search">
 </i>
@@ -119,32 +119,32 @@
 </tr>
 </thead>
 <tbody>
-<tr onclick="openClientView(1)" style="cursor:pointer">
+<tr onclick="openClientView(6)" style="cursor:pointer">
 <td>
 <div class="d-flex align-items-center gap-2">
-<div class="client-list-avatar" data-name="Ada Example">
+<div class="client-list-avatar" data-name="javascript:alert(5) a\u2028b">
 </div>
 <div>
 <span class="fw-semibold">
-"Ada Example"
+"javascript:alert(5) a\u2028b"
 </span>
 <div class="text-muted small">
-"C-0001"
+"C-\"><img src=x onerror=alert(2)>"
 </div>
 </div>
 </div>
 </td>
 <td class="text-muted small d-none d-md-table-cell align-middle">
-"+49 30 1234567"
+"'><svg onload=alert(3)>"
 </td>
 <td class="text-muted small d-none d-lg-table-cell align-middle">
 "-"
 </td>
 <td class="text-muted small d-none d-lg-table-cell align-middle">
-"-"
+"</script><script>alert(4)</script>"
 </td>
 <td class="text-end align-middle" onclick="event.stopPropagation()">
-<button class="btn btn-sm btn-outline-danger" data-name="Ada Example" onclick="confirmDeleteClient(1, this.dataset.name)" title="Löschen">
+<button class="btn btn-sm btn-outline-danger" data-name="javascript:alert(5) a\u2028b" onclick="confirmDeleteClient(6, this.dataset.name)" title="Löschen">
 <i class="bi bi-trash">
 </i>
 </button>
@@ -196,7 +196,7 @@
 </button>
 </div>
 <div class="modal-body">
-<div class="d-none alert py-2 px-3 mb-3" id="edit-alert" role="alert">
+<div class="d-none alert py-2 px-3 mb-3" id="client-edit-alert" role="alert">
 </div>
 <div class="row g-2">
 <div class="col-6">

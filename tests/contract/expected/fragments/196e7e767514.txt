@@ -6,15 +6,11 @@
 <div class="card mb-3">
 <div class="card-body py-2">
 <form class="d-flex gap-2" method="get">
-<input class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" style="max-width:340px" type="search" value="c-0001">
+<input class="form-control" name="q" placeholder="Name, Telefon oder Kundennummer…" style="max-width:340px" type="search">
 <button class="btn btn-outline-secondary" type="submit">
 <i class="bi bi-search">
 </i>
 </button>
-<a class="btn btn-outline-secondary" href="/Clients">
-<i class="bi bi-x">
-</i>
-</a>
 </form>
 </div>
 </div>
@@ -108,7 +104,7 @@
 </button>
 </div>
 <div class="modal-body">
-<div class="d-none alert py-2 px-3 mb-3" id="edit-alert" role="alert">
+<div class="d-none alert py-2 px-3 mb-3" id="client-edit-alert" role="alert">
 </div>
 <div class="row g-2">
 <div class="col-6">

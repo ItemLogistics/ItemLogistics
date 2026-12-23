@@ -416,9 +416,12 @@ async function handleRestock() {
 
 // ── Kit detail view ───────────────────────────────────────────────────────────
 
-// Renders the read-only contents + whole-kit actions into #actions-kit.
+function kitsOn() { return !!(window.modules && window.modules.kits); }
+
+// Renders the read-only contents + whole-kit actions into #actions-kit. While the kits module is off a kit that is out can
+// still be checked in, nothing else.
 function populateKitView(s) {
-    const canWrite = document.getElementById('actions-kit').dataset.canWrite === '1';
+    const canWrite = document.getElementById('actions-kit').dataset.canWrite === '1', canCheckOut = canWrite && kitsOn();
     const comps = s.components || [];
     const checkouts = s.activeKitCheckouts || [];
 
@@ -433,7 +436,7 @@ function populateKitView(s) {
             <td class="text-end">${c.perKitQuantity}</td>
             <td class="text-end ${short ? 'text-danger fw-semibold' : ''}">${c.availableQuantity}</td>
         </tr>`;
-    }).join('') : `<tr><td colspan="4" class="text-muted">${t('No items in this kit yet. Use Edit to add some.')}</td></tr>`;
+    }).join('') : `<tr><td colspan="4" class="text-muted">${kitsOn() ? t('No items in this kit yet. Use Edit to add some.') : t('This kit has no items.')}</td></tr>`;
 
     const membersTable = `
         <h6 class="fw-semibold mb-2">${t('Kit Contents')}</h6>
@@ -456,12 +459,12 @@ function populateKitView(s) {
                     <span class="text-muted small ms-2">${when}</span></div>
                 ${canWrite ? `<div class="d-flex gap-2">
                     <button class="btn btn-sm btn-outline-success" onclick="handleKitCheckin(${k.id})"><i class="bi bi-box-arrow-in-down me-1"></i>${t('Check In')}</button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="handleKitLost(${k.id})"><i class="bi bi-x-circle me-1"></i>${t('Mark Lost')}</button>
+                    ${kitsOn() ? `<button class="btn btn-sm btn-outline-danger" onclick="handleKitLost(${k.id})"><i class="bi bi-x-circle me-1"></i>${t('Mark Lost')}</button>` : ''}
                 </div>` : ''}
             </div>`;
         }).join('')}</div>` : '';
 
-    const actionPanel = canWrite ? `
+    const actionPanel = canCheckOut ? `
         <div id="kit-shortage" class="alert alert-warning d-none"></div>
         <h6 class="fw-semibold mb-2">${t('Check Out Kit')}</h6>
         ${window.modules && window.modules.jobs ? `<div class="mb-2"><label class="form-label small mb-1" for="kit-co-job">${t('Job number')}</label>
@@ -478,7 +481,7 @@ function populateKitView(s) {
     ` : '';
 
     document.getElementById('actions-kit').innerHTML = membersTable + checkoutsHtml + actionPanel;
-    if (canWrite) clientField(document.getElementById('kit-co-by'), document.getElementById('kit-co-client-id'), document.getElementById('kit-co-dd'),
+    if (canCheckOut) clientField(document.getElementById('kit-co-by'), document.getElementById('kit-co-client-id'), document.getElementById('kit-co-dd'),
         { failed: message => showAlert('modal-alert', message, 'danger') });
 }
 
@@ -957,12 +960,14 @@ function initEditCategoryWidget() {
 
 // ── Edit modal: kit contents editor ───────────────────────────────────────────
 
+// Shown while the kits module is on. The box is filled in any case, as saving sends it.
 function setupEditKit(item, isKit) {
     const block = document.getElementById('edit-kit-block');
     if (!block) return;
-    block.classList.toggle('d-none', !isKit);
+    block.classList.toggle('d-none', !isKit || !kitsOn());
     if (!isKit) return;
     document.getElementById('edit-kit-allow-partial').checked = !!item.allowPartial;
+    if (!kitsOn()) return;
     document.getElementById('edit-kit-search').value = '';
     hideKitDd();
     renderKitMembers(item.components || []);

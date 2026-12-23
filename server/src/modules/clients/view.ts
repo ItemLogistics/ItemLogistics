@@ -172,7 +172,7 @@ function windows({ texts: { t, THtml } }: PageContext, canManage: boolean): Html
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div id="edit-alert" class="d-none alert py-2 px-3 mb-3" role="alert"></div>
+                <div id="client-edit-alert" class="d-none alert py-2 px-3 mb-3" role="alert"></div>
                 <div class="row g-2">
                     <div class="col-6">
                         <label class="form-label small mb-1">${t('First Name')} <span class="text-danger">*</span></label>

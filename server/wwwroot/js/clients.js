@@ -147,7 +147,7 @@ window.openClientView = function(id) {
 window.openClientEdit = function(id) {
     _editClientId = id;
     document.getElementById('edit-modal-title').textContent = id ? t('Edit Client') : t('Add Client');
-    document.getElementById('edit-alert').classList.add('d-none');
+    document.getElementById('client-edit-alert').classList.add('d-none');
     document.getElementById('edit-firstname-err').classList.add('d-none');
     ['edit-firstname','edit-lastname','edit-phone','edit-email','edit-dob','edit-number','edit-address','edit-notes'].forEach(function(x) {
         var el = document.getElementById(x);
@@ -211,7 +211,7 @@ window.saveClient = function() {
             location.reload();
         })
         .catch(function(msg) {
-            var al = document.getElementById('edit-alert');
+            var al = document.getElementById('client-edit-alert');
             al.className = 'alert alert-danger py-2 px-3 mb-3';
             fillAlert(al, typeof msg === 'string' ? msg : (msg && msg.message) || t('Failed to save.'));
         })
