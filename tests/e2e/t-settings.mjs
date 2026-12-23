@@ -1,7 +1,7 @@
 // t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
 // section opens without a script error and loads only its own file; then what the buttons do whose values come in data
-// attributes: edit and suspend a user, edit a category and a tag and put items into them, edit a number template, the
-// public view's switch, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules.
+// attributes: edit and suspend a user, edit a category and a tag and put items into them, edit a number template,
+// the windows of the locations, the public view's switch and the address of a tunnel, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules.
 import { DatabaseSync } from 'node:sqlite';
 import { open, ok, summary } from './lib.mjs';
 
@@ -28,7 +28,7 @@ const submit = locator => Promise.all([page.waitForNavigation(), locator.click()
 
 for (const [where, file] of Object.entries({
   account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
-  locations: 'settings-catalog', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
+  locations: 'settings-catalog,settings-locations', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
   database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
   'modules&section=sds': 'settings-modules', 'modules&section=cost': 'settings-modules', 'modules&section=forecast': 'settings-modules',
   'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys',
@@ -85,6 +85,33 @@ const edit = page.locator('button[onclick^=openEditNumberTemplate][data-next="E2
 await edit.click(); await modal('editNumberTemplateModal');
 ok(await page.inputValue('#edit-template-id') === await edit.getAttribute('data-id') && await page.inputValue('#edit-template-next') === 'E2E-0017', 'the template window has the values of the template');
 
+// Locations: added, renamed, an item put there and taken away, two put together after the warning, and deleted
+const places = () => db("SELECT Name FROM Locations WHERE Name LIKE 'E2E %' ORDER BY Id").map(r => r.Name).join();
+const place = name => page.locator('#locs-tbody tr', { has: page.locator(`button[data-id][data-name='${name}']`) });
+const openRename = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[data-id]').click(); await modal('renameLocationModal'); };
+await go('locations');
+for (const name of ["E2E 'Rack' <b>", 'E2E Shelf']) {
+  await page.click('button[data-bs-target="#addLocationModal"]'); await modal('addLocationModal');
+  await page.fill('#add-loc-name', name); await submit(page.locator('#addLocationModal button[type=submit]'));
+}
+ok(places() === "E2E 'Rack' <b>,E2E Shelf" && await page.locator('#locs-tbody b').count() === 0, 'two locations are added, their names only text', places());
+await openRename("E2E \\'Rack\\' <b>");
+await page.fill('#renameLocTo', 'E2E Rack'); ok(await page.locator('#renameLocWarning.d-none').count() === 1, 'a new name asks nothing');
+await submit(page.locator('#renameLocSubmit')); ok(places() === 'E2E Rack,E2E Shelf', 'a location is renamed', places());
+const stored = db('SELECT Id, Location FROM InventoryItems ORDER BY Id LIMIT 1')[0], placeOf = () => db('SELECT Location FROM InventoryItems WHERE Id=?', stored.Id)[0].Location;
+const openItems = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[onclick^=openManage]').click(); await page.locator('#mgr-content:not(.d-none)').waitFor({ timeout: 8000 }); };
+await openItems('E2E Shelf'); await page.selectOption('#mgr-add-select', String(stored.Id)); await page.locator('button[onclick="mgrAddItem()"]').click();
+ok(await soon(async () => await page.locator('#mgr-at-list button').count() === 1) && placeOf() === 'E2E Shelf', 'an item is put there');
+await page.locator('#mgr-at-list button').click();
+ok(await soon(async () => await page.locator('#mgr-at-list button').count() === 0) && placeOf() === null, 'and taken away again');
+await page.selectOption('#mgr-add-select', String(stored.Id)); await page.locator('button[onclick="mgrAddItem()"]').click(); await soon(() => placeOf() === 'E2E Shelf');
+await go('locations'); await openRename('E2E Shelf'); await page.fill('#renameLocTo', 'e2e rack');
+ok(await page.locator('#renameLocWarning:not(.d-none)').innerText().then(t => t.startsWith("'E2E Rack' already exists.")) && await page.innerText('#renameLocSubmit') === 'Merge', 'a name in use warns');
+await submit(page.locator('#renameLocSubmit')); ok(places() === 'E2E Rack' && placeOf() === 'E2E Rack', 'and puts both together', `${places()} ${placeOf()}`);
+await page.evaluate(() => pgSz('locs-pg', 100)); asked.length = 0;
+await submit(place('E2E Rack').locator('form button')); ok(places() === '' && placeOf() === null && asked.join().startsWith("Delete location 'E2E Rack'? 1 item will have no location."), 'a location is deleted after the question', asked.join());
+db('UPDATE InventoryItems SET Location=? WHERE Id=?', stored.Location, stored.Id);
+
 // Public view: the switch saves, and the counter follows
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('public.view.enabled', 'true', '2026-01-01 00:00:00')");
 await go('publicview');
@@ -92,7 +119,14 @@ const toggle = page.locator('.public-item-toggle').first(), was = await toggle.i
 const shown = () => page.locator('.public-item-toggle:checked').count(), n = await shown();
 await Promise.all([page.waitForResponse(r => r.url().includes('TogglePublicItem')), toggle.click()]);
 ok(await soon(async () => (await page.locator('.card-header .text-muted.small').first().innerText()).startsWith(String(n + (was ? -1 : 1)))), 'the counter of the public view follows the switch');
+const asksTunnel = page.waitForResponse('**/api/tunnel/status');
 await go('publicview'); ok(await page.locator(`.public-item-toggle[data-item-id="${id}"]`).isChecked() !== was, 'and the switch is saved');
+const tunnel = body => page.route('**/api/tunnel/status', r => r.fulfill({ json: body }));
+await asksTunnel; await page.waitForLoadState('networkidle');    // the script has its answer
+ok(await page.locator('.form-text .bi-cloud').count() === 0, 'without a tunnel no address of one');
+await tunnel({ state: 'Running', url: 'https://e2e.example.com', error: null }); await go('publicview');
+ok(await soon(async () => await page.locator('.form-text a[href="https://e2e.example.com/public"][target="_blank"]').count() === 1), 'the address of a running tunnel is shown');
+await page.unroute('**/api/tunnel/status');
 
 // Vendors, webhooks and the tables of the modules
 await go('vendors'); await page.locator('button[onclick="openVendorEdit(null)"]').click(); await modal('vendorEditModal');

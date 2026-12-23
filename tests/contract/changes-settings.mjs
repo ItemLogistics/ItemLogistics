@@ -186,6 +186,32 @@ export default [
     },
 
     // 11e-2: numbers, public view, locations
+    {
+        id: 'toggle-public-item-none',
+        issue: 83,
+        summary: 'TogglePublicItem without an item answers like one with an unknown item instead of 500',
+        level: 'must',
+        step: 11,
+        answers: {
+            'unsafe-pages-settings|toggle-public-item-none|{admin,manager}|en':
+                { status: 200, type: 'application/json', body: { success: false, error: 'Item 0 not found.' } },
+            'unsafe-pages-settings|toggle-public-item-none|{admin,manager}|de':
+                { status: 200, type: 'application/json', body: { success: false, error: 'Artikel 0 nicht gefunden.' } },
+        },
+        note: '#83 item 2: a missing id is item 0, as for SetItemCategory (set-item-category-none records it).',
+    },
+    {
+        id: 'settings-stock-tabs-scripts',
+        issue: 65,
+        summary: 'The script of the locations, number templates and public view tabs is loaded only with the tab, not for a role without it',
+        level: 'must',
+        step: 11,
+        answers: {
+            'fingerprints|{settings-locations,settings-numbers,settings-publicview}|viewer|*': { fingerprint: { scripts: '01ba4719c80b' } },
+            'fingerprints|settings-publicview|manager|*': { fingerprint: { scripts: '01ba4719c80b' } },
+        },
+        note: 'Such a page has only the navigation, so the script had nothing to do. 01ba4719c80b: no script beside those of the frame.',
+    },
 
     // 11f: general
     {

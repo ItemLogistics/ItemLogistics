@@ -1,0 +1,4 @@
+<script src="/js/settings-catalog.js?v=<v>">
+</script>
+<script src="/js/settings-locations.js?v=<v>">
+</script>

@@ -1277,13 +1277,6 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
                         <div class="form-text">
                             <i class="bi bi-link-45deg me-1"></i>
                             @T("Direct link:") <a href="@Model.PublicViewUrl" target="_blank">@Model.PublicViewUrl</a>
-                            @if (Model.TunnelPublicUrl is not null)
-                            {
-                                <span class="ms-3">
-                                    <i class="bi bi-cloud me-1"></i>@T("Tunnel:")
-                                    <a href="@(Model.TunnelPublicUrl)/public" target="_blank">@(Model.TunnelPublicUrl)/public</a>
-                                </span>
-                            }
                         </div>
                     </div>
                 </div>
@@ -2081,6 +2074,10 @@ else if (Model.Tab == "network" && User.IsInRole("Admin"))
 @if (Model.Tab is "categories" or "tags" or "locations")
 {
 <script src="~/js/settings-catalog.js" asp-append-version="true"></script>
+}
+@if (Model.Tab == "locations" && (User.IsInRole("Admin") || User.IsInRole("Manager")))
+{
+<script src="~/js/settings-locations.js" asp-append-version="true"></script>
 }
 @if (Model.Tab == "numbers")
 {
