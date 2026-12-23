@@ -18,7 +18,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadCases, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
-import { MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
+import { ALL, MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
 import { HELPERS, nodeChecksIn, nodeRouteChecks, scanNodeChecks } from './lib/node-module-checks.mjs';
 import { MODULES as REGISTRY } from '../../server/src/modules/registry.ts';
 import { contractRows, readSources } from '../../server/src/routes/contract-list.ts';
@@ -182,10 +182,22 @@ test('tagged routes that do not check their module are listed', t => {
     }
 });
 
-test('expected/modules-off-*.json: one file per module, one record per line, exactly the keys of the run', () => {
+test('every module off: each case of the runs above once, but no request without its token', () => {
+    const plan = offPlan(areas, modules);
+    const name = key => key.replace(/\|off:[a-z]+$/, '');
+    const tokenLess = c => c.csrf === false || c.tokenOf !== undefined;
+    const single = new Set(plan.filter(p => p.module !== ALL).flatMap(p => p.runs.filter(r => !tokenLess(r.c)).map(r => name(r.key))));
+    const all = plan.filter(p => p.module === ALL).flatMap(p => p.runs.map(r => name(r.key)));
+    assert.deepEqual(all.toSorted(), [...single].sort());
+    assert.ok(all.length > 1000, `only ${all.length} answers`);
+});
+
+test('expected/modules-off-*.json: one file per module, and one per case file for all of them; one record per line, exactly the keys of the run', () => {
     const files = readdirSync(new URL('expected/', import.meta.url)).filter(f => f.startsWith('modules-off-')).sort();
-    assert.deepEqual(files, MODULES.map(m => `${offArea(m)}.json`).sort());
-    for (const { area, runs } of offPlan(areas, modules)) {
+    const plan = offPlan(areas, modules);
+    assert.deepEqual(plan.filter(p => p.module !== ALL).map(p => p.area), MODULES.map(offArea));
+    assert.deepEqual(files, plan.map(p => `${p.area}.json`).sort());
+    for (const { area, runs } of plan) {
         const name = `expected/${area}.json`;
         const all = read(name).split('\n');
         assert.equal(all[0], '{', `${name}: first line`);
@@ -241,6 +253,10 @@ test('switchOff and ntfyOn: an existing row gets its old value back; a failing w
         const restore = switchOff(dir, 'kits');
         assert.equal(db.prepare("SELECT Value FROM AppSettings WHERE Key = 'module.kits.enabled'").get().Value, 'false');
         restore();
+        assert.deepEqual(state(), seeded);
+        const allBack = switchOff(dir, ALL);
+        assert.equal(db.prepare("SELECT count(*) AS n FROM AppSettings WHERE Key LIKE 'module.%.enabled' AND Value = 'false'").get().n, MODULES.length);
+        allBack();
         assert.deepEqual(state(), seeded);
         db.exec(`CREATE TRIGGER refuse BEFORE INSERT ON AppSettings WHEN NEW.Key = 'ntfy.notify.lost'
             BEGIN SELECT RAISE(ABORT, 'refused'); END`);

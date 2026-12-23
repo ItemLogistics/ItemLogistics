@@ -158,7 +158,9 @@ files, the language switch and the two app manifests are in `tests/fixtures/move
 ## Modules switched off
 
 After the cases of phase A each module is switched off once and its cases are sent again; the answers are in
-`expected/modules-off-<module>.json`. [modules.md](modules.md) describes the run, the tags, `modules.json` and its gate.
+`expected/modules-off-<module>.json`. Then every module is switched off at once and all of these cases are sent once more; the
+answers are in `expected/modules-off-all-<area>.json`, a file for each case file. [modules.md](modules.md) describes both runs,
+the tags, `modules.json` and its gate.
 
 ## Which routes have cases
 

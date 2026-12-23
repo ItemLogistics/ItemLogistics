@@ -1,0 +1,16 @@
+{
+"auth/forgot-password|anonymous|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|anonymous|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|admin|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|admin|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|manager|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|manager|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|viewer|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|viewer|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|staff|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|staff|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|apikey|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|apikey|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|tray|de|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""},
+"auth/forgot-password|tray|en|off:all": {"status":302,"type":"","location":"/Auth/Login","body":""}
+}

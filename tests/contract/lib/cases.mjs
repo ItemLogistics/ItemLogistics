@@ -22,7 +22,8 @@
 //               outside the database (a restart, a mail, a request to another server). A text, shown by the coverage
 //               gate's list of partial routes; see README.md
 //   module      the module (lib/modules.mjs) whose switch the route follows, or should follow: the case is sent once
-//               more with that module off (expected/modules-off-<module>.json); see modules.json and modules.md
+//               more with that module off (expected/modules-off-<module>.json), and once with every module off
+//               (expected/modules-off-all-<area>.json); see modules.json and modules.md
 //   offOnly     true: the case is sent only with its module off, as with the module on it would write (a kit made
 //               while the kits module is on)
 //   bytes       true: a download recorded byte for byte, with its file name (lib/csv-records.mjs); maskColumns: the

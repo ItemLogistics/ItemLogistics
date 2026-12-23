@@ -72,16 +72,18 @@ const p2=await context.newPage(); watch(p2); await p2.clock.install(); await p2.
   ok((await p2.innerText('#term-for')).includes('Müller'),'a scan starts again'); await p2.clock.runFor(61000);
   ok(!(await p2.innerText('#term-for')).includes('Müller')&&await p2.locator('#term-client').isVisible(),'released after 10 minutes'); await p2.close();
 // scan window
-await page.goto('/Inventory'); await page.evaluate(()=>openScannerModal()); await w(); await shot('w0'); const s3=async c=>{await page.fill('#modal-manual-sku',c); await page.press('#modal-manual-sku','Enter'); await w();}; const bar3=async()=>(await page.innerText('#scan-for')).trim();
+// Bootstrap ignores a click on the close button while the window still opens
+const openScan=async()=>{await page.evaluate(()=>openScannerModal()); await page.waitForFunction(()=>!bootstrap.Modal.getInstance(document.querySelector('#scannerModal'))._isTransitioning); await w();};
+await page.goto('/Inventory'); await openScan(); await shot('w0'); const s3=async c=>{await page.fill('#modal-manual-sku',c); await page.press('#modal-manual-sku','Enter'); await w();}; const bar3=async()=>(await page.innerText('#scan-for')).trim();
 await s3(items[0].SKU); await page.fill('#action-qty','2'); await s3('K-100');
   ok((await bar3()).includes('Müller')&&await page.locator('#btn-checkout').isVisible()&&await page.inputValue('#action-qty')==='2','window: item first');
   await shot('w1'); await page.click('#btn-checkout'); await w(); ok(last().c===M&&last().q===2,'window: booked',await page.innerText('#scanner-action-alert'));
   await s3(used.SKU); await page.click('#btn-consume'); await w();
   ok(db('select ClientId c from StockMovements order by Id desc limit 1')[0].c===M,'window: used',await page.innerText('#scanner-action-alert'));
 await s3('K-200'); ok((await bar3()).includes('Zweiter')&&!await page.locator('#scanner-result').isVisible(),'window: next client');
-  await Promise.all([page.waitForNavigation(),page.locator('#scannerModal .modal-header .btn-close').click()]); await w(); await page.evaluate(()=>openScannerModal()); await w();
+  await Promise.all([page.waitForNavigation(),page.locator('#scannerModal .modal-header .btn-close').click()]); await w(); await openScan();
   ok(!(await bar3()).includes('Zweiter'),'window: closed and reloaded'); await s3('K-200'); await page.locator('#scannerModal .modal-header .btn-close').click();
-  await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await page.evaluate(()=>openScannerModal()); await w(); ok(!(await bar3()).includes('Zweiter'),'window: closing releases');
+  await page.waitForFunction(()=>!document.body.classList.contains('modal-open')); await w(); await openScan(); ok(!(await bar3()).includes('Zweiter'),'window: closing releases');
 // item window
 await page.goto('/Inventory'); await page.evaluate(i=>openItemModal(i),items[1].Id); await w(); await page.fill('#co-by','K-100'); await page.press('#co-by','Enter'); await w(); ok(await page.inputValue('#co-by')==='Müller GmbH','item window finds number'); await shot('i1');
 // client window

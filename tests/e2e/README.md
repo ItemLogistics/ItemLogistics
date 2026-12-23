@@ -110,6 +110,15 @@ both languages, while the browser that signed in before still gets the confirmat
 `t-label-sizes` checks the shared label sizes of the Barcode Sheet (#14): an Admin makes sizes and says which labels use
 which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers, the
 search, the remembered choice, the labels of locations, and a sign-in that ended while the window was open.
+`t-modules-off` switches every module off (#49): the dashboard, the scan window with its form for a new item, the inventory
+with the add, item and edit windows, the clients with the view, edit and add windows, the Terminal and every tab of the settings
+open without a script error, each window shows its content and no message, no script asks for an address of a module, no
+control of a module is there, and the Reports page is not there. Controls are found by the function in their `onclick`,
+`onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. Known exceptions, listed in the test with
+the request each sends: the controls of a kit in the item window (Check Out, Mark Lost) and in the edit window (add, remove,
+quantity), all refused with 404. The same tour with every module on comes first and has to meet an address of each module but
+reports, whose scripts are on its own page only; a control that is there then and gone with the modules off must be one the
+test knows as a module's. It puts back the switches.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the
