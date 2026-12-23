@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { load } from './script-page.mjs';
+import { load, webPath } from './script-page.mjs';
 
 // The edit window. fetch answers with what ask(id) gives for the item: [status, body], a promise of it, or an error it throws.
 function editWindow(ask) {
@@ -204,4 +204,67 @@ test('a quantity is a whole number or left empty; anything else is refused befor
     for (const [value, badInput] of [['1.5'], ['1e3'], ['two'], ['', true]])
         assert.throws(() => read(value, badInput), error => error === 'Enter the quantity as a whole number.');
     assert.deepEqual([page.idOrNull(''), page.idOrNull(undefined), page.idOrNull('12')], [null, null, 12]);
+});
+
+// The parts of the modules in the item window: modules/<key>/js/item-<key>.js, loaded only while the module is on
+const PARTS = ['kits', 'sds', 'cost', 'maintenance', 'jobs'];
+const source = name => readFileSync(webPath(`js/${name}.js`), 'utf8');
+
+test('each part adds itself to the item window under the key of its module', () => {
+    const modules = page => [...vm.runInContext('itemParts.map(part => part.module)', page)];
+    assert.deepEqual(modules(load(['site.js', 'inventory-detail.js'])), []);
+    for (const key of PARTS) {
+        const page = load(['site.js', 'inventory-detail.js', `item-${key}.js`]);
+        assert.deepEqual([modules(page), vm.runInContext('typeof itemParts[0].view', page)], [[key], 'function']);
+        assert.ok(webPath(`js/item-${key}.js`).endsWith(`/modules/${key}/js/item-${key}.js`), 'in the folder of its module');
+    }
+    assert.deepEqual(modules(load(['site.js', 'inventory-detail.js', ...PARTS.map(key => `item-${key}.js`)])), PARTS);
+});
+
+test('the item window names nothing of a part, and no part names anything of another, as it may not be there', () => {
+    const own = text => [...text.matchAll(/^(?:(?:async )?function |(?:let|const|var) |window\.)(\w+)/gm)].map(m => m[1]);
+    const names = Object.fromEntries(PARTS.map(key => [key, own(source(`item-${key}`))]));
+    assert.ok(PARTS.every(key => names[key].length > 2), JSON.stringify(names));
+    for (const reader of ['window', ...PARTS]) {
+        const text = source(reader === 'window' ? 'inventory-detail' : `item-${reader}`);
+        for (const key of PARTS.filter(key => key !== reader))
+            assert.deepEqual(names[key].filter(name => new RegExp(`\\b${name}\\b`).test(text)), [], `${reader}: names of the part ${key}`);
+    }
+});
+
+test('a kit that is out: check-in with and without the kits part, the rest only with it, and nothing for a Viewer', () => {
+    const kit = { itemType: 'Kit', components: [], activeKitCheckouts: [{ id: 5, checkedOutBy: 'Kim <b>', quantity: 1, checkedOutAt: '2026-01-02T10:00:00Z' }] };
+    const show = (part, canWrite) => {
+        const actions = { dataset: { canWrite }, innerHTML: '' };
+        const page = load(['site.js', 'client-pick.js', 'inventory-detail.js', ...part], {}, { 'actions-kit': actions });
+        page.fmtUtc = () => 'today';
+        page.populateKitView(kit);
+        // The parts do their work on the fields that were made, and on no other: a Viewer has none
+        const first = page.document.getElementById, bound = new Set();
+        page.document.getElementById = id => !id.startsWith('kit-co-') ? first(id) : !actions.innerHTML.includes(`id="${id}"`) ? null
+            : { ...first(id), addEventListener: () => bound.add(id) };
+        page.shownKit = kit;
+        vm.runInContext(`_canWrite = ${canWrite === '1'}; for (const part of itemParts) part.view(shownKit)`, page);
+        assert.equal(bound.has('kit-co-by'), actions.innerHTML.includes('kit-co-by'), 'the borrower field suggests names');
+        return ['handleKitCheckin(5)', 'handleKitLost(5)', 'handleKitCheckout()', 'Kim &lt;b&gt;', 'Use Edit to add some'].map(text => actions.innerHTML.includes(text));
+    };
+    assert.deepEqual(show([], '1'), [true, false, false, true, false], 'kits off');
+    assert.deepEqual(show(['item-kits.js'], '1'), [true, true, true, true, true], 'kits on');
+    assert.deepEqual(show(['item-kits.js'], '0'), [false, false, false, true, true], 'a Viewer');
+});
+
+test('a kit comes back at once unless the server wants a count, which only the kits part can ask for', async () => {
+    const checkIn = async (part, enabled) => {
+        const page = load(['site.js', 'inventory-detail.js', ...part]), asked = [], counted = [], shown = [];
+        page.fetch = async url => { asked.push(url.split('/kit/')[1]); return new Response(JSON.stringify({ enabled, mode: 'remain', lines: [{ consumableItemId: 3, name: 'A', allocatedQuantity: 2 }] })); };
+        page.navigator = { onLine: true }; page.refreshModal = async () => {}; page.showAlert = (id, text) => shown.push(text); page.counted = counted;
+        vm.runInContext("if (kitsPart()) kitsPart().countDialog = (id, mode, lines) => counted.push([id, mode, lines.length].join())", page);
+        await page.handleKitCheckin(5); await new Promise(done => setImmediate(done));     // the booking goes on after it
+        return [asked, counted, shown];
+    };
+    const booked = [['reconcile/meta/5', 'checkin'], [], ['Kit checked in.']];
+    assert.deepEqual(await checkIn([], false), booked, 'kits off');
+    assert.deepEqual(await checkIn([], true), [['reconcile/meta/5'], [], ['This page is out of date. Reload it and try again.']], 'kits on again since the page was loaded: nothing is booked');
+    assert.deepEqual(await checkIn(['item-kits.js'], false), booked, 'kits on, nothing to count');
+    assert.deepEqual(await checkIn(['item-kits.js'], true), [['reconcile/meta/5'], ['5,remain,1'], []], 'kits on, to be counted');
 });

@@ -19,6 +19,7 @@ export const ASSETS = [
     '/css/phone.css', '/css/site.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-detail.js', '/js/inventory-import.js', '/js/inventory-list.js',
+    '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-maintenance.js', '/js/item-sds.js',
     '/js/label-sizes.js', '/js/labels.js', '/js/location-card.js', '/js/login.js', '/js/mail-notify.js', '/js/mail-settings.js',
     '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',

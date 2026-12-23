@@ -1,5 +1,6 @@
 // The window of an item, shown on every signed-in page (_Layout.cshtml, "Global item detail modal"); inventory-detail.js
-// fills it. The booking fields are for Admin and Manager; the job number fields only while the jobs module is on.
+// fills it, with the parts of the modules that are on (item-*.js in their folders). The booking fields are for Admin and
+// Manager; the job number fields only while the jobs module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { MINUS, PLUS, type FrameFlags } from './flags.ts';
@@ -201,7 +202,7 @@ export function itemDetail(ctx: PageContext, { canWrite, jobsOn }: FrameFlags): 
                     <dt class="col-5 col-sm-4 text-muted fw-normal">${t('Next Due')}</dt>
                     <dd class="col-7 col-sm-8 mb-1" id="modal-maint-next">-</dd>
                   </dl>
-                  <!-- Out / return action panel built dynamically by inventory-detail.js. -->
+                  <!-- Out / return action panel built dynamically by item-maintenance.js. -->
                   <div id="modal-maintenance-actions"></div>
                 </div>
               </div>

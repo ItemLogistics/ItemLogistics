@@ -1,6 +1,6 @@
 // The edit window of an item and the two windows it opens (_Layout.cshtml, "Edit item modal", "UPC Product Lookup
-// Modal", "Safety Data Sheet info modal"); inventory-detail.js and upc-lookup.js fill them. The online lookup button
-// only while the lookup module is on.
+// Modal", "Safety Data Sheet info modal"); inventory-detail.js, the parts of the modules that are on (item-*.js) and
+// upc-lookup.js fill them. The online lookup button only while the lookup module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import type { FrameFlags } from './flags.ts';
@@ -97,7 +97,7 @@ export function itemEdit(ctx: PageContext, { lookupOn }: FrameFlags): Html {
                         <div id="edit-new-cat-error" class="text-danger small mt-1 d-none"></div>
                       </div>
                     </div>
-                    <!-- Kit contents editor - shown only when editing a Kit (filled by inventory-detail.js). -->
+                    <!-- Kit contents editor - shown only when editing a Kit (filled by item-kits.js). -->
                     <div class="col-12 d-none" id="edit-kit-block">
                       <hr class="my-1" />
                       <div class="form-check form-switch mb-2">
@@ -155,85 +155,79 @@ export function itemEdit(ctx: PageContext, { lookupOn }: FrameFlags): Html {
                 </div>
 
                 <div class="tab-pane fade" id="edit-pane-safety" role="tabpanel">
-                  <div id="edit-sds-section">
-                    <div class="row g-3">
-                      <div class="col-12">
-                        <label class="form-label">${t('Chemical name')} <span class="text-muted small">${t('(for SDS lookup)')}</span></label>
-                        <div class="input-group">
-                          <input type="text" id="edit-sds-name" class="form-control" placeholder="${t('e.g. Acetone')}" />
-                          <button type="button" class="btn btn-outline-warning" id="edit-sds-lookup-btn"
-                                  onclick="lookupSds()" title="${t('Look up safety data from PubChem')}">
-                            <i class="bi bi-eyedropper me-1"></i>${t('Look up SDS')}
-                          </button>
-                        </div>
-                        <div class="form-text">${t('Searches PubChem for GHS hazard data and attaches it to this item.')}</div>
+                  <div class="row g-3">
+                    <div class="col-12">
+                      <label class="form-label">${t('Chemical name')} <span class="text-muted small">${t('(for SDS lookup)')}</span></label>
+                      <div class="input-group">
+                        <input type="text" id="edit-sds-name" class="form-control" placeholder="${t('e.g. Acetone')}" />
+                        <button type="button" class="btn btn-outline-warning" id="edit-sds-lookup-btn"
+                                onclick="lookupSds()" title="${t('Look up safety data from PubChem')}">
+                          <i class="bi bi-eyedropper me-1"></i>${t('Look up SDS')}
+                        </button>
                       </div>
-                      <div class="col-12">
-                        <div id="edit-sds-status" class="small mb-2"></div>
-                        <div id="edit-sds-result"></div>
-                      </div>
+                      <div class="form-text">${t('Searches PubChem for GHS hazard data and attaches it to this item.')}</div>
+                    </div>
+                    <div class="col-12">
+                      <div id="edit-sds-status" class="small mb-2"></div>
+                      <div id="edit-sds-result"></div>
                     </div>
                   </div>
                 </div>
 
                 <div class="tab-pane fade" id="edit-pane-cost" role="tabpanel">
-                  <div id="edit-cost-section">
-                    <div class="row g-3">
-                      <div class="col-md-4">
-                        <label class="form-label">${t('Unit Cost')}</label>
-                        <div class="input-group">
-                          <span class="input-group-text" id="edit-cost-currency">$</span>
-                          <input type="number" id="edit-cost-unit" class="form-control" min="0" step="0.01" />
-                        </div>
+                  <div class="row g-3">
+                    <div class="col-md-4">
+                      <label class="form-label">${t('Unit Cost')}</label>
+                      <div class="input-group">
+                        <span class="input-group-text" id="edit-cost-currency">$</span>
+                        <input type="number" id="edit-cost-unit" class="form-control" min="0" step="0.01" />
                       </div>
-                      <div class="col-md-4">
-                        <label class="form-label">${t('Purchase Date')} <span class="text-muted small">${t('(optional)')}</span></label>
-                        <input type="date" id="edit-cost-purchase" class="form-control" />
-                      </div>
-                      <div class="col-md-4">
-                        <label class="form-label">${t('Useful Life')} <span class="text-muted small">${t('(months, reusables)')}</span></label>
-                        <input type="number" id="edit-cost-life" class="form-control" min="0" step="1" />
-                      </div>
-                      <div class="col-12">
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="edit-cost-save-btn" onclick="saveCost()">
-                          <i class="bi bi-cash-coin me-1"></i>${t('Save Cost')}
-                        </button>
-                        <span id="edit-cost-status" class="small ms-2"></span>
-                      </div>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">${t('Purchase Date')} <span class="text-muted small">${t('(optional)')}</span></label>
+                      <input type="date" id="edit-cost-purchase" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">${t('Useful Life')} <span class="text-muted small">${t('(months, reusables)')}</span></label>
+                      <input type="number" id="edit-cost-life" class="form-control" min="0" step="1" />
+                    </div>
+                    <div class="col-12">
+                      <button type="button" class="btn btn-sm btn-outline-primary" id="edit-cost-save-btn" onclick="saveCost()">
+                        <i class="bi bi-cash-coin me-1"></i>${t('Save Cost')}
+                      </button>
+                      <span id="edit-cost-status" class="small ms-2"></span>
                     </div>
                   </div>
                 </div>
 
                 <div class="tab-pane fade" id="edit-pane-maintenance" role="tabpanel">
-                  <div id="edit-maintenance-section">
-                    <div class="row g-3">
-                      <div class="col-md-6">
-                        <label class="form-label">${t('Last Maintained')} <span class="text-muted small">${t('(optional)')}</span></label>
-                        <input type="date" id="edit-maint-last" class="form-control" oninput="updateEditMaintNext()" />
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label">${t('Last Maintained')} <span class="text-muted small">${t('(optional)')}</span></label>
+                      <input type="date" id="edit-maint-last" class="form-control" oninput="updateEditMaintNext()" />
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label">${t('Service Every')}</label>
+                      <div class="input-group">
+                        <input type="number" id="edit-maint-interval" class="form-control" min="0" step="1" placeholder="0" oninput="updateEditMaintNext()" />
+                        <select id="edit-maint-unit" class="form-select" style="max-width:120px" onchange="updateEditMaintNext()">
+                          <option value="0">${t('Days')}</option>
+                          <option value="1" selected>${t('Months')}</option>
+                          <option value="2">${t('Years')}</option>
+                        </select>
                       </div>
-                      <div class="col-md-6">
-                        <label class="form-label">${t('Service Every')}</label>
-                        <div class="input-group">
-                          <input type="number" id="edit-maint-interval" class="form-control" min="0" step="1" placeholder="0" oninput="updateEditMaintNext()" />
-                          <select id="edit-maint-unit" class="form-select" style="max-width:120px" onchange="updateEditMaintNext()">
-                            <option value="0">${t('Days')}</option>
-                            <option value="1" selected>${t('Months')}</option>
-                            <option value="2">${t('Years')}</option>
-                          </select>
-                        </div>
-                        <div class="form-text">${t('Set 0 for no recurring schedule.')}</div>
-                      </div>
-                      <div class="col-12">
-                        <label class="form-label">${t('Maintenance Notes')} <span class="text-muted small">${t('(optional)')}</span></label>
-                        <textarea id="edit-maint-notes" class="form-control" rows="2"></textarea>
-                      </div>
-                      <div class="col-12">
-                        <div class="text-muted small mb-2" id="edit-maint-next"></div>
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="edit-maint-save-btn" onclick="saveMaintenance()">
-                          <i class="bi bi-tools me-1"></i>${t('Save Schedule')}
-                        </button>
-                        <span id="edit-maint-status" class="small ms-2"></span>
-                      </div>
+                      <div class="form-text">${t('Set 0 for no recurring schedule.')}</div>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label">${t('Maintenance Notes')} <span class="text-muted small">${t('(optional)')}</span></label>
+                      <textarea id="edit-maint-notes" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="col-12">
+                      <div class="text-muted small mb-2" id="edit-maint-next"></div>
+                      <button type="button" class="btn btn-sm btn-outline-primary" id="edit-maint-save-btn" onclick="saveMaintenance()">
+                        <i class="bi bi-tools me-1"></i>${t('Save Schedule')}
+                      </button>
+                      <span id="edit-maint-status" class="small ms-2"></span>
                     </div>
                   </div>
                 </div>

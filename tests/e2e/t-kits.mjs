@@ -48,6 +48,12 @@ await page.click('#kit-recon-confirm'); ok(await until(()=>last().CheckedInAt!==
 // A page that was open since before the reports were turned off can still send no count; everything out counts as used
 {const post=(a,b)=>page.evaluate(([a,b])=>apiSend('/api/inventory/kit/'+a,b),[a,b]); await post('checkout',{kitId:kit,quantity:1,checkedOutBy:'Sam'}); await post('checkin',{kitCheckoutId:last().Id});
   ok(last().CheckedInAt!==null&&last().NeedsReconciliation===0,'a check-in without a count sets nothing aside');}
+// A page that was loaded while kits was off cannot ask for the count: once kits is on again it books nothing and says so
+{await show(); await take(); const n=left(), inButton=page.locator('button[onclick^="handleKitCheckin("]').first();
+  set('module.kits.enabled','false'); await page.goto('/Inventory'); await page.evaluate(id=>openItemModal(id),kit); await inButton.waitFor(); ok(await page.locator('#kit-co-by').count()===0,'loaded while kits is off');
+  set('module.kits.enabled','true'); await inButton.click(); await page.locator('#modal-alert.alert-danger',{hasText:'Diese Seite ist nicht mehr aktuell.'}).waitFor();
+  ok(last().CheckedInAt===null&&left()===n,'kits on again: the old page books nothing and asks to be loaded again',left());
+  await show(); await inButton.click(); await page.waitForSelector('#kit-recon-modal.show'); await page.click('#kit-recon-confirm'); ok(await until(()=>last().CheckedInAt!==null)&&left()===n+4,'loaded again: counted, all back',left());}
 const before=left();
 
 // The Terminal

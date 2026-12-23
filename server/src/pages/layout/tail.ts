@@ -40,6 +40,11 @@ function signedInTail(ctx: PageContext, flags: FrameFlags, raw: Uint8Array | nul
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
     <script src="${a.asset('/js/inventory-detail.js')}"></script>
+    ${ctx.modules['kits'] === true ? html`<script src="${a.asset('/js/item-kits.js')}"></script>` : ''}
+    ${ctx.modules['sds'] === true ? html`<script src="${a.asset('/js/item-sds.js')}"></script>` : ''}
+    ${ctx.modules['cost'] === true ? html`<script src="${a.asset('/js/item-cost.js')}"></script>` : ''}
+    ${ctx.modules['maintenance'] === true ? html`<script src="${a.asset('/js/item-maintenance.js')}"></script>` : ''}
+    ${ctx.modules['jobs'] === true ? html`<script src="${a.asset('/js/item-jobs.js')}"></script>` : ''}
     ${itemEdit(ctx, flags)}
     <script src="${a.asset('/js/upc-lookup.js')}"></script>
     ${scanModals(ctx, flags)}

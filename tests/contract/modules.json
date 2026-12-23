@@ -3,6 +3,7 @@
     "module": "sds",
     "node": [
       "modules/inventory/data.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -25,6 +26,7 @@
     "module": "cost",
     "node": [
       "modules/reports/tabs.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -111,6 +113,7 @@
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
       "modules/stock/item-routes.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -149,6 +152,7 @@
       "modules/reports/tabs.ts",
       "modules/terminal/view.ts",
       "pages/layout/flags.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -209,6 +213,7 @@
       "modules/settings/tabs.ts",
       "notify/mail-plan.ts",
       "notify/mail-write.ts",
+      "pages/layout/tail.ts",
       "routes/table.ts"
     ],
     "routes": [

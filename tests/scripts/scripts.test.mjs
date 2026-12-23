@@ -30,7 +30,7 @@ test('numbers inside names are sorted by value', () => {
 
 for (const [unit, name] of [[0, 'days'], [1, 'months'], [2, 'years']]) {
     test(`a maintenance interval in ${name} is saved in ${name}`, async () => {
-        const page = load(['site.js', 'inventory-detail.js'], { 'edit-maint-interval': '10', 'edit-maint-unit': String(unit) });
+        const page = load(['site.js', 'inventory-detail.js', 'item-maintenance.js'], { 'edit-maint-interval': '10', 'edit-maint-unit': String(unit) });
         const sent = [];
         page.apiSend = async (url, body) => { sent.push(body); };
 
