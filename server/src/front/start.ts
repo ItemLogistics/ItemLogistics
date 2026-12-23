@@ -4,7 +4,7 @@
 //
 //   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider server.mjs start
 //
-// One JSON line per event on stdout; "event":"ready" with the port when the port is open. SIGTERM and SIGINT end it
+// One JSON line per event on stdout; "event":"ready" with the ports when they are open. SIGTERM and SIGINT end it
 // (stop.ts), also while it still starts. Exit codes: 0 stopped; 1 the database could not be brought up to date, a port
 // could not be opened, an error nobody caught, or not stopped in time; 2 a wrong setting or missing translations.
 import { randomBytes } from 'node:crypto';
@@ -12,11 +12,14 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createApp } from '../app.ts';
 import { cleanUpTimes, ConfigError, notifySecond, outbound } from '../config.ts';
+import { httpsAtStart, type Certificate } from '../hosting/certificate.ts';
 import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
 import { makeLocalKey } from '../hosting/local-status.ts';
 import { openLogFile } from '../hosting/log-file.ts';
 import { readyMessage } from '../hosting/ready.ts';
+import { redirectToHttps } from '../hosting/redirects.ts';
+import { HTTPS_OFF, loadHttpsSettings } from '../hosting/settings.ts';
 import type { AppInfo } from '../lib/app-info.ts';
 import { ownTimeZones, type TimeZones } from '../lib/time-zones.ts';
 import { errorText, log } from '../log.ts';
@@ -35,9 +38,9 @@ import { crash, endProcess, stopServer } from './stop.ts';
 
 const warn = log.bind(null, 'warn');
 
-/** No tunnel can run yet: the pages show it as stopped. */
-const withoutTunnel = (app: AppInfo): HostState => ({
-    app, tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {},
+/** No tunnel can run yet and no certificate can be ordered: the pages show the one as stopped, the other as not available. */
+export const hostOf = (app: AppInfo, served: Pick<Certificate, 'missingIssuer'> | null): HostState => ({
+    app, letsEncrypt: false, missingIssuer: served?.missingIssuer ?? null, tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {},
 });
 
 interface Files {
@@ -121,7 +124,9 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     makeLocalKey(config.dataDir, log);
 
     const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify });
-    const host = withoutTunnel(config.info);
+    // Behind a proxy, which has the certificate, the settings are not even read
+    const tls = await httpsAtStart(config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log), config.dataDir, log);
+    const host = hostOf(config.info, tls);
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets, guide: files.guide,
@@ -130,12 +135,14 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,
         app: (request, bindings) => app.fetch(request, bindings), key,
-    }, steps({ statics: serveStatic(files.statics), docs: parts.db === null ? () => null : serveApiDocs(files.docs, parts.db) }));
-    // https
+    }, steps({
+        portRedirect: redirectToHttps(tls?.port ?? null), statics: serveStatic(files.statics),
+        docs: parts.db === null ? () => null : serveApiDocs(files.docs, parts.db),
+    }));
     // acme
     let listeners;
     try {
-        listeners = await openListeners(front, { httpPort: config.info.httpPort }, log);
+        listeners = await openListeners(front, { httpPort: config.info.httpPort, tls }, log);
     } catch (error) {
         return giveUp('cannot listen', error);
     }
@@ -147,7 +154,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
         void stopServer(running, reason, log);
     };
     if (!await ready()) return giveUp('the server ends');
-    log('info', 'ready', { event: 'ready', port: listeners.httpPort, pid: process.pid });
+    log('info', 'ready', { event: 'ready', port: listeners.httpPort, https: listeners.httpsPort, pid: process.pid });
     parts.begin();
     // tunnel
     return new Promise(() => {});

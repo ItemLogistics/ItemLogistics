@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import {
     CERT_MAX_BYTES, certificateFit, exchangeCertificate, hasCertificate, readCertificate, removeCertificate, type Fit,
 } from '../../hosting/cert-file.ts';
+import { issuerNotice } from '../../hosting/certificate.ts';
 import { HTTPS_PORT, httpsSettings } from '../../hosting/settings.ts';
 import { empty } from '../../lib/answers.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
@@ -62,6 +63,7 @@ function letsEncryptForm(v: View): Html {
 function certificateForm(v: View, uploaded: boolean): Html {
     const { t } = v.ctx.texts;
     const { enabled, domain } = httpsSettings(v.db);
+    const missing = v.deps.host.missingIssuer; // of the certificate served since the start
     return html`
                             <form method="post" action="/Settings?handler=SaveHttps" enctype="multipart/form-data">
                                 <div class="row g-3 mb-3">
@@ -93,7 +95,10 @@ function certificateForm(v: View, uploaded: boolean): Html {
                                         <label class="form-label small mb-1">${t('Certificate Password')}</label>
                                         <input type="password" name="httpsCertPassword" class="form-control form-control-sm"
                                                placeholder="${t('Leave blank to keep current')}" autocomplete="new-password" />
-                                    </div>
+                                    </div>${uploaded && missing ? html`
+                                    <div class="col-12">
+                                        <div class="alert alert-warning small py-2 mb-0">${issuerNotice(t, missing)}</div>
+                                    </div>` : ''}
                                 </div>
                                 <div class="d-flex gap-2 align-items-center flex-wrap">
                                     <button type="submit" class="btn btn-sm btn-primary">

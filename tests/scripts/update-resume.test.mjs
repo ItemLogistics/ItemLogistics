@@ -2,17 +2,15 @@
 // test build, run under env -i as the wrapper runs it, waits after one step (IL_TEST_PAUSE_AT) and is killed there with
 // SIGKILL; then `update.mjs resume` runs as the resume unit runs it before the app starts (update-server.mjs). It ends
 // on the old release with identical bytes, or finishes a release that had run healthy, and never starts the app.
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
-import { DATA, DB, migrated, pack, setup, V1, V2, WAL } from './update-server.mjs';
+import { DATA, DB, each, migrated, pack, setup, V1, V2, WAL } from './update-server.mjs';
 
-const good = pack(V2);
 const STATE = 'var/lib/itemlogistics-update/state/state.json';
 const FAILED = 'var/lib/itemlogistics-update/state/failed-versions.json';
 
-async function killThenResume(s, step, args = ['apply', good.path], env = {}) {
+async function killThenResume(s, step, args = ['apply', pack(V2).path], env = {}) {
     const killed = await s.killAt(step, args, env);
     assert.equal(killed.signal, 'SIGKILL', `${step}: ${killed.stdout}\n${killed.stderr}`);
     assert.equal(JSON.parse(readFileSync(s.at(STATE), 'utf8')).step, step);
@@ -36,7 +34,7 @@ function assertOld(s, what) {
     assert.deepEqual(readdirSync(s.at('opt/itemlogistics/releases')).filter((n) => n.startsWith('.')), [], what);
 }
 
-test('killed at each step before the start: back to the old release, units and data untouched', async () => {
+each('killed at each step before the start: back to the old release, units and data untouched', async (good) => {
     for (const step of ['verify', 'stage', 'unpack', 'stop', 'backup', 'switch', 'start']) {
         const s = setup();
         s.mark(`migrate-${V2}`, migrated(V2));
@@ -47,7 +45,7 @@ test('killed at each step before the start: back to the old release, units and d
     }
 });
 
-test('killed while the new version ran: its database and data changes are undone, and the version counts as failed', async () => {
+each('killed while the new version ran: its database and data changes are undone, and the version counts as failed', async (good) => {
     const s = setup();
     await s.killAt('start', ['apply', good.path]);
     // The power cut came after the new version had started, migrated and written its data.
@@ -66,7 +64,7 @@ test('killed while the new version ran: its database and data changes are undone
     assert.equal(s.current(), `releases/${V2}`);
 });
 
-test('killed during the way back, or after healthy: the way back is finished, a healthy release stays', async () => {
+each('killed during the way back, or after healthy: the way back is finished, a healthy release stays', async (good) => {
     for (const step of ['back', 'back-done']) {
         const s = setup();
         s.mark(`fail-start-${V2}`);
@@ -85,7 +83,7 @@ test('killed during the way back, or after healthy: the way back is finished, a 
     }
 });
 
-test('a start after the kill runs the resume first, as the app unit\'s Requires= does', async () => {
+each('a start after the kill runs the resume first, as the app unit\'s Requires= does', async (good) => {
     const s = setup();
     await s.killAt('switch', ['apply', good.path]);
     // The stand-in systemctl runs `update.mjs resume` before it starts the app, as systemd runs the resume unit.
@@ -96,7 +94,7 @@ test('a start after the kill runs the resume first, as the app unit\'s Requires=
     assert.equal(s.status().result, 'interrupted');
 });
 
-test('a rollback cut in the middle of its restore goes back to the newer release with its data', async () => {
+each('a rollback cut in the middle of its restore goes back to the newer release with its data', async (good) => {
     const s = setup();
     s.mark(`migrate-${V2}`, migrated(V2));
     assert.equal((await s.run(['apply', good.path])).status, 0);
@@ -111,7 +109,7 @@ test('a rollback cut in the middle of its restore goes back to the newer release
     assert.equal(existsSync(s.at(STATE)), false);
 });
 
-test('a resume that fails keeps state.json, so a start of the app fails again until it succeeds', async () => {
+each('a resume that fails keeps state.json, so a start of the app fails again until it succeeds', async (good) => {
     const s = setup();
     await s.killAt('start', ['apply', good.path]);
     const set = readdirSync(s.at('var/lib/itemlogistics-update/backups'))[0];

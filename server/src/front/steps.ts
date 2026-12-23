@@ -1,5 +1,4 @@
-// The steps of the front in one table (#65 step 12), in the order in which pipeline.ts runs them. A step that is not
-// built yet stands here as `none`, which leaves every request to the next one.
+// The steps of the front in one table (#65 step 12), in the order in which pipeline.ts runs them.
 import { challengeAnswer } from '../hosting/acme/challenges.ts';
 import { FORWARDED } from '../routes/forwarded.ts';
 import { HOSTING } from '../routes/hosting.ts';
@@ -10,8 +9,6 @@ import { matcher } from './match.ts';
 import { closed, type Step, type Steps } from './pipeline.ts';
 import { checkToken } from './token.ts';
 import { checkVisitor, chooseLanguage, visitorHeaders } from './visitor.ts';
-
-const none: Step = () => null;
 
 /** The HTTP-01 answer of Let's Encrypt, before everything else. */
 const challenge: Step = (call) => {
@@ -27,14 +24,14 @@ const limits: Steps['limits'] = (call, body, send) => {
 };
 
 /**
- * The steps of the running server; statics and docs answer from the files start.ts has read. matcher refuses a table
- * with the same route twice, so the start ends then.
+ * The steps of the running server; statics and docs answer from the files start.ts has read, portRedirect
+ * knows the HTTPS port. matcher refuses a table with the same route twice, so the start ends then.
  */
-export const frontSteps = ({ statics, docs }: Pick<Steps, 'statics' | 'docs'>): Steps => ({
+export const frontSteps = ({ portRedirect, statics, docs }: Pick<Steps, 'portRedirect' | 'statics' | 'docs'>): Steps => ({
     challenge,
     address: requestAddress,
     tlsRedirect: redirectToTls,
-    portRedirect: none, // 12d: port 80 to the HTTPS port
+    portRedirect,
     statics,
     language: chooseLanguage,
     match: matcher([...FORWARDED, ...HOSTING]),

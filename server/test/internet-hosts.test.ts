@@ -59,6 +59,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'notify/adapters/mail/smtp.ts': ['Email Delivery'],
     'signin/pages/forgot.ts': ['Email Delivery'],
     'front/migrate.ts': 'starts this server once more, for the migrations of the database',
+    'hosting/certificate.ts': 'a handshake with itself inside the process, over a pair of streams and no socket',
     'restore/children.ts': 'this program itself, as the child of a restore or a backup',
     'hosting/local-status.ts': 'asks the system for its route only: a UDP socket that sends nothing',
     'hosting/ready.ts': 'systemd-notify, a program of the system on this computer',

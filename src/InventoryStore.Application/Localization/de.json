@@ -1179,6 +1179,7 @@
   "The app works without internet. Only these functions contact other servers.": "Die Anwendung läuft ohne Internet. Nur diese Funktionen verbinden sich mit anderen Servern.",
   "The backup is being checked and restored. Do not close this page.": "Die Sicherung wird geprüft und eingespielt. Diese Seite bitte nicht schließen.",
   "The booking had been saved after all.": "Die Buchung war doch gespeichert worden.",
+  "The certificate file does not contain the certificate of its issuer, {0}. Some devices, phones above all, refuse the connection. The file has to contain the whole chain.": "Die Zertifikatsdatei enthält das Zertifikat des Ausstellers {0} nicht. Manche Geräte, vor allem Smartphones, lehnen die Verbindung ab. Die Datei muss die ganze Kette enthalten.",
   "The certificate of the mail server is not valid for the name {0}.": "Das Zertifikat des Mailservers gilt nicht für den Namen {0}.",
   "The certificate of {0} has expired or is not valid yet.": "Das Zertifikat von {0} ist abgelaufen oder noch nicht gültig.",
   "The certificate of {0} is from an authority this server does not trust. The user guide describes how to add your own authority.": "Das Zertifikat von {0} stammt von einer Stelle, der dieser Server nicht vertraut. Das Handbuch beschreibt, wie eine eigene Zertifizierungsstelle eingetragen wird.",

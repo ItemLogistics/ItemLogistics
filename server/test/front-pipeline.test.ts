@@ -261,7 +261,7 @@ test('a client that hangs up ends the work of the app and leaves no error', asyn
 });
 
 /** The steps of the server, with files and an API page that answer nothing. */
-const realSteps = (): Steps => frontSteps({ statics: () => null, docs: () => null });
+const realSteps = (): Steps => frontSteps({ portRedirect: () => null, statics: () => null, docs: () => null });
 
 test('the steps of the server: a request without a sign-in or a token never reaches the app', async (t) => {
     const reached: string[] = [];

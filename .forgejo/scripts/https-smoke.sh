@@ -1,7 +1,8 @@
 #!/bin/sh
-# https-smoke.sh <app folder> <port>: the .NET check of the local CA's .pfx (docs/https-local-ca.md). The app's manual
-# HTTPS mode (Kestrel's listen.UseHttps(path, password) in src/InventoryStore.App/Program.cs, no password) must load the
-# .pfx that server/src/tls writes and serve its certificate:
+# [FRONT=node|dotnet] https-smoke.sh <app folder> <port>: the check of the local CA's .pfx (docs/https-local-ca.md) with a
+# packed app. Its manual HTTPS mode must load the .pfx that server/src/tls writes, without a password, and serve its
+# certificate. FRONT=dotnet (the default) starts InventoryStore.App (Kestrel's listen.UseHttps(path, password) in
+# src/InventoryStore.App/Program.cs), FRONT=node starts node/server.mjs start (server/src/hosting/certificate.ts):
 #   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
 #   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx; the package's
 #      server.mjs https use-local turns manual HTTPS on <port> on in the app's own database, as itemlogistics-cert use
@@ -10,14 +11,20 @@
 #      <port> without root and without touching the host's ports; curl fetches /health over HTTPS trusting only that
 #      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx.
 # Skipped, with a notice, where unshare -rn, ip or curl is not available (some CI containers). <app folder> is a packed
-# app/ (package-linux.sh) with InventoryStore.App and node/node.
+# app/ (package-linux.sh) with node/node and, for FRONT=dotnet, InventoryStore.App.
 set -eu
 
 app=$(cd "${1:?usage: https-smoke.sh <app folder> <port>}" && pwd -P)
 port=${2:?usage: https-smoke.sh <app folder> <port>}
 here=$(cd "$(dirname "$0")" && pwd -P)
+front=${FRONT:-dotnet}
 fail() { echo "[https-smoke] $*" >&2; exit 1; }
 skip() { echo "[https-smoke] skipped: $*" >&2; exit 0; }
+case $front in
+  dotnet) set -- ./InventoryStore.App ;;
+  node) set -- node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider node/server.mjs start ;;
+  *) fail "FRONT is dotnet or node, not $front" ;;
+esac
 command -v curl >/dev/null 2>&1 || skip "no curl"
 command -v ip >/dev/null 2>&1 || skip "no ip (iproute2) to bring up the namespace's loopback"
 unshare -rn sh -c 'ip link set lo up' 2>/dev/null || skip "user and network namespaces (unshare -rn) are not allowed here"
@@ -28,7 +35,7 @@ trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev
 mkdir -m 0700 "$tmp/data"
 
 (cd "$app" && exec env INVENTORYSTORE_DATA="$tmp/data" INVENTORYSTORE_PROXY_PORT="$port" \
-  ./InventoryStore.App) >"$tmp/first.log" 2>&1 &
+  "$@") >"$tmp/first.log" 2>&1 &
 pid=$!
 tries=60
 until [ "$(curl -s --max-time 5 "http://127.0.0.1:$port/health" || true)" = Healthy ]; do
@@ -46,13 +53,14 @@ unshare --user --map-user=65534 --map-group=65534 "$app/node/node" "$app/node/se
 grep -q '"event":"https-use-local"' "$tmp/use-local.json" || fail "server.mjs https use-local said: $(cat "$tmp/use-local.json")"
 
 # Inside the namespace: loopback up, the app in the background, then the checks; the app is stopped on every way out.
-unshare -rn sh -s "$app" "$tmp" "$port" "$here" <<'EOF' || { cat "$tmp/https.log" >&2; fail "the app did not serve the .pfx over HTTPS"; }
+unshare -rn sh -s "$app" "$tmp" "$port" "$here" "$@" <<'EOF' || { cat "$tmp/https.log" >&2; fail "the app did not serve the .pfx over HTTPS"; }
 set -eu
 app=$1 tmp=$2 port=$3 here=$4
+shift 4
 ip link set lo up
 # Proxy mode would turn HTTPS off: none of its settings may come from the caller's environment.
 (cd "$app" && exec env -u INVENTORYSTORE_PROXY_PORT -u INVENTORYSTORE_PROXY_ENABLED INVENTORYSTORE_DATA="$tmp/data" \
-  ./InventoryStore.App) >"$tmp/https.log" 2>&1 &
+  "$@") >"$tmp/https.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 url="https://inventar.example.lan:$port/health"
@@ -70,4 +78,4 @@ if curl -s --max-time 5 --resolve "$resolve" "$url" >/dev/null 2>&1; then
 fi
 "$app/node/node" "$here/https-smoke.mjs" probe "$tmp" "$port" >"$tmp/served"
 EOF
-echo "[https-smoke] Kestrel served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2
+echo "[https-smoke] The app (FRONT=$front) served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2

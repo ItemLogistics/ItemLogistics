@@ -164,7 +164,7 @@ jobs:
           export APP_BUILT=1
           run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
           run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1
-            APP_FRONT=node HOSTING_SKIP=tunnel HOSTING_STARTS=setup,plain,proxy-listed,proxy-not-listed,proxy-list-of-rubbish,proxy-no-list-redirect tests/contract/hosting.sh || rc=1; exit $rc' &
+            APP_FRONT=node HOSTING_SKIP=tunnel tests/contract/hosting.sh || rc=1; exit $rc' &
           run node-front env PORT=7157 APP_FRONT=node HOSTING=0 tests/contract/run.sh &
           run node-host env PORT=7155 tests/node-host/run.sh &
           run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &

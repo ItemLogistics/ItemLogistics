@@ -70,4 +70,10 @@ export default [
         keys: ['plain|static/kind-none-head|*'],
         expect: { headers: { 'content-length': '0' } },
     },
+    {
+        id: 'https-http-1-1', issue: 65, step: 12,
+        summary: 'HTTPS speaks HTTP/1.1 only: a client that offers HTTP/2 as well gets HTTP/1.1',
+        keys: ['https-443|https/tls-alpn-both|*'],
+        expect: { status: 200, headers: { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' }, body: 'Healthy', alpn: 'http/1.1' },
+    },
 ];

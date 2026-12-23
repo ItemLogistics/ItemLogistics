@@ -11,10 +11,10 @@
 #
 # Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
 # asked on a first install only, and never set up without a terminal unless --https-local is given).
-# Every check runs before anything is changed: root, the package, x86-64, systemd, SSE4.2, the native libraries, that
-# the package's Node runs (no noexec mount), curl and ip, the version order, an earlier install (kept only disabled,
-# moved only with drop-ins that fit), the free port and the network ranges. Then it creates the user itemlogistics,
-# copies the package to /opt/itemlogistics/releases/<version>/ (root's, read-only for the app), points current and
+# Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries (with .NET also SSE4.2),
+# that the package's Node runs (no noexec mount), curl, ip (without .NET also systemd-notify), the version order, an
+# earlier install (kept only disabled, moved only with drop-ins that fit), the free port and the ranges. Then it creates
+# the user itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and
 # updater at it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the
 # wrappers itemlogistics-update and itemlogistics-cert, starts the app and waits for /health?node=1. A newer package
 # goes in beside the running one; if it does not get healthy, current, updater, the units and the drop-in go back.
@@ -81,11 +81,10 @@ case $domains in *[!a-zA-Z0-9.,\ -]* | *' --domain -'*) refuse "--domain takes a
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 pkg=$(dirname "$here")
-for f in InventoryStore.App node/node; do
-  # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
-  [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
-done
-for f in node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
+# Only the package with the .NET app has appsettings.json: its program, and what .NET needs, are checked only then.
+if [ -f "$pkg/appsettings.json" ]; then dotnet=InventoryStore.App; else dotnet=; fi
+# Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
+for f in $dotnet node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
   system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service \
   system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
@@ -118,7 +117,7 @@ esac
   'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
 
 # .NET does not start without SSE4.2 and POPCNT.
-if ! grep -qw sse4_2 "$R/proc/cpuinfo" || ! grep -qw popcnt "$R/proc/cpuinfo"; then
+if [ -n "$dotnet" ] && ! { grep -qw sse4_2 "$R/proc/cpuinfo" && grep -qw popcnt "$R/proc/cpuinfo"; }; then
   refuse "the processor lacks SSE4.2 or POPCNT. In a virtual machine, set the CPU type to host or x86-64-v2."
 fi
 
@@ -127,11 +126,12 @@ fi
 libs=$(ldconfig -p 2>/dev/null || true)
 missing=
 for lib in 'libicuuc\.so\.[0-9]+' 'libicui18n\.so\.[0-9]+' 'libssl\.so\.3' 'libatomic\.so\.1'; do
+  [ -n "$dotnet" ] || [ "$lib" = 'libatomic\.so\.1' ] || continue
   printf '%s\n' "$libs" | grep -Eq "^[[:space:]]*${lib}[[:space:]]+\(.*x86-64" \
     || missing="$missing $(printf '%s' "$lib" | sed 's/\\//g; s/\[0-9\]+/<n>/')"
 done
 if command -v ldd >/dev/null 2>&1; then
-  for f in "$pkg/InventoryStore.App" "$pkg"/*.so "$pkg/node/node"; do
+  for f in ${dotnet:+"$pkg/$dotnet"} "$pkg"/*.so "$pkg/node/node"; do
     [ -f "$f" ] || continue
     gone=$(ldd "$f" 2>&1 | grep 'not found' | sed 's/^[[:space:]]*//; s/ =>.*//' || true)
     [ -z "$gone" ] || missing="$missing $(printf '%s' "$gone" | tr '\n' ' ' | sed 's/ $//') (${f#"$pkg"/})"
@@ -140,21 +140,21 @@ fi
 if [ -n "$missing" ]; then
   refuse "libraries are missing:$missing
   Install them while the server still has internet, then run this again:
-    Debian 13:    sudo apt install libicu76 libssl3t64 libatomic1
-    Debian 12:    sudo apt install libicu72 libssl3 libatomic1
-    Ubuntu 24.04: sudo apt install libicu74 libssl3t64 libatomic1"
+    Debian 13:    sudo apt install ${dotnet:+libicu76 libssl3t64 }libatomic1
+    Debian 12:    sudo apt install ${dotnet:+libicu72 libssl3 }libatomic1
+    Ubuntu 24.04: sudo apt install ${dotnet:+libicu74 libssl3t64 }libatomic1"
 fi
 
 # The package's Node checks the ranges below and serves the app; it does not run from a file system mounted noexec.
 env -i "$pkg/node/node" -e '' >/dev/null 2>&1 || refuse "the package's Node ($pkg/node/node) does not run here.
   If $pkg lies on a file system mounted noexec (/tmp often is), unpack the package elsewhere, such as
   in /root, and run it from there."
-# Node runs, so the mount allows programs: the app must be executable too.
-[ -x "$pkg/InventoryStore.App" ] || refuse "$pkg/InventoryStore.App is not executable: unpack the package with tar again"
+# Node runs, so the mount allows programs: the .NET app must be executable too.
+[ -z "$dotnet" ] || [ -x "$pkg/$dotnet" ] || refuse "$pkg/$dotnet is not executable: unpack the package with tar again"
 
-# curl asks /health at the end, ip finds this server's addresses for the air-gap check.
-for tool in curl ip; do
-  command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2"
+# curl asks /health at the end, ip finds this server's addresses, Node reports to systemd through systemd-notify.
+for tool in curl ip $([ -n "$dotnet" ] || echo systemd-notify); do
+  command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2$([ -n "$dotnet" ] || echo ' systemd')"
 done
 
 # Version order: the same version again repairs, a newer one updates, an older one is refused.

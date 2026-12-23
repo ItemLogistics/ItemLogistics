@@ -132,6 +132,13 @@ test('a server that cannot order certificates says so in place of the form, and 
     assert.deepEqual(saved(file), before);
 });
 
+test('the served certificate file lacks its issuer: the tab names it, as long as a file is there', async (t) => {
+    const notice = 'Die Zertifikatsdatei enthält das Zertifikat des Ausstellers &lt;Zwischenstelle&gt; nicht.';
+    const lacking = host({}, { missingIssuer: '<Zwischenstelle>' });
+    for (const [cert, state, shown] of [[Buffer.from('x'), lacking, true], [null, lacking, false], [Buffer.from('x'), host({}, { missingIssuer: null }), false]] as const)
+        assert.equal((await network(t, { cert, host: state, values: MANUAL }).page({ lang: 'de' })).includes(notice), shown);
+});
+
 test('a tunnel form saves its own field and leaves the others; an automatic start that is no choice any more stays as saved', async (t) => {
     const { page, post, file } = network(t, { values: TUNNELS });
     const forms = [...(await page()).matchAll(/<form method="post" action="\/Settings\?handler=SaveTunnelConfig">([^]*?)<\/form>/g)].map((m) => m[1]!);

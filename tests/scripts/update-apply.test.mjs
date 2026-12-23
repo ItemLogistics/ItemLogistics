@@ -1,17 +1,16 @@
 // itemlogistics-update apply, status and rollback end to end (docs/offline-updates.md, sections 4.2 and 4.4): the
-// updater bundle of a test build under env -i against a server below a temporary root (update-server.mjs).
-import test from 'node:test';
+// updater bundle of a test build under env -i against a server below a temporary root (update-server.mjs), with each pair
+// of packages: with the .NET app, from it to the one without it, without it.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assetName } from '../../server/src/update/rules.ts';
-import { DATA, DB, migrated, pack, setup, V1, V2, WAL, work } from './update-server.mjs';
+import { DATA, DB, each, migrated, pack, setup, V1, V2, WAL } from './update-server.mjs';
 
 const ok = (r) => assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-const good = pack(V2);
 
-test('apply, status and rollback: the update runs, keeps the old data in a set, and goes back to its bytes', async () => {
+each('apply, status and rollback: the update runs, keeps the old data in a set, and goes back to its bytes', async (good) => {
     const s = setup();
     s.mark(`migrate-${V2}`, migrated(V2));
     const applied = await s.run(['apply', good.path]);
@@ -50,7 +49,7 @@ test('apply, status and rollback: the update runs, keeps the old data in a set, 
     assert.equal(s.status().result, 'reverted');
 });
 
-test('health failing: rolled back to the old release with identical database bytes', async () => {
+each('health failing: rolled back to the old release with identical database bytes', async (good) => {
     const s = setup();
     s.mark(`migrate-${V2}`, migrated(V2));
     s.mark(`unhealthy-${V2}`);
@@ -64,7 +63,7 @@ test('health failing: rolled back to the old release with identical database byt
     assert.ok(existsSync(join(s.state, 'active')), 'the old version runs again');
 });
 
-test('a failure mid-way (after the backup, after the switch, a failing start) ends on the old release and data', async () => {
+each('a failure mid-way (after the backup, after the switch, a failing start) ends on the old release and data', async (good) => {
     for (const [env, mark] of [[{ IL_TEST_FAIL_AFTER: 'backup' }], [{ IL_TEST_FAIL_AFTER: 'switch' }], [{}, `fail-start-${V2}`]]) {
         const s = setup();
         s.mark(`migrate-${V2}`, migrated(V2));
@@ -78,7 +77,7 @@ test('a failure mid-way (after the backup, after the switch, a failing start) en
     }
 });
 
-test('when both versions crash-loop, the updater reports it and exits at once, not when the start client ends', async () => {
+each('when both versions crash-loop, the updater reports it and exits at once, not when the start client ends', async (good) => {
     const s = setup();
     s.mark('crash-loop');
     const began = Date.now();
@@ -90,7 +89,7 @@ test('when both versions crash-loop, the updater reports it and exits at once, n
     assert.equal(s.status().result, 'failed');
 });
 
-test('refused before anything stops: a second apply, a symlinked package, an older one, minFromVersion', async () => {
+each('refused before anything stops: a second apply, a symlinked package, an older one, minFromVersion', async (good) => {
     const s = setup();
     const refused = async (args, pattern) => {
         const before = s.calls();
@@ -109,8 +108,8 @@ test('refused before anything stops: a second apply, a symlinked package, an old
     await refused(['apply', good.path], /refused: another itemlogistics-update runs \(process 777, apply\)/);
     rmSync(s.at('var/lib/itemlogistics-update/state/apply.lock'));
 
-    const stick = join(work, 'stick');
-    mkdirSync(stick, { recursive: true });
+    const stick = join(s.root, 'stick');
+    mkdirSync(stick);
     symlinkSync(good.path, join(stick, assetName(V2)));
     await refused(['apply', join(stick, assetName(V2)), good.sig], /check 5 of 6\): .* is a symbolic link/);
 
@@ -122,7 +121,7 @@ test('refused before anything stops: a second apply, a symlinked package, an old
     assert.equal(s.status().result, 'refused');
 });
 
-test('a strict umask, and Ctrl-C and a hangup at the terminal while the app starts: the update ends healthy and readable', async () => {
+each('a strict umask, and Ctrl-C and a hangup at the terminal while the app starts: the update ends healthy and readable', async (good) => {
     const s = setup();
     s.mark('slow-start');
     const node = s.at('opt/itemlogistics/updater/node');

@@ -7,8 +7,7 @@ import { connect } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { crash, stopServer } from '../src/front/stop.ts';
-import type { Listeners } from '../src/hosting/listen.ts';
+import { crash, stopServer, type Running as Stopping } from '../src/front/stop.ts';
 import type { Log } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-helpers.ts';
@@ -33,8 +32,8 @@ const settings = (data: string, port: number): Record<string, string> => ({
 test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment', async () => {
     const steps: string[] = [];
     let release = (): void => {};
-    const listeners: Listeners = {
-        httpPort: 1, closeIdleConnections: () => void steps.push('idle'),
+    const listeners: Stopping['listeners'] = {
+        closeIdleConnections: () => void steps.push('idle'),
         close: () => new Promise((resolve) => { steps.push('close'); release = resolve; }),
         closeAllConnections: () => { steps.push('cut'); release(); },
     };
@@ -49,7 +48,7 @@ test('the order: no new requests, the sender, the tunnel; open connections are c
 
 test('a stop that hangs ends after 5 s with 1', async () => {
     const never = new Promise<void>(() => {});
-    const listeners: Listeners = { httpPort: 1, close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
+    const listeners: Stopping['listeners'] = { close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
     const from = performance.now();
     const code = await new Promise((resolve) => void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never }, 'SIGTERM', () => {}, resolve));
     assert.equal(code, 1);
