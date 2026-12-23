@@ -630,9 +630,10 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       </ul>
       <p>Under <strong>Code</strong> choose barcodes or QR codes. Both contain the SKU, and the scanner reads either. A barcode needs width: a SKU with 17 letters and digits fits from about 61 mm. If a code does not fit, the page says so and prints the SKU only as text. A QR code fits on much smaller labels. Print at 100 % scale, or the labels get the wrong size. Your choices are remembered on this device.</p>
       <p><strong>Saved label sizes:</strong> Admins and Managers can save up to 30 label sizes with a name (<strong>Edit label sizes</strong>), each side from 15 to 200 mm. They are saved for everyone: pick one under <strong>Label size</strong>, or choose <strong>Own size</strong> and enter one. The same window sets which size each category, items without a category and the labels of locations use. The buttons under the settings show how many labels belong to each size; a click selects them, so that all labels for the roll in the printer are printed together.</p>
+      <p><strong>No labels needed?</strong> The Barcode Sheet belongs to the module Labels, which is on by default. An Admin can switch it off under <strong>Settings → Modules → Labels</strong>. The Barcode Sheet and the printer icon in <strong>Settings → Locations</strong> then disappear. The saved label sizes are kept, and labels that are printed already can still be scanned.</p>
 
       <h3 id="location-labels">Labels on shelves and containers</h3>
-      <p>Print the label of a location with the printer icon in <strong>Settings → Locations</strong> (shown while <a href="#reports">Reports</a> is on), or several at once under <strong>Reports → Barcode Sheet → Locations</strong>. It contains a code like <code>LOC00012</code>, which stays the same when you rename the location. Scan it in the scan window or on the <a href="#terminal">Terminal</a>:</p>
+      <p>Print the label of a location with the printer icon in <strong>Settings → Locations</strong> (shown while the modules <a href="#reports">Reports</a> and Labels are on), or several at once under <strong>Reports → Barcode Sheet → Locations</strong>. It contains a code like <code>LOC00012</code>, which stays the same when you rename the location. Scan it in the scan window or on the <a href="#terminal">Terminal</a>:</p>
       <ul>
         <li><strong>The label alone</strong> shows the name of the location and the items that have their place there. Click one to open it.</li>
         <li><strong>An item first, then the label</strong> also offers to move the item there with one button. This changes only its usual place. What is checked out stays checked out.</li>
@@ -745,14 +746,14 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="modules">
       <h2><i class="fa-solid fa-puzzle-piece"></i> About Modules</h2>
-      <p>Modules are optional add-ons. Each one is off by default and stays completely out of the way until an Admin turns it on, so you only see the extra features your team actually needs. The two exceptions are <a href="#product-lookup-off">Online Product Lookup</a> and <a href="#reports">Reports</a>, which are on until an Admin turns them off.</p>
+      <p>Modules are optional add-ons. Each one is off by default and stays completely out of the way until an Admin turns it on, so you only see the extra features your team actually needs. The three exceptions are <a href="#product-lookup-off">Online Product Lookup</a>, <a href="#reports">Reports</a> and <a href="#barcode-scanning">Labels</a>, which are on until an Admin turns them off.</p>
       <h3>Turning a module on or off</h3>
       <ol>
         <li>Go to <strong>Settings → Modules</strong> (Admin only)</li>
         <li>Find the module and flip its switch to <strong>Enabled</strong> or <strong>Disabled</strong></li>
         <li>When a module is on, click <strong>Configure</strong> to manage its settings and data. Where these have a tab of their own, as with <a href="#number-templates">Number Templates</a>, the screen has a link to it. Modules with nothing to set up have no such button</li>
       </ol>
-      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Kits &amp; Bundles</strong>, <strong>Job Numbers</strong>, <strong>Number Templates</strong>, <strong>Maintenance</strong>, <strong>Email Delivery</strong>, <strong>Online Product Lookup</strong>, and <strong>Reports</strong>.</p>
+      <p>The available modules are <strong>Safety Data Sheets</strong>, <strong>Cost &amp; Valuation</strong>, <strong>Consumption Forecasting</strong>, <strong>Webhooks &amp; Integrations</strong>, <strong>Public API</strong>, <strong>Kits &amp; Bundles</strong>, <strong>Job Numbers</strong>, <strong>Number Templates</strong>, <strong>Maintenance</strong>, <strong>Email Delivery</strong>, <strong>Online Product Lookup</strong>, <strong>Reports</strong>, and <strong>Labels</strong>.</p>
       <p><strong>Maintenance</strong> reminds you when a reusable item is due for service. Set the schedule on the <strong>Maintenance</strong> tab of the item's Edit screen. From then on, scanning or checking out the item shows a warning when service is due. In the item's window you send pieces out for maintenance and take them back; meanwhile they are not available. The service companies are listed under <strong>Settings → Vendors</strong>, and <strong>Reports → Maintenance Due</strong> shows what is due, overdue or out.</p>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -1027,7 +1028,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <tr><td><strong>Reconciliation</strong></td><td>Checked-in kits that still need their consumables counted. Each one opens a pop-up where you record what came back, and the leftover returns to stock; Viewers see the list only. Shown only when the <a href="#kits">Kits &amp; Bundles</a> module has consumable reconciliation switched on.</td></tr>
         <tr><td><strong>Expiry</strong></td><td>Expired items and items expiring within 90 days, grouped and color-coded by urgency.</td></tr>
         <tr><td><strong>Valuation</strong>, <strong>Forecast</strong>, <strong>Maintenance Due</strong>, <strong>Jobs</strong></td><td>Shown only while their module is on: <a href="#cost-valuation">Cost &amp; Valuation</a>, <a href="#forecasting">Consumption Forecasting</a>, <a href="#modules">Maintenance</a>, <a href="#job-numbers">Job Numbers</a>.</td></tr>
-        <tr><td><strong>Barcode Sheet</strong></td><td>Barcodes or QR codes for all items that have a SKU or for all locations, printed as a list, as labels on A4 or on a label printer. See <a href="#barcode-scanning">Printing barcode labels</a>.</td></tr>
+        <tr><td><strong>Barcode Sheet</strong></td><td>Barcodes or QR codes for all items that have a SKU or for all locations, printed as a list, as labels on A4 or on a label printer. Shown only while the module Labels is on. See <a href="#barcode-scanning">Printing barcode labels</a>.</td></tr>
         <tr><td><strong>Activity Log</strong></td><td>Full audit trail. Filter by date range and action type. Timestamps shown as date.</td></tr>
       </table>
     </section>

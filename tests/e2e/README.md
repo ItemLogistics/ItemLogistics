@@ -108,17 +108,19 @@ a browser that signed in to the account before still sign in; the app log names 
 With mail set up for a moment (8i), after 5 reset requests for the account the next gets the forgot page's wait text in
 both languages, while the browser that signed in before still gets the confirmation.
 `t-label-sizes` checks the shared label sizes of the Barcode Sheet (#14): an Admin makes sizes and says which labels use
-which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers, the
-search, the remembered choice, the labels of locations, and a sign-in that ended while the window was open.
-`t-modules-off` switches every module off (#49): the dashboard, the scan window with its form for a new item, the inventory
-with the add, item and edit windows, the clients with the view, edit and add windows, the Terminal and every tab of the settings
-open without a script error, each window shows its content and no message, no script asks for an address of a module, no
-control of a module is there, and the Reports page is not there. Controls are found by the function in their `onclick`,
-`onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. At the end the edit window saves a
-kit without a change to what is in it, and a kit that is out comes back in the item window. The same tour with every
-module on comes first and has to meet an address of each module but reports, whose scripts are on its own page only; a
-control that is there then and gone with the modules off must be one the test knows as a module's. It puts back the
-switches.
+which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers,
+the search, the remembered choice, the labels of locations, a sign-in that ended while the window was open, and the
+module Labels switched off meanwhile.
+`t-modules-off` switches every module off (#49): the dashboard, the scan window with its form for a new item, the
+inventory with the add, item and edit windows, the clients with the view, edit and add windows, the Terminal and every
+tab of the settings open without a script error, each window shows its content and no message, no script asks for an
+address of a module, no control of a module is there, and the Reports page is not there. With labels alone off, the
+Barcode Sheet and the links to it are gone and the other reports stay. Controls are found by the function in their
+`onclick`, `onchange` or `oninput`; one that a script binds with `addEventListener` is not seen. At the end the edit
+window saves a kit without a change to what is in it, and a kit that is out comes back in the item window. The same tour
+with every module on comes first and has to meet an address of each module but reports and labels, whose scripts are on
+the Reports page only; a control that is there then and gone with the modules off must be one the test knows as a
+module's. It puts back the switches.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
   data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the

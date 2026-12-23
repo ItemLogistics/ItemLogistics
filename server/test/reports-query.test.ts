@@ -26,7 +26,7 @@ test('the tab counts by its first value, in any case; none or an unknown one is 
 
 test('a tab the visitor does not have falls back to stock, whatever case it is written in', () => {
     const without = (key: string): Gates => ({ ...ADMIN, modules: { ...EVERY, [key]: false } });
-    for (const [name, key] of [['jobs', 'jobs'], ['kits', 'kits'], ['reconcile', 'kits'], ['maintenance', 'maintenance'], ['valuation', 'cost'], ['forecast', 'forecast']] as const)
+    for (const [name, key] of [['jobs', 'jobs'], ['kits', 'kits'], ['reconcile', 'kits'], ['maintenance', 'maintenance'], ['valuation', 'cost'], ['forecast', 'forecast'], ['barcodes', 'labels']] as const)
         for (const written of [name, name.toUpperCase()]) assert.equal(tab(`?tab=${written}`, without(key)), 'stock', written);
     assert.equal(tab('?tab=reconcile', { ...ADMIN, reconcile: false }), 'stock');
     assert.equal(tab('?tab=kits', { ...ADMIN, reconcile: false }), 'kits');
@@ -35,7 +35,7 @@ test('a tab the visitor does not have falls back to stock, whatever case it is w
     assert.equal(tab('?tab=Valuation', viewer), 'stock');
     assert.equal(tab('?tab=Valuation', { ...ADMIN, roles: ['Manager'] }), 'valuation');
     assert.deepEqual(TABS.filter((x) => x.shown({ roles: ['Viewer'], modules: {}, reconcile: true })).map((x) => x.name),
-        ['stock', 'checkout', 'lost', 'inventory', 'expiry', 'barcodes', 'activity']);
+        ['stock', 'checkout', 'lost', 'inventory', 'expiry', 'activity']);
 });
 
 test('the tabs are in the order of the navigation, with their titles and exports', () => {

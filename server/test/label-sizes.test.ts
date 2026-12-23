@@ -153,15 +153,19 @@ test('the route needs the key, Admin or Manager, and a database, before it looks
     assert.equal((await post(call, { rev: read(file).rev, ...given([]) }, { roles: 'X,Manager' })).status, 200);
 });
 
-test('while the Reports module is off: an empty 404 after the role, and nothing is saved', async (t) => {
+test('while the Labels or the Reports module is off: an empty 404 after the role, and the saved sizes stay as they are', async (t) => {
     const file = stepDb(t, 'maintenance');
     const { call } = stepApp(file);
-    setting(file, 'module.reports.enabled', 'false');
-    for (const roles of ['Admin', 'Manager']) assert.deepEqual(await answer(await post(call, { rev: '', ...given() }, { roles })), [404, null, ''], roles);
-    assert.deepEqual(await answer(await post(call, '{', { roles: 'Viewer' })), [403, null, '']);
-    assert.deepEqual(stored(file), []);
-    setting(file, 'module.reports.enabled', 'true');
     assert.equal((await post(call, { rev: '', ...given() })).status, 200);
+    const before = stored(file), { rev } = read(file);
+    for (const module of ['labels', 'reports']) {
+        setting(file, `module.${module}.enabled`, 'false');
+        for (const roles of ['Admin', 'Manager']) assert.deepEqual(await answer(await post(call, { rev, ...given([]) }, { roles })), [404, null, ''], `${module} ${roles}`);
+        assert.deepEqual(await answer(await post(call, '{', { roles: 'Viewer' })), [403, null, '']);
+        assert.deepEqual(stored(file), before);
+        setting(file, `module.${module}.enabled`, 'true');
+    }
+    assert.equal((await post(call, { rev, ...given([]) })).status, 200);
 });
 
 test('a body that cannot be read, is too long, or has no revision: 400', async (t) => {

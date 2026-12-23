@@ -71,7 +71,7 @@ site, switch the lookup services off, or Online Product Lookup and Safety Data S
 
 ### Modules
 
-Off until an admin turns them on under Settings > Modules, except Online Product Lookup and Reports.
+Off until an admin turns them on under Settings > Modules, except Online Product Lookup, Reports and Labels.
 
 | Module | What it adds | Needs internet |
 |---|---|---|
@@ -86,7 +86,8 @@ Off until an admin turns them on under Settings > Modules, except Online Product
 | Maintenance | service schedules, due and overdue items, vendors and sending items to them | |
 | Email Delivery | password reset mails, mails about events and a summary, through a mail server (SMTP) | only with a provider's mail server |
 | Online Product Lookup | fills in product data after a scan (Open Library, UPC Item DB, Open Food Facts); **on by default** | yes |
-| Reports | the Reports page with printing and CSV files, the barcode label sheet and the list of kits waiting to be reconciled; **on by default** | |
+| Reports | the Reports page with printing and CSV files, and the list of kits waiting to be reconciled; **on by default** | |
+| Labels | the Barcode Sheet: labels for items and locations as barcodes or QR codes, on A4 or a label printer. It is a tab of the Reports page, so it needs Reports; **on by default** | |
 
 ## Get started
 

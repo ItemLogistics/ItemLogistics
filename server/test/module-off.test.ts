@@ -75,7 +75,7 @@ const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.
 test('50 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 4, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 4, reports: 2 });
+        { sds: 4, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 4, reports: 1, labels: 1 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 
@@ -84,7 +84,7 @@ test('every route in a file of a module, and every one that tests/contract knows
     // The folders with a manifest, and the files of a module that are elsewhere
     const folders = readdirSync(`${src}modules`).filter((folder) => existsSync(`${src}modules/${folder}/module.ts`)).map((folder) => `modules/${folder}/`);
     assert.equal(folders.length, MODULES.length);
-    const own = [...folders, 'modules/labels/', 'modules/vendors/', 'modules/stock/kit-', 'modules/stock/maintenance-', 'notify/endpoints.ts', 'notify/mail-'];
+    const own = [...folders, 'modules/vendors/', 'modules/stock/kit-', 'modules/stock/maintenance-', 'notify/endpoints.ts', 'notify/mail-'];
     const listed = (JSON.parse(readFileSync(new URL('../../tests/contract/modules.json', import.meta.url), 'utf8')) as { module: string; routes: string[] }[])
         .flatMap(({ module, routes }) => routes.map((route) => ({ module, route })));
     const named = [...contractRows(readSources(src)).filter((r) => own.some((path) => r.handler.startsWith(path))).map((r) => `${r.method} ${r.path}`),
@@ -102,6 +102,22 @@ test('every route in a file of a module, and every one that tests/contract knows
     });
     assert.deepEqual(open, [], 'give the entry its module, or a line in ALWAYS with the reason');
     assert.deepEqual(Object.keys(ALWAYS).filter((route) => !used.has(route)), [], 'a line in ALWAYS nothing needs');
+});
+
+test('the label sizes, the one route two modules decide about: gone while labels or reports is off', async (t) => {
+    const { file, ask } = server(t);
+    const route = GATED.find((r) => r.pattern === '/api/label-sizes')!;
+    for (const [labels, reports] of [['true', 'true'], ['false', 'true'], ['true', 'false'], ['false', 'false']] as const) {
+        setting(file!, 'module.labels.enabled', labels);
+        setting(file!, 'module.reports.enabled', reports);
+        const on = labels === 'true' && reports === 'true';
+        for (const role of ALL_ROLES) {
+            const got = await ask(route, '', role), may = rolesOf(route).includes(role), at = `${role}, labels ${labels}, reports ${reports}`;
+            assert.equal(got.res.status, !may ? 403 : on ? 400 : 404, at);
+            assert.equal(isGone(got), may && !on, at);
+            assert.equal(got.read(), may && on, at);
+        }
+    }
 });
 
 test('off: an empty 404 for every role that may use the route, before the body is read; 403 for the others; 503 without a database', async (t) => {

@@ -42,7 +42,7 @@ function tokens(page: string, ...handlers: string[]): void {
     for (const form of forms) assert.match(form, /<input name="__RequestVerificationToken" type="hidden" value="[^"]+"/, form);
 }
 
-test('locations: the list with its counts, the label only with the reports, and texts that stay texts', async (t) => {
+test('locations: the list with its counts, the label only with the reports and the labels, and texts that stay texts', async (t) => {
     const s = app(t);
     assert.match(await s.text('?tab=locations'), /There are no locations yet\./);
     sql(s.file, 'INSERT INTO Locations (Id, Name) VALUES (7, ?), (8, ?)', HOSTILE, 'Shelf A');
@@ -56,9 +56,12 @@ test('locations: the list with its counts, the label only with the reports, and 
     assert.match(page, /href="\/Reports\?tab=barcodes&amp;show=locations&amp;pick=8"/);
     assert.match(page, /settings-catalog\.js\?v=[^"]+"[^]*settings-locations\.js\?v=/);
     tokens(page, 'DeleteLocation', 'CreateLocation', 'RenameLocation');
-    const off = app(t, { off: ['reports'] });
-    sql(off.file, "INSERT INTO Locations (Name) VALUES ('Shelf A')");
-    assert.ok(!(await off.text('?tab=locations')).includes('show=locations'));
+    for (const module of ['reports', 'labels']) {
+        const off = app(t, { off: [module] });
+        sql(off.file, "INSERT INTO Locations (Name) VALUES ('Shelf A')");
+        const without = await off.text('?tab=locations');
+        assert.ok(without.includes('data-name="Shelf A"') && !without.includes('/Reports?tab=') && !without.includes('bi-printer'), module);
+    }
     // A viewer has no such tab
     assert.ok(!(await s.text('?tab=locations', { roles: 'Viewer' })).includes('locs-tbody'));
 });

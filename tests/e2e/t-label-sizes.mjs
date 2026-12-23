@@ -1,7 +1,7 @@
 // t-label-sizes.mjs <port>: the shared label sizes of the Barcode Sheet (#14), in Chromium. An Admin makes sizes in the
 // window and says which labels use which; the select, the buttons with their numbers, the search and the remembered
 // choice; a size changed by a Manager meanwhile; a renamed and a removed size; a Viewer; the labels of locations; a
-// sign-in that ended while the window was open; German; a phone.
+// sign-in that ended while the window was open; the module switched off meanwhile; German; a phone.
 import { DatabaseSync } from 'node:sqlite';
 import { addUsers, apiPost, dbFile, ok, open, out, sessionId, signIn, summary } from './lib.mjs';
 
@@ -178,6 +178,21 @@ const text = await failed(late.page);
 ok(text.startsWith('Die Anmeldung ist abgelaufen') && await late.page.locator('#label-sizes-error a[href^="/Auth/Login"]').count() === 1, 'signed out: the text with the way back in', text);
 ok(await row(late.page, 0).nth(0).inputValue() === 'Neu' && await late.page.isEnabled('#label-sizes-save'), 'the input is still there, Save can be used again');
 await late.close();
+
+// The Labels module is switched off while the window is open: nothing is saved, and the sizes are there again afterwards
+await page.goto(SHEET);
+const [kept] = db("SELECT Value FROM AppSettings WHERE Key = 'labels.sizes'");
+const labels = value => db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.labels.enabled', ?, '2026-01-01 00:00:00')", value);
+await edit(page);
+await fill(page, 0, 'Late', 50, 20);
+labels('false');
+await save(page);
+ok(await failed(page) === 'Something went wrong (404).', 'module off: a save is refused', await failed(page));
+await page.goto(SHEET);
+ok(await page.locator('#stock-tbody').count() === 1 && !await page.locator('#label-paper, #label-sizes').count(), 'module off: the address opens the first report');
+labels('true');
+await page.goto(SHEET);
+ok(db("SELECT Value FROM AppSettings WHERE Key = 'labels.sizes'")[0].Value === kept.Value && await page.locator('#label-format option').count() === 3, 'on again: the saved sizes are there');
 
 // A removed size leaves its labels without one
 await page.goto(SHEET);

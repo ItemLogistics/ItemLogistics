@@ -61,7 +61,7 @@ export const TABS: readonly Tab[] = [
         shown: (g) => g.modules['kits'] === true && g.reconcile, export: 'ExportCsv',
     },
     { name: 'expiry', title: ({ t }) => t('Expiry Report'), label: ({ t }) => t('Expiry'), icon: 'bi-calendar-x', shown: always, export: 'ExportCsv' },
-    { name: 'barcodes', title: ({ t }) => t('Barcode Sheet'), label: ({ t }) => t('Barcode Sheet'), icon: 'bi-upc', shown: always, export: 'ExportCsv' },
+    { name: 'barcodes', title: ({ t }) => t('Barcode Sheet'), label: ({ t }) => t('Barcode Sheet'), icon: 'bi-upc', shown: withModule('labels'), export: 'ExportCsv' },
     { name: 'activity', title: ({ t }) => t('Activity Log'), label: ({ t }) => t('Activity Log'), icon: 'bi-clock-history', shown: always, export: 'ExportCsv' },
     { name: 'valuation', title: ({ t }) => t('Inventory Valuation'), label: ({ t }) => t('Valuation'), icon: 'bi-cash-coin', shown: managed('cost'), export: 'ExportCsv' },
     { name: 'forecast', title: ({ t }) => t('Consumption Forecast'), label: ({ t }) => t('Forecast'), icon: 'bi-graph-down-arrow', shown: managed('forecast'), export: 'ExportCsv' },
