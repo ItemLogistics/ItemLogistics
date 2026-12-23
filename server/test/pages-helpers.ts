@@ -8,7 +8,7 @@ import { loadAssets } from '../src/pages/assets.ts';
 import { makeContext, type PageContext, type ShellContext, type ShellUser } from '../src/pages/context.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 
-export const REPOSITORY_WEBROOT = fileURLToPath(new URL('../../src/InventoryStore.App/wwwroot', import.meta.url));
+export const REPOSITORY_WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
 export const texts = loadTexts(REPOSITORY_TEXTS);
 export const assets = loadAssets(REPOSITORY_WEBROOT, (msg, fields) => {
     throw new Error(`${msg} ${JSON.stringify(fields)}`);

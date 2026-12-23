@@ -1,5 +1,5 @@
-// JSON written byte for byte as the .NET app's System.Text.Json writes it, so an answer that moves from .NET to Node
-// keeps its exact bytes. Two encoders are used there:
+// JSON written byte for byte as the .NET app's System.Text.Json wrote it, so every answer kept its exact bytes
+// when it moved here. Two encoders were used there:
 //
 // - "default" (JsonSerializer without options): only printable ASCII stays as it is, and of that not " & ' + < > `
 //   and the backslash. Everything else is written as \uXXXX with upper-case hex; astral characters as two of them.
@@ -22,7 +22,7 @@ export class JsonNumber {
     }
 }
 
-// A JSON value as the .NET app serializes it. undefined leaves a property out (JsonIgnoreCondition.WhenWritingNull).
+// A JSON value as the .NET app serialized it. undefined leaves a property out (JsonIgnoreCondition.WhenWritingNull).
 export type Json = string | number | boolean | null | undefined | JsonNumber | readonly Json[] | { readonly [key: string]: Json };
 
 const SHORT: Readonly<Record<string, string>> = { '\b': '\\b', '\t': '\\t', '\n': '\\n', '\f': '\\f', '\r': '\\r', '\\': '\\\\' };

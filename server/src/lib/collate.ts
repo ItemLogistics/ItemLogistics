@@ -1,5 +1,5 @@
-// Texts in the order of the visitor's language, where the .NET app sorts in memory with the request's culture
-// (#65 step 9): ICU's order on both sides. null comes first, as with .NET's default comparer.
+// Texts in the order of the visitor's language, as the .NET app sorted in memory with the request's culture
+// (#65 step 9): ICU's order in both. null comes first, as with .NET's default comparer.
 export type Compare<T> = (a: T, b: T) => number;
 type Text = string | null;
 

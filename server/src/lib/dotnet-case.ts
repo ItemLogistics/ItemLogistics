@@ -1,4 +1,4 @@
-// Text compared and changed as the .NET app does (#65 step 7). The mappings were checked against .NET 11 for every
+// Text compared and changed as the .NET app did (#65 step 7). The mappings were checked against .NET 11 for every
 // character (BMP and astral); server/test/dotnet-case.test.ts holds the cases that matter and the 7c names:
 //
 // - OrdinalIgnoreCase compares characters (a surrogate pair is one) after the simple upper-case mapping: ß stays ß

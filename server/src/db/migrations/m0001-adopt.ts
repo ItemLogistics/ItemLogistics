@@ -2,7 +2,7 @@
 // made ends where the last C# release left it. It runs on every database that has no SchemaMigrations table yet, the
 // empty file included, and changes nothing on one the last C# release has already set up (apart from new Locations rows
 // for locations typed since, which that release would add at its next start too). Not ported: the switch to WAL (the
-// migrator does it at the end) and the stock counter warnings (the .NET app logs them after the migrate step).
+// migrator does it at the end) and the stock counter warnings (stock/counter-check.ts logs them after the migrate step).
 // Frozen: applied migrations never change.
 import { all, get, ident, roundTripDate, run, runScript, scalar, type Db } from '../sqlite.ts';
 import { EF_SCHEMA } from './m0001-ef-schema.ts';

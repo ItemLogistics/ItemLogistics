@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const SITE = readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/site.js', import.meta.url), 'utf8');
+const SITE = readFileSync(new URL('../wwwroot/js/site.js', import.meta.url), 'utf8');
 const ORIGIN = 'https://inventory.example';
 
 interface Sent { input: unknown; init: RequestInit | undefined }

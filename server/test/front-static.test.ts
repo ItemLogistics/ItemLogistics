@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { loadStaticFiles, namesEtag, serveStatic, STATIC_TYPES } from '../src/front/static.ts';
 import { ask, hostingAnswers, serveSteps } from './front-files.ts';
 
-const WEBROOT = fileURLToPath(new URL('../../src/InventoryStore.App/wwwroot', import.meta.url));
+const WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
 const none = (): void => assert.fail('no warning expected');
 const files = loadStaticFiles(WEBROOT, none);
 const API_PAGE = '/api/docs';

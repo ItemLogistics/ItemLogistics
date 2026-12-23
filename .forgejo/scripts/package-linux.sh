@@ -51,7 +51,7 @@ trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev
 
 sh .forgejo/scripts/node-folder.sh "$tmp/node" linux-x64
 
-cp -R src/InventoryStore.App/wwwroot "$rel/wwwroot"
+cp -R server/wwwroot "$rel/wwwroot"
 cp NOTICES.md "$rel/NOTICES.md"
 cp linux/start/InventoryStore.App "$rel/InventoryStore.App"
 chmod 0755 "$rel/InventoryStore.App"

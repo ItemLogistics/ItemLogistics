@@ -1,4 +1,4 @@
-// Answers as the .NET app's minimal API writes them, for every route Node answers (#65 steps 3 to 7), and the route
+// Answers as the .NET app's minimal API wrote them, for every route (#65 steps 3 to 7), and the route
 // values and dates they read and write.
 
 import type { Context } from 'hono';

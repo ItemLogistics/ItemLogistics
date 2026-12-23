@@ -54,7 +54,7 @@ export function load(names, more = {}) {
     page.keydown = keydown;
     vm.createContext(page);
     for (const name of names)
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }
 

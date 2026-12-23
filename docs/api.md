@@ -20,5 +20,4 @@ on.
 
 ## Health check and other addresses
 
-`GET /health` answers `Healthy` (200) when the database answers, else 503. `/health?node=1` also needs the Node
-server. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.
+`GET /health` answers `Healthy` (200) when the database answers, else 503. Every other `/api/*` route belongs to the app's own pages and is not a stable interface.

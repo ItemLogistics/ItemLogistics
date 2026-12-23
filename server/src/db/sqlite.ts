@@ -1,6 +1,6 @@
 // node:sqlite with the rules of the shared database file (server/README.md, "One database file"): one opener, writes in
 // BEGIN IMMEDIATE with a short wait and retries, integers bound as BigInt and dates in EF Core's format. Imports only
-// node: modules, like everything in src/db (db-frozen.test.ts checks it).
+// node: modules, like everything in src/db (db-schema-file.test.ts checks it).
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;

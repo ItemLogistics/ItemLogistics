@@ -12,8 +12,8 @@ Run them by hand before a release and after changes to `linux/system/`, `server/
 
 ## Running them
 
-From the repository's top folder, with what `package-linux.sh` needs (the .NET SDK, the npm registry for `npm ci` in
-`server/`, the pinned Node in its cache) and a Node 24 or newer in `PATH`:
+From the repository's top folder, with what `package-linux.sh` needs (the npm registry for `npm ci` in
+`server/`, the pinned Node in its cache), the .NET SDK for `n1/`, and a Node 24 or newer in `PATH`:
 
 ```bash
 sh tests/linux-update/run.sh all                          # every scenario of set A on the three distributions

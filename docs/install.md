@@ -8,43 +8,52 @@ first run. The short version is in the [README](../README.md#get-started). Runni
 
 **Server**
 - Debian or Ubuntu, 64-bit x86 (x86-64), with systemd. There is no ARM build.
-- A CPU with SSE4.2 and POPCNT. In a virtual machine, set the CPU type to `host` or `x86-64-v2`.
-- Disk: the package archive is about 100 MB; add room for the data and the backups.
-- .NET and Node are **not** needed on the server. Both are inside the package.
-- A few packages from the distribution. Install them during the first setup, while the server still has internet:
+- Disk: the package archive is about 50 MB, unpacked about 150 MB; add room for the data and the backups.
+- Node.js is **not** needed on the server. It is inside the package.
+- A few packages from the distribution, the same on Debian and Ubuntu. Install them during the first setup, while the
+  server still has internet: `libatomic1 curl iproute2 python3`
+- `26.1223.1314-il` and older releases need [more](#releases-with-net).
 
-| Distribution | Packages | Tested |
-|---|---|---|
-| Debian 13 | `libicu76 libssl3t64 libatomic1 curl iproute2 python3` | yes |
-| Debian 12 | `libicu72 libssl3 libatomic1 curl iproute2 python3` | yes |
-| Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` | yes |
+Installing, updating and going back were tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers with systemd,
+without network after the packages. [linux-tests.md](linux-tests.md) says what was checked and what a container cannot
+show.
 
-"Tested" means: installing, updating and going back were tested in containers with systemd, without network after the
-packages. [linux-tests.md](linux-tests.md) says what was checked and what a container cannot show.
-
-The app needs ICU (`libicu76` or the version of your release) and OpenSSL 3, the bundled Node `libatomic1`; the
-installer checks all three (without Node the app does not start). `curl` and `iproute2` (`ip`, `ss`) are for the
-installer's checks and the admin password reset, `python3` (or `sqlite3`) for backups while the app runs.
+The bundled Node needs `libatomic1`; without it the app does not start, so the installer checks it. `curl` and `iproute2`
+(`ip`, `ss`) are for the installer's checks and the admin password reset, `python3` (or `sqlite3`) for backups while the
+app runs.
 
 **Clients:** a current web browser. The camera scanner and installing the app on a phone need
 [HTTPS](operation.md#https-and-reverse-proxy).
 
 **Build machine** (only to [build the package yourself](#build-the-package-yourself)): Linux x86-64 with
-internet, the .NET 11 SDK (CI uses 11.0.101), `git`, `curl`, `tar`, `gzip` and `sha256sum`. The build starts the app and
-the bundled Node as a test, so the build machine also needs the ICU library, `libatomic1` and a CPU with SSE4.2. It can
-be the server itself during its first setup.
+internet, `git`, `curl`, `tar`, `gzip`, `sha256sum` and `libatomic1`. Node.js need not be installed: the build downloads
+it. The build machine can be the server itself during its first setup.
+
+### Releases with .NET
+
+`26.1223.1314-il` and older releases also need ICU and OpenSSL 3. Their installer stops without them. These are all packages for
+such a release. Keep them on a server that may [go back to one](updating.md#back-to-a-release-with-net):
+
+| Distribution | Packages |
+|---|---|
+| Debian 13 | `libicu76 libssl3t64 libatomic1 curl iproute2 python3` |
+| Debian 12 | `libicu72 libssl3 libatomic1 curl iproute2 python3` |
+| Ubuntu 24.04 | `libicu74 libssl3t64 libatomic1 curl iproute2 python3` |
+
+They also need a processor with SSE4.2 and POPCNT. In a virtual machine, set the CPU type to `host` or `x86-64-v2`.
 
 ## Install on Debian or Ubuntu
 
 The ready-made package is on the [releases page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases). The commands
 use `sudo`; a Debian server installed with a root password has none, so run them as root without it.
 
-**1. Packages** on the server, while it still has internet (Debian 13; see [Requirements](#requirements) for the
-others):
+**1. Packages** on the server, while it still has internet:
 
 ```bash
-sudo apt install libicu76 libssl3t64 libatomic1 curl iproute2 python3
+sudo apt install libatomic1 curl iproute2 python3
 ```
+
+For `26.1223.1314-il` or an older release, install the packages of [this table](#releases-with-net) instead.
 
 **2. Download the package.** Sign in to forgejo.skyfar.de in a browser first; without a sign-in the page says "not
 found". Then open the [releases page](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases) and take these files of
@@ -78,11 +87,14 @@ sudo sh itemlogistics-<version>/app/system/install.sh
 ```
 
 `install.sh` checks everything before it changes anything, and stops with the reason if a check fails: root, the
-complete package, x86-64, systemd, a CPU with SSE4.2 and POPCNT, the libraries of step 1 (it names the missing ones
-and the `apt` command), that the package's programs can run from where it was unpacked (not on a `noexec` mount such
-as `/tmp` often is), that no newer version is installed, that port 5050 is free, and the network ranges below.
-Then it creates the service user `itemlogistics`, copies the program into `/opt/itemlogistics`, installs the unit,
-starts the app and waits until `/health?node=1` answers `Healthy`:
+complete package, x86-64, systemd, the libraries that Node needs (it names the missing ones and the `apt` command), that
+the package's Node can run from where it was unpacked (not on a `noexec` mount such as `/tmp` often is), the commands
+`curl`, `ip` and `systemd-notify`, that no newer version is installed, that port 5050 is free, and the network ranges below.
+It does not check `python3`. Check that yourself before the server goes offline: `python3 -c 'import sqlite3'` must print
+nothing. Without it (and without `sqlite3`), the nightly backup stops the app for every copy.
+
+Then the installer creates the service user `itemlogistics`, copies the program into `/opt/itemlogistics`, installs the unit,
+starts the app and waits until `/health` answers `Healthy`:
 
 | Path | Content |
 |---|---|
@@ -94,8 +106,8 @@ starts the app and waits until `/health?node=1` answers `Healthy`:
 | `/etc/systemd/system/itemlogistics.service` | the unit; the site's own settings go into drop-ins in `itemlogistics.service.d/`. It requires `itemlogistics-update-resume.service`, which finishes an update a power cut ended before the app starts. `itemlogistics-cert-renew.service` and its timer renew a certificate of the local certificate authority |
 | `/usr/local/sbin/itemlogistics-update`, `itemlogistics-cert` | the commands for [offline updates](updating.md) and for [HTTPS with a local certificate authority](https-local-ca.md) |
 
-The unit runs `/opt/itemlogistics/current/InventoryStore.App` as `itemlogistics`, restarts it when it stops, and lets
-it bind ports 80 and 443 for HTTPS.
+The unit runs `/opt/itemlogistics/current/node/node` with `node/server.mjs start` as `itemlogistics`, restarts it when it
+stops, and lets it bind ports 80 and 443 for HTTPS.
 
 **The air-gap drop-in.** `install.sh` asks for the networks of the clients and writes them to
 `itemlogistics.service.d/airgap.conf`. With it, the app can reach only this server and these networks; the internet
@@ -121,7 +133,7 @@ certificate authority. It works without internet. `N` or Enter leaves it for lat
 
 ```bash
 systemctl status itemlogistics
-curl -s 'http://127.0.0.1:5050/health?node=1'   # prints Healthy
+curl -s http://127.0.0.1:5050/health   # prints Healthy
 ```
 
 **6. Firewall.** The app listens on port 5050 on all addresses. With ufw: `sudo ufw allow 5050/tcp`. Open 80 and
@@ -161,9 +173,6 @@ sudo systemctl daemon-reload
 sudo userdel inventorystore
 ```
 
-Do not use `linux/install.sh`, `linux/update.sh` or the repository's top-level `deploy/` scripts. They come from the
-original project: `linux/update.sh` downloads the original project's releases and would replace this version with them.
-
 ## Build the package yourself
 
 You need this only to install something that is not released yet, or to check the build. On the build machine
@@ -175,8 +184,8 @@ cd ItemLogistics
 sh .forgejo/scripts/package-linux.sh release
 ```
 
-The script downloads Node 26.15.0 (and checks its SHA256), builds the TypeScript server, publishes the app as one
-self-contained program, and starts the result twice as a test. It leaves the package
+The script downloads Node 26.15.0 (and checks its SHA256), builds the server, puts Node, the server and the files of the
+pages into one folder, and starts the result as a test. It leaves the package
 `release/itemlogistics-<version>-linux-x64.tar.gz` with a `.sha256` and a `.manifest.json` file, and
 `app-<commit>.tar.gz`, the same app with the files of the project's test server. `<version>` is the commit's time in
 UTC with a suffix, for example `26.1223.1314-il`; Settings > App Info shows the same version. Each archive has one

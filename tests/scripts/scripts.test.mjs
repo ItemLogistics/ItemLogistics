@@ -200,7 +200,7 @@ function configured(text) {
     const page = { document: { getElementById: id => id === 'app-config' && text !== null ? { textContent: text } : null } };
     page.window = page;
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/app-config.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/app-config.js', import.meta.url), 'utf8'), page);
     return page;
 }
 
@@ -222,7 +222,7 @@ function setupZone(offered) {
     const list = { value: '', options: ['', ...offered].map(value => ({ value })) };
     const page = { document: { getElementById: id => id === 'setup-timezone' ? list : null } };
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/setup-zone.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/setup-zone.js', import.meta.url), 'utf8'), page);
     return list.value;
 }
 

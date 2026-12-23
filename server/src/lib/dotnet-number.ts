@@ -1,4 +1,4 @@
-// Numbers read and written as the .NET app does (#65 step 7), checked against .NET 11 (server/test/dotnet-number.test.ts).
+// Numbers read and written as the .NET app did (#65 step 7), checked against .NET 11 (server/test/dotnet-number.test.ts).
 
 /**
  * int.TryParse(text) with NumberStyles.Integer and the invariant culture: white space (\t to \r and the space) at both

@@ -6,7 +6,7 @@ import type { Hono } from 'hono';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { loadTexts, type Texts } from '../src/modules/texts/catalog.ts';
 
-export const REPOSITORY_TEXTS = fileURLToPath(new URL('../../src/InventoryStore.Application/Localization', import.meta.url));
+export const REPOSITORY_TEXTS = fileURLToPath(new URL('../texts', import.meta.url));
 const CONTRACT = new URL('../../tests/contract/expected/', import.meta.url);
 
 let texts: Texts | undefined;

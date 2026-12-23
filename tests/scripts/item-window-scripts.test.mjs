@@ -143,7 +143,7 @@ for (const [name, script, save, button, to] of [
         page.showFlashToast = () => {};
         page.bootstrap = { Modal: class { show() {} hide() { left.push('hide'); } } };
         if (script !== 'inventory-detail.js')
-            vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${script}`, import.meta.url), 'utf8'), page);
+            vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${script}`, import.meta.url), 'utf8'), page);
         vm.runInContext(`${save === 'saveAddItem' ? '_addItemModal' : '_editModal'} = new bootstrap.Modal(); _editReady = true`, page);
         let status = 400;
         page.fetch = async url => { sent.push(url); return new Response(status === 200 ? '{"id":7}' : 'No.', { status }); };

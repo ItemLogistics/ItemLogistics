@@ -56,7 +56,7 @@ renewal moves the row's expiry and never writes the cookie ("stay": a cookie of 
 otherwise a browser-session cookie, 8 hours on the server). Every changing request of a signed-in browser carries the
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
 rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-old-cookie`
-covers the old `.AspNetCore.Cookies` of releases before that step with Node in front: no sign-in, deleted by a new sign-in
+covers the old `.AspNetCore.Cookies` of releases before that step: no sign-in, deleted by a new sign-in
 and by a sign-out.
 `t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
 Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
@@ -165,7 +165,7 @@ search, the remembered choice, the labels of locations, and a sign-in that ended
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a
   target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
   while a later change waits for its fan-out (written into the queue directly, as the kill has to come while the send
-  is in flight; both sent once it runs again, which the .NET app sees to or, with Node in front, the test itself with `app.sh`, the first with the same key), a restore
+  is in flight; both sent once it runs again, as the test starts it with `app.sh`, the first with the same key), a restore
   that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
 - `t-labels.mjs`, `t-labels2.mjs` and `t-labels-firefox.mjs` print the Barcode Sheet to PDF and read the codes back, the
   last one in Firefox and at 203 and 300 dpi (#14). They need `zbarimg`, `pdfinfo` and `pdftoppm`, and CI installs only

@@ -15,7 +15,7 @@ import { serverTests } from './server-suite.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 
 const bundle = fileURLToPath(new URL('../dist/server.mjs', import.meta.url));
-const webroot = fileURLToPath(new URL('../../src/InventoryStore.App/wwwroot', import.meta.url));
+const webroot = fileURLToPath(new URL('../wwwroot', import.meta.url));
 const docs = fileURLToPath(new URL('../../docs', import.meta.url));
 if (!existsSync(bundle)) throw new Error(`${bundle} is missing: run npm run build first`);
 const folder = mkdtempSync(join(tmpdir(), 'itemlogistics-bundle-'));

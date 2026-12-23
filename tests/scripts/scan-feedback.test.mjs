@@ -10,7 +10,7 @@ function load(more = {}) {
     page.window = page;
     page.document = { addEventListener() {} };
     vm.createContext(page);
-    vm.runInContext(readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/scan-feedback.js', import.meta.url), 'utf8'), page);
+    vm.runInContext(readFileSync(new URL('../../server/wwwroot/js/scan-feedback.js', import.meta.url), 'utf8'), page);
     return page;
 }
 // Arrays of the page, comparable with those of the test

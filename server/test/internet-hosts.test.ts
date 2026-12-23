@@ -18,7 +18,7 @@ import { settingsApp } from './settings-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const SRC = join(ROOT, 'server/src');
-const WEBROOT = join(ROOT, 'src/InventoryStore.App/wwwroot');
+const WEBROOT = join(ROOT, 'server/wwwroot');
 const DOCS = join(ROOT, 'docs');
 const CARD = readFileSync(join(WEBROOT, 'js/lookup-sources.js'), 'utf8');
 const ADDRESS = /\b(?:https?|wss?):\/\/([a-zA-Z0-9.-]+[a-zA-Z0-9])/g;

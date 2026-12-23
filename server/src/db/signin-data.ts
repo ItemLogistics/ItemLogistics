@@ -7,14 +7,14 @@
 //
 // After an older release ran on the database (it adds InventoryItems.MetadataSource again at every start, which the
 // migrator then drops): a sign-out under that release deleted only its own cookie in that browser, so a sign-in kept
-// here may have been ended there. The live rows are deleted; a browser that still holds the older release's cookie
-// gets the same sign-in again from it, one that signed out there does not. Ended rows stay, so a sign-out under this
-// release keeps counting. The facts in NODE_STATE_RESTART started with the first run of this release and start again.
+// here may have been ended there. The live rows are deleted, and everybody signs in again. Ended rows stay, so a
+// sign-out under this release keeps counting. The facts in NODE_STATE_RESTART started with the first run of this
+// release and start again.
 import { columnsOf } from './schema.ts';
 import { int, run, scalar, type Db } from './sqlite.ts';
 import type { RowChanges } from './migrations/types.ts';
 
-/** NodeState keys that count from the first run of this release (the end of the bridge for old cookies, step 5b). */
+/** NodeState keys that count from the first run of this release: the end of the takeover of old cookies (only releases with .NET read it). */
 export const NODE_STATE_RESTART = ['signin.bridge-until'];
 
 const hasTable = (db: Db, name: string): boolean =>
