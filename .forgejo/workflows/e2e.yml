@@ -137,23 +137,21 @@ jobs:
         run: UPSTREAM_TEST_REQUIRED=1 node --test tests/contract/upstream.test.mjs
 
       # The tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
-      # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the app built
-      #   here, with fetch and no browser. app.sh starts the bundle beside the app, Node alone answers the routes of
-      #   NodeHostRules.Routes since #65 step 3g, and every record, the header records made from the .NET handlers too,
-      #   must stay the same.
-      # hosting, ports 5051, 80, 443 and 8443 of this container: the last two phases of the contract run, the front door (#65 step 12)
-      #   and the direct run without a reverse proxy (step 11). They take ports of their own, so they run beside it here, one
-      #   after the other (HOSTING=0 leaves them out there), and then the front door once more with Node in front.
-      # node-front, port 7157: the contract run against the server without .NET (APP_FRONT=node, #65 step 12), which must
-      #   leave out no request.
-      # The app is built once for all (app.sh build, then APP_BUILT=1).
+      # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the server as it
+      #   ships, without .NET in front (#65 step 13), with fetch and no browser. Every record, the ones made from the .NET
+      #   handlers too, must stay the same, and no request is left out.
+      # hosting, ports 5051, 80, 443 and 8443 of this container: the last two phases of the contract run, the front door (#65
+      #   step 12) and the direct run without a reverse proxy (step 11). They take ports of their own, so they run beside it
+      #   here, one after the other (HOSTING=0 leaves them out there). The direct run still has .NET in front (run-direct.sh).
+      # The .NET app is built once (app.sh build, then APP_BUILT=1): only node-host starts it, as long as going back to it
+      #   is one revert.
       # node-host, port 7155: the app starts, restarts and stops the Node server, and forwards to it; the moved routes
       #   answer 503 while Node cannot, and Node gives the answers recorded from the .NET handlers
       #   (tests/fixtures/moved-routes.json).
-      # shared-db, port 7154: .NET and Node book one item at the same time on one database file (#65, step 2): no change
-      #   may be lost and no side may see "database is locked"; with ntfy and a webhook on, every booking's webhook
+      # shared-db, port 7154: many bookings of one item at the same time (#65, step 2): no change
+      #   may be lost and nobody may see "database is locked"; with ntfy and a webhook on, every booking's webhook
       #   arrives once, within 10 s (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200
-      #   within 10 s (step 8h). The app runs with the Node server beside it, as always.
+      #   within 10 s (step 8h).
       - name: Contract, Node host and shared database
         run: |
           export HOME=/root
@@ -162,18 +160,16 @@ jobs:
           tests/e2e/app.sh build .
           export APP_BUILT=1
           run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
-          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1
-            APP_FRONT=node tests/contract/hosting.sh || rc=1; exit $rc' &
-          run node-front env PORT=7157 APP_FRONT=node HOSTING=0 tests/contract/run.sh &
+          run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; exit $rc' &
           run node-host env PORT=7155 tests/node-host/run.sh &
           run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
           wait
           bad=0
-          for name in contract hosting node-front node-host shared-db; do
+          for name in contract hosting node-host shared-db; do
             echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
             [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
           done
-          for name in contract hosting node-front node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          for name in contract hosting node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
           exit $bad
 
       # Only the app logs: never .data/<port>/, which holds a database and keys. Copied as in the job above

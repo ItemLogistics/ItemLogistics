@@ -45,20 +45,22 @@ await page.route('**/api/tunnel/start-quick', async r => {
   await r.fulfill({ response });
 });
 
-// Tunnel
-cloudflared(); await network();
-ok(await badge('Stopped') && await quick.count() === 1 && await stop.count() === 0, 'at first: stopped, with a button to start');
-await quick.click(); ok(await page.locator('#tunnel-controls button[disabled]').count() === 1, 'while it starts the button is off');
-ok(await badge('Running') && await stop.count() === 1, 'started');
-ok(await page.locator('#tunnel-url-link').innerText() === ADDRESS && await code() === 'true', 'its address and QR code are there', await code());
-await network(); ok(await badge('Running') && await code() === 'true', 'also when the page is opened while it runs', await code());
-await page.screenshot({ path: shots + 'network-running.png' });
-await stop.click(); ok(await badge('Stopped') && await quick.count() === 1 && await page.locator('#tunnel-url-section.d-none').count() === 1, 'stopped, the address is gone');
-await network(); ok(await badge('Stopped') && await code() === '', 'also after a reload');
-cloudflared(`while [ ! -e '${go}' ]; do sleep 0.1; done`); await Promise.all([page.waitForResponse('**/api/tunnel/start-quick'), quick.click()]); await network();
-const starting = await badge('Starting'); writeFileSync(go, '');
-ok(starting && await badge('Running') && await code() === 'true', 'a page opened during the start follows it');
-await stop.click(); await badge('Stopped');
+// Tunnel: with the .NET app in front only, until the server has its own (#65 step 12f)
+if (process.env.APP_FRONT === 'dotnet') {
+  cloudflared(); await network();
+  ok(await badge('Stopped') && await quick.count() === 1 && await stop.count() === 0, 'at first: stopped, with a button to start');
+  await quick.click(); ok(await page.locator('#tunnel-controls button[disabled]').count() === 1, 'while it starts the button is off');
+  ok(await badge('Running') && await stop.count() === 1, 'started');
+  ok(await page.locator('#tunnel-url-link').innerText() === ADDRESS && await code() === 'true', 'its address and QR code are there', await code());
+  await network(); ok(await badge('Running') && await code() === 'true', 'also when the page is opened while it runs', await code());
+  await page.screenshot({ path: shots + 'network-running.png' });
+  await stop.click(); ok(await badge('Stopped') && await quick.count() === 1 && await page.locator('#tunnel-url-section.d-none').count() === 1, 'stopped, the address is gone');
+  await network(); ok(await badge('Stopped') && await code() === '', 'also after a reload');
+  cloudflared(`while [ ! -e '${go}' ]; do sleep 0.1; done`); await Promise.all([page.waitForResponse('**/api/tunnel/start-quick'), quick.click()]); await network();
+  const starting = await badge('Starting'); writeFileSync(go, '');
+  ok(starting && await badge('Running') && await code() === 'true', 'a page opened during the start follows it');
+  await stop.click(); await badge('Stopped');
+}
 
 // Certificate: made here, with its key and a password
 const cert = dir + 'https.pfx', remove = page.locator('button[onclick="clearHttpsCert()"]'), made = dir + 'made/', PASSWORD = 'e2e-cert-password';

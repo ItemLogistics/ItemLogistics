@@ -62,7 +62,6 @@ test('the package layout is the one the deployers check', () => {
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
     assert.match(pack, /\/health\?node=1/, 'the smoke start checks Node');
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m, 'the package carries app/system/');
-    assert.match(pack, /^\[ "\$FRONT" = dotnet \] \|\| cp linux\/system-node\/itemlogistics\.service "\$rel\/system\/itemlogistics\.service"$/m);
     assert.match(pack, /^cp linux\/system\/reset-admin-password\.sh "\$rel\/deploy\/"$/m, 'the test instance keeps the admin reset');
     const deployer = readFileSync(repo('.forgejo/deploy/deployer.sh'), 'utf8');
     assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
@@ -115,22 +114,22 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     assert.match(pack, /^sh \.forgejo\/scripts\/node-folder\.sh "\$tmp\/node" linux-x64$/m);
 });
 
-test('package-linux.sh knows its two packages and builds the one with the .NET app by default', () => {
+test('package-linux.sh builds the package without the .NET app and refuses the other one', () => {
     const run = (front) => spawnSync('sh', ['.forgejo/scripts/package-linux.sh', join(tmpdir(), 'never-made')],
         { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_SHA: '0'.repeat(40), FRONT: front } });
-    const unknown = run('java');
-    assert.notEqual(unknown.status, 0);
-    assert.match(unknown.stderr, /FRONT is dotnet \(the default\) or node, not 'java'/);
+    for (const front of ['java', 'dotnet']) {
+        const refused = run(front);
+        assert.notEqual(refused.status, 0, front);
+        assert.ok(refused.stderr.includes(`FRONT is node, not '${front}'`), refused.stderr);
+    }
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
-    assert.match(pack, /^FRONT=\$\{FRONT:-dotnet\}$/m);
+    assert.match(pack, /^FRONT=\$\{FRONT:-node\}$/m);
     // Without .NET: what dotnet publish would bring comes from the repository
     const [, withDotnet, without] = pack.match(/^if \[ "\$FRONT" = dotnet \]; then\n( {2}dotnet publish [^]*?)^else\n([^]*?)^fi$/m);
     assert.match(withDotnet, /set-node-paths\.sh/);
     assert.deepEqual(without.trim().split(/\n */), [
         'cp -R src/InventoryStore.App/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
         'cp linux/start/InventoryStore.App "$rel/InventoryStore.App"', 'chmod 0755 "$rel/InventoryStore.App"']);
-    // The unit of the server alone replaces the other one of the same name, and brings no more files
-    assert.deepEqual(readdirSync(repo('linux/system-node')), ['itemlogistics.service']);
     // The smoke start takes away the NODE_* variables of the build machine, whatever they are called
     const foreign = pack.match(/^ {4}set -- env \$\((env \| sed .*?)\) COZART_LOG_DIR=/m)?.[1];
     const taken = spawnSync('sh', ['-c', foreign], { encoding: 'utf8',

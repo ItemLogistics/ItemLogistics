@@ -4,12 +4,13 @@
 # page's api-docs/ and zones.json, node-folder.sh), app/VERSION, app/COMMIT and app/system/ (linux/system: install.sh,
 # the unit, the wrappers and the admin scripts; docs/offline-updates.md, section 4.1).
 #
-#   GIT_SHA=<full sha> [FRONT=dotnet|node] sh .forgejo/scripts/package-linux.sh <outDir>
+#   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
-# FRONT=node builds the package without the .NET app (#65 step 13): Node with server.mjs is the whole server, wwwroot/ and
-# NOTICES.md come from the repository, the unit is linux/system-node/itemlogistics.service, and app/InventoryStore.App is
-# the start script of linux/start, the name that installed updaters and older units ask for. There is no
-# appsettings.json, by which install.sh knows the two packages apart. The default is dotnet: .NET in front of Node.
+# The package has no .NET app (FRONT=node, the default since #65 step 13): Node with server.mjs is the whole server, wwwroot/
+# and NOTICES.md come from the repository, and app/InventoryStore.App is the start script of linux/start, the name that
+# installed updaters and older units ask for. There is no appsettings.json, by which install.sh knows it from an older
+# package. FRONT=dotnet is refused: the unit of that package is no longer here. Whoever needs one builds it from the tree
+# of the last release that had it; the parts below that still ask for it go with the .NET app (step 14).
 #
 # Leaves in <outDir>, each archive with one top-level folder, "app/":
 #   itemlogistics-<version>-linux-x64.tar.gz, .sha256, .manifest.json   the product package; release.yml publishes it
@@ -23,23 +24,21 @@
 # runs (#65 step 3g): setup, a sign-in and /Inventory with its cookie must work there (Node keeps the sign-in, #65
 # step 5c), and the user guide's files with that cookie (#65 step 8f). Then once against the oldest tables (Node's
 # migrate brings them up to date, #65 step 4); then https-smoke.sh serves a .pfx of the local CA's code over HTTPS
-# (ports: SMOKE_PORT, the next one and the one after). The package with FRONT=node passes the same: started with the command
+# (ports: SMOKE_PORT, the next one and the one after). It is started with the command
 # of its unit, then with the start script, both with NODE_* variables around them that must have no effect, as one process
 # without a child; and the page of the Public API answers while the module is on.
-# Needs dotnet (not with FRONT=node), curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
+# Needs curl, git, GNU tar, gzip and sha256sum, and the npm registry for the server's packages. The Node part
 # of the release, app/node/, comes from node-folder.sh: the pinned Node (fetch-node.sh, with its cache and SHA256
 # check), its LICENSE, the server bundle and the updater (update.mjs) built with that same Node, and texts/*.json, so
 # nothing shipped depends on the Node of the machine that runs this; that Node also writes the manifest.
 # TEST_UPDATE_KEYS (see node-folder.sh) makes a test build whose updater trusts test keys; never for a release.
-# With .NET the packed appsettings.json points ITEMLOGISTICS_NODE_EXE and ITEMLOGISTICS_NODE_SERVER at node/node and
-# node/server.mjs.
 set -eu
 
 out=${1:?usage: package-linux.sh <outDir>}
 sha=${GIT_SHA:-$(git rev-parse HEAD)}
 fail() { echo "[package] $*" >&2; exit 1; }
-FRONT=${FRONT:-dotnet}
-case $FRONT in dotnet | node) ;; *) fail "FRONT is dotnet (the default) or node, not '$FRONT'" ;; esac
+FRONT=${FRONT:-node}
+[ "$FRONT" = node ] || fail "FRONT is node, not '$FRONT': the package with the .NET app is built from the tree of a release that had it"
 case $sha in *[!0-9a-f]* | "") fail "GIT_SHA is not a commit: '$sha'" ;; esac
 [ ${#sha} -eq 40 ] || fail "GIT_SHA is not a full 40-character SHA: $sha"
 
@@ -76,7 +75,6 @@ printf '%s\n' "$sha" >"$rel/COMMIT"
 printf '%s\n' "$version" >"$rel/VERSION"
 mkdir "$rel/system"
 cp linux/system/* "$rel/system/"
-[ "$FRONT" = dotnet ] || cp linux/system-node/itemlogistics.service "$rel/system/itemlogistics.service"
 chmod 0755 "$rel/system/"*.sh "$rel/system/itemlogistics-update" "$rel/system/itemlogistics-cert"
 chmod -R u+rwX,go+rX,go-w "$rel"
 

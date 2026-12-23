@@ -14,7 +14,7 @@ tests/contract/hosting.sh                                    # all starts, about
 HOSTING_STARTS=plain HOSTING_SKIP=static,tunnel tests/contract/hosting.sh   # one start (or more), without two groups;
                                                              # "static": also what a file or the API page answers elsewhere;
                                                              # "local": the local API and the restart
-APP_FRONT=node tests/contract/hosting.sh                     # the Node front, with changes-hosting.mjs applied
+APP_FRONT=dotnet tests/contract/hosting.sh                   # the .NET app in front, without changes-hosting.mjs
 tests/contract/hosting.sh record                             # rewrites the records (of HOSTING_STARTS)
 ```
 
@@ -37,6 +37,6 @@ One record per line, `"<start>|<group>/<case>|<identity>": {...}`, in the order 
 | `challenge`, `secure`, `client` | the group `forwarded`, instead of all of the above: where `/Account?a=1` sends a visitor, whether the token cookie is `secure`, and the client's address as the sign-in brake logs it. `page` stands for the last two when the sign-in page is not answered |
 
 **Intended changes** of the front are in `changes-hosting.mjs`, not in `changes.mjs`, and count only with
-`APP_FRONT=node`. An entry (its form is in `lib/hosting-changes.mjs`) either patches the records its `keys` name, or
+`APP_FRONT=node`, the default. An entry (its form is in `lib/hosting-changes.mjs`) either patches the records its `keys` name, or
 names headers the front never sends (`drops`): those are left out of every header list of `expected/`, also in the
 other phases. A record without an entry must stay as it is; `hosting.test.mjs` fails when an entry covers no record.

@@ -19,8 +19,8 @@
 # NOPROXY=1 runs the app as installed, without the reverse proxy in front: it listens on 5051 whatever the port, which
 # then only names the data, log and pid (the contract's direct run, tests/contract/run-direct.sh, takes a name of its own).
 # SUPERVISED=1 starts the app as systemd would (SYSTEMD_EXEC_PID): it offers "Restart Service", which only stops it here.
-# APP_FRONT=node (#65 step 12) starts the server without .NET in front instead, server.mjs start, with the same variables,
-# database and port and the options of its unit; nothing is built then but the bundle. The default is dotnet.
+# It starts server.mjs start, the server without .NET, with the options of its unit, and builds nothing but the bundle.
+# APP_FRONT=dotnet (#65 step 13) starts the .NET app in front of Node instead, with the same variables, database and port.
 # .data/wt-<port>, beside the pid, holds the worktree while the app runs, for the tests that start it again.
 # stop waits until the app and every process it started are gone.
 set -euo pipefail
@@ -60,8 +60,8 @@ build) build "$(cd "$2" && pwd)" ;;
 start)
   wt=$(cd "$2" && pwd) port=$3; pp=$port at=$3; [ -n "${NOPROXY:-}" ] && pp= at=5051; stop "$port"
   health=/health
-  front=${APP_FRONT:-dotnet}
-  case $front in dotnet | node) ;; *) echo "app.sh: APP_FRONT is dotnet (the default) or node" >&2; exit 2 ;; esac
+  front=${APP_FRONT:-node}
+  case $front in dotnet | node) ;; *) echo "app.sh: APP_FRONT is node (the default) or dotnet" >&2; exit 2 ;; esac
   # A version from before #65 step 3 has no server/ and knows no Node mode, so it is started as it is, with plain
   # /health. For steps 3b-3f (the .NET handlers of the moved routes are still there) only "off" leaves Node out, as
   # NodeHostRules.IsOn had it then. From step 3g on the app no longer reads the mode and always runs Node.

@@ -12,6 +12,9 @@ E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [PORT=7190] run-direct.sh [record]" >&2; exit 2 ;; esac
+# With .NET in front until the server orders certificates of Let's Encrypt itself (#65 step 12e): the network tab, which
+# this run compares, says as long that it cannot
+export APP_FRONT=${APP_FRONT:-dotnet}
 net='ip link set lo up && ip link add d0 type dummy && ip addr add 10.249.0.1/24 dev d0 && ip link set d0 up && ip route add default dev d0'
 if [ -z "${DIRECT_NETNS:-}" ] && command -v ip >/dev/null && unshare -rn sh -c "$net" 2>/dev/null; then
   exec unshare -rn env DIRECT_NETNS=1 sh -c "$net"' && exec "$0" "$@"' "$0" "$@"

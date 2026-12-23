@@ -60,7 +60,7 @@ token of its sign-in (the form field, or the `RequestVerificationToken` header t
 rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-old-cookie`
 covers the old `.AspNetCore.Cookies` of releases before that step with Node in front: no sign-in, deleted by a new sign-in
 and by a sign-out. `t-bridge` covers how the .NET app takes one over, once, for a session; it runs by name only
-(`suite.sh`), as nothing does that any more once Node is in front.
+(`APP_FRONT=dotnet`, `suite.sh`), as nothing does that any more with Node in front.
 `t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
 Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
 window and the scan window, then a sample of the changing actions the role may do: the language switch, a check-out
@@ -114,8 +114,8 @@ both languages, while the browser that signed in before still gets the confirmat
   preferred. Node's notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
   default 100 here, 1000 in production: a tick every 0.1 s, a send timeout of 1 s, retries after 6 and 30 s), so that
   a test of a push or a webhook waits seconds; set it to 1000 to see the real times.
-- `APP_FRONT=node` (#65 step 12) starts the server without .NET in front (`server.mjs start`) with the same variables,
-  database and port, and builds nothing; `dotnet` is the default. `.data/wt-<port>` holds the worktree of the running app.
+- `app.sh` starts the server without .NET (`server.mjs start`) and builds nothing. `APP_FRONT=dotnet` (#65 step 13)
+  starts the .NET app in front of it instead, with the same variables, database and port. `.data/wt-<port>` holds the worktree of the running app.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox

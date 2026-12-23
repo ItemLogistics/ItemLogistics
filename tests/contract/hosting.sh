@@ -16,6 +16,8 @@ E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [HOSTING_STARTS=...] [HOSTING_SKIP=...] hosting.sh [record]" >&2; exit 2 ;; esac
+# The records are what .NET answered, so only it makes them
+export APP_FRONT=${APP_FRONT:-$([ "$mode" = record ] && echo dotnet || echo node)}
 [ "$mode" = test ] || [ -z "${HOSTING_SKIP:-}" ] || { echo "hosting.sh record records whole starts: no HOSTING_SKIP" >&2; exit 2; }
 [ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "hosting.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 if [ -z "${HOSTING_NS:-}" ]; then
