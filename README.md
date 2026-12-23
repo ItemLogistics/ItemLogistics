@@ -6,7 +6,7 @@
 
 Inventory software for small teams, on your own Linux server, used in the browser.
 
-[![Release: v26.1222.0735-il](https://img.shields.io/badge/release-v26.1222.0735--il-2563eb.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
+[![Release: v26.1223.1314-il](https://img.shields.io/badge/release-v26.1223.1314--il-2563eb.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
 [![Server: Debian or Ubuntu](https://img.shields.io/badge/server-Debian%20%7C%20Ubuntu-444.svg)](docs/install.md#requirements)
 [![Languages: English and German](https://img.shields.io/badge/languages-English%20%7C%20German-444.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -40,8 +40,8 @@ The pictures show made-up demo data.
 ## Features
 
 > [!NOTE]
-> This page describes the current state of the code. Not in the release v26.1222.0735-il yet, but in the next one: emails
-> through your own mail server and about events, labels for 300 dpi printers, and CSV files with semicolons.
+> This page describes the current state of the code. The release v26.1223.1314-il is the last one with .NET; the next one
+> runs without it.
 
 **Stock**
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
@@ -113,15 +113,15 @@ going back are tested on all three, in containers ([how](docs/linux-tests.md)).
 2. On the server, in the folder with both files, check the package:
 
    ```bash
-   sha256sum -c itemlogistics-26.1222.0735-il-linux-x64.tar.gz.sha256   # put in the version you downloaded
+   sha256sum -c itemlogistics-26.1223.1314-il-linux-x64.tar.gz.sha256   # put in the version you downloaded
    ```
 
 3. Go on only if it says `OK`. Unpack the package and run its installer:
 
    ```bash
-   mkdir itemlogistics-26.1222.0735-il
-   tar -xzf itemlogistics-26.1222.0735-il-linux-x64.tar.gz -C itemlogistics-26.1222.0735-il
-   sudo sh itemlogistics-26.1222.0735-il/app/system/install.sh
+   mkdir itemlogistics-26.1223.1314-il
+   tar -xzf itemlogistics-26.1223.1314-il-linux-x64.tar.gz -C itemlogistics-26.1223.1314-il
+   sudo sh itemlogistics-26.1223.1314-il/app/system/install.sh
    ```
 
 4. The installer checks the server first and changes nothing if something is missing. It asks which networks the clients
@@ -208,19 +208,18 @@ Layout of the repository, build, tests and CI: [docs/development.md](docs/develo
 
 The server is moving from C# to TypeScript, one area at a time
 ([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 11 of 16 are done, except for the
-check place for returned items ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 8 are part of
-the current release. Every page but the error page and every booking come from TypeScript now. .NET is only left for the
-network side: ports, HTTPS and tunnels.
+check place for returned items ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 11 are part of
+the current release, the last one with .NET. In the code after it the server runs without .NET: Node also opens the ports
+and serves HTTPS. The package shrinks from about 103 MB to about 51 MB, and the data stays as it is.
 
 What comes next:
 
-1. a last release with .NET,
-2. the server without .NET. The package shrinks from about 103 MB to about 51 MB, and the data stays as it is,
-3. the C# code is deleted.
+1. the first release without .NET, after a test on a real server,
+2. the C# code is deleted.
 
 > [!IMPORTANT]
 > The tunnels (Cloudflare, localtunnel, Serveo) go together with .NET. If you use one, set up HTTPS with your own domain
-> or a reverse proxy before that: [docs/operation.md](docs/operation.md#https-and-reverse-proxy).
+> or a reverse proxy before the next release: [docs/operation.md](docs/operation.md#https-and-reverse-proxy).
 
 What runs where: [docs/development.md](docs/development.md#moving-to-typescript).
 
