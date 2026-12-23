@@ -1,6 +1,6 @@
 // The dashboard in Node (#65 step 8g, modules/dashboard): the route for any signed-in visitor, in the frame with the
 // token's headers as recorded, 403 without roles, 503 without the database, 500 without a shell context, the error page
-// in the frame when the page fails after that (a sum beyond the int range too); the body: the empty cards' texts, the
+// in the frame when the page fails after that (a date nobody can read); the body: the empty cards' texts, the
 // rows of the lists, "Add Item" only for Admin and Manager, an overdue row marked, dashboard.js in the Scripts part;
 // PROFESSIONAL_SERVICES_HOSTED read from the environment on each request.
 // The contract test compares the whole page with .NET's on its data fixtures (tests/contract/writes/pages-data.mjs).
@@ -84,6 +84,19 @@ test('the links to the reports, in the cards and in the frame, are there while t
     assert.ok(off.includes('href="/Settings"'));
 });
 
+test('the links to the reports are only for the roles that may open them', () => {
+    const page = (roles: readonly string[]): string => dashboardPage(context({ user: {}, roles }), { ...EMPTY, lowStockCount: 5 }).toString();
+    const card = /<div class="stat-card h-100 border-start border-warning border-4"( style="cursor:pointer" title="[^"]+")?>/;
+    for (const role of ['Admin', 'Manager', 'Viewer']) {
+        assert.equal(page([role]).match(/<a href="\/Reports\?tab=/g)?.length, 6, role);
+        assert.ok(page([role]).match(card)?.[1], role);
+    }
+    const staff = page(['Staff']);
+    assert.doesNotMatch(staff, /href="\/Reports/);
+    assert.equal(staff.match(card)?.[1], undefined);
+    assert.match(staff, card);
+});
+
 test('GET /: the page in the frame with the token\'s headers, as recorded', async (t) => {
     const file = signinDb(t);
     sql(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
@@ -109,10 +122,8 @@ test('GET /: 403 without roles, 503 without the database, 500 without a shell co
     assert.equal((await app.request(request({ roles: null }))).status, 403);
     assert.equal((await createApp(KEY, texts, () => {}, { assets }).request(request())).status, 503);
     assert.deepEqual([(await app.request(request({ shell: null }))).status, lines.length], [500, 1]);
-    // A sum beyond the int range
-    for (const quantity of [2_147_483_647, 1])
-        sql(file, `INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
-            CreatedByUserId, ItemType) VALUES ('x', ?, 0, 0, 0, 0, '2026-01-01', '2026-01-01', 1, 0)`, quantity);
+    // A date the page cannot read
+    sql(file, 'INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost) VALUES (1, \'x\', 1, \'some day\', 0)');
     const res = await app.request(request({ lang: 'de' }));
     assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [500, 'text/html; charset=utf-8', 'no-cache,no-store']);
     const page = await res.text();

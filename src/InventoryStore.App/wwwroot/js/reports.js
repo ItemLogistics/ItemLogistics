@@ -35,7 +35,10 @@ window.addEventListener('beforeprint', function () {
         return function () { clearTimeout(t); t = setTimeout(fn, ms); };
     }
 
-    var _tab = (new URLSearchParams(window.location.search).get('tab') || 'stock');
+    // The tab the page shows, which is not always the one its address names. Read from the choice the server marked, not
+    // from the current one: after the back button the browser may put the choice made before leaving back in.
+    var _served = document.querySelector('.page-sidenav-select option[selected]');
+    var _tab = (_served && new URL(_served.value, window.location.href).searchParams.get('tab')) || 'stock';
     // The label sheet of the locations keeps its filters apart from the one of the items
     var _storeKey = 'report-filters-' + _tab +
         (document.getElementById('print-filter')?.dataset.unit === 'locations' ? '-locations' : '');

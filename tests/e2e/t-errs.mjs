@@ -10,6 +10,8 @@
 // The setting that shows Reports > Kit Reconciliation is on during the test (kits is on in the demo data), so that its
 // tab is on the tour, and is put back at the end.
 // As Admin on the desktop also the searches of the two label sheets (Reports > Barcodes), each remembered on its own.
+// There too the window of a kit to reconcile: signed out it leads to the sign-in, any other failure says that the kit could
+// not be loaded.
 // Console errors are listed for information; the failed load of /Activity (404) is expected.
 import { open, ok, summary, dbFile, session, apiPost, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
@@ -103,6 +105,33 @@ async function labelSearches(page) {
   };
   await visit('', 'NB-14'); await visit('&show=locations', 'Workb'); await visit(''); await visit('&show=locations');
   return held;
+}
+
+// The window of a kit that waits for its count, a kit of its own added for it: what it shows as it should be, signed out,
+// and when the server answers with an error. That answer is set in the page: the service worker may ask in the page's place,
+// and page.route does not see its requests.
+async function reconcileWindow(page) {
+  const [kit, part] = ['KIT-WORK', 'PC-6A-3'].map(sku => db('select Id from InventoryItems where SKU=?', sku)[0].Id);
+  const [{ Id: id }] = db(`insert into KitCheckouts(KitItemId,CheckedOutBy,Quantity,CheckedOutAt,CheckedInAt,IsLost,NeedsReconciliation)
+    values(?,'Errs',1,'2026-01-01 00:00:00','2026-01-02 00:00:00',0,1) returning Id`, kit);
+  db('insert into KitConsumableAllocations(KitCheckoutId,ConsumableItemId,AllocatedQuantity,UsedQuantity) values(?,?,2,0)', id, part);
+  const error = page.locator('#rec-error');
+  const click = () => page.click(`button[onclick="openReconcile(${id})"]`);
+  const failed = async () => {
+    await error.waitFor({ state: 'visible' });
+    return [await error.evaluate(e => e.firstChild.textContent), await error.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href')).join())];
+  };
+  try {
+    await page.goto('/Reports?tab=reconcile'); await click(); await page.locator('#rec-lines .rec-input').waitFor({ state: 'visible' });
+    const lines = await page.locator('#rec-lines .rec-input').count();
+    await page.reload(); const cookies = await page.context().cookies();
+    await page.context().clearCookies(); await click();
+    const out = await failed(); await page.context().addCookies(cookies);
+    await page.reload(); await page.evaluate(() => { window.fetch = async () => new Response('no kit', { status: 500 }); }); await click();
+    return { lines, out, broken: await failed() };
+  } finally {
+    db('delete from KitConsumableAllocations where KitCheckoutId=?', id); db('delete from KitCheckouts where Id=?', id);
+  }
 }
 
 // The language link of the page or the user menu, to English and back to German: a GET that sets the language cookie.
@@ -238,6 +267,11 @@ async function run(view, role, name) {
       w.at = 'label searches';
       const held = await labelSearches(page);
       ok(held.join() === ',,NB-14,Workb', `${label}: item labels and location labels remember a search of their own`, held);
+      w.at = 'the kit to reconcile';
+      const kit = await reconcileWindow(page);
+      ok(kit.lines === 1, `${label}: the window of a kit to reconcile lists what went out`, kit.lines);
+      ok(kit.out[0].startsWith('Die Anmeldung ist abgelaufen.') && kit.out[1] === '/Auth/Login?ReturnUrl=%2FReports%3Ftab%3Dreconcile', `${label}: signed out it leads to the sign-in`, kit.out);
+      ok(kit.broken.join() === 'Das Kit konnte nicht geladen werden.,', `${label}: another failure says that the kit could not be loaded`, kit.broken);
     }
     await actions(page, w, label, name, who);
   } catch (e) {

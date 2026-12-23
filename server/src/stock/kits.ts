@@ -26,12 +26,16 @@ export function membersByKit(stock: ReportItems, lang: string): Map<number, KitM
     return kits;
 }
 
-/** The members with less in stock than one kit takes, the largest gap first, else in the members' order. */
+/** The items of the members whose quantity per kit is 0 or less, in the members' order. */
+export const withoutQuantity = (stock: ReportItems, members: readonly KitMember[]): ReportItem[] =>
+    members.filter((m) => m.perKit <= 0).map((m) => stock.byId.get(m.item)!);
+
+/** The members with less in stock than one kit takes, the largest gap first, else in the members' order; none without a quantity per kit. */
 export function shortfalls(stock: ReportItems, members: readonly KitMember[]): Shortfall[] {
     const short = members.flatMap(({ item: id, perKit }) => {
         const item = stock.byId.get(id)!;
         const available = stock.available.of(item);
-        return available < perKit ? [{ item, perKit, available, short: perKit - available }] : [];
+        return perKit > 0 && available < perKit ? [{ item, perKit, available, short: perKit - available }] : [];
     });
     return sortBy(short, (a, b) => descending(a.short, b.short));
 }

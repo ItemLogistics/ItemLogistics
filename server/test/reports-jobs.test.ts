@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { jobReport, jobUnits, NO_JOB_FILTER, totalTimeOut, units, type JobSummary } from '../src/modules/reports/data/jobs.ts';
 import { spanMs } from '../src/lib/zone.ts';
-import { at, LANGUAGES, reportDb, reusable, rounds, type Seed } from './report-helpers.ts';
+import { at, LANGUAGES, reportDb, reusable, rounds, textsOf, type Seed } from './report-helpers.ts';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const MONDAY = Date.UTC(2026, 2, 2, 9);
@@ -28,7 +28,7 @@ function jobs(t: { after(fn: () => void): void }): Jobs {
         move: (job, changeType, quantity, item = SCREWS) => void seed.add('StockMovements', {
             InventoryItemId: item, JobNumber: job, ChangeType: changeType, Quantity: quantity, Timestamp: at(MONDAY),
         }),
-        report: (lang = 'en') => seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang, now: MONDAY + 3 * DAY })),
+        report: (lang = 'en') => seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang, now: MONDAY + 3 * DAY, deleted: textsOf(lang).t('Deleted item') })),
     };
 }
 function single<T>(rows: readonly T[]): T {
@@ -110,6 +110,27 @@ test('history for a removed item is still reported', async (t) => {
     const job = single(await seed.report());
     assert.equal(single(job.consumables).itemName, 'Deleted item');
     assert.equal(single(job.reusables).itemName, 'Deleted item');
+    const german = single(await seed.report('de'));
+    assert.deepEqual([german.consumables[0]!.itemName, german.reusables[0]!.itemName], ['Gelöschter Artikel', 'Gelöschter Artikel']);
+});
+
+test('a used item of which everything came back is not listed, nor a job with nothing else', async (t) => {
+    const seed = jobs(t);
+    const NAILS = 103;
+    seed.add('InventoryItems', { Id: NAILS, Name: 'Nails' });
+    // J-1 used screws and brought all nails back, J-2 brought back all, J-3 more than it took; J-4 has a checkout, too
+    seed.move('J-1', 'Consume', 3);
+    for (const job of ['J-1', 'J-2', 'J-4']) {
+        seed.move(job, 'Consume', 5, NAILS);
+        seed.move(job, 'Restock', 5, NAILS);
+    }
+    seed.move('J-3', 'Consume', 1);
+    seed.move('J-3', 'Restock', 2);
+    seed.checkOut('J-4');
+    const found = new Map((await seed.report()).map((job) => [job.jobNumber, job]));
+    assert.deepEqual([...found.keys()].sort(), ['J-1', 'J-4']);
+    assert.deepEqual(found.get('J-1')!.consumables, [{ itemName: 'Screws', quantityUsed: 3, client: null }]);
+    assert.deepEqual([found.get('J-4')!.consumables, found.get('J-4')!.reusables.length], [[], 1]);
 });
 
 for (const lang of LANGUAGES)
@@ -124,13 +145,6 @@ for (const lang of LANGUAGES)
         assert.deepEqual(job.reusables.map((r) => r.itemName), ['Äpfel', 'apple', 'Bohrer', 'Zange']);
         assert.deepEqual(job.consumables.map((r) => r.itemName), ['Äpfel', 'apple', 'Bohrer', 'Zange']);
     });
-
-test('a sum outside an int fails, as in .NET', async (t) => {
-    const seed = jobs(t);
-    seed.move('J-1', 'Consume', 2_147_483_647);
-    seed.move('J-1', 'Consume', 1);
-    await assert.rejects(seed.report(), RangeError);
-});
 
 test('a job on more than a page of rows is read whole', async (t) => {
     const seed = jobs(t);

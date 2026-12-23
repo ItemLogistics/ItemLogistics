@@ -1,23 +1,21 @@
 // What the dashboard shows (#65 step 8g, read only), as ReportService.GetDashboardSummaryAsync built it, read in one
 // read transaction:
 //   totals       the number of items (kits too), the sum of their Quantity, the number of low-stock items, the sum of
-//                the open checkouts' Quantity and of the lost ones'; a running sum outside the int range fails, as
-//                C#'s checked Sum (the page then answers 500), so each sum goes in .NET's order: the items by Name and
-//                then Id, the checkouts as read
+//                the open checkouts' Quantity and of the lost ones', each exact however large it is
 //   low stock    the items that are low (stock/items.ts), by Name and then Id: the order of EF's query, which adds the
 //                key for the collections it loads beside
 //   checked out  the open checkouts (not returned, not lost; kit members too), oldest first; the item's name, or
 //                "Unknown" when its row is gone, the client's name (FirstName, and LastName unless it is blank), the
 //                whole days since the checkout, cut toward 0
 //   lost         the lost checkouts, newest first by their return time, else their checkout time
-//   activity     the newest 10 rows of the log (activity/recent.ts)
+//   activity     the newest 10 rows of the log (activity/log.ts)
 // Equal keys keep the order SQLite reads them in; no tie-break is added (#65 decision 44). .NET gave open checkouts of
 // the same time in any order (it read the clock once per row while it sorted them); here they keep the read order.
 import { all, type Db, type Row } from '../../db/sqlite.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { moment } from '../../lib/ef-date.ts';
-import { recentActivity, type ActivityRow } from '../../activity/recent.ts';
+import { activityLog, type LogEntry } from '../../activity/log.ts';
 import { allItems, Availability, byNameThenId, int32, isLowStock, kitMembers } from '../../stock/items.ts';
 
 export interface LowStockRow {
@@ -57,7 +55,7 @@ export interface DashboardSummary {
     readonly lowStock: readonly LowStockRow[];
     readonly checkedOut: readonly CheckedOutRow[];
     readonly lost: readonly LostRow[];
-    readonly activity: readonly ActivityRow[];
+    readonly activity: readonly Omit<LogEntry, 'action'>[];
 }
 
 export interface SummaryOptions {
@@ -74,13 +72,10 @@ export const RECENT = 10;
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Enumerable.Sum of ints: checked, so a running sum outside the int range throws (OverflowException). */
-export function checkedSum(values: Iterable<number>): number {
+/** The sum of whole numbers, exact far beyond an int and beyond what a stock can hold. */
+export function sumOf(values: Iterable<number>): number {
     let sum = 0;
-    for (const v of values) {
-        sum += v;
-        if (sum < -2_147_483_648 || sum > 2_147_483_647) throw new RangeError('Arithmetic operation resulted in an overflow.');
-    }
+    for (const v of values) sum += v;
     return sum;
 }
 
@@ -121,10 +116,10 @@ const sorted = <T>(rows: readonly T[], compare: (a: T, b: T) => number): T[] => 
 
 export async function dashboardSummary(access: DbAccess, options: SummaryOptions): Promise<DashboardSummary> {
     return access.readPaged(async (db) => {
-        const activity = recentActivity(db, RECENT, options.hosted);
+        const activity = await activityLog(db, { range: null, limit: RECENT, hosted: options.hosted });
         const items = await allItems(db);
         const available = new Availability(items, kitMembers(db));
-        // By Name and then Id, as GetAllAsync gave them: the low-stock rows and the checked sum go in this order
+        // By Name and then Id, as GetAllAsync gave them: the low-stock rows go in this order
         const byName = sorted([...items.values()], byNameThenId);
         const lowStock = byName.flatMap((item) => {
             const count = available.of(item);
@@ -157,10 +152,10 @@ export async function dashboardSummary(access: DbAccess, options: SummaryOptions
 
         return {
             totalItems: items.size,
-            totalQuantity: checkedSum(byName.map((i) => i.quantity)),
+            totalQuantity: sumOf(byName.map((i) => i.quantity)),
             lowStockCount: lowStock.length,
-            checkedOutCount: checkedSum(active.map((r) => r.quantity)),
-            lostItemCount: checkedSum(lostRecords.map((r) => r.quantity)),
+            checkedOutCount: sumOf(active.map((r) => r.quantity)),
+            lostItemCount: sumOf(lostRecords.map((r) => r.quantity)),
             lowStock, checkedOut, lost, activity,
         };
     });

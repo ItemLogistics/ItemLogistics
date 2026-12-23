@@ -1,21 +1,22 @@
 // Reports > Kit Reconciliation (#65 step 9), a 1:1 port of its part of Index.cshtml: the kits that came back without a
-// count of their consumables, and the window reports-reconcile.js counts them in.
-import type { PageContext } from '../../../pages/context.ts';
+// count of their consumables, and the window reports-reconcile.js counts them in. The button is for Admin and Manager,
+// who may count (modules/stock/kit-routes.ts).
+import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { html, num, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import type { PendingReconciliation } from '../../../stock/kits.ts';
 
-const row = (ctx: PageContext, kit: PendingReconciliation): Html => html`
+const row = (ctx: PageContext, kit: PendingReconciliation, counts: boolean): Html => html`
                         <tr>
                             <td class="fw-semibold align-middle">${kit.kitName}</td>
                             <td class="align-middle">${kit.checkedOutBy}</td>
                             <td class="small text-muted align-middle d-none d-md-table-cell">${kit.checkedInAt === null ? '-' : utcTime(kit.checkedInAt, 'date')}</td>
-                            <td class="text-end align-middle">${kit.lines.length}</td>
+                            <td class="text-end align-middle">${kit.lines.length}</td>${counts ? html`
                             <td class="text-end align-middle no-print">
                                 <button type="button" class="btn btn-sm btn-primary" onclick="openReconcile(${num(kit.kitCheckoutId)})">
                                     <i class="bi bi-clipboard-check me-1"></i>${ctx.texts.t('Reconcile')}
                                 </button>
-                            </td>
+                            </td>` : ''}
                         </tr>`;
 
 function* list(ctx: PageContext, kits: readonly PendingReconciliation[]): Generator<Html> {
@@ -28,6 +29,7 @@ function* list(ctx: PageContext, kits: readonly PendingReconciliation[]): Genera
         </div></div>`;
         return;
     }
+    const counts = isInRole(ctx, 'Admin') || isInRole(ctx, 'Manager');
     yield html`
         <div class="card">
             <div class="table-responsive">
@@ -37,12 +39,12 @@ function* list(ctx: PageContext, kits: readonly PendingReconciliation[]): Genera
                             <th>${t('Kit')}</th>
                             <th>${t('Checked Out By')}</th>
                             <th class="d-none d-md-table-cell">${t('Checked In')}</th>
-                            <th class="text-end">${t('Consumables')}</th>
-                            <th class="text-end no-print">${t('Action')}</th>
+                            <th class="text-end">${t('Consumables')}</th>${counts ? html`
+                            <th class="text-end no-print">${t('Action')}</th>` : ''}
                         </tr>
                     </thead>
                     <tbody>`;
-    yield* kits.values().map((kit) => row(ctx, kit));
+    yield* kits.values().map((kit) => row(ctx, kit, counts));
     yield html`
                     </tbody>
                 </table>

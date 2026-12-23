@@ -6,7 +6,7 @@ import { descending } from '../../../lib/collate.ts';
 import { inTurns, sortInTurns } from '../../../lib/event-loop.ts';
 import { dayRange, efTicks } from '../../../lib/zone.ts';
 import { lostCheckouts, writtenOffCheckouts, type CheckoutRecord } from '../../../stock/checkouts.ts';
-import { checkedSum } from '../../dashboard/summary.ts';
+import { sumOf } from '../../dashboard/summary.ts';
 import type { Days } from '../query.ts';
 import { clientNames, itemNames } from './lookups.ts';
 
@@ -28,7 +28,7 @@ export interface LostRow {
 
 export interface LostReport {
     readonly rows: readonly LostRow[];
-    /** The pieces of every row; a sum outside an int fails, as in .NET */
+    /** The pieces of every row */
     readonly total: number;
 }
 
@@ -46,7 +46,7 @@ async function report(db: Db, records: readonly CheckoutRecord[], unknown: strin
         rows.push({ row, at: efTicks(newest(row)) });
     });
     const sorted = (await sortInTurns(rows, (a, b) => descending(a.at, b.at))).map(({ row }) => row);
-    return { rows: sorted, total: checkedSum(sorted.map((r) => r.quantity)) };
+    return { rows: sorted, total: sumOf(sorted.map((r) => r.quantity)) };
 }
 
 /** unknown: the request's text for an item whose row is gone. */

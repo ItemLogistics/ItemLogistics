@@ -11,7 +11,7 @@ H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-shell t-lookup t-errs t-restore t-restore-signin
   t-old-cookie t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
-  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-settings t-reqloc t-network t-kits t-item-edit
+  t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-settings t-reqloc t-network t-kits t-item-edit t-filter:chromium
 )
 # Built once here; no start of the app builds again, or the workers would wait for each other's builds
 "$H/app.sh" build "$H/../.." || { echo "the build failed"; exit 1; }
@@ -20,11 +20,12 @@ mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "$
 # The next test of the list, taken by one worker only
 next() { (flock 5; head -n 1 "$Q/list"; sed -i 1d "$Q/list") 5>"$Q/lock"; }
 work() {
-  local port=$1 test start rc
+  local port=$1 test out start rc
   while test=$(next); [ -n "$test" ]; do
-    start=$SECONDS; "$H/suite.sh" "$H/../.." "$port" "$test" >"$H/.data/ci-$test.txt" 2>&1; rc=$?
+    # No colon in the file's name ("t-filter:chromium"): the upload of the CI refuses the whole folder for one
+    out="$H/.data/ci-${test//:/-}.txt"; start=$SECONDS; "$H/suite.sh" "$H/../.." "$port" "$test" >"$out" 2>&1; rc=$?
     # One write for each test, so that the lines of two workers do not mix
-    echo "$rc $test" >>"$Q/done"; printf '%s\n' "$(cat "$H/.data/ci-$test.txt") ($((SECONDS - start)) s, port $port)"
+    echo "$rc $test" >>"$Q/done"; printf '%s\n' "$(cat "$out") ($((SECONDS - start)) s, port $port)"
   done
 }
 export -f next work; export H Q

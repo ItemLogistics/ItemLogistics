@@ -1,11 +1,14 @@
-// What several tabs of the Reports page share (#65 step 9): the bar under a list that reports.js drives, and the texts
-// of a period, an item type and the state of a checkout.
+// What several tabs of the Reports page share (#65 step 9): the bar under a list that reports.js drives, the line about
+// the time zone of the days, the Kit choice of a type filter, and the texts of a period, an item type and the state of a
+// checkout.
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
-import type { PageContext } from '../../../pages/context.ts';
+import { zoneOfPage } from '../../../lib/zone.ts';
+import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { shortDate } from '../../../pages/dates.ts';
 import { html, type Html } from '../../../pages/html.ts';
 import type { PageTexts } from '../../../pages/texts.ts';
 import type { Standing } from '../../../stock/checkouts.ts';
+import { KIT, type ReportItem } from '../../../stock/items.ts';
 import type { TypeName } from '../data/stock.ts';
 import type { Days } from '../query.ts';
 
@@ -61,6 +64,25 @@ export function pager(ctx: PageContext, p: PagerTags): Html {
             </div>
         </div>`;
 }
+
+/**
+ * Above a form with days, while the site has no time zone or one that is not known here: the zone they are counted in, as
+ * the page shows its times in the zone of the viewer's device then. An admin gets the way to set one.
+ */
+export function zoneNote(ctx: PageContext): Html {
+    if (ctx.shell.tz === ctx.shell.zone) return html``;
+    const { t } = ctx.texts;
+    return html`
+<p class="text-muted small mb-2 no-print">
+    ${t("Dates are counted in the server's time zone ({0}).", zoneOfPage(ctx.shell))}${isInRole(ctx, 'Admin') ? html`
+    <a href="/Settings?tab=general">${t('Set the time zone')}</a>` : ''}
+</p>`;
+}
+
+/** The choice Kit of a type filter: while the kits module is on and the list has a kit. */
+export const kitOption = (ctx: PageContext, items: Iterable<ReportItem>): Html | string =>
+    (ctx.modules['kits'] === true && Iterator.from(items).some((i) => i.type === KIT) ? html`
+                <option value="Kit">${ctx.texts.t('Kit')}</option>` : '');
 
 /** The days of a period in words; null without any. */
 export function periodText(texts: PageTexts, { from, to }: Days): string | null {

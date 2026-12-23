@@ -1,7 +1,7 @@
 // GET / (alias /Index), the dashboard (#65 step 8g; Index.cshtml before): for any signed-in visitor, in the frame of
 // the layout, read only (summary.ts). The page holds the sign-in's token (the layout), so tokenHeaders. 403 without
-// roles and 503 without the database, as every page; a failure after the context is read, a sum beyond the int range
-// too, shows the error page in the frame (500).
+// roles and 503 without the database, as every page; a failure after the context is read shows the error page in the
+// frame (500).
 import type { Context, Hono } from 'hono';
 import { isHosted } from '../../activity/recent.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';

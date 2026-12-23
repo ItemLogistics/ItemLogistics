@@ -114,7 +114,7 @@ async function exported(seed: Seed, { path, lang }: RecordedCase, now: number): 
         case 'ExportCheckoutsCsv':
             return ['checkouts', await checkoutsCsv(await seed.read((db) => checkoutList(db, query.checkouts, { zone: ZONE, now, unknown })), lang)];
         case 'ExportJobsCsv':
-            return ['jobs', await jobsCsv(await seed.read((db) => jobReport(db, query.jobs, { lang, now })), lang)];
+            return ['jobs', await jobsCsv(await seed.read((db) => jobReport(db, query.jobs, { lang, now, deleted: textsOf(lang).t('Deleted item') })), lang)];
         case 'ExportLostCsv': {
             const { writtenOff } = query.lost;
             const { rows } = await seed.read((db) => (writtenOff ? writtenOffReport(db, query.lost, ZONE, unknown) : lostReport(db, unknown)));

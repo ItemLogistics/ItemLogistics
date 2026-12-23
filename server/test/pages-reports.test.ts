@@ -1,8 +1,7 @@
 // GET /Reports in Node (#65 step 9, modules/reports): every tab for each role that may read, a tab behind a module or a
 // role falling back to the stock report in any spelling, the handlers of the four files with their headers, HEAD, the
 // titles, export links and scripts, 403, 503, an empty 500 for a file and the error page for the page. Each request
-// reads only what it shows: Valuation and Forecast open even when the stock total is beyond an int. A request given up
-// stops. The contract test compares the whole pages and files with those recorded of the .NET app.
+// reads only what it shows. A request given up stops. What the tabs write is in pages-reports-tabs.test.ts. The contract test compares the whole pages and files with those recorded of the .NET app.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -104,16 +103,16 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
     }
 });
 
-test('the files: name, type and headers; the day of the site\'s zone, the UTC day for the inventory', async (t) => {
+test('the files: name, type and headers; the day of the site\'s zone', async (t) => {
     const seed = reportDb(t);
     enable(seed, 'module.jobs.enabled');
     const get = serve(seed);
     const names: Record<string, string> = {
-        '?handler=ExportCsv': 'inventory-2026-12-21.csv', '?handler=ExportCheckoutsCsv': 'checkouts-2026-12-22.csv',
+        '?handler=ExportCsv': 'inventory-2026-12-22.csv', '?handler=ExportCheckoutsCsv': 'checkouts-2026-12-22.csv',
         '?handler=ExportJobsCsv': 'jobs-2026-12-22.csv', '?handler=ExportLostCsv': 'lost-2026-12-22.csv',
         '?handler=ExportLostCsv&show=writtenoff': 'written-off-2026-12-22.csv',
         // The name counts in any case, the first of two, and before the tab
-        '?tab=jobs&handler=exportCSV': 'inventory-2026-12-21.csv', '?handler=ExportLostCsv&handler=ExportCsv': 'lost-2026-12-22.csv',
+        '?tab=jobs&handler=exportCSV': 'inventory-2026-12-22.csv', '?handler=ExportLostCsv&handler=ExportCsv': 'lost-2026-12-22.csv',
     };
     for (const [query, name] of Object.entries(names)) {
         const res = await get(query, { roles: 'Viewer' });
@@ -124,8 +123,10 @@ test('the files: name, type and headers; the day of the site\'s zone, the UTC da
             headers['reports-export-checkouts|admin|de']!.names.filter((n) => n !== 'server'), query);
         assert.deepEqual([bytes.subarray(0, 3).toString('hex'), Number(res.headers.get('content-length'))], ['efbbbf', bytes.length], query);
     }
-    const utc = await get('?handler=ExportLostCsv', { shell: { zone: 'UTC' } });
-    assert.match(utc.headers.get('content-disposition')!, /lost-2026-12-21\.csv/);
+    for (const [handler, name] of [['ExportLostCsv', 'lost'], ['ExportCsv', 'inventory']]) {
+        const utc = await get(`?handler=${handler}`, { shell: { zone: 'UTC' } });
+        assert.ok(utc.headers.get('content-disposition')!.endsWith(`${name}-2026-12-21.csv`), handler);
+    }
     // A handler the page does not have is the page
     assert.equal(titleOf(await (await get('?handler=Nope')).text()), 'Stock Levels Report');
 });
@@ -169,18 +170,15 @@ test('403 without a role that may read, 503 without the database, 500 without a 
     }
 });
 
-test('a stock total beyond an int: the tabs over the stock show the error page, a file is an empty 500, Valuation and Forecast open', async (t) => {
+test('a failure after the context is read: the page shows the error page, a file is an empty 500', async (t) => {
     const seed = reportDb(t);
-    allModules(seed);
-    seed.addAll('InventoryItems', [{ Name: 'a', SKU: 'a', Quantity: 2_147_483_647 }, { Name: 'b', Quantity: 1 }]);
+    // A number and a date nobody can read
+    seed.add('InventoryItems', { Name: 'a', Quantity: 2 ** 40 });
+    seed.add('CheckoutRecords', { InventoryItemId: 1, IsLost: 1, CheckedOutAt: 'some day' });
     const get = serve(seed);
-    for (const tab of ['stock', 'barcodes']) {
-        lines.length = 0;
-        const res = await get(`?tab=${tab}`);
-        assert.deepEqual([res.status, res.headers.get('cache-control'), titleOf(await res.text()), lines], [500, 'no-cache,no-store', 'Error', ['error request failed']], tab);
-    }
-    for (const tab of MANAGED) assert.deepEqual(activeOf(await (await get(`?tab=${tab}`)).text()), [tab]);
-    seed.addAll('CheckoutRecords', [1, 2].map(() => ({ InventoryItemId: 1, IsLost: 1, Quantity: 2_147_483_647 })));
+    lines.length = 0;
+    const page = await get('?tab=stock');
+    assert.deepEqual([page.status, page.headers.get('cache-control'), titleOf(await page.text()), lines], [500, 'no-cache,no-store', 'Error', ['error request failed']]);
     const file = await get('?handler=ExportLostCsv');
     assert.deepEqual([file.status, await file.text(), file.headers.get('content-disposition')], [500, '', null]);
 });
@@ -353,7 +351,7 @@ test('the rows: marked, escaped and with the dates of the site\'s zone', async (
     const out = await text('?tab=checkout');
     assert.equal([...out.matchAll(/<tr class="table-warning" style="display:none!important">/g)].length, 1);
     assert.equal([...out.matchAll(/<tr class="table-warning">/g)].length, 50);
-    assert.match(out, /<strong>51 items<\/strong> currently checked out across 51 records\./);
+    assert.match(out, /<strong>51 pieces<\/strong> currently checked out \(checkouts: 51\)\./);
     assert.match(await text('?tab=kits'), /need 2, 1 available<\/span> <span class="badge[^"]*">short 1<\/span>/);
     assert.match(await text('?tab=reconcile'), new RegExp(`onclick="openReconcile\\(${back}\\)"`));
     assert.match(await text('?tab=jobs', { lang: 'de' }), /51 Ausleihen, insgesamt \d+ T\. \d+ Std\./);

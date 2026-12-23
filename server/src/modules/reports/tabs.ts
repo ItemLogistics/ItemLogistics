@@ -6,6 +6,9 @@ import type { PageTexts } from '../../pages/texts.ts';
 export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 'reconcile' | 'expiry' | 'barcodes' | 'activity'
     | 'valuation' | 'forecast' | 'maintenance' | 'jobs';
 
+/** The roles that may open the page. */
+export const REPORT_READERS = ['Admin', 'Manager', 'Viewer'] as const;
+
 /** The names of ?handler= on the page (routes/forwarded.ts). */
 export const HANDLERS = ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'] as const;
 export type Handler = (typeof HANDLERS)[number];

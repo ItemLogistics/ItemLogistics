@@ -8,9 +8,9 @@ import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../../../lib/collate.ts';
 import { endedAt } from '../../../stock/checkouts.ts';
-import { checkedSum } from '../../dashboard/summary.ts';
+import { sumOf } from '../../dashboard/summary.ts';
 import { CHECKOUT_STATES, type CheckoutState } from '../query.ts';
-import { pager, PAGERS, periodText, standingText } from './pagers.ts';
+import { pager, PAGERS, periodText, standingText, zoneNote } from './pagers.ts';
 
 /** The rows the pager shows first. The browser is much faster if the others start hidden. */
 const FIRST_ROWS = 50;
@@ -86,7 +86,7 @@ function form(ctx: PageContext, { filter, clients }: CheckoutsData, plain: boole
 
 function total(ctx: PageContext, rows: readonly CheckoutRow[], plainOut: boolean): Html {
     const { t, tn, THtml } = ctx.texts;
-    const pieces = checkedSum(rows.map((r) => r.quantity));
+    const pieces = sumOf(rows.map((r) => r.quantity));
     if (!plainOut) return html`
 <p class="text-muted">
     ${rows.length === 0 ? t('Nothing matches the filter.')
@@ -97,7 +97,9 @@ function total(ctx: PageContext, rows: readonly CheckoutRow[], plainOut: boolean
     <i class="bi bi-check-circle me-1"></i> ${THtml('<strong>All clear</strong>: no items currently checked out.')}
 </div>` : html`
 <div class="alert alert-warning mb-4">
-    <i class="bi bi-exclamation-triangle me-1"></i> ${THtml('<strong>{0} items</strong> currently checked out across {1} records.', pieces, rows.length)}
+    <i class="bi bi-exclamation-triangle me-1"></i> ${pieces === 1
+    ? THtml('<strong>{0} piece</strong> currently checked out (checkouts: {1}).', pieces, rows.length)
+    : THtml('<strong>{0} pieces</strong> currently checked out (checkouts: {1}).', pieces, rows.length)}
 </div>`;
 }
 
@@ -129,6 +131,7 @@ export function* checkoutsTab(ctx: PageContext, data: CheckoutsData): Generator<
     const onlyOut = filter.show === 'Out';
     const plain = onlyOut && filter.clientId === null && filter.text === null && !filter.onlyOverdue;
     const active = activeFilter(ctx, data);
+    if (!onlyOut) yield zoneNote(ctx);
     yield form(ctx, data, plain);
     if (active.length > 0) yield html`
 <p class="d-none d-print-block small mb-2">${t('Filter: {0}', active.join(', '))}</p>`;

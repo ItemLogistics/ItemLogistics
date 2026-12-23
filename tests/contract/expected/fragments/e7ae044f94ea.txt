@@ -1,0 +1,424 @@
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+<h1 class="h3 mb-0">
+"Reports"
+</h1>
+<div class="d-flex gap-2">
+<a class="btn btn-sm btn-outline-success" href="/Reports?handler=ExportCsv">
+<i class="bi bi-download me-1">
+</i>
+"Export inventory (CSV)"
+</a>
+<button class="btn btn-sm btn-outline-secondary" id="print-report" onclick="printReport()">
+<i class="bi bi-printer me-1">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<select class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option selected="selected" value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=valuation">
+"Valuation"
+</option>
+<option value="/Reports?tab=forecast">
+"Forecast"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav no-print">
+<a class="nav-link active" href="/Reports?tab=stock">
+<i class="bi bi-bar-chart">
+</i>
+"Stock Levels"
+</a>
+<a class="nav-link" href="/Reports?tab=checkout">
+<i class="bi bi-box-arrow-up-right">
+</i>
+"Checked Out"
+</a>
+<a class="nav-link" href="/Reports?tab=lost">
+<i class="bi bi-x-circle">
+</i>
+"Lost Items"
+</a>
+<a class="nav-link" href="/Reports?tab=inventory">
+<i class="bi bi-clipboard-check">
+</i>
+"Take Inventory"
+</a>
+<a class="nav-link" href="/Reports?tab=kits">
+<i class="bi bi-box-seam">
+</i>
+"Incomplete Kits"
+</a>
+<a class="nav-link" href="/Reports?tab=reconcile">
+<i class="bi bi-clipboard-check">
+</i>
+"Reconciliation"
+</a>
+<a class="nav-link" href="/Reports?tab=expiry">
+<i class="bi bi-calendar-x">
+</i>
+"Expiry"
+</a>
+<a class="nav-link" href="/Reports?tab=barcodes">
+<i class="bi bi-upc">
+</i>
+"Barcode Sheet"
+</a>
+<a class="nav-link" href="/Reports?tab=activity">
+<i class="bi bi-clock-history">
+</i>
+"Activity Log"
+</a>
+<a class="nav-link" href="/Reports?tab=valuation">
+<i class="bi bi-cash-coin">
+</i>
+"Valuation"
+</a>
+<a class="nav-link" href="/Reports?tab=forecast">
+<i class="bi bi-graph-down-arrow">
+</i>
+"Forecast"
+</a>
+<a class="nav-link" href="/Reports?tab=maintenance">
+<i class="bi bi-tools">
+</i>
+"Maintenance Due"
+</a>
+<a class="nav-link" href="/Reports?tab=jobs">
+<i class="bi bi-hash">
+</i>
+"Jobs"
+</a>
+</nav>
+<div class="page-content">
+<div class="print-title">
+"Stock Levels Report -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div class="row g-2 g-sm-3 mb-4 no-print">
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fs-sm-1 fw-bold text-primary">
+"4"
+</div>
+<div class="text-muted small">
+"Total Items"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-success">
+"906"
+</div>
+<div class="text-muted small">
+"In Stock"
+</div>
+</div>
+</div>
+<div class="col-4">
+<div class="card text-center p-2 p-sm-3">
+<div class="fs-4 fw-bold text-warning">
+"2"
+</div>
+<div class="text-muted small">
+"Low Stock"
+</div>
+</div>
+</div>
+</div>
+<div class="row g-2 mb-3 no-print">
+<div class="col-12 col-sm-auto flex-sm-grow-1">
+<input aria-label="Search" class="form-control form-control-sm w-100" id="f-stock-q" placeholder="Search name, SKU, location..." type="search">
+</div>
+<div class="col-6 col-sm-auto">
+<select aria-label="Type" class="form-select form-select-sm w-100" id="f-stock-type">
+<option value="">
+"All Types"
+</option>
+<option value="Reusable">
+"Reusable"
+</option>
+<option value="Consumable">
+"Consumable"
+</option>
+<option value="Kit">
+"Kit"
+</option>
+</select>
+</div>
+<div class="col-6 col-sm-auto d-flex align-items-center">
+<div class="form-check mb-0">
+<input class="form-check-input" id="f-stock-low" type="checkbox">
+<label class="form-check-label small" for="f-stock-low">
+"Low Stock Only"
+</label>
+</div>
+</div>
+<div class="col-12 col-sm-auto ms-sm-auto">
+<span class="text-muted small" id="f-stock-count">
+</span>
+</div>
+</div>
+<div class="card">
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="stock-table">
+<thead class="table-light">
+<tr>
+<th>
+"Name"
+</th>
+<th class="d-none d-md-table-cell">
+"Type"
+</th>
+<th class="d-none d-lg-table-cell">
+"SKU"
+</th>
+<th class="d-none d-md-table-cell">
+"Location"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Qty"
+</th>
+<th class="text-end">
+"Available"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Out"
+</th>
+<th class="text-end d-none d-lg-table-cell">
+"Lost"
+</th>
+<th class="d-none d-md-table-cell">
+"Expiry"
+</th>
+<th>
+"Status"
+</th>
+</tr>
+</thead>
+<tbody id="stock-tbody">
+<tr class="table-warning" data-low="true" data-search="Cable Tester TL-CABLE Workbench" data-type="Reusable">
+<td class="fw-semibold">
+"Cable Tester"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-info">
+"Reusable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"TL-CABLE"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"2"
+</td>
+<td class="text-end fw-semibold text-danger">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Cable Ties 200 mm CT-200 Shelf A" data-type="Consumable">
+<td class="fw-semibold">
+"Cable Ties 200 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"CT-200"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Shelf A"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"900"
+</td>
+<td class="text-end fw-semibold text-success">
+"900"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+<tr class="table-warning" data-low="true" data-search="Label Tape 12 mm LT-12 Workbench" data-type="Consumable">
+<td class="fw-semibold">
+"Label Tape 12 mm"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Consumable"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"LT-12"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"3"
+</td>
+<td class="text-end fw-semibold text-danger">
+"3"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-warning text-dark">
+"Low Stock"
+</span>
+</td>
+</tr>
+<tr class="" data-low="false" data-search="Network Kit KIT-NET Workbench" data-type="Kit">
+<td class="fw-semibold">
+"Network Kit"
+</td>
+<td class="d-none d-md-table-cell">
+<span class="badge bg-secondary">
+"Kit"
+</span>
+</td>
+<td class="text-muted small d-none d-lg-table-cell">
+"KIT-NET"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Workbench"
+</td>
+<td class="text-end d-none d-lg-table-cell">
+"1"
+</td>
+<td class="text-end fw-semibold text-success">
+"1"
+</td>
+<td class="text-end text-warning d-none d-lg-table-cell">
+"-"
+</td>
+<td class="text-end text-danger d-none d-lg-table-cell">
+"-"
+</td>
+<td class="small text-nowrap d-none d-md-table-cell">
+<span class="text-muted">
+"-"
+</span>
+</td>
+<td>
+<span class="badge bg-success">
+"OK"
+</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted no-print" id="stock-pg-bar">
+<span id="stock-pg-range">
+</span>
+<div class="d-flex align-items-center gap-1">
+<select class="form-select form-select-sm py-0" onchange="pgSz('stock-pg',this.value)" style="width:auto">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="stock-pg-prev" onclick="pgGo('stock-pg',-1)">
+"‹"
+</button>
+<span class="px-1" id="stock-pg-lbl">
+</span>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="stock-pg-next" onclick="pgGo('stock-pg',1)">
+"›"
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>

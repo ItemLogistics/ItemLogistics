@@ -39,9 +39,10 @@ test('days without an end are open', async (t) => {
     assert.equal((await report(seed, null, '2026-03-01')).length, 0);
 });
 
-test('a provider-hosted site shows fewer than the limit where the newest entries are the first admin\'s', async (t) => {
+test('a provider-hosted site shows as many as the limit without the first admin\'s entries', async (t) => {
     const seed = seeded(t);
     seed.run('UPDATE ActivityLogs SET UserId = 1 WHERE Id > 515');
-    assert.equal((await report(seed, null, null, true)).length, 495);
+    const entries = await report(seed, null, null, true);
+    assert.deepEqual([entries.length, entries[0]!.id], [500, 515]);
     assert.equal((await report(seed, '2026-03-02', null, true)).length, 515);
 });

@@ -3,22 +3,31 @@
 import { typeName, type IncompleteKit } from '../data/stock.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
+import type { ReportItem } from '../../../stock/items.ts';
 import type { Shortfall } from '../../../stock/kits.ts';
 import { typeText } from './pagers.ts';
 
-function missing(ctx: PageContext, s: Shortfall): Html {
-    const { t } = ctx.texts;
-    const type = typeName(s.item.type);
+/** A line of what is missing: the item, what about it, and the pieces it is short of. */
+function line(ctx: PageContext, item: ReportItem, text: string, short: Html | string): Html {
+    const type = typeName(item.type);
     return html`
                                     <li>
                                         <span class="badge ${type === 'Reusable' ? 'bg-info' : 'bg-secondary'} me-1">${typeText(ctx.texts, type)}</span>
-                                        <span class="fw-semibold">${s.item.name}</span>
-                                        <span class="text-muted">- ${t('need {0}, {1} available', s.perKit, s.available)}</span>
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${t('short {0}', s.short)}</span>
+                                        <span class="fw-semibold">${item.name}</span>
+                                        <span class="text-muted">- ${text}</span>${short}
                                     </li>`;
 }
 
-const row = (ctx: PageContext, { kit, buildable, memberCount, shortfalls }: IncompleteKit): Html => html`
+const missing = (ctx: PageContext, s: Shortfall): Html => line(ctx, s.item, ctx.texts.t('need {0}, {1} available', s.perKit, s.available), html`
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">${ctx.texts.t('short {0}', s.short)}</span>`);
+
+const lines = (ctx: PageContext, kit: IncompleteKit): Html[] => [
+    ...kit.shortfalls.map((s) => missing(ctx, s)), ...kit.withoutQuantity.map((item) => line(ctx, item, ctx.texts.t('Quantity per kit is not set'), '')),
+];
+
+const row = (ctx: PageContext, incomplete: IncompleteKit): Html => {
+    const { kit, buildable, memberCount } = incomplete;
+    return html`
                         <tr>
                             <td class="fw-semibold align-middle">${kit.name}</td>
                             <td class="text-muted small d-none d-md-table-cell align-middle">${kit.sku ?? '-'}</td>
@@ -26,10 +35,11 @@ const row = (ctx: PageContext, { kit, buildable, memberCount, shortfalls }: Inco
                             <td class="text-end align-middle"><span class="badge bg-danger">${buildable}</span></td>
                             <td>${memberCount === 0 ? html`
                                 <span class="text-muted small">${ctx.texts.t('No items linked to this kit yet.')}</span>` : html`
-                                <ul class="list-unstyled mb-0 small">${join(shortfalls.map((s) => missing(ctx, s)))}
+                                <ul class="list-unstyled mb-0 small">${join(lines(ctx, incomplete))}
                                 </ul>`}
                             </td>
                         </tr>`;
+};
 
 export function* kitsTab(ctx: PageContext, kits: readonly IncompleteKit[]): Generator<Html> {
     const { t, tn } = ctx.texts;
@@ -46,7 +56,7 @@ export function* kitsTab(ctx: PageContext, kits: readonly IncompleteKit[]): Gene
     yield html`
         <div class="row g-2 g-sm-3 mb-4 no-print">
             <div class="col-6"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-danger">${kits.length}</div><div class="text-muted small">${t('Incomplete Kits')}</div></div></div>
-            <div class="col-6"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-warning">${kits.reduce((sum, k) => sum + k.shortfalls.length, 0)}</div><div class="text-muted small">${t('Items Short')}</div></div></div>
+            <div class="col-6"><div class="card text-center p-2 p-sm-3"><div class="fs-4 fw-bold text-warning">${kits.reduce((sum, k) => sum + k.shortfalls.length + k.withoutQuantity.length, 0)}</div><div class="text-muted small">${t('Items Short')}</div></div></div>
         </div>
 
         <div class="card">

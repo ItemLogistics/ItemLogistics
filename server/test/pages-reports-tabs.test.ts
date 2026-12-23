@@ -1,0 +1,109 @@
+// What the tabs of the Reports page write (#65 step 9): the counts with their singular, the line about the time zone of
+// the days while the site has none, the Kit choice of the type filters, the list of kits to reconcile for a role that may
+// not count, and the reasons of an incomplete kit.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
+import type { LostRow } from '../src/modules/reports/data/lost.ts';
+import type { CheckoutState } from '../src/modules/reports/query.ts';
+import { activityTab } from '../src/modules/reports/view/activity.ts';
+import { checkoutsTab } from '../src/modules/reports/view/checkouts.ts';
+import { inventoryTab } from '../src/modules/reports/view/inventory.ts';
+import { kitsTab } from '../src/modules/reports/view/kits.ts';
+import { lostTab } from '../src/modules/reports/view/lost.ts';
+import { reconcileTab } from '../src/modules/reports/view/reconcile.ts';
+import { stockTab } from '../src/modules/reports/view/stock.ts';
+import type { Html } from '../src/pages/html.ts';
+import type { PageContext } from '../src/pages/context.ts';
+import type { ReportItem } from '../src/stock/items.ts';
+import { allOn, context } from './pages-helpers.ts';
+
+const TODAY = '2026-12-22', TIME = '2026-12-01 10:00:00';
+const text = (parts: Iterable<Html>): string => [...parts].map(String).join('').replace(/\s+/g, ' ');
+const item = (more: Partial<ReportItem> = {}): ReportItem => ({
+    id: 1, name: 'Fuel', type: 0, quantity: 5, minimum: 0, location: null, checkedOut: 0, lost: 0, maintenance: 0, sku: null, category: null, categoryId: null,
+    expiry: null, description: null, scanWarning: null, ...more,
+});
+const KIT = item({ id: 2, name: 'Set', type: 2 });
+const checkoutRow = (quantity: number): CheckoutRow => ({
+    id: 1, itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, kitName: null, checkedOutBy: 'Sam', clientId: null, clientName: null, quantity,
+    checkedOutAt: TIME, checkedInAt: null, writtenOffAt: null, writtenOffBy: null, jobNumber: null, notes: null, standing: 'Checked out', daysOut: 1,
+});
+const lostRow = (quantity: number): LostRow => ({
+    itemId: 1, itemName: 'Drill', itemLocation: null, sku: null, lastCheckedOutBy: 'Sam', clientName: null, quantity, lostAt: TIME, jobNumber: null, notes: null,
+    writtenOffAt: null, writtenOffBy: null,
+});
+const checkouts = (ctx: PageContext, show: CheckoutState, rows: readonly CheckoutRow[] = []): string => text(checkoutsTab(ctx, {
+    filter: { show, clientId: null, text: null, from: null, to: null, onlyOverdue: false, withUsed: false }, rows, clients: new Map(),
+}));
+const lost = (ctx: PageContext, writtenOff: boolean, rows: readonly LostRow[] = []): string =>
+    text(lostTab(ctx, { from: null, to: null, writtenOff }, { rows, total: rows.reduce((sum, r) => sum + r.quantity, 0) }));
+const stock = (ctx: PageContext, items: readonly ReportItem[]): string => text(stockTab(ctx,
+    { rows: items.map((i) => ({ item: i, available: 1, low: false })), totalItems: items.length, totalQuantity: 1, lowStockCount: 0 }, TODAY));
+const inventory = (ctx: PageContext, items: readonly ReportItem[]): string => text(inventoryTab(ctx, items.map((i) => ({ item: i, available: 1 }))));
+
+test('what is out, what is lost and what is counted, with one and with more', () => {
+    const cases: [string, number, string, string, string][] = [
+        ['en', 1, '<strong>1 piece</strong> currently checked out (checkouts: 1).', '<strong>1 piece</strong> marked as lost.', 'Total: 1 item<'],
+        ['en', 2, '<strong>2 pieces</strong> currently checked out (checkouts: 1).', '<strong>2 pieces</strong> marked as lost.', 'Total: 2 items<'],
+        ['de', 1, '<strong>1 Stück</strong> derzeit ausgeliehen (Ausleihen: 1).', '<strong>1 Stück</strong> als verloren gemeldet.', 'Gesamt: 1 Artikel<'],
+        ['de', 2, '<strong>2 Stück</strong> derzeit ausgeliehen (Ausleihen: 1).', '<strong>2 Stück</strong> als verloren gemeldet.', 'Gesamt: 2 Artikel<'],
+    ];
+    for (const [lang, count, out, gone, counted] of cases) {
+        const ctx = context({ user: {}, lang });
+        assert.ok(checkouts(ctx, 'Out', [checkoutRow(count)]).includes(out), out);
+        assert.ok(lost(ctx, false, [lostRow(count)]).includes(gone), gone);
+        assert.ok(inventory(ctx, Array.from({ length: count }, () => item())).includes(counted), counted);
+    }
+});
+
+test('while the site has no time zone or an unknown one, a line above the days names the one they are counted in', () => {
+    const withDays = (ctx: PageContext): string[] => [checkouts(ctx, 'Returned'), lost(ctx, true), text(activityTab(ctx, { from: null, to: null }, []))];
+    const without = (ctx: PageContext): string[] => [checkouts(ctx, 'Out'), lost(ctx, false), stock(ctx, [])];
+    const unset = { user: {}, tz: '', zone: 'Asia/Kolkata' };
+    for (const page of withDays(context(unset))) {
+        const note = page.indexOf('Dates are counted in the server&#39;s time zone (Asia/Kolkata). <a href="/Settings?tab=general">Set the time zone</a>');
+        assert.ok(note >= 0 && note < page.indexOf('<form'), page.slice(0, 600));
+    }
+    for (const role of ['Manager', 'Viewer'])
+        for (const page of withDays(context({ ...unset, lang: 'de', roles: [role] }))) {
+            assert.ok(page.includes('Datumsangaben werden in der Zeitzone des Servers gezählt (Asia/Kolkata).'), role);
+            assert.ok(!page.includes('/Settings?tab=general'), role);
+        }
+    // A zone the server does not know, as only a changed database holds one: the days are counted in the server's own then too
+    const unknown = { user: {}, tz: 'W. Europe Standard Time', zone: 'Asia/Kolkata' };
+    for (const page of withDays(context(unknown))) assert.ok(page.includes('server&#39;s time zone (Asia/Kolkata). <a href="/Settings?tab=general">'));
+    for (const page of [...without(context(unset)), ...without(context(unknown)), ...withDays(context({ user: {} }))]) assert.ok(!page.includes('time zone'));
+});
+
+test('the type filters offer Kit while the kits module is on and the list has one', () => {
+    const option = '<option value="Kit">Kit</option> </select>';
+    for (const tab of [stock, inventory]) {
+        assert.ok(tab(context({ user: {} }), [item(), KIT]).includes(option));
+        assert.ok(!tab(context({ user: {} }), [item()]).includes('value="Kit"'));
+        assert.ok(!tab(context({ user: {}, modules: allOn('kits') }), [item(), KIT]).includes('value="Kit"'));
+    }
+});
+
+test('only who may count has the button of a kit to reconcile and its column', () => {
+    const tab = (role: string): string => text(reconcileTab(context({ user: {}, roles: [role] }),
+        [{ kitCheckoutId: 7, kitItemId: 2, kitName: 'Set', checkedOutBy: 'Sam', checkedOutAt: TIME, checkedInAt: TIME, lines: [] }]));
+    for (const role of ['Admin', 'Manager', 'Viewer']) {
+        const page = tab(role), counts = role !== 'Viewer';
+        assert.ok(page.includes('>Set</td>'), role);
+        assert.deepEqual([page.includes('openReconcile(7)'), page.includes('>Action</th>')], [counts, counts], role);
+        assert.equal(page.match(/<th[ >]/g)!.length, page.match(/<td[ >]/g)!.length, role);
+    }
+});
+
+test('an incomplete kit: a member without a quantity has its own line, and the card counts every line', () => {
+    const kits = [
+        { kit: KIT, buildable: 0, memberCount: 2, shortfalls: [{ item: item({ name: 'Rope' }), perKit: 4, available: 1, short: 3 }], withoutQuantity: [item()] },
+        { kit: item({ id: 3, name: 'Minus', type: 2 }), buildable: -3, memberCount: 1, shortfalls: [{ item: item(), perKit: 1, available: -3, short: 4 }], withoutQuantity: [] },
+    ];
+    const page = text(kitsTab(context({ user: {}, lang: 'de' }), kits));
+    assert.match(page, /<span class="fw-semibold">Fuel<\/span> <span class="text-muted">- Menge pro Kit fehlt<\/span> <\/li>/);
+    assert.match(page, /<span class="badge bg-danger">-3<\/span>/);
+    assert.equal(page.match(/<li>/g)!.length, 3);
+    assert.match(page, /<div class="fs-4 fw-bold text-warning">3<\/div>/);
+});

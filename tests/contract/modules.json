@@ -118,6 +118,7 @@
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
+      "modules/reports/view/pagers.ts",
       "modules/settings/module-sections.ts",
       "modules/stock/item-routes.ts",
       "modules/stock/kit-routes.ts",

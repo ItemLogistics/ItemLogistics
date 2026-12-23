@@ -13,9 +13,7 @@ async function openReconcile(kitCheckoutId) {
     var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('reconcileModal'));
     modal.show();
     try {
-        var res = await fetch('/api/inventory/kit/reconcile/meta/' + kitCheckoutId);
-        if (!res.ok) throw new Error();
-        var data = await res.json();
+        var data = await apiGet('/api/inventory/kit/reconcile/meta/' + kitCheckoutId);
         var lines = data.lines || [];
         if (!lines.length) { box.innerHTML = '<div class="text-muted">' + t('No consumables to reconcile.') + '</div>'; return; }
         box.innerHTML = lines.map(function (l) {
@@ -28,7 +26,12 @@ async function openReconcile(kitCheckoutId) {
                 '<button type="button" class="btn btn-outline-secondary" onclick="recStep(this,1)">+</button>' +
                 '</div></div>';
         }).join('') + '<div class="form-text">' + t('Enter how many of each item came back unused.') + '</div>';
-    } catch { err.textContent = t('Could not load the kit.'); err.classList.remove('d-none'); box.innerHTML = ''; }
+    } catch (msg) {
+        // Signed out, the alert has the way back in; any other failure has one text
+        fillAlert(err, msg === t('You have been signed out. Nothing was saved.') ? msg : t('Could not load the kit.'));
+        err.classList.remove('d-none');
+        box.innerHTML = '';
+    }
 }
 
 function recStep(btn, delta) {

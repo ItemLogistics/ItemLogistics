@@ -39,7 +39,7 @@ import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from './data/stock.ts';
 import { reportQuery, type ReportQuery } from './query.ts';
-import { HANDLERS, type Gates, type Handler } from './tabs.ts';
+import { HANDLERS, REPORT_READERS, type Gates, type Handler } from './tabs.ts';
 import { activityTab } from './view/activity.ts';
 import { barcodesTab } from './view/barcodes.ts';
 import { checkoutsTab } from './view/checkouts.ts';
@@ -53,8 +53,6 @@ import { forecastTab, valuationTab } from './view/money.ts';
 import { reportsBody, reportsFrame } from './view/page.ts';
 import { reconcileTab } from './view/reconcile.ts';
 import { stockTab } from './view/stock.ts';
-
-const READERS = ['Admin', 'Manager', 'Viewer'] as const;
 
 interface Moment {
     /** The clock, ms since 1970 */
@@ -91,7 +89,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'valuation': return valuationTab(ctx);
         case 'forecast': return forecastTab(ctx);
         case 'maintenance': return maintenanceTab(ctx, await maintenanceReport(db, day));
-        case 'jobs': return jobsTab(ctx, query.jobs, await jobReport(db, query.jobs, { lang, now }));
+        case 'jobs': return jobsTab(ctx, query.jobs, await jobReport(db, query.jobs, { lang, now, deleted: texts.t('Deleted item') }));
     }
 }
 
@@ -120,7 +118,8 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
     const lang = language(c);
     const zone = zoneOfPage(requestShell(c));
     const day = today(zone, now);
-    const unknown = deps.texts.translator(lang)('Unknown');
+    const t = deps.texts.translator(lang);
+    const unknown = t('Unknown');
     const read = <T>(body: (db: Db, query: ReportQuery) => Promise<T>): Promise<T> => access.readPaged((db) => {
         stopWith(db, signal);
         return body(db, reportQuery(c.req.url, gatesOf(db, c), day));
@@ -128,14 +127,14 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
     switch (handler) {
         case 'ExportCsv': {
             const { items, tags } = await read(async (db) => ({ items: (await reportItems(db)).items, tags: await itemTags(db) }));
-            return csvDownload(c, fileName('inventory', new Date(now).toISOString().slice(0, 10)), await inventoryCsv(items, tags, signal));
+            return csvDownload(c, fileName('inventory', day), await inventoryCsv(items, tags, signal));
         }
         case 'ExportCheckoutsCsv': {
             const rows = await read((db, query) => checkoutList(db, query.checkouts, { zone, now, unknown }));
             return csvDownload(c, fileName('checkouts', day), await checkoutsCsv(rows, lang, signal));
         }
         case 'ExportJobsCsv': {
-            const jobs = await read(async (db, query) => (isOn(db, 'jobs') ? jobReport(db, query.jobs, { lang, now }) : null));
+            const jobs = await read(async (db, query) => (isOn(db, 'jobs') ? jobReport(db, query.jobs, { lang, now, deleted: t('Deleted item') }) : null));
             return jobs === null ? empty(c, 404) : csvDownload(c, fileName('jobs', day), await jobsCsv(jobs, lang, signal));
         }
         case 'ExportLostCsv': {
@@ -147,7 +146,7 @@ async function download(c: Context, deps: PageDeps, access: DbAccess, handler: H
 
 export function registerReportsRoutes(app: Hono, deps: PageDeps, now: () => number): void {
     app.get('/Reports', (c: Context) => {
-        const no = refused(c, deps.db, READERS) ?? moduleRefused(c, deps.db, 'reports');
+        const no = refused(c, deps.db, REPORT_READERS) ?? moduleRefused(c, deps.db, 'reports');
         if (no !== null) return no;
         const handler = pageHandler(c, HANDLERS);
         return handler === null ? page(c, deps, deps.db!, now()) : download(c, deps, deps.db!, handler, now());
