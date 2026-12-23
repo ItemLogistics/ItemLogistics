@@ -12,8 +12,8 @@
 // Notifications are on all the while (#65 step 6c): ntfy and one webhook for every event, both a receiver on 127.0.0.1
 // here. Each consume of the app queues one notification (item.consumed) with its change; per round the check wants as many
 // new rows as bookings, one webhook per row with a delivery key of its own, each within 10 s after the last booking,
-// and no push (the item never runs low, and a consume pushes nothing else). The 10 s hold at app.sh's pace (the sender
-// ten times as fast) and at the installed one (ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
+// and no push (the item never runs low, and a consume pushes nothing else). The sender runs at the installed pace
+// (run.sh sets ITEMLOGISTICS_NODE_NOTIFY_MS=1000): a target that stays up sends its
 // rows one after the other, so the last webhook follows the last booking within about a tick and the 60 answers.
 // With SIGNINS=n (#65 step 8h) each round also signs in through the sign-in page while the bookings run: n sign-ins one
 // after the other and 10 at once, spread over the 5 accounts seed adds, 2 each at once (every request comes from

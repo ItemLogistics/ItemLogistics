@@ -24,7 +24,7 @@ import { setItemCategory, setItemPublic, setItemTag } from '../../server/src/sto
 
 export const DRILL = 'Shared drill race';
 const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
-const START = 100_000, AT_ONCE = 10, SAVES = 30, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000, PACE_MS = 15;
+const START = 100_000, AT_ONCE = 10, SAVES = 30, CHANGES = 10, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000, PACE_MS = 15;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
 export const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
@@ -130,27 +130,31 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     const before = state(), seen = got.length;
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
     const visitor = await browser(baseUrl, admin), book = secondProcess(file);
-    let next = 0, saving = true;
-    const saves = [];
+    let next = 0, saving = true, over = false;
+    const saves = [], changed = [];
     const booking = Promise.all(Array.from({ length: AT_ONCE }, async () => {
         const answers = [];
         while (next < bookings) {
             const k = next++;
             // Spread over the saves, or a slow second process would save only once the checkouts are done
             while (saves.length < Math.floor(k * SAVES / bookings) - 3 && saving) await sleep(1);
+            // And over the changes of category and tag, or a slow computer would make most of them once the checkouts are done
+            while (changed.length < Math.ceil((k + 1) * CHANGES / bookings) - 2) await sleep(1);
             answers.push(await checkOut(visitor, itemId, `round ${n}, ${k}`));
         }
         return answers;
     }));
-    const change = fieldChanges(file, visitor, book, itemId), changed = [];
+    const change = fieldChanges(file, visitor, book, itemId);
     const changing = (async () => {
-        for (let k = 0; saving || next < bookings; k++) changed.push(...await change(k));
+        for (let k = 0; saving || !over; k++) changed.push(...await change(k));
         return changed.length;
     })();
     const edited = editing(visitor, itemId, n * 100 + 1, count => count < SAVES);
     for (let i = 1; i <= SAVES; i++) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, i % 2) : await saveItem(book, itemId, i % 2));
     saving = false;
-    const answers = (await booking).flat(), end = performance.now(), changedBeside = await changing, { edits, last } = await edited;
+    const answers = (await booking).flat(), end = performance.now();
+    over = true;
+    const changedBeside = await changing, { edits, last } = await edited;
     // The last two changes: the second category and the tag. They come after the edits, which name neither
     changed.push(...await change(n % 2 ? 1 : 3));
     const after = state();
@@ -175,7 +179,7 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     if (after.out - before.out !== booked) problems.push(`CheckedOutCount ${before.out} -> ${after.out} for ${booked} checkouts: lost changes`);
     const done = changed.filter(r => r.status === 200 && /"success":true/.test(r.text)).length;
     for (const r of changed.filter(r => !/"success":true/.test(r.text)).slice(0, 3)) problems.push(`change of category or tag ${r.status}: ${r.text.slice(0, 200)}`);
-    if (changedBeside < 8) problems.push(`only ${changedBeside} changes of category and tag beside the checkouts`);
+    if (changedBeside < CHANGES - 2) problems.push(`only ${changedBeside} changes of category and tag beside the checkouts`);
     if (after.fields - before.fields !== done) problems.push(`${after.fields - before.fields} rows in the activity log for ${done} changes of category and tag`);
     if (fields.category !== CATEGORIES[1] || fields.tags !== 1) problems.push(`the last change of category and tag is not in place: ${JSON.stringify(fields)}`);
     if (after.Quantity !== START) problems.push(`quantity ${after.Quantity}, expected ${START}`);
