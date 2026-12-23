@@ -646,6 +646,15 @@ async function bookItem(action, data) {
     return { success: true };
 }
 
+// The whole number in a field, null while it is empty. Anything else is refused here, before something is sent: the browser
+// reads "1,5" in a number field as empty.
+function wholeNumber(id) {
+    const el = document.getElementById(id), text = el.value.trim();
+    if (el.validity.badInput || (text && !/^-?\d+$/.test(text))) throw t('Enter the quantity as a whole number.');
+    return text ? Number(text) : null;
+}
+function idOrNull(value) { return Number(value) || null; }
+
 async function apiPost(handler, data) {
     const token = document.getElementById('af-token').value;
     const body  = new URLSearchParams(data);
@@ -721,22 +730,34 @@ function formatExpiry(dateStr) {
 
 // ── Edit item modal ───────────────────────────────────────────────────────────
 
+// Each opening of the window has its number: an answer that belongs to an earlier one changes nothing in this one. The item
+// can be saved and converted once its own data is in the form.
+let _editOpening = 0, _editReady = false;
+
+function setEditReady(ready) {
+    _editReady = ready;
+    document.getElementById('edit-save-btn').disabled = _editSaving || !ready;
+}
+
 async function openEditModal(id) {
     _editItemId = id;
+    const opening = ++_editOpening;
     const el = document.getElementById('editItemModal');
     if (!_editModal) _editModal = new bootstrap.Modal(el);
 
     document.getElementById('edit-loading').classList.remove('d-none');
     document.getElementById('edit-form').classList.add('d-none');
     document.getElementById('edit-alert').classList.add('d-none');
-    document.getElementById('edit-save-btn').disabled = false;
+    setEditReady(false);
     _editModal.show();
 
     try {
         const res = await fetch(`/Inventory?handler=EditItemData&id=${id}`);
         const data = await res.json();
+        if (opening !== _editOpening) return;
         if (data.success) {
             populateEditForm(data);
+            setEditReady(true);
             document.getElementById('edit-loading').classList.add('d-none');
             document.getElementById('edit-form').classList.remove('d-none');
         } else {
@@ -744,6 +765,7 @@ async function openEditModal(id) {
             document.getElementById('edit-loading').classList.add('d-none');
         }
     } catch {
+        if (opening !== _editOpening) return;
         showEditAlert(t('Network error loading item.'), 'danger');
         document.getElementById('edit-loading').classList.add('d-none');
     }
@@ -918,29 +940,19 @@ function initEditCategoryWidget() {
     nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); newSave.click(); } });
 
     newSave.addEventListener('click', async () => {
+        if (newSave.disabled) return;    // is being sent
         const name = nameInput.value.trim();
         if (!name) { errorEl.textContent = t('Name is required.'); errorEl.classList.remove('d-none'); return; }
         newSave.disabled = true;
         errorEl.classList.add('d-none');
         try {
-            const token = document.getElementById('af-token').value;
-            const res = await fetch('/Inventory?handler=CreateCategory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({ name, color: colorInput.value, __RequestVerificationToken: token }).toString()
-            });
-            if (res.ok) {
-                const cat = await res.json();
-                select.appendChild(new Option(cat.name, cat.id, true, true));
-                select.value = cat.id;
-                updateLocationRequired('edit');
-                resetCatForm();
-            } else {
-                errorEl.textContent = await res.text() || t('Failed to create category.');
-                errorEl.classList.remove('d-none');
-            }
-        } catch {
-            errorEl.textContent = t('Network error.');
+            const cat = await (await apiSend('/api/inventory/categories', { name, color: colorInput.value })).json();
+            select.appendChild(new Option(cat.name, cat.id, true, true));
+            select.value = cat.id;
+            updateLocationRequired('edit');
+            resetCatForm();
+        } catch (msg) {
+            errorEl.textContent = typeof msg === 'string' ? msg : t('Failed to create category.');
             errorEl.classList.remove('d-none');
         } finally {
             newSave.disabled = false;
@@ -1041,67 +1053,80 @@ window.removeKitMember = componentItemId => changeKit('unlink', { componentItemI
 window.changeKitMemberQty = (componentItemId, value) =>
     changeKit('quantity', { componentItemId, quantity: Math.max(1, parseInt(value) || 1) }, t('Could not update quantity.'));
 
+// Waits for the edit modal to fully close, then reopens the refreshed view so the two never stack. The list is loaded again
+// when that one closes. If the window was opened again in the meantime, it stays and only a note is shown.
+function showSavedItem(opening) {
+    if (opening !== _editOpening) { showToast(t('Changes saved.'), 'success'); return; }
+    setEditReady(false);
+    document.getElementById('editItemModal').addEventListener('hidden.bs.modal', () => {
+        openItemModal(_editItemId);
+        _needsReload = true;
+    }, { once: true });
+    _needsReload = false;    // or closing the edit window would load the list now
+    _editModal.hide();
+}
+
+// Saving and converting run once at a time, whatever calls them. Once done, their buttons stay off until the window is
+// opened again: a second conversion would turn the item back.
+let _editSaving = false, _converting = false;
+
 async function saveEditItem() {
-    const saveBtn = document.getElementById('edit-save-btn');
-    saveBtn.disabled = true;
+    if (_editSaving || !_editReady) return;
 
     const name = document.getElementById('edit-name').value.trim();
-    if (!name) {
-        showEditAlert(t('Name is required.'), 'danger');
-        saveBtn.disabled = false;
-        return;
-    }
+    if (!name) { showEditAlert(t('Name is required.'), 'danger'); return; }
+    const opening = _editOpening;
+    _editSaving = true;
+    setEditReady(true);
+    document.getElementById('edit-alert').classList.add('d-none');
 
-    const token = document.getElementById('af-token').value;
     try {
-        const res = await apiFetch('/Inventory?handler=EditItem', {
+        const res = await apiFetch('/api/inventory/edit', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
                 id:                _editItemId,
                 name,
-                quantity:          document.getElementById('edit-quantity').value,
+                quantity:          wholeNumber('edit-quantity'),
                 openingQuantity:   _editOpeningQuantity,
                 openingLocation:   _editOpeningLocation,
-                minimumQuantity:   document.getElementById('edit-min-quantity').value,
+                minimumQuantity:   wholeNumber('edit-min-quantity'),
                 sku:               document.getElementById('edit-sku').value.trim(),
                 location:          document.getElementById('edit-location').value.trim(),
                 locationRequired:  document.getElementById('edit-location-required').checked,
-                categoryId:        document.getElementById('edit-category').value,
+                categoryId:        idOrNull(document.getElementById('edit-category').value),
                 expiryDate:        document.getElementById('edit-expiry').value,
                 scanWarning:       document.getElementById('edit-scan-warning').value.trim(),
                 description:       document.getElementById('edit-description').value.trim(),
-                selectedMetadataId: document.getElementById('edit-metadata-id').value,
+                selectedMetadataId: idOrNull(document.getElementById('edit-metadata-id').value),
                 tags:              _editTagInput ? _editTagInput.getTags().join(',') : '',
                 allowPartial:      document.getElementById('edit-kit-allow-partial').checked,
-                numberTemplateId:  _editOwnNumber ? _editOwnNumber.templateId() : '',
-                __RequestVerificationToken: token
-            }).toString()
+                numberTemplateId:  _editOwnNumber ? idOrNull(_editOwnNumber.templateId()) : null
+            })
         });
-        const data = await res.json();
-        if (data.success) {
-            if (data.ownNumber) showToast(t('The item got the number {0}.', data.ownNumber), 'success');
-            else if (data.keptNumber) showToast(t('The item already had the number {0} and keeps it.', data.keptNumber), 'warning');
-            // Wait for the edit modal to fully close, then reopen the refreshed
-            // view so the two never stack. Flag a list reload for when it closes.
-            const editEl = document.getElementById('editItemModal');
-            editEl.addEventListener('hidden.bs.modal', function onHidden() {
-                editEl.removeEventListener('hidden.bs.modal', onHidden);
-                openItemModal(_editItemId);
-                _needsReload = true;
-            });
-            _needsReload = false;
-            _editModal.hide();
-        } else {
+        if (res.status === 409) {
             // The message names the new stock, so saving again is a decision made with that number.
-            if (data.currentQuantity !== undefined) _editOpeningQuantity = data.currentQuantity;
-            showEditAlert(data.error || t('Save failed.'), 'danger');
-            saveBtn.disabled = false;
+            const changed = await res.json();
+            if (opening === _editOpening) _editOpeningQuantity = changed.currentQuantity;
+            throw changed.error;
         }
+        await throwIfFailed(res);
+        const data = await res.json();
+        if (data.ownNumber) showToast(t('The item got the number {0}.', data.ownNumber), 'success');
+        else if (data.keptNumber) showToast(t('The item already had the number {0} and keeps it.', data.keptNumber), 'warning');
+        showSavedItem(opening);
     } catch (msg) {
-        showEditAlert(typeof msg === 'string' ? msg : t('Save failed.'), 'danger');
-        saveBtn.disabled = false;
+        editRefused(opening, name, typeof msg === 'string' ? msg : t('Save failed.'));
+    } finally {
+        _editSaving = false;
+        setEditReady(_editReady);
     }
+}
+
+// The reason is shown in the window it belongs to; if that one was opened again, in a note with the item's name.
+function editRefused(opening, name, msg) {
+    if (opening === _editOpening) showEditAlert(msg, 'danger');
+    else showToast(`${name}: ${msg}`, 'danger');
 }
 
 function showEditAlert(msg, type) {
@@ -1313,19 +1338,15 @@ function handleConvertTypeClick() {
 
 async function doConvertType() {
     const btn = document.getElementById('convert-type-btn');
+    if (_converting || !_editReady || (btn && btn.disabled)) return;
+    const opening = _editOpening, name = document.getElementById('edit-name').value.trim();
+    _converting = true;
     if (btn) btn.disabled = true;
-    const res = await apiPost('ConvertItemType', { id: _editItemId });
-    if (res.success) {
-        const editEl = document.getElementById('editItemModal');
-        editEl.addEventListener('hidden.bs.modal', function onHidden() {
-            editEl.removeEventListener('hidden.bs.modal', onHidden);
-            openItemModal(_editItemId);
-            _needsReload = true;
-        });
-        _needsReload = false;
-        _editModal.hide();
-    } else {
-        showEditAlert(res.error || t('Conversion failed.'), 'danger');
+    try {
+        await apiSend('/api/inventory/convert', { id: _editItemId });
+        showSavedItem(opening);
+    } catch (msg) {
+        editRefused(opening, name, typeof msg === 'string' ? msg : t('Conversion failed.'));
         if (btn) {
             btn.disabled = false;
             btn.dataset.armed = '';
@@ -1333,7 +1354,7 @@ async function doConvertType() {
             btn.classList.add('btn-outline-secondary');
             btn.innerHTML = `<i class="bi bi-arrow-left-right me-1"></i>${t('Convert to {0}', t(btn.dataset.targetType))}`;
         }
-    }
+    } finally { _converting = false; }
 }
 
 function setupViewCost(s) {

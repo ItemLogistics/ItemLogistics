@@ -30,9 +30,8 @@ ok(hist.length===2&&hist.reduce((n,r)=>n+r.quantity,0)===5&&hist.filter(r=>!r.ch
 await page.goto('/Terminal'); await w(); await page.click('#term-list-btn'); await w();
 
 // 10 on Shelf A1, 3 with Anna, one scanned, then Shelf B1
-await page.goto('/Inventory'); const token=await page.inputValue('#af-token');
-await page.evaluate(async t=>{await fetch('/Inventory?handler=CreateItem',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({name:'T-Bohrer',quantity:10,minimumQuantity:0,itemType:'Reusable',location:'Shelf A1',sku:'T-BOHRER',__RequestVerificationToken:t})});},token);
-if(!item('T-BOHRER')) db("update InventoryItems set SKU='T-BOHRER' where Name='T-Bohrer'");
+await page.goto('/Inventory');
+await page.evaluate(()=>apiSend('/api/inventory/create',{name:'T-Bohrer',quantity:10,minimumQuantity:0,itemType:'Reusable',location:'Shelf A1',sku:'T-BOHRER'}));
 await page.evaluate(i=>fetch('/api/inventory/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({itemId:i,checkedOutBy:'Anna',quantity:3})}),id('T-BOHRER'));
 await page.goto('/Terminal'); await w(); await page.click('#term-list-btn'); await w();
 await scan('T-BOHRER'); await scan('LOC00008'); const ab=await row('T-Bohrer').innerText();
@@ -52,8 +51,11 @@ for(const [n,c] of ['NB-14','DOCK-USBC','MON-27'].entries()){ await scan(c); con
   await book(); }
 const back=await alert(); ok(back.includes('Alle Teile von Kit Workplace Kit sind zurück. Zum Abschluss das Kit zurückgeben.'),'the last part says the kit is back',back); await page.screenshot({path:O+'n7-kit.png',fullPage:true});
 await page.click('#term-alert button:has-text("Kit öffnen")'); await w(); ok(await page.locator('#term-result').isVisible()&&(await page.innerText('#term-item-name'))==='Workplace Kit','the link opens the kit');
-await page.locator('#term-kit button',{hasText:'Zurückgeben'}).first().click(); await w(); if(await page.locator('#term-recon-modal').count()){await page.click('#term-recon-confirm'); await w();} // the window opens with an animation, the click waits for it
-ok(db('select CheckedInAt from KitCheckouts where Id=?',kitCo)[0].CheckedInAt!==null,'kit check-in still works',await alert());
+// the window that asks what was used opens after an answer of the server, which may take longer on a busy machine
+const kitBack=()=>db('select CheckedInAt from KitCheckouts where Id=?',kitCo)[0].CheckedInAt!==null, until=async f=>{ for(let i=0;i<75&&!await f();i++) await w(200); };
+await page.locator('#term-kit button',{hasText:'Zurückgeben'}).first().click(); const recon=page.locator('#term-recon-confirm');
+await until(async()=>kitBack()||await recon.isVisible()); if(!kitBack()&&await recon.isVisible()) await recon.click(); await until(kitBack); await w(600);
+ok(kitBack(),'kit check-in still works',await alert());
 ok(diff().length===0,'counters match the records',JSON.stringify(diff()));
 
 // duplicate SKUs ask

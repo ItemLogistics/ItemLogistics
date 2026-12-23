@@ -1,2 +1,0 @@
-namespace InventoryStore.Application.DTOs;
-

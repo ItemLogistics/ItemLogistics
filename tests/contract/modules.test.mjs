@@ -12,7 +12,7 @@
 //           Clients page and the Terminal of step 10f)
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
-// The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostCreateItemAsync);
+// The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostKitLinkAsync);
 // it and every route in `routes` must be covered by a case tagged with the module (`module` in cases/*.mjs) or by a
 // page in `pages`.
 import test from 'node:test';

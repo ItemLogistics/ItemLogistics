@@ -174,6 +174,13 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/inventory/maintenance/schedule', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/maintenance/out', roles: 'Admin,Manager,Staff' },
     { method: 'POST', pattern: '/api/inventory/maintenance/return', roles: 'Admin,Manager,Staff' },
+    // Items made, edited, deleted and converted, the category made in their windows, and quick-add (step 10i)
+    { method: 'POST', pattern: '/api/inventory/create', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/edit', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/delete', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/convert', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/categories', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/quick-add', roles: WRITERS },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

@@ -2,13 +2,12 @@
 // round: KITS kits go out over HTTP (POST /api/inventory/kit/checkout, 10 at a time), each with one drill and two rolls
 //   of tape. One in four comes back with a count (one roll used), one in four is lost, one in four comes back without a
 //   count and is counted afterwards, and the last stays out; each of those bookings is sent twice at the same time, and
-//   exactly one may count. All the while the app saves the drill and the tape in turn through /Inventory?handler=EditItem,
-//   each time with another minimum: EF writes every column of the item, so a save that read before a booking and wrote
+//   exactly one may count. All the while the app shows the drill and the tape in turn on the public page and hides them again
+//   (/Settings?handler=TogglePublicItem): EF writes every column of the item, so a save that read before a booking and wrote
 //   after it would lose the booking. Wanted: the counters of both items match what was answered, their records and the
-//   ledger; one message per booking; the last minimum of both in place; every answer within 10 s. With UNSAFE=1 a save
+//   ledger; one message per booking; the last state of both on the public page in place; every answer within 10 s. With UNSAFE=1 a save
 //   that reads outside the lock takes the place of the app's, so the check must find lost changes (to see that it can).
-import { DatabaseSync } from 'node:sqlite';
-import { browser, open, sleep, slowest } from './race-http.mjs';
+import { browser, open, saveItem, saveUnsafe, sleep, slowest } from './race-http.mjs';
 
 const KIT = 'Shared kit race', DRILL = 'Kit drill race', TAPE = 'Kit tape race';
 const START = 100_000, AT_ONCE = 10, KITS = 48, SAVES = 30, LIMIT_MS = 10_000;
@@ -26,25 +25,9 @@ export function seedKit(db, now, userId) {
         db.prepare(`INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', ?) ON CONFLICT (Key) DO UPDATE SET Value = 'true'`).run(key, now);
 }
 
-const saveItem = (visitor, item, minimum) => visitor.post('/Inventory?handler=EditItem', {
-    form: { id: String(item.Id), name: item.Name, quantity: String(item.Quantity), openingQuantity: String(item.Quantity), minimumQuantity: String(minimum) },
-});
-
-// Both items as an update without the lock writes them: read, something else happens, written back
-async function saveUnsafe(file, item, minimum) {
-    const db = new DatabaseSync(file, { timeout: 5000 });
-    try {
-        const was = db.prepare('SELECT Quantity, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Id = ?').get(item.Id);
-        await sleep(5);
-        db.prepare('UPDATE InventoryItems SET MinimumQuantity = ?, Quantity = ?, CheckedOutCount = ?, LostCount = ? WHERE Id = ?')
-            .run(minimum, was.Quantity, was.out, was.lost, item.Id);
-    } finally { db.close(); }
-    return { status: 200, text: '{"success":true}', ms: 0, at: performance.now() };
-}
-
 export async function kitRound(file, baseUrl, admin, n, got) {
     const db = open(file), problems = [], seen = got.length;
-    const read = name => db.prepare('SELECT Id, Name, Quantity, MinimumQuantity AS minimum, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Name = ?').get(name);
+    const read = name => db.prepare('SELECT Id, Name, Quantity, IsPublic AS shown, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Name = ?').get(name);
     const [kit, drill, tape] = [KIT, DRILL, TAPE].map(read);
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
     const visitor = await browser(baseUrl, admin);
@@ -77,8 +60,9 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     })).finally(() => { booking = false; });
     const last = {};
     while (booking) {
-        const item = saves.length % 2 ? tape : drill, minimum = last[item.Name] = n * 1000 + saves.length;
-        saves.push(process.env.UNSAFE ? await saveUnsafe(file, item, minimum) : await saveItem(visitor, item, minimum));
+        // Each of the two in turn: shown, then hidden
+        const item = saves.length % 2 ? tape : drill, shown = last[item.Name] = (saves.length >> 1) % 2 ? 0 : 1;
+        saves.push(process.env.UNSAFE ? await saveUnsafe(file, item.Id, shown) : await saveItem(visitor, item.Id, shown));
     }
     await all;
 
@@ -96,7 +80,7 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     if (JSON.stringify(records) !== JSON.stringify(wanted)) problems.push(`records and ledger ${JSON.stringify(records)}, expected ${JSON.stringify(wanted)}`);
     const waiting = sum('SELECT count(*) AS n FROM KitCheckouts WHERE NeedsReconciliation = 1');
     if (waiting) problems.push(`${waiting} kits still wait for a count`);
-    for (const item of after) if (item.minimum !== last[item.Name]) problems.push(`minimum of ${item.Name} ${item.minimum}, the last one saved is ${last[item.Name]}`);
+    for (const item of after) if (item.shown !== last[item.Name]) problems.push(`public of ${item.Name} ${item.shown}, the last save was ${last[item.Name]}`);
 
     const rows = db.prepare('SELECT Kind, Name FROM Notifications WHERE Id > ?').all(mark);
     const queued = (kind, name) => rows.filter(r => r.Kind === kind && r.Name === name).length, sent = path => got.slice(seen).filter(r => r.path === path).length;

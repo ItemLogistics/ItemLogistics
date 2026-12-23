@@ -510,7 +510,9 @@
             .catch(function () {});
     }
 
+    var quickAdding = false;    // one item at a time, whatever calls it
     window.doQuickAdd = function () {
+        if (quickAdding) return;
         var name = document.getElementById('qa-name').value.trim();
         var nameErr = document.getElementById('qa-name-error');
         if (!name) { nameErr.classList.remove('d-none'); document.getElementById('qa-name').focus(); return; }
@@ -520,6 +522,7 @@
         var location = document.getElementById('qa-location').value.trim() || null;
         var sku      = document.getElementById('qa-sku').value.trim() || null;
         var metadataId = parseInt(document.getElementById('qa-metadata-id').value) || null;
+        quickAdding = true;
         setBtn('btn-quick-add', true);
         var no = lookupNo;
         apiSend('/api/inventory/quick-add', { name: name, quantity: qty, itemType: type, location: location, sku: sku, metadataId: metadataId })
@@ -531,7 +534,7 @@
                 if (typeof loadAvailableItems === 'function') loadAvailableItems();
             })
             .catch(function (msg) { showActionAlert(msg || t('Failed to add item.')); })
-            .finally(function () { setBtn('btn-quick-add', false); });
+            .finally(function () { quickAdding = false; setBtn('btn-quick-add', false); });
     };
 
     function renderReusableActions(item) {

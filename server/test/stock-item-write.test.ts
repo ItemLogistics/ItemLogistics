@@ -256,6 +256,9 @@ test('a place that was not touched in the form keeps a move made since; an enter
     assert.deepEqual(s.names('Locations'), ['Shelf A', 'Shelf B']);
     assert.equal(await placed('Shelf A', 'Shelf A', 'Shelf C'), 'Shelf C');
     assert.deepEqual(s.names('Locations'), ['Shelf A', 'Shelf B', 'Shelf C']);
+    // Two locations that differ only in their case: each item keeps its own, also for a caller without the opening place
+    s.insert('Locations', { Name: 'shelf a' });
+    assert.deepEqual([await placed('Shelf A', null, 'Shelf A'), await placed('shelf a', null, 'shelf a'), await placed(null, null, 'shelf a')], ['Shelf A', 'shelf a', 'shelf a']);
 });
 
 test('an edit without a place is refused when the item or its category needs one; the box and the place in one save work', async (t) => {

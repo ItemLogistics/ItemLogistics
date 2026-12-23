@@ -163,19 +163,8 @@ public class NumberTemplateTests : IAsyncLifetime
 
         Assert.Equal("H20-1", await Item(h20.Id, type: type));
         Assert.Equal("4006381333931", await Item(h20.Id, typed: "4006381333931", type: type));
-        var withoutSku = await _db.AddAsync(new ReusableItem { Name = "Juice" });
-        var withSku = await _db.AddAsync(new ReusableItem { Name = "Tea", SKU = "T-1" });
-
-        await Update(withoutSku, null, h20.Id);
-        await Update(withSku, "T-1", h20.Id);
-
-        Assert.Equal("H20-2", (await _db.ItemAsync<ReusableItem>(withoutSku)).SKU);
-        Assert.Equal("T-1", (await _db.ItemAsync<ReusableItem>(withSku)).SKU);
-        Assert.Equal("H20-3", (await Templates())[0].Next);
+        Assert.Equal("H20-2", (await Templates())[0].Next);
     }
-
-    private Task Update(int id, string? sku, int? template) => _db.Use<IInventoryService>(i => i.UpdateItemAsync(id,
-        new UpdateInventoryItemDto("Item", 0, null, null, sku, 0, null, null, null, NumberTemplateId: template), 1, "alex"));
 
     [Fact]
     public async Task WithTheModuleOff_NoNumberIsGiven_AndTheGivenOnesStay()
@@ -243,23 +232,6 @@ public class NumberTemplateTests : IAsyncLifetime
         foreach (var save in new Func<Task>[] { () => Item(h20.Id), () => Item(x.Id), () => Item(99999) })
             Assert.StartsWith("This number template no longer exists.", (await Assert.ThrowsAsync<InvalidOperationException>(save)).Message);
         Assert.Equal(0, await _db.Read(db => db.InventoryItems.CountAsync()));
-    }
-
-    [Fact]
-    public async Task ATemplate_KeepsASkuGivenWhileTheFormWasOpen_AndWithoutOneAnEmptyFieldStillRemovesIt()
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-        var juice = await _db.AddAsync(new ReusableItem { Name = "Juice", SKU = "4006381333931" });
-        var tea = await _db.AddAsync(new ReusableItem { Name = "Tea", SKU = "T-1" });
-
-        var given = await _db.Use<IInventoryService, string?>(i => i.UpdateItemAsync(juice,
-            new UpdateInventoryItemDto("Juice", 0, null, null, null, 0, null, null, null, NumberTemplateId: h20.Id), 1, "alex"));
-        await Update(tea, null, null);
-
-        Assert.Null(given);
-        Assert.Equal("4006381333931", (await _db.ItemAsync<ReusableItem>(juice)).SKU);
-        Assert.Null((await _db.ItemAsync<ReusableItem>(tea)).SKU);
-        Assert.Equal("H20-1", (await Templates())[0].Next);
     }
 
     [Fact]

@@ -9,8 +9,7 @@ const {browser,context,page}=await open(port,{locale:'de-DE',viewport:{width:130
 for(const [k,v] of [['module.kits.enabled','true'],['module.kits.reconcile','true'],['module.kits.reconcile.mode','used'],['module.maintenance.enabled','true']]) set(k,v);
 const until=async(f,ms=30000)=>{for(const end=Date.now()+ms;Date.now()<end;await page.waitForTimeout(50)) if(await f()) return true; return false;};
 await page.goto('/Inventory');
-const form=b=>page.evaluate(async b=>{const t=document.getElementById('af-token').value; const r=await fetch('/Inventory?handler=CreateItem',{method:'POST',body:new URLSearchParams({...b,__RequestVerificationToken:t})}); return (await r.json()).id;},b);
-const mk=(name,itemType,quantity,sku)=>form({name,itemType,quantity,sku,minimumQuantity:0});
+const mk=(name,itemType,quantity,sku)=>page.evaluate(async b=>(await (await apiSend('/api/inventory/create',b)).json()).id,{name,itemType,quantity,sku,minimumQuantity:0});
 const drill=await mk('E-Bohrer','Reusable',5,'E-DRILL'), tape=await mk('E-Band','Consumable',20,'E-TAPE'), kit=await mk('E-Koffer','Kit',1,'E-KIT');
 const members=()=>db('select ComponentItemId i,Quantity q from KitComponents where KitItemId=? order by Id',kit).map(m=>m.i+'x'+m.q).join();
 const left=()=>db('select Quantity q from InventoryItems where Id=?',tape)[0].q, away=()=>db('select CheckedOutCount o,OutForMaintenanceCount m from InventoryItems where Id=?',drill)[0];

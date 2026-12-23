@@ -265,7 +265,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   module) runs after the reports, adds the rows of `lib/inventory-fixtures.mjs` and removes them at its end.
   `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
   `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
-  they move no other record. They were recorded from .NET as it was, its faults too; `changes.mjs` names each one that goes.
+  they move no other record. They were recorded from .NET as it was, its faults too; `page-items-edge` is Node's since
+  step 10i, recorded again when it took over, and `changes.mjs` names each one of the import that goes.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended
@@ -486,10 +487,11 @@ those answers, and it must not fail the contract for them either.
   - #85 item 3: the module settings (`SaveCostSettings`, `SaveForecastSettings`, `SaveKitsSettings`) answer 404 while
     their module is off. Today they save, so the case belongs in phase B, with the module off. The mail settings do so
     already (`/api/mail/*`, `expected/modules-off-email.json`).
-  - #80 item 2 on the other routes that read a JSON body (`quick-add`, `/api/tunnel/start-*`): only move, checkout, the
-    cost route and the vendors have a case with a broken body. The bookings of one item, the scanned lists, the kits, the
-    maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `clients-routes.test.ts`).
+  - #80 item 2 on the other routes that read a JSON body (`/api/tunnel/start-*`): only move, checkout, quick-add, the cost
+    route and the vendors have a case with a broken body. The bookings and changes of one item, the scanned lists, the kits,
+    the maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `item-routes.test.ts`,
+    `clients-routes.test.ts`).
 
   Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), #83 item 3's
-  silent redirect of `ImportCsv` for viewer and staff and its generic texts, the unified module-off answers of #85's
+  silent redirect of `ImportCsv` for viewer and staff, the unified module-off answers of #85's
   design note, and whether a sheet whose GHS and CAS views answered 404 is cached (`sds-attach-cid-only`).

@@ -14,6 +14,8 @@ set -u
 . /root/ctest/lookups-airgap.sh
 # The pages of #65 step 8 over updates and rollbacks, without internet, and the reset page with each kind of host name.
 . /root/ctest/pages.sh
+# Items made and changed by Node (#65 step 10i) over updates and rollbacks.
+. /root/ctest/stock.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
@@ -486,6 +488,7 @@ case ${1:-} in
   n1-pages-setup) s_n1_pages_setup ;;
   pages-airgap) s_pages_airgap ;;
   n1-reset-hosts) s_n1_reset_hosts ;;
+  n1-stock) s_n1_stock ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

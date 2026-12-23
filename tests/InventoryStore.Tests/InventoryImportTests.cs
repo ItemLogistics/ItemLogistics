@@ -7,7 +7,7 @@ namespace InventoryStore.Tests;
 public class InventoryImportTests
 {
     private static InventoryService Service(FakeInventoryRepository inventory) => new(inventory, new SilentActivityLogRepository(),
-        new FakeCategoryRepository(), null!, null!, new FakeKitRepository(), null!, new SilentWebhookService(), new FakeStockTransaction(), null!);
+        new FakeCategoryRepository(), null!, null!, new SilentWebhookService(), new FakeStockTransaction(), null!);
 
     [Fact]
     public async Task ARowWithAnUnreadableExpiryDateIsReported_AndTheRestStillImport()

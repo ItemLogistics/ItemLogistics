@@ -1,15 +1,17 @@
 // race-http.mjs: the bookings of Node over HTTP against the writes the .NET app still makes (#65 step 10a), run by race.mjs.
-// round: BOOKINGS checkouts of one reusable item through POST /api/inventory/checkout (Node, 10 at a time), while the
-//   app saves the same item SAVES times through /Inventory?handler=EditItem, each time with another minimum. EF writes
-//   every column of the item, CheckedOutCount too, so a save that read before a checkout and wrote after it would lose the
-//   checkout. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one checkout push and one item.checkout
-//   webhook each, the last minimum in place, every answer within 10 s. All the while the item's category and a tag change
-//   (step 11), in turn through the Settings page and by the function of the new page (server/src/stock/item-fields.ts) on a
-//   connection of its own. Wanted: a row in the activity log for each change, and the last one in place. With UNSAFE=1 a
-//   save that reads outside the lock takes the place of the app's, so the check must find lost checkouts (to see that it can).
+// round: BOOKINGS checkouts of one reusable item through POST /api/inventory/checkout (Node, 10 at a time), while two more
+//   write the same item SAVES times each: the app shows and hides it on the public page (/Settings?handler=TogglePublicItem),
+//   and Node edits it (POST /api/inventory/edit, step 10i), each time with another minimum. EF writes every column of the
+//   item, CheckedOutCount and MinimumQuantity too, so a save that read before a checkout or an edit and wrote after it would
+//   lose it. Wanted: a record per checkout, CheckedOutCount up by exactly as many, one checkout push and one item.checkout
+//   webhook each, the last minimum and the last state of the public page in place, every answer within 10 s. All
+//   the while the item's category and a tag change (step 11), in turn through the Settings page and by the function of the new
+//   page (server/src/stock/item-fields.ts) on a connection of its own. Wanted: a row in the activity log for each change, and
+//   the last one in place. With UNSAFE=1 a save that reads outside the lock takes the place of the app's, so the check must
+//   find lost checkouts (to see that it can).
 // scans (step 10c): LISTS lists of "Scan several" to a person (POST /api/scan/move), each sent twice at the same time, as a page
 //   does that got no answer, every third one also asked about (GET, which discards a list that is not booked), and every
-//   fourth brought back by another list, beside the same saves of the item. Wanted: both copies and the question agree, a
+//   fourth brought back by another list, beside the same saves and edits of the item. Wanted: both copies and the question agree, a
 //   list is booked once or never, and the counter, the records and the messages count each list once.
 // restore: a backup is downloaded, then checkouts go on, 10 at a time, while it is restored through the Settings page
 //   (.NET holds Node's writes back through /internal/pause, server/src/lib/db-access.ts). Every checkout carries a note
@@ -55,18 +57,27 @@ export async function browser(baseUrl, { username, password }) {
 const checkOut = (visitor, itemId, notes) =>
     visitor.post('/api/inventory/checkout', { json: { itemId, checkedOutBy: 'Race', quantity: 1, notes } });
 
-// The .NET app saves the item with another minimum
-const saveItem = (visitor, itemId, minimum) => visitor.post('/Inventory?handler=EditItem', {
-    form: { id: String(itemId), name: DRILL, quantity: String(START), openingQuantity: String(START), minimumQuantity: String(minimum) },
-});
+// The .NET app shows the item on the public page or hides it; Node edits it with another minimum
+export const saveItem = (visitor, itemId, shown) => visitor.post('/Settings?handler=TogglePublicItem', { form: { itemId: String(itemId), isPublic: String(!!shown) } });
+const editItem = (visitor, itemId, minimum) =>
+    visitor.post('/api/inventory/edit', { json: { id: itemId, name: DRILL, quantity: START, openingQuantity: START, minimumQuantity: minimum } });
+const isSaved = r => r.status === 200 && /"success":true/.test(r.text), isEdited = r => r.status === 200 && /"keptNumber":null/.test(r.text);
 
-// The item's counter as an update without the lock writes it: read, something else happens, written back
-async function saveUnsafe(file, itemId, minimum) {
+// Edits the item again and again beside the saves, until more() says no: the answers and the last minimum
+async function editing(visitor, itemId, first, more) {
+    const edits = [];
+    while (more(edits.length)) edits.push(await editItem(visitor, itemId, first + edits.length));
+    return { edits, last: first + edits.length - 1 };
+}
+
+// The item's counters as an update without the lock writes them: read, something else happens, written back
+export async function saveUnsafe(file, itemId, shown) {
     const db = new DatabaseSync(file, { timeout: 5000 });
     try {
-        const { CheckedOutCount } = db.prepare('SELECT CheckedOutCount FROM InventoryItems WHERE Id = ?').get(itemId);
+        const was = db.prepare('SELECT Quantity, CheckedOutCount AS out, LostCount AS lost FROM InventoryItems WHERE Id = ?').get(itemId);
         await sleep(5);
-        db.prepare('UPDATE InventoryItems SET MinimumQuantity = ?, CheckedOutCount = ? WHERE Id = ?').run(minimum, CheckedOutCount, itemId);
+        db.prepare('UPDATE InventoryItems SET IsPublic = ?, Quantity = ?, CheckedOutCount = ?, LostCount = ? WHERE Id = ?')
+            .run(shown, was.Quantity, was.out, was.lost, itemId);
     } finally { db.close(); }
     return { status: 200, text: '{"success":true}', ms: 0, at: performance.now() };
 }
@@ -99,14 +110,14 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     const db = open(file), problems = [];
     const itemId = db.prepare('SELECT Id FROM InventoryItems WHERE Name = ?').get(DRILL).Id;
     const state = () => ({
-        ...db.prepare('SELECT Quantity, CheckedOutCount AS out, MinimumQuantity AS minimum FROM InventoryItems WHERE Id = ?').get(itemId),
+        ...db.prepare('SELECT Quantity, CheckedOutCount AS out, MinimumQuantity AS minimum, IsPublic AS shown FROM InventoryItems WHERE Id = ?').get(itemId),
         records: db.prepare('SELECT count(*) AS n FROM CheckoutRecords WHERE InventoryItemId = ?').get(itemId).n,
         fields: db.prepare(`SELECT count(*) AS n FROM ActivityLogs WHERE EntityId = ? AND Action IN ('CategoryChanged', 'TagAdded', 'TagRemoved')`).get(itemId).n,
     });
     const before = state(), seen = got.length;
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id;
     const visitor = await browser(baseUrl, admin);
-    let next = 0, last = null, saving = true;
+    let next = 0, saving = true;
     const saves = [];
     const booking = Promise.all(Array.from({ length: AT_ONCE }, async () => {
         const answers = [];
@@ -123,13 +134,11 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
         for (let k = 0; saving || next < bookings; k++) changed.push(...await change(k));
         return changed.length;
     })();
-    for (let i = 1; i <= SAVES; i++) {
-        last = n * 100 + i;
-        saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last) : await saveItem(visitor, itemId, last));
-    }
+    const edited = editing(visitor, itemId, n * 100 + 1, count => count < SAVES);
+    for (let i = 1; i <= SAVES; i++) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, i % 2) : await saveItem(visitor, itemId, i % 2));
     saving = false;
-    const answers = (await booking).flat(), end = performance.now(), changedBeside = await changing;
-    // The last two changes: the second category and the tag. They come after the saves, whose form names neither
+    const answers = (await booking).flat(), end = performance.now(), changedBeside = await changing, { edits, last } = await edited;
+    // The last two changes: the second category and the tag. They come after the edits, which name neither
     changed.push(...await change(n % 2 ? 1 : 3));
     const after = state();
     const fields = db.prepare(`SELECT (SELECT Name FROM Categories WHERE Id = i.CategoryId) AS category,
@@ -144,10 +153,10 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     db.close();
 
     const booked = answers.filter(r => r.status === 200).length;
-    const saved = saves.filter(r => r.status === 200 && /"success":true/.test(r.text)).length;
-    const bad = [...answers.filter(r => r.status !== 200), ...saves.filter(r => !/"success":true/.test(r.text))];
+    const saved = saves.filter(isSaved).length, editedOk = edits.filter(isEdited).length;
+    const bad = [...answers.filter(r => r.status !== 200), ...saves.filter(r => !isSaved(r)), ...edits.filter(r => !isEdited(r))];
     if (booked !== bookings) problems.push(`${booked} of ${bookings} checkouts answered 200`);
-    if (saved !== SAVES) problems.push(`${saved} of ${SAVES} saves of the item succeeded`);
+    if (saved !== SAVES || editedOk !== SAVES) problems.push(`${saved} saves and ${editedOk} edits of the item succeeded, expected ${SAVES} each`);
     for (const r of bad.slice(0, 3)) problems.push(`answer ${r.status}: ${r.text.slice(0, 200)}`);
     if (after.records - before.records !== booked) problems.push(`${after.records - before.records} records for ${booked} checkouts`);
     if (after.out - before.out !== booked) problems.push(`CheckedOutCount ${before.out} -> ${after.out} for ${booked} checkouts: lost changes`);
@@ -158,14 +167,16 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     if (fields.category !== CATEGORIES[1] || fields.tags !== 1) problems.push(`the last change of category and tag is not in place: ${JSON.stringify(fields)}`);
     if (after.Quantity !== START) problems.push(`quantity ${after.Quantity}, expected ${START}`);
     if (after.minimum !== last) problems.push(`minimum ${after.minimum}, the last one saved is ${last}`);
+    if (after.shown !== SAVES % 2) problems.push(`public ${after.shown}, the last save was ${SAVES % 2}`);
+    if (queued('event', 'item.updated') !== editedOk) problems.push(`${queued('event', 'item.updated')} item.updated events for ${editedOk} edits`);
     if (queued('notice', 'checkout') !== booked || checkouts !== booked)
         problems.push(`${queued('notice', 'checkout')} checkout notices and ${checkouts} item.checkout events for ${booked} checkouts`);
     const keys = new Set(sent('/hook').map(r => r.key));
     if (sent('/hook').length !== hooks || keys.size !== hooks) problems.push(`${sent('/hook').length} webhooks with ${keys.size} delivery keys for ${hooks} events`);
     if (sent('/ntfy/race').length !== booked) problems.push(`${sent('/ntfy/race').length} pushes for ${booked} checkouts`);
-    if ([...answers, ...saves, ...changed].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...changed])} ms`);
+    if ([...answers, ...saves, ...edits, ...changed].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...edits, ...changed])} ms`);
     console.log(`round ${n}, over HTTP: ${booked} checkouts by Node (max ${slowest(answers)} ms), ${saved} saves of the item by `
-        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'} (max ${slowest(saves)} ms), ${during} of them before the last checkout, ${done} changes of category and tag (max ${slowest(changed)} ms); checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
+        + `${process.env.UNSAFE ? 'an unsafe writer' : '.NET'} (max ${slowest(saves)} ms), ${during} of them before the last checkout, ${editedOk} edits by Node (max ${slowest(edits)} ms), ${done} changes of category and tag (max ${slowest(changed)} ms); checked out ${before.out} -> ${after.out}, minimum ${after.minimum}`
         + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
 }
@@ -177,7 +188,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     const mark = db.prepare('SELECT coalesce(max(Id), 0) AS id FROM Notifications').get().id, seen = got.length;
     const visitor = await browser(baseUrl, admin);
     const lists = [], saves = [];
-    let next = 0, booking = true, last = 0;
+    let next = 0, booking = true;
     const move = (requestId, row, to) => visitor.post('/api/scan/move', { json: { requestId, rows: [{ itemId, quantity: 1, ...row }], to } });
     const book = async k => {
         const id = `race-${n}-${k}`, who = `Scan ${n}-${k}`;
@@ -204,8 +215,10 @@ export async function scanRound(file, baseUrl, admin, n, got) {
             await book(k);
         }
     })).finally(() => { booking = false; });
-    while (booking) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, last = n * 100 + 50 + saves.length) : await saveItem(visitor, itemId, last = n * 100 + 50 + saves.length));
+    const edited = editing(visitor, itemId, n * 100 + 50, () => booking);
+    while (booking) saves.push(process.env.UNSAFE ? await saveUnsafe(file, itemId, saves.length % 2) : await saveItem(visitor, itemId, saves.length % 2));
     await all;
+    const { edits, last } = await edited;
     const end = performance.now(), booked = lists.filter(l => l.booked).length, back = lists.filter(l => l.back).length;
     const after = db.prepare('SELECT CheckedOutCount AS out, MinimumQuantity AS minimum FROM InventoryItems WHERE Id = ?').get(itemId);
     const rows = db.prepare('SELECT Kind, Name FROM Notifications WHERE Id > ?').all(mark);
@@ -216,14 +229,14 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     db.close();
     if (after.out - before !== booked - back) problems.push(`CheckedOutCount ${before} -> ${after.out} for ${booked} lists out and ${back} back: lost changes`);
     if (after.minimum !== last) problems.push(`minimum ${after.minimum}, the last one saved is ${last}`);
-    const messages = [queued('item.checkout'), queued('item.checkin'), queued('batch'), sent('/hook'), sent('/ntfy/race')].join();
-    const wanted = [booked, back, booked + back, hooks, booked + back].join();
-    if (messages !== wanted) problems.push(`item.checkout, item.checkin, batch, webhooks, pushes: ${messages}, expected ${wanted}`);
-    for (const r of saves.filter(r => !/"success":true/.test(r.text)).slice(0, 3)) problems.push(`save ${r.status}: ${r.text.slice(0, 200)}`);
+    const messages = [queued('item.checkout'), queued('item.checkin'), queued('item.updated'), queued('batch'), sent('/hook'), sent('/ntfy/race')].join();
+    const wanted = [booked, back, edits.length, booked + back, hooks, booked + back].join();
+    if (messages !== wanted) problems.push(`item.checkout, item.checkin, item.updated, batch, webhooks, pushes: ${messages}, expected ${wanted}`);
+    for (const r of [...saves.filter(r => !isSaved(r)), ...edits.filter(r => !isEdited(r))].slice(0, 3)) problems.push(`save ${r.status}: ${r.text.slice(0, 200)}`);
     const answers = lists.flatMap(l => l.answers), lastAnswer = Math.max(...answers.map(r => r.at)), during = saves.filter(r => r.at < lastAnswer).length;
-    if ([...answers, ...saves].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves])} ms`);
-    console.log(`round ${n}, scanned lists: ${booked} of ${LISTS} booked once, ${LISTS - booked} discarded, ${back} brought back (max ${slowest(answers)} ms), ${saves.length} saves of the item, `
-        + `${during} of them before the last list; checked out ${before} -> ${after.out}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
+    if ([...answers, ...saves, ...edits].some(r => r.ms >= LIMIT_MS)) problems.push(`an answer took ${slowest([...answers, ...saves, ...edits])} ms`);
+    console.log(`round ${n}, scanned lists: ${booked} of ${LISTS} booked once, ${LISTS - booked} discarded, ${back} brought back (max ${slowest(answers)} ms), ${saves.length} saves and ${edits.length} edits of the item, `
+        + `${during} of the saves before the last list; checked out ${before} -> ${after.out}` + (problems.length ? `\n  FAIL ${problems.join('\n  FAIL ')}` : ' ok'));
     return { ok: problems.length === 0, during };
 }
 

@@ -8,7 +8,7 @@ cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and l
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
 and recorded like the others (`lib/modules.mjs`). A case with `offOnly: true` is sent only with its module off, as it
-would write with the module on: a kit made through `/Inventory?handler=CreateItem` is refused only while kits is off.
+would write with the module on: a kit made through `/api/inventory/create` is refused only while kits is off.
 The module part takes about 5 of the run's seconds.
 
 The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
@@ -26,22 +26,23 @@ Which cases are tagged is decided by reading the C#, as the checks sit inside th
   of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
   nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
   `modules.json` must list exactly these, so a new check fails the gate until it is listed.
-- The route of an owner (a minimal API route, or a page handler such as `OnPostCreateItemAsync` of the inventory page,
-  which is `POST /Inventory?handler=CreateItem`), and every route in `"routes"`, must have a case tagged with the module
+- The route of an owner (a minimal API route, or a page handler such as `OnPostKitLinkAsync` of the inventory page,
+  which is `POST /Inventory?handler=KitLink`), and every route in `"routes"`, must have a case tagged with the module
   or a page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
   methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
   check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
   (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9; a new or moved
   check there is added to `"routes"` by hand, nothing fails when it is missing), the mail settings (#12), the reads of
-  kits, jobs and number templates (10b), the Clients page and the Terminal (10f). Views (the layout) have no route of
+  kits, jobs and number templates (10b), the Clients page and the Terminal (10f),
+  a new kit (10i). Views (the layout) have no route of
   their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and
   services that write routes reach, and their effect only shows on an allowed write. Phase B records two of them: the
   quick create of a client in Node (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of
   Node's sender (a consume with the webhooks module on and off). The page writes record the others:
   SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with it on) and
-  NumberTemplateService.TakeManyAsync (CreateItem with it on and off, EditItem and the item import with it on), and of
-  Node's takeMany the client import with it on and off.
+  NumberTemplateService.TakeManyAsync (the item import with it on), and of Node's takeMany a new item and the client
+  import with it on and off, and an edited item with it on.
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;

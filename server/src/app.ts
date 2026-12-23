@@ -16,8 +16,8 @@
 // page with its brake on failed sign-ins (signin/pages/login.ts); since 8i the forgot page, which sends the reset mail
 // itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
 // first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
-// (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), and POST
-// /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
+// (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), since 10i the items made,
+// edited, deleted and converted (modules/stock/item-routes.ts), and POST /internal/pause, which holds the writes of DbAccess back during a restore (routes/pause.ts).
 // Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
 // since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
@@ -50,6 +50,7 @@ import { registerSdsRoutes } from './modules/sds/routes.ts';
 import { SETTINGS_PATH } from './modules/settings/answer.ts';
 import { NO_HOST, registerSettings } from './modules/settings/index.ts';
 import { registerBookRoutes } from './modules/stock/book-routes.ts';
+import { registerItemRoutes } from './modules/stock/item-routes.ts';
 import { registerKitRoutes } from './modules/stock/kit-routes.ts';
 import { registerMaintenanceRoutes } from './modules/stock/maintenance-routes.ts';
 import { registerStockReadRoutes } from './modules/stock/read-routes.ts';
@@ -154,6 +155,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);
     registerBookRoutes(app, db, texts, now, log);
+    registerItemRoutes(app, db, texts, now, log);
     registerStockReadRoutes(app, db, texts);
     registerKitRoutes(app, db, texts, now, log);
     registerMaintenanceRoutes(app, db, texts, now, log);

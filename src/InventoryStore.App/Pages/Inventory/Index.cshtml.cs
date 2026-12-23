@@ -105,60 +105,6 @@ public class IndexModel : PageModel
         return new JsonResult(new { categories, locations, tags }, AppJsonOptions.Web);
     }
 
-    public async Task<IActionResult> OnPostCreateItemAsync(
-        string name, int quantity, int minimumQuantity, string itemType,
-        string? sku, string? location, int? categoryId, string? expiryDate,
-        string? scanWarning, string? description, string? tags = null, bool allowPartial = false,
-        bool locationRequired = false, int? numberTemplateId = null)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        if (string.IsNullOrWhiteSpace(name))
-            return new JsonResult(new { success = false, error = T("Name is required.") });
-
-        var (uid, uname) = GetUser();
-        var expiry = DateInput.Parse(expiryDate);
-
-        var type = Enum.TryParse<ItemType>(itemType, out var t) ? t : ItemType.Consumable;
-        if (type == ItemType.Kit && !await _modules.IsEnabledAsync("kits"))
-            return new JsonResult(new { success = false, error = T("The Kits module is not enabled.") });
-        try
-        {
-            var created = await _inventoryService.CreateItemAsync(new CreateInventoryItemDto(
-                name, quantity, description, location, sku, minimumQuantity, type, scanWarning, categoryId, expiry,
-                null, SplitTags(tags), allowPartial, locationRequired, numberTemplateId
-            ), uid, uname);
-            // The message names the number the template gave
-            return new JsonResult(new { success = true, id = created.Id, ownNumber = string.IsNullOrWhiteSpace(sku) ? created.SKU : null });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
-        catch (Exception)
-        {
-            return new JsonResult(new { success = false, error = T("Failed to save item.") });
-        }
-    }
-
-    public async Task<IActionResult> OnPostDeleteAsync(int id)
-    {
-        if (!CanWrite()) return Forbid();
-        var (uid, uname) = GetUser();
-        try
-        {
-            await _inventoryService.DeleteItemAsync(id, uid, uname);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return RedirectToPage(new { importResult = "error:" + ex.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return RedirectToPage(new { importResult = "error:" + T("Item not found.") });
-        }
-        return RedirectToPage();
-    }
-
     public async Task<IActionResult> OnGetEditItemDataAsync(int id)
     {
         var item = await _inventoryService.GetItemAsync(id);
@@ -169,57 +115,6 @@ public class IndexModel : PageModel
             .Select(l => l.Name);
         var tags = (await _tagService.GetAllAsync()).Select(t => t.Name);
         return new JsonResult(new { success = true, item, categories, locations, tags }, AppJsonOptions.Web);
-    }
-
-    public async Task<IActionResult> OnPostEditItemAsync(
-        int id, string name, int quantity, int minimumQuantity,
-        string? sku, string? location, int? categoryId, string? expiryDate,
-        string? scanWarning, string? description, int? selectedMetadataId = null, string? tags = null,
-        bool allowPartial = false, bool? locationRequired = null, int? openingQuantity = null, int? numberTemplateId = null)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        var (uid, uname) = GetUser();
-        var expiry = DateInput.Parse(expiryDate);
-        try
-        {
-            var ownNumber = await _inventoryService.UpdateItemAsync(id, new UpdateInventoryItemDto(
-                name, quantity, description, location, sku, minimumQuantity, scanWarning, categoryId, expiry,
-                selectedMetadataId, SplitTags(tags) ?? [], allowPartial, locationRequired, openingQuantity,
-                // Not a parameter, because that would turn an empty text into null
-                Request.Form["openingLocation"].FirstOrDefault(), numberTemplateId
-            ), uid, uname);
-            // A SKU given while the form was open stays, and the message says so
-            var keptNumber = ownNumber is null && numberTemplateId is not null && string.IsNullOrWhiteSpace(sku)
-                ? (await _inventoryService.GetItemAsync(id))?.SKU : null;
-            return new JsonResult(new { success = true, ownNumber, keptNumber });
-        }
-        catch (StockChangedException ex)
-        {
-            return new JsonResult(new { success = false, error = ex.Message, currentQuantity = ex.Current });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return new JsonResult(new { success = false, error = T("Item not found.") });
-        }
-        catch (Exception)
-        {
-            return new JsonResult(new { success = false, error = T("Failed to save item.") });
-        }
-    }
-
-    public async Task<IActionResult> OnPostCreateCategoryAsync(string name, string? color)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        try
-        {
-            var cat = await _categoryService.CreateAsync(new CreateCategoryDto(name, color));
-            return new JsonResult(new { id = cat.Id, name = cat.Name, color = cat.Color });
-        }
-        catch (Exception) { return BadRequest(T("Failed to create category.")); }
     }
 
     public async Task<IActionResult> OnPostImportCsvAsync(IFormFile? csvFile, bool giveNumbers = false)
@@ -238,32 +133,6 @@ public class IndexModel : PageModel
         return RedirectToPage(new { importResult = msg });
     }
 
-    public async Task<IActionResult> OnPostConvertItemTypeAsync(int id)
-    {
-        if (!CanWrite()) return new JsonResult(new { success = false, error = T("Insufficient permissions.") }) { StatusCode = 403 };
-        var (uid, uname) = GetUser();
-        try
-        {
-            var updated = await _inventoryService.ConvertItemTypeAsync(id, uid, uname);
-            return new JsonResult(new { success = true, newType = updated.ItemType.ToString() });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return new JsonResult(new { success = false, error = ex.Message });
-        }
-        catch (Exception)
-        {
-            return new JsonResult(new { success = false, error = T("Conversion failed.") });
-        }
-    }
-
     private (int userId, string username) GetUser() => User.GetIdentity();
     private bool CanWrite() => User.IsInRole("Admin") || User.IsInRole("Manager");
-
-    // Tag fields post a comma-separated string of names; null/absent means "not provided".
-    private static List<string>? SplitTags(string? tags)
-    {
-        if (tags is null) return null;
-        return tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-    }
 }

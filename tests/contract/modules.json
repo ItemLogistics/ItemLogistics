@@ -100,7 +100,6 @@
     "module": "kits",
     "checks": [
       "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
-      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnPostCreateItemAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
     "routes": [
@@ -109,6 +108,7 @@
       "GET /api/inventory/kit/reconcile/pending",
       "GET /api/inventory/kit/status/{id:int}",
       "GET /api/inventory/kit/{id:int}/components",
+      "POST /api/inventory/create",
       "POST /api/inventory/kit/checkin",
       "POST /api/inventory/kit/checkout",
       "POST /api/inventory/kit/link",

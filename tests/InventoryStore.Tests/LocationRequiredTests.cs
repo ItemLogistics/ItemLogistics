@@ -27,8 +27,8 @@ public class LocationRequiredTests
     {
         _categories.Categories.AddRange([_tools, _parts]);
         _locations = new LocationService(_places, _inventory, _activity, new FakeStockTransaction());
-        // The tag and checkout repositories are only used for tags and deletes, and number templates for own numbers, which these tests never do.
-        _service = new InventoryService(_inventory, _activity, _categories, null!, null!, new FakeKitRepository(),
+        // The tags and the number templates are only used for tags and own numbers, which these tests never have.
+        _service = new InventoryService(_inventory, _activity, _categories, null!,
             _locations, new SilentWebhookService(), new FakeStockTransaction(), null!);
     }
 
@@ -52,10 +52,6 @@ public class LocationRequiredTests
 
     private Task<InventoryItemDto> Create(string? location, int? categoryId = null, bool locationRequired = false, ItemType type = ItemType.Reusable) =>
         _service.CreateItemAsync(new CreateInventoryItemDto("Drill", 1, null, location, null, 0, type, null, categoryId, null,
-            LocationRequired: locationRequired), 1, "alex");
-
-    private Task Update(InventoryItem item, string? location, int? categoryId = null, bool? locationRequired = null) =>
-        _service.UpdateItemAsync(item.Id, new UpdateInventoryItemDto("Renamed", 1, null, location, null, 0, null, categoryId, null,
             LocationRequired: locationRequired), 1, "alex");
 
     private static async Task AssertRefused(string message, Func<Task> action) =>
@@ -91,48 +87,10 @@ public class LocationRequiredTests
         await Create(null, ToolsId, locationRequired: true, ItemType.Kit);
         var kit = Existing(new KitItem(), "Shelf A", _tools);
 
-        await Update(kit, "Shelf A", ToolsId);
         await DeleteLocation("Shelf A");
 
         Assert.Null(kit.Location);
         Assert.Equal(0, await _service.CountItemsWithoutLocationAsync(ToolsId));
-    }
-
-    [Fact]
-    public async Task EditingWithoutALocation_IsRefusedAndChangesNothing()
-    {
-        var byCategory = Existing(new ReusableItem { Name = "Drill" }, "Shelf A", _tools);
-        var byItem = Existing(new ConsumableItem { Name = "Screws" }, "Shelf B", _parts, locationRequired: true);
-
-        await AssertRefused(ToolsMessage, () => Update(byCategory, "", ToolsId));
-        await AssertRefused(ItemMessage, () => Update(byItem, null, PartsId));
-
-        Assert.Equal(("Drill", "Shelf A"), (byCategory.Name, byCategory.Location));
-        Assert.Equal(("Screws", "Shelf B"), (byItem.Name, byItem.Location));
-    }
-
-    [Fact]
-    public async Task TickingTheItemBox_NeedsALocationInTheSameSave()
-    {
-        var item = Existing(new ReusableItem());
-
-        await AssertRefused(ItemMessage, () => Update(item, null, locationRequired: true));
-        await Update(item, "Shelf A", locationRequired: true);
-
-        Assert.True(item.LocationRequired);
-    }
-
-    [Fact]
-    public async Task AnUpdateThatDoesNotSendTheItemBox_KeepsIt()
-    {
-        var item = Existing(new ReusableItem(), "Shelf A", locationRequired: true);
-
-        await Update(item, "Shelf B");
-        Assert.True(item.LocationRequired);
-
-        await Update(item, null, locationRequired: false);
-        Assert.False(item.LocationRequired);
-        Assert.Null(item.Location);
     }
 
     [Fact]

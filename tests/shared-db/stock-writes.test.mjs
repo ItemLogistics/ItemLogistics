@@ -34,13 +34,12 @@ test('the search finds the stock writes it must know', () => {
     const all = findStockWrites(root);
     const inside = all.filter(w => w.inside).map(w => w.key);
     // A few that RunAsync guards today, so a broken search cannot pass by finding nothing
-    for (const key of ['InventoryService.cs :: UpdateItemAsync :: InventoryRepository.UpdateAsync',
-        'InventoryService.cs :: ConvertItemTypeAsync :: InventoryRepository.ConvertTypeAsync',
-        'InventoryService.cs :: DeleteItemAsync :: KitRepository.DeleteByKitItemIdAsync',
+    for (const key of ['InventoryService.cs :: CreateItemAsync :: InventoryRepository.CreateAsync',
+        'InventoryService.cs :: SetItemCategoryAsync :: InventoryRepository.UpdateAsync',
         'LocationService.cs :: RenameAsync :: InventoryRepository.BulkUpdateLocationAsync'])
         assert.ok(inside.some(k => k.endsWith(key)), key);
-    // 31 after step 10e; it falls with every write that moves to Node
-    assert.ok(all.length > 25, `${all.length} writes found`);
+    // 20 after steps 10e and 10i-1c; it falls with every write that moves to Node
+    assert.ok(all.length > 15, `${all.length} writes found`);
 });
 
 test('every Node write to a stock table is allowed, with a reason, and the list holds no stale entry', t => {
@@ -60,7 +59,8 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);
     for (const key of ['records.ts :: CheckoutRecords :: INSERT', 'records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
-        'consume.ts :: StockMovements :: INSERT', 'item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
+        'consume.ts :: StockMovements :: INSERT', 'item-write.ts :: InventoryItems :: INSERT', 'item-delete.ts :: InventoryItems :: DELETE',
+        'item-convert.ts :: InventoryItems :: UPDATE(CheckedOutCount,ItemType,LostCount,OutForMaintenanceCount)', 'item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
         'scan-requests.ts :: ScanRequests :: INSERT', 'kit-book.ts :: KitConsumableAllocations :: INSERT', 'maintenance.ts :: MaintenanceVisits :: INSERT'])
         assert.ok(found.some(w => w.booked && w.key === `server/src/stock/${key}`), key);
 });

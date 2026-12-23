@@ -7,6 +7,7 @@ initSkuScanner('add-sku', 'add-sku-scan-btn', 'add-sku-scan-cancel', 'add-sku-sc
 var _addItemModal = null;
 var _addTagInput = null;  // tag type-ahead controller for the Add modal
 var _addOwnNumber = null; // number templates module: the template chosen for an own number
+var _addSaving = false;   // a new item is being sent
 var _addSdsName = null;   // confirmed chemical name to attach to the new item on save (SDS module)
 
 // Preview an SDS lookup in the Add modal (the item does not exist yet, so itemId=0 = no save).
@@ -73,6 +74,7 @@ async function openAddItemModal() {
     document.getElementById('add-type-consumable').checked = true;
     applyAddItemType();
     document.getElementById('add-alert').classList.add('d-none');
+    document.getElementById('add-save-btn').disabled = _addSaving;
 
     // SDS ("hazmat") module: show the optional SDS lookup in the Add modal.
     _addSdsName = null;
@@ -168,42 +170,34 @@ function selectAddSwatch(btn) {
         if (e.key === 'Enter') { e.preventDefault(); document.getElementById('add-new-cat-save').click(); }
     });
     document.getElementById('add-new-cat-save').addEventListener('click', async function() {
+        if (this.disabled) return;    // is being sent
         var name = document.getElementById('add-new-cat-name').value.trim();
         var color = document.getElementById('add-new-cat-color').value;
         var errEl = document.getElementById('add-new-cat-error');
         if (!name) { errEl.textContent = t('Name is required.'); errEl.classList.remove('d-none'); return; }
         this.disabled = true;
         errEl.classList.add('d-none');
-        var token = document.getElementById('af-token').value;
-        var res;
         try {
-            // Only the request itself can fail for lack of a connection.
-            res = await apiFetch('/Inventory?handler=CreateCategory', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({ name, color, __RequestVerificationToken: token }).toString()
-            });
-        } catch (msg) { errEl.textContent = msg; errEl.classList.remove('d-none'); this.disabled = false; return; }
-        try {
-            if (res.ok) {
-                var cat = await res.json();
-                var sel = document.getElementById('add-category');
-                sel.appendChild(new Option(cat.name, cat.id, true, true));
-                sel.value = cat.id;
-                updateLocationRequired('add');
-                document.getElementById('add-new-cat-form').classList.add('d-none');
-                document.getElementById('add-new-cat-name').value = '';
-                document.getElementById('add-new-cat-color').value = '';
-            } else {
-                errEl.textContent = await res.text() || t('Failed to create category.');
-                errEl.classList.remove('d-none');
-            }
-        } catch { errEl.textContent = t('Failed to create category.'); errEl.classList.remove('d-none'); }
-        finally { this.disabled = false; }
+            var cat = await (await apiSend('/api/inventory/categories', { name, color })).json();
+            var sel = document.getElementById('add-category');
+            sel.appendChild(new Option(cat.name, cat.id, true, true));
+            sel.value = cat.id;
+            updateLocationRequired('add');
+            document.getElementById('add-new-cat-form').classList.add('d-none');
+            document.getElementById('add-new-cat-name').value = '';
+            document.getElementById('add-new-cat-color').value = '';
+        } catch (msg) {
+            errEl.textContent = typeof msg === 'string' ? msg : t('Failed to create category.');
+            errEl.classList.remove('d-none');
+        } finally { this.disabled = false; }
     });
 }());
 
+// Once at a time, whatever calls it. Once saved, Save stays off until the window is opened again: the page still shows while
+// it loads again, and a second click would make a second item.
 async function saveAddItem() {
+    const btn = document.getElementById('add-save-btn');
+    if (_addSaving || btn.disabled) return;
     const name = document.getElementById('add-name').value.trim();
     const alertEl = document.getElementById('add-alert');
     if (!name) {
@@ -213,52 +207,40 @@ async function saveAddItem() {
         document.getElementById('add-name').focus();
         return;
     }
-    const btn = document.getElementById('add-save-btn');
-    btn.disabled = true;
+    _addSaving = btn.disabled = true;
     alertEl.classList.add('d-none');
     try {
-        var token = document.getElementById('af-token').value;
-        var params = {
+        const itemType = document.querySelector('input[name="add-item-type"]:checked').value;
+        const res = await apiSend('/api/inventory/create', {
             name,
-            quantity: document.getElementById('add-quantity').value,
-            minimumQuantity: document.getElementById('add-min-quantity').value,
-            itemType: document.querySelector('input[name="add-item-type"]:checked').value,
+            quantity: itemType === 'Kit' ? null : wholeNumber('add-quantity'),    // hidden for a kit, which holds no stock
+            minimumQuantity: wholeNumber('add-min-quantity'),
+            itemType,
             sku: document.getElementById('add-sku').value.trim(),
             location: document.getElementById('add-location').value.trim(),
             locationRequired: document.getElementById('add-location-required').checked,
-            categoryId: document.getElementById('add-category').value || '',
+            categoryId: idOrNull(document.getElementById('add-category').value),
             expiryDate: document.getElementById('add-expiry').value,
             scanWarning: document.getElementById('add-scan-warning').value.trim(),
             description: document.getElementById('add-description').value.trim(),
             tags: _addTagInput ? _addTagInput.getTags().join(',') : '',
             allowPartial: document.getElementById('add-kit-allow-partial').checked,
-            numberTemplateId: _addOwnNumber ? _addOwnNumber.templateId() : '',
-            __RequestVerificationToken: token
-        };
-        const res = await apiFetch('/Inventory?handler=CreateItem', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams(params).toString()
+            numberTemplateId: _addOwnNumber ? idOrNull(_addOwnNumber.templateId()) : null
         });
         const data = await res.json();
-        if (data.success) {
-            // Attach the previewed SDS data to the freshly created item (SDS module).
-            if (window.modules && window.modules.sds && _addSdsName && data.id) {
-                try {
-                    await fetch('/api/sds/lookup?itemId=' + data.id + '&name=' + encodeURIComponent(_addSdsName), { method: 'POST' });
-                } catch {}
-            }
-            _addItemModal.hide();
-            showFlashToast(data.ownNumber ? t('Item added with the number {0}.', data.ownNumber) : t('Item added.'));
-            location.reload();
-        } else {
-            alertEl.className = 'alert alert-danger mb-3';
-            alertEl.textContent = data.error || t('Failed to save item.');
-            alertEl.classList.remove('d-none');
-            alertEl.scrollIntoView({ block: 'nearest' });
+        // Attach the previewed SDS data to the freshly created item (SDS module).
+        if (window.modules && window.modules.sds && _addSdsName && data.id) {
+            try {
+                await fetch('/api/sds/lookup?itemId=' + data.id + '&name=' + encodeURIComponent(_addSdsName), { method: 'POST' });
+            } catch {}
         }
+        _addItemModal.hide();
+        showFlashToast(data.ownNumber ? t('Item added with the number {0}.', data.ownNumber) : t('Item added.'));
+        location.reload();
     } catch (msg) {
         alertEl.className = 'alert alert-danger mb-3';
         fillAlert(alertEl, typeof msg === 'string' ? msg : t('Failed to save item.'));
-    } finally { btn.disabled = false; }
+        alertEl.scrollIntoView({ block: 'nearest' });
+        btn.disabled = false;
+    } finally { _addSaving = false; }
 }
