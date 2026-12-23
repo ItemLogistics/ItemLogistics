@@ -39,14 +39,20 @@ The pictures show made-up demo data.
 
 ## Features
 
+> [!NOTE]
+> This page describes the current state of the code. Not in the release v26.1222.0735-il yet, but in the next one: emails
+> through your own mail server and about events, labels for 300 dpi printers, and CSV files with semicolons.
+
 **Stock**
 - Reusable items: check out and check in, tracked per person or client. An item can be switched to consumable and back.
 - Consumables: consume and restock. A minimum quantity marks an item as low on stock.
-- Categories, tags, locations and expiry dates.
+- Categories, tags and expiry dates. Locations with labels of their own: scan an item onto its shelf.
 
 **Scanning and lists**
-- Barcode scanning with the camera (UPC, EAN, CODE_128, QR) or a typed SKU. Barcode sheets to print.
-- CSV import of items and clients, CSV export. A sample file: [samples/fallout-inventory.csv](samples/fallout-inventory.csv).
+- Barcode scanning with the camera (UPC, EAN, CODE_128, QR), a USB or Bluetooth scanner, or a typed SKU.
+- Scan several items in a row, then check them out, return or move them in one step.
+- Labels as barcodes or QR codes, on A4 sheets or a label printer (203 or 300 dpi), in the size you enter.
+- CSV import of items and clients (commas; items also semicolons), CSV export. A sample file: [samples/fallout-inventory.csv](samples/fallout-inventory.csv).
 - Reports: stock levels, checked out, lost items, take inventory, reconciliation, expiry, barcode sheet, activity log.
 
 **People and devices**
@@ -55,7 +61,8 @@ The pictures show made-up demo data.
 - Can be installed as an app on phones and PCs from the browser (a PWA).
 - Public View: a read-only item list at `/Public`, off until an admin turns it on.
 - Push notifications through an [ntfy](https://ntfy.sh) server, your own or ntfy.sh.
-- Emails about checkouts, returns, losses and low stock, and a daily or weekly summary, through your own mail server.
+- Emails about checkouts, returns, losses, low stock and sign-ins, and a daily or weekly summary, through your own mail
+  server. An admin picks the roles that get them; everyone can turn off single ones under My Account.
 - English and German. A user guide is built in at `/UserGuide`.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
@@ -200,10 +207,22 @@ Layout of the repository, build, tests and CI: [docs/development.md](docs/develo
 ## Moving to TypeScript
 
 The server is moving from C# to TypeScript, one area at a time
-([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 8 of 16 are done and part of the
-current release: the database setup, the sign-in, notifications, lookups, the dashboard and the user guide are
-TypeScript already. The reports are next. What runs where:
-[docs/development.md](docs/development.md#moving-to-typescript).
+([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 11 of 16 are done, except for the
+check place for returned items ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 8 are part of
+the current release. Every page but the error page and every booking come from TypeScript now. .NET is only left for the
+network side: ports, HTTPS and tunnels.
+
+What comes next:
+
+1. a last release with .NET,
+2. the server without .NET. The package shrinks from about 103 MB to about 51 MB, and the data stays as it is,
+3. the C# code is deleted.
+
+> [!IMPORTANT]
+> The tunnels (Cloudflare, localtunnel, Serveo) go together with .NET. If you use one, set up HTTPS with your own domain
+> or a reverse proxy before that: [docs/operation.md](docs/operation.md#https-and-reverse-proxy).
+
+What runs where: [docs/development.md](docs/development.md#moving-to-typescript).
 
 ## Documents
 
