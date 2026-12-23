@@ -1,5 +1,5 @@
-// Maintenance in the item window and the edit window (server/wwwroot/js/inventory-detail.js). The page loads it only while the
-// module is on.
+// Maintenance in the item window (server/wwwroot/js/inventory-detail.js) and the edit window (inventory-edit.js beside it). The page
+// loads it only while the module is on.
 itemParts.push({ module: 'maintenance', view: setupViewMaintenance, edit: setupEditMaintenance });
 
 // 'overdue' when the next-due date is in the past, 'due' when within 14 days, else null.

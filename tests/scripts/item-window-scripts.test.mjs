@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { load, webPath } from './script-page.mjs';
+import { ITEM_WINDOW, load, webPath } from './script-page.mjs';
 
 // The edit window. fetch answers with what ask(id) gives for the item: [status, body], a promise of it, or an error it throws.
 function editWindow(ask) {
-    const page = load(['site.js', 'inventory-detail.js']);
+    const page = load(['site.js', ...ITEM_WINDOW]);
     const elements = {}, filled = [];
     page.document.getElementById = id => elements[id] ??= {
         value: 'x', disabled: false, hidden: new Set(['edit-form', 'edit-alert'].includes(id) ? ['d-none'] : []), links: [],
@@ -131,10 +131,10 @@ function keepElements(page) {
 
 for (const [name, script, save, button, to] of [
     ['a new item', 'inventory-add.js', 'saveAddItem', 'add-save-btn', '/api/inventory/create'],
-    ['an edited item', 'inventory-detail.js', 'saveEditItem', 'edit-save-btn', '/api/inventory/edit'],
-    ['a conversion', 'inventory-detail.js', 'doConvertType', 'convert-type-btn', '/api/inventory/convert']]) {
+    ['an edited item', 'inventory-edit.js', 'saveEditItem', 'edit-save-btn', '/api/inventory/edit'],
+    ['a conversion', 'inventory-edit.js', 'doConvertType', 'convert-type-btn', '/api/inventory/convert']]) {
     test(`${name} is sent once, however often it is called, and again only after a refusal`, async () => {
-        const page = load(['site.js', 'inventory-detail.js'], {});
+        const page = load(['site.js', ...ITEM_WINDOW], {});
         const byId = keepElements(page), sent = [], left = [];
         page.initSkuScanner = () => {};
         page.document.querySelector = () => ({ value: 'Consumable' });
@@ -142,7 +142,7 @@ for (const [name, script, save, button, to] of [
         page.location.reload = () => left.push('reload');
         page.showFlashToast = () => {};
         page.bootstrap = { Modal: class { show() {} hide() { left.push('hide'); } } };
-        if (script !== 'inventory-detail.js')
+        if (!ITEM_WINDOW.includes(script))
             vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${script}`, import.meta.url), 'utf8'), page);
         vm.runInContext(`${save === 'saveAddItem' ? '_addItemModal' : '_editModal'} = new bootstrap.Modal(); _editReady = true`, page);
         let status = 400;
@@ -160,7 +160,7 @@ for (const [name, script, save, button, to] of [
 }
 
 test('the edit window saves only the item whose data it shows', async () => {
-    const page = load(['site.js', 'inventory-detail.js'], {}), byId = keepElements(page);
+    const page = load(['site.js', ...ITEM_WINDOW], {}), byId = keepElements(page);
     const sent = [], filled = [], notes = [], alerts = [], loads = {}, saves = [];
     page.bootstrap = { Modal: class { show() {} hide() { filled.push('hide'); } } };
     page.populateEditForm = data => filled.push(data.item);
@@ -197,7 +197,7 @@ test('the edit window saves only the item whose data it shows', async () => {
 });
 
 test('a quantity is a whole number or left empty; anything else is refused before it is sent', () => {
-    const page = load(['site.js', 'inventory-detail.js']), field = { value: '', validity: { badInput: false } };
+    const page = load(['site.js', ...ITEM_WINDOW]), field = { value: '', validity: { badInput: false } };
     page.document.getElementById = () => field;
     const read = (value, badInput = false) => { Object.assign(field, { value, validity: { badInput } }); return page.wholeNumber('x'); };
     assert.deepEqual([read(''), read(' 7 '), read('0'), read('-3')], [null, 7, 0, -3]);
@@ -212,13 +212,13 @@ const source = name => readFileSync(webPath(`js/${name}.js`), 'utf8');
 
 test('each part adds itself to the item window under the key of its module', () => {
     const modules = page => [...vm.runInContext('itemParts.map(part => part.module)', page)];
-    assert.deepEqual(modules(load(['site.js', 'inventory-detail.js'])), []);
+    assert.deepEqual(modules(load(['site.js', ...ITEM_WINDOW])), []);
     for (const key of PARTS) {
-        const page = load(['site.js', 'inventory-detail.js', `item-${key}.js`]);
+        const page = load(['site.js', ...ITEM_WINDOW, `item-${key}.js`]);
         assert.deepEqual([modules(page), vm.runInContext('typeof itemParts[0].view', page)], [[key], 'function']);
         assert.ok(webPath(`js/item-${key}.js`).endsWith(`/modules/${key}/js/item-${key}.js`), 'in the folder of its module');
     }
-    assert.deepEqual(modules(load(['site.js', 'inventory-detail.js', ...PARTS.map(key => `item-${key}.js`)])), PARTS);
+    assert.deepEqual(modules(load(['site.js', ...ITEM_WINDOW, ...PARTS.map(key => `item-${key}.js`)])), PARTS);
 });
 
 test('the item window names nothing of a part, and no part names anything of another, as it may not be there', () => {
@@ -226,7 +226,7 @@ test('the item window names nothing of a part, and no part names anything of ano
     const names = Object.fromEntries(PARTS.map(key => [key, own(source(`item-${key}`))]));
     assert.ok(PARTS.every(key => names[key].length > 2), JSON.stringify(names));
     for (const reader of ['window', ...PARTS]) {
-        const text = source(reader === 'window' ? 'inventory-detail' : `item-${reader}`);
+        const text = reader === 'window' ? ITEM_WINDOW.map(name => source(name.slice(0, -3))).join('') : source(`item-${reader}`);
         for (const key of PARTS.filter(key => key !== reader))
             assert.deepEqual(names[key].filter(name => new RegExp(`\\b${name}\\b`).test(text)), [], `${reader}: names of the part ${key}`);
     }
@@ -236,7 +236,7 @@ test('a kit that is out: check-in with and without the kits part, the rest only 
     const kit = { itemType: 'Kit', components: [], activeKitCheckouts: [{ id: 5, checkedOutBy: 'Kim <b>', quantity: 1, checkedOutAt: '2026-01-02T10:00:00Z' }] };
     const show = (part, canWrite) => {
         const actions = { dataset: { canWrite }, innerHTML: '' };
-        const page = load(['site.js', 'client-pick.js', 'inventory-detail.js', ...part], {}, { 'actions-kit': actions });
+        const page = load(['site.js', 'client-pick.js', ...ITEM_WINDOW, ...part], {}, { 'actions-kit': actions });
         page.fmtUtc = () => 'today';
         page.populateKitView(kit);
         // The parts do their work on the fields that were made, and on no other: a Viewer has none
@@ -255,7 +255,7 @@ test('a kit that is out: check-in with and without the kits part, the rest only 
 
 test('a kit comes back at once unless the server wants a count, which only the kits part can ask for', async () => {
     const checkIn = async (part, enabled) => {
-        const page = load(['site.js', 'inventory-detail.js', ...part]), asked = [], counted = [], shown = [];
+        const page = load(['site.js', ...ITEM_WINDOW, ...part]), asked = [], counted = [], shown = [];
         page.fetch = async url => { asked.push(url.split('/kit/')[1]); return new Response(JSON.stringify({ enabled, mode: 'remain', lines: [{ consumableItemId: 3, name: 'A', allocatedQuantity: 2 }] })); };
         page.navigator = { onLine: true }; page.refreshModal = async () => {}; page.showAlert = (id, text) => shown.push(text); page.counted = counted;
         vm.runInContext("if (kitsPart()) kitsPart().countDialog = (id, mode, lines) => counted.push([id, mode, lines.length].join())", page);

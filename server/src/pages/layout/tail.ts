@@ -40,6 +40,8 @@ function signedInTail(ctx: PageContext, flags: FrameFlags, raw: Uint8Array | nul
     <script src="${a.asset('/js/tag-input.js')}"></script>
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
+    <script src="${a.asset('/js/inventory-book.js')}"></script>
+    <script src="${a.asset('/js/inventory-edit.js')}"></script>
     <script src="${a.asset('/js/inventory-detail.js')}"></script>
     ${ctx.modules['kits'] === true ? html`<script src="${a.asset('/js/item-kits.js')}"></script>` : ''}
     ${ctx.modules['sds'] === true ? html`<script src="${a.asset('/js/item-sds.js')}"></script>` : ''}
@@ -57,6 +59,9 @@ function signedInTail(ctx: PageContext, flags: FrameFlags, raw: Uint8Array | nul
         <script src="${a.asset('/js/scan-keys.js')}"></script>
         <script src="${a.asset('/js/scan-feedback.js')}"></script>
         <script src="${a.asset('/js/scan-several.js')}"></script>` : ''}
+    <script src="${a.asset('/js/scanner-item.js')}"></script>
+    <script src="${a.asset('/js/scanner-book.js')}"></script>
+    <script src="${a.asset('/js/scanner-add.js')}"></script>
     <script src="${a.asset('/js/scanner.js')}"></script>
 `;
 }

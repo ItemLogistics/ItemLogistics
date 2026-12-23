@@ -1,5 +1,5 @@
 // The window of an item, shown on every signed-in page (_Layout.cshtml, "Global item detail modal"); inventory-detail.js
-// fills it, with the parts of the modules that are on (item-*.js in their folders). The booking fields are for Admin and
+// and inventory-book.js fill it, with the parts of the modules that are on (item-*.js in their folders). The booking fields are for Admin and
 // Manager; the job number fields only while the jobs module is on.
 import { html, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
@@ -148,7 +148,7 @@ export function itemDetail(ctx: PageContext, { canWrite, jobsOn }: FrameFlags): 
                   <div class="form-text">${THtml('Tap {0} to consume stock, {1} to add stock.', MINUS, PLUS)}</div>
                 ` : ''}
               </div>
-              <!-- Kit actions are built dynamically by inventory-detail.js (populateKitView). -->
+              <!-- Kit actions are built dynamically by inventory-book.js (populateKitView). -->
               <div id="actions-kit" class="d-none" data-can-write="${canWrite ? '1' : '0'}"></div>
                 </div>
 

@@ -61,3 +61,30 @@ test('ASSETS lists every script of wwwroot/js and of the modules, and a page loa
     const named = new Set(sources.filter(s => s.file !== 'pages/assets.ts').flatMap(s => [...s.text.matchAll(/'(\/js\/[a-z0-9-]+\.js)'/g)].map(m => m[1])));
     assert.deepEqual(own.filter(path => !named.has(path)), [], 'scripts no page loads');
 });
+
+const lines = path => readFileSync(webPath(path.slice(1)), 'utf8').split('\n').length - 1;
+
+test('no script of the pages has more than 500 lines (#49)', () => {
+    assert.deepEqual(linked.filter(path => lines(path) > 500).map(path => `${path}: ${lines(path)}`), []);
+});
+
+// Scripts without a function around them share their names with every other script of the page: a second let or const of a name
+// stops the script it is in, a second var or function replaces the first
+test('no other script of the same page declares a name of the item window, the scan window or the Terminal', () => {
+    const declared = path => {
+        const names = [];
+        for (const [, fn, list, own] of readFileSync(webPath(path.slice(1)), 'utf8').matchAll(/^(?:(?:async )?function ([\w$]+)|(?:let|const|var) (.*))|\bwindow\.([\w$]+)\s*=(?!=)/gm))
+            names.push(...(list === undefined ? [fn ?? own] : [...list.matchAll(/(?:^|, )([\w$]+)\s*(?==|;|,)/g)].map(m => m[1])));
+        return new Set(names);
+    };
+    const terminal = [...sources.find(s => s.file === 'modules/terminal/view.ts').text.matchAll(/'(\/js\/[a-z0-9-]+\.js)'/g)].map(m => m[1]);
+    const windows = linked.filter(path => !/^\/js\/terminal/.test(path));
+    // The Settings page has no items to edit: there the name is the one for a user
+    const known = ['openEditModal: /js/settings-users.js'];
+    for (const [page, own] of [[windows, /^\/js\/(?:inventory-(?:book|edit|detail)|scanner(?:-\w+)?)\.js$/], [terminal, /^\/js\/terminal(?:-\w+)?\.js$/]]) {
+        const names = new Map(page.map(path => [path, declared(path)])), files = page.filter(path => own.test(path));
+        assert.ok(files.length >= 3 && files.every(path => names.get(path).size > 2), files.join());
+        const twice = files.flatMap(path => [...names.get(path)].flatMap(name => page.filter(other => other !== path && names.get(other).has(name)).map(other => `${name}: ${other}`)));
+        assert.deepEqual(twice.filter(found => !known.includes(found)), []);
+    }
+});
