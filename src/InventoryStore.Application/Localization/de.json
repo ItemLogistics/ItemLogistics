@@ -31,6 +31,7 @@
   "A booking is being sent. Wait a moment.": "Eine Buchung wird gerade gesendet. Einen Moment warten.",
   "A booking of several items is still open.": "Eine Buchung mehrerer Artikel ist noch offen.",
   "A category named '{0}' already exists.": "Die Kategorie „{0}“ gibt es bereits.",
+  "A comma or a semicolon separates the columns.": "Die Spalten sind durch Kommas oder durch Semikolons getrennt.",
   "A domain name is required for Let's Encrypt.": "Für Let's Encrypt ist ein Domainname erforderlich.",
   "A kit can be checked in without counting; it is then flagged on the <strong>Reports &rarr; Reconciliation</strong> tab to count later.": "Ein Kit lässt sich auch ohne Zählen zurückgeben. Es steht dann unter <strong>Berichte &rarr; Abgleich</strong> und kann später gezählt werden.",
   "A kit cannot contain another kit.": "Ein Kit kann kein anderes Kit enthalten.",

@@ -92,6 +92,57 @@ test('a file with the byte order mark of UTF-8 or UTF-16 is read', async (t) => 
     assert.deepEqual(f.all('Name'), [['Säge'], ['Säge'], ['Säge']]);
 });
 
+// As Excel with German settings saves it: byte order mark, CRLF, cells filled up to the last column, a line feed inside a cell
+const german = (...lines: string[]): string => ['\uFEFF' + HEADER.trim().replaceAll(',', ';'), ...lines, ''].join('\r\n');
+
+test('a file with semicolons is read as one with commas, with the same messages and lines', async (t) => {
+    const f = fixture(t);
+    const lines = ['Reusable;Säge, groß;5;2;S-1;Regal 1, links;Werkzeug;31.12.2027;"Zeile 1\nZeile 2; ""gut""";Vorsicht, scharf;"rot;blau, grün"',
+        "Consumable;'-5 °C, kalt;3;;;;;;;;frost, eis", 'Consumable;Kabel;5,0;;;;;;;;', 'Consumable;Kiste;1.000;;;;;;;;', 'Kit;Koffer;1;;;;;;;;'];
+    const errors = (first: number): string => `warn:2 imported, 3 failed. Row ${first}: Quantity must be a non-negative integer. | `
+        + `Row ${first + 1}: Quantity must be a non-negative integer. | Row ${first + 2}: Kits can't be imported from CSV; build them in the app.`;
+    assert.equal(await f.load(german(...lines)), errors(5));
+    assert.equal(await f.load(german(...lines).replace('\uFEFF', '\uFEFFsep=;\r\n')), errors(6));
+    const saw = ['Säge, groß', 5, 2, 'S-1', 'Regal 1, links', '2027-12-31', 'Zeile 1\nZeile 2; "gut"', 'Vorsicht, scharf'];
+    const cold = ['-5 °C, kalt', 3, 0, null, null, null, null, null];
+    assert.deepEqual(f.all('Name, Quantity, MinimumQuantity, SKU, Location, ExpiryDate, Description, ScanWarning'), [saw, cold, saw, cold]);
+    assert.deepEqual([f.names('Categories'), f.tagsOf(1).sort(), f.tagsOf(2).sort()], [['Werkzeug'], ['blau', 'grün', 'rot'], ['eis', 'frost']]);
+    f.sound();
+});
+
+test('with semicolons too a missing mark refuses the file, also when a mark further down closes the cell', async () => {
+    const bad = 'Consumable;"Bolt;1', swallowing = [bad, ' Reusable ;Nut;1', 'Consumable;Monitor 27";1'];
+    for (const lines of [[bad], swallowing]) assert.equal(await refusal(readImport(german(...lines).slice(1), english)), BAD_QUOTE(2));
+    // The other sign makes no row of a line in a description
+    const text = async (csv: string): Promise<(string | null)[]> => (await readImport(csv, english)).rows.map((r) => r.item.description);
+    assert.deepEqual(await text(german('Consumable;Bolt;1;;;;;;"See\nConsumable, small"').slice(1)), ['See\nConsumable, small']);
+    assert.deepEqual(await text(`${HEADER}Consumable,Bolt,1,,,,,,"See\nConsumable; small"\n`), ['See\nConsumable; small']);
+});
+
+test('a missing mark in the header refuses the file with either separator, though it hides the separators', async () => {
+    for (const [own, other] of [',;', ';,']) {
+        const csv = (...lines: string[]): string => lines.join('\r\n').replaceAll('|', own!).replaceAll('~', other!);
+        const rows = ['Consumable|Bolt|1', 'Consumable|Monitor 27"'];
+        for (const header of ['"Type|Name|Quantity', '"Type|Name~ long|Quantity', '"Type', '"Type|"Name"|Quantity'])
+            for (const rest of [[], ['Consumable|Nut|1', '']])
+                assert.equal(await refusal(readImport(csv(header, ...rows, ...rest), english)), BAD_QUOTE(1), csv(header, ...rest));
+        // More of the other sign behind the closing mark, a single row, and the line of the header behind sep=
+        assert.equal(await refusal(readImport(csv('"Type|Name', 'Kit|Monitor 27"~x~1', 'Consumable|X|1'), english)), BAD_QUOTE(1));
+        assert.equal(await refusal(readImport(csv('sep=|', '"Type|Name', ...rows), english)), BAD_QUOTE(2));
+        // The closing mark right behind the type of a row
+        for (const row of ['Consumable"|Bolt|1', ' kit "|Bolt|1', 'Consumable"'])
+            assert.equal(await refusal(readImport(csv('"Type|Name|Quantity', row, 'Consumable|Nut|2', ''), english)), BAD_QUOTE(1), row);
+        // A good header that looks the same is refused too, with either sign in its first line
+        for (const sign of ['|', '~'])
+            assert.equal(await refusal(readImport(csv(`"Type${sign} one of`, `Consumable${sign} Reusable"|Name|Quantity`, 'Consumable|Nut|1'), english)), BAD_QUOTE(1));
+        // A header that names the types on lines of its own hides nothing
+        for (const types of ['Consumable~ Reusable', 'Reusable or\r\nConsumable']) {
+            const { rows: read, errors } = await readImport(csv('"Type', `${types}"|Name|Quantity`, 'Consumable|Nut|1'), english);
+            assert.deepEqual([read.map((row) => row.item.name), errors], [['Nut'], []]);
+        }
+    }
+});
+
 test('one apostrophe is taken off before a sign the export guards, and before more of them', async (t) => {
     const f = fixture(t);
     await f.load(`${HEADER}Consumable,'-20 °C freezer,1,0,'@1,,,,"'=1+1, ""x"""\nConsumable,'＝x,1,0,-5,,,,'t Hooft\nConsumable,''=x,1,0,'＠3,,,,'\n`

@@ -19,6 +19,7 @@ export const importWindow = ({ texts: { t, THtml } }: PageContext, ownNumbers: b
                     <p class="text-muted small mb-3">
                         ${t('CSV columns (header row required):')}<br/>
                         <code>Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags</code><br/>
+                        ${t('A comma or a semicolon separates the columns.')}<br/>
                         ${THtml('Type must be <strong>Consumable</strong> or <strong>Reusable</strong>.')} ${t('Categories are created automatically if they don\'t exist.')}
                     </p>
                     <div class="mb-3">

@@ -29,6 +29,8 @@ export default [
     send('no-last-line-end', `${HEAD}\nConsumable,M No Line End,1`),
     send('utf-16', utf16(`${HEAD}\r\nConsumable,M Größe,1\r\n`)),
     send('not-utf-8', Buffer.from(`${HEAD}\nConsumable,M Ger\xe4t,1\n`, 'latin1')),
+    // As a spreadsheet with German settings saves it: the header line has semicolons (below, 'semicolons': it has commas)
+    send('semicolon-file', `\ufeffsep=;\r\n${HEAD.replaceAll(',', ';')}\r\nConsumable;M Säge, klein;1;;;;;;;;"m-red;m blue"\r\nKit;M Kit;1;;;;;;;;\r\n`),
     rows('blank-lines', ['', '   ', 'Consumable,M Between Blanks,1', '', '\t', 'Consumable,M Between Tabs,2']),
 
     // ── Cells ────────────────────────────────────────────────────────────
