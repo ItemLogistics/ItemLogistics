@@ -81,7 +81,7 @@ test('not in time: 503 DATABASE_BUSY in the envelope and a warning, nothing book
         lines.length = 0;
         assert.deepEqual(await send(busy, action), wanted);
         assert.deepEqual(lines.at(-1), ['warn', 'a booking was not made in time']);
-        holdWrites(60_000);
+        holdWrites();
         assert.deepEqual(await send(short, action), wanted, 'held back');
         releaseWrites();
         assert.equal((await send(failing(new Error('disk')), action))[0], 500);
@@ -100,7 +100,7 @@ test('a request sent on too long ago or left by its client is not booked, also w
         // Sent on 12 s ago or more, with the connection still open, or without the time
         for (const headers of [sentAgo(12_000), { [SENT_HEADER]: '' }]) assert.equal(await send(action, undefined, headers), 503);
         const request = new AbortController();
-        holdWrites(60_000);
+        holdWrites();
         const waiting = send(action, request.signal);
         await sleep(300); // the key check gives its own write up after 200 ms
         request.abort();

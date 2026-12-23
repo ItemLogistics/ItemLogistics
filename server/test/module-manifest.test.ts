@@ -73,7 +73,7 @@ test('the settings: the keys, the kinds, the defaults and the limits; how a swit
     assert.deepEqual(shown, [
         'sds.pubchem switch privacy.lookup.pubchem true',
         'cost.currency text module.cost.currency "$" ..8',
-        'forecast.windowDays number module.forecast.windowdays 30 1..2147483647',
+        'forecast.windowDays number module.forecast.windowdays 30 1..3650',
         'kits.reconcileEnabled switch module.kits.reconcile false',
         'kits.mode choice module.kits.reconcile.mode "used" used|remain',
         'email.host text module.email.smtpHost "" ..253',

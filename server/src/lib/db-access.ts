@@ -31,13 +31,16 @@ export const TRY_MS = 5;
 export const READ_TIMEOUT_MS = 2_000;
 export const WRITE_DEADLINE_MS = 12_000;
 
-let heldUntil = 0;
-/** Holds every write of DbAccess back for ms at most; then they go on by themselves, in case the release gets lost. */
-export function holdWrites(ms: number): void {
-    heldUntil = performance.now() + ms;
+let held = false;
+/**
+ * Holds every write of DbAccess back until releaseWrites. There is no time limit: after a standstill of Node it could end
+ * before the copy has begun, and a booking would go into the data that is about to be replaced.
+ */
+export function holdWrites(): void {
+    held = true;
 }
 export function releaseWrites(): void {
-    heldUntil = 0;
+    held = false;
 }
 /** The error of a write that was not made in time: busy, as isBusy (signin/store.ts) reads it. */
 const notMade = (why: string): Error => Object.assign(new Error(why), { errcode: 5 });
@@ -109,7 +112,7 @@ export function dbAccess(file: string): DbAccess {
                     if (performance.now() >= until) throw notMade('the deadline of the request has passed');
                 }
                 try {
-                    if (performance.now() < heldUntil) throw notMade('writes are held back while a backup is restored');
+                    if (held) throw notMade('writes are held back while a backup is restored');
                     const db = openDb(file, { timeoutMs: TRY_MS });
                     try {
                         return withImmediate(db, () => {

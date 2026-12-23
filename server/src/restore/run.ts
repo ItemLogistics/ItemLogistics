@@ -19,13 +19,10 @@ export interface Limits {
     /** For preparing the file, as long as a start gives migrate */
     readonly prepareMs: number;
     readonly copyMs: number;
-    /** How long the writes wait at most without a renewal, and how often it is renewed while the copy runs */
-    readonly holdMs: number;
-    readonly renewMs: number;
     /** How long to look at data in use that cannot be read just now */
     readonly lookMs: number;
 }
-export const LIMITS: Limits = { prepareMs: 10 * 60_000, copyMs: COPY_LIMIT_MS, holdMs: 60_000, renewMs: 20_000, lookMs: 10_000 };
+export const LIMITS: Limits = { prepareMs: 10 * 60_000, copyMs: COPY_LIMIT_MS, lookMs: 10_000 };
 
 export interface RestoreParts {
     readonly log: Log;
@@ -117,9 +114,8 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
     settleSafetyCopy(live, log);
     if (existsSync(newPreviousFile(live))) return { code: 'failed' };
 
-    const hold = (): void => holdWrites(limits.holdMs);
-    hold();
-    const renew = setInterval(hold, limits.renewMs);
+    // Until the end of this function, which comes in any case: the child and the look at the data each have a time limit
+    holdWrites();
     try {
         const copy = await run(['restore', '--live', live, '--copy', upload, ...(ready['hadLocations'] === true ? [] : ['--new-locations'])],
             work, limits.copyMs);
@@ -136,7 +132,6 @@ export async function restoreInto(live: string, upload: string, parts: RestorePa
         }
         return { code: 'failed' };
     } finally {
-        clearInterval(renew);
         releaseWrites();
     }
 }

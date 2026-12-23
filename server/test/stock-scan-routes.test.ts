@@ -144,7 +144,7 @@ test('a request sent on too long ago or left by its client books and discards no
         // Sent on 12 s ago or more, with the connection still open, and without the time
         for (const headers of [sentAgo(12_000), { [SENT_HEADER]: '' }]) assert.equal((await request({ headers }))[0], 503, name);
         const page = new AbortController();
-        holdWrites(60_000);
+        holdWrites();
         const waiting = request({ signal: page.signal });
         await sleep(20);
         page.abort();

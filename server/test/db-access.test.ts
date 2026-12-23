@@ -70,7 +70,7 @@ test('writes held back: the body does not run, not even the file is opened; rele
     const file = signinDb(t);
     let runs = 0;
     const count = (d: Db): number => (runs++, addSetting(d));
-    holdWrites(60_000);
+    holdWrites();
     const held = dbAccess(file).write(count);
     const missing = join(tempFolder(t), 'gone.db');
     const other = dbAccess(missing).write(() => 1).catch(() => 'no tables needed');
@@ -86,20 +86,10 @@ test('writes held back: the body does not run, not even the file is opened; rele
 test('writes still held at the deadline: a busy error, nothing written', async (t) => {
     t.after(releaseWrites);
     const file = signinDb(t);
-    holdWrites(60_000);
+    holdWrites();
     const took = await timed(2_000, () => assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 50 }), isBusy));
     assert.ok(took.at(-1)! < 2_000, `${took.join(', ')} ms`);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'a'"), []);
-});
-
-test('the hold ends by itself; a second one starts its time anew', async (t) => {
-    t.after(releaseWrites);
-    const file = signinDb(t);
-    holdWrites(40);
-    holdWrites(120);
-    const started = performance.now();
-    assert.equal(await dbAccess(file).write(addSetting), 1);
-    assert.ok(performance.now() - started >= 100, 'the second hold counts');
 });
 
 /** Node standing still: nothing else runs meanwhile. */
@@ -115,7 +105,7 @@ test('a request that was given up is not written: before the first try, a turn l
     const first = dbAccess(file).write(count, { signal: late.signal });
     setImmediate(() => late.abort());
     await assert.rejects(first, isBusy);
-    holdWrites(60_000);
+    holdWrites();
     const waiting = new AbortController();
     const held = assert.rejects(dbAccess(file).write(count, { signal: waiting.signal }), /given up/);
     await pause(30);
@@ -130,7 +120,7 @@ test('a standstill past the deadline: a waiting write makes no further try, and 
     t.after(releaseWrites);
     const file = signinDb(t);
     for (const signal of [null, new AbortController().signal]) {
-        holdWrites(60_000);
+        holdWrites();
         const waiting = assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 200, signal }), isBusy);
         await pause(30);
         releaseWrites();

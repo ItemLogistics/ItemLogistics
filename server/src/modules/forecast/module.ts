@@ -5,7 +5,7 @@ export const forecast = {
     description: N('Project run-out dates for consumables from their real usage history.'),
     form: {
         windowDays: {
-            type: 'number', key: 'module.forecast.windowdays', label: N('Usage window (days)'), default: 30, min: 1, max: 2_147_483_647,
+            type: 'number', key: 'module.forecast.windowdays', label: N('Usage window (days)'), default: 30, min: 1, max: 3_650,
             hint: N('Run-out dates are projected from average daily use over this many recent days.'),
         },
     },
