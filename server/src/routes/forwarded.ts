@@ -181,6 +181,11 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/inventory/convert', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/categories', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/quick-add', roles: WRITERS },
+    // The Inventory page, what its windows ask for, and the address the scan window links to (step 10h). The import still
+    // goes to the .NET page model: only GET and HEAD of the page are Node's
+    { method: 'GET', pattern: '/api/inventory/form-data', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/Inventory', roles: SIGNED_IN, page: true, aliases: ['/Inventory/Index'] },
+    { method: 'GET', pattern: '/Inventory/Edit', roles: WRITERS, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

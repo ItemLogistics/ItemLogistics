@@ -49,9 +49,6 @@ public class InventoryService : IInventoryService
     public async Task<IEnumerable<InventoryItemDto>> GetAllItemsAsync()
         => (await _inventoryRepository.GetAllAsync()).Select(MapToDto);
 
-    public async Task<IEnumerable<InventoryItemDto>> SearchItemsAsync(string query)
-        => (await _inventoryRepository.SearchAsync(query)).Select(MapToDto);
-
     public async Task<InventoryItemDto?> GetItemAsync(int id)
     {
         var item = await _inventoryRepository.GetByIdAsync(id);

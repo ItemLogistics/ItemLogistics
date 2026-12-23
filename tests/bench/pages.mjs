@@ -1,10 +1,9 @@
 // pages.mjs <base URL> [<base URL>]: what the frame of a Razor page costs since Node writes it (#65 step 8d: one call
 // to POST /internal/layout per page). On each server it signs c-admin in (made by tests/contract/first-admin.mjs), then
-// loads the two largest pages, /Settings and /Inventory, BENCH_COUNT times each (default 200), one at a time over a
-// kept connection, as a browser does. The servers and the two pages take turns in rounds of 20, so a busy moment of the
-// machine falls on all of them alike; 50 loads of each warm up first and are not counted. Prints p50 and p95 in ms per
-// server and page (nearest rank, the whole answer read). With a second server, the first is the baseline (the build
-// before the frame moved): it prints the difference and exits 1 when a p95 grew by more than BENCH_PAGES_LIMIT_MS
+// loads /Settings, the largest page .NET still renders, BENCH_COUNT times (default 200), one at a time over a kept
+// connection, as a browser does. The servers take turns in rounds of 20, so a busy moment of the machine falls on all of
+// them alike; 50 loads of each warm up first and are not counted. Prints p50 and p95 in ms per server and page (nearest rank,
+// the whole answer read). With a second server, the first is the baseline: it prints the difference and exits 1 when a p95 grew by more than BENCH_PAGES_LIMIT_MS
 // (default 10). tests/bench/run.sh starts two builds on the same data and runs this.
 import { signIn } from '../contract/lib/identities.mjs';
 import { USERS } from '../contract/lib/fixtures.mjs';
@@ -16,7 +15,7 @@ if (bases.length < 1 || bases.length > 2 || !(count >= 20 && count % 20 === 0) |
     console.error('usage: node tests/bench/pages.mjs <base URL> [<base URL>]  (BENCH_COUNT: a multiple of 20)');
     process.exit(2);
 }
-const PAGES = { settings: '/Settings', inventory: '/Inventory' };
+const PAGES = { settings: '/Settings' };
 const ROUND = 20, WARM = 50;
 
 // One page with the sign-in's cookies; the time until the last byte of the body, in ms.
@@ -30,7 +29,7 @@ async function timed(base, path, cookie) {
 }
 
 const servers = [];
-for (const base of bases) servers.push({ base, cookie: (await signIn(base, USERS.admin.username)).header, times: { settings: [], inventory: [] } });
+for (const base of bases) servers.push({ base, cookie: (await signIn(base, USERS.admin.username)).header, times: Object.fromEntries(Object.keys(PAGES).map((page) => [page, []])) });
 for (const s of servers)
     for (const path of Object.values(PAGES)) for (let i = 0; i < WARM; i++) await timed(s.base, path, s.cookie);
 for (let round = 0; round < count / ROUND; round++)

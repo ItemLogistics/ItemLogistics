@@ -8,6 +8,7 @@ import { errorBody } from '../src/pages/error-page.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { languageLinks } from '../src/pages/layout/nav.ts';
 import { utcTime } from '../src/pages/utc-time.ts';
+import { inventoryBody } from '../src/modules/inventory/view/page.ts';
 import { loginPage } from '../src/signin/pages/views.ts';
 import { clientRows, clientsPage, type ClientsView } from '../src/modules/clients/view.ts';
 import type { CheckoutRow } from '../src/modules/reports/data/checkout-list.ts';
@@ -115,7 +116,7 @@ test('the sign-in page (#65 step 8h): its success text and return address add no
 const DAY = '2026-12-22', TIME = '2026-12-01 10:00:00';
 const ctx = context({ user: {}, lang: 'de' });
 const reportItem = (v: string): ReportItem => ({
-    id: 1, name: v, type: 1, quantity: 5, minimum: 9, location: v, checkedOut: 1, lost: 1, maintenance: 0, sku: v, category: v, expiry: DAY,
+    id: 1, name: v, type: 1, quantity: 5, minimum: 9, location: v, checkedOut: 1, lost: 1, maintenance: 0, sku: v, category: v, categoryId: 1, expiry: DAY,
     description: v, scanWarning: v,
 });
 const checkoutRow = (v: string): CheckoutRow => ({
@@ -197,6 +198,24 @@ test('the Clients page (#65 step 10f): no text of a client, the search or a mess
         for (const v of hostile) {
             assert.deepEqual(structure(page(v)), plain, `${field}: ${v}`);
             assert.ok(values(page(v)).includes(readBack(v)), `${field}: ${v}`);
+        }
+    }
+});
+
+test('the Inventory page (#65 step 10h): no text of an item, a category, a tag, the search or the message adds structure, and each reads back', () => {
+    const VALUES = { name: 'n', sku: 's', location: 'l', category: 'c', tag: 't', choice: 'k', search: 'q', message: 'm' };
+    const page = (more: Partial<typeof VALUES>): string => {
+        const v = { ...VALUES, ...more };
+        const row = { item: { ...reportItem('x'), name: v.name, sku: v.sku, location: v.location, category: v.category }, available: 3, low: true, tags: [v.tag], pictograms: ['Flammable'] };
+        const list = { categories: [{ id: 1, name: v.choice, color: null, locationRequired: false, numberTemplateId: null }], rows: [row], total: 2, ownNumbers: true };
+        const query = { search: v.search, category: 1, open: 1, message: `ok:${v.message}` };
+        return join([...inventoryBody(ctx, { query, list, canWrite: true, today: DAY })]).toString();
+    };
+    for (const field of Object.keys(VALUES)) {
+        const plain = structure(page({ [field]: PLAIN }));
+        for (const v of hostile) {
+            assert.deepEqual(structure(page({ [field]: v })), plain, `${field}: ${v}`);
+            assert.ok(values(page({ [field]: v })).includes(readBack(v)), `${field}: ${v}`);
         }
     }
 });

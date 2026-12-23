@@ -152,7 +152,7 @@ The expiry dates of the inventory list that are near the day of the run: `relati
 `expected/assets.json` holds every `?v=`, `first-run.json` the setup page before the first admin (`first-admin.mjs`, its
 `?v=` too). Phase A runs its two test files one after the other, as the dashboard shows their sign-ins.
 `cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`; those of
-`/Inventory` are in `cases/inventory-page.mjs` and still `head` rows of `routes-extra.json`, until that page moves.
+`/Inventory` are in `cases/inventory-page.mjs`.
 
 ## The Node server
 
@@ -269,7 +269,9 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   `page-items-edge` (odd values, items changed or gone meanwhile) and `page-import` (the CSV import) run after
   `page-items`; each adds its rows of `lib/item-write-fixtures.mjs` in its `setUp`, with ids far above the seed's, so
   they move no other record. They were recorded from .NET as it was, its faults too; `page-items-edge` is Node's since
-  step 10i, recorded again when it took over, and `changes.mjs` names each one of the import that goes.
+  step 10i, recorded again when it took over, and `changes.mjs` names each one of the import that goes, but for one that went
+  with the page itself (step 10h): on an empty list the 18 records of Viewer and Staff no longer have the link "Add your
+  first item.", which did nothing for them. These records hold Node's answer.
 - **Pages data and the brake (#65 step 8).** `pages-data` runs first: its `setUp` adds the rows of
   `lib/data-fixtures.mjs` (relative to the clock, hostile texts, fixed dates kept unmasked with `times`) and removes
   them at its end; it also keeps the users and the categories tab of Settings with the rows phase A has not (suspended

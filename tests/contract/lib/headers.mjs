@@ -4,7 +4,7 @@
 // contract test itself records only status, content type without charset, Location and the body. Since #65 step 5 also
 // two pages whose headers the token check sets: the sign-in page (X-Frame-Options SAMEORIGIN, never cached, the token
 // cookie inv_csrf) and the public view, which keeps its own ALLOWALL. Since #65 step 8 also the pages that move to Node
-// in step 8 and two that keep their Razor body (Inventory, Settings), whose frame Node writes from 8d on; the first-run
+// in step 8, the Inventory page (step 10h) and one that keeps its Razor body (Settings), whose frame Node writes from 8d on; the first-run
 // page is recorded by first-admin.mjs (expected/first-run.json), as only a fresh database shows it, and the sign-in and
 // forgot pages with mail ready by the write area signin-brake (writes/signin-brake.mjs, keepHeaders in lib/writes.mjs),
 // as only there the forgot page shows its form. Since #65 step 8f also the user guide's files (/guide/*), recorded from

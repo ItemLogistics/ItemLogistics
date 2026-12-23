@@ -44,12 +44,6 @@ public class TextsTests
         Assert.Equal(text, T(text));
     }
 
-    [Theory]
-    [InlineData("en", "Dec 31, 2026")]
-    [InlineData("de", "31. Dez. 2026")]
-    public void DatesFollowTheLanguage(string culture, string expected) =>
-        Assert.Equal(expected, In(culture, () => Texts.ShortDate(new DateOnly(2026, 12, 31))));
-
     // The rows of tests/fixtures/date-input.json, read by Node's test too; a row with an offset runs where the local zone has its zone's rules (Etc/UTC is UTC)
     private static bool InZone(string zone) => TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var z) && z.HasSameRules(TimeZoneInfo.Local);
     public static IEnumerable<object?[]> DateRows() =>

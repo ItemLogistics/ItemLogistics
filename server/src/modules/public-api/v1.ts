@@ -136,8 +136,8 @@ function consumables(db: DbAccess): Promise<Row[]> {
 export const byName = (a: string, b: string): number => collator.compare(a, b) || Buffer.compare(Buffer.from(a), Buffer.from(b));
 
 /**
- * The items of InventoryRepository.SearchAsync (every item whose name, SKU, location, description, category or a tag
- * holds the lowered query; by name) that may have this SKU: only those whose SKU has as many characters as it, as SKUs
+ * The items the search finds (as searchItems in stock/list.ts: every item whose name, SKU, location, description,
+ * category or a tag holds the lowered query; by name) that may have this SKU: only those whose SKU has as many characters as it, as SKUs
  * equal ignoring case do (SQLite's length() counts up to a NUL, as here), so a short SKU does not load every item.
  */
 function searchSku(db: Db, sku: string): Row[] {

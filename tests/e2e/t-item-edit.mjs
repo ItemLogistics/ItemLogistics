@@ -73,8 +73,8 @@ await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/inventory/qu
 await once('quick-add', '/api/inventory/quick-add', () => rows('Quick Twice').length === 1 && rows('Quick Twice')[0].q === 3 && acts('Quick Twice') === 'Created', () => acts('Quick Twice'));
 // Another item whose data does not come: the values of the item shown before are not saved to it
 const next = rows('Quick Twice')[0].i; await openEdit(); await page.locator('#editItemModal .modal-footer [data-bs-dismiss]').click(); await page.locator('#editItemModal').waitFor({ state: 'hidden' });
-await page.route('**/Inventory?handler=EditItemData*', r => r.abort()); await opened('editItemModal', 'openEditModal', next); await alert.filter({ hasText: 'Network error loading item.' }).waitFor({ timeout: 10000 }); sent.length = 0;
-const off = await save.isDisabled(); await page.evaluate(() => saveEditItem()); await page.waitForTimeout(500); await page.unroute('**/Inventory?handler=EditItemData*');
+await page.route('**/api/inventory/form-data?item=*', r => r.abort()); await opened('editItemModal', 'openEditModal', next); await alert.filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: 10000 }); sent.length = 0;
+const off = await save.isDisabled(); await page.evaluate(() => saveEditItem()); await page.waitForTimeout(500); await page.unroute('**/api/inventory/form-data?item=*');
 ok(off && sent.length === 0 && rows('Quick Twice')[0].i === next && acts('Quick Twice') === 'Created', 'an item that could not be loaded: Save is off, nothing is sent', `${off}, ${sent}`);
 ok(db('pragma foreign_key_check').length === 0, 'no row refers to one that is gone');
 ok(errors.length === 0, 'no script error', errors.join(' | '));

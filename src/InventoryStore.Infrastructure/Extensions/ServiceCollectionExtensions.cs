@@ -25,7 +25,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
         services.AddScoped<IAppSettingRepository, AppSettingRepository>();
-        services.AddScoped<ISafetyDataSheetRepository, SafetyDataSheetRepository>();
 
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 

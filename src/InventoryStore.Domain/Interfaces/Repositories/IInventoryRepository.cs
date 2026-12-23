@@ -6,7 +6,6 @@ public interface IInventoryRepository
 {
     Task<IEnumerable<InventoryItem>> GetAllAsync();
     Task<InventoryItem?> GetByIdAsync(int id);
-    Task<IEnumerable<InventoryItem>> SearchAsync(string query);
     Task<InventoryItem> CreateAsync(InventoryItem item);
     Task UpdateAsync(InventoryItem item);
     Task<IEnumerable<(string Location, int Count)>> GetAllLocationsAsync();

@@ -188,10 +188,12 @@ export function codePointOrder(a: string, b: string): number {
     return a.length - b.length;
 }
 
-/** An item with what the reports show of it. */
+/** An item with what the reports and the Inventory page show of it. */
 export interface ReportItem extends StockItem {
     readonly sku: string | null;
+    /** The category's name; null also when its row is gone */
     readonly category: string | null;
+    readonly categoryId: number | null;
     /** yyyy-MM-dd */
     readonly expiry: string | null;
     readonly description: string | null;
@@ -213,15 +215,16 @@ export function dayColumn(value: unknown): string | null {
     return String(value).match(/^\d{4}-\d\d-\d\d$/)?.[0] ?? moment(value).key.slice(0, 10);
 }
 
-/** Every item for the reports (#65 step 9), read in pages. */
+/** Every item for the reports (#65 step 9) and the Inventory page (step 10h), read in pages. */
 export async function reportItems(db: Db): Promise<ReportItems> {
     const byId = new Map<number, ReportItem>();
-    await pagedRows(db, `SELECT ${ITEM_COLUMNS}, "i"."SKU", "i"."ExpiryDate", "i"."Description", "i"."ScanWarning", "c"."Name" AS "Category"
+    await pagedRows(db, `SELECT ${ITEM_COLUMNS}, "i"."SKU", "i"."ExpiryDate", "i"."Description", "i"."ScanWarning", "i"."CategoryId", "c"."Name" AS "Category"
         FROM "InventoryItems" AS "i" LEFT JOIN "Categories" AS "c" ON "i"."CategoryId" = "c"."Id"
         WHERE "i"."Id" > ? ORDER BY "i"."Id" LIMIT ?`, (r) => {
         const item = stockItem(r);
         byId.set(item.id, {
-            ...item, sku: text(r['SKU']), category: text(r['Category']), expiry: dayColumn(r['ExpiryDate']),
+            ...item, sku: text(r['SKU']), category: text(r['Category']), categoryId: r['CategoryId'] === null ? null : int32(r['CategoryId'], 'CategoryId'),
+            expiry: dayColumn(r['ExpiryDate']),
             description: text(r['Description']), scanWarning: text(r['ScanWarning']),
         });
     });

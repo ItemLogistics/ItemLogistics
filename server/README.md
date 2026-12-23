@@ -9,7 +9,7 @@ APIs of steps 6 and 7) and the test route `/test/node-echo` (forwarded only in D
 The .NET app always starts it (`docs/operation.md`, "Configuration", and `docs/development.md`, "Moving to TypeScript"); since step 3g it has no
 handlers of its own for these routes, only a stand-in that answers 503 while Node cannot, and since step 8d its pages
 get their frame from Node (`Pages/Shared/_Layout.cshtml`, `Node/NodeShell.cs`): without it they answer 503 as well,
-only the error page has a small frame of its own (the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, the Clients page and the Terminal since 10f, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
+only the error page has a small frame of its own (the user guide and offline pages are Node's own since step 8f, the dashboard and the public page since 8g, the Clients page and the Terminal since 10f, the Inventory page since 10h, and answer 503 too). The Linux package carries the bundle in `node/`. A run from the
 repository starts it with `ITEMLOGISTICS_NODE_EXE` and `ITEMLOGISTICS_NODE_SERVER` set (`tests/e2e/app.sh`: the bundle).
 
 One folder per module: `src/modules/texts` (translations, language switch), `src/modules/app-manifest`, and since #65

@@ -89,7 +89,7 @@ async function openAddItemModal() {
 
     // Load categories and locations
     try {
-        const res = await fetch('/Inventory?handler=AddItemData');
+        const res = await fetch('/api/inventory/form-data');
         if (res.ok) {
             const data = await res.json();
             const sel = document.getElementById('add-category');

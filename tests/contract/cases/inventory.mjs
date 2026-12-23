@@ -1,6 +1,6 @@
-// The data the inventory and Terminal pages load: the page handlers of /Inventory and the /api/inventory, /api/scan
-// and /api/jobs routes (cookie sign-in only). item-status was the page handler ItemStatus until #65 step 10b; its answer
-// is the same. kit-components was one too, KitComponents, until step 10e.
+// The data the inventory and Terminal pages load: the /api/inventory, /api/scan and /api/jobs routes (cookie sign-in
+// only). item-status was the page handler ItemStatus until #65 step 10b; its answer is the same. kit-components was one
+// too, KitComponents, until step 10e, and the three form-data cases were AddItemData and EditItemData until step 10h.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const { item, sku } = F;
@@ -8,9 +8,9 @@ const { item, sku } = F;
 export default [
     { name: 'item-status', path: `/api/inventory/item/${item.tester}`, route: '/api/inventory/item/{id:int}' },
     { name: 'item-status-missing', path: `/api/inventory/item/${F.missing}`, route: '/api/inventory/item/{id:int}' },
-    { name: 'add-item-data', path: '/Inventory?handler=AddItemData' },
-    { name: 'edit-item-data', path: `/Inventory?handler=EditItemData&id=${item.tester}` },
-    { name: 'edit-item-data-missing', path: `/Inventory?handler=EditItemData&id=${F.missing}` },
+    { name: 'add-item-data', path: '/api/inventory/form-data' },
+    { name: 'edit-item-data', path: `/api/inventory/form-data?item=${item.tester}` },
+    { name: 'edit-item-data-missing', path: `/api/inventory/form-data?item=${F.missing}` },
     { name: 'kit-components', module: 'kits', path: `/api/inventory/kit/${item.kit}/components`, route: '/api/inventory/kit/{id:int}/components' },
     { name: 'available', path: '/api/inventory/available' },
     { name: 'search', path: '/api/inventory/search?q=cable' },

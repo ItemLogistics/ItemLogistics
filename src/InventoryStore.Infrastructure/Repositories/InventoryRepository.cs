@@ -32,24 +32,6 @@ public class InventoryRepository : IInventoryRepository
             .Include("Components.ComponentItem")
             .FirstOrDefaultAsync(i => i.Id == id);
 
-    public async Task<IEnumerable<InventoryItem>> SearchAsync(string query)
-    {
-        var lower = query.ToLower();
-        return await _context.InventoryItems
-            .Include(i => i.Category)
-            .Include(i => i.SelectedMetadata)
-            .Include(i => i.Tags)
-            .Include("Components.ComponentItem")
-            .Where(i => i.Name.ToLower().Contains(lower)
-                     || (i.SKU != null && i.SKU.ToLower().Contains(lower))
-                     || (i.Location != null && i.Location.ToLower().Contains(lower))
-                     || (i.Description != null && i.Description.ToLower().Contains(lower))
-                     || (i.Category != null && i.Category.Name.ToLower().Contains(lower))
-                     || i.Tags.Any(t => t.Name.ToLower().Contains(lower)))
-            .OrderBy(i => i.Name)
-            .ToListAsync();
-    }
-
     public async Task<InventoryItem> CreateAsync(InventoryItem item)
     {
         _context.InventoryItems.Add(item);

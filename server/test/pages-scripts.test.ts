@@ -4,7 +4,7 @@
 // The offline page (#65 step 8f) has no frame and no site.js, so none of its scripts may change anything. The public
 // page (step 8g) has no frame either: site.js before public-view.js, after app-config.js (tests/scripts/scripts.test.mjs
 // kept that while it was a Razor page). The Reports page (step 9) links the script of its tab and then reports.js, all
-// after site.js, the Clients page (step 10f) clients.js. The Terminal (step 10f) has no frame and its own order, which
+// after site.js, the Clients page (step 10f) clients.js, the Inventory page (step 10h) those of its list and its windows. The Terminal (step 10f) has no frame and its own order, which
 // tests/scripts/scripts.test.mjs kept while it was a Razor page.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,6 +14,7 @@ import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout } from '../src/pages/layout/index.ts';
 import { clientsPage } from '../src/modules/clients/view.ts';
+import { inventoryFrame } from '../src/modules/inventory/view/page.ts';
 import { publicPage } from '../src/modules/public-view/view.ts';
 import { reportQuery } from '../src/modules/reports/query.ts';
 import { TABS } from '../src/modules/reports/tabs.ts';
@@ -98,6 +99,24 @@ test('the public page loads app-config.js, site.js and public-view.js in that or
             });
             assert.deepEqual(scripts, [...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/js/app-config.js', '/js/site.js', '/js/public-view.js']);
         }
+});
+
+test('the Inventory page: its scripts in their order after site.js, those of the windows only where the windows are', () => {
+    for (const [canWrite, modules, own] of [
+        [false, allOn(), ['inventory-list']],
+        [true, allOn(), ['sku-scanner', 'inventory-list', 'inventory-add', 'inventory-import', 'metadata-explorer']],
+        [true, allOn('lookup'), ['sku-scanner', 'inventory-list', 'inventory-add', 'inventory-import']],
+    ] as const) {
+        const page = inventoryFrame(context({ user: {}, modules }), canWrite)(html``).toString();
+        const scripts = [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([tag, attributes, inline]) => {
+            assert.doesNotMatch(attributes!, /\b(?:defer|async)\b/, tag);
+            assert.ok(inline === '' || /type="application\/json"/.test(attributes!), 'an inline script');
+            return attributes!.match(/src="([^"?]+)/)?.[1];
+        });
+        assert.deepEqual(scripts.slice(-own.length), own.map((name) => `/js/${name}.js`));
+        const site = scripts.indexOf('/js/site.js');
+        assert.ok(site >= 0 && site < scripts.length - own.length);
+    }
 });
 
 test('the Reports page: the script of the tab and reports.js after site.js, none waits and none is inline', () => {

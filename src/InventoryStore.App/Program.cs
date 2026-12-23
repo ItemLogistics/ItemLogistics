@@ -177,9 +177,6 @@ internal class Program
         services.AddSingleton<TunnelService>();
         services.AddScoped<InternetSwitches>();
         services.AddSingleton<AppTimeZone>();
-        // Same instance behind the Application-layer interface so services share one source of truth.
-        services.AddSingleton<InventoryStore.Application.Interfaces.Services.IAppTimeZone>(
-            sp => sp.GetRequiredService<AppTimeZone>());
         services.AddSingleton<UpdateInfo>();
         services.AddSingleton<UpdateCheckService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateCheckService>());

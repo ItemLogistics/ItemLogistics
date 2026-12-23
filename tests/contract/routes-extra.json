@@ -1,8 +1,5 @@
 [
 {"method":"GET","path":"/.well-known/acme-challenge/{token}","kind":"middleware","source":"src/InventoryStore.App/Services/LetsEncrypt.cs:22","notes":"Only while Let's Encrypt is on (startup filter, before the pipeline). The HTTP-01 answer for a running order, else 404."},
-{"method":"HEAD","path":"/Inventory","kind":"head","source":"src/InventoryStore.App/Pages/Inventory/Index.cshtml.cs:65","notes":"Razor Pages answers HEAD with the GET handler. Its answer is recorded before the page moves (#65 step 10h)."},
-{"method":"HEAD","path":"/Inventory/Edit","kind":"head","source":"src/InventoryStore.App/Pages/Inventory/Edit.cshtml.cs:11","notes":"As /Inventory: the GET handler, which sends to the list with the item opened."},
-{"method":"HEAD","path":"/Inventory/Index","kind":"head","source":"src/InventoryStore.App/Pages/Inventory/Index.cshtml.cs:65","notes":"The alias of /Inventory."},
 {"method":"POST","path":"/Reports","kind":"unrouted","source":"src/InventoryStore.App/Node/NodeForwarding.cs:40","notes":"No route takes it: the page is mapped for GET and HEAD only, so it answers 405, or 400 without a valid token. Kept for its negative cases."},
 {"method":"HEAD","path":"/Settings","kind":"head","source":"src/InventoryStore.App/Pages/Settings/Index.cshtml.cs:168","notes":"Razor Pages answers HEAD with the GET handler."},
 {"method":"HEAD","path":"/Settings/Index","kind":"head","source":"src/InventoryStore.App/Pages/Settings/Index.cshtml.cs:168","notes":"The other address of /Settings."},
