@@ -52,7 +52,7 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 CapabilityBoundingSet=
 SystemCallArchitectures=native
 MemoryMax=1G
-# Not MemoryDenyWriteExecute: the .NET runtime compiles into executable memory.
+# Not MemoryDenyWriteExecute: Node compiles JavaScript into executable memory.
 
 [Install]
 WantedBy=multi-user.target

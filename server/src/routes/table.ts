@@ -1,44 +1,47 @@
-// The routes the .NET app forwards to Node (#65 step 8c): one table, written here. `npm run routes` (dump.ts) writes it
-// to server/forwarded-routes.json, which is committed and embedded into the .NET assembly
-// (InventoryStore.Application.csproj); NodeHostRules.Routes reads it there, maps a stand-in for each entry
-// (NodeForwarding.MapRoutes) and forwards what matches. So a route Node answers is added here, once, and the .NET app
-// needs no line of its own for it. test/routes-table.test.ts checks that the file equals this table, that every entry
-// has a route in the app and that every route of the app outside /internal/ is here.
+// The routes of the server: one table, written here. The front matches every request against it (front/match.ts) and checks
+// the sign-in, the role and the token of a route before it calls the app. `npm run routes` (dump.ts) writes the list to
+// tests/contract/routes.json, which is committed; test/routes-table.test.ts and the CI compare the two, and check that every
+// entry has a route in the app and that every route of the app is here. The static files are not in it.
 //
-// A pattern is written as ASP.NET writes it: literals, parameters {name} or {name:int}, and the one catch-all
-// /guide/{**path} (step 8f); NodeHostRules.CanonicalPath rebuilds only these. Roles are what the .NET app requires
-// before it forwards, as [Authorize(Roles = ...)]: null for everybody, '*' for any signed-in visitor, else role names
-// separated by commas. Node checks the role again (lib/guard.ts).
+// A pattern is written with literals, parameters {name} or {name:int}, and the catch-alls /guide/{**path} and
+// /api/docs/{**file}. Roles: null for everybody, '*' for any signed-in visitor, else role names separated by commas. The
+// routes check the role again (lib/guard.ts).
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
-export interface Forwarded {
+export interface RouteEntry {
     readonly method: Method;
-    /** ASP.NET's form: /api/vendors/{id:int} */
+    /** /api/vendors/{id:int} */
     readonly pattern: string;
     /** null anonymous, '*' any signed-in role, else "Admin,Manager" */
     readonly roles: null | '*' | string;
-    /** A page: the .NET app sends the shell context (any method); a GET page also answers HEAD (#65 step 8d). */
+    /** A page: the app gets the shell context (pages/context.ts), for any method; a GET page also answers HEAD. */
     readonly page?: true;
-    /** Other patterns .NET maps to the same route, as /Index (#65 step 8d). */
+    /** Other patterns of the same route, as /Index */
     readonly aliases?: readonly string[];
-    /** The names Node reads from ?handler= on this page (pages/handlers.ts); the .NET app does not read them. */
+    /** The names Node reads from ?handler= on this page (pages/handlers.ts) */
     readonly handlers?: readonly string[];
     /**
-     * The handler that takes a large file, for these roles ("Admin,Manager"): the .NET app lets its body be up to maxBody
-     * bytes and waits 20 minutes for the answer instead of 15 s. For every other request the usual limits stay (#65 step 11).
-     * On a GET it is there for the time: the handler makes a large file, and maxBody is the usual limit.
+     * The handler that takes a large file, for these roles ("Admin,Manager"): the front lets its body be up to maxBody
+     * bytes and sets it no clock (front/limits.ts bodyLimits). For every other request the usual limits stay (#65 step 11).
      */
     readonly upload?: { readonly handler: string; readonly roles: string; readonly maxBody: number };
-    /** The module that switches the route off (lib/guard.ts moduleRefused); the .NET app does not read it. */
+    /** The module that switches the route off (lib/guard.ts moduleRefused) */
     readonly module?: string;
+    /** The app gets the shell context as for a page, with the client's address; the route is none, so no HEAD. */
+    readonly shell?: true;
+    /**
+     * No route of the app but a step of the front (front/steps.ts): not in tests/contract/routes.json but by hand in
+     * routes-extra.json. test/routes-table.test.ts compares both.
+     */
+    readonly extra?: true;
 }
 
 const ADMIN = 'Admin';
 const WRITERS = 'Admin,Manager';
 const SIGNED_IN = '*';
 
-export const FORWARDED: readonly Forwarded[] = [
+export const ROUTES: readonly RouteEntry[] = [
     // The translation files, the language switch and the app manifests (#65 step 3c), open to everyone
     { method: 'GET', pattern: '/i18n/{code}.js', roles: null },
     { method: 'GET', pattern: '/language/{code}', roles: null },
@@ -102,7 +105,7 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/scan/move', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/scan/move/{requestId}', roles: SIGNED_IN },
     // The user guide page, its files and the offline page (step 8f). /guide/{**path} is the one catch-all
-    // (NodeHostRules.GuidePattern): Node looks its value up in a fixed list (modules/guide)
+    // (front/match.ts): the app looks its value up in a fixed list (modules/guide)
     { method: 'GET', pattern: '/UserGuide', roles: SIGNED_IN, page: true, aliases: ['/UserGuide/Index'] },
     { method: 'GET', pattern: '/Offline', roles: null, page: true },
     { method: 'GET', pattern: '/guide/index.html', roles: SIGNED_IN },
@@ -117,7 +120,7 @@ export const FORWARDED: readonly Forwarded[] = [
     },
     // The shared label sizes of its Barcode Sheet (#14)
     { method: 'POST', pattern: '/api/label-sizes', roles: WRITERS, module: 'reports' },
-    // The sign-in page with its brake (step 8h); the .NET app checks the POST's token first (SessionCsrf.CheckApi)
+    // The sign-in page with its brake (step 8h); the front checks the POST's token first
     { method: 'GET', pattern: '/Auth/Login', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Login', roles: null, page: true },
     // The forgot page with its brake, which sends the reset mail itself, and the reset page (step 8i)
@@ -125,7 +128,7 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/Auth/ForgotPassword', roles: null, page: true },
     { method: 'GET', pattern: '/Auth/ResetPassword', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/ResetPassword', roles: null, page: true },
-    // The first-run setup page (step 8j); FirstRunMiddleware sends every page here while there is no account
+    // The first-run setup page (step 8j); front/first-run.ts sends every page here while there is no account
     { method: 'GET', pattern: '/Auth/Setup', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Setup', roles: null, page: true },
     // The mail settings and the test mail (#12); on a provider-hosted site Node lets only the first admin in
@@ -191,12 +194,10 @@ export const FORWARDED: readonly Forwarded[] = [
     // The import of items from a CSV file (step 10i)
     { method: 'POST', pattern: '/api/inventory/import', roles: WRITERS },
     // The Settings page (step 11). Node checks the role of each handler (modules/settings/handlers.ts). A restore uploads the whole
-    // database, and the copy for a download can take longer than 15 s; a certificate, the largest of the other forms, stays far
-    // below the usual limit of 30 MB
+    // database; a certificate, the largest of the other forms, stays far below the usual limit of 30 MB
     {
         method: 'GET', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
         handlers: ['CategoryItemsJson', 'DownloadBackup', 'LocationItemsJson', 'LocationsJson', 'TagItemsJson'],
-        upload: { handler: 'DownloadBackup', roles: ADMIN, maxBody: 30_000_000 },
     },
     {
         method: 'POST', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
@@ -213,24 +214,22 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'POST', pattern: '/api/updates/check', roles: SIGNED_IN },
     // The reset of the admin password on the server itself: open, as the key file of the data folder decides (accounts/local-key.ts)
     { method: 'POST', pattern: '/api/local/reset-admin', roles: null, page: true },
+    // The hosting itself (step 12). /Error is in the frame of a page but has no page: true, as it takes every method anyway
+    { method: 'GET', pattern: '/health', roles: null },
+    { method: 'GET', pattern: '/Error', roles: null },
+    // For programs on this computer: the key of accounts/local-key.ts instead of a sign-in
+    { method: 'GET', pattern: '/api/local/status', roles: null, shell: true },
+    { method: 'GET', pattern: '/api/tunnel/status', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/start-quick', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/start-named', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/start-localtunnel', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/start-serveo', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/generate-serveo-key', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/regenerate-serveo-key', roles: ADMIN },
+    { method: 'POST', pattern: '/api/tunnel/stop', roles: ADMIN },
+    { method: 'POST', pattern: '/api/admin/restart', roles: ADMIN },
+    // Answered before any match (hosting/acme/challenges.ts); here for the list and the tests
+    { method: 'GET', pattern: '/.well-known/acme-challenge/{token}', roles: null, extra: true },
+    { method: 'GET', pattern: '/api/docs', roles: null, extra: true },
+    { method: 'GET', pattern: '/api/docs/{**file}', roles: null, extra: true },
 ];
-
-const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
-/**
- * The text of server/forwarded-routes.json: a JSON array, one entry per line, sorted by pattern, then method (ordinal),
- * each with its fields in the order of Forwarded; page, aliases, handlers, upload and module only where set.
- */
-export function routesJson(table: readonly Forwarded[] = FORWARDED): string {
-    const lines = [...table]
-        .sort((a, b) => ordinal(a.pattern, b.pattern) || ordinal(a.method, b.method))
-        .map((r) => JSON.stringify({
-            method: r.method, pattern: r.pattern, roles: r.roles,
-            ...(r.page === true ? { page: true } : {}),
-            ...(r.aliases !== undefined ? { aliases: r.aliases } : {}),
-            ...(r.handlers !== undefined ? { handlers: r.handlers } : {}),
-            ...(r.upload !== undefined ? { upload: { handler: r.upload.handler, roles: r.upload.roles, maxBody: r.upload.maxBody } } : {}),
-            ...(r.module !== undefined ? { module: r.module } : {}),
-        }));
-    return `[\n${lines.join(',\n')}\n]\n`;
-}

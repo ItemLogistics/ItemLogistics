@@ -1,13 +1,10 @@
 // The session store (#65 step 5): the sign-ins kept in the table Sessions of the shared database file, read and written
-// by Node alone. The .NET app asks through the internal routes (internal-routes.ts); nothing is cached here, every call
-// opens its own connection, so a sign-out, a new stamp or a deleted account counts at the very next request.
+// by this server alone. Nothing is cached here, every call opens its own connection, so a sign-out, a new stamp or a deleted account counts at the very next request.
 //
 // Node opens the file with foreign keys off (db/sqlite.ts), so every insert checks in its own BEGIN IMMEDIATE that the
-// account exists and is active. The writes that must happen (start, keep, bridge, end) wait up to 2 s for the lock,
-// once, and then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node and outlast the .NET app's
-// 3 s timeout. A start that would commit more than START_LIMIT_MS after its request came throws LateStart instead
-// (503, nothing written): the .NET app may have given up by then, and the sign-in must not happen. The sign-in page
-// (pages/login.ts) calls startIn in its own transaction, with its own time limit, and only it queues the login push.
+// account exists and is active. The writes that must happen (start, keep, end) wait up to 2 s for the lock, once, and
+// then throw SQLITE_BUSY (the routes answer 503): a longer wait would block Node. The sign-in page (pages/login.ts)
+// calls startIn in its own transaction, with its own time limit, and only it queues the login push.
 // The renewal inside check waits 50 ms and is left out when another program holds the lock (the request still
 // counts, the next one renews). ExpiresAt only ever moves forward, and no write revives a row that has ended or expired.
 //
@@ -19,10 +16,10 @@ import { toJson } from '../lib/dotnet-json.ts';
 import { errorText, type Fields, type Level } from '../log.ts';
 import {
     BRIDGE_UNTIL_KEY, counts, csrfToken, displayName, isSameAccount, KEEP_ROWS_MS, lifeMs, MAX_LIVE_PER_USER, newToken,
-    renewDue, ROLES, sessionId, ticketAllowed, type SessionRow, type UserRow,
+    renewDue, ROLES, sessionId, type SessionRow, type UserRow,
 } from './rules.ts';
 
-/** A sign-in that counts, as the .NET app builds its claims from it (the check answer). */
+/** A sign-in that counts. */
 export interface SignedIn {
     readonly sid: string;
     readonly userId: number;
@@ -49,17 +46,6 @@ export interface StartInput {
     readonly stamp?: string | null;
 }
 
-/** An old .AspNetCore.Cookies sign-in the .NET app decrypted, with its derived token (rules.ts bridgeToken). */
-export interface BridgeInput {
-    readonly token: string;
-    readonly userId: number;
-    readonly username: string;
-    readonly stamp: string | null;
-    readonly persistent: boolean;
-    readonly issued: number;
-    readonly expires: number;
-}
-
 export interface CleanUpResult {
     readonly deleted: number;
     readonly batches: number;
@@ -71,14 +57,10 @@ export interface SessionStore {
     /** The clock of the store, unix ms (the tests set it). */
     now(): number;
     check(token: string): SignedIn | null;
-    /**
-     * A new sign-in for the account, if it exists, is active and has exactly this username; its token. Throws LateStart
-     * (nothing committed) when the transaction is done only after `deadline` (performance.now()).
-     */
-    start(input: StartInput, deadline?: number): string | null;
+    /** A new sign-in for the account, if it exists, is active and has exactly this username; its token. */
+    start(input: StartInput): string | null;
     /** Moves the sign-in to the account's current stamp, if that is `stamp` (after the user changed their own password). */
     keep(token: string, stamp: string): boolean;
-    bridge(input: BridgeInput): SignedIn | null;
     /** Ends the sign-ins of these tokens; the number of rows that were live. */
     end(tokens: readonly string[]): number;
     cleanUp(): CleanUpResult;
@@ -87,10 +69,6 @@ export interface SessionStore {
 export type Log = (level: Level, msg: string, fields?: Fields) => void;
 
 const WRITE_TIMEOUT_MS = 2_000;
-/** How long after its request a sign-in may still commit: the .NET app waits 3 s for the answer (NodeSessions.cs). */
-export const START_LIMIT_MS = 2_500;
-/** A sign-in that was ready only after its deadline: rolled back, the route answers 503. */
-export class LateStart extends Error {}
 const RENEW_TIMEOUT_MS = 50;
 const CLEANUP_TIMEOUT_MS = 50;
 const CLEANUP_BATCH = 500;
@@ -98,7 +76,6 @@ const CLEANUP_BATCH = 500;
 const ENDED_KEEP_MS = 24 * 3_600_000;
 
 const SQLITE_BUSY = 5;
-const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
 const errcode = (error: unknown): number | undefined => (error as { errcode?: number }).errcode;
 /** Whether an error is SQLITE_BUSY: another program held the lock longer than the busy timeout. */
 export const isBusy = (error: unknown): boolean => ((errcode(error) ?? 0) & 0xff) === SQLITE_BUSY;
@@ -140,15 +117,15 @@ function checkOn(db: Db, token: string, now: number): SignedIn | null {
     return answer(row, user, token);
 }
 
-function insert(db: Db, id: string, user: UserRow, persistent: boolean, times: { created: number; expires: number; renewed: number }, bridged: boolean): void {
+function insert(db: Db, id: string, user: UserRow, persistent: boolean, now: number): void {
     run(db, 'INSERT INTO Sessions (Id, UserId, UserCreatedAt, Stamp, Persistent, CreatedAt, ExpiresAt, RenewedAt, EndedAt, Bridged) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)',
-        id, int(user.Id), user.CreatedAt, user.SecurityStamp ?? '', int(persistent ? 1 : 0), int(times.created), int(times.expires),
-        int(times.renewed), int(bridged ? 1 : 0));
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0)',
+        id, int(user.Id), user.CreatedAt, user.SecurityStamp ?? '', int(persistent ? 1 : 0), int(now),
+        int(now + lifeMs(persistent)), int(now));
 }
 
 // The cap: beyond MAX_LIVE_PER_USER live sign-ins of the account, the least recently renewed end. The one just made
-// is never among them, also when it is a bridged one renewed long ago.
+// is never among them.
 function cap(db: Db, userId: number, newId: string, now: number): void {
     run(db, 'UPDATE Sessions SET EndedAt = ? WHERE Id IN (SELECT Id FROM Sessions WHERE UserId = ? AND Id <> ? AND EndedAt IS NULL '
         + 'AND ExpiresAt > ? ORDER BY RenewedAt DESC, CreatedAt DESC, Id DESC LIMIT -1 OFFSET ?)',
@@ -162,17 +139,9 @@ function endIds(db: Db, ids: readonly string[], now: number): number {
         int(now), ...unique);
 }
 
-// When the bridge's window started: the first sign-in or bridge under a release with the session service, or null
-// before either. A value that is not a time (changed by hand) closes the bridge rather than leave it open for ever.
-function bridgeUntil(db: Db): number | null {
-    const value = scalar(db, 'SELECT Value FROM NodeState WHERE Key = ?', BRIDGE_UNTIL_KEY);
-    if (value === undefined) return null;
-    const ms = typeof value === 'string' && /^[0-9]{1,16}$/.test(value) ? Number(value) : 0;
-    return Number.isSafeInteger(ms) ? ms : 0;
-}
-
-// Written once, by the first sign-in or bridge (INSERT OR IGNORE): later ones never move it.
-function startBridgeWindow(db: Db, now: number): void {
+// When the first sign-in was made here (INSERT OR IGNORE: later ones never move it). Only a release with .NET reads it: after a
+// step back to one (updater, rollback --keep-data) it takes no .AspNetCore.Cookies sign-in issued later than this.
+function noOldCookiesFrom(db: Db, now: number): void {
     run(db, 'INSERT OR IGNORE INTO NodeState (Key, Value) VALUES (?, ?)', BRIDGE_UNTIL_KEY, String(now));
 }
 
@@ -188,18 +157,16 @@ export function startIn(db: Db, { userId, username, persistent, replaces, login,
     const token = newToken();
     const id = sessionId(token);
     endIds(db, replaces.map(sessionId), now);
-    insert(db, id, user, persistent, { created: now, expires: now + lifeMs(persistent), renewed: now }, false);
+    insert(db, id, user, persistent, now);
     cap(db, user.Id, id, now);
-    // Once sign-ins are made here no old cookie is issued any more, so every genuine one was issued before now. Without
-    // this an install where no old cookie is ever bridged would keep the bridge open for ever.
-    startBridgeWindow(db, now);
+    noOldCookiesFrom(db, now);
     // The push of a sign-in commits with the session, or neither does; the sender sends it (notify/).
     if (login === true) enqueue(db, 'notice', 'login', toJson({ user: displayName(user) }, 'default'), now);
     return token;
 }
 
 // Deleted by the clean-up: rows that cannot be derived again once they ended a day ago or expired 31 days ago, and
-// bridged rows (an old cookie gives the same token again) only when both their expiry and their end lie 31 days back,
+// bridged rows (made from an old cookie by a release with .NET, which gives the same token again) only when both their expiry and their end lie 31 days back,
 // so a tombstone outlives every copy of the old cookie.
 const CLEANUP_SQL = 'DELETE FROM Sessions WHERE Id IN (SELECT Id FROM Sessions WHERE '
     + '(Bridged = 0 AND (EndedAt < ? OR ExpiresAt < ?)) '
@@ -225,13 +192,9 @@ export function createSessionStore(file: string, options: { now?: () => number }
             return using(WRITE_TIMEOUT_MS, (db) => checkOn(db, token, now));
         },
 
-        start: (input, deadline = Infinity) => {
+        start: (input) => {
             const now = clock();
-            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => {
-                const made = startIn(db, input, now);
-                if (performance.now() > deadline) throw new LateStart('the sign-in was ready after its deadline');
-                return made;
-            }, 0));
+            return using(WRITE_TIMEOUT_MS, (db) => withImmediate(db, () => startIn(db, input, now), 0));
         },
 
         keep: (token, stamp) => {
@@ -244,35 +207,6 @@ export function createSessionStore(file: string, options: { now?: () => number }
                 run(db, 'UPDATE Sessions SET Stamp = ? WHERE Id = ?', stamp, row.Id);
                 return true;
             }, 0));
-        },
-
-        bridge: (input) => {
-            const now = clock();
-            const id = sessionId(input.token);
-            return using(WRITE_TIMEOUT_MS, (db) => {
-                const settled = withImmediate(db, () => {
-                    // One old cookie value is one sign-in, ever: a row that exists counts or not, it is never made again
-                    const existing = get(db, 'SELECT UserId FROM Sessions WHERE Id = ?', id);
-                    if (existing !== undefined) return existing['UserId'] === input.userId;
-                    const ticket = { issued: input.issued, expires: input.expires, persistent: input.persistent };
-                    if (!ticketAllowed(ticket, bridgeUntil(db), now)) return false;
-                    const user = userById(db, input.userId);
-                    if (user === undefined || user.IsActive !== 1 || user.Username !== input.username
-                        || (input.stamp ?? '') !== (user.SecurityStamp ?? '')) return false;
-                    try {
-                        insert(db, id, user, input.persistent,
-                            { created: now, expires: Math.min(input.expires, now + lifeMs(input.persistent)), renewed: input.issued }, true);
-                    } catch (error) {
-                        // Two first requests at once: the other one made the row, which is read below
-                        if (errcode(error) === SQLITE_CONSTRAINT_PRIMARYKEY) return true;
-                        throw error;
-                    }
-                    startBridgeWindow(db, now);
-                    cap(db, user.Id, id, now);
-                    return true;
-                }, 0);
-                return settled ? checkOn(db, input.token, now) : null;
-            });
         },
 
         end: (tokens) => {
@@ -336,13 +270,13 @@ export function scheduleCleanUp(store: SessionStore, log: Log, times: CleanUpTim
 }
 
 /**
- * The store of the database file `serve --db` names, or null (the session routes then answer 503) when there is no
+ * The store of the database file, or null (the session routes then answer 503) when there is no
  * file, or no Sessions table in it (a database the migrator has not brought to m0003). Logs why once, here, and warns
- * when the file is not in WAL mode, in which every write of the .NET app would block Node's reads.
+ * when the file is not in WAL mode, in which every write of another program would block the reads.
  */
 export function openSessionStore(file: string | undefined, log: Log, options: { now?: () => number } = {}): SessionStore | null {
     if (file === undefined) {
-        log('error', 'no database (serve without --db): the session routes answer 503', { event: 'sessions-unavailable' });
+        log('error', 'no database file: the session routes answer 503', { event: 'sessions-unavailable' });
         return null;
     }
     if (!existsSync(file)) {

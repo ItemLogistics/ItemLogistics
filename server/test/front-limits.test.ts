@@ -9,8 +9,7 @@ import { serve, type HttpBindings } from '@hono/node-server';
 import { Context } from 'hono';
 import { BODY_LIMITS, FORM_LIMITS, NODE_HEADER_SIZE, bodyLimits, checkHead, withBodyLimits, type BodyLimits } from '../src/front/limits.ts';
 import { matcher, readTarget } from '../src/front/match.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING } from '../src/routes/hosting.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { readForm } from '../src/signin/logout.ts';
 import { PATIENT_MS } from './helpers.ts';
 
@@ -165,7 +164,7 @@ test('the upload entry has its own limit, for its handler and its roles, and no 
 });
 
 // The same over a socket: a small front of head, target, match and body, with a short clock
-const match = matcher([...FORWARDED, ...HOSTING]);
+const match = matcher(ROUTES);
 const LIMITS: BodyLimits = { max: 100_000, clock: { grace: 1000, rate: 240, longest: 5000 } };
 const server = serve({
     port: 0, hostname: '127.0.0.1', serverOptions: { maxHeaderSize: NODE_HEADER_SIZE },

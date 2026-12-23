@@ -57,9 +57,7 @@ export async function serveSteps(t: { after(fn: () => unknown): void }, steps: r
 export async function hostingAnswers(port: number, start: string, mine: (c: Case) => boolean): Promise<[string, unknown, unknown][]> {
     const { runsOf, selection } = await contract('hosting.mjs');
     const { runHosting, staticFiles } = await contract('lib/hosting-run.mjs');
-    const { hostingExpected } = await contract('lib/hosting-changes.mjs');
     const { readExpected } = await contract('lib/cases.mjs');
-    const entries = (await contract('changes-hosting.mjs')).default;
     const files = [...staticFiles().keys()];
     // The cases HOSTING_SKIP=static leaves out are those of this part of the front
     const others = new Set((selection({ HOSTING_SKIP: 'static' }, files).runs(start) as Case[]).map((c) => c.key));
@@ -68,6 +66,6 @@ export async function hostingAnswers(port: number, start: string, mine: (c: Case
     const expected = readExpected('hosting') as Record<string, unknown>;
     return [...answers].map(([key, answer]) => {
         if (answer instanceof Error) throw answer;
-        return [key, answer, hostingExpected(entries, key, expected[key], answer)];
+        return [key, answer, expected[key]];
     });
 }

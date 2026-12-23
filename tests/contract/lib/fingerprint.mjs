@@ -13,8 +13,7 @@
 // Split: the shell is everything but the inside of the first <main> ({{body}}) and what follows the last script of the
 // frame (scanner.js signed in, else pwa.js) up to </body> ({{scripts}}), and but what the frame takes from the page and
 // the sign-in (framePage: the title, the active link, the return address of the language links, the user's name), kept
-// in the record as page. A page without the frame (its Razor file sets Layout = null, or its Node template never calls
-// layout()) is fingerprinted whole: the page is the shell, body and scripts are "".
+// in the record as page. A page without the frame (its template never calls layout()) is fingerprinted whole: the page is the shell, body and scripts are "".
 //
 // Options (the `fingerprint` of a case):
 //   whole         no split, see above

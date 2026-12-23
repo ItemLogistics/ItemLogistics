@@ -1,32 +1,30 @@
 # Browser tests
 
 End-to-end tests in real browsers (Playwright, Chromium and Firefox) against a running Inventory Store with demo data.
-Linux only. Needs the .NET SDK in `~/.dotnet`, Node 26 (CI uses the pinned 26.15.0), Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
-(chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them). Elsewhere, `DOTNET`
-names the dotnet that builds and runs `ticketforge`, and the browsers are looked for where `PLAYWRIGHT_BROWSERS_PATH`
-points, as Playwright does.
+Linux only. Needs Node 26 (CI uses the pinned 26.15.0), Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
+(chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them). Elsewhere,
+the browsers are looked for where `PLAYWRIGHT_BROWSERS_PATH` points, as Playwright does.
 
 ```bash
 cd tests/e2e
 npm install                                   # playwright-core, pinned to the version of chromium-1228
+(cd ../../server && npm ci && npm run build)   # the server, which every test starts
 ./suite.sh ../.. 6901 t-client t-hist t-num t-num:en-US t-local
 ```
 
-`suite.sh <worktree> <port> <tests...>` builds the worktree, starts it on a fresh database with demo data for every test,
+`suite.sh <worktree> <port> <tests...>` starts the worktree on a fresh database with demo data for every test,
 runs `node <test>.mjs <port> [arg]` (or `bash <test>.sh <port> [arg]` for a shell test) and prints one line per test with
 its exit code and the `ok`/`FAIL` counts. It exits with 1 if any test failed, and stops the app in any case. The whole
 output of a test is in `.data/out-<port>/<test>.out`, for `test:arg` in `.data/out-<port>/<test>-<arg>.out`, next to the
 screenshots and files the test writes (`out(port)` in `lib.mjs`). Suites on different ports can run side by side, also
-with the same tests and on the same worktree: the app's data and the outputs are per port, a worktree is built by one
-suite at a time (a lock in `app.sh`), and `ticketforge` is built under a lock as well. A test that needs a port of its
+with the same tests and on the same worktree: the app's data and the outputs are per port. A test that needs a port of its
 own (the ntfy stub of `t-n7`, the proxy of `t-pwab-noanswer`) takes a free one from the system.
 
 `ci.sh` runs the tests that need no phone, VM or old build (only Chromium; the list is in the script) with `WORKERS`
 workers side by side (default 5), each on a port of its own from `BASE_PORT` (default 7150) on. Each takes the next test
 of the list as soon as its last one is done, the long ones first. It prints the lines of each test (also in
-`.data/ci-<test>.txt`, for `test:arg` in `.data/ci-<test>-<arg>.txt`) and exits with 1 if any test failed or did not run. It builds the worktree once at the start and
-sets `APP_BUILT=1`, with which `app.sh start` does not build. Left out: `rv-regression-upd` and `t-restore9`,
-which need a build of an older version (see below).
+`.data/ci-<test>.txt`, for `test:arg` in `.data/ci-<test>-<arg>.txt`) and exits with 1 if any test failed or did not run. Left out: `rv-regression-upd` and
+`t-restore9`, which need an older version (see below).
 
 ```bash
 BASE_PORT=7150 ./ci.sh
@@ -59,8 +57,7 @@ otherwise a browser-session cookie, 8 hours on the server). Every changing reque
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
 rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-old-cookie`
 covers the old `.AspNetCore.Cookies` of releases before that step with Node in front: no sign-in, deleted by a new sign-in
-and by a sign-out. `t-bridge` covers how the .NET app takes one over, once, for a session; it runs by name only
-(`APP_FRONT=dotnet`, `suite.sh`), as nothing does that any more with Node in front.
+and by a sign-out.
 `t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
 Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
 window and the scan window, then a sample of the changing actions the role may do: the language switch, a check-out
@@ -73,7 +70,7 @@ the desktop it also checks that the item labels and the location labels on the R
 `t-shell` checks the frame every page shares (the layout, #65 step 8): as Admin, Manager, Viewer and Staff every page
 the role reaches opens without a script or console error, the page values the scripts read (APP_TZ, canManage, modules,
 costCurrency) match the role and the stored settings on `/Inventory` and only APP_TZ is set on `/Public`, the language
-switch comes back to the same address (from a Razor page and from the user guide, which Node renders since step 8f), the
+switch comes back to the same address (from a page and from the user guide), the
 theme is kept over a reload, the install window, the scan window and the item window open, `/?scan=1` opens the scan
 window by itself, and there is no update link; the user guide's frame shows its `#phone-app` part, every request it
 makes under `/guide/` answers 200 and none goes to another host; Admin and Manager add and delete a client, and for
@@ -82,7 +79,6 @@ reset-password, public and offline pages open without errors, the forgot-passwor
 while email is off, and the sign-in and public pages set only APP_TZ. Last it switches the Reports module off on the
 Settings page (#65 step 9): no page links to the reports, their page and files answer 404, and all of it is back when the
 module is on again. It puts back the settings and items it changes.
-Its checks are the same whether a page or its frame comes from .NET or from the Node server.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.
 `t-settings` checks the scripts of the Settings page (`wwwroot/js/settings-*.js`, #65 step 11): every tab and module section
@@ -109,22 +105,18 @@ both languages, while the browser that signed in before still gets the confirmat
 which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers, the
 search, the remembered choice, the labels of locations, and a sign-in that ended while the window was open.
 
-- `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
-  `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and
-  `cloudflared` are the stubs in `bin/`, HTTP goes to a dead proxy (`127.0.0.1:9`, where nothing listens). The build
-  gets the dead proxy too, without NuGet's audit and without MSBuild nodes that stay behind; it needs the packages in
-  `~/.nuget/packages` and downloads nothing. `stop` waits until the app and every process it started are gone. The
-  app also runs the Node server: `ITEMLOGISTICS_NODE_EXE` (default `node` from `PATH`) with
-  `ITEMLOGISTICS_NODE_SERVER` (default the bundle `server/dist/server.mjs`, else `server/src/main.ts`; relative paths
-  count from the worktree), and `start` waits for `/health?node=1`, which needs Node to answer too. So before the first
-  run: `cd server && npm ci && npm run build`, and `npm run build` again after a change in `server/`, as the bundle is
-  preferred. Node's notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
+- `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: run one copy of the server (`server.mjs start`). Its
+  data is in `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`, and `.data/wt-<port>` holds the
+  worktree while it runs. It cannot reach out: `ssh` and `cloudflared` are the stubs in `bin/`, HTTP goes to a dead proxy
+  (`127.0.0.1:9`, where nothing listens). `stop` waits until the server and every process it started are gone. It builds
+  nothing: it runs `ITEMLOGISTICS_NODE_EXE` (default `node` from `PATH`) with `ITEMLOGISTICS_NODE_SERVER` (default the bundle
+  `server/dist/server.mjs`, else `server/src/main.ts`; relative paths count from the worktree). So before the first run:
+  `cd server && npm ci && npm run build`, and `npm run build` again after a change in `server/`, as the bundle is
+  preferred. The notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
   default 100 here, 1000 in production: a tick every 0.1 s, retries after 6 and 30 s), so that a test of a push or a
   webhook waits seconds; set it to 1000 to see the real times. How long one send may take is set apart from it
   (`ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS`, default 30000 here), as a computer that stands still for a second would
   otherwise have it sent twice.
-- `app.sh` starts the server without .NET (`server.mjs start`) and builds nothing. `APP_FRONT=dotnet` (#65 step 13)
-  starts the .NET app in front of it instead, with the same variables, database and port. `.data/wt-<port>` holds the worktree of the running app.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox
@@ -139,8 +131,7 @@ search, the remembered choice, the labels of locations, and a sign-in that ended
   renewal and expiry back, as if it had been made that long ago), `apiPost(page, url, data)` (`page.request.post` with
   the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
   returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
-  (asks until `f()` is true, at most `WAIT_MS`, a minute), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in
-  cookies from before #65 step 5 with the app's keys, for `t-bridge`.
+  (asks until `f()` is true, at most `WAIT_MS`, a minute).
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
@@ -159,7 +150,7 @@ search, the remembered choice, the labels of locations, and a sign-in that ended
   leave out the time the computer stood still (`tests/contract/lib/steady-clock.mjs`); that the budget is not cut short
   is checked on the wall clock. The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
   test. It also turns the `sds` module on for a while, and at the end greps
-  .NET's output and log file for the barcodes and chemical names it looked up.
+  the server's output and log file for the barcodes and chemical names it looked up.
 - `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
   the name), the CSV import with its messages shown once, a name full of markup, the quick client of the Terminal, and
   what a Viewer and Staff see. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
@@ -194,6 +185,5 @@ Some tests need more than `suite.sh` gives them; the first lines of each file sa
 - `run-pwab-ios.sh` runs `t-pwab-ios.mjs` in the local Playwright Docker image (it never pulls one).
 - `run-pwab-update.sh` runs `t-pwab-update.mjs` across two versions, `t-restore9.mjs` restores a backup of the .NET 9
   version, `rv-regression-upd.mjs` checks a sign-in across the update of #56.
-  `app.sh` starts a version from before #65 step 3 (no `server/`) without Node. An old checkout from steps 3a to 3f needs
-  a server build (`cd server && npm ci && npm run build`) or `ITEMLOGISTICS_NODE_MODE=off`; from step 3g on the mode is
-  no longer read, and `app.sh` says so when it is `off`.
+  `app.sh` starts versions without .NET only. A version with it is started by `tests/e2e` of a checkout of 54ba81c, which needs the
+  .NET SDK in `~/.dotnet`.

@@ -146,7 +146,7 @@ test('a large body nobody reads to its end leaves the connection open for the ne
     }
 });
 
-test('a request without a body tells the app so, as the .NET forwarder did; an empty chunked body is one', async (t) => {
+test('a request without a body tells the app so; an empty chunked body is one', async (t) => {
     const { port } = await serveFront(t, openSteps({ match: plainMatcher() }), echo);
     const length = async (line: string, headers = '', rest = ''): Promise<unknown> => {
         const got = await raw(port, `${line} HTTP/1.1\r\nHost: h\r\n${headers}Connection: close\r\n\r\n${rest}`);
@@ -178,7 +178,7 @@ test('the target and the head of a request are read before the first step', asyn
 test('/health: the database decides, on every method but GET 405', async (t) => {
     const file = signinDb(t);
     const appOf = (db: string | null) => {
-        const app = createApp(KEY, texts, () => {}, { assets, db: db === null ? null : dbAccess(db), hosting: true });
+        const app = createApp(KEY, texts, () => {}, { assets, db: db === null ? null : dbAccess(db) });
         return (request: Request) => app.fetch(request);
     };
     const steps = openSteps({ match: plainMatcher() });
@@ -201,7 +201,7 @@ test('/health: the database decides, on every method but GET 405', async (t) => 
 
 test('/Error: a page for every method but OPTIONS, with status 200 and the frame of the visitor', async (t) => {
     const file = signinDb(t);
-    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), hosting: true });
+    const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file) });
     const asked: unknown[] = [];
     const { base } = await serveFront(t, openSteps({
         match: plainMatcher(),
@@ -292,7 +292,7 @@ test('the steps of the server: a request without a sign-in or a token never reac
 test('the steps of the server with the app: a page in the frame of the visitor, a form with its token, nobody by a header', async (t) => {
     const file = signinDb(t);
     const own = { db: dbAccess(file), sessions: createSessionStore(file, { now: () => NOW }), commit: '0a1b2c3d4e5f' };
-    const app = createApp(KEY, texts, () => {}, { ...own, assets, hosting: true });
+    const app = createApp(KEY, texts, () => {}, { ...own, assets });
     const { base } = await serveFront(t, realSteps(), (request) => app.fetch(request), own);
     const ask = (path: string, init: RequestInit = {}): Promise<Response> => fetch(base + path, { redirect: 'manual', ...init });
     const cookie = cookieOf(signIn(file));

@@ -1,11 +1,10 @@
 // The Settings page (modules/settings, #65 step 11) for its tests: a database file with every module on, registerSettings on an
-// app of its own, and requests with the headers the .NET app sends. A test
+// app of its own, and requests with the headers of the front. A test
 // of one tab gives its part of the tables, or none for the real ones.
 import { Hono } from 'hono';
 import { CULTURE_HEADER, ROLES_HEADER } from '../src/app.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { registerReload } from '../src/lib/reload.ts';
 import { timeZones, type TimeZones } from '../src/lib/time-zones.ts';
 import { errorAnswer } from '../src/pages/error-page.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -53,14 +52,13 @@ export function settingsApp(t: { after(fn: () => void): void }, o: SettingsOptio
     const host = o.host ?? NO_HOST;
     const db = longer(dbAccess(file));
     const app = new Hono();
-    registerReload(app, db);
     registerSettings(app, {
         texts, assets, db, sessions: createSessionStore(file, { now: () => NOW }), signIn: signInParts(log, o.signIn), zones: o.zones ?? ZONES,
         app: host.app, host, log, now: () => NOW,
     }, o.tables);
     app.onError((error, c) => {
         lines.push({ level: 'error', msg: String(error) });
-        return errorAnswer(c) ?? c.body(null, 500);
+        return errorAnswer(c)?.page ?? c.body(null, 500);
     });
     /** query: "?tab=users"; a POST with form or body, else a GET */
     const request = (query = '', a: Ask = {}): Request => {

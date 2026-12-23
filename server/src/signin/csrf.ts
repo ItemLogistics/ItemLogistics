@@ -1,7 +1,7 @@
-// The antiforgery token of the pages Node writes (#65 step 8), as SessionCsrf.cs makes it: the raw token is 32 bytes,
+// The antiforgery token of the pages Node writes (#65 step 8): the raw token is 32 bytes,
 // signed in the sign-in's "csrf" claim (rules.ts csrfToken), else the cookie inv_csrf; a page carries it masked anew on
-// every render, base64url(pad ‖ pad XOR raw), 86 characters, so no two pages show the same text. The .NET app checks
-// the token of every changing request (SessionCsrf.CheckApi), so the masks written here must be the ones it unmasks.
+// every render, base64url(pad ‖ pad XOR raw), 86 characters, so no two pages show the same text. The front checks
+// the token of every changing request (front/token.ts).
 import { randomBytes } from 'node:crypto';
 import type { Context } from 'hono';
 import { parseCookies } from './cookies.ts';
@@ -11,7 +11,7 @@ export const FIELD_NAME = '__RequestVerificationToken';
 
 const RAW_TEXT = /^[A-Za-z0-9_-]{43}$/;
 
-/** Exactly 32 bytes in base64url without padding (43 characters), or null (SessionCsrf.Decode). */
+/** Exactly 32 bytes in base64url without padding (43 characters), or null. */
 export function decodeRaw(text: string | null | undefined): Buffer | null {
     if (typeof text !== 'string' || !RAW_TEXT.test(text)) return null;
     const bytes = Buffer.from(text, 'base64url');
@@ -25,7 +25,7 @@ export function mask(raw: Uint8Array): string {
     return Buffer.concat([pad, Buffer.from(pad.map((p, i) => p ^ raw[i]!))]).toString('base64url');
 }
 
-/** The cookie that holds an anonymous visitor's raw token, as SessionCsrf.SetCookieTokenAndHeader appends it. */
+/** The cookie that holds an anonymous visitor's raw token. */
 export const csrfCookie = (raw: Uint8Array, secure: boolean): string =>
     `${CSRF_COOKIE}=${Buffer.from(raw).toString('base64url')}; path=/${secure ? '; secure' : ''}; samesite=lax; httponly`;
 
@@ -33,7 +33,7 @@ export const csrfCookie = (raw: Uint8Array, secure: boolean): string =>
 const made = new WeakMap<Request, Buffer>();
 
 /**
- * The raw token of the request, as the .NET app reads it: signed in, the sign-in's claim (csrf of the shell context;
+ * The raw token of the request: signed in, the sign-in's claim (csrf of the shell context;
  * null when it is not a token); anonymous, a valid inv_csrf cookie, or a new one, set once per request.
  */
 export function requestRaw(c: Context, shell: { readonly https: boolean; readonly user: { readonly csrf: string } | null }): Buffer | null {

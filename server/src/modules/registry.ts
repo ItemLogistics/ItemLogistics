@@ -1,7 +1,6 @@
-// The modules of the app (#65 step 8), as ModuleRegistry.cs lists them: key, order, whether a module is on before
+// The modules of the app (#65 step 8): key, order, whether a module is on before
 // anybody switched it (the online lookup and the reports), and what the list of the Settings page shows of it (step 11).
 // The frame of every page tells its scripts which are on (window.modules) and shows a few fields only when one is.
-// test/module-registry.test.ts reads ModuleRegistry.cs and fails on any difference.
 import type { Db } from '../db/sqlite.ts';
 import { moduleOn } from '../lib/settings.ts';
 

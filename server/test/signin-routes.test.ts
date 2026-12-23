@@ -1,168 +1,41 @@
-// The session routes and POST /Auth/Logout of the in-process app (src/signin/internal-routes.ts, logout.ts) on a
-// database file of this release: the key, the checked bodies, every answer, 503 without a database or with the database
-// locked, and the sign-out with the redirects the Razor page recorded in the contract test.
+// POST /Auth/Logout (src/signin/logout.ts) on a database file of this release: the key, 503 without a database or with the
+// database locked, which sign-ins end, and the redirects the page recorded in the contract test.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { urlEncode } from '../src/lib/url-encode.ts';
 import { isLocalUrl } from '../src/signin/local-url.ts';
-import { bridgeToken, newToken, sessionId } from '../src/signin/rules.ts';
-import { createSessionStore, START_LIMIT_MS, type SessionStore } from '../src/signin/store.ts';
+import { bridgeToken, sessionId } from '../src/signin/rules.ts';
+import { createSessionStore, type SessionStore } from '../src/signin/store.ts';
 import { timed } from './helpers.ts';
-import { ALEX, clock, DAY, HOUR, holdLock, NOW, open, sessions, signinDb } from './signin-helpers.ts';
+import { addSession, clock, open, sessions, signinDb } from './signin-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'session-routes-key-'.padEnd(43, 'k');
 const DELETED = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
 
-function setUp(t: { after(fn: () => void): void }, withDb = true, wrap = (store: SessionStore): SessionStore => store) {
+function setUp(t: { after(fn: () => void): void }, withDb = true) {
     const file = signinDb(t);
-    const store: SessionStore | null = withDb ? wrap(createSessionStore(file, { now: clock().now })) : null;
+    const store: SessionStore | null = withDb ? createSessionStore(file, { now: clock().now }) : null;
     const lines: string[] = [];
     const app = createApp(KEY, repositoryTexts(), (level, msg, fields) => lines.push(JSON.stringify({ level, msg, ...fields })), { sessions: store });
-    const post = (route: string, body: unknown, headers: Record<string, string> = {}) => app.request(`/internal/session/${route}`, {
-        method: 'POST', headers: { [KEY_HEADER]: KEY, 'Content-Type': 'application/json', ...headers },
-        body: typeof body === 'string' ? body : JSON.stringify(body),
-    });
     const logout = (cookie?: string, form?: string, path = '/Auth/Logout', type = 'application/x-www-form-urlencoded') => app.request(path, {
         method: 'POST', headers: { [KEY_HEADER]: KEY, 'Content-Type': type, ...(cookie === undefined ? {} : { Cookie: cookie }) }, body: form ?? '',
     });
-    return { file, store, app, post, logout, lines };
+    return { file, store, app, logout, lines };
 }
 
-const startBody = (over: Record<string, unknown> = {}) =>
-    ({ userId: 1, username: 'alex', persistent: false, secure: false, replaces: [], oldCookies: [], ...over });
-const bridgeBody = (over: Record<string, unknown> = {}) => ({
-    token: 'b'.repeat(43), userId: 1, username: 'alex', stamp: 'S1', persistent: false, secure: false, issued: NOW - HOUR, expires: NOW + 7 * HOUR, ...over,
-});
-const tokenOf = (setCookie: string): string => setCookie.match(/^inv_session=([A-Za-z0-9_-]{43});/)![1]!;
-
-test('the session routes and the sign-out need the internal key', async (t) => {
+test('the sign-out needs the internal key', async (t) => {
     const { app } = setUp(t);
-    for (const path of ['/internal/session/check', '/internal/session/start', '/internal/session/end', '/Auth/Logout']) {
-        for (const headers of [{}, { [KEY_HEADER]: 'x'.repeat(43) }]) {
-            const res = await app.request(path, { method: 'POST', headers, body: JSON.stringify({ token: 'a'.repeat(43) }) });
-            assert.equal(res.status, 401, path);
-            assert.deepEqual(res.headers.getSetCookie(), []);
-        }
+    for (const headers of [{}, { [KEY_HEADER]: 'x'.repeat(43) }]) {
+        const res = await app.request('/Auth/Logout', { method: 'POST', headers, body: '' });
+        assert.equal(res.status, 401);
+        assert.deepEqual(res.headers.getSetCookie(), []);
     }
-    assert.equal((await app.request('/internal/session/check', { headers: { [KEY_HEADER]: KEY } })).status, 404, 'GET');
 });
 
-test('a body that is not exactly the fields of the route is 400 and writes nothing', async (t) => {
-    const { file, post } = setUp(t);
-    const token = 'a'.repeat(43);
-    const bad: [string, unknown][] = [
-        ['check', 'not json'], ['check', '[]'], ['check', 'null'], ['check', {}], ['check', { token, more: 1 }],
-        ['check', { token: token.slice(1) }], ['check', { token: `${token}a` }], ['check', { token: `${token.slice(1)}+` }],
-        ['check', { token: `${token.slice(1)}=` }], ['check', { token: 7 }], ['check', { Token: token }], ['check', `{"token":"${token}","token":1}`],
-        ['check', JSON.stringify({ token, pad: 'x'.repeat(20_000) })], ['check', `{"__proto__":{},"token":"${token}"}`],
-        ['start', startBody({ userId: '1' })], ['start', startBody({ userId: 1.5 })], ['start', startBody({ userId: 0 })],
-        ['start', startBody({ userId: -1 })], ['start', startBody({ username: null })], ['start', startBody({ persistent: 'true' })],
-        ['start', startBody({ secure: 1 })], ['start', startBody({ replaces: [token.slice(2)] })], ['start', startBody({ replaces: token })],
-        ['start', startBody({ replaces: Array(33).fill(token) })], ['start', startBody({ oldCookies: ['inv_session'] })],
-        ['start', startBody({ oldCookies: ['.AspNetCore.CookiesC'] })], ['start', startBody({ oldCookies: ['.aspnetcore.cookies'] })],
-        ['start', startBody({ oldCookies: ['.AspNetCore.Cookies; path=/'] })], ['start', startBody({ oldCookies: [1] })],
-        ['start', { userId: 1, username: 'alex', persistent: false, secure: false, replaces: [] }],
-        ['keep', { token }], ['keep', { token, stamp: null }], ['keep', { token, stamp: 'x'.repeat(1_025) }],
-        ['bridge', bridgeBody({ stamp: 1 })], ['bridge', bridgeBody({ issued: null })], ['bridge', bridgeBody({ expires: '1' })],
-        ['bridge', bridgeBody({ issued: -1 })], ['bridge', bridgeBody({ token: token.slice(1) })], ['bridge', { ...bridgeBody(), secure: undefined }],
-        ['end', { tokens: [token, 'short'] }], ['end', { tokens: null }], ['end', { token }], ['nothing', { token }],
-    ];
-    for (const [route, body] of bad) {
-        const res = await post(route, body);
-        assert.equal(res.status, route === 'nothing' ? 404 : 400, `${route} ${typeof body === 'string' ? body.slice(0, 60) : JSON.stringify(body).slice(0, 80)}`);
-        assert.equal(await res.text(), '');
-    }
-    assert.deepEqual(sessions(file), []);
-});
-
-test('start answers the new cookie and the deletions of the old ones, or 409', async (t) => {
-    const { file, post } = setUp(t);
-    const res = await post('start', startBody({ oldCookies: ['.AspNetCore.Cookies', '.AspNetCore.CookiesC1', '.AspNetCore.CookiesC1'] }));
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('Content-Type')!, /^application\/json/);
-    const { setCookie } = await res.json() as { setCookie: string[] };
-    assert.equal(setCookie.length, 3);
-    assert.equal(setCookie[0], `inv_session=${tokenOf(setCookie[0]!)}; path=/; samesite=lax; httponly`);
-    assert.deepEqual(setCookie.slice(1), [`.AspNetCore.Cookies${DELETED}`, `.AspNetCore.CookiesC1${DELETED}`]);
-    assert.equal(sessions(file)[0]!.Id, sessionId(tokenOf(setCookie[0]!)));
-
-    // "Stay signed in" under HTTPS: 400 days, Secure
-    const stay = await (await post('start', startBody({ persistent: true, secure: true, replaces: [tokenOf(setCookie[0]!)] }))).json() as { setCookie: string[] };
-    assert.deepEqual(stay.setCookie, [`inv_session=${tokenOf(stay.setCookie[0]!)}; expires=Wed, 19 Jan 2028 12:00:00 GMT; path=/; secure; samesite=lax; httponly`]);
-    assert.equal(new Date('Wed, 19 Jan 2028 12:00:00 GMT').getTime(), NOW + 400 * DAY);
-    assert.deepEqual(sessions(file, 'EndedAt IS NOT NULL').map((r) => [r.Id, r.EndedAt]), [[sessionId(tokenOf(setCookie[0]!)), NOW]], 'the replaced sign-in ended');
-
-    const refused = await post('start', startBody({ username: 'ALEX' }));
-    assert.equal(refused.status, 409);
-    assert.equal(await refused.text(), '');
-});
-
-// Since #65 step 8h the sign-in page is Node's own and queues its login push itself: start takes no login flag (an
-// extra field, 400) and queues no push.
-test('start takes no login flag and queues no push; an extra field is 400', async (t) => {
-    const { file, post } = setUp(t);
-    assert.equal((await post('start', startBody())).status, 200);
-    for (const over of [{ login: false }, { login: true }, { Login: true }, { other: true }])
-        assert.equal((await post('start', startBody(over))).status, 400, JSON.stringify(over));
-    assert.equal((await post('start', { ...startBody(), persistent: undefined })).status, 400, 'a required field stays required');
-    assert.equal(sessions(file).length, 1);
-    assert.equal(open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n'], 0);
-});
-
-test('check answers the sign-in or 204, keep 200 or 204, end 200', async (t) => {
-    const { post, lines } = setUp(t);
-    const token = tokenOf(((await (await post('start', startBody())).json()) as { setCookie: string[] }).setCookie[0]!);
-    const res = await post('check', { token });
-    assert.equal(res.status, 200);
-    const body = await res.json() as Record<string, unknown>;
-    assert.deepEqual(Object.keys(body), ['sid', 'userId', 'username', 'name', 'role', 'createdAt', 'persistent', 'csrf']);
-    assert.deepEqual({ ...body, csrf: '' }, {
-        sid: sessionId(token), userId: 1, username: 'alex', name: 'Alex Admin', role: 'Admin', createdAt: ALEX.createdAt, persistent: false, csrf: '',
-    });
-    const unknown = await post('check', { token: newToken() });
-    assert.equal(unknown.status, 204);
-    assert.equal(await unknown.text(), '');
-
-    assert.equal((await post('keep', { token, stamp: 'S1' })).status, 200);
-    assert.equal((await post('keep', { token, stamp: 'S0' })).status, 204);
-    const end = await post('end', { tokens: [token] });
-    assert.deepEqual([end.status, await end.text()], [200, '']);
-    assert.equal((await post('end', { tokens: [token] })).status, 200);
-    assert.equal((await post('end', { tokens: [] })).status, 200);
-    assert.equal((await post('check', { token })).status, 204);
-    assert.ok(lines.every((line) => !line.includes(token) && !line.includes(sessionId(token))), 'no token or id in the log');
-});
-
-test('bridge answers the sign-in with the same token in its cookie, or 204', async (t) => {
-    const { file, post } = setUp(t);
-    const res = await post('bridge', bridgeBody({ secure: true }));
-    assert.equal(res.status, 200);
-    const body = await res.json() as Record<string, unknown>;
-    assert.deepEqual(Object.keys(body), ['sid', 'userId', 'username', 'name', 'role', 'createdAt', 'persistent', 'csrf', 'setCookie']);
-    assert.equal(body['sid'], sessionId('b'.repeat(43)));
-    assert.deepEqual(body['setCookie'], [`inv_session=${'b'.repeat(43)}; path=/; secure; samesite=lax; httponly`]);
-    const again = await post('bridge', bridgeBody());
-    assert.deepEqual((await again.json() as Record<string, unknown>)['setCookie'], [`inv_session=${'b'.repeat(43)}; path=/; samesite=lax; httponly`]);
-    assert.equal(sessions(file).length, 1);
-
-    const stay = await post('bridge', bridgeBody({ token: 'c'.repeat(43), persistent: true, expires: NOW + 29 * DAY }));
-    assert.deepEqual((await stay.json() as Record<string, unknown>)['setCookie'],
-        [`inv_session=${'c'.repeat(43)}; expires=Wed, 19 Jan 2028 12:00:00 GMT; path=/; samesite=lax; httponly`]);
-    const refused = await post('bridge', bridgeBody({ token: 'd'.repeat(43), stamp: 'S0' }));
-    assert.deepEqual([refused.status, await refused.text()], [204, '']);
-});
-
-test('without a database every session route and the sign-out answer 503 and touch no cookie', async (t) => {
-    const { post, logout } = setUp(t, false);
-    const bodies: Record<string, unknown> = {
-        check: { token: 'a'.repeat(43) }, start: startBody(), keep: { token: 'a'.repeat(43), stamp: 'S1' }, bridge: bridgeBody(), end: { tokens: [] },
-    };
-    for (const [route, body] of Object.entries(bodies)) {
-        const res = await post(route, body);
-        assert.deepEqual([res.status, await res.text()], [503, ''], route);
-    }
+test('without a database the sign-out answers 503 and touches no cookie', async (t) => {
+    const { logout } = setUp(t, false);
     const res = await logout(`inv_session=${'a'.repeat(43)}`, 'returnUrl=%2FTerminal');
     assert.equal(res.status, 503);
     assert.deepEqual(res.headers.getSetCookie(), []);
@@ -170,10 +43,11 @@ test('without a database every session route and the sign-out answer 503 and tou
 });
 
 test('the sign-out ends inv_session and the sign-in of a chunked old cookie, and deletes every sign-in cookie', async (t) => {
-    const { file, store, logout, post } = setUp(t);
+    const { file, store, logout } = setUp(t);
     const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     const old = bridgeToken('CfDJ8first-half' + 'second-half');
-    assert.equal((await post('bridge', bridgeBody({ token: old }))).status, 200);
+    addSession(file, { Id: sessionId(old), UserId: 1, Bridged: 1 });
+    assert.notEqual(store!.check(old), null);
     const other = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
 
     const res = await logout(`inv_session=${token}; .AspNetCore.Cookies=chunks-2; .AspNetCore.CookiesC1=CfDJ8first-half; .AspNetCore.CookiesC2=second-half`);
@@ -192,10 +66,11 @@ test('the sign-out ends inv_session and the sign-in of a chunked old cookie, and
 });
 
 test('the sign-out reads the cookies as ASP.NET does', async (t) => {
-    const { store, logout } = setUp(t);
+    const { file, store, logout } = setUp(t);
     const bridged = (value: string): string => {
         const token = bridgeToken(value);
-        assert.notEqual(store!.bridge({ token, userId: 1, username: 'alex', stamp: 'S1', persistent: false, issued: NOW, expires: NOW + HOUR }), null);
+        addSession(file, { Id: sessionId(token), UserId: 1, Bridged: 1 });
+        assert.notEqual(store!.check(token), null);
         return token;
     };
     // A missing chunk: ASP.NET reads the value "chunks-3" itself, and so does Node
@@ -235,24 +110,20 @@ test('the sign-out reads the cookies as ASP.NET does', async (t) => {
     assert.deepEqual([res.status, res.headers.getSetCookie().length], [302, 2]);
 });
 
-test('while another program holds the write lock, a write answers 503 without a body, and the sign-out touches no cookie', async (t) => {
-    const { file, store, post, logout, lines } = setUp(t);
+test('while another program holds the write lock, the sign-out answers 503 without a body and touches no cookie', async (t) => {
+    const { file, store, logout, lines } = setUp(t);
     const token = store!.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     let said: string[] = [];
     const other = open(file);
     other.prepare('BEGIN IMMEDIATE').run();
     try {
-        // Each waits 2 s for the lock
-        const started = await timed(3_000, async () => {
-            const res = await post('start', startBody({ replaces: [token] }));
-            assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text()], [503, '0', '']);
-        });
-        const ended = await timed(3_000, async () => {
+        // It waits 2 s for the lock
+        const took = await timed(3_000, async () => {
             const out = await logout(`inv_session=${token}`, 'returnUrl=%2FTerminal');
             assert.deepEqual([out.status, await out.text(), out.headers.getSetCookie(), out.headers.get('Location')], [503, '', [], null]);
         });
-        for (const took of [started, ended]) assert.ok(took.at(-1)! < 3_000, `start or the sign-out took ${took.join(', ')} ms`);
-        said = [...started.map(() => '/internal/session/start'), ...ended.map(() => '/Auth/Logout')];
+        assert.ok(took.at(-1)! < 3_000, `the sign-out took ${took.join(', ')} ms`);
+        said = took.map(() => '/Auth/Logout');
     } finally {
         other.prepare('ROLLBACK').run();
         other.close();
@@ -261,19 +132,6 @@ test('while another program holds the write lock, a write answers 503 without a 
     assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
         said.map((path) => ['warn', 'sessions-busy', path]));
     assert.ok(lines.every((line) => !line.includes(token) && !line.includes(sessionId(token))), 'no token or id in the log');
-});
-
-test('a start not done within its limit of the request answers 503 without a body and writes neither the sign-in nor its notice', async (t) => {
-    // The limit (2.5 s) shortened to 200 ms; the lock is held 1 s, within the 2 s the start waits for it
-    const { file, post, lines } = setUp(t, true, (store) => ({ ...store, start: (input, deadline) => store.start(input, deadline! - START_LIMIT_MS + 200) }));
-    const { gone } = await holdLock(file, 1_000);
-    const res = await post('start', startBody());
-    assert.deepEqual([res.status, res.headers.get('Content-Length'), await res.text(), res.headers.getSetCookie()], [503, '0', '', []]);
-    await gone;
-    assert.deepEqual([sessions(file).length, open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n']], [0, 0]);
-    assert.deepEqual(lines.map((line) => JSON.parse(line) as Record<string, unknown>).map(({ level, event, path }) => [level, event, path]),
-        [['warn', 'sessions-late', '/internal/session/start']]);
-    assert.equal((await post('start', startBody())).status, 200, 'without the lock it is in time');
 });
 
 // The forms of tests/contract/cases/unsafe-pages-auth.mjs and writes/page-auth.mjs, against what the Razor page answered

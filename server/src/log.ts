@@ -1,14 +1,12 @@
-// Log lines: one JSON object per line on stdout. The .NET app that starts this process reads them into its own log
-// file; `start`, which has no .NET app in front, writes them to that file itself (hosting/log-file.ts). Nothing secret goes
-// into a log line: no key, no request headers.
+// Log lines: one JSON object per line on stdout; the server writes them to its log file too (hosting/log-file.ts). Nothing
+// secret goes into a log line: no key, no request headers.
 
 export type Level = 'debug' | 'info' | 'warn' | 'error';
 
 // time, level and msg are set by log() itself.
 export type Fields = Record<string, string | number | boolean | null> & { time?: never; level?: never; msg?: never };
 
-// When the parent is gone, writing to stdout fails with EPIPE. That must not crash the process: the closed stdin
-// stops it in an orderly way.
+// When whoever reads stdout is gone, writing to it fails with EPIPE. That must not crash the process.
 process.stdout.on('error', () => {});
 // The same for stderr, which hosting/log-file.ts writes to when the log file cannot be written: it may lie on the same full
 // disk, or its reader may be gone.

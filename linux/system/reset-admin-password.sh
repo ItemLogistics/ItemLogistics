@@ -14,7 +14,7 @@
 #
 # The data folder and the port come from the Environment= settings of the unit (INVENTORYSTORE_DATA, and
 # INVENTORYSTORE_PROXY_PORT or Proxy__Port, else 5050). DATA_DIR=... and PORT=... set them by hand instead. Only
-# Environment= lines are read: settings from an EnvironmentFile= or appsettings.json need DATA_DIR and PORT, and so does
+# Environment= lines are read: settings from an EnvironmentFile= need DATA_DIR and PORT, and so does
 # a data folder whose path has spaces. Without PORT the script sends the key only after it checked that the process
 # listening on the port is the service itself, so no other local account can catch it while the service is down.
 #

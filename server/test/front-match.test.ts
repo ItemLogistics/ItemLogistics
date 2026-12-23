@@ -1,13 +1,12 @@
 // The match of a path (src/front/match.ts, #65 step 12): what the .NET server answered to these paths and methods is in
-// the front door records of the contract test; the cases of NodeHostRulesTests.cs stand here too.
+// the front door records of the contract test; the rules for a path that the .NET tests had stand here too.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canonicalPath, decodeOnce, matcher, readTarget, shownPath, type Match } from '../src/front/match.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING, type Hosting } from '../src/routes/hosting.ts';
+import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 
-const match = matcher([...FORWARDED, ...HOSTING]);
-const route = (method: Hosting['method'], pattern: string, more: Partial<Hosting> = {}): Hosting => ({ method, pattern, roles: null, ...more });
+const match = matcher(ROUTES);
+const route = (method: RouteEntry['method'], pattern: string, more: Partial<RouteEntry> = {}): RouteEntry => ({ method, pattern, roles: null, ...more });
 const show = (m: Match): string => (m.kind === 'route' ? `${m.entry.pattern} > ${m.path}` : m.kind === 'method' ? `405 ${m.allow}` : '404');
 
 /** The whole way of a request target: "400", or what the match gives. */
@@ -16,9 +15,9 @@ function ask(target: string, method = 'GET', using = match, host = 'inventar.exa
     return read instanceof Response ? `${read.status}` : show(using(method, read.path));
 }
 
-test('every entry of both tables is matched by its own pattern and by its aliases', () => {
+test('every entry of the table is matched by its own pattern and by its aliases', () => {
     const fill = (pattern: string): string => pattern.replace(/\{\*\*\w+\}/, 'a/b.css').replace(/\{\w+:int\}/g, '7').replace(/\{\w+\}/g, 'Ab-1');
-    for (const entry of [...FORWARDED, ...HOSTING]) {
+    for (const entry of ROUTES) {
         for (const pattern of [entry.pattern, ...entry.aliases ?? []]) {
             for (const path of [fill(pattern), fill(pattern).toUpperCase(), `${fill(pattern)}${pattern === '/' ? '' : '/'}`]) {
                 const found = match(entry.method, path);
@@ -85,7 +84,7 @@ test('a broken escape and one that is no UTF-8 stay as they are', () => {
         assert.equal(decodeOnce(raw), text, raw);
 });
 
-test('which entry wins: a literal, then a value, then a catch-all, in both tables', () => {
+test('which entry wins: a literal, then a value, then a catch-all', () => {
     assert.equal(ask('/GUIDE/INDEX.html'), '/guide/index.html > /guide/index.html');
     assert.equal(ask('/guide'), '/guide/{**path} > /guide/');
     assert.equal(ask('/guide//theme.css'), '/guide/{**path} > /guide//theme.css');

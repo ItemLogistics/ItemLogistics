@@ -76,7 +76,7 @@ async function headersAfter(set: Record<string, string>, call: (c: Context) => v
     return (await app.request('/')).headers;
 }
 
-test('tokenHeaders sets the frame and cache headers, keeping what the page set as SessionCsrf does', async () => {
+test('tokenHeaders sets the frame and cache headers, keeping what the page set', async () => {
     let h = await headersAfter({}, tokenHeaders);
     assert.deepEqual([h.get('X-Frame-Options'), h.get('Cache-Control'), h.get('Pragma')], ['SAMEORIGIN', 'no-cache, no-store', 'no-cache']);
     h = await headersAfter({ 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'No-Cache' }, tokenHeaders);
@@ -92,7 +92,7 @@ test('tokenHeaders sets the frame and cache headers, keeping what the page set a
 });
 
 // What Microsoft.Net.Http.Headers.CacheControlHeaderValue.TryParse (ASP.NET Core 11.0.1) answered for each value: does
-// it parse with no-cache and no-store (kept), or not (SessionCsrf writes its own).
+// it parse with no-cache and no-store (kept), or not (tokenHeaders writes its own).
 const KEPT = ['no-cache,no-store,max-age=10', 'no-cache,no-store,max-age= 5', 'no-cache,no-store,max-age=2147483647',
     'no-cache,no-store,max-stale', 'no-cache,no-store,max-stale=5', 'no-cache,no-store,min-fresh=3', 'no-cache,no-store,public',
     'no-cache,no-store,private', 'no-cache,no-store,private="a"', 'no-cache,no-store,private="a, b"', 'no-cache,no-store,private="a b"',

@@ -16,7 +16,7 @@ const { maskJson } = await import(new URL('../../tests/contract/lib/mask.mjs', i
 const records = JSON.parse(readFileSync(new URL('../../tests/contract/expected/api-v1.json', import.meta.url), 'utf8')) as
     Record<string, { status: number; type: string; body: unknown }>;
 
-test('served as Swashbuckle wrote it, with its content type, to anyone the .NET app forwards', async (t) => {
+test('served as Swashbuckle wrote it, with its content type, to every request that reaches the app', async (t) => {
     const file = stepDb(t, 'api', false);
     for (const [roles, at] of [[null, file], ['Admin', file], ['Viewer', null]] as const) {
         const res = await stepApp(at).call(OPENAPI_PATH, { roles });

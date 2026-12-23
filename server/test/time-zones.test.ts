@@ -1,4 +1,4 @@
-// The time zones of the setup page (lib/time-zones.ts, #65 step 8j): the list the .NET app writes to zones.json, read
+// The time zones of the setup page (lib/time-zones.ts, #65 step 8j): the list of server/data/zones.json, read
 // once; an id counts only exactly as listed; without the file, or with one that cannot be read, an empty list and one
 // warning.
 import assert from 'node:assert/strict';
@@ -39,11 +39,8 @@ test('an empty list: no zones and one warning', (t) => {
     assert.match(warned[0]![0], /empty/);
 });
 
-test('without --zones, without the file or with one of another shape: no zones and one warning', (t) => {
+test('without the file or with one of another shape: no zones and one warning', (t) => {
     const folder = tempFolder(t);
-    const none = collect();
-    assert.equal(loadTimeZones(undefined, none.warn), NO_ZONES);
-    assert.equal(none.warned.length, 1);
     assert.deepEqual([NO_ZONES.options, NO_ZONES.has('Europe/Berlin')], [[], false]);
     const files: [string, string | null][] = [['missing.json', null], ['broken.json', '[{"id":'], ['object.json', '{"id":"Europe/Berlin","display":"x"}'],
         ['no-id.json', '[{"display":"x"}]'], ['empty-id.json', '[{"id":"","display":"x"}]'], ['number.json', '[{"id":"Europe/Berlin","display":1}]']];

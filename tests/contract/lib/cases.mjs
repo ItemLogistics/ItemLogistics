@@ -37,8 +37,7 @@ import { IDENTITIES, SIGNED_IN } from './identities.mjs';
 import { answerDigest, contentType } from './digest.mjs';
 import { bytesAnswer } from './csv-records.mjs';
 import { fingerprintAnswer } from './fingerprint.mjs';
-import { withoutDropped } from './hosting-changes.mjs';
-import hostingChanges from '../changes-hosting.mjs';
+import { ROUTES } from '../../../server/src/routes/table.ts';
 
 export const LANGS = ['de', 'en'];
 const dir = new URL('../', import.meta.url);
@@ -96,11 +95,11 @@ export function templateRegex(template) {
 }
 
 // loadRoutes(): routes.json, routes-extra.json, and a row for each handler of a page Node answers (?handler=, in the
-// page's entry of server/forwarded-routes.json): the app maps one route for the whole page, so it cannot list them.
+// page's entry of server/src/routes/table.ts): the app maps one route for the whole page, so the list has only that.
 // Such a row says derived; routes.test.mjs fails when the app lists the route as well.
 export function loadRoutes() {
     const read = path => JSON.parse(readFileSync(new URL(path, dir), 'utf8'));
-    const derived = read('../../server/forwarded-routes.json').filter(r => r.page && r.handlers).flatMap(r => r.handlers.map(handler =>
+    const derived = ROUTES.filter(r => r.page && r.handlers).flatMap(r => r.handlers.map(handler =>
         ({ method: r.method, path: `${r.pattern}?handler=${handler}`, kind: 'page', roles: r.roles, aliases: [], derived: true })));
     return [...read('routes.json'), ...read('routes-extra.json'), ...derived];
 }
@@ -202,12 +201,10 @@ export function pageRecord(res, fingerprint, options) {
 
 const expectedUrl = area => new URL(`expected/${area}.json`, dir);
 
-// The records of expected/<area>.json. With APP_FRONT=node the header lists in them lose the headers that front never
-// sends (changes-hosting.mjs); expected/hosting.json is judged record by record (live/hosting.test.mjs).
+// The records of expected/<area>.json, {} for an area that has none yet.
 export function readExpected(area) {
     try {
-        const records = JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
-        return process.env.APP_FRONT === 'node' && area !== 'hosting' ? withoutDropped(hostingChanges, records) : records;
+        return JSON.parse(readFileSync(expectedUrl(area), 'utf8'));
     } catch (e) {
         if (e.code === 'ENOENT') return {};
         throw e;

@@ -11,8 +11,7 @@
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
-import { askReload, TUNNELS_KEY } from '../../lib/reload.ts';
-import { UPDATES_KEY } from '../../lib/update-check.ts';
+import { TUNNELS_KEY } from '../../hosting/settings.ts';
 import { switchOn } from '../../lib/settings.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
@@ -32,7 +31,7 @@ import { done, failed, jsonAnswer, signInAgain } from './answer.ts';
 import type { Request, Run, TabContent } from './types.ts';
 
 const MB = 1024 * 1024;
-/** The largest backup the page takes; routes/forwarded.ts gives the .NET app the same limit. */
+/** The largest backup the page takes; routes/table.ts gives the front the same limit. */
 export const MAX_BACKUP_BYTES = 1024 * MB;
 const FILE = /^application\/octet-stream[ \t]*(;|$)/i;
 
@@ -130,13 +129,10 @@ function ownSignIn({ c, deps }: Request): SignedIn | null {
     return null;
 }
 
-/** What the .NET app and the tunnel have to learn after every restore, also when nobody waits for the answer any more. */
-async function tellOthers({ deps }: Request): Promise<void> {
-    askReload('timezone');
+/** A running tunnel stops when the restored data has tunnels switched off, also when nobody waits for the answer any more. */
+async function stopTunnel({ deps }: Request): Promise<void> {
     try {
-        const [updates, tunnels] = deps.db!.read((d) => [switchOn(d, UPDATES_KEY), switchOn(d, TUNNELS_KEY)]);
-        if (!updates) askReload('updates');
-        if (!tunnels) await deps.host.stopTunnel();
+        if (!deps.db!.read((d) => switchOn(d, TUNNELS_KEY))) await deps.host.stopTunnel();
     } catch (error) {
         deps.log('error', 'a running tunnel could not be stopped after a restore', { event: 'restore-tunnel', error: errorText(error) });
     }
@@ -214,7 +210,7 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         }
         r.saved();
         log('info', 'all data was replaced by a backup', { event: 'restore-ended', result: 'restored', user: r.visitor.id });
-        await tellOthers(r);
+        await stopTunnel(r);
         return signedInAnew(r, own);
     }
 

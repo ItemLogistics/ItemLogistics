@@ -1,8 +1,8 @@
 // A page GET (or HEAD) whose handler fails (#65 step 8c, first used by the Node pages of 8f): status 500 with the error page in
-// the frame and one error line with method and path, never the query; nothing the handler set goes out. The headers
-// and the language links are those of .NET's exception handler, which runs /Error with the request's query; the page
-// equals the recorded /Error page of the .NET app; a HEAD gets the same status and headers. Every other route, and a
-// page route asked with another method, keeps the empty 500.
+// the frame and one error line with method, path and the request id that the page shows, never the query; nothing the
+// handler set goes out. The headers and the language links are those of .NET's exception handler, which ran
+// /Error with the request's query; the page equals the recorded /Error page of the .NET app; a HEAD gets the same status
+// and headers. Every other route, and a page route asked with another method, keeps the empty 500.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -51,7 +51,8 @@ test('a failed page GET shows the error page in the frame, with one error line',
         // The language links return to /Error with the request's query, as .NET runs the error page
         if (signedIn) assert.ok(page.includes('href="/language/en?returnUrl=%2FError%3Fsecret%3D1"'));
         assert.ok(!page.includes('%2Fpage'));
-        assert.deepEqual(lines.map((l) => [l.level, l.fields['method'], l.fields['path']]), [['error', 'GET', '/page']]);
+        // The id the page tells the visitor finds the line
+        assert.deepEqual(lines, [{ level: 'error', msg: 'request failed', fields: { method: 'GET', path: '/page', error: 'broken', requestId: 'TRACE-1' } }]);
         assert.ok(!JSON.stringify(lines).includes('secret'));
     }
 });
@@ -79,11 +80,13 @@ test('the error page returns to /Error and the query of the failed page', () => 
 });
 
 test('an API route and a page POST keep the empty 500', async () => {
-    const { request } = app(true);
+    const { lines, request } = app(true);
     for (const [path, method] of [['/api/x', 'GET'], ['/page', 'POST']] as const) {
         const res = await request(path, method);
         assert.equal(res.status, 500);
         assert.equal(await res.text(), '');
+        // No page shows an id, so the line has none
+        assert.deepEqual(lines.pop()?.fields, { method, path, error: 'broken' });
     }
 });
 

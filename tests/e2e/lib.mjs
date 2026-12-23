@@ -5,18 +5,16 @@
 import { createRequire } from 'module';
 import { homedir, tmpdir } from 'os';
 import { basename, dirname, join } from 'path';
-import { execFileSync } from 'child_process';
-import { existsSync, statSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { createHash } from 'crypto';
 import { DatabaseSync } from 'node:sqlite';
 const require = createRequire(import.meta.url);
 const pw = require('playwright-core');
 // The browsers: where PLAYWRIGHT_BROWSERS_PATH points if it is set ("0": inside node_modules, as Playwright has it), else
-// Playwright's default folder. DOTNET: the dotnet that builds ticketforge and runs it, else the one in ~/.dotnet.
+// Playwright's default folder.
 const P = process.env.PLAYWRIGHT_BROWSERS_PATH;
 const C = (P === '0' ? join(dirname(require.resolve('playwright-core/package.json')), '.local-browsers')
   : P || join(homedir(), '.cache/ms-playwright')) + '/';
-export const dotnet = process.env.DOTNET ?? join(homedir(), '.dotnet/dotnet');
 export const exe = { chromium: C + 'chromium-1228/chrome-linux64/chrome', firefox: C + 'firefox-1532/firefox/firefox' };
 export const PASS = 'Local-Test-Only-42!';
 // How long a test waits for something that comes: an answer, a window, a row. Longer than any time the computer of the CI
@@ -218,19 +216,4 @@ export async function restoreFile(who, bytes, token) {
   }
   const r = await fetch(path, { method: 'POST', body: bytes, headers: { ...headers, ...type }, redirect: 'manual' });
   return { status: r.status, location: r.headers.get('location'), cookies: r.headers.getSetCookie() };
-}
-
-// ticketforge(): path of the small tool in ticketforge/ that reads, ages and makes the sign-in cookies from before #65 step 5
-// (.AspNetCore.Cookies, with the keys of the data folder), for the tests of the bridge; built on first use and after a change.
-// Suites side by side share it: the build runs under a lock and checks again inside it, so only one of them builds.
-export function ticketforge() {
-  const h = new URL('.', import.meta.url).pathname, dll = h + '.data/ticketforge/ticketforge.dll';
-  const src = h + 'ticketforge/Program.cs';
-  if (!existsSync(dll) || statSync(src).mtimeMs > statSync(dll).mtimeMs) {
-    mkdirSync(h + '.data', { recursive: true });
-    execFileSync('flock', [h + '.data/ticketforge.lock', 'sh', '-c', '[ "$1" -nt "$2" ] || "$3" build "$4" -c Release -o "$5" --nologo -v q -nodeReuse:false',
-      '-', dll, src, dotnet, h + 'ticketforge', h + '.data/ticketforge'], { stdio: 'ignore',
-      env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', HTTP_PROXY: noNet.server, HTTPS_PROXY: noNet.server } });
-  }
-  return dll;
 }

@@ -1,6 +1,6 @@
 // A stock change (#65 step 10): everything one booking writes, in one BEGIN IMMEDIATE on the shared database file, so it
 // is saved whole or not at all, and no number it checked can change before it writes (server/README.md "One database
-// file"). The .NET app books the same way (StockTransaction.RunAsync) until its last stock writes have moved.
+// file").
 //
 // Every function that books takes a StockChange first, and only bookStock makes one: the type is exported, the class is
 // not, so no write in this folder can run outside the transaction (tests/scripts/stock-writes.test.mjs relies on it).
@@ -95,7 +95,7 @@ export type { StockChange };
  * Books: runs body in one stock change, writes its messages and commits. Any throw rolls everything back. While the
  * database is busy or writes are held (db-access.ts), it is tried again until the deadline, each time with a new change, so
  * body must touch nothing outside; then the busy error is thrown (isBusy) and nothing is booked. request: guard.ts
- * bookingTime(c), so that one the .NET app has given up is not booked, as its client may send it again (null: no request).
+ * bookingTime(c), so that one its client has left, or that waited too long, is not booked, as it may be sent again (null: no request).
  * batch: its pushes become one message (ItemPush). many: thousands of rows, so each statement is prepared only once.
  */
 export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: () => number, body: (change: StockChange) => T,

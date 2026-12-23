@@ -1,5 +1,5 @@
-// The settings of `start` (front/config.ts): the names, their order and what counts as a value, as ProxyOptions.cs and
-// .NET's configuration read them.
+// The settings of `start` (front/config.ts): the names, their order and what counts as a value, as the .NET app's
+// ProxyOptions and .NET's configuration read them.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

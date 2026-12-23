@@ -12,8 +12,7 @@ export const OLD_COOKIE = '.AspNetCore.Cookies';
 export const OLD_COOKIE_NAME = /^\.AspNetCore\.Cookies(C[0-9]+)?$/;
 
 /**
- * The inv_session cookie: HttpOnly, SameSite=Lax, the whole site, Secure only when the site is HTTPS (which only the
- * .NET app knows). "Stay signed in" keeps it as long as browsers allow; otherwise it ends with the browser session.
+ * The inv_session cookie: HttpOnly, SameSite=Lax, the whole site, Secure only when the site is HTTPS. "Stay signed in" keeps it as long as browsers allow; otherwise it ends with the browser session.
  * Either way the server alone decides how long the sign-in counts.
  */
 export function sessionCookie(token: string, persistent: boolean, secure: boolean, now: number): string {

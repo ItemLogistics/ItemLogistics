@@ -7,10 +7,10 @@ import net from 'node:net';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { hostUnderDotnet } from '../src/hosting/under-dotnet.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { registerUpdateCheck, UPDATE_CHECK_PATH, UPDATES_KEY, updatesConfigured } from '../src/lib/update-check.ts';
+import { NO_HOST } from '../src/modules/settings/index.ts';
 import { setting } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -57,7 +57,7 @@ test('any signed-in visitor may ask; 403 without a sign-in, 503 without a databa
 
 test('createApp answers it, with the version of its host', async (t) => {
     const key = 'update-check-test-'.padEnd(43, 'k');
-    const res = await createApp(key, texts, () => {}, { db: dbAccess(signinDb(t)), host: hostUnderDotnet(APP) })
+    const res = await createApp(key, texts, () => {}, { db: dbAccess(signinDb(t)), host: { ...NO_HOST, app: APP } })
         .request(UPDATE_CHECK_PATH, { method: 'POST', headers: { [KEY_HEADER]: key, [ROLES_HEADER]: 'Viewer' } });
     assert.deepEqual(await answer(res), [200, JSON_TYPE, NONE]);
 });

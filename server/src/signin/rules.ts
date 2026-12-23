@@ -23,13 +23,11 @@ export const STAY_COOKIE_MS = 400 * DAY;
 export const KEEP_ROWS_MS = 31 * DAY;
 /** Live sign-ins per account; a new one beyond it ends the least recently renewed (owner decision 15). */
 export const MAX_LIVE_PER_USER = 100;
-/** Clock skew allowed on the times of an old cookie's ticket (the bridge). */
-export const SKEW_MS = 60_000;
 
 /** UserRole of the C# domain, by its stored number. */
 export const ROLES = ['Admin', 'Manager', 'Viewer', 'Staff'] as const;
 
-/** NodeState: the moment of the first sign-in or bridge under a release that has the session service. */
+/** NodeState: the moment of the first sign-in under a release that has the session service (store.ts noOldCookiesFrom). */
 export const BRIDGE_UNTIL_KEY = 'signin.bridge-until';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -47,7 +45,7 @@ export const sessionId = (token: string): string => sha256(token).toString('hex'
 /** The raw CSRF token of a sign-in (base64url of 32 bytes): constant for the sign-in, it dies with it. */
 export const csrfToken = (token: string): string => sha256(`inv_session csrf ${token}`).toString('base64url');
 
-/** The token an old .AspNetCore.Cookies sign-in is swapped for: derived from the whole cookie value (chunks joined). */
+/** The token a release with .NET swapped an old .AspNetCore.Cookies sign-in for: derived from the whole cookie value (chunks joined). */
 export const bridgeToken = (oldCookieValue: string): string => sha256(`inv_session from ${oldCookieValue}`).toString('base64url');
 
 export const lifeMs = (persistent: boolean): number => (persistent ? STAY_MS : SESSION_MS);
@@ -133,23 +131,4 @@ export const trimNet = (text: string): string => trimEnds(text, SPACE);
  */
 export function displayName(user: Pick<UserRow, 'Username' | 'FirstName' | 'LastName'>): string {
     return !isBlank(user.FirstName) || !isBlank(user.LastName) ? trimNet(`${user.FirstName ?? ''} ${user.LastName ?? ''}`) : user.Username;
-}
-
-/** The times of an old cookie's ticket, unix ms. */
-export interface Ticket {
-    readonly issued: number;
-    readonly expires: number;
-    readonly persistent: boolean;
-}
-
-/**
- * Whether an old cookie's ticket may be swapped for a session: not expired, not issued in the future, no longer than
- * the lifetime it claims, and issued before the first sign-in or bridge under a release with the session service
- * (`bridgeUntil`, null before either), so the bridge closes itself once every genuine old cookie has expired, and a
- * ticket forged later with stolen keys is refused.
- */
-export function ticketAllowed(ticket: Ticket, bridgeUntil: number | null, now: number): boolean {
-    const { issued, expires, persistent } = ticket;
-    return Number.isSafeInteger(issued) && Number.isSafeInteger(expires) && expires > now && issued <= now + SKEW_MS
-        && expires - issued <= lifeMs(persistent) + SKEW_MS && issued <= (bridgeUntil ?? now) + SKEW_MS;
 }

@@ -1,4 +1,4 @@
-// The key of /api/local (#65 step 12), as LocalApiSecret.cs checks it: a request comes from a program on this computer
+// The key of /api/local (#65 step 12): a request comes from a program on this computer
 // when it knows the content of local-api.key in the data folder. The key decides; the loopback address is a second
 // condition and proves nothing alone.
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -10,7 +10,7 @@ import { ipv6Bytes } from '../signin/address.ts';
 export const LOCAL_KEY_HEADER = 'X-Local-Secret';
 export const LOCAL_KEY_FILE = 'local-api.key';
 
-/** The key in the data folder, or null: no file, not readable, or not exactly 64 hex characters (LocalApiSecret.Read). */
+/** The key in the data folder, or null: no file, not readable, or not exactly 64 hex characters. */
 export function readLocalKey(dataDir: string): string | null {
     try {
         const text = readFileSync(join(dataDir, LOCAL_KEY_FILE), 'utf8').trim();

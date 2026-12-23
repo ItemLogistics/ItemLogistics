@@ -88,7 +88,7 @@ test('an error nobody caught in the running server: one line, no stack, 1', asyn
     for (const [path, origin, error] of [['/throw', 'uncaughtException', 'thrown later'], ['/reject', 'unhandledRejection', 'rejected later']] as const) {
         const { data } = dataFolder(t);
         const port = await freePort();
-        const running = start(CHILD, { key: null, args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+        const running = start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
         t.after(() => running.kill());
         await running.ready;
         assert.equal((await fetch(`http://127.0.0.1:${port}${path}`)).status, 404);
@@ -104,7 +104,7 @@ test('SIGTERM with a webhook on its way and a client that sent half a request: g
     const target = await receiver(t, [{ hang: true }]);
     addEndpoint(db, `${target.base}/hook`);
     const port = await freePort();
-    const running = start(CHILD, { key: null, args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    const running = start(CHILD, { args: [], env: { ...settings(data, port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     t.after(() => running.kill());
     await running.ready;
     notify(db, 'event', 'item.checkout', { item: { id: 1 } }, Date.now());

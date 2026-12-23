@@ -9,7 +9,7 @@ export function languageScripts(ctx: PageContext): Html {
     return html`${own}<script src="${ctx.assets.asset('/js/i18n.js')}"></script>`;
 }
 
-/** The service worker and "Install as app"; the worker's address carries the .NET app's build (shell context). */
+/** The service worker and "Install as app"; the worker's address carries the build (shell context). */
 export const pwaScript = (ctx: PageContext): Html =>
     html`<script src="${ctx.assets.asset('/js/pwa.js')}" data-sw="${ctx.shell.sw}"></script>`;
 

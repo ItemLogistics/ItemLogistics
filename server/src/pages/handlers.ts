@@ -1,5 +1,5 @@
 // ?handler= on a page (#65 step 9), as Razor Pages reads it: the first value of the query, its name compared ignoring
-// case. A page lists the handlers it answers in its entry of routes/forwarded.ts.
+// case. A page lists the handlers it answers in its entry of routes/table.ts.
 import type { Context } from 'hono';
 import { queryValues } from '../lib/aspnet-query.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';

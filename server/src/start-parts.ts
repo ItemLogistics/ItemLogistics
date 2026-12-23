@@ -1,4 +1,4 @@
-// The parts behind the routes that both commands start, `serve` (main.ts) and `start` (front/start.ts, #65 step 12): the
+// The parts behind the routes (front/start.ts starts them, #65 step 12): the
 // sign-ins, the database access, the online lookups, the notification sender and the plan of the mails. openParts opens
 // them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
 // sends by itself, and stop ends that first when the server stops.
@@ -49,7 +49,7 @@ export function openParts({ db: file, env, texts, log, cleanUp, notify: times, l
     useProxy(env, log);
     const notify = sessions === null ? null : openNotify(file, log, times);
     // The database and the online lookups of the routes of #65 step 7: no database (the routes answer 503) without the
-    // session store, that is without --db, without the file or without its tables.
+    // session store, that is without a file or without its tables.
     const db = stepDbAccess(file, sessions);
     const outbound = createLookups({ log, outbound: times.outbound, second: lookups?.second });
     // The saved lookups (modules/lookup/cache.ts): expired rows and the limits, every hour, beside the session clean-up

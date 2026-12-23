@@ -3,11 +3,10 @@
 // at once and keeps an unchanged one. Only the files of ASSETS are known, never a path from a request; each hash is
 // kept until the file's size or time changes.
 //
-// The folder (wwwroot of the .NET app), the first that applies:
-// 1. serve --wwwroot <folder>: the .NET app passes its web root (#65 step 8d, NodeServer.cs).
-// 2. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
-// 3. ../wwwroot from the server file: the package, app/node/server.mjs beside app/wwwroot.
-// 4. ../../src/InventoryStore.App/wwwroot from the server file: the repository, for src/main.ts and dist/server.mjs.
+// The folder, the first that applies:
+// 1. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
+// 2. ../wwwroot from the server file: the package, app/node/server.mjs beside app/wwwroot.
+// 3. ../../src/InventoryStore.App/wwwroot from the server file: the repository, for src/main.ts and dist/server.mjs.
 // Without the folder or a file the link has no version (as asp-append-version without the file) and one warn line says so.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -33,8 +32,7 @@ export type AssetPath = (typeof ASSETS)[number];
 
 const REPOSITORY_WEBROOT = ['..', '..', 'src', 'InventoryStore.App', 'wwwroot'];
 
-export function webrootFolder(argument: string | undefined, env: Readonly<Record<string, string | undefined>>, serverFolder: string): string {
-    if (argument !== undefined) return argument;
+export function webrootFolder(env: Readonly<Record<string, string | undefined>>, serverFolder: string): string {
     const configured = env['ITEMLOGISTICS_NODE_WEBROOT'];
     if (configured !== undefined && configured !== '')
         return isAbsolute(configured) ? configured : resolve(serverFolder, configured);

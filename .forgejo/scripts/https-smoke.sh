@@ -1,8 +1,7 @@
 #!/bin/sh
-# [FRONT=node|dotnet] https-smoke.sh <app folder> <port>: the check of the local CA's .pfx (docs/https-local-ca.md) with a
-# packed app. Its manual HTTPS mode must load the .pfx that server/src/tls writes, without a password, and serve its
-# certificate. FRONT=dotnet starts InventoryStore.App (Kestrel's listen.UseHttps(path, password) in
-# src/InventoryStore.App/Program.cs), FRONT=node (the default) starts node/server.mjs start (server/src/hosting/certificate.ts):
+# https-smoke.sh <app folder> <port>: the check of the local CA's .pfx (docs/https-local-ca.md) with a packed app. Its
+# manual HTTPS mode must load the .pfx that server/src/tls writes, without a password, and serve its certificate
+# (server/src/hosting/certificate.ts):
 #   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
 #   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx; the package's
 #      server.mjs https use-local turns manual HTTPS on <port> on in the app's own database, as itemlogistics-cert use
@@ -11,20 +10,15 @@
 #      <port> without root and without touching the host's ports; curl fetches /health over HTTPS trusting only that
 #      CA (and must fail without it), and a Node TLS probe compares the served certificate with the one of the .pfx.
 # Skipped, with a notice, where unshare -rn, ip or curl is not available (some CI containers). <app folder> is a packed
-# app/ (package-linux.sh) with node/node and, for FRONT=dotnet, InventoryStore.App.
+# app/ (package-linux.sh) with node/node.
 set -eu
 
 app=$(cd "${1:?usage: https-smoke.sh <app folder> <port>}" && pwd -P)
 port=${2:?usage: https-smoke.sh <app folder> <port>}
 here=$(cd "$(dirname "$0")" && pwd -P)
-front=${FRONT:-node}
 fail() { echo "[https-smoke] $*" >&2; exit 1; }
 skip() { echo "[https-smoke] skipped: $*" >&2; exit 0; }
-case $front in
-  dotnet) set -- ./InventoryStore.App ;;
-  node) set -- node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider node/server.mjs start ;;
-  *) fail "FRONT is dotnet or node, not $front" ;;
-esac
+set -- node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider node/server.mjs start
 command -v curl >/dev/null 2>&1 || skip "no curl"
 command -v ip >/dev/null 2>&1 || skip "no ip (iproute2) to bring up the namespace's loopback"
 unshare -rn sh -c 'ip link set lo up' 2>/dev/null || skip "user and network namespaces (unshare -rn) are not allowed here"
@@ -78,4 +72,4 @@ if curl -s --max-time 5 --resolve "$resolve" "$url" >/dev/null 2>&1; then
 fi
 "$app/node/node" "$here/https-smoke.mjs" probe "$tmp" "$port" >"$tmp/served"
 EOF
-echo "[https-smoke] The app (FRONT=$front) served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2
+echo "[https-smoke] The app served the local CA's .pfx (no password) on port $port: curl --cacert got Healthy, fingerprint $(cat "$tmp/served")" >&2

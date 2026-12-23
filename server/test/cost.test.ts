@@ -1,6 +1,6 @@
 // The cost module in Node (src/modules/cost, #65 step 7e): the item's cost read and saved as the .NET handlers did it
 // (EF's decimal text, only the changed columns written), the body bound before the module check, the 404 for an item
-// that is not there (#65 decision 31), and the valuation with System.Decimal's digits; the roles the .NET app forwards.
+// that is not there (#65 decision 31), and the valuation with System.Decimal's digits; the roles the front hands on.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Db } from '../src/db/sqlite.ts';

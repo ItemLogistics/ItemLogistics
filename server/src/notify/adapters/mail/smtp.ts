@@ -3,7 +3,7 @@
 // whether an error stops the whole mail server for the queue or only the one mail (mailOutcome in index.ts).
 //
 // - The certificate is always checked against the name (or IP address) typed in the settings, with the CAs of Node and
-//   of the system store (NodeServer.cs: --use-system-ca). Nothing turns that off. "starttls" needs the upgrade: without
+//   of the system store (--use-system-ca, see lib/outbound/http.ts). Nothing turns that off. "starttls" needs the upgrade: without
 //   it the session ends before the login and the mail, never in clear text. "none" has no login (mailReady).
 // - The socket is opened here: Node's own lookup reads /etc/hosts first, so a site without DNS works, and several
 //   addresses are tried in turn, each for at most 3 s, also one that stays silent.

@@ -20,7 +20,7 @@ function resultText(ctx: PageContext, { from, to }: Days, results: number): stri
 
 export function* activityTab(ctx: PageContext, days: Days, entries: readonly LogEntry[]): Generator<Html> {
     const { t } = ctx.texts;
-    // An action is stored untranslated; the .NET app marks each where it writes it
+    // An action is stored untranslated (modules/texts/stored.ts)
     const actionText = new Map([...new Set(entries.map((e) => e.action))].map((action) => [action, t(action)]));
     const byText = cultureCompare(ctx.lang);
     const actions = sortBy(actionText, ([, a], [, b]) => byText(a, b));

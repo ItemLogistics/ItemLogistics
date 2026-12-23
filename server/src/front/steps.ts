@@ -1,7 +1,6 @@
 // The steps of the front in one table (#65 step 12), in the order in which pipeline.ts runs them.
 import { challengeAnswer } from '../hosting/acme/challenges.ts';
-import { FORWARDED } from '../routes/forwarded.ts';
-import { HOSTING } from '../routes/hosting.ts';
+import { ROUTES } from '../routes/table.ts';
 import { redirectToTls, requestAddress } from './addresses.ts';
 import { checkFirstRun } from './first-run.ts';
 import { bodyLimits, withBodyLimits } from './limits.ts';
@@ -31,7 +30,7 @@ export const frontSteps = ({ portRedirect, statics, docs }: Pick<Steps, 'portRed
     portRedirect,
     statics,
     language: chooseLanguage,
-    match: matcher([...FORWARDED, ...HOSTING]),
+    match: matcher(ROUTES),
     visitor: checkVisitor,
     token: checkToken,
     docs,

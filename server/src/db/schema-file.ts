@@ -1,6 +1,6 @@
 // schema/sqlite/current.sql: the shape of the database after every migration, as SQLite stores it, with the rows the
-// migrations seed (the m0004 mark), for programs that need the tables without Node (the C# tests apply it,
-// tests/InventoryStore.Tests/Fakes/StockDatabase.cs). Generated: `npm run schema` in server/ writes it after a new
+// migrations seed (the m0004 mark), to read and for the tests, which make their databases from
+// it. Generated: `npm run schema` in server/ writes it after a new
 // migration, and test/db-schema-file.test.ts fails while it is stale.
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

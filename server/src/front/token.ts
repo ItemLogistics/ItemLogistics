@@ -1,4 +1,4 @@
-// The token of the unsafe requests (#65 step 12), as SessionCsrf.cs checks it: every request to a known path that is not
+// The token of the unsafe requests (#65 step 12): every request to a known path that is not
 // GET, HEAD, OPTIONS or TRACE needs it, signed in or not, pages too (the app does not check it again), also with a
 // method the path does not take. Left out are /api/v1 (its key), /api/local (the local key) and POST /api/scan/move for
 // a role that may not book, which the app refuses before anything else.

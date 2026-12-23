@@ -1,15 +1,13 @@
 // The static part of the front door records (hosting.mjs, expected/hosting.json): the file holds exactly the cases, in
-// their order, the list of changes fits it, and the helpers do what they say. Needs no app.
+// their order, and the helpers do what they say. Needs no app.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import entries from './changes-hosting.mjs';
 import { STARTS, runsOf, selection } from './hosting.mjs';
 import { readExpected } from './lib/cases.mjs';
-import { ANY, GONE, hostingExpected, keyPattern, patched, problemsOf, withoutDropped } from './lib/hosting-changes.mjs';
 import { runHosting, staticFiles } from './lib/hosting-run.mjs';
 import { headerOf, rawRequest } from './lib/raw-http.mjs';
 
@@ -21,33 +19,6 @@ test('expected/hosting.json: one record per line, exactly the keys of hosting.mj
     assert.deepEqual(Object.keys(recorded), keys, 'tests/contract/hosting.sh record');
     const lines = readFileSync(new URL('expected/hosting.json', import.meta.url), 'utf8').split('\n');
     assert.equal(lines.length, keys.length + 3, 'one record per line');
-});
-
-test('changes-hosting.mjs fits the records', () => assert.deepEqual(problemsOf(entries, recorded), []));
-
-test('problemsOf names an entry that fits nothing or says nothing', () => {
-    const records = { 'plain|paths/x|viewer': { status: 404, headers: { server: 'K' }, body: '' } };
-    const entry = { id: 'a', issue: 1, step: 12, summary: 's' };
-    const wrong = list => problemsOf(list.map(e => ({ ...entry, ...e })), records).length;
-    assert.equal(wrong([{ keys: ['plain|paths/*|*'], expect: { status: 200 } }, { id: 'b', drops: ['server'] }]), 0);
-    assert.equal(wrong([{ keys: ['plain|paths/y|*'], expect: { status: 200 } }]), 1, 'no record');
-    assert.equal(wrong([{ keys: ['plain|*|viewer'], expect: { status: 404 } }]), 1, 'already the answer');
-    assert.equal(wrong([{ drops: ['x-none'] }]), 1, 'no such header');
-    assert.equal(wrong([{ drops: ['server'] }, { drops: ['server'] }]), 1, 'an id twice');
-    assert.equal(wrong([{ drops: ['server'], summary: '' }, { id: 'c', drops: ['server'], why: 'x' }, { id: 'd' }]), 3);
-});
-
-test('an intended change patches the record, a dropped header goes everywhere', () => {
-    assert.ok(keyPattern('https-{443,8443}|*|anonymous').test('https-443|https/port-80|anonymous'));
-    assert.ok(!keyPattern('plain|*').test('plain|a/b|viewer'), '* stays within one part');
-    assert.deepEqual(patched({ a: 1, b: { c: 2, d: 3 } }, { b: { c: GONE, e: 4 } }), { a: 1, b: { d: 3, e: 4 } });
-    const list = [{ drops: ['server'] }, { keys: ['s|x|*'], expect: { status: 200, body: ANY, headers: { allow: 'GET' } } }];
-    const record = { status: 404, headers: { server: 'K' }, body: '' };
-    assert.deepEqual(hostingExpected(list, 's|x|admin', record, { body: 'new' }), { status: 200, headers: { allow: 'GET' }, body: 'new' });
-    assert.deepEqual(hostingExpected(list, 's|y|admin', record, {}), { status: 404, headers: {}, body: '' });
-    const names = { names: ['cache-control', 'server'], revalidated: 200 };
-    assert.deepEqual(withoutDropped(list, { k: names, w: { answer: { headers: names } }, other: { names: ['server'] } }),
-        { k: { names: ['cache-control'], revalidated: 200 }, w: { answer: { headers: { names: ['cache-control'], revalidated: 200 } } }, other: { names: ['server'] } });
 });
 
 test('HOSTING_STARTS and HOSTING_SKIP choose known names only', () => {

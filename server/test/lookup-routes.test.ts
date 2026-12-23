@@ -1,4 +1,4 @@
-// The routes of the online product lookup in Node (src/modules/lookup, #65 step 7f): the roles the .NET app forwards,
+// The routes of the online product lookup in Node (src/modules/lookup, #65 step 7f): the roles the front hands on,
 // the binding before the module, the module switch, the answers of the barcode lookup, the explorer's list, refresh and
 // delete, and the switch and cache routes, in English and German, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
@@ -168,7 +168,7 @@ test('the writes get what is left of 12 s: a source that answers late and a held
     const deadlines = writeDeadlines();
     const app = await clockedApp(t, { upcitemdb: async (): Promise<Reply> => (await released, [200, UPC()]) }, deadlines.wrap);
     old(app.file, '4000000000031');
-    // Another connection (a write of the .NET app) holds the write lock the whole time
+    // Another connection holds the write lock the whole time
     const lock = new DatabaseSync(app.file);
     lock.prepare('BEGIN IMMEDIATE').run();
     t.after(() => {

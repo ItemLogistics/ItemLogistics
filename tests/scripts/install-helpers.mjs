@@ -1,7 +1,7 @@
 // Helpers of the install.sh tests (install.test.mjs, install-https.test.mjs): a temporary root (IL_ROOT), stand-ins
 // for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname first in PATH that log their calls and
-// answer from files in a state folder, and an unpacked package with the real linux/system folder, with the .NET app or
-// without it (package-linux.sh, FRONT).
+// answer from files in a state folder, and an unpacked package with the real linux/system folder, with the unit of the
+// releases that still had the .NET app or with today's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -19,13 +19,11 @@ export const SH = process.env.IL_TEST_SH || 'sh';
 export const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '26.1218.1000-il';
 export const V2 = '26.1219.0800-il';
-/** The two packages: .NET in front of Node, as the releases up to the switch (#65 step 13) were, and Node alone. */
+/** The two packages: .NET in front of Node, as the releases up to the switch (#65 step 13) were, which installed servers update from, and Node alone. */
 export const FRONTS = ['dotnet', 'node'];
 /** The file in the repository that is a package's unit of the app. */
 export const unitOf = (front) => repo(front === 'node' ? 'linux/system/itemlogistics.service' : 'tests/fixtures/itemlogistics-dotnet.service');
-export const CPUINFO = 'flags\t\t: fpu sse4_1 sse4_2 popcnt avx\n';
-export const LIBS = ['libicuuc.so.76', 'libicui18n.so.76', 'libssl.so.3', 'libatomic.so.1']
-    .map((lib) => `\t${lib} (libc6,x86-64) => /lib/x86_64-linux-gnu/${lib}`).join('\n');
+export const LIBS = '\tlibatomic.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libatomic.so.1';
 
 const STUBS = {
     id: '[ "$1" = -u ] && cat "$STATE/uid" || echo root',
@@ -106,7 +104,6 @@ export function setup(front = 'dotnet') {
     mkdirSync(join(root, 'run/systemd/system'), { recursive: true });
     mkdirSync(join(root, 'proc'));
     mkdirSync(state);
-    writeFileSync(join(root, 'proc/cpuinfo'), CPUINFO);
     writeFileSync(join(state, 'uid'), '0\n');
     writeFileSync(join(state, 'arch'), 'x86_64\n');
     writeFileSync(join(state, 'ldconfig'), `${LIBS}\n`);

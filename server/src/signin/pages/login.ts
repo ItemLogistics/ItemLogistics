@@ -1,5 +1,5 @@
 // GET and POST /Auth/Login, the sign-in page (#65 step 8h; Auth/Login.cshtml before), with the brake on failed
-// sign-ins (brake.ts). The .NET app checks the POST's antiforgery token before it forwards (SessionCsrf.CheckApi).
+// sign-ins (brake.ts). The front checks the POST's antiforgery token first.
 //
 // GET: a signed-in visitor goes on to the local returnUrl (~/x as /x), else Staff to /Terminal and the others to /;
 // anyone else gets the page, with the link to the forgot page while the email module is on and mail is ready.
@@ -12,7 +12,7 @@
 // LastLoginAt and writes the "Login" activity row, or none of them. An account changed since it was read (a new
 // password meanwhile) counts as a wrong password. The answer: 200 {"redirect": ...} with the session cookie and the
 // known-browser cookie (known.ts). The request's 12 s start when the slot is taken; the write waits for the lock up to
-// 10 s of them, below the .NET forwarder's 15 s, else 503 and nothing is counted.
+// 10 s of them, else 503 and nothing is counted.
 import { createHash } from 'node:crypto';
 import type { Context, Hono } from 'hono';
 import { efDate, get, int, run, type Db } from '../../db/sqlite.ts';
@@ -43,13 +43,13 @@ import { isBusy, startIn, type Log, type SessionStore } from '../store.ts';
 import { loginPage } from './views.ts';
 
 export const LOGIN_PATH = '/Auth/Login';
-/** The whole budget of a try from its slot, and the most the write may wait for the lock (below the forwarder's 15 s). */
+/** The whole budget of a try from its slot, and the most the write may wait for the lock; the front sets no limit of its own. */
 export const BUDGET_MS = 12_000;
 export const WRITE_MS = 10_000;
 /** The forgot page (8i): the most of the budget its token write may wait for the lock, and the most a send may take. */
 export const TOKEN_MS = 4_000;
 export const SEND_MS = 10_000;
-/** At most this many old cookies are deleted, as NodeSessionHandler hands on at most 32 names. */
+/** At most this many old cookies are deleted, so the answer's headers stay small. */
 export const OLD_COOKIES = 32;
 const SECRET_READ_MS = 60_000;
 

@@ -6,9 +6,8 @@
 // full, under 500 requests a second with new inputs for 10 s: the event loop and the session checks unhurt. The first two
 // run again when a time was missed (measured), as a machine that stands still misses it once.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setImmediate as nextTurn, setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
@@ -49,9 +48,9 @@ function setUp(t: { after(fn: () => void): void }, brakes?: Brakes) {
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     const check = async () => {
         const started = performance.now();
-        const res = await app.request('/internal/session/check', { method: 'POST', body: JSON.stringify({ token }),
-            headers: { [KEY_HEADER]: KEY, 'Content-Type': 'application/json' } });
-        assert.equal(res.status, 200);
+        // As the front asks for each request (front/visitor.ts), after what the loop already has to do
+        await nextTurn();
+        assert.equal(store.check(token)?.username, 'alex');
         return performance.now() - started;
     };
     const forgot = (input: string) => app.request(new Request('http://node/Auth/ForgotPassword', {

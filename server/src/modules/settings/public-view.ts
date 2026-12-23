@@ -97,7 +97,7 @@ const switchCard = ({ texts: { t, THtml } }: PageContext, raw: Uint8Array | null
             </div>
         </div>`;
 
-/** url: this site as the visitor reached it (the .NET app checked the host), so an address with its scheme */
+/** url: this site as the visitor reached it (the front checked the host), so an address with its scheme */
 const embedCard = ({ texts: { t } }: PageContext, url: string): Html => html`
 
             <div class="col-12">

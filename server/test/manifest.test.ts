@@ -1,5 +1,5 @@
 // The app manifests against the contract test's records of the .NET app (tests/contract/expected/static.json), for
-// every identity and language there. The .NET app passes the language and the roles of a signed-in visitor on.
+// every identity and language there. The front passes the language and the roles of a signed-in visitor on.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { CULTURE_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { terminalAllowed } from '../src/modules/app-manifest/manifest.ts';
 import { contractRecords, forwarded } from './texts-helpers.ts';
 
-// What the .NET app sends for each identity of the contract test: only a cookie sign-in has roles; the API key and the
+// What the front hands on for each identity of the contract test: only a cookie sign-in has roles; the API key and the
 // local API key (identity tray) are not a sign-in for the manifest.
 const ROLES: Readonly<Record<string, string | undefined>> = {
     anonymous: undefined, admin: 'Admin', manager: 'Manager', staff: 'Staff', viewer: 'Viewer', apikey: undefined, tray: undefined,

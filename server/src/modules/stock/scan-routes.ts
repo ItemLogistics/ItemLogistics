@@ -1,7 +1,7 @@
 // "Scan several" (#65 step 10c), answered as the .NET app's ScanEndpoints did (recorded in tests/contract/expected):
 //   POST /api/scan/move              {requestId, rows: [{itemId, quantity, recordId, moveAll}], locationId, check, to, clientId, jobNumber}
 //   GET  /api/scan/move/{requestId}  whether that list was booked; if not, it is discarded and its id books nothing any more
-// The .NET app checks the sign-in and the token, then forwards for every role, because the order here is:
+// The front checks the sign-in and the token (front/token.ts), but lets every role through, because the order here is:
 //   1. the database, who books (visitor.ts): without a readable user 503, nothing is booked
 //   2. 409 when the page is of another account than the one signed in now (another tab): nothing is booked or marked. This
 //      comes before the role, so that the page names its owner also when a Viewer is signed in now. A caller that names no

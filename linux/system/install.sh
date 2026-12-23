@@ -11,8 +11,8 @@
 #
 # Without these options it asks on a terminal; without a terminal it stops and names the option it needs (HTTPS is
 # asked on a first install only, and never set up without a terminal unless --https-local is given).
-# Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries (with .NET also SSE4.2),
-# that the package's Node runs (no noexec mount), curl, ip (without .NET also systemd-notify), the version order, an
+# Every check runs before anything is changed: root, the package, x86-64, systemd, the libraries,
+# that the package's Node runs (no noexec mount), curl, ip, systemd-notify, the version order, an
 # earlier install (kept only disabled, moved only with drop-ins that fit), the free port and the ranges. Then it creates
 # the user itemlogistics, copies the package to /opt/itemlogistics/releases/<version>/ (root's), points current and
 # updater at it, installs the units (app, resume, certificate renewal and its timer), the air-gap drop-in and the
@@ -81,10 +81,8 @@ case $domains in *[!a-zA-Z0-9.,\ -]* | *' --domain -'*) refuse "--domain takes a
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 pkg=$(dirname "$here")
-# Only the package with the .NET app has appsettings.json: its program, and what .NET needs, are checked only then.
-if [ -f "$pkg/appsettings.json" ]; then dotnet=InventoryStore.App; else dotnet=; fi
 # Only -f here: on a noexec mount -x is false too, and the Node run below names that case.
-for f in $dotnet node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
+for f in node/node node/server.mjs node/update.mjs VERSION COMMIT system/itemlogistics.service system/lan-check.mjs \
   system/itemlogistics-update system/itemlogistics-cert system/itemlogistics-update-resume.service \
   system/itemlogistics-cert-renew.service system/itemlogistics-cert-renew.timer; do
   [ -f "$pkg/$f" ] || refuse "$pkg/$f is missing: unpack the whole package"
@@ -116,45 +114,27 @@ esac
 [ ! -e "$UPDATE_DIR/state/state.json" ] || refuse "an update did not end ($UPDATE_DIR/state/state.json); run
   'sudo itemlogistics-update resume' (or start the app, which runs it), then run this again"
 
-# .NET does not start without SSE4.2 and POPCNT.
-if [ -n "$dotnet" ] && ! { grep -qw sse4_2 "$R/proc/cpuinfo" && grep -qw popcnt "$R/proc/cpuinfo"; }; then
-  refuse "the processor lacks SSE4.2 or POPCNT. In a virtual machine, set the CPU type to host or x86-64-v2."
-fi
-
-# .NET loads ICU and OpenSSL with dlopen, which ldd does not show, so ldconfig is asked for them; Node needs libatomic.
-# ldd then finds what the programs link directly, also a C library that is too old ("version ... not found").
-libs=$(ldconfig -p 2>/dev/null || true)
+# Node needs libatomic. ldd then finds everything else it links, also a C library that is too old ("version ... not found").
 missing=
-for lib in 'libicuuc\.so\.[0-9]+' 'libicui18n\.so\.[0-9]+' 'libssl\.so\.3' 'libatomic\.so\.1'; do
-  [ -n "$dotnet" ] || [ "$lib" = 'libatomic\.so\.1' ] || continue
-  printf '%s\n' "$libs" | grep -Eq "^[[:space:]]*${lib}[[:space:]]+\(.*x86-64" \
-    || missing="$missing $(printf '%s' "$lib" | sed 's/\\//g; s/\[0-9\]+/<n>/')"
-done
+ldconfig -p 2>/dev/null | grep -Eq '^[[:space:]]*libatomic\.so\.1[[:space:]]+\(.*x86-64' || missing=" libatomic.so.1"
 if command -v ldd >/dev/null 2>&1; then
-  for f in ${dotnet:+"$pkg/$dotnet"} "$pkg"/*.so "$pkg/node/node"; do
-    [ -f "$f" ] || continue
-    gone=$(ldd "$f" 2>&1 | grep 'not found' | sed 's/^[[:space:]]*//; s/ =>.*//' || true)
-    [ -z "$gone" ] || missing="$missing $(printf '%s' "$gone" | tr '\n' ' ' | sed 's/ $//') (${f#"$pkg"/})"
-  done
+  gone=$(ldd "$pkg/node/node" 2>&1 | grep 'not found' | sed 's/^[[:space:]]*//; s/ =>.*//' || true)
+  [ -z "$gone" ] || missing="$missing $(printf '%s' "$gone" | tr '\n' ' ' | sed 's/ $//') (node/node)"
 fi
 if [ -n "$missing" ]; then
   refuse "libraries are missing:$missing
   Install them while the server still has internet, then run this again:
-    Debian 13:    sudo apt install ${dotnet:+libicu76 libssl3t64 }libatomic1
-    Debian 12:    sudo apt install ${dotnet:+libicu72 libssl3 }libatomic1
-    Ubuntu 24.04: sudo apt install ${dotnet:+libicu74 libssl3t64 }libatomic1"
+    sudo apt install libatomic1"
 fi
 
 # The package's Node checks the ranges below and serves the app; it does not run from a file system mounted noexec.
 env -i "$pkg/node/node" -e '' >/dev/null 2>&1 || refuse "the package's Node ($pkg/node/node) does not run here.
   If $pkg lies on a file system mounted noexec (/tmp often is), unpack the package elsewhere, such as
   in /root, and run it from there."
-# Node runs, so the mount allows programs: the .NET app must be executable too.
-[ -z "$dotnet" ] || [ -x "$pkg/$dotnet" ] || refuse "$pkg/$dotnet is not executable: unpack the package with tar again"
 
 # curl asks /health at the end, ip finds this server's addresses, Node reports to systemd through systemd-notify.
-for tool in curl ip $([ -n "$dotnet" ] || echo systemd-notify); do
-  command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2$([ -n "$dotnet" ] || echo ' systemd')"
+for tool in curl ip systemd-notify; do
+  command -v "$tool" >/dev/null 2>&1 || refuse "$tool is missing: sudo apt install curl iproute2 systemd"
 done
 
 # Version order: the same version again repairs, a newer one updates, an older one is refused.

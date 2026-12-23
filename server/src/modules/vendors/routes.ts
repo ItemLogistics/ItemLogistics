@@ -3,7 +3,7 @@
 //   GET /api/vendors, GET /api/vendors/search?q=, GET /api/vendors/{id:int}   any signed-in visitor
 //   POST /api/vendors, PUT /api/vendors/{id:int}, DELETE /api/vendors/{id:int}   Admin, Manager
 //   POST /api/vendors/quick-create   Admin, Manager, Staff
-// The .NET app checks the sign-in, the role and the token, then forwards. Here, in .NET's order: the module first (off:
+// The front checks the sign-in, the role and the token first. Here, in .NET's order: the module first (off:
 // 404 without a body), then the body (read in the handler, as ReadFromJsonAsync did), then the checks. A body that
 // cannot be read, or has a field of the wrong type, answers 400 {"error": "The request is not valid."} (#80, was a
 // 500); the JSON null reads as no body, so it answers "Name is required.", as before.

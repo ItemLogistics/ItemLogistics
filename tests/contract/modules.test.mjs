@@ -1,18 +1,15 @@
-// The gate of the module-off part (lib/modules.mjs): every place in src/ that asks whether a module is on is listed in
-// modules.json, and every route such a place answers for has a case that is sent with the module off. Needs no server:
+// The gate of the module-off part (lib/modules.mjs): every file under server/src that asks whether a module is on is
+// listed in modules.json, and every route such a file answers for has a case that is sent with the module off. Needs no server:
 // node --test tests/contract/*.test.mjs
 //
 // modules.json holds one record per module:
-//   checks  the owners of the module's checks in src/, exactly as lib/module-checks.mjs finds them; a new check fails
-//           here until it is listed, which is the moment to give its route a case
-//   node    the same for Node: the files under server/src that check the module (lib/node-module-checks.mjs)
-//   routes  every route of Node the module changes, and those of C# whose check the scan cannot tie to them (a helper
-//           method). A check in the file that registers the route is found by the scan, and the gate asks for the route here;
+//   node    the files under server/src that check the module (lib/node-module-checks.mjs); a new one fails here until it
+//           is listed, which is the moment to give its route a case
+//   routes  every route the module changes. A check in the file that registers the route is found by the scan, and the gate asks for the route here;
 //           one in another file (a view, the check of an API key, a handler of a page) is added by hand
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
-// The route of a check is found by routeOf (a minimal API route, or a page handler such as OnPostKitLinkAsync);
-// it and every route in `routes` must be covered by a case tagged with the module (`module` in cases/*.mjs) or by a
+// Every route in `routes` must be covered by a case tagged with the module (`module` in cases/*.mjs) or by a
 // page in `pages`.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,11 +19,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadCases, loadRoutes, matchCase, readExpected, routeIndex } from './lib/cases.mjs';
 import { MODULES, NTFY_KINDS, ntfyOn, offArea, offPlan, pointHook, readModules, switchOff } from './lib/modules.mjs';
-import { routeOf, scanChecks } from './lib/module-checks.mjs';
 import { HELPERS, nodeChecksIn, nodeRouteChecks, scanNodeChecks } from './lib/node-module-checks.mjs';
 import { MODULES as REGISTRY } from '../../server/src/modules/registry.ts';
 import { contractRows, readSources } from '../../server/src/routes/contract-list.ts';
-import { FORWARDED } from '../../server/src/routes/forwarded.ts';
+import { ROUTES } from '../../server/src/routes/table.ts';
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const routes = loadRoutes();
@@ -42,23 +38,10 @@ test('modules.json: one record per module of the app, in the run order, written 
     assert.deepEqual(REGISTRY.map(m => m.key).sort(), [...MODULES].sort(), 'MODULES in lib/modules.mjs and server/src/modules/registry.ts');
     assert.deepEqual(modules.map(m => m.module), MODULES);
     for (const m of modules) {
-        assert.deepEqual(Object.keys(m).filter(k => k !== 'checks'), ['module', 'node', 'routes', 'pages'], m.module);
+        assert.deepEqual(Object.keys(m), ['module', 'node', 'routes', 'pages'], m.module);
         assert.equal(new Set(m.routes).size, m.routes.length, `${m.module}: a route twice`);
         assert.equal(new Set(m.pages).size, m.pages.length, `${m.module}: a page twice`);
     }
-});
-
-// The C# half: this test, `checks` and lib/module-checks.mjs go with the last C#
-test('modules.json lists every module check in src/, and only those; the modules are those of ModuleRegistry.cs', () => {
-    const registry = readFileSync(new URL('../../src/InventoryStore.App/Modules/ModuleRegistry.cs', import.meta.url), 'utf8');
-    const keys = [...registry.matchAll(/new ModuleDescriptor\((?:"(\w+)"|NumberTemplateService\.(ModuleKey))/g)]
-        .map(m => m[1] ?? 'numbers');
-    assert.deepEqual(keys.sort(), [...MODULES].sort(), 'MODULES in lib/modules.mjs and ModuleRegistry.cs');
-    const found = scanChecks(MODULES);
-    for (const m of modules)
-        assert.deepEqual(m.checks, found[m.module] ?? [],
-            `${m.module}: the checks in src/ changed; list them in modules.json and give their routes a case (modules.md)`);
-    assert.deepEqual(Object.keys(found).filter(k => !MODULES.includes(k)), [], 'checks of modules the app does not have');
 });
 
 const ofNode = scanNodeChecks(contractRows(readSources(new URL('../../server/src/', import.meta.url).pathname)));
@@ -97,7 +80,7 @@ test('the scan of Node finds each way to ask for a module, not one in a comment,
         ["const g = (ctx: { modules: ModuleMap }, modules: PageContext['modules']): { modules: ModuleMap } => ({ modules: ctx.modules });", []],
         ["f({ modules: enabledMap(db) }); const modules = db.read((d) => enabledMap(d));", []],
         ["const jobs = whileOn('jobs', body);", ['jobs'], 'modules/stock/read-routes.ts'],
-        ["{ method: 'GET', pattern: '/x', roles: null, module: 'reports' }", ['reports'], 'routes/forwarded.ts'],
+        ["{ method: 'GET', pattern: '/x', roles: null, module: 'reports' }", ['reports'], 'routes/table.ts'],
     ]) assert.deepEqual(scan(text, file), { keys, unread: [] }, text);
     for (const [text, unread, file] of [
         ['moduleOn(open(db), key)', ['moduleOn(open(db), key)']],
@@ -162,7 +145,7 @@ test('a route of Node whose handler checks a module, or that has one in the rout
     const problems = loose.map(({ key, file }) => `${key}: no route of server/src/${file} reaches its check: tie it to one, or move it to another file`);
     for (const { key, route, file } of tied)
         if (!listed.get(key)?.includes(route)) problems.push(`${key}: ${route} checks the module in server/src/${file}, list it in "routes"`);
-    for (const r of FORWARDED.filter(r => r.module))
+    for (const r of ROUTES.filter(r => r.module))
         for (const path of [r.pattern, ...r.aliases ?? []])
             if (!listed.get(r.module)?.includes(`${r.method} ${path}`)) problems.push(`${r.module}: ${r.method} ${path} has the module in the route table, list it in "routes"`);
     assert.deepEqual(problems, []);
@@ -171,7 +154,7 @@ test('a route of Node whose handler checks a module, or that has one in the rout
 
 test('every route a module changes has a case that is sent with the module off', () => {
     const problems = [];
-    for (const { module, checks, routes: listed, pages } of modules) {
+    for (const { module, routes: listed, pages } of modules) {
         const covered = new Set();
         for (const c of areas.flatMap(a => a.cases).filter(c => c.module === module)) covered.add(routeOfCase(c));
         for (const ref of pages) {
@@ -180,10 +163,7 @@ test('every route a module changes has a case that is sent with the module off',
             else if (c.module === module) problems.push(`${module}: ${ref} is tagged with the module, it is no page to list`);
             else covered.add(routeOfCase(c));
         }
-        const derived = checks.map(routeOf).filter(Boolean);
-        for (const r of listed)
-            if (derived.includes(r)) problems.push(`${module}: ${r} is found by the scan, remove it from "routes"`);
-        for (const r of new Set([...derived, ...listed])) {
+        for (const r of listed) {
             if (!routeIds.has(r)) problems.push(`${module}: ${r} is no route in routes.json or routes-extra.json`);
             else if (!covered.has(r)) problems.push(`${module}: ${r} has no case tagged "${module}" and no page in modules.json`);
         }
@@ -194,8 +174,8 @@ test('every route a module changes has a case that is sent with the module off',
 // The routes whose cases are tagged with a module but whose handler does not check it: they answer the same while
 // the module is off. Listed for the reviewer, see modules.md.
 test('tagged routes that do not check their module are listed', t => {
-    for (const { module, checks, routes: listed } of modules) {
-        const checked = new Set([...checks.map(routeOf).filter(Boolean), ...listed]);
+    for (const { module, routes: listed } of modules) {
+        const checked = new Set(listed);
         const loose = new Set(areas.flatMap(a => a.cases).filter(c => c.module === module).map(routeOfCase)
             .filter(r => !checked.has(r)));
         for (const r of [...loose].sort()) t.diagnostic(`${module}: ${r} does not check the module`);

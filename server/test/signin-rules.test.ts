@@ -1,12 +1,12 @@
 // The rules of a sign-in kept in the database (src/signin/rules.ts) on the cases of tests/fixtures/signin-rules.json:
-// the C# rule tests restated for rows of Sessions, the windows of the browser test rv-regression-age, the canonical
-// form of Users.CreatedAt, the bounds of an old cookie's ticket, and fixed vectors of the derived values.
+// the rules of an old cookie restated for rows of Sessions, the windows of the browser test rv-regression-age, the canonical
+// form of Users.CreatedAt, and fixed vectors of the derived values.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
     bridgeToken, canonDate, counts, csrfToken, isToken, lifeMs, newToken, renewDue, RENEW_SESSION_MS, RENEW_STAY_MS, SESSION_MS,
-    sessionId, STAY_COOKIE_MS, STAY_MS, ticketAllowed, type SessionRow, type Ticket, type UserRow,
+    sessionId, STAY_COOKIE_MS, STAY_MS, type SessionRow, type UserRow,
 } from '../src/signin/rules.ts';
 
 const HOUR = 3_600_000;
@@ -19,20 +19,11 @@ interface CountsCase {
     account?: Partial<UserRow> | null;
     expect: 'keep' | 'renew' | 'out';
 }
-interface TicketCase {
-    case: string;
-    persistent: boolean;
-    issuedMs: number | null;
-    expiresMs: number | null;
-    bridgeUntilMs: number | null;
-    allowed: boolean;
-}
 interface Fixture {
     now: string;
     account: UserRow;
     counts: CountsCase[];
     canonDate: { text: string; canon: string; case: string }[];
-    tickets: TicketCase[];
     derive: {
         tokens: { token: string; sessionId: string; csrf: string }[];
         bridge: { oldCookie: string; token: string }[];
@@ -85,17 +76,6 @@ test('canonDate: the shapes EF and .NET write become one, anything else stays as
     assert.equal(canonDate('2026-03-01T08:30:00.25Z'), canonDate('2026-03-01 08:30:00.2500000'));
     assert.notEqual(canonDate('2026-03-01 08:30:00.25'), canonDate('2026-03-01 08:30:00.025'));
 });
-
-for (const c of fixture.tickets) {
-    test(`ticket: ${c.case}`, () => {
-        const ticket = {
-            issued: c.issuedMs === null ? null : now + c.issuedMs,
-            expires: c.expiresMs === null ? null : now + c.expiresMs,
-            persistent: c.persistent,
-        } as unknown as Ticket;
-        assert.equal(ticketAllowed(ticket, c.bridgeUntilMs === null ? null : now + c.bridgeUntilMs, now), c.allowed);
-    });
-}
 
 test('the row id and the CSRF token are derived from the token (fixed vectors)', () => {
     for (const v of fixture.derive.tokens) {

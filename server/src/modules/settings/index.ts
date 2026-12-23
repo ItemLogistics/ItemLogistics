@@ -1,5 +1,5 @@
 // GET and POST /Settings (alias /Settings/Index, HEAD by Hono), the Settings page (#65 step 11; Pages/Settings before): for
-// Admin, Manager and Viewer. The .NET app checks the sign-in, the role of the page and a POST's token before it forwards.
+// Admin, Manager and Viewer. The front checks the sign-in, the role of the page and a POST's token first.
 //
 // ?handler= names a handler (handlers.ts), compared ignoring case, the first value of several. Without one, or with a name the
 // method does not have, the page answers: for a GET with the tab of ?tab= and the messages of the address, for a POST with the

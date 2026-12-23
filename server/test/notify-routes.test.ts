@@ -1,4 +1,4 @@
-// The notification routes of Node (src/notify/routes.ts): the two Test buttons, answered as the .NET handlers answer
+// The notification routes of Node (src/notify/routes.ts): the two Test buttons, answered as the .NET handlers answered
 // them (the shapes recorded in tests/contract/expected). The mail routes: mail-routes.test.ts.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';

@@ -2,12 +2,11 @@
 // notifications,vendors}.ts) against what the contract test recorded of the page: the whole content of each for every
 // role and language, and with the email module off. Then the saved values the forms show, the card of the connections row by
 // row, and the five handlers: the recorded forms again, with their answers and the rows they write, who may use them, odd
-// forms, the protected address, and what the .NET app is told to read again.
+// forms and the protected address.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, type TestContext } from 'node:test';
 import type { HostState } from '../src/hosting/host-state.ts';
-import { RELOAD_HEADER, waitingReloads } from '../src/lib/reload.ts';
 import { NO_ZONES } from '../src/lib/time-zones.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
@@ -21,7 +20,7 @@ const ROLES = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const GENERAL = '?tab=general';
 const NOTIFICATIONS = '?tab=notifications';
 
-/** The .NET app of the contract run names a repository (appsettings.json) and has a proxy in front; stops counts stopTunnel */
+/** The app of the contract run named a repository (appsettings.json) and has a proxy in front; stops counts stopTunnel */
 function host(app: Partial<HostState['app']> = {}): HostState & { stops: number } {
     const state = {
         ...NO_HOST, app: { ...NO_HOST.app, repository: 'owner/name', proxy: { enabled: true, redirectToTls: false }, ...app }, stops: 0,
@@ -181,31 +180,18 @@ test('behind a proxy the certificate is not from Let\'s Encrypt; without a repos
 const poster = (ask: (query?: string, a?: Ask) => Promise<Response>) => (handler: string, form: Record<string, string> = {}, more: Ask = {}): Promise<Response> =>
     ask(`?handler=${handler}`, { form, ...more });
 
-// First of the tests that save a zone: what the .NET app has to read again waits in the memory of this process
-test('SaveGeneral: only an id of the list, exactly as written there; the .NET app reads the zone again after a save', async (t) => {
+test('SaveGeneral: only an id of the list, exactly as written there', async (t) => {
     const { file, ask } = settingsApp(t);
     const post = poster(ask);
-    const wrong = '/Settings?tab=general&error=Please choose a valid time zone.';
     for (const zone of ['Mars/Olympus_Mons', 'europe/berlin', '../Europe/Berlin', '__proto__']) {
         const res = await post('SaveGeneral', { timeZoneId: zone });
-        assert.deepEqual([said(res), stored(file, 'general.timezone'), res.headers.get(RELOAD_HEADER)], [wrong, undefined, null], zone);
+        assert.deepEqual([said(res), stored(file, 'general.timezone')], ['/Settings?tab=general&error=Please choose a valid time zone.', undefined], zone);
     }
-    const saved = await post('SaveGeneral', { timeZoneId: ' Europe/Berlin\t' });
-    assert.deepEqual([stored(file, 'general.timezone'), saved.headers.get(RELOAD_HEADER)], ['Europe/Berlin', 'timezone']);
-    assert.ok(waitingReloads().includes('timezone'), 'waits until an answer was sent completely');
+    await post('SaveGeneral', { timeZoneId: ' Europe/Berlin\t' });
+    assert.equal(stored(file, 'general.timezone'), 'Europe/Berlin');
     const cleared = await post('SaveGeneral', { timeZoneId: '  ' });
-    assert.deepEqual([said(cleared), stored(file, 'general.timezone'), cleared.headers.get(RELOAD_HEADER)],
-        ["/Settings?tab=general&success=Time zone cleared. Times now follow each viewer's device.", null, 'timezone']);
-});
-
-// Before any other test that switches the update check off, for the same reason
-test('SaveInternet: the .NET app takes its notice about a newer version away once the update check is off', async (t) => {
-    const { file, ask } = settingsApp(t);
-    const post = poster(ask);
-    for (const [form, told] of [[{ updates: 'true' }, false], [{}, true]] as const) {
-        const header = (await post('SaveInternet', form)).headers.get(RELOAD_HEADER) ?? '';
-        assert.deepEqual([stored(file, 'privacy.updates'), header.split(', ').includes('updates')], [String(!told), told]);
-    }
+    assert.deepEqual([said(cleared), stored(file, 'general.timezone')],
+        ["/Settings?tab=general&success=Time zone cleared. Times now follow each viewer's device.", null]);
 });
 
 test('without a list of zones the stored one stays chosen, and saving the card keeps it', async (t) => {

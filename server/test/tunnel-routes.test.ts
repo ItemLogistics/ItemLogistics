@@ -10,8 +10,7 @@ import { checkVisitor, visitorHeaders } from '../src/front/visitor.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { PUBLIC_KEY } from '../src/hosting/tunnel/keys.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING } from '../src/routes/hosting.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { call, cookieOf, pageToken, parts, signIn } from './front-call-helpers.ts';
 import { newKey } from './helpers.ts';
 import { rows, setting } from './notify-helpers.ts';
@@ -29,8 +28,8 @@ function served(t: TestContext, own?: HostState) {
     const tunnels = testTunnels(t);
     const p = parts(tunnels.file);
     const key = newKey();
-    const app = createApp(key, texts, () => {}, { sessions: p.sessions, db: dbAccess(tunnels.file), host: own ?? tunnels.host, hosting: true });
-    const match = matcher([...FORWARDED, ...HOSTING]);
+    const app = createApp(key, texts, () => {}, { sessions: p.sessions, db: dbAccess(tunnels.file), host: own ?? tunnels.host });
+    const match = matcher(ROUTES);
     const as = (cookie: Record<string, string>) => async (method: string, name: string, { body, type = 'application/json', language, token = true }: Sent = {}): Promise<[number, string]> => {
         const path = `/api/tunnel/${name}`;
         const user = p.sessions!.check(cookie['Cookie']?.replace('inv_session=', '') ?? '');

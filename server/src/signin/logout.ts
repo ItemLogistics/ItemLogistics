@@ -1,8 +1,7 @@
-// POST /Auth/Logout in Node (#65 step 5). The .NET app forwards it since step 5c (NodeHostRules.Routes; the Razor page
-// that answered it before is gone), after it checked the request's CSRF token; Node does not check it again.
+// POST /Auth/Logout (#65 step 5). The front has checked the request's CSRF token (front/token.ts).
 //
 // It ends every sign-in the browser's cookies map to: inv_session, and the session derived from an old
-// .AspNetCore.Cookies sign-in (possibly in chunks), so a sign-out also ends a sign-in bridged in the same request. It
+// .AspNetCore.Cookies sign-in (possibly in chunks), so a sign-out also ends a sign-in a release with .NET made from it. It
 // always deletes inv_session, the old cookie and every chunk of it the request carried, and redirects to the login
 // page exactly as the Razor page did: RedirectToPage("/Auth/Login", new { returnUrl }) for a local returnUrl
 // (Url.IsLocalUrl), else RedirectToPage("/Auth/Login"), with the no-cache headers the cookie handler's sign-out added.
@@ -13,10 +12,9 @@ import { decodeQueryPart, queryValues } from '../lib/aspnet-query.ts';
 import { empty } from '../lib/answers.ts';
 import { urlEncode } from '../lib/url-encode.ts';
 import { deletion, OLD_COOKIE, oldCookieNames, oldCookieValue, parseCookies, SESSION_COOKIE, sessionValue } from './cookies.ts';
-import { busyAnswer } from './internal-routes.ts';
 import { isLocalUrl } from './local-url.ts';
 import { bridgeToken, isToken } from './rules.ts';
-import type { Log, SessionStore } from './store.ts';
+import { isBusy, type Log, type SessionStore } from './store.ts';
 
 export const LOGOUT_PATH = '/Auth/Logout';
 const LOGIN_PATH = '/Auth/Login';
@@ -154,7 +152,9 @@ export function registerLogout(app: Hono, store: SessionStore | null, log: Log):
         try {
             store.end(candidateTokens(cookieHeader));
         } catch (error) {
-            return busyAnswer(c, log, error);
+            if (!isBusy(error)) throw error;
+            log('warn', 'the database is busy: the sign-out answers 503', { event: 'sessions-busy', path: c.req.path });
+            return empty(c, 503);
         }
 
         const returnUrl = await returnUrlOf(c);

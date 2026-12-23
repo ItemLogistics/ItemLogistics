@@ -1,5 +1,5 @@
 // The first run (#65 step 12): while there is no account, every request goes to the setup page, after the sign-in and
-// the token were checked, as FirstRunMiddleware does. The setup itself, the files its page loads, the two app
+// the token were checked. The setup itself, the files its page loads, the two app
 // manifests, the offline page (the service worker keeps it) and /health are left alone.
 import { scalar } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';

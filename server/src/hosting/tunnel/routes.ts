@@ -12,13 +12,13 @@ import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { bindBody, isJsonNull, type Fields } from '../../lib/json-body.ts';
-import { TUNNELS_KEY } from '../../lib/reload.ts';
 import { switchOn } from '../../lib/settings.ts';
 import { errorText } from '../../log.ts';
 import type { Texts, Translate } from '../../modules/texts/catalog.ts';
 import type { Log } from '../../signin/store.ts';
 import { language, roles } from '../../visitor.ts';
 import type { HostState, TunnelStart } from '../host-state.ts';
+import { TUNNELS_KEY } from '../settings.ts';
 
 const MAX_BODY = 64 * 1024;
 const NAMED = { token: 'string', publicUrl: 'string?' } as const;
@@ -67,10 +67,12 @@ export function registerTunnelRoutes(app: Hono, db: DbAccess | null, texts: Text
         const given = await body(c, t, NAMED, 'token', t('Token is required.'));
         return given instanceof Response ? given : { kind: 'named', token: given.token ?? '', url: given.publicUrl };
     });
-    for (const kind of ['localtunnel', 'serveo'] as const) start(`/api/tunnel/start-${kind}`, async (c, t) => {
+    const named = (kind: 'localtunnel' | 'serveo') => async (c: Context, t: Translate): Promise<TunnelStart | Response> => {
         const given = await body(c, t, SUBDOMAIN, 'subdomain', t('Subdomain is required.'));
         return given instanceof Response ? given : { kind, subdomain: given.subdomain ?? '' };
-    });
+    };
+    start('/api/tunnel/start-localtunnel', named('localtunnel'));
+    start('/api/tunnel/start-serveo', named('serveo'));
     app.post('/api/tunnel/generate-serveo-key', key(false));
     app.post('/api/tunnel/regenerate-serveo-key', key(true));
     app.post('/api/tunnel/stop', admin(async (c) => {

@@ -1,4 +1,4 @@
-// The vendors API in Node (src/modules/vendors, #65 step 7e): the roles the .NET app forwards, the module switch, the
+// The vendors API in Node (src/modules/vendors, #65 step 7e): the roles the front hands on, the module switch, the
 // body rules (the JSON null, a broken body, a field of the wrong type), the trims, the update and delete answers, the
 // delete that unlinks the visits, the search and the quick create, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave).
@@ -26,7 +26,7 @@ const ROUTES: [string, 'GET' | 'POST' | 'PUT' | 'DELETE', string[]][] = [
     ['/api/vendors/quick-create', 'POST', ['Admin', 'Manager', 'Staff']],
 ];
 
-// A visitor the .NET app signed in has the roles header (a signed-in route takes any, also none); without it: 403
+// The front sends the roles header for a visitor who is signed in (a signed-in route takes any, also none); without it: 403
 test('every route needs the key and one of its roles; without a database 503', async (t) => {
     const file = stepDb(t, 'maintenance');
     const { call } = stepApp(file);

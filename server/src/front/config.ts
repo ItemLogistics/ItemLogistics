@@ -1,6 +1,6 @@
 // The settings of `server.mjs start` (#65 step 12, PR 12b-1): all of them come from the environment, with the names the
-// units, their drop-ins and the updater use (update/service.ts servicePort), read as ProxyOptions.cs and .NET's
-// configuration read them. A wrong value ends the start with 2 (ConfigError).
+// units, their drop-ins and the updater use (update/service.ts servicePort), read by the
+// rules of .NET's configuration. A wrong value ends the start with 2 (ConfigError).
 import { readFileSync } from 'node:fs';
 import { isIPv4, isIPv6 } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -110,7 +110,7 @@ export function frontConfig(env: Env, serverFolder: string, parent = `/proc/${pr
     return {
         dataDir, development, proxy,
         database: join(dataDir, development ? 'inventory-dev.db' : 'inventory.db'),
-        webroot: webrootFolder(undefined, env, serverFolder),
+        webroot: webrootFolder(env, serverFolder),
         commit: packaged(serverFolder, 'COMMIT'),
         info: {
             version: packaged(serverFolder, 'VERSION') || 'dev',

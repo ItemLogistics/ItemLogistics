@@ -48,16 +48,15 @@ test('a missing file links without a version and warns once; a changed file gets
     assert.equal(warnings.length, 1);
 });
 
-test('the folder: --wwwroot, then ITEMLOGISTICS_NODE_WEBROOT, then ../wwwroot beside the package, then the repository', (t) => {
+test('the folder: ITEMLOGISTICS_NODE_WEBROOT, then ../wwwroot beside the package, then the repository', (t) => {
     const app = mkdtempSync(join(tmpdir(), 'itemlogistics-app-'));
     t.after(() => rmSync(app, { recursive: true, force: true }));
     const node = join(app, 'node');
     mkdirSync(node);
-    assert.equal(webrootFolder('/given', { ITEMLOGISTICS_NODE_WEBROOT: '/env' }, node), '/given');
-    assert.equal(webrootFolder(undefined, { ITEMLOGISTICS_NODE_WEBROOT: '/env' }, node), '/env');
-    assert.equal(webrootFolder(undefined, { ITEMLOGISTICS_NODE_WEBROOT: 'rel' }, node), join(node, 'rel'));
-    assert.equal(webrootFolder(undefined, {}, join(REPOSITORY_WEBROOT, '..', '..', '..', 'server', 'src')), REPOSITORY_WEBROOT);
-    assert.equal(webrootFolder(undefined, { ITEMLOGISTICS_NODE_WEBROOT: '' }, join(REPOSITORY_WEBROOT, '..', '..', '..', 'server', 'dist')), REPOSITORY_WEBROOT);
+    assert.equal(webrootFolder({ ITEMLOGISTICS_NODE_WEBROOT: '/env' }, node), '/env');
+    assert.equal(webrootFolder({ ITEMLOGISTICS_NODE_WEBROOT: 'rel' }, node), join(node, 'rel'));
+    assert.equal(webrootFolder({}, join(REPOSITORY_WEBROOT, '..', '..', '..', 'server', 'src')), REPOSITORY_WEBROOT);
+    assert.equal(webrootFolder({ ITEMLOGISTICS_NODE_WEBROOT: '' }, join(REPOSITORY_WEBROOT, '..', '..', '..', 'server', 'dist')), REPOSITORY_WEBROOT);
     mkdirSync(join(app, 'wwwroot'));
-    assert.equal(webrootFolder(undefined, {}, node), join(app, 'wwwroot'));
+    assert.equal(webrootFolder({}, node), join(app, 'wwwroot'));
 });

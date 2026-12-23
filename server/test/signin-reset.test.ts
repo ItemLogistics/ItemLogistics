@@ -176,7 +176,7 @@ test('the hash runs in the turns of the sign-in page with no lock held; no turn 
     assert.equal((await locked.app.request(reset(token))).status, 302, 'the link was still open');
 });
 
-test('the 12 s budget: a slow hash leaves the write only what is left of it, so the answer comes before the forwarder gives up', async (t) => {
+test('the 12 s budget: a slow hash leaves the write only what is left of it', async (t) => {
     // The hash takes 550 ms of a 700 ms budget counted from the POST's start, so the write may wait 150 ms at most (writeMs alone
     // would give it 5 s, a budget counted after the hash 700 ms)
     const s = setUp(t, { writeMs: 5_000, budgetMs: 700, hash: async (pw) => {

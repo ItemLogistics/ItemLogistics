@@ -81,6 +81,12 @@ body #term-app {
     #theme-toggle + .topnav-divider { display: none !important; }
 }
 
+/* ── Settings, Locations: the switch of the check place and the four buttons need the width, the count is in the list of
+   items its first button opens. */
+@media (max-width: 575.98px) {
+    table:has([data-check-place]) :is(th, td):nth-child(2) { display: none; }
+}
+
 /* A tablet upright has the links and the larger buttons in the bar: the icon alone stands for the name. */
 @media (min-width: 768px) and (max-width: 1199.98px) and (pointer: coarse) {
     .topnav-brand span { display: none; }

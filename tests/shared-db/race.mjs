@@ -43,11 +43,11 @@ const START = 100_000;
 // Short, so that a long write (a restore) does not hold a worker; the retries cover a busy moment.
 const BUSY_MS = 2000, RETRIES = 10;
 
-// The way EF writes a date: UTC, without "Z", up to seven digits after the second.
+// The way the app writes a date: UTC, without "Z", up to seven digits after the second.
 const efDate = (d = new Date()) => d.toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
 const dbFile = dir => join(dir, 'inventory-dev.db');
 const run = (db, sql) => db.prepare(sql).run();
-// The accounts of SIGNINS, and their password hashed as PasswordHasher.cs does
+// The accounts of SIGNINS, and their password hashed as server/src/signin/password.ts does
 const SIGNIN_USERS = [1, 2, 3, 4, 5].map(n => `race-signin-${n}`);
 const SIGNIN_PASSWORD = 'Race-Signin-Only-42!';
 const RESET_USER = 'race-reset';
@@ -123,7 +123,7 @@ function seed(dir) {
     db.close();
 }
 
-// The accounts of SIGNINS and of the reset, their password hashed as PasswordHasher.cs does
+// The accounts of SIGNINS and of the reset, their password hashed as server/src/signin/password.ts does
 function addAccounts(db, now) {
     for (const name of [...SIGNIN_USERS, RESET_USER])
         db.prepare(`INSERT INTO Users (Username, FirstName, LastName, PasswordHash, Role, IsActive, CreatedAt, SecurityStamp)

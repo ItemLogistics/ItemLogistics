@@ -89,7 +89,7 @@ test('not in time: 503 DATABASE_BUSY in the envelope and a warning, nothing book
     assert.equal(quantity(), 9);
 });
 
-test('a request the .NET app has given up is not booked, also when it was waiting for the lock', async (t) => {
+test('a request sent on too long ago or left by its client is not booked, also when it was waiting for the lock', async (t) => {
     t.after(releaseWrites);
     const { file, item, call, quantity } = fixture(t);
     const { key } = addKey(file, 'gone');

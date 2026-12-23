@@ -1,6 +1,6 @@
 // The booking routes of one item (src/modules/stock/book-routes.ts, #65 step 10a): the roles, who books (X-Internal-User,
 // 503 without a readable one), the bodies, the answers, a refusal as plain text in the visitor's language, and a database
-// that stays busy, and a request the .NET app has given up (as processes: tests/node-host/stopped.test.mjs).
+// that stays busy, and a request its caller has given up.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -114,7 +114,7 @@ test('a database that stays busy: 503 with the text, nothing booked; any other e
     assert.equal(rows(s.file, 'SELECT count(*) AS n FROM CheckoutRecords')[0]!['n'], 0);
 });
 
-test('a request the .NET app has given up is not booked by any of the seven, also when it was waiting for the lock', async (t) => {
+test('a request its caller has given up is not booked by any of the seven, also when it was waiting for the lock', async (t) => {
     t.after(releaseWrites);
     const f = fixture(t);
     const out = await taken(f), lost = await taken(f);

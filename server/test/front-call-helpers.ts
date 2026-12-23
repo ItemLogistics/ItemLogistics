@@ -4,18 +4,17 @@ import type { HttpBindings } from '@hono/node-server';
 import type { FrontCall, FrontParts } from '../src/front/pipeline.ts';
 import type { Match } from '../src/front/match.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING, type Hosting } from '../src/routes/hosting.ts';
+import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { mask } from '../src/signin/csrf.ts';
 import { csrfToken } from '../src/signin/rules.ts';
 import { createSessionStore, type SignedIn } from '../src/signin/store.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, NOW } from './signin-helpers.ts';
 
-export const TABLES: readonly Hosting[] = [...FORWARDED, ...HOSTING];
+export const TABLES: readonly RouteEntry[] = ROUTES;
 
 /** The entry of a route: "POST /api/scan/move". */
-export function entry(name: string): Hosting {
+export function entry(name: string): RouteEntry {
     const found = TABLES.find((r) => `${r.method} ${r.pattern}` === name);
     if (found === undefined) throw new Error(`no route ${name}`);
     return found;

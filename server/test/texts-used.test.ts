@@ -1,4 +1,4 @@
-// The texts used in pages, scripts and services against the translations (#65 step 13, from TextCatalogTests.cs): every
+// The texts used in pages, scripts and services against the translations (#65 step 13): every
 // text is translated, no translation is left over, a translation keeps the placeholders and the markup of its text, and
 // a text is one whole literal, as a joined one could never be found. Read from the source: t('...'), N('...') and
 // THtml('...') with a literal first, tn(n, 'one', 'many') with two, in TypeScript and in the scripts of the pages.
@@ -22,15 +22,22 @@ function files(dir: string, kinds: RegExp): string[] {
 const NODE = readdirSync(join(ROOT, 'server/src'), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => relative(ROOT, join(e.parentPath, e.name))).sort();
 const SCRIPTS = files('src/InventoryStore.App/wwwroot/js', /\.js$/);
-// The texts only the C# still uses, so that none of them counts as left over. This line goes with the last C# (step 14)
-const DOTNET = files('src', /\.(?:cs|cshtml)$/).filter((f) => !f.endsWith('/HtmlTexts.cs'));
+
+// Translated for the messages of the tunnels, which come with PR 12f: it takes this list away
+const TUNNELS = [
+    'Cannot reach serveo.net: {0}. Check port 22 is not blocked.', 'localtunnel.me returned an unexpected response.', 'No output received within 45s.',
+    'Port forwarding rejected: {0}', 'Process exited (code {0}) with no output.', 'Serveo tunnel failed.',
+    'SSH auth failed (Permission denied). Make sure your public key is added to your Serveo account at console.serveo.net.',
+    'SSH key not found. Complete the Serveo setup in Settings first.',
+    'ssh not found: ssh not found. Install the OpenSSH client (e.g. sudo apt install openssh-client).',
+    "Subdomain '{0}' is already in use. Choose a different name.", 'Tunnel did not return a URL within 30 seconds.',
+    'Tunnel process exited early — check your token.',
+];
 
 const LITERAL = String.raw`(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')`;
 const USED = [
     String.raw`\b(?:T|THtml|N|t)\(\s*${LITERAL}`,
     String.raw`\b(?:Tn|tn)\((?:[^,()"']|\([^()]*\))+,\s*${LITERAL}\s*,\s*${LITERAL}`,
-    // The messages of a form's rules in C#
-    String.raw`\b(?:Required|MinLength|MaxLength|StringLength|Range|EmailAddress)\([^)\r\n]*ErrorMessage = ${LITERAL}`,
 ];
 const JOINED = String.raw`\b(?:(?:T|THtml|N|t)\(\s*(?:${LITERAL}\s*\+|[$\x60@]).*|(?:Tn|tn)\([^)\r\n]*(?:\$"|\x60|"\s*\+|'\s*\+).*)`;
 
@@ -47,7 +54,7 @@ const joinedIn = (source: string): string[] => [...source.matchAll(new RegExp(JO
 
 /** Each text with the first file that uses it. */
 const used = new Map<string, string>();
-for (const file of [...NODE, ...SCRIPTS, ...DOTNET])
+for (const file of [...NODE, ...SCRIPTS])
     for (const text of usedIn(readFileSync(join(ROOT, file), 'utf8'))) if (!used.has(text)) used.set(text, file);
 
 const translations = LANGUAGES.filter((code) => code !== DEFAULT_LANGUAGE)
@@ -67,7 +74,7 @@ for (const [code, catalog] of translations) {
     });
 
     test(`${code}: no translation is left over`, () => {
-        assert.deepEqual([...catalog.keys()].filter((text) => !used.has(text)), []);
+        assert.deepEqual([...catalog.keys()].filter((text) => !used.has(text) && !TUNNELS.includes(text)), []);
     });
 
     test(`${code}: a translation is not empty and has the placeholders and the markup of its text`, () => {
@@ -77,7 +84,7 @@ for (const [code, catalog] of translations) {
 }
 
 test('every text is one whole literal: none is joined with + or built from a template', () => {
-    assert.deepEqual([...NODE, ...SCRIPTS, ...DOTNET].flatMap((file) => joinedIn(readFileSync(join(ROOT, file), 'utf8')).map((found) => `${file}: ${found}`)), []);
+    assert.deepEqual([...NODE, ...SCRIPTS].flatMap((file) => joinedIn(readFileSync(join(ROOT, file), 'utf8')).map((found) => `${file}: ${found}`)), []);
 });
 
 test('the rules find each way of writing a text', () => {

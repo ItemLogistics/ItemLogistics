@@ -4,8 +4,8 @@
 // The rule for every route that goes online: never hold a transaction across a network call. Fetch first, then open
 // the write, check the parent rows again inside BEGIN IMMEDIATE (a restore may have replaced the data meanwhile) and
 // write. A write blocks the event loop while it waits for the lock, so each try waits at most TRY_MS, and the tries go
-// on with the event loop free in between, up to the deadline: 12 s by default, below the forwarder's 15 s
-// (NodeForwarding), so every wait the forwarder still lets through is kept. EF waited 30 s (SharedDatabase).
+// on with the event loop free in between, up to the deadline: 12 s by default. Then the
+// visitor gets an answer instead of waiting on, as nothing after it does: the front has no time limit for an answer of the app.
 //
 // Reads open the file read-only, so a read never creates a missing file (a write would; stepDbAccess keeps the step-7 routes
 // away from a file that is missing or has no tables at the start).
@@ -16,10 +16,10 @@
 // is in the restore's safety copy. A writer that opens the file itself (signin/store.ts, notify/) is not held back: a stock
 // change must never be one.
 //
-// A write that carries the signal of its request (every stock change, stock/change.ts) is not made for a request the .NET app
-// has given up: its client was told that it failed and may send it again. Node can stand still anywhere, for 15 s or more
-// (NodeForwarding), so its deadline counts from the time the app sent the request on (guard.ts bookingTime) and is looked at
-// before every try and once more before the COMMIT; the signal ends the wait for a client that left.
+// A write that carries the signal of its request (every stock change, stock/change.ts) is not made for a request whose
+// client has left or has waited too long: it may send the request again. Node can stand still anywhere, for many seconds, so
+// the deadline counts from the time the front sent the request on (guard.ts bookingTime) and is looked at before every try and
+// once more before the COMMIT; the signal ends the wait for a client that left.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
 import { errorText } from '../log.ts';
@@ -132,7 +132,7 @@ export function dbAccess(file: string): DbAccess {
 }
 
 /**
- * One connection that does nothing, held open while the server runs without the .NET app, whose pool had one: SQLite writes the
+ * One connection that does nothing, held open while the server runs: SQLite writes the
  * -wal file back and deletes it when the last connection closes, so without it nearly every request would pay for that. It
  * is in no transaction, so it holds up no writer, checkpoint or restore. Returns what closes it, the last of all: the -wal file
  * is written back then.
@@ -150,7 +150,7 @@ export function holdOpen(file: string, log: Log): () => void {
 }
 
 /**
- * The database access of the step-7 routes for `serve --db file`, or null (guard.ts: they answer 503). It is there only when
+ * The database access of the step-7 routes for the database file, or null (guard.ts: they answer 503). It is there only when
  * the session store opened (openSessionStore): the file exists and has the tables. Otherwise no route opens the file,
  * so none answers 500 or creates an empty file at the path.
  */

@@ -13,8 +13,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// The stock group of #65 ("Data"): the tables Node takes over together. InventoryItems because an EF update writes
-// every column, the counters too.
+// The stock group of #65 ("Data"): the tables a booking writes together.
 export const stockTables = ['InventoryItems', 'CheckoutRecords', 'KitCheckouts', 'KitConsumableAllocations',
     'MaintenanceVisits', 'StockMovements', 'NumberTemplates', 'ScanRequests', 'Locations', 'Clients',
     'CheckPlaces', 'CheckRecords'];

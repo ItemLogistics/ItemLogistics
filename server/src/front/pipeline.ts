@@ -1,6 +1,6 @@
 // The steps a request goes through before the app, in the order .NET's pipeline had them (#65 step 12): createFront runs
-// them, steps.ts names them. Then the app is called in this process with the X-Internal-* headers .NET sent it, so no
-// route knows which of the two is in front.
+// them, steps.ts names them. Then the app is called in this process with the internal key and the X-Internal-*
+// headers, which no client can send.
 //
 //   head and target of the request, challenge, address, tlsRedirect, portRedirect, statics, language, match, visitor, token, docs, firstRun, app
 //
@@ -162,7 +162,7 @@ async function answer(request: Request, env: HttpBindings, parts: FrontParts, st
     if (match.kind === 'method') return new Response(null, { status: 405, headers: { Allow: match.allow } });
     if (!isError) return callApp(call, match.path, request.method, parts, steps);
     if (request.method === 'OPTIONS') return new Response(null, { status: 200 });
-    // In a frame like a page; its entry does not say so, because the route list has no HEAD row for it (routes/hosting.ts)
+    // In a frame like a page; its entry does not say so, because the route list has no HEAD row for it (routes/table.ts)
     call.match = { ...match, entry: { ...match.entry, page: true } };
     return callApp(call, match.path, request.method === 'HEAD' ? 'HEAD' : 'GET', parts, steps);
 }

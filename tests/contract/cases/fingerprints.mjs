@@ -14,8 +14,8 @@
 //     location (pages-data)
 //   - every other page with the frame, its body as a hash only (bodyHashOnly): it shows that the frame leaves the body
 //     alone; the later steps read the body when they move the page
-// Pages without the frame are fingerprinted whole: a Razor file that sets Layout = null, or a Node template that never
-// calls layout() (server/src/pages/; cases.test.mjs checks the list).
+// Pages without the frame are fingerprinted whole: a template that never calls layout()
+// (server/src/pages/; cases.test.mjs checks the list).
 import { SIGNED_IN } from '../lib/identities.mjs';
 
 const ANON = ['anonymous'];

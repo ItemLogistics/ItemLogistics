@@ -8,8 +8,9 @@
 //   POST /api/inventory/quick-add   QUICK             the item's status       the scan window's new item
 // The order of the checks and the answers are those of the bookings (book-routes.ts): the role, who books, the body, then
 // the change in one transaction. An edit of an item whose stock changed while the form was open answers 409 {error,
-// currentQuantity}; every other refusal 400 with its text as text/plain. A busy database, or a request the .NET app has given
-// up (guard.ts bookingTime), answers 503 and writes nothing, so an item sent again is not made twice.
+// currentQuantity}; every other refusal 400 with its text as text/plain. A busy database, or a request whose time
+// for a booking is over (guard.ts bookingTime: 12 s after the front sent it on, or the client left), answers 503 and
+// writes nothing, so an item sent again is not made twice.
 import type { Context, Hono } from 'hono';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';

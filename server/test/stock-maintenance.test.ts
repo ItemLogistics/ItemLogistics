@@ -91,12 +91,16 @@ test('what is refused writes nothing', async (t) => {
         [f.out({ quantity: 6 }), 'Only 5 available. Cannot send out 6 for maintenance.'], [f.back(), 'This item is not currently out for maintenance.'],
         [f.book((c) => takeBack(c, 999, null)), 'Item not found.']] as const) assert.equal(await refusal(booking), text);
     assert.equal(f.everything(), before);
+    // The log is written last, when the visit and the count are there
+    sql(f.file, "CREATE TRIGGER Refuse BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    assert.equal(await refusal(f.out()), 'disk full');
+    assert.equal(f.everything(), before);
+    sql(f.file, 'DROP TRIGGER Refuse');
     // Two at once: one visit at a time
     const both = await Promise.allSettled([f.out(), f.out()]);
     assert.deepEqual([both.filter((r) => r.status === 'fulfilled').length, f.visits().length, f.away()], [1, 1, 1]);
     const out = f.everything();
     assert.equal(await refusal(f.out()), 'This item is already out for maintenance.');
-    // The log is written last, when the visit and the count are there
     sql(f.file, "CREATE TRIGGER Refuse BEFORE INSERT ON ActivityLogs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
     assert.equal(await refusal(f.back()), 'disk full');
     assert.equal(f.everything(), out);

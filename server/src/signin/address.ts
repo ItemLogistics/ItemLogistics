@@ -1,6 +1,6 @@
-// The network address the sign-in brake counts a try under (#65 step 8h, brake.ts): the client's address as the .NET
-// app saw it after its forwarded-headers step (the shell context's "client"), in one form per client:
-//   - the zone the .NET app writes after a link-local address (fe80::1%2) is cut off first;
+// The network address the sign-in brake counts a try under (#65 step 8h, brake.ts): the client's address as the front
+// found it after the forwarded headers (front/addresses.ts, the shell context's "client"), in one form per client:
+//   - the zone after a link-local address (fe80::1%2) is cut off first;
 //   - an IPv4 address counts by itself, also when it comes as an IPv4-mapped IPv6 address (::ffff:192.0.2.1);
 //   - an IPv6 address of the local network counts by its full address: link-local (fe80::/10), unique local
 //     (fc00::/7) and every address inside one of the server's own IPv6 prefixes (its interfaces, read at most once a

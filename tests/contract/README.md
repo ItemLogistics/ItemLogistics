@@ -12,13 +12,12 @@ tests/contract/run.sh             # compare with expected/, port 7190 (PORT=7191
 tests/contract/run.sh record      # rewrite expected/ with today's answers, then read the diff
 CHECK_WRITES=1 tests/contract/run.sh   # also fail if a case of phase A changed a row of the database (db-writes.mjs)
 CONTRACT_TARGET=next tests/contract/run.sh   # with the intended changes applied (see "Intended changes")
-APP_FRONT=dotnet tests/contract/run.sh   # against the .NET app in front; the default leaves out and counts what Node has no route for (lib/front.mjs)
 node --test tests/contract/*.test.mjs   # the static part: route lists, masking, coverage gates (no server)
 tests/contract/run-fresh.sh       # only the fresh run, on a database without an account
 tests/contract/hosting.sh         # only phase H, the front door records (see "The front door"); record rewrites them
 ```
 
-`run.sh` builds and starts the app on a fresh database with `tests/e2e/app.sh`, creates the first admin `c-admin`
+`run.sh` starts the app on a fresh database with `tests/e2e/app.sh` (build the bundle first: `cd server && npm run build`), creates the first admin `c-admin`
 through `/Auth/Setup` (`first-admin.mjs`), stops the app, seeds it (`seed-contract.mjs`: the users `c-mgr`, `c-view`,
 `c-staff` with the admin's password, and `c-wrong-en`, `c-wrong-de` (ids 5 and 6, named only by phase A's failed
 sign-ins), an API key, every module on, the app's time zone fixed to Europe/Berlin, a few items and the fixtures of the
@@ -32,10 +31,8 @@ Then phase L: the lookups against a fake upstream, on a copy of the data from be
 door (see "The front door"), and the direct run (`run-direct.sh`, see below: the forms the lock of the reverse proxy stops, against an app without
 one), each with starts and a database of its own. The app runs without a
 locale (`LC_ALL=C.UTF-8`, as in CI) and is stopped at the end, also on failure. A failing case prints the difference between
-the answer (`+ actual`) and the record (`- expected`). CI runs it in the e2e job on port 7153. Known gap: .NET sorts the
-`/api/v1` list (`OrderBy(Name)`) and lowers the by-SKU search term (`ToLower()`) with the culture of the process, so the
-records show the invariant culture only; a server with a system locale (`tr_TR` for one) may order or match a few names
-differently. Step 7 keeps the order of the records (decision 12 (a) of #65 step 7, a release note).
+the answer (`+ actual`) and the record (`- expected`). CI runs it in the job "Contract and shared database"
+(`.forgejo/workflows/e2e.yml`) on port 7153.
 
 The tests that need a server live in `live/`, so that `tests/contract/*.test.mjs` stays runnable without one.
 
@@ -49,9 +46,8 @@ method except GET and HEAD a fresh antiforgery token is taken from the case's `o
 and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 
 Since step 5c of #65 every unsafe request of a sign-in needs the token, which is bound to that sign-in
-(`SessionCsrf.cs`; a page carries it masked anew on every render, 86 characters). The Razor pages check it after the
-sign-in and the page's own role check but before the handler; every other route (the minimal APIs under `/api` and
-`POST /Auth/Logout`, which Node answers) is checked by `SessionCsrf.CheckApi` in the same place: after the sign-in (401)
+(a page carries it masked anew on every render, 86 characters). The front checks it for every route in one place
+(`server/src/front/token.ts`): after the sign-in (401)
 and the role (403), before the handler, its module check and its body. A request without the token (`-no-csrf`), or with
 the token of another sign-in (`-wrong-csrf`, `wrongCsrf` in `lib/cases.mjs`), is answered 400 with an empty body and no
 content type, also while the route's module is off. Exempt are `/api/v1` (API key), `/api/local` (local secret) and
@@ -78,11 +74,11 @@ nor an entry with a reason in `skip.json`, when `skip.json` names a route that h
 matches no route, and when `expected/` does not hold exactly the keys the cases ask for. A case matches a route by
 method, path template and page handler: `/Settings?handler=AddUser` covers `POST /Settings?handler=AddUser` only, while
 other query parameters such as `?tab=network` do not change the route. An alias such as `/Inventory/Index` stands only
-for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`). The handlers of a page Node
-answers are no routes of the app any more: `loadRoutes()` adds them from `handlers` in `server/forwarded-routes.json`.
+for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`). The handlers of a page
+are no routes of their own: `loadRoutes()` adds them from `handlers` in `server/src/routes/table.ts`.
 
-`sh .forgejo/scripts/dump-routes.sh --check --front node` compares `routes.json` with the route tables of the server, all
-fields but `kind` and `handler`, and prints how many routes the .NET app still answers besides those of the hosting.
+`sh .forgejo/scripts/dump-routes.sh` writes `routes.json` from the route table and the code of the server, and with `--check`
+compares the two.
 
 ## What is recorded
 
@@ -113,17 +109,16 @@ masked: the seed and the case order are fixed. Records are one per line, so `exp
 
 ## Header records
 
-The answers above leave most headers out. For the routes that move to the Node server first (`/i18n/{code}.js`,
+The answers above leave most headers out. For the routes that moved first (`/i18n/{code}.js`,
 `/language/{code}` and the two app manifests), `live/headers.test.mjs` also compares the headers a browser acts on with
-`expected/headers.json`, in phase A after the contract test; `run.sh record` records them too. They were recorded from
-the .NET server before Node answered any of these routes (#65 step 3); since step 3g only Node answers them. Per case, identity and language
+`expected/headers.json`, in phase A after the contract test; `run.sh record` records them too. Per case, identity and language
 (`lib/headers.mjs`): status, Content-Type with charset, Cache-Control, Vary, Location, whether there is an ETag or a
 Last-Modified, every Set-Cookie with its attributes (sorted; only the culture cookie keeps its value, Expires is
 masked), the names of all headers except Date, Content-Length, Transfer-Encoding, Connection and Keep-Alive, and the
 status of the same request sent again with `If-None-Match`. Today none of them sends an ETag, so that status is never
 304. `coverage.test.mjs` checks that the file holds exactly the keys of `lib/headers.mjs`, one per line.
 
-Since step 5c the file also holds two pages whose headers the token check sets (`SessionCsrf.cs`), with
+Since step 5c the file also holds two pages whose headers the token check sets, with
 X-Frame-Options: the sign-in page (`SAMEORIGIN`, never cached, the token cookie `inv_csrf`) and the public view, which
 keeps its own `ALLOWALL`. After the records `live/headers.test.mjs` checks the token of a page: two renders give two
 tokens and both are accepted, signed in (a client that does not exist is deleted, 200) and on the sign-in page (a user
@@ -133,8 +128,7 @@ that does not exist, refused with its message); neither writes anything. Since #
 
 `expected/hosting.json` holds what the server answers before a route's own code runs, or without one (#65 step 12):
 paths, methods, static files, sign-in, token, limits, the headers of a proxy, redirects, HTTPS and the first run.
-`hosting.sh` starts the app for it, once per setting; with `APP_FRONT=node`, the default, the intended changes of
-`changes-hosting.mjs` count. [hosting.md](hosting.md) describes the run, the records and the changes.
+`hosting.sh` starts the app for it, once per setting. [hosting.md](hosting.md) describes the run and the records.
 
 ## Page fingerprints
 
@@ -154,17 +148,11 @@ The expiry dates of the inventory list that are near the day of the run: `relati
 `cases/heads.mjs` covers the HEAD rows of the pages that moved to Node, now `minimal` rows of `routes.json`; those of
 `/Inventory` are in `cases/inventory-page.mjs`.
 
-## The Node server
+## The routes that moved first
 
-The app always starts the Node server beside it (see `docs/development.md`, "Moving to TypeScript"); `tests/e2e/app.sh` points it
-at the bundle `server/dist/server.mjs` (`cd server && npm ci && npm run build`) and waits for `/health?node=1`, which
-needs Node to answer too. Node answers the routes in `NodeHostRules.Routes` (the translation files, the language switch
-and the two app manifests, #65 step 3c). Since step 3g these have no .NET handler any more: the records of them in
-`expected/`, `expected/headers.json` too, were made from the .NET handlers and are now the reference Node is held to. A
-later `run.sh record` records Node's own answers instead, so do not record these routes again unless one of their
-answers is meant to change. That the moved routes give the bytes the .NET handlers gave (the contract compares parsed
-bodies and only the status of `/i18n/{code}.js`) is checked by the fresh run (`live/fresh-moved.test.mjs`) and by `tests/node-host` against `tests/fixtures/moved-routes.json`;
-what they answer while Node cannot (503) is checked there too. When a manifest text or header is meant to change,
+The contract compares parsed bodies and only the status of `/i18n/{code}.js`. The bytes and headers of the translation
+files, the language switch and the two app manifests are in `tests/fixtures/moved-routes.json`, compared by the fresh run
+(`live/fresh-moved.test.mjs`). When a manifest text or header is meant to change,
 `RECORD_MOVED=1 tests/contract/run-fresh.sh` records that file again.
 
 ## Modules switched off
@@ -372,9 +360,8 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   the same consume with the webhooks module off (none: the run waits 1.5 seconds after the answer, and for the queue
   to drain, for a delivery that must not come), and deletes the endpoint again. Each delivery also records `timestampForm`: whether the body's
   `timestamp` has the form .NET writes (`2026-12-19T10:00:00.1234567Z`, up to 7 digits of fraction, `Z`).
-  Since #65 step 6d Node answers the list, the create and the delete of the endpoints and is the only writer of
-  `WebhookEndpoints` (the .NET app forwards them); their records, and those of `cases/unsafe-modules.mjs`, were made
-  from the .NET handlers and are the reference Node is held to.
+  The records of the list, the create and the delete of the endpoints, and those of `cases/unsafe-modules.mjs`, were
+  made from the .NET handlers before #65 step 6d and are the reference the server is held to.
   `writes/notify.mjs` records which endpoints a change goes to: an endpoint subscribed to `item.checkout` only gets
   one delivery for a checkout, none for a consume below the minimum and one per row of a "Scan several" list of
   three; the base seed's endpoint, which is off, gets none (`pointHook` points it at the receiver for that case only).
@@ -392,7 +379,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   last case fails the run (`nothing sent after the last write`). So ntfy or an endpoint left on after its case shows in
   the records. The sign-in push is queued by Node with the sign-in (in the session's transaction, #65
   step 6c), so it can no longer be lost when the request ends first.
-- **Re-record of #65 step 6c.** Since the .NET app queues its messages, the records gained the rows of
+- **Re-record of #65 step 6c.** Since that step the messages are queued, and the records gained the rows of
   `Notifications` and nothing else: `node tests/contract/only-notifications.mjs <git ref>` compares `expected/` with
   the files of that commit as text and fails on any other difference: a file, the number of lines, or a changed line
   that is not the line of that commit byte for byte once its one `"Notifications":{"added":[...]}` part is cut out.
@@ -459,20 +446,20 @@ the reports, step 9, were the last, so the list is empty). The new body of a fin
   refusal without the token). An answer of 500 is recorded as its status only; its new answer has the full shape.
 - **Levels.** `must`: the new server gives the new answer, the recorded one fails. `may`: either passes; for a change
   that is allowed but whose details are still open. A `must` entry names the step of #65 that brings it: with
-  `CONTRACT_STEP=<n>` below that step it counts as `may`, so a server between two steps, where the route is still
-  served by .NET, passes with the old answer as well as the new one. Without `CONTRACT_STEP` every entry has its level.
-- **Runs.** By default (`CONTRACT_TARGET=today`, what CI runs against the C# server) nothing here is loaded:
+  `CONTRACT_STEP=<n>` below that step it counts as `may`, so a server between two steps, where the route still
+  answers as before, passes with the old answer as well as the new one. Without `CONTRACT_STEP` every entry has its level.
+- **Runs.** By default (`CONTRACT_TARGET=today`, what CI runs) nothing here is loaded:
   `expected/` is the truth and the run is the same as without the list. `run.sh record` loads none of it either; it only
   reads the hashes of the bodies written by hand from the text, to keep their files. With `CONTRACT_TARGET=next` a record covered by
   an entry is judged by it, every other one is compared as before, and each phase ends with the test
   `intended changes (CONTRACT_TARGET=next)`, whose lines say per entry how many records gave the new answer
   (applied), the recorded one where that is allowed (pending) or neither (failed). `run.sh` then runs phase B also
   when phase A failed, and refuses `record` and a `CONTRACT_STEP` without `CONTRACT_TARGET=next`: `expected/` keeps
-  today's answers until the C# route is gone.
+  today's answers until the change is made.
 - **Review rule.** An entry is added or changed only in a reviewed pull request that names its issue and, for a change
   a user can see, the decision (in the issue or in the pull request). Only decided answers go in: a status or a text
   that is still open stays out, or is at most a `may` entry that pins only what is decided. A pull request that fixes a
-  bug in the C# server records the new answers in `expected/` and removes the entry instead.
+  bug records the new answers in `expected/` and removes the entry instead.
 - **Gate.** `changes.test.mjs` (no server, part of `node --test tests/contract/*.test.mjs`) fails while an entry is
   malformed or its `expect` is `ANY` alone, two entries share an id, a pattern, one of its `{a,b}` alternatives or an
   `except` covers no record, a record is covered by two entries, a covered record already gives the new answer (the

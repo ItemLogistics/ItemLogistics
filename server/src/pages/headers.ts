@@ -71,7 +71,7 @@ export function cacheDirectives(value: string | null): Set<string> | null {
 }
 
 /**
- * Wherever a page holds an antiforgery token, as SessionCsrf.SetCookieTokenAndHeader sets them: X-Frame-Options
+ * Wherever a page holds an antiforgery token: X-Frame-Options
  * SAMEORIGIN unless the page set one (no page sets one now; the public page holds no token and uses framedAnywhere),
  * and never kept by a cache: a Cache-Control the page set stays when it has no-cache and no-store, a Pragma when it is
  * no-cache.

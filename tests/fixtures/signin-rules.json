@@ -99,24 +99,6 @@
   {"text": "2026-03-01t08:30:00z", "canon": "2026-03-01t08:30:00z", "case": "lower-case t and z: left as it is"},
   {"text": "", "canon": "", "case": "empty"}
  ],
- "tickets": [
-  {"case": "a session ticket issued an hour ago", "persistent": false, "issuedMs": -3600000, "expiresMs": 25200000, "bridgeUntilMs": null, "allowed": true},
-  {"case": "a lasting ticket issued 10 days ago", "persistent": true, "issuedMs": -864000000, "expiresMs": 1728000000, "bridgeUntilMs": null, "allowed": true},
-  {"case": "an expired ticket", "persistent": false, "issuedMs": -28800000, "expiresMs": 0, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a session ticket longer than 8 h and a minute (far expiry)", "persistent": false, "issuedMs": -3600000, "expiresMs": 25260001, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a session ticket of exactly 8 h and a minute", "persistent": false, "issuedMs": -3600000, "expiresMs": 25260000, "bridgeUntilMs": null, "allowed": true},
-  {"case": "a lasting ticket longer than 30 d and a minute (far expiry)", "persistent": true, "issuedMs": -3600000, "expiresMs": 2588460001, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a session ticket with the length of a lasting one", "persistent": false, "issuedMs": -86400000, "expiresMs": 2505600000, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a ticket issued a minute in the future (clock skew)", "persistent": false, "issuedMs": 60000, "expiresMs": 28860000, "bridgeUntilMs": null, "allowed": true},
-  {"case": "a ticket issued more than a minute in the future", "persistent": false, "issuedMs": 60001, "expiresMs": 28860001, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a ticket issued after the bridge's first use", "persistent": true, "issuedMs": -86400000, "expiresMs": 2505600000, "bridgeUntilMs": -172800000, "allowed": false},
-  {"case": "a ticket issued a minute after the bridge's first use (clock skew)", "persistent": true, "issuedMs": -172740000, "expiresMs": 2419260000, "bridgeUntilMs": -172800000, "allowed": true},
-  {"case": "a ticket issued more than a minute after the bridge's first use", "persistent": true, "issuedMs": -172739999, "expiresMs": 2419260001, "bridgeUntilMs": -172800000, "allowed": false},
-  {"case": "a ticket issued before the bridge's first use", "persistent": true, "issuedMs": -7200000, "expiresMs": 2584800000, "bridgeUntilMs": -3600000, "allowed": true},
-  {"case": "a ticket without its issue time", "persistent": false, "issuedMs": null, "expiresMs": 25200000, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a ticket without its expiry", "persistent": false, "issuedMs": -3600000, "expiresMs": null, "bridgeUntilMs": null, "allowed": false},
-  {"case": "a ticket with a fraction of a millisecond", "persistent": false, "issuedMs": -3599999.5, "expiresMs": 25200000, "bridgeUntilMs": null, "allowed": false}
- ],
  "derive": {
   "tokens": [
    {"token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "sessionId": "0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a", "csrf": "qWX6iZELVbYiUhwQ6ojeA58Duf3IFW_epo4SUgmuNoQ"},

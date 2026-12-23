@@ -1,11 +1,10 @@
 // Tests for the Node part of the Linux package (#65 step 3d), without building it: node-folder.sh lays out the node/
-// folder, set-node-paths.sh writes the two settings into a published appsettings.json, and the layout package-linux.sh
-// builds is the one the deployers check, with the .NET app and without it (FRONT), and a package with the start script
+// folder, the layout package-linux.sh builds is the one the deployers check, and a package with the start script
 // (linux/start) has what the installed updaters ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,52 +12,8 @@ import { REQUIRED_FILES } from '../../server/src/update/staging.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const setPaths = repo('.forgejo/scripts/set-node-paths.sh');
-const appsettings = readFileSync(repo('src/InventoryStore.App/appsettings.json'), 'utf8');
-
-function withSettings(text, fn) {
-    const dir = mkdtempSync(join(tmpdir(), 'node-paths-'));
-    try {
-        const file = join(dir, 'appsettings.json');
-        writeFileSync(file, text);
-        return fn(file);
-    } finally {
-        rmSync(dir, { recursive: true, force: true });
-    }
-}
-const run = (...args) => spawnSync('sh', [setPaths, ...args], { encoding: 'utf8' });
-// appsettings.json has comments, which .NET reads and JSON.parse does not.
-const parse = (text) => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
-
-test('set-node-paths.sh puts the two paths into the real appsettings.json and keeps the rest', () => {
-    withSettings(appsettings, (file) => {
-        const result = run(file, 'node/node', 'node/server.mjs');
-        assert.equal(result.status, 0, result.stderr);
-        const settings = parse(readFileSync(file, 'utf8'));
-        assert.equal(settings.ITEMLOGISTICS_NODE_EXE, 'node/node');
-        assert.equal(settings.ITEMLOGISTICS_NODE_SERVER, 'node/server.mjs');
-        assert.equal(settings.ITEMLOGISTICS_NODE_MODE, undefined, 'no Node mode: it is no longer read (#65 step 3g)');
-        assert.deepEqual({ ...settings, ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined },
-            { ...parse(appsettings), ITEMLOGISTICS_NODE_EXE: undefined, ITEMLOGISTICS_NODE_SERVER: undefined });
-
-        const again = run(file, 'node/node', 'node/server.mjs');
-        assert.notEqual(again.status, 0, 'a second run must not add the settings twice');
-    });
-});
-
-test('set-node-paths.sh refuses paths it could not write safely and files it does not know', () => {
-    withSettings(appsettings, (file) => {
-        for (const bad of ['node/"x', 'node/x\\y', 'node/$(id)', 'node x']) {
-            assert.notEqual(run(file, bad, 'node/server.mjs').status, 0, bad);
-        }
-        assert.equal(readFileSync(file, 'utf8'), appsettings, 'a refused run changes nothing');
-    });
-    withSettings(`// comment first\n${appsettings}`, (file) => assert.notEqual(run(file, 'node/node', 'node/server.mjs').status, 0));
-});
-
 test('the package layout is the one the deployers check', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
-    assert.match(pack, /set-node-paths\.sh "\$rel\/appsettings\.json" node\/node node\/server\.mjs/);
     assert.match(pack, /-name node_modules/, 'the leak check refuses node_modules');
     assert.match(pack, /\/health\?node=1/, 'the smoke start checks Node');
     assert.match(pack, /^cp linux\/system\/\* "\$rel\/system\/"$/m, 'the package carries app/system/');
@@ -67,9 +22,6 @@ test('the package layout is the one the deployers check', () => {
     assert.match(deployer, /\[ -x "\$tmp\/app\/node\/node" \] && \[ -f "\$tmp\/app\/node\/server\.mjs" \]/);
     assert.doesNotMatch(deployer, /InventoryStore\.App/, 'the deployer does not ask for the program by name');
     assert.match(deployer, /HEALTH_URL:-http:\/\/127\.0\.0\.1:5050\/health\?node=1\}/);
-    const kit = readFileSync(repo('deploy/autoupdate.sh'), 'utf8');
-    assert.match(kit, /\[ -x "\$NEW_APP_DIR\/node\/node" \] && \[ -f "\$NEW_APP_DIR\/node\/server\.mjs" \]/);
-    assert.match(readFileSync(repo('deploy/app.conf'), 'utf8'), /^HEALTH_PATH="\/health\?node=1"$/m);
 });
 
 test('node-folder.sh refuses an unknown target, an existing folder and bad test keys before it downloads anything', () => {
@@ -114,24 +66,16 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     assert.match(pack, /^sh \.forgejo\/scripts\/node-folder\.sh "\$tmp\/node" linux-x64$/m);
 });
 
-test('package-linux.sh builds the package without the .NET app and refuses the other one', () => {
-    const run = (front) => spawnSync('sh', ['.forgejo/scripts/package-linux.sh', join(tmpdir(), 'never-made')],
-        { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_SHA: '0'.repeat(40), FRONT: front } });
-    for (const front of ['java', 'dotnet']) {
-        const refused = run(front);
-        assert.notEqual(refused.status, 0, front);
-        assert.ok(refused.stderr.includes(`FRONT is node, not '${front}'`), refused.stderr);
-    }
+test('package-linux.sh takes everything but Node from the repository, and nothing of .NET', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
-    assert.match(pack, /^FRONT=\$\{FRONT:-node\}$/m);
-    // Without .NET: what dotnet publish would bring comes from the repository
-    const [, withDotnet, without] = pack.match(/^if \[ "\$FRONT" = dotnet \]; then\n( {2}dotnet publish [^]*?)^else\n([^]*?)^fi$/m);
-    assert.match(withDotnet, /set-node-paths\.sh/);
-    assert.deepEqual(without.trim().split(/\n */), [
-        'cp -R src/InventoryStore.App/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
-        'cp linux/start/InventoryStore.App "$rel/InventoryStore.App"', 'chmod 0755 "$rel/InventoryStore.App"']);
+    assert.doesNotMatch(pack, /\bdotnet\b/);
+    for (const line of ['cp -R src/InventoryStore.App/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
+        'cp linux/start/InventoryStore.App "$rel/InventoryStore.App"', 'chmod 0755 "$rel/InventoryStore.App"'])
+        assert.ok(pack.split('\n').includes(line), line);
+    // A file of a release with .NET that came along would be refused
+    assert.match(pack, /find \. \\\( .*-name '\*\.dll' -o -name 'appsettings\*'/);
     // The smoke start takes away the NODE_* variables of the build machine, whatever they are called
-    const foreign = pack.match(/^ {4}set -- env \$\((env \| sed .*?)\) COZART_LOG_DIR=/m)?.[1];
+    const foreign = pack.match(/^ {2}set -- env \$\((env \| sed .*?)\) COZART_LOG_DIR=/m)?.[1];
     const taken = spawnSync('sh', ['-c', foreign], { encoding: 'utf8',
         env: { PATH: process.env.PATH, NODE_VERSION: '26.15.0', NODE_AUTH_TOKEN: 'a b', MY_NODE_X: '1', NODES: '1' } });
     assert.deepEqual(taken.stdout.trim().split('\n').sort(), ['-u NODE_AUTH_TOKEN', '-u NODE_VERSION']);

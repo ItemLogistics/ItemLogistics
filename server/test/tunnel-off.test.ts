@@ -15,7 +15,7 @@ test('a server without tunnels says "Stopped", refuses each start and makes no k
     const info = { version: 'dev', repository: '', proxy: { enabled: true, redirectToTls: false }, httpPort: 5050, supervised: false };
     const host: HostState = { app: info, tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {} };
     const key = newKey();
-    const app = createApp(key, texts, () => {}, { sessions: parts(file).sessions, db: dbAccess(file), host, hosting: true });
+    const app = createApp(key, texts, () => {}, { sessions: parts(file).sessions, db: dbAccess(file), host });
     const ask = async (method: string, name: string, roles = 'Admin'): Promise<[number, string]> => {
         const answer = await app.request(`/api/tunnel/${name}`, { method, headers: {
             [KEY_HEADER]: key, [CULTURE_HEADER]: 'en', 'X-Internal-User-Id': '1', 'X-Internal-User': 'admin', 'X-Internal-Roles': roles, 'Content-Type': 'application/json',

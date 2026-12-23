@@ -1,6 +1,6 @@
 // The webhook endpoints of the Settings page (#65 step 6d): GET /api/webhooks, POST /api/webhooks and
 // POST /api/webhooks/{id}/delete, answered as the .NET handlers answered them (Program.cs before 6d; the answers are
-// recorded in tests/contract/expected). The .NET app forwards them (NodeHostRules) after its sign-in, Admin role and
+// recorded in tests/contract/expected). The front passes them on after its sign-in, Admin role and
 // token checks, and Node checks the role again (403). Since 6d Node is the only writer of WebhookEndpoints; the table
 // keeps its shape (current.sql), so the release before reads and writes it as before.
 //   - The list: 404 with the module off; every endpoint by id, LastSentAt in the API's date form, never the secret.
@@ -32,8 +32,7 @@ import { urlRefusal } from './webhook-url.ts';
 const WEBHOOK_INPUT = { url: 'string?', events: 'string?', secret: 'string?' } as const;
 
 export function registerEndpointRoutes(app: Hono, ctx: NotifyContext | null, texts: Texts, log: Log): void {
-    // A create or delete waits up to 12 s for the write lock (lib/db-access.ts): EF waited 30 s (SharedDatabase.BusyTimeoutMs,
-    // long enough for a restore), the forwarder gives Node 15 s (NodeForwarding)
+    // A create or delete waits up to 12 s for the write lock (lib/db-access.ts), then it answers 503
     const read = <T>(body: (db: Db) => T): T => dbAccess(ctx!.file).read(body);
     const write = <T>(body: (db: Db) => T): Promise<T> => dbAccess(ctx!.file).write(body);
     const refused = (c: Context): Response | null =>

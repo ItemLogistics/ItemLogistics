@@ -6,15 +6,15 @@
 #                                 other files sign in as, so it is the first
 #   live/fresh-guide.test.mjs     the files of the user guide (tests/fixtures/guide-files.json), pages with the largest
 #                                 allowed request, the Reports page with its module off
-#   live/fresh-moved.test.mjs     the translation files, the language switch and the manifests as their .NET handlers answered
+#   live/fresh-moved.test.mjs     the translation files, the language switch and the manifests
 #                                 (tests/fixtures/moved-routes.json)
 #   live/fresh-api-key.test.mjs   a repeated X-Api-Key or Authorization, the 429 of a key, who a booking is by
-# RECORD_MOVED=1 records tests/fixtures/moved-routes.json again instead of comparing it; nothing else is recorded. The app is stopped at the end; its log stays in tests/e2e/.data/log-<port>.
+# RECORD_MOVED=1 records tests/fixtures/moved-routes.json again instead of comparing it; nothing else is recorded.
+# The app is stopped at the end; its log stays in tests/e2e/.data/log-<port>.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
-export APP_FRONT=${APP_FRONT:-node}
 port=${PORT:-7190}
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 trap '"$E/app.sh" stop "$port"' EXIT

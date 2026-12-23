@@ -1,32 +1,6 @@
-// The HTTP app. It answers /internal/health for the .NET app, the routes the .NET app forwards (routes/forwarded.ts:
-// the translation files, the language switch and the two app manifests, #65 step 3c; POST /Auth/Logout, step 5c), and
-// the test route the process tests reach through the .NET app (tests/node-host). The session service (#65 step 5,
-// signin/) answers the internal session routes, which the .NET app's sign-in (Node/NodeSessionHandler.cs) calls. The
-// notifications (#65 step 6, notify/routes.ts) answer the two Test buttons, notify/endpoints.ts the list, create and
-// delete of the webhook endpoints (step 6d), notify/mail-routes.ts the mail settings and the test mail (#12), and
-// notify/mail-notify-routes.ts who gets mails about what (#13); pages/account.ts is the page of the personal switches.
-// The simple APIs of step 7 work on the database file (options.db): the vendors (modules/vendors), the costs and the valuation (modules/cost) and the
-// forecast (modules/forecast), since 7e; the barcode lookup, the stored product data, the lookup switches and the
-// saved lookups (modules/lookup), since 7f, and the safety data sheets (modules/sds), since 7g, with the online lookups
-// of options.outbound; the API keys, the Public API (/api/v1) and its document (modules/public-api), since 7h, its two stock
-// changes since 10a. The page kit of
-// step 8 (pages/) answers /internal/layout, the frame of the .NET app's pages, and the error page of a failed page GET;
-// since 8f the user guide page and the offline page, and the guide's files (modules/guide, options.guide); since 8g
-// the dashboard (modules/dashboard) and the public stock page (modules/public-view), read only; since 8h the sign-in
-// page with its brake on failed sign-ins (signin/pages/login.ts); since 8i the forgot page, which sends the reset mail
-// itself, with its brake on reset requests, and the reset page (signin/pages/forgot.ts, reset.ts); since 8j the
-// first-run setup page (signin/pages/setup.ts), its zones from options.zones. Since step 10a the bookings of one item
-// (modules/stock/book-routes.ts), since 10c the lists of scanned items (modules/stock/scan-routes.ts), since 10i the items made,
-// edited, deleted and converted (modules/stock/item-routes.ts) or imported (modules/inventory/import-route.ts).
-// Since 10b also the reads of the stock (modules/stock/read-routes.ts) and of the clients (modules/clients/read.ts);
-// since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
-// (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
-// the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
-// (modules/stock/maintenance-routes.ts); since 10h the Inventory page (modules/inventory).
-// Since step 11 the Settings page (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
-// password on the server (accounts/local-reset.ts); what a save changes that the .NET app keeps in memory goes back in a
-// header of the answers (lib/reload.ts). The shared label sizes of the Barcode Sheet (#14) are saved in modules/labels.
-
+// The app behind the front (front/start.ts): every route of routes/table.ts, called in this process with the internal key,
+// the sign-in and the frame of a page in X-Internal-* headers (front/steps.ts). It opens no port of its own. Each module
+// registers its routes here; where a route is described: the file it is imported from.
 import { Hono } from 'hono';
 import { registerLocalReset } from './accounts/local-reset.ts';
 import { registerHealth } from './front/health.ts';
@@ -71,22 +45,18 @@ import { registerRestart } from './hosting/restart.ts';
 import { registerTunnelRoutes } from './hosting/tunnel/routes.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
-import { registerReload } from './lib/reload.ts';
 import { registerUpdateCheck } from './lib/update-check.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { registerTextRoutes } from './modules/texts/routes.ts';
-import { registerSessionRoutes } from './signin/internal-routes.ts';
 import { registerLogout } from './signin/logout.ts';
 import { registerForgotPage } from './signin/pages/forgot.ts';
 import { registerLoginPage, signInParts, type SignInParts } from './signin/pages/login.ts';
 import { registerResetPage } from './signin/pages/reset.ts';
 import { registerSetupPage } from './signin/pages/setup.ts';
 import type { SessionStore } from './signin/store.ts';
-import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
 import { registerAccountPage } from './pages/account.ts';
 import { errorAnswer, registerErrorPage } from './pages/error-page.ts';
-import { registerLayoutRoute } from './pages/layout-route.ts';
 import { registerOfflinePage } from './pages/offline.ts';
 import { registerUserGuidePage } from './pages/user-guide.ts';
 import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
@@ -95,8 +65,6 @@ import { registerGuideRoutes } from './modules/guide/routes.ts';
 
 export { CULTURE_HEADER, ROLES_HEADER } from './visitor.ts';
 export const KEY_HEADER = 'X-Internal-Key';
-// The .NET app forwards it only in Development (NodeHostRules.TestPath), so the process tests can see what arrives.
-export const TEST_PATH = '/test/node-echo';
 
 /**
  * What the routes work with: sessions and notify are null without a database (their routes answer 503); db is the
@@ -119,8 +87,6 @@ export interface AppOptions {
     readonly signin?: Partial<SignInParts>;
     /** What the server knows about itself and its tunnel (hosting/host-state.ts); without it, NO_HOST. */
     readonly host?: HostState | null;
-    /** Only `start` sets it: the app also answers the routes of routes/hosting.ts. Under .NET they stay .NET's. */
-    readonly hosting?: boolean;
 }
 
 const NO_VERSIONS: Assets = { folder: '', asset: (path) => path };
@@ -132,7 +98,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     const hasKey = keyCheck(key);
     const app = new Hono();
 
-    // Every request needs the key, also one for an unknown path: other local programs learn nothing.
+    // Every request needs the key, also one for an unknown path: only the front calls it.
     app.use('*', async (c, next) => {
         if (!hasKey(c.req.header(KEY_HEADER))) {
             log('warn', 'request without the right internal key', { method: c.req.method, path: c.req.path });
@@ -140,12 +106,9 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         }
         await next();
     });
-    registerReload(app, options.db ?? null);
 
-    app.get('/internal/health', (c) => c.text('ok'));
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
-    registerSessionRoutes(app, sessions, log);
     registerLogout(app, sessions, log);
     registerNotifyRoutes(app, notify, texts, log);
     registerEndpointRoutes(app, notify, texts, log);
@@ -177,7 +140,6 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerV1Routes(app, db, keys, log, now);
     registerOpenApiRoute(app);
     const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
-    registerLayoutRoute(app, pages, log);
     registerUserGuidePage(app, pages);
     registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
@@ -198,31 +160,14 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerLocalReset(app, db, signin, log, now);
     registerOfflinePage(app, texts);
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
-    if (options.hosting === true) {
-        // The routes of routes/hosting.ts register here, one line each (#65 step 12)
-        registerHealth(app, db);
-        registerErrorPage(app, pages);
-        registerRestart(app, host.app.supervised, log);
-        registerLocalStatus(app, db, host);
-        registerTunnelRoutes(app, db, texts, host, log);
-    }
-
-    // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options
-    // Node was started with (the .NET app's argument line). Its X-Internal-Echo header must not reach the client.
-    app.get(TEST_PATH, (c) => {
-        const names = Object.keys(c.req.header()).sort();
-        c.header('X-Internal-Echo', 'node');
-        return c.json({
-            server: 'node',
-            culture: c.req.header(CULTURE_HEADER) ?? null,
-            internal: names.filter((n) => n.startsWith('x-internal-')),
-            proxy: names.filter((n) => /^(x-forwarded-|x-original-|forwarded$)/.test(n)),
-            execArgv: process.execArgv,
-        });
-    });
+    registerHealth(app, db);
+    registerErrorPage(app, pages);
+    registerRestart(app, host.app.supervised, log);
+    registerLocalStatus(app, db, host);
+    registerTunnelRoutes(app, db, texts, host, log);
 
     app.notFound((c) => c.body(null, 404));
-    // A request the client cut off, as a body read it ends (the client hung up, or the .NET app ended the forward on a
+    // A request the client cut off, as a body read it ends (the client hung up, or the front ended a
     // body too large or badly framed), is the client's doing, not a failure of Node: debug, and 400, which nobody reads.
     app.onError((error, c) => {
         const fields = { method: c.req.method, path: c.req.path, error: errorText(error) };
@@ -230,9 +175,11 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
             log('debug', 'request aborted', fields);
             return c.body(null, 400);
         }
-        log('error', 'request failed', fields);
-        // A page GET or HEAD gets the error page in the frame, as the .NET pages do in Production; other routes answer empty
-        return errorAnswer(c) ?? c.body(null, 500);
+        // A page GET or HEAD gets the error page in the frame, and the line has the request id which that page shows;
+        // other routes answer empty
+        const failed = errorAnswer(c);
+        log('error', 'request failed', failed === null ? fields : { ...fields, requestId: failed.requestId });
+        return failed?.page ?? c.body(null, 500);
     });
     return app;
 }

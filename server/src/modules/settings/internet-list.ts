@@ -2,9 +2,8 @@
 // _InternetConnections.cshtml: everything that contacts another server, each with whether it is on. Three of them are switched
 // here (general.ts saveInternet), the four lookup services below them by wwwroot/js/lookup-sources.js, and the rows at the end link to where
 // theirs is. Whoever adds a connection adds it here; test/internet-hosts.test.ts looks for the ones that are missing.
-import { httpsSettings } from '../../hosting/settings.ts';
+import { httpsSettings, TUNNELS_KEY } from '../../hosting/settings.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
-import { TUNNELS_KEY } from '../../lib/reload.ts';
 import { setting, switchOn } from '../../lib/settings.ts';
 import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
 import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
@@ -12,7 +11,7 @@ import { tokenField } from '../../pages/layout/nav.ts';
 import { serviceOn } from '../lookup/switches.ts';
 import type { View } from './types.ts';
 
-/** InternetSwitches.Maps, on until it is switched off; the update check's key is in lib/update-check.ts, the tunnels' in lib/reload.ts */
+/** InternetSwitches.Maps, on until it is switched off; the update check's key is in lib/update-check.ts, the tunnels' in hosting/settings.ts */
 export const MAPS_KEY = 'privacy.maps';
 /** ntfy.server without a row */
 export const NTFY_SERVER = 'https://ntfy.sh';

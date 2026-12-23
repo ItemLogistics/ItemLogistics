@@ -7,7 +7,7 @@
 //   POST /api/clients/quick-create    Admin, Manager, Staff   {name}: the client of that name, or a new one
 //   GET /Clients (alias /Clients/Index)   every signed-in visitor   the page; ?q= searches, ?open= opens a client's window
 //   POST /Clients?handler=ImportCsv   Admin, Manager          the CSV import, answered with a redirect to the page
-// The .NET app checks the sign-in, the role and the token, then forwards. A body that cannot be read, or has a field of the
+// The front checks the sign-in, the role and the token first. A body that cannot be read, or has a field of the
 // wrong type, answers 400 {"error": ...} (#80, was a 500), and so does a rule that says no. A database busy or held back to
 // the end answers 503, nothing saved; so does a request sent on too long ago (guard.ts bookingTime), as a repeated one
 // could make a client twice.

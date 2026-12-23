@@ -67,7 +67,7 @@ export function addEndpoint(file: string, url: string, options: { events?: strin
     return Number(rows(file, 'SELECT max(Id) AS id FROM WebhookEndpoints')[0]!['id']);
 }
 
-/** A row of Notifications as .NET writes it (Source dotnet); its id. */
+/** A row of Notifications as a release with .NET wrote it (Source dotnet); its id. */
 export function notify(file: string, kind: string, name: string, payload: unknown, createdAt = NOW): number {
     sql(file, "INSERT INTO Notifications (Kind, Name, Payload, Source, CreatedAt) VALUES (?, ?, ?, 'dotnet', ?)", kind, name,
         typeof payload === 'string' ? payload : JSON.stringify(payload), createdAt);

@@ -6,7 +6,7 @@
 // program reading, a full disk, an I/O error) is a warning "wipe-skipped" with its reason and the start goes on; a
 // failed VACUUM leaves the file as it was. `server.mjs migrate --wipe` runs it again once there is room.
 // Until a wipe is done, the file <database>.wipe-pending stays beside the database with the reason. It is written before
-// the VACUUM, so a run stopped during it (the .NET app stops migrate after 10 minutes) leaves it too. Every later start
+// the VACUUM, so a run stopped during it (the start stops migrate after 10 minutes) leaves it too. Every later start
 // that does not wipe repeats the warning from it; it does not wipe again by itself, so a VACUUM too slow for the start
 // cannot stop every start. A successful wipe removes the file. `migrate --for-restore` rebuilds every copy, whether a
 // migration asked for it or not, and writes no reminder: the restore copies its pages, free ones too, into the data in

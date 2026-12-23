@@ -1,4 +1,4 @@
-// `server.mjs start` (#65 step 12): the server without .NET in front, one process with the public ports. It takes no
+// `server.mjs start` (#65 step 12): the server, one process with the public ports. It takes no
 // arguments; everything comes from the environment (config.ts) and the database. The order of the start is that of
 // startServer below; a part that is not built yet has an empty place there.
 //
@@ -137,7 +137,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     const key = randomBytes(32).toString('base64url');
     const app = createApp(key, files.texts, log, {
         sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets, guide: files.guide,
-        zones: files.zones, host, hosting: true,
+        zones: files.zones, host,
     });
     const front = createFront({
         info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,

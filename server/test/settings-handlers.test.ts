@@ -6,13 +6,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { get, type Db } from '../src/db/sqlite.ts';
-import { BODY_LIMITS } from '../src/front/limits.ts';
 import { setValue, setting as stored } from '../src/lib/settings.ts';
 import { done, failed, flag, jsonAnswer, number, SETTINGS_PATH, signInAgain, textOrNull } from '../src/modules/settings/answer.ts';
 import { MAX_BACKUP_BYTES } from '../src/modules/settings/database.ts';
 import { GET_HANDLERS, POST_HANDLERS, READERS } from '../src/modules/settings/handlers.ts';
 import type { Handler, Request, Run } from '../src/modules/settings/types.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import type { Form } from '../src/signin/logout.ts';
 import { recorded } from './contract-records.ts';
@@ -33,12 +32,12 @@ const seen = async (res: Response): Promise<[number, string | null, string]> => 
 const one = (run: Run, more: Partial<Handler> = {}) => ({ tables: { tabs: [], get: {}, post: { Try: { roles: ['Admin', 'Manager', 'Viewer'], run, ...more } } } });
 
 test('every handler of the page has its line in the route table, which tests/contract reads, and no other', () => {
-    const [get, post] = ['GET', 'POST'].map((method) => FORWARDED.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
+    const [get, post] = ['GET', 'POST'].map((method) => ROUTES.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
     assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
     assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
     assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 37]);
     assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
-    assert.deepEqual(get!.upload, { handler: 'DownloadBackup', roles: GET_HANDLERS['DownloadBackup']!.roles.join(','), maxBody: BODY_LIMITS.max });
+    assert.equal(get!.upload, undefined);
     assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });
 });
 

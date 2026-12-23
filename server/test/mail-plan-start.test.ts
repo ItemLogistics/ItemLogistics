@@ -1,11 +1,12 @@
-// The timer of the mails' plan (notify/mail-plan.ts startMailPlan, #13) and that `serve --db` starts it (src/main.ts).
+// The timer of the mails' plan (notify/mail-plan.ts startMailPlan, #13) and that the server starts it (start-parts.ts).
 import assert from 'node:assert/strict';
+import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { PAUSED } from '../src/db/notify-queue.ts';
 import { startMailPlan } from '../src/notify/mail-plan.ts';
-import { exitWithin, start } from './helpers.ts';
+import { exitWithin, freePort, start } from './helpers.ts';
 import { mailReady, mailServer, person } from './mail-helpers.ts';
 import { deliveries, fact, harness, notify, notifyDb, setting, sql, until } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -33,14 +34,14 @@ test('the plan runs by itself until it is stopped, and its timer keeps no proces
     assert.equal(planned(), false);
 });
 
-test('serve --db plans the mails', async (t) => {
+test('the server plans the mails', async (t) => {
     const file = notifyDb(t);
     mailReady(file);
     await mailServer(t, file);
     setting(file, 'email.roles', 'Manager');
     person(file, 4, 1, 'mona@example.test');
     sql(file, "INSERT INTO NodeState (Key, Value) VALUES (?, '1')", PAUSED); // the sender sends nothing
-    const server = start(MAIN, { args: ['serve', '--db', file], env: { ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
+    const server = start(MAIN, { env: { INVENTORYSTORE_DATA: dirname(file), INVENTORYSTORE_PROXY_PORT: String(await freePort()), COZART_LOG_DIR: dirname(file), ITEMLOGISTICS_NODE_NOTIFY_MS: '10', ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     t.after(server.kill);
     await server.ready;
     await until(() => fact(file, 'mail.planned-to') !== undefined);

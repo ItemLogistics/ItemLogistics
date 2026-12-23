@@ -15,7 +15,7 @@ export interface FrameFlags {
     readonly reportsOn: boolean;
 }
 
-/** The roles that may check out, return, use and move one item: they may book a list (modules/stock/scan-routes.ts), and SessionCsrf.cs asks them for the token. */
+/** The roles that may check out, return, use and move one item: they may book a list (modules/stock/scan-routes.ts), and the front asks them for the token. */
 export const BOOK_LIST_ROLES = ['Admin', 'Manager', 'Staff'] as const;
 
 export function frameFlags(ctx: PageContext): FrameFlags {

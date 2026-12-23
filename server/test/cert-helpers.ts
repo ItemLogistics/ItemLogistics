@@ -26,7 +26,7 @@ export const HOST = {
 };
 const mainTs = fileURLToPath(new URL('../src/main.ts', import.meta.url));
 
-/** The table as EF Core creates it for AppSetting (src/InventoryStore.Infrastructure/Data/AppDbContext.cs). */
+/** The table as EF Core created it for AppSetting. */
 export const APP_SETTINGS_DDL = [
     'CREATE TABLE "AppSettings" ("Id" INTEGER NOT NULL CONSTRAINT "PK_AppSettings" PRIMARY KEY AUTOINCREMENT, '
         + '"Key" TEXT NOT NULL, "Value" TEXT NULL, "UpdatedAt" TEXT NOT NULL)',

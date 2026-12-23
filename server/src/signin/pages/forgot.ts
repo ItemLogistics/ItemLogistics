@@ -1,5 +1,5 @@
 // GET and POST /Auth/ForgotPassword, the forgot page (#65 step 8i; Auth/ForgotPassword.cshtml before), with the brake
-// on reset requests (brake.ts, kind "forgot"). The .NET app checks the POST's antiforgery token before it forwards.
+// on reset requests (brake.ts, kind "forgot"). The front checks the POST's antiforgery token first.
 //
 // Both answer 302 /Auth/Login unless the email module is on, mail is ready and this process can send (it has the
 // notify context, as /internal/mail/ready asked before), before anything else; 503 without the database. GET: the form.

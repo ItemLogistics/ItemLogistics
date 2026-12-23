@@ -1,6 +1,6 @@
 // itemlogistics-update apply, status and rollback end to end (docs/offline-updates.md, sections 4.2 and 4.4): the
 // updater bundle of a test build under env -i against a server below a temporary root (update-server.mjs), with each pair
-// of packages: with the .NET app, from it to the one without it, without it.
+// of packages: from one with the .NET app to today's (and back), and between two of today's.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

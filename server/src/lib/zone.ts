@@ -80,7 +80,7 @@ export function zoneReader(warn: Warn): (shell: { readonly zone: string }) => st
 }
 
 /**
- * The time zone of a page: the one the .NET app resolved for the request and sends in the shell context. It is empty
+ * The time zone of a page: the one the front resolved for the request and sends in the shell context. It is empty
  * where that zone has no IANA id; then, and for an id Intl does not know, the time zone of the process.
  */
 export const zoneOfPage = zoneReader((msg, fields) => log('warn', msg, fields));

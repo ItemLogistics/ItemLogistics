@@ -1,43 +1,27 @@
-// npm run routes: writes the route table of forwarded.ts to server/forwarded-routes.json, the file the .NET app embeds
-// (#65 step 8c). Commit the file with the change of the table; test/routes-table.test.ts fails while the two differ.
-//
-// node src/routes/dump.ts --contract: the route list of both tables in the form of tests/contract/routes.json, on
-// stdout (contract-list.ts, #65 step 13). --contract --check <file>: compares it with the file instead, prints what
-// differs and how many routes .NET still answers itself, and ends with 1 unless both are the same. Neither writes a
-// file; .forgejo/scripts/dump-routes.sh --check --front node runs the second.
+// npm run routes: writes the route list of table.ts to tests/contract/routes.json. Commit the file with the change of the table.
+// node src/routes/dump.ts --check: compares the two instead, prints what differs, and ends with 1 unless they are the same.
+// .forgejo/scripts/dump-routes.sh runs both. It needs no node_modules.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { compareLists, contractJson, contractRows, isEqual, readSources, type ContractRow } from './contract-list.ts';
-import { routesJson } from './forwarded.ts';
+import { contractJson, contractRows, differences, readSources, type ContractRow } from './contract-list.ts';
 
-const ROUTES_FILE = fileURLToPath(new URL('../../forwarded-routes.json', import.meta.url));
-
-function check(file: string): number {
-    const rows = JSON.parse(readFileSync(file, 'utf8')) as ContractRow[];
-    const result = compareLists(rows, contractRows(sources()));
-    const show = (title: string, list: readonly string[]): void => {
-        if (list.length > 0) process.stdout.write(`${title}:\n${list.map((line) => `  ${line}\n`).join('')}`);
-    };
-    show('.NET answers these itself', result.dotnet);
-    show('missing in the tables of Node', result.lost);
-    show(`in the tables of Node, not in ${file}`, result.unknown);
-    show('different', result.different);
-    process.stdout.write(`routes .NET still answers besides those of the hosting: ${result.dotnet.length}\n`);
-    if (!isEqual(result)) return 1;
-    process.stdout.write(`${file} matches the tables of Node (${rows.length} routes)\n`);
-    return 0;
-}
-const sources = (): ReturnType<typeof readSources> => readSources(fileURLToPath(new URL('..', import.meta.url)));
+const FILE = fileURLToPath(new URL('../../../tests/contract/routes.json', import.meta.url));
 
 const args = process.argv.slice(2);
+if (args.length > 1 || (args.length === 1 && args[0] !== '--check')) {
+    process.stderr.write('usage: node src/routes/dump.ts [--check]\n');
+    process.exit(2);
+}
+const rows = contractRows(readSources(fileURLToPath(new URL('..', import.meta.url))));
 if (args.length === 0) {
-    writeFileSync(ROUTES_FILE, routesJson());
-    process.stdout.write(`written: ${ROUTES_FILE}\n`);
-} else if (args.length === 1 && args[0] === '--contract') {
-    process.stdout.write(contractJson(contractRows(sources())));
-} else if (args.length === 3 && args[0] === '--contract' && args[1] === '--check') {
-    process.exitCode = check(args[2]!);
+    writeFileSync(FILE, contractJson(rows));
+    process.stdout.write(`written: ${FILE} (${rows.length} routes)\n`);
 } else {
-    process.stderr.write('usage: node src/routes/dump.ts [--contract [--check <routes.json>]]\n');
-    process.exitCode = 2;
+    const text = readFileSync(FILE, 'utf8');
+    const found = differences(JSON.parse(text) as ContractRow[], rows);
+    if (found.length === 0 && text !== contractJson(rows)) found.push('the order or the form of the file');
+    if (found.length > 0) {
+        process.stdout.write(`${FILE} is not the list of the table (npm run routes writes it):\n${found.map((line) => `  ${line}\n`).join('')}`);
+        process.exitCode = 1;
+    } else process.stdout.write(`${FILE} is the list of the table (${rows.length} routes)\n`);
 }

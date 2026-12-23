@@ -31,7 +31,7 @@ const ask = async (options: CallOptions, file: string | null = null): Promise<un
 const passes = async (options: CallOptions, name?: string): Promise<void> => assert.equal(await ask(options), null, name ?? JSON.stringify(options.headers));
 const refuses = async (options: CallOptions, name?: string): Promise<void> => assert.deepEqual(await ask(options), REFUSED, name ?? JSON.stringify(options.headers));
 
-test('every unsafe route of both tables needs the token, signed in or not, pages too', async () => {
+test('every unsafe route of the table needs the token, signed in or not, pages too', async () => {
     let checked = 0;
     for (const entry of TABLES.filter((r) => r.method !== 'GET')) {
         const name = `${entry.method} ${entry.pattern}`;

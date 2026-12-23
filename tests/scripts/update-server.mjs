@@ -72,12 +72,12 @@ if (bundled) {
 const nodeArgs = bundled ? [] : ['--import', pathToFileURL(preload).href];
 const nodeWrapper = `#!/bin/sh\nexec '${process.execPath}'${nodeArgs.map((a) => ` '${a}'`).join('')} "$@"\n`;
 
-// The packages of the installed version and of every other one: with the .NET app, or without it (package-linux.sh, FRONT)
-let fronts = ['dotnet', 'dotnet'];
+// The packages of the installed version and of every other one: a release that still had the .NET app, or today's
+let fronts = ['dotnet', 'node'];
 const frontOf = (version) => fronts[version === V1 ? 0 : 1];
 /** A test that runs with each pair of packages there is: fn gets the package of V2. */
 export const each = (name, fn) => {
-    for (const pair of [['dotnet', 'dotnet'], ['dotnet', 'node'], ['node', 'node']]) {
+    for (const pair of [['dotnet', 'node'], ['node', 'node']]) {
         test(`${name} (${pair.join(' to ')})`, () => {
             fronts = pair;
             return fn(pack(V2));

@@ -1,5 +1,5 @@
 // GET and POST /Auth/ResetPassword, the page of the link in the reset mail (#65 step 8i; Auth/ResetPassword.cshtml
-// before). The .NET app checks the POST's antiforgery token before it forwards. 503 without the database.
+// before). The front checks the POST's antiforgery token first. 503 without the database.
 //
 // GET: without a code (?token= missing, empty or white space) the "invalid or expired" state with the link to a new
 // one; else the form, the code in its hidden field. The code is not checked before the POST, as before.
@@ -12,7 +12,7 @@
 //   3. one transaction decides (reset-tokens.ts useToken): the link is used, the hash, a new stamp and the
 //      PasswordResetCompleted row written, or nothing when the link was used or ended meanwhile (the invalid state).
 //      The write waits for the lock for what is left of the request's 12 s budget, at most 10 s (decision 61, as the
-//      sign-in page), else 503 and nothing is written, so the answer comes before the forwarder's 15 s.
+//      sign-in page), else 503 and nothing is written.
 // Then 302 to the sign-in page with "Password reset. You can now sign in.", and the sign-in brake of that username
 // forgets its failures and waits (decision 63), so the new password signs in at once.
 import { createHash } from 'node:crypto';

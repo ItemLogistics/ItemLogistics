@@ -1,4 +1,4 @@
-// Starts the server as a child process the way the .NET app will: key as the first stdin line, JSON lines on stdout.
+// Starts the server as a child process (`start`), its settings in the environment, JSON lines on stdout.
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -8,8 +8,8 @@ import { portsToTry } from './ports.ts';
 
 export interface Ready {
     event: 'ready';
-    hostname: string;
     port: number;
+    https: number | null;
     pid: number;
 }
 
@@ -32,11 +32,8 @@ export interface Running {
 }
 
 export interface StartOptions {
-    // The first stdin line; null writes nothing. Default: a new random key.
-    key?: string | null;
-    // Default: "\n". The .NET app on Windows may write "\r\n".
-    newline?: string;
     env?: Record<string, string>;
+    /** Default: start */
     args?: string[];
 }
 
@@ -47,20 +44,19 @@ export const START_MS = 180_000;
 // long because a busy machine may stand still for seconds.
 export const PATIENT_MS = 60_000;
 
+/** An internal key as the server makes one at its start (front/start.ts). */
 export const newKey = (): string => randomBytes(32).toString('base64url');
 
 export function start(entry: string, options: StartOptions = {}): Running {
     const env: Record<string, string | undefined> = { ...process.env, ...options.env };
-    for (const name of ['ITEMLOGISTICS_NODE_PORT', 'ITEMLOGISTICS_NODE_TEXTS', 'ITEMLOGISTICS_NODE_WEBROOT', 'ITEMLOGISTICS_NODE_CLEANUP_MS', 'ITEMLOGISTICS_NODE_NOTIFY_MS', 'ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS', 'ITEMLOGISTICS_NODE_LOOKUP_MS', 'ITEMLOGISTICS_NODE_OUTBOUND', 'ITEMLOGISTICS_NODE_REQUEST_MS'])
+    for (const name of ['ITEMLOGISTICS_NODE_TEXTS', 'ITEMLOGISTICS_NODE_WEBROOT', 'ITEMLOGISTICS_NODE_CLEANUP_MS', 'ITEMLOGISTICS_NODE_NOTIFY_MS', 'ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS',
+        'ITEMLOGISTICS_NODE_LOOKUP_MS', 'ITEMLOGISTICS_NODE_OUTBOUND'])
         if (!options.env || !(name in options.env)) delete env[name];
-    const child = spawn(process.execPath, [entry, ...(options.args ?? ['serve'])], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [entry, ...(options.args ?? ['start'])], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
     child.stdout.setEncoding('utf8').on('data', (s: string) => (out += s));
     child.stderr.setEncoding('utf8').on('data', (s: string) => (err += s));
-    child.stdin.on('error', () => {}); // the process may already be gone
-    const key = options.key === undefined ? newKey() : options.key;
-    if (key !== null) child.stdin.write(key + (options.newline ?? '\n'));
 
     const exited = new Promise<Exit>((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
     const lines = (): Record<string, unknown>[] =>

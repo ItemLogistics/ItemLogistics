@@ -17,7 +17,6 @@ import { phaseUpstream } from '../lib/upstream.mjs';
 import { startReceiver } from '../lib/receiver.mjs';
 import { contractTarget, intendedChanges } from '../lib/changes.mjs';
 import { assetsOutside, partDiff } from '../lib/fingerprint.mjs';
-import { caseFilter } from '../lib/front.mjs';
 
 const { BASE_URL: baseUrl, DATA_DIR: dataDir } = process.env;
 assert.ok(baseUrl && dataDir, 'BASE_URL and DATA_DIR must be set, see tests/contract/README.md');
@@ -26,12 +25,10 @@ const changes = target.target === 'next' ? await intendedChanges(target) : null;
 
 const who = await identities({ baseUrl, dataDir });
 const areas = phaseAreas(await loadWrites(), process.env.CONTRACT_AREAS?.split(',').filter(Boolean));
-const filter = await caseFilter();
 const receiver = await startReceiver();
 const upstream = areas.some(a => PHASE_L_AREAS.includes(a.area)) ? await phaseUpstream() : null;
 const run = newRun();
 test.after(async () => {
-    filter.report();
     await receiver.close();
     await upstream?.close();
 });
@@ -41,18 +38,11 @@ for (const { area, cases, setUp } of areas) {
     const file = writesArea(area);
     test(file, async t => {
         const expected = readExpected(file);
-        const outcome = new Map(); // case name -> 'passed' | 'failed' | 'skipped' | 'left out'
+        const outcome = new Map(); // case name -> 'passed' | 'failed' | 'skipped'
         const tearDown = setUp?.({ dataDir });
         t.after(() => tearDown?.());
         for (const c of cases) {
             const key = writeKey(c);
-            // With APP_FRONT=node: a case Node does not answer yet, and one that needs such a case (lib/front.mjs)
-            const needsLeft = c.after.some(name => outcome.get(name) === 'left out');
-            if (needsLeft) filter.leave(1);
-            if (needsLeft || !filter.asks(c)) {
-                outcome.set(c.name, 'left out');
-                continue;
-            }
             const missing = c.after.find(name => outcome.get(name) !== 'passed');
             if (missing) {
                 outcome.set(c.name, 'skipped');

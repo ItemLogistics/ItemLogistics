@@ -1,6 +1,6 @@
 // The restart and the local API of the hosting (hosting/restart.ts, hosting/local-status.ts, #65 step 12g), asked through the
 // front's own checks and headers. The answers are those of the group "local" in tests/contract/expected/hosting.json; the
-// cases about making the key file are those of LocalApiSecretTests.cs.
+// cases about making the key file are those of the .NET tests LocalApiSecretTests.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -8,8 +8,7 @@ import { mock, test, type TestContext } from 'node:test';
 import { Hono } from 'hono';
 import { LOCAL_KEY_FILE, readLocalKey } from '../src/accounts/local-key.ts';
 import { createApp, KEY_HEADER } from '../src/app.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING } from '../src/routes/hosting.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { matcher } from '../src/front/match.ts';
 import { checkVisitor, visitorHeaders } from '../src/front/visitor.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
@@ -35,8 +34,8 @@ function served(t: TestContext, host: HostState = STOPPED) {
     makeLocalKey(dirname(file), () => {});
     const p = parts(file);
     const key = newKey();
-    const app = createApp(key, texts, () => {}, { sessions: p.sessions, db: p.db, host, hosting: true });
-    const match = matcher([...FORWARDED, ...HOSTING]);
+    const app = createApp(key, texts, () => {}, { sessions: p.sessions, db: p.db, host });
+    const match = matcher(ROUTES);
     const ask = async (method: string, path: string, remote: string, headers: Record<string, string> = {}): Promise<[number, string | null, string]> => {
         const asked = call({ method, path, match: match(method, path), headers, address: { remote } });
         let answer = await checkVisitor(asked, p);
