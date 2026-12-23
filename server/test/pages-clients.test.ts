@@ -9,6 +9,7 @@ import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { USER_HEADER } from '../src/visitor.ts';
+import { ownHeaders } from './contract-records.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { add, addClient } from './stock-read-helpers.ts';
@@ -226,7 +227,7 @@ test('both pages: the recorded headers, HEAD without a body, 503 without a datab
     const { send } = serve(file);
     for (const [path, key, roles] of [['/Clients', 'clients|admin|en', 'Admin'], ['/Terminal', 'terminal|staff|en', 'Staff']] as const) {
         const res = await send(path, { roles });
-        assert.deepEqual([...res.headers.keys()].filter((n) => n !== 'content-length').sort(), recorded[key]!.names.filter((n) => n !== 'server'), path);
+        assert.deepEqual([...res.headers.keys()].filter((n) => n !== 'content-length').sort(), ownHeaders(recorded[key]!.names), path);
         assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control')], ['text/html; charset=utf-8', recorded[key]!.cacheControl]);
         const length = Buffer.byteLength(await res.text());
         if (path === '/Clients') assert.equal(Number(res.headers.get('content-length')), length);

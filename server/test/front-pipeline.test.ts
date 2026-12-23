@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { reachable } from '../src/front/health.ts';
-import type { Step, Steps } from '../src/front/pipeline.ts';
+import { withSafeHeaders, type Step, type Steps } from '../src/front/pipeline.ts';
 import { frontSteps } from '../src/front/steps.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
@@ -85,6 +85,12 @@ test('the app gets its key, the language, the time and the visitor from the fron
     assert.ok(BigInt(sent!) >= before && BigInt(sent!) <= process.hrtime.bigint());
     assert.deepEqual(Object.fromEntries(Object.entries(rest).filter(([n]) => /^(x[-_]|forwarded|cookie)/.test(n))),
         { 'x-internal-key': KEY, 'x-internal-culture': 'de', 'x-internal-roles': 'Admin', 'x-forwards': 'kept', cookie: 'a=b', 'x-api-key': 'inv_1' });
+});
+
+test('nosniff goes with a type only: without one a browser would save an empty 404 as a file', () => {
+    const names = (answer: Response): (string | null)[] => ['X-Content-Type-Options', 'Referrer-Policy'].map((n) => withSafeHeaders(answer).headers.get(n));
+    assert.deepEqual(names(new Response(null, { status: 404 })), [null, 'same-origin']);
+    assert.deepEqual(names(new Response('{}', { headers: { 'Content-Type': 'application/json' } })), ['nosniff', 'same-origin']);
 });
 
 test('an answer tells no X-Internal-* header', async (t) => {

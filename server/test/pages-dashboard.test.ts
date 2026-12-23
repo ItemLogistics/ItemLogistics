@@ -12,6 +12,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { dashboardPage } from '../src/modules/dashboard/view.ts';
 import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { ownHeaders } from './contract-records.ts';
 import { allOn, assets, context, shell, texts } from './pages-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -107,7 +108,7 @@ test('GET /: the page in the frame with the token\'s headers, as recorded', asyn
     const res = await app.request(request({ roles: 'Admin' }));
     assert.equal(res.status, 200);
     const recorded = headers['dashboard|admin|en']!;
-    assert.deepEqual([...res.headers.keys()].sort(), recorded.names.filter((n) => n !== 'server'));
+    assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(recorded.names));
     assert.deepEqual([res.headers.get('cache-control'), res.headers.get('x-frame-options')], [recorded.cacheControl, 'SAMEORIGIN']);
     const page = await res.text();
     assert.match(page, /<title>Dashboard - Inventory Store<\/title>/);

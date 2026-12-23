@@ -4,7 +4,7 @@
 import { getRequestListener } from '@hono/node-server';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { FrontCall, FrontParts, Step } from '../src/front/pipeline.ts';
+import { withSafeHeaders, type FrontCall, type FrontParts, type Step } from '../src/front/pipeline.ts';
 import { contract } from './contract-records.ts';
 
 interface Case { readonly key: string; readonly name: string; readonly group: string; readonly identity: string; readonly target: string }
@@ -33,11 +33,11 @@ export async function serveSteps(t: { after(fn: () => unknown): void }, steps: r
         const path = pathOf(targets.get(env.incoming)!);
         for (const step of steps) {
             const answer = await step({ request, env, path } as unknown as FrontCall, {} as FrontParts);
-            if (answer !== null) return answer;
+            if (answer !== null) return withSafeHeaders(answer);
         }
         if (path === '/Auth/Login')
             return new Response('<input name="__RequestVerificationToken" value="token">', { headers: { 'Content-Type': 'text/html' } });
-        return new Response(null, { status: 404, headers: { 'Content-Length': '0' } });
+        return withSafeHeaders(new Response(null, { status: 404, headers: { 'Content-Length': '0' } }));
     });
     const server = createServer((incoming, outgoing) => {
         // The listener refuses some targets that are cases here
