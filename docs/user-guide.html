@@ -1356,7 +1356,7 @@ sudo systemctl restart itemlogistics</code></pre>
       <p>The app automatically saves a copy of your current data before overwriting, giving you a safety net if the restore needs to be undone. Others can keep working, but whatever they change during the restore is lost too. A file that is damaged or does not come from Inventory Store is refused, and nothing is changed. A backup from an older version is updated automatically. Accounts and passwords also come from the backup, so everybody else signs in again, with the password from the backup. You stay signed in if your account is in the backup.</p>
       <div class="callout warn">
         <i class="fa-solid fa-triangle-exclamation"></i>
-        <strong>Restore replaces all current data.</strong> Every item, user, checkout record, and setting is overwritten with the contents of the backup file. Always download a fresh backup immediately before restoring so you have a copy of the current state.
+        <strong>Restore replaces all current data.</strong> Every item, user, checkout record, and setting is overwritten with the contents of the backup file. Only the HTTPS settings of this server stay, because its certificate is not in the backup. Always download a fresh backup immediately before restoring so you have a copy of the current state.
       </div>
     </section>
 

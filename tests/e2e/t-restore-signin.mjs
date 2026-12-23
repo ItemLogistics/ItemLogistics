@@ -2,7 +2,7 @@
 //   1. id reuse: a removed account's lasting cookie must not count for a new admin that gets the same id
 //   2. the admin who restores stays signed in with the same kind of cookie
 //   3. a backup without the restoring admin: sent to the login page with a message
-import { launch, session } from './lib.mjs';
+import { launch, restoreFile, session } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { writeFileSync, readFileSync } from 'fs';
 const port = +process.argv[2];
@@ -35,17 +35,7 @@ async function post(page, handler, fields, tab = 'users') {
     return decodeURIComponent(new URL(r.url).pathname + new URL(r.url).search);
   }, [handler, fields]);
 }
-async function restore(page, bytes) {
-  await page.goto('/Settings?tab=database');
-  return page.evaluate(async b64 => {
-    const data = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-    const fd = new FormData();
-    fd.append('backupFile', new Blob([data]), 'b.db');
-    fd.append('__RequestVerificationToken', document.querySelector('input[name=__RequestVerificationToken]').value);
-    const r = await fetch('/Settings?handler=RestoreBackup', { method: 'POST', body: fd });
-    return decodeURIComponent(new URL(r.url).pathname + new URL(r.url).search);
-  }, bytes.toString('base64'));
-}
+const restore = async (page, bytes) => decodeURIComponent((await restoreFile(page.context(), bytes)).location);
 const download = async ctx => Buffer.from(await (await ctx.request.get('/Settings?handler=DownloadBackup')).body());
 
 // 1. id reuse

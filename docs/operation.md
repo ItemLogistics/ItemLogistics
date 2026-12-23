@@ -103,7 +103,7 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
-| `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three; not in the nightly backup) |
+| `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
 | `zones.json` | the time zones the setup page offers, written anew at every start (no secret; may be deleted) |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
 | `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
@@ -120,6 +120,16 @@ An update then goes back to the version before. A change of the tables also need
 Settings > Database > Download Backup gives a `.db` file. The app keeps running. Restore from
 Backup on the same page replaces all data with such a file and keeps the previous database as `inventory.db.bak`. It
 ends every sign-in but the restoring device's (if its account is in the backup); the file holds no usable sign-in.
+
+- **This server's HTTPS settings stay**, as its certificate is not in the file: whether HTTPS is on, the port, the domain, the
+  password of the certificate and the Let's Encrypt settings. A new server without any takes those of the file. When the
+  password does not open the certificate file, the service would not start, so HTTPS is then switched off and the log says so.
+- **Free space in the data folder:** four times the file plus 16 MB for the upload, then the size of `inventory.db` plus
+  twice the file. Without it nothing is changed, and the page names what is missing. The upload lies in
+  `backups/transfer/` until the restore is done. A file may have up to 1024 MB.
+- **`inventory.db.bak` is replaced only when the new data is in.** Until then the copy is `inventory.db.bak.new`; one a power cut
+  leaves behind is put in order at the next start. `inventory.db.bak.kept` is such a copy that could be read while
+  `inventory.db` could not: the log names both, and nothing deletes it.
 
 ### Nightly backup on the server
 
@@ -154,7 +164,9 @@ sudo systemctl start itemlogistics
 ```
 
 The `migrate` line ends every sign-in the archive brings back ([updating.md](updating.md#when-resume-fails), "A
-database put back by hand"). Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
+database put back by hand"). It refuses a file that is no intact backup, also one without a user, and leaves it
+as it is. Unlike a restore in the app it keeps nothing of the data before: the HTTPS settings are those of the archive, as
+is `https.pfx`. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
 
 ## Updating

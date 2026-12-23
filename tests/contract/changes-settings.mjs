@@ -321,6 +321,27 @@ export default [
     },
 
     // 11i: backup and restore
+    {
+        id: 'restore-plain-body',
+        issue: 65,
+        summary: 'The form of a restore names the largest file, for the script that sends the chosen backup as a plain body',
+        level: 'must',
+        step: 11,
+        answers: {
+            'fingerprints|settings-database|admin|de': { fingerprint: { body: 'f0b44d3f822c' } },
+            'fingerprints|settings-database|admin|en': { fingerprint: { body: 'fb1a72b24413' } },
+        },
+        note: 'data-max-bytes is the only difference. The old form (multipart/form-data) is answered with "No file selected.".',
+    },
+    {
+        id: 'database-script',
+        issue: 65,
+        summary: 'The script of the database tab is linked only for an admin, who gets the tab',
+        level: 'must',
+        step: 11,
+        answers: { 'fingerprints|settings-database|{manager,viewer}|*': { fingerprint: { scripts: '01ba4719c80b' } } },
+        note: 'For the others the page is empty there, so the script had nothing to do.',
+    },
 
     // 11j-2: the switch
 ];

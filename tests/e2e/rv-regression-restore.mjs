@@ -1,6 +1,6 @@
 // rv-regression-restore.mjs <port>: backup, then the admin changes the own password, then restores the backup (#56): the
 // admin stays signed in through both, and the next page is the database tab with the success message.
-import { open, ok, summary } from './lib.mjs';
+import { open, ok, restoreFile, summary } from './lib.mjs';
 import { writeFileSync } from 'fs';
 const port = +process.argv[2];
 const PASS = 'Local-Test-Only-42!', NEW = 'Another-Pass-77!';
@@ -26,16 +26,8 @@ const changed = await post(page, 'ChangePassword', { currentPassword: PASS, newP
 ok(changed.includes('success='), 'admin changes the own password', changed);
 ok(await signedIn(context), 'admin still signed in after the own change');
 // 3. restore the backup (made before the change) on this device
-await page.goto('/Settings?tab=database');
-const r = await page.evaluate(async b64 => {
-  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-  const fd = new FormData();
-  fd.append('backupFile', new Blob([bytes]), 'b.db');
-  fd.append('__RequestVerificationToken', document.querySelector('input[name=__RequestVerificationToken]').value);
-  const r = await fetch('/Settings?handler=RestoreBackup', { method: 'POST', body: fd });
-  return r.status + ' ' + decodeURIComponent(new URL(r.url).pathname + new URL(r.url).search);
-}, (await b.body()).toString('base64'));
-ok(r.startsWith('200 /Settings?tab=database&success='), 'restore: back on the database tab with the success message', r);
+const r = decodeURIComponent((await restoreFile(context, await b.body())).location);
+ok(r.startsWith('/Settings?tab=database&success='), 'restore: back on the database tab with the success message', r);
 ok(await signedIn(context), 'admin still signed in after the restore');
 await page.goto('/Settings?tab=database');
 ok(new URL(page.url()).pathname === '/Settings', 'the next page opens, no sign-in page', new URL(page.url()).pathname + new URL(page.url()).search);

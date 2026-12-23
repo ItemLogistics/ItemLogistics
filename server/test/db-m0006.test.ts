@@ -303,7 +303,7 @@ test('--for-restore by hand refused for lack of room in SQLite\'s temporary fold
     // The run again finds the file up to date and still rebuilds it
     const again = migrateProcess(['--for-restore', '--db', file]);
     assert.equal(again.status, 0, again.stderr);
-    assert.deepEqual(events(again), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped']);
+    assert.deepEqual(events(again), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped', 'restore-ready']);
     assert.deepEqual(markersIn(file), []);
 });
 
@@ -319,7 +319,7 @@ test('a copy already up to date with leftovers in its free pages (taken after a 
     assert.deepEqual(markersIn(copy), [OVERFLOW]);
     const result = migrateIn(copy, 'restore');
     assert.equal(result.code, 0, JSON.stringify(result.lines.at(-1)));
-    assert.deepEqual(result.lines.map((l) => l.event), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped']);
+    assert.deepEqual(result.lines.map((l) => l.event), ['migrate-start', 'up-to-date', 'signins-ended', 'notify-dropped', 'wiped', 'restore-ready']);
     assert.deepEqual(markersIn(copy), []);
     assert.ok(!owed(copy));
 });

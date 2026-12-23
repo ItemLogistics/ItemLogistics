@@ -66,3 +66,18 @@ export function outbound(env: Readonly<Record<string, string | undefined>>): 'an
     if (raw === 'loopback') return 'loopback';
     throw new ConfigError(`ITEMLOGISTICS_NODE_OUTBOUND must be loopback or empty, not '${raw.slice(0, 20)}'`);
 }
+
+/**
+ * How long a request may take to arrive as a whole: an hour, as Node's own 5 minutes would cut a large backup on a slow
+ * line (#65 step 11). Its headers keep Node's 60 s. The process tests set ITEMLOGISTICS_NODE_REQUEST_MS (100 ms to an
+ * hour); Node then looks for late requests more often than every 30 s.
+ */
+export function requestTimes(env: Readonly<Record<string, string | undefined>>): { requestTimeout: number; connectionsCheckingInterval: number } {
+    const HOUR = 3_600_000;
+    const raw = env['ITEMLOGISTICS_NODE_REQUEST_MS'];
+    if (raw === undefined || raw === '') return { requestTimeout: HOUR, connectionsCheckingInterval: 30_000 };
+    const ms = /^\d{1,7}$/.test(raw) ? Number(raw) : 0;
+    if (ms < 100 || ms > HOUR)
+        throw new ConfigError(`ITEMLOGISTICS_NODE_REQUEST_MS must be a number of milliseconds from 100 to 3600000, not '${raw.slice(0, 20)}'`);
+    return { requestTimeout: ms, connectionsCheckingInterval: Math.min(30_000, Math.ceil(ms / 6)) };
+}

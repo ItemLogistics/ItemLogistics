@@ -4,7 +4,7 @@
 // The admin must still be signed in afterwards: that answer must not delete or set the cookie (#61, fixed by #64; since
 // #65 step 5 a renewal never writes one). Both kinds of sign-in if none is named.
 import { execFileSync } from 'child_process'; import fs from 'node:fs';
-import { open, ok, summary, signIn, dbFile, ageSession, sessionOf } from './lib.mjs';
+import { open, ok, summary, signIn, dbFile, ageSession, sessionOf, restoreFile } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, base = `http://localhost:${port}`, file = dbFile(port);
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
 const said = c => c === undefined ? 'no cookie' : c === '' ? 'deletes the cookie' : 'sets a cookie';
@@ -18,9 +18,8 @@ for (const kind of kinds) {
     if (r.status !== 200) { ok(false, `${kind}: signed in before the restore, ${h} h`, r.status); break; }
     const token = (await r.text()).match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)[1];
     if (h) ageSession(file, C, h * 3600e3);
-    const fd = new FormData(); fd.set('__RequestVerificationToken', token); fd.set('backupFile', new Blob([fs.readFileSync(backup)]), 'b.db');
-    r = await fetch(base + '/Settings?handler=RestoreBackup', { method: 'POST', body: fd, headers: { cookie: `inv_session=${C}` }, redirect: 'manual' });
-    const mine = sessionOf(r.headers.getSetCookie());
+    r = await restoreFile({ base, cookie: C }, fs.readFileSync(backup), token);
+    const mine = sessionOf(r.cookies);
     // the other tab's request, with the cookie from before; the browser keeps the Set-Cookie that comes last
     const other = await fetch(base + '/api/metadata', { headers: { cookie: `inv_session=${C}` }, redirect: 'manual' }), o = sessionOf(other.headers.getSetCookie());
     const jar = o !== undefined ? o : mine ?? C;
