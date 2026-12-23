@@ -1,0 +1,503 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Settings"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option selected="selected" value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Change Password"
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"General"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Users"
+</a>
+<a class="nav-link active" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Network"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Public View"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Database"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Notifications"
+</a>
+<a class="nav-link" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Modules"
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Categories"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Tags"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Number Templates"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Vendors"
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="row g-4">
+<div class="col-lg-5">
+<div class="card">
+<div class="card-header fw-semibold d-flex align-items-center justify-content-between">
+<span>
+<i class="bi bi-cloud me-2">
+</i>
+"Remote Access"
+</span>
+<span class="badge bg-secondary" id="tunnel-badge">
+"Stopped"
+</span>
+</div>
+<div class="card-body">
+<div class="d-none mb-3" id="tunnel-url-section">
+<div class="fw-semibold small mb-1">
+"Public URL"
+</div>
+<div class="d-flex align-items-center gap-2 mb-2">
+<a class="text-break small" id="tunnel-url-link" target="_blank">
+</a>
+<button class="btn btn-sm btn-outline-secondary flex-shrink-0" onclick="navigator.clipboard.writeText(document.getElementById('tunnel-url-link').textContent)" title="Copy URL">
+<i class="bi bi-clipboard">
+</i>
+</button>
+</div>
+<div class="text-center" id="qr-container">
+</div>
+</div>
+<div class="d-none alert alert-danger small py-2 mb-3" id="tunnel-error">
+</div>
+<div data-lt-subdomain="" data-serveo-subdomain="" id="tunnel-controls">
+<div class="d-grid gap-2 d-none">
+<button class="btn btn-sm btn-primary" onclick="startTunnel('quick')">
+<i class="bi bi-lightning me-1">
+</i>
+"Quick Tunnel"
+<span class="text-white-50 ms-1 small">
+"random URL"
+</span>
+</button>
+</div>
+</div>
+<div class="form-text mt-2">
+"Tunnels provide HTTPS remote access and enable the camera barcode scanner from any device."
+</div>
+</div>
+</div>
+</div>
+<div class="col-lg-7">
+<div class="accordion" id="tunnelAccordion">
+<div class="accordion-item">
+<h2 class="accordion-header">
+<button class="accordion-button collapsed" data-bs-target="#serveo-section" data-bs-toggle="collapse" type="button">
+<i class="bi bi-shield-lock me-2 text-success">
+</i>
+"Serveo"
+<span class="text-muted ms-2 small">
+"free persistent subdomain"
+</span>
+</button>
+</h2>
+<div class="accordion-collapse collapse" id="serveo-section">
+<div class="accordion-body">
+<div class="mb-4">
+<div class="d-flex align-items-center gap-2 mb-2">
+<span class="badge bg-primary rounded-pill">
+"1"
+</span>
+<strong>
+"Generate your SSH key"
+</strong>
+</div>
+<p class="text-muted small mb-2">
+"The app generates a unique SSH key pair. The private key is stored securely in the app database. You only do this once."
+</p>
+<button class="btn btn-sm btn-primary" onclick="generateServeoKey(this)">
+<i class="bi bi-key me-1">
+</i>
+"Generate SSH Key"
+</button>
+<div class="form-text mt-1" id="key-gen-status">
+</div>
+</div>
+<div class="mb-4">
+<div class="d-flex align-items-center gap-2 mb-2">
+<span class="badge bg-primary rounded-pill">
+"2"
+</span>
+<strong>
+"Create a Serveo account & add your SSH key"
+</strong>
+</div>
+<ol class="small ps-3 mb-2">
+<li>
+"Go to"
+<a href="https://serveo.net" target="_blank">
+"serveo.net"
+</a>
+"and sign up for a free account."
+</li>
+<li>
+"In the Serveo Console, go to"
+<strong>
+"SSH Keys"
+</strong>
+"and add your public key from Step 1."
+</li>
+<li>
+"With a free account your subdomain is persistent. Upgrade to Pro ($6/mo) to remove the interstitial warning page for visitors."
+</li>
+</ol>
+<a class="btn btn-sm btn-outline-secondary" href="https://console.serveo.net" target="_blank">
+<i class="bi bi-box-arrow-up-right me-1">
+</i>
+"Open Serveo Console"
+</a>
+</div>
+<div>
+<div class="d-flex align-items-center gap-2 mb-2">
+<span class="badge bg-primary rounded-pill">
+"3"
+</span>
+<strong>
+"Choose your subdomain"
+</strong>
+</div>
+<p class="small text-muted mb-2">
+"Pick a name — once your SSH key is registered it's permanently yours:"
+<code>
+"https://yourname.serveousercontent.com"
+</code>
+</p>
+<form action="/Settings?handler=SaveTunnelConfig" method="post">
+<div class="input-group input-group-sm mb-2">
+<span class="input-group-text">
+"https://"
+</span>
+<input class="form-control" name="serveoSubdomain" placeholder="myinventory">
+<span class="input-group-text">
+".serveousercontent.com"
+</span>
+</div>
+<button class="btn btn-sm btn-primary" type="submit">
+"Save Subdomain"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+<div class="accordion-item">
+<h2 class="accordion-header">
+<button class="accordion-button collapsed" data-bs-target="#lt-section" data-bs-toggle="collapse" type="button">
+<i class="bi bi-link-45deg me-2 text-success">
+</i>
+"localtunnel"
+<span class="text-muted ms-2 small">
+"free persistent subdomain"
+</span>
+</button>
+</h2>
+<div class="accordion-collapse collapse" id="lt-section">
+<div class="accordion-body">
+<form action="/Settings?handler=SaveTunnelConfig" method="post">
+<div class="input-group input-group-sm mb-2">
+<span class="input-group-text">
+"https://"
+</span>
+<input class="form-control" name="ltSubdomain" placeholder="InventoryStore">
+<span class="input-group-text">
+".loca.lt"
+</span>
+</div>
+<div class="form-text mb-2">
+"No account needed. Subdomain is first-come-first-served."
+<br>
+"First-time visitors need to bypass the loca.lt landing page once."
+</div>
+<button class="btn btn-sm btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="accordion-item">
+<h2 class="accordion-header">
+<button class="accordion-button collapsed" data-bs-target="#https-section" data-bs-toggle="collapse" type="button">
+<i class="bi bi-lock me-2 text-primary">
+</i>
+"HTTPS / TLS (Port 443)"
+</button>
+</h2>
+<div class="accordion-collapse collapse" id="https-section">
+<div class="accordion-body">
+<h6 class="mb-2">
+<i class="bi bi-magic me-1">
+</i>
+"Automatic certificate (Let's Encrypt)"
+</h6>
+<p class="text-muted small mb-3">
+"Inventory Store can obtain and automatically renew a free certificate from Let's Encrypt. Your domain's DNS must point to this server, and ports"
+<strong>
+"80"
+</strong>
+"and"
+<strong>
+"443"
+</strong>
+"must be reachable from the internet. Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveLetsEncrypt" method="post">
+<div class="row g-3 mb-3">
+<div class="col-12">
+<div class="form-check form-switch">
+<input class="form-check-input" id="le-enabled" name="leEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="le-enabled">
+"Enable automatic HTTPS"
+</label>
+</div>
+</div>
+<div class="col-md-6">
+<label class="form-label small mb-1">
+"Domain"
+</label>
+<input class="form-control form-control-sm" name="leDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+</div>
+<div class="col-md-6">
+<label class="form-label small mb-1">
+"Email"
+<span class="text-muted">
+"(renewal notices)"
+</span>
+</label>
+<input autocomplete="email" class="form-control form-control-sm" name="leEmail" placeholder="you@example.com" type="email">
+</div>
+<div class="col-12">
+<div class="form-check">
+<input class="form-check-input" id="le-tos" name="leAcceptTos" type="checkbox" value="true">
+<label class="form-check-label small" for="le-tos">
+"I accept the"
+<a href="https://letsencrypt.org/repository/" rel="noopener" target="_blank">
+"Let's Encrypt Terms of Service"
+</a>
+</label>
+</div>
+</div>
+</div>
+<button class="btn btn-sm btn-primary" type="submit">
+<i class="bi bi-floppy me-1">
+</i>
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<hr class="my-4">
+<h6 class="mb-2">
+<i class="bi bi-upload me-1">
+</i>
+"Or upload your own certificate"
+</h6>
+<p class="text-muted small mb-3">
+"Serve Inventory Store over HTTPS on your own domain using a certificate you provide. Supply a"
+<strong>
+".pfx"
+</strong>
+"file (certificate + private key bundled together). Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveHttps" enctype="multipart/form-data" method="post">
+<div class="row g-3 mb-3">
+<div class="col-12">
+<div class="form-check form-switch">
+<input class="form-check-input" id="https-enabled" name="httpsEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="https-enabled">
+"Enable HTTPS"
+</label>
+</div>
+</div>
+<div class="col-md-8">
+<label class="form-label small mb-1">
+"Domain"
+<span class="text-muted">
+"(for display only)"
+</span>
+</label>
+<input class="form-control form-control-sm" name="httpsDomain" placeholder="e.g. inventory.mycompany.com" type="text">
+</div>
+<div class="col-md-4">
+<label class="form-label small mb-1">
+"Port"
+</label>
+<input class="form-control form-control-sm" max="65535" min="1" name="httpsPort" type="number" value="443">
+</div>
+<div class="col-md-8">
+<label class="form-label small mb-1">
+"Certificate (.pfx)"
+</label>
+<input accept=".pfx" class="form-control form-control-sm" name="certFile" type="file">
+<div class="form-text">
+"Upload a new .pfx to replace the existing certificate."
+</div>
+</div>
+<div class="col-md-4">
+<label class="form-label small mb-1">
+"Certificate Password"
+</label>
+<input autocomplete="new-password" class="form-control form-control-sm" name="httpsCertPassword" placeholder="Leave blank to keep current" type="password">
+</div>
+</div>
+<div class="d-flex gap-2 align-items-center flex-wrap">
+<button class="btn btn-sm btn-primary" type="submit">
+<i class="bi bi-floppy me-1">
+</i>
+"Save"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<div class="alert alert-info small py-2 mt-3 mb-0">
+<strong>
+"How to create a .pfx:"
+</strong>
+"If you have a PEM cert from Let's Encrypt or another CA, combine it with:"
+<code>
+"openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem"
+</code>
+</div>
+</div>
+</div>
+</div>
+<div class="accordion-item">
+<h2 class="accordion-header">
+<button class="accordion-button collapsed" data-bs-target="#autostart-section" data-bs-toggle="collapse" type="button">
+<i class="bi bi-play-circle me-2">
+</i>
+"Auto-start"
+</button>
+</h2>
+<div class="accordion-collapse collapse" id="autostart-section">
+<div class="accordion-body">
+<form action="/Settings?handler=SaveTunnelConfig" method="post">
+<select class="form-select form-select-sm mb-2" name="autostart">
+<option selected="selected" value="">
+"Disabled"
+</option>
+<option value="quick">
+"Quick Tunnel (random URL)"
+</option>
+<option value="serveo">
+"Serveo (recommended)"
+</option>
+<option value="localtunnel">
+"localtunnel (loca.lt)"
+</option>
+</select>
+<button class="btn btn-sm btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

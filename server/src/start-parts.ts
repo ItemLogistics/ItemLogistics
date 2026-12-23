@@ -1,6 +1,8 @@
 // The parts behind the routes that both commands start, `serve` (main.ts) and `start` (front/start.ts, #65 step 12): the
 // sign-ins, the database access, the online lookups, the notification sender and the plan of the mails. openParts opens
-// them and starts the clean-ups; begin starts what sends by itself, and stop ends that first when the server stops.
+// them and starts the clean-ups, first of all that of a restore that was stopped (restore/settle.ts); begin starts what
+// sends by itself, and stop ends that first when the server stops.
+import { existsSync } from 'node:fs';
 import { stepDbAccess, type DbAccess } from './lib/db-access.ts';
 import { createLookups, type Lookups } from './lib/outbound/get.ts';
 import type { Outbound } from './lib/outbound/http.ts';
@@ -9,6 +11,8 @@ import { schedulePrune } from './modules/lookup/cache.ts';
 import type { Texts } from './modules/texts/catalog.ts';
 import { startMailPlan, type MailPlan } from './notify/mail-plan.ts';
 import { openNotify, startSender, type NotifyContext, type Sender } from './notify/sender.ts';
+import { settleSafetyCopy } from './restore/settle.ts';
+import { clearTransfers } from './restore/transfer.ts';
 import { CLEANUP_TIMES, openSessionStore, scheduleCleanUp, type CleanUpTimes, type Log, type SessionStore } from './signin/store.ts';
 
 export interface PartsOptions {
@@ -34,6 +38,10 @@ export interface Parts {
 }
 
 export function openParts({ db: file, env, texts, log, cleanUp, notify: times }: PartsOptions): Parts {
+    if (file !== undefined && existsSync(file)) {
+        settleSafetyCopy(file, log);
+        clearTransfers(file, log);
+    }
     const sessions = openSessionStore(file, log);
     if (sessions !== null) scheduleCleanUp(sessions, log, cleanUp);
     // The proxy variables as HttpClient read them (lib/outbound/proxy.ts), for every hop of the notifications (lib/outbound/http.ts)

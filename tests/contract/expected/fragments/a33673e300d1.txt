@@ -10,43 +10,41 @@
 </div>
 <div class="alert alert-danger d-none" id="login-error">
 </div>
-<form autocomplete="on" id="login-form">
+<form autocomplete="on" id="login-form" method="post">
 <input id="af-token" name="__RequestVerificationToken" type="hidden" value="<af>">
 <input id="returnUrl" type="hidden">
 <div class="mb-3">
 <label class="form-label" for="username">
-"Username"
+"Benutzername"
 </label>
 <input autocomplete="username" autofocus="" class="form-control" id="username" name="username">
 </div>
 <div class="mb-3">
 <label class="form-label" for="password">
-"Password"
+"Passwort"
 </label>
 <input autocomplete="current-password" class="form-control" id="password" name="password" type="password">
 </div>
 <div class="form-check mb-4">
 <input class="form-check-input" id="stay" name="stay" type="checkbox" value="true">
 <label class="form-check-label" for="stay">
-"Stay signed in on this device"
+"Auf diesem Gerät angemeldet bleiben"
 </label>
 </div>
 <button class="btn btn-primary w-100" id="login-btn" type="submit">
-"Sign In"
+"Anmelden"
 </button>
 </form>
 <p class="text-center text-muted small mt-3 mb-0">
-"Forgot your password? An admin can set a new one. A lost admin password is reset on the server with"
-<code>
-"reset-admin-password.sh"
-</code>
-"."
+<a href="/Auth/ForgotPassword">
+"Passwort vergessen?"
+</a>
 </p>
 <div class="text-center small mt-3">
-<a class="text-muted" href="/language/de?returnUrl=%2FAuth%2FLogin" hreflang="de" lang="de">
+<a class="text-muted" href="/language/en?returnUrl=%2FAuth%2FLogin" hreflang="en" lang="en">
 <i class="bi bi-translate me-2">
 </i>
-"Deutsch"
+"English"
 </a>
 </div>
 </div>

@@ -28,6 +28,9 @@ jobs:
     container:
       # Not the slim image: actions/checkout needs git.
       image: node:26.15.0-trixie
+      # The small disk that a test of the restore fills up (server/test/restore-stop.test.ts). The runner takes --tmpfs from a
+      # job, but not --shm-size.
+      options: --tmpfs /small-disk:size=64m
 
     steps:
       - uses: actions/checkout@v7

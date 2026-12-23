@@ -10,7 +10,7 @@
 </div>
 <div class="alert alert-danger d-none" id="login-error">
 </div>
-<form autocomplete="on" id="login-form">
+<form autocomplete="on" id="login-form" method="post">
 <input id="af-token" name="__RequestVerificationToken" type="hidden" value="<af>">
 <input id="returnUrl" type="hidden">
 <div class="mb-3">
@@ -36,9 +36,11 @@
 </button>
 </form>
 <p class="text-center text-muted small mt-3 mb-0">
-<a href="/Auth/ForgotPassword">
-"Forgot your password?"
-</a>
+"Forgot your password? An admin can set a new one. A lost admin password is reset on the server with"
+<code>
+"reset-admin-password.sh"
+</code>
+"."
 </p>
 <div class="text-center small mt-3">
 <a class="text-muted" href="/language/de?returnUrl=%2FAuth%2FLogin" hreflang="de" lang="de">

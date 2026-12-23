@@ -21,12 +21,13 @@
 // and its sign-ins ended, but it is not rebuilt), and a run again once there is room rebuilds it.
 //
 // Modes: start (the app's start), restore (an uploaded backup, before it replaces the data: no backup copy, always the
-// integrity check, refuses a database of a newer release and views or triggers this app never makes; at the end every
-// account gets a new stamp and every sign-in in the copy ends, signin-data.ts, its open notifications are dropped,
-// notify-data.ts, and the copy is rebuilt, wipe.ts) and check (the whole migration on an in-memory copy; the file is
-// not touched; names damage it finds without refusing). At a start with the database ready (not one of a newer release), the sign-ins the updater carried
-// over a data rollback are put in (sessions-carry-file.ts), only the ended ones when this start found that an older
-// release had run on the database; restore and check never touch that file.
+// integrity check, refuses a file that is no backup (upload-check.ts), one of a newer release and views or triggers this
+// app never makes; at the end every account gets a new stamp and every sign-in in the copy ends, signin-data.ts, its open
+// notifications are dropped, notify-data.ts, the copy is rebuilt, wipe.ts, and the line "restore-ready" says it is done)
+// and check (the whole migration on an in-memory copy; the file is not touched; names damage it finds without refusing).
+// At a start with the database ready (not one of a newer release), the sign-ins the updater carried over a data rollback
+// are put in (sessions-carry-file.ts), only the ended ones when this start found that an older release had run on the
+// database; restore and check never touch that file.
 import { lstatSync, rmSync, statSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -43,10 +44,11 @@ import {
     compareSchema, describe, foreignKeyViolations, integrityProblem, readSchema, rowCounts, sequences, type SchemaObject,
 } from './schema.ts';
 import { all, efDate, openDb, run, scalar, withImmediate, type Db } from './sqlite.ts';
+import { hasLocations, notABackup } from './upload-check.ts';
 import { owedWipe, wipe } from './wipe.ts';
 
 export type Mode = 'start' | 'restore' | 'check';
-export type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, string | number>) => void;
+export type Log = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, string | number | boolean>) => void;
 
 export interface MigrateOptions {
     readonly mode: Mode;
@@ -260,6 +262,8 @@ interface State {
     olderReleaseRan: boolean;
     /** `--for-restore` got to its rebuild: the file is up to date and its sign-ins ended, a refusal now is the rebuild's. */
     rebuilding: boolean;
+    /** Whether the uploaded file had the table Locations before it was brought up to date. */
+    hadLocations: boolean;
 }
 
 /** Removes the backup this run made: the file is as it was (refused), or another program changed it meanwhile. */
@@ -275,8 +279,9 @@ function migrateOpen(db: Db, file: string, options: MigrateOptions, state: State
     const head = headSchema(migrations);
     const headId = migrations.at(-1)!.id;
     // An upload is checked before anything is read from it
-    const uploadDamage = mode === 'restore' ? damage(db) : null;
-    if (uploadDamage) throw new RefusedError(uploadDamage);
+    const unfit = mode === 'restore' ? damage(db) ?? notABackup(db) : null;
+    if (unfit) throw new RefusedError(unfit, { code: 'restore-not-intact' });
+    state.hadLocations = hasLocations(db);
     let p = plan(db, migrations, head);
     state.olderReleaseRan = olderReleaseRan(db);
     log('info', 'migrate-start', {
@@ -436,7 +441,7 @@ export function migrate(file: string, options: MigrateOptions): number {
         log('error', 'usage', { reason: error.message });
         return EXIT.usage;
     }
-    const state: State = { backup: null, committed: false, newer: false, olderReleaseRan: false, rebuilding: false };
+    const state: State = { backup: null, committed: false, newer: false, olderReleaseRan: false, rebuilding: false, hadLocations: false };
     let db: Db | undefined;
     try {
         db = options.mode === 'check'
@@ -447,6 +452,7 @@ export function migrate(file: string, options: MigrateOptions): number {
             finishRestore(db, log);
             state.rebuilding = true;
             rebuildCopy(db, file, options);
+            log('info', 'restore-ready', { hadLocations: state.hadLocations });
         }
         if ((code === EXIT.ready || code === EXIT.wipeSkipped) && options.mode === 'start' && !state.newer) {
             applyCarry(db, dirname(file), log, { olderReleaseRan: state.olderReleaseRan });
@@ -465,8 +471,8 @@ export function migrate(file: string, options: MigrateOptions): number {
             : !state.committed ? 'the database was not changed'
             : options.mode === 'restore' ? `the file was brought up to date but not finished: ${again}`
             : 'the migration was committed before this error';
-        // A code and its values for the .NET app's text, as for a copy that cannot be rebuilt (rebuildCopy)
-        const fields = error instanceof RefusedError ? error.fields
+        // A code and its values for the text of the restore page: restore-refused, when the reason itself can be shown
+        const fields = error instanceof RefusedError ? { ...(options.mode === 'restore' ? { code: 'restore-refused' } : {}), ...error.fields }
             : error instanceof SpaceError && options.mode === 'restore' ? { code: 'restore-room', ...error.room } : {};
         log('error', 'refused', { reason, ...fields, db: file, note });
         return EXIT.refused;

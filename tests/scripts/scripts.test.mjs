@@ -355,10 +355,10 @@ test('labels on A4 stay inside the printable area', () => {
 });
 
 // Settings (#65 step 11): each tab loads its own file of wwwroot/js, with a version, and the values it needs come in data
-// attributes. The script of the locations tab is still in its partial (step 10).
+// attributes.
 test('the Settings page has no inline script', () => {
     const folder = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const views = readdirSync(new URL('Pages/Settings/', folder)).filter(f => f.endsWith('.cshtml') && f !== '_Locations.cshtml');
+    const views = readdirSync(new URL('Pages/Settings/', folder)).filter(f => f.endsWith('.cshtml'));
     const files = [];
     for (const view of views)
         for (const [, attributes] of readFileSync(new URL(`Pages/Settings/${view}`, folder), 'utf8').matchAll(/<script\b([^>]*)>/g)) {

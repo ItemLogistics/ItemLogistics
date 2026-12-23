@@ -182,7 +182,7 @@ test('the sign-in page and its POST with a ReturnUrl at the request-line limit a
     const page = await get(longest('GET'), { headers: { Cookie: pad } });
     assert.equal(page.status, 200);
     const html = page.body.toString('utf8');
-    assert.match(html, /<form id="login-form" autocomplete="on">/);
+    assert.match(html, /<form id="login-form" method="post" autocomplete="on">/);
     const csrf = page.headers['set-cookie'].find(c => c.startsWith('inv_csrf=')).split(';')[0];
     const token = html.match(/id="af-token" name="__RequestVerificationToken" value="([^"]+)"/)[1];
     const body = new URLSearchParams({ username: 'nobody-long-headers', password: 'x', __RequestVerificationToken: token }).toString();

@@ -7,7 +7,7 @@
 // 2. #63: a sign-out in tab A while tab B of the same browser fires 20 requests due for renewal: neither tab is signed in
 //    afterwards, and no answer sets the cookie again.
 import { execFileSync } from 'child_process'; import fs from 'fs'; import http from 'http';
-import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf, until } from './lib.mjs';
+import { open, ok, summary, signIn, dbFile, session, ageSession, sessionOf, until, restoreFile } from './lib.mjs';
 const port = +process.argv[2], dir = new URL(`./.data/${port}/`, import.meta.url).pathname, file = dbFile(port);
 const kinds = process.argv[3] ? [process.argv[3]] : ['session', 'stay'];
 const base = `http://localhost:${port}`;
@@ -42,12 +42,12 @@ for (const kind of kinds) {
     const tabA = held(A), deviceB = held(B);
     const renewed = await until(() => [A, B].every(fresh)); // both have been checked
     let r = await fetch(base + '/Settings?tab=database', { headers: { cookie: `inv_session=${A}` }, redirect: 'manual' });
-    const fd = new FormData(); fd.set('__RequestVerificationToken', tokenOf(await r.text())); fd.set('backupFile', new Blob([fs.readFileSync(backupFile)]), 'b.db');
+    const token = tokenOf(await r.text());
     // device B goes on renewing while the restore runs
     let restoring = true; const busy = (async () => { const all = []; while (restoring) all.push(await get(B)); return all; })();
-    r = await fetch(base + '/Settings?handler=RestoreBackup', { method: 'POST', body: fd, headers: { cookie: `inv_session=${A}` }, redirect: 'manual' });
+    r = await restoreFile({ base, cookie: A }, fs.readFileSync(backupFile), token);
     restoring = false; const during = await busy;
-    const mine = sessionOf(r.headers.getSetCookie()), restored = `${r.status} ${r.headers.get('location')}`;
+    const mine = sessionOf(r.cookies), restored = `${r.status} ${r.location}`;
     tabA.release(); deviceB.release();
     const late = [await tabA.answer, await deviceB.answer];
     console.log(`     restore ${round} (${kind}, due: ${renewed ? 'renewed at the check' : 'NOT renewed'}): restore -> ${restored}; late answers ${late.map(a => a.status).join(' ')}; device B meanwhile ${during.map(a => a.status).join(' ')}`);

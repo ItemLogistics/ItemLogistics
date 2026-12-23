@@ -187,6 +187,25 @@ export async function apiPost(page, url, data, options = {}) {
   return page.request.post(url, { data, ...options, headers: { RequestVerificationToken: token, ...options.headers } });
 }
 
+// restoreFile(who, bytes, token): sends a backup to the restore form of Settings, for the tests that do not click it. who is a
+// browser context (its cookies count, and a new sign-in goes into it) or { base, cookie } for a sign-in without a browser.
+// token: a form token taken before, else one from the page. Returns { status, location, cookies }; the redirect is not followed.
+// Only here is the form known to the tests: Node's page takes the file as the plain body (server/src/modules/settings/database.ts).
+export async function restoreFile(who, bytes, token) {
+  const at = path => (who.base ?? '') + path, headers = who.cookie ? { cookie: `inv_session=${who.cookie}` } : {};
+  token ??= (await (who.request ? who.request.get(at('/Settings?tab=account')) : fetch(at('/Settings?tab=account'), { headers })).then(r => r.text()))
+    .match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)[1];
+  const path = at('/Settings?handler=RestoreBackup');
+  if (who.request) {
+    const r = await who.request.post(path, { maxRedirects: 0, timeout: 150000, multipart: { __RequestVerificationToken: token,
+      backupFile: { name: 'b.db', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) } } });
+    return { status: r.status(), location: r.headers().location ?? null, cookies: r.headersArray().filter(h => h.name.toLowerCase() === 'set-cookie').map(h => h.value) };
+  }
+  const body = new FormData(); body.set('__RequestVerificationToken', token); body.set('backupFile', new Blob([bytes]), 'b.db');
+  const r = await fetch(path, { method: 'POST', body, headers, redirect: 'manual' });
+  return { status: r.status, location: r.headers.get('location'), cookies: r.headers.getSetCookie() };
+}
+
 // ticketforge(): path of the small tool in ticketforge/ that reads, ages and makes the sign-in cookies from before #65 step 5
 // (.AspNetCore.Cookies, with the keys of the data folder), for the tests of the bridge; built on first use and after a change.
 // Suites side by side share it: the build runs under a lock and checks again inside it, so only one of them builds.

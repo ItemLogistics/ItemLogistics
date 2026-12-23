@@ -239,10 +239,10 @@ Copies made before the update still hold the conversations and the key: the upda
 Backup in the app), the nightly backup and any copy made by hand. The app's log in `/var/lib/itemlogistics/logs` and
 the journal may hold answers of the assistant and of the NVIDIA service, which it logged when it could not use them.
 Revoke the NVIDIA key at build.nvidia.com. Every restore now rebuilds the uploaded copy before it replaces the data.
-The rebuild needs about twice the copy in `/tmp`, where the app keeps the upload, and once in SQLite's temporary
-folder. A backup made before the update is first brought up to date (it loses the assistant's data then), which needs
-three times the copy and 16 MB in `/tmp`. Without that room the restore is refused, the Settings page says which
-folder lacks how much, and the data stays as it was. A Restore from Backup in the app also ends the repeated
+The upload, its rebuild and SQLite's temporary files are all in the data folder (`backups/transfer/`), not in `/tmp`. A
+backup made before the update is first brought up to date there (it loses the assistant's data then). How much free
+space the data folder needs is in [operation.md](operation.md#backup-in-the-browser). Without that room the restore is refused, the Settings page
+says which folder lacks how much, and the data stays as it was. A Restore from Backup in the app also ends the repeated
 `wipe-skipped` warning: the restored data replaces every page of the file, so the old pages are then only in
 `inventory.db.bak`. A release before this one, started on the same data, finds the module off. Where the assistant is
 switched on there again and a key saved, or `v26.1218.0849-il` makes its tables again, the next start of this release

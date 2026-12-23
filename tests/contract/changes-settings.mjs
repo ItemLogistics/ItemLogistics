@@ -13,7 +13,6 @@ const dayIn = (recordedReport, body) => {
     return { answer: { fingerprint: { shell, body } } };
 };
 
-
 // 11d: a redirect of the page, where the record has none; and the ActivityLogs row of a change about a user, by its id and name
 const toTab = (tab, message) => ({ status: 302, type: '', location: `/Settings?tab=${tab}&${message}`, body: '' });
 const userRow = (id, username, action, details) => ({
@@ -33,6 +32,16 @@ const usersForms = [
     form('/Settings?handler=EditUser', 'Edit.UserId', 'Edit.FirstName', 'Edit.LastName', 'Edit.Email', 'Edit.Role', 'Edit.NewPassword',
         'Edit.IsActive', 'Edit.IsActive'),
 ];
+
+// The network tab (11h). The new body of a page is a part file in expected/fragments/, written by hand: the recorded one with exactly
+// the fixes of its entry applied, so a diff of the two files is the change.
+const NETWORK = 'writes-settings-network|';
+const body = hash => ({ answer: { fingerprint: { body: hash } } });
+// The rows of AppSettings a case of the network tab changed, as recorded, with the Value of some keys replaced (undefined: not changed)
+const settingRows = (key, values) => ({ AppSettings: { changed: readExpected('writes-settings-network')[key].db.AppSettings.changed.map(({ Value, ...row }) => {
+    const now = row.Key in values ? values[row.Key] : Value;
+    return { Id: row.Id, Key: row.Key, ...(now === undefined ? {} : { Value: now }), UpdatedAt: row.UpdatedAt };
+}) } });
 
 export default [
     // 11c-2: info, the update check
@@ -186,6 +195,32 @@ export default [
     },
 
     // 11e-2: numbers, public view, locations
+    {
+        id: 'toggle-public-item-none',
+        issue: 83,
+        summary: 'TogglePublicItem without an item answers like one with an unknown item instead of 500',
+        level: 'must',
+        step: 11,
+        answers: {
+            'unsafe-pages-settings|toggle-public-item-none|{admin,manager}|en':
+                { status: 200, type: 'application/json', body: { success: false, error: 'Item 0 not found.' } },
+            'unsafe-pages-settings|toggle-public-item-none|{admin,manager}|de':
+                { status: 200, type: 'application/json', body: { success: false, error: 'Artikel 0 nicht gefunden.' } },
+        },
+        note: '#83 item 2: a missing id is item 0, as for SetItemCategory (set-item-category-none records it).',
+    },
+    {
+        id: 'settings-stock-tabs-scripts',
+        issue: 65,
+        summary: 'The script of the locations, number templates and public view tabs is loaded only with the tab, not for a role without it',
+        level: 'must',
+        step: 11,
+        answers: {
+            'fingerprints|{settings-locations,settings-numbers,settings-publicview}|viewer|*': { fingerprint: { scripts: '01ba4719c80b' } },
+            'fingerprints|settings-publicview|manager|*': { fingerprint: { scripts: '01ba4719c80b' } },
+        },
+        note: 'Such a page has only the navigation, so the script had nothing to do. 01ba4719c80b: no script beside those of the frame.',
+    },
 
     // 11f: general
     {
@@ -207,8 +242,106 @@ export default [
     },
 
     // 11h: network
+    {
+        id: 'network-tunnel-state',
+        issue: 65,
+        summary: 'The network tab draws the tunnel as stopped with its buttons hidden and asks for the state at once; unused '
+            + 'fields of the tunnel form removed',
+        level: 'must',
+        step: 11,
+        answers: {
+            [`${NETWORK}network|admin|en`]: body('cd43ec0747b6'),
+            [`${NETWORK}network-de|admin|de`]: body('36537a0f687a'),
+            [`${NETWORK}{network-lets-encrypt,network-lets-encrypt-saved}|admin|en`]: body('6ac185278c46'),
+            [`${NETWORK}network-lets-encrypt-off|admin|en`]: body('c3b05fc52879'),
+            [`${NETWORK}network-tunnel-values|admin|en`]: body('0c68095cf3af'),
+            [`${NETWORK}network-tunnel-values-de|admin|de`]: body('bdc18070d800'),
+            [`${NETWORK}network-autostart-quick|admin|en`]: body('cb5464c2afe7'),
+            [`${NETWORK}network-autostart-serveo|admin|en`]: body('404272fcf505'),
+            [`${NETWORK}network-autostart-localtunnel|admin|en`]: body('a9db24bf4d3b'),
+            [`${NETWORK}network-certificate|admin|en`]: body('e62767f412ee'),
+            [`${NETWORK}network-certificate-de|admin|de`]: body('4239b78e1080'),
+            [`${NETWORK}network-certificate-off|admin|en`]: body('718c9e5549ea'),
+            [`${NETWORK}network-tunnel-saved|admin|en`]: body('0a1f602ab399'),
+            [`${NETWORK}network-tunnel-spaces|admin|en`]: body('683a2378d005'),
+        },
+        note: 'Each form saves only its own fields (network-tunnel-fields). A saved automatic start that is no choice any more is one more entry '
+            + 'of the select (network-tunnel-values, network-tunnel-saved), so saving that form as it is keeps it.',
+    },
+    {
+        id: 'network-tunnel-fields',
+        issue: 65,
+        summary: 'Saving tunnel settings writes only the fields the form has; one that is missing keeps its saved value',
+        level: 'must',
+        step: 11,
+        answers: { [`${NETWORK}save-tunnel-config-none|admin|en`]: { db: whole({}) } },
+        note: 'An empty field still clears its value.',
+    },
+    {
+        id: 'network-scripts',
+        issue: 65,
+        summary: 'The scripts of the network tab are linked only for an admin, who gets the tab',
+        level: 'must',
+        step: 11,
+        answers: {
+            [`${NETWORK}network-manager|manager|en`]: { answer: { fingerprint: { scripts: '01ba4719c80b' } } },
+            'fingerprints|settings-network|{manager,viewer}|*': { fingerprint: { scripts: '01ba4719c80b' } },
+        },
+        note: 'For the others the page is empty there, so the scripts had nothing to do.',
+    },
+    {
+        id: 'https-cert-checked',
+        issue: 65,
+        summary: 'A certificate file is saved only when it opens with its password and holds a certificate for a server with its key; only the service can read it (0600)',
+        level: 'must',
+        step: 11,
+        answers: {
+            [`${NETWORK}save-https-no-certificate|admin|en`]: {
+                answer: { location: '/Settings?tab=network&error=This%20file%20does%20not%20hold%20a%20certificate%20for%20a%20server%20with%20its%20private%20key,%20or%20its%20form%20is%20not%20supported.%20Nothing%20was%20saved.' },
+                db: whole({}),
+                checks: { mode: '600', isSentFile: false },
+            },
+            // The port goes on from save-https-port-high, HTTPS from the refused file before
+            [`${NETWORK}save-https-file|admin|en`]: { db: settingRows('save-https-file|admin|en', { 'https.port': undefined }), checks: { mode: '600' } },
+            [`${NETWORK}save-https-keeps-password-de|admin|de`]: { checks: { mode: '600' } },
+            [`${NETWORK}save-https-empty-file|admin|en`]: {
+                db: settingRows('save-https-empty-file|admin|en', { 'https.enabled': ['false', 'true'] }), checks: { mode: '600' },
+            },
+        },
+        note: 'A pair that does not fit kept the service from starting again. A new file that needs no password clears the saved one.',
+    },
+    {
+        id: 'https-port-range',
+        issue: 65,
+        summary: 'An HTTPS port above 65535 is saved as 443, like a text that is no number',
+        level: 'must',
+        step: 11,
+        answers: { [`${NETWORK}save-https-port-high|admin|en`]: { db: settingRows('save-https-port-high|admin|en', { 'https.port': undefined }) } },
+        note: 'No program can listen on such a port, so the service did not start again.',
+    },
 
     // 11i: backup and restore
+    {
+        id: 'restore-plain-body',
+        issue: 65,
+        summary: 'The form of a restore names the largest file, for the script that sends the chosen backup as a plain body',
+        level: 'must',
+        step: 11,
+        answers: {
+            'fingerprints|settings-database|admin|de': { fingerprint: { body: 'f0b44d3f822c' } },
+            'fingerprints|settings-database|admin|en': { fingerprint: { body: 'fb1a72b24413' } },
+        },
+        note: 'data-max-bytes is the only difference. The old form (multipart/form-data) is answered with "No file selected.".',
+    },
+    {
+        id: 'database-script',
+        issue: 65,
+        summary: 'The script of the database tab is linked only for an admin, who gets the tab',
+        level: 'must',
+        step: 11,
+        answers: { 'fingerprints|settings-database|{manager,viewer}|*': { fingerprint: { scripts: '01ba4719c80b' } } },
+        note: 'For the others the page is empty there, so the script had nothing to do.',
+    },
 
     // 11j-2: the switch
 ];

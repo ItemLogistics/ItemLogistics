@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { pkcs12 } from '../src/tls/pkcs12.ts';
 import { Pkcs12Error, readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { pem } from '../src/tls/x509.ts';
+import { pfxForm } from './pfx-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 import { workFolder } from './update-helpers.ts';
 
@@ -38,6 +39,12 @@ test('reads its own .pfx: key, leaf paired by localKeyId, chain; certificates on
     const cut = Buffer.from(pfx);
     cut[cut.length - 40] = cut[cut.length - 40]! ^ 0xff;
     assert.throws(() => readPkcs12(cut), Pkcs12Error, 'a changed byte fails the MAC or the structure');
+});
+
+test('a file without an integrity check is refused, unless the caller takes it', () => {
+    const file = pfxForm({ key: leaf.key, cert: leaf.cert, password: 'right', macRounds: 0 });
+    assert.throws(() => readPkcs12(file, 'right'), (e: Pkcs12Error) => !e.wrongPassword && /no integrity check/.test(e.message));
+    assert.ok(readPkcs12(file, 'right', { needsMac: false }).key);
 });
 
 test('files that openssl writes, and openssl reading an export of ours', { skip: hasOpenssl ? false : 'openssl is not installed' }, () => {

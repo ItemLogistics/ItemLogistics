@@ -35,7 +35,7 @@ export function loginBody(ctx: PageContext, view: LoginView): Html {
 ${view.success === null ? '' : html`                <div class="alert alert-success">${view.success}</div>
 `}            <div id="login-error" class="alert alert-danger d-none"></div>
 
-            <form id="login-form" autocomplete="on">
+            <form id="login-form" method="post" autocomplete="on">
                 <input type="hidden" id="af-token" name="__RequestVerificationToken" value="${view.token}" />
                 <input type="hidden" id="returnUrl"${attrs({ value: view.returnUrl })} />
                 <div class="mb-3">

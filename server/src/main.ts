@@ -3,6 +3,7 @@
 // the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
 // src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts);
+// `server.mjs restore ...` and `server.mjs backup ...` are the children of a restore and a backup in the app (restore/command.ts);
 // `server.mjs start` is the server without .NET in front (front/start.ts); the rest of this file is `serve`.
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts). Finds the
@@ -11,8 +12,8 @@
 //    Reads the time zones of the setup page (lib/time-zones.ts, --zones): without them, a warning and none to choose.
 //    What the app knows about itself for the Settings page comes from --app (lib/app-info.ts); without it, NO_HOST's.
 // 2. Opens the parts behind the routes (start-parts.ts): the sign-ins in the database file of --db (signin/store.ts), whose
-//    clean-up it starts. Without --db, or without the Sessions table, the session routes and the routes of #65 step 7
-//    answer 503 (lib/db-access.ts stepDbAccess).
+//    clean-up it starts, after what a stopped restore left is put in order (restore/settle.ts). Without --db, or without the
+//    Sessions table, the session routes and the routes of #65 step 7 answer 503 (lib/db-access.ts stepDbAccess).
 //    Sets the proxy of the environment (lib/outbound/proxy.ts).
 //    With the queue tables there, starts the notification sender (notify/sender.ts) and the plan of the mails
 //    (notify/mail-plan.ts); they stop first when the server stops, the sender writing the results that came.
@@ -33,7 +34,7 @@ import { startServer } from './front/start.ts';
 import { hostUnderDotnet } from './hosting/under-dotnet.ts';
 import { httpsCommand, processIo } from './https-cli.ts';
 import { migrateCommand } from './migrate-cli.ts';
-import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound } from './config.ts';
+import { cleanUpTimes, ConfigError, loadConfig, notifySecond, outbound, requestTimes } from './config.ts';
 import { KeyError, watchStdin } from './key.ts';
 import { errorText, log } from './log.ts';
 import { NO_HOST } from './modules/settings/index.ts';
@@ -42,6 +43,7 @@ import { notifyCommand } from './notify/cli.ts';
 import { loadAssets, webrootFolder } from './pages/assets.ts';
 import { guideFolder, loadGuide } from './modules/guide/files.ts';
 import { parseServeArgs } from './serve-args.ts';
+import { backupCommand, restoreCommand } from './restore/command.ts';
 import { openParts } from './start-parts.ts';
 import { loadTimeZones } from './lib/time-zones.ts';
 
@@ -51,6 +53,8 @@ const STOP_GRACE_MS = 500;
 
 if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3), processIo()));
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
+if (process.argv[2] === 'restore') process.exit(await restoreCommand(process.argv.slice(3)));
+if (process.argv[2] === 'backup') process.exit(backupCommand(process.argv.slice(3)));
 if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
 // The server without .NET in front, which takes no arguments (front/start.ts); it never comes back here
 if (process.argv[2] === 'start' && process.argv.length === 3) await startServer(process.env, fileURLToPath(import.meta.url));
@@ -61,6 +65,7 @@ if (process.argv[2] !== 'serve' || serveArgs === null) {
         + '       node server.mjs start   (the server without the .NET app; its settings come from the environment)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
+        + '       node server.mjs restore|backup ...   (the server runs them)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');
     process.exit(2);
 }
@@ -75,9 +80,9 @@ function usageError(error: unknown): never {
     process.exit(2);
 }
 
-const [config, cleanUp, notifyTimes] = (() => {
+const [config, cleanUp, notifyTimes, requests] = (() => {
     try {
-        return [loadConfig(process.env), cleanUpTimes(process.env), { second: notifySecond(process.env), outbound: outbound(process.env) }] as const;
+        return [loadConfig(process.env), cleanUpTimes(process.env), { second: notifySecond(process.env), outbound: outbound(process.env) }, requestTimes(process.env)] as const;
     } catch (error) {
         return usageError(error);
     }
@@ -107,9 +112,10 @@ const parts = openParts({ db: serveArgs.db, env: process.env, texts, log, cleanU
 parts.begin();
 
 // serve() gives an HTTP/1.1 server here, because no HTTP/2 options are passed. Its headers may take up to 128 KiB: the
-// .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB.
+// .NET app adds the shell context of a page (pages/context.ts) to a request line and headers Kestrel allows up to 40 KB. A
+// large backup may take an hour to arrive (config.ts requestTimes).
 const app = createApp(key, texts, log, { sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets, guide, zones, host: hostUnderDotnet(serveArgs.app ?? NO_HOST.app) });
-const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072 } }, (info) => {
+const server = serve({ fetch: app.fetch, hostname: config.hostname, port: config.port, serverOptions: { maxHeaderSize: 131_072, ...requests } }, (info) => {
     log('info', 'ready', { event: 'ready', hostname: info.address, port: info.port, pid: process.pid });
 }) as Server;
 

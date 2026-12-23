@@ -94,6 +94,7 @@ export default [
     remove('used-in-kit', I.usedInKit),
     remove('kit-back', I.kitBack),
     ...both(remove('kit-out', I.kitOut)),
+    ...both(remove('piece-out', I.kitOutPart)),
 
     // ── Convert ──────────────────────────────────────────────────────────
     convert('visit-closed', I.visitClosed),

@@ -84,11 +84,9 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
   route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
   ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and
-  `/i18n/%64e.js` all arrive as `/i18n/de.js`, `/language/a%2Fb` arrives as `/language/a%252Fb` (the value .NET sees
-  is `a%2Fb`), and Node's routes match exactly what they get. Query strings pass unchanged.
+  `/i18n/%64e.js` all arrive as `/i18n/de.js`, `/language/a%2Fb` as `/language/a%252Fb` (.NET sees `a%2Fb`), and Node's routes match exactly what they get. Query strings pass unchanged.
 - **Parent gone:** when stdin closes, the process stops. It also stops on SIGTERM and SIGINT.
-- **Address:** `127.0.0.1` only, on a free port, or on `ITEMLOGISTICS_NODE_PORT`. Ports 5050 and 5051 belong to the
-  .NET app and are refused.
+- **Address:** `127.0.0.1` only, on a free port, or on `ITEMLOGISTICS_NODE_PORT`, but not 5050 and 5051, the .NET app's.
 - **Output:** JSON lines on stdout. One of them has `"event":"ready"` and the port:
 
   ```json
@@ -100,6 +98,7 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   done 2.5 s after its request came answers 503 and writes nothing (.NET waits 3 s, so a sign-in it reports as failed never happens). Without `--db`, or
   without the `Sessions` table, these routes answer 503 (logged once at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows
   1 minute after the start, then hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
+- **A request may take an hour to arrive** (a large backup on a slow line; tests: `ITEMLOGISTICS_NODE_REQUEST_MS`).
 - **Notifications:** with `--db` and the queue tables, the sender runs (see "Notifications" below).
 - **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port, translation files or notification setting of the tests.
 
@@ -419,6 +418,7 @@ level. Without a Node that can do this, the app does not start, and a restore is
   restores gets a new sign-in from the restored account. Open deliveries in the copy are dropped (event
   `notify-dropped`, reason `restore`): the live data most likely sent them after the backup was made. Last, the copy
   is rebuilt (event `wiped`; the wipe, below).
+  The file must be an intact backup with a user first of all; each refusal has a `code` (`restore-*`).
 - **An older release** started on the same file (a rollback) adds back what it misses at its start. The next start of
   this release finds the tables no longer as they should be and rebuilds them again (event `drift-repaired`), with a
   backup first, also when a migration is pending. When the older release's mark is back (`InventoryItems.MetadataSource`)

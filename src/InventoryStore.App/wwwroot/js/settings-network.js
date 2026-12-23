@@ -1,15 +1,13 @@
 // Settings > Network (admins only): starts and stops a tunnel and shows its address with a QR code (lib/qrcode/qrcode.js),
 // makes the SSH key for Serveo, removes the certificate and restarts the service. Loaded by the Settings page on that tab
-// only. What is saved and how the tunnel stands comes in the data attributes of #tunnel-controls, which is missing while
-// tunnels are switched off.
+// only. The saved subdomains come in the data attributes of #tunnel-controls, which is missing while tunnels are switched
+// off. How the tunnel stands is asked of the server as soon as the page is there.
 (function () {
     var pollTimer  = null;
+    var clicks     = 0;     // an answer asked for before the last click tells nothing about it
     var lastUrl    = null;
     var controls   = document.getElementById('tunnel-controls');
     var ltSub      = controls ? controls.dataset.ltSubdomain    : '';
-    var namedToken = controls ? controls.dataset.namedToken     : '';
-    var savedToken = controls ? controls.dataset.savedToken     : '';
-    var namedUrl   = controls ? controls.dataset.namedUrl       : '';
     var serveoSub  = controls ? controls.dataset.serveoSubdomain: '';
     var stateTexts = {
         Stopped: t('Stopped'), Downloading: t('Downloading'), Starting: t('Starting'),
@@ -19,11 +17,7 @@
     // ── Public API called by inline onclick attributes ────────────────
     window.startTunnel = function (mode) {
         var apiUrl, body, headers = {};
-        if (mode === 'named') {
-            apiUrl = '/api/tunnel/start-named';
-            body   = JSON.stringify({ token: savedToken, publicUrl: namedUrl });
-            headers['Content-Type'] = 'application/json';
-        } else if (mode === 'localtunnel') {
+        if (mode === 'localtunnel') {
             apiUrl = '/api/tunnel/start-localtunnel';
             body   = JSON.stringify({ subdomain: ltSub });
             headers['Content-Type'] = 'application/json';
@@ -34,6 +28,7 @@
         } else {
             apiUrl = '/api/tunnel/start-quick';
         }
+        clicked();
         renderControls('Starting');
         fetch(apiUrl, { method: 'POST', headers: headers, body: body || null, credentials: 'include' })
             .then(function (r) { if (r.status === 403) location.reload(); else startPolling(); });
@@ -83,10 +78,17 @@
     };
 
     window.stopTunnel = function () {
+        clicked();
         renderControls('Stopping');
         fetch('/api/tunnel/stop', { method: 'POST', credentials: 'include' })
             .then(function () { startPolling(); });
     };
+
+    function clicked() {
+        clicks++;
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
 
     function startPolling() {
         if (pollTimer) clearInterval(pollTimer);
@@ -95,9 +97,11 @@
     }
 
     function pollStatus() {
+        var asked = clicks;
         fetch('/api/tunnel/status', { credentials: 'include' })
             .then(function (r) { return r.json(); })
             .then(function (data) {
+                if (asked !== clicks) return;
                 updateUI(data);
                 if (data.state === 'Running' || data.state === 'Stopped' || data.state === 'Error') {
                     clearInterval(pollTimer);
@@ -171,16 +175,7 @@
         controls.innerHTML = html;
     }
 
-    // On page load: if mid-transition or already running, sync state
-    var initialState = controls ? controls.dataset.state : 'Stopped';
-    var initialUrl   = controls ? controls.dataset.publicUrl : '';
-    if (initialState === 'Downloading' || initialState === 'Starting') {
-        startPolling();
-    } else if (initialState === 'Running' && initialUrl && typeof QRCode !== 'undefined') {
-        var c = document.createElement('canvas');
-        var qrc = document.getElementById('qr-container');
-        if (qrc) { qrc.appendChild(c); QRCode.toCanvas(c, initialUrl, { width: 180, margin: 1 }); }
-    }
+    if (controls) startPolling();
 })();
 
 function clearHttpsCert() {

@@ -8,43 +8,48 @@
 "Inventory Store"
 </h2>
 </div>
+<div class="alert alert-success">
+"<b>Passwort geändert</b> & fertig"
+</div>
 <div class="alert alert-danger d-none" id="login-error">
 </div>
-<form autocomplete="on" id="login-form">
+<form autocomplete="on" id="login-form" method="post">
 <input id="af-token" name="__RequestVerificationToken" type="hidden" value="<af>">
 <input id="returnUrl" type="hidden">
 <div class="mb-3">
 <label class="form-label" for="username">
-"Benutzername"
+"Username"
 </label>
 <input autocomplete="username" autofocus="" class="form-control" id="username" name="username">
 </div>
 <div class="mb-3">
 <label class="form-label" for="password">
-"Passwort"
+"Password"
 </label>
 <input autocomplete="current-password" class="form-control" id="password" name="password" type="password">
 </div>
 <div class="form-check mb-4">
 <input class="form-check-input" id="stay" name="stay" type="checkbox" value="true">
 <label class="form-check-label" for="stay">
-"Auf diesem Gerät angemeldet bleiben"
+"Stay signed in on this device"
 </label>
 </div>
 <button class="btn btn-primary w-100" id="login-btn" type="submit">
-"Anmelden"
+"Sign In"
 </button>
 </form>
 <p class="text-center text-muted small mt-3 mb-0">
-<a href="/Auth/ForgotPassword">
-"Passwort vergessen?"
-</a>
+"Forgot your password? An admin can set a new one. A lost admin password is reset on the server with"
+<code>
+"reset-admin-password.sh"
+</code>
+"."
 </p>
 <div class="text-center small mt-3">
-<a class="text-muted" href="/language/en?returnUrl=%2FAuth%2FLogin" hreflang="en" lang="en">
+<a class="text-muted" href="/language/de?returnUrl=%2FAuth%2FLogin" hreflang="de" lang="de">
 <i class="bi bi-translate me-2">
 </i>
-"English"
+"Deutsch"
 </a>
 </div>
 </div>

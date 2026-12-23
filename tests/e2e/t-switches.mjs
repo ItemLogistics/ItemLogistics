@@ -1,5 +1,5 @@
 // Findings of the review: stopping during a start, restore, long address.
-import { open, out, program } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+import { open, out, program, restoreFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const port=+process.argv[2], dir=new URL(`./.data/${port}/`,import.meta.url).pathname, live=dir+'inventory-dev.db'; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};
 const set=o=>{const d=new DatabaseSync(live,{timeout:20000}); for(const[k,v]of Object.entries(o)) v===null?d.prepare('delete from AppSettings where Key=?').run(k):d.prepare("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')").run(k,v); d.close();};
 const fake=wait=>program(dir+'tools/cloudflared',`#!/bin/sh\nsleep ${wait}\necho "https://demo-test.trycloudflare.com" >&2\nexec sleep 311\n`);
@@ -17,9 +17,8 @@ await post('/api/tunnel/start-quick'); await wait(300); await general({tunnels:f
 // restore of a backup with tunnels off
 const backup=dir+'off.db'; fs.rmSync(backup,{force:true}); {const d=new DatabaseSync(live,{timeout:20000}); d.exec(`vacuum into '${backup}'`); d.close();}
 fake(0); await general({tunnels:true}); await post('/api/tunnel/start-quick'); await wait(1500); ok(await state()==='Running','running before the restore');
-await page.goto('/Settings?tab=general'); const token=await page.inputValue('[name=__RequestVerificationToken]');
-  const r=await context.request.post('/Settings?handler=RestoreBackup',{multipart:{__RequestVerificationToken:token,backupFile:{name:'b.db',mimeType:'application/octet-stream',buffer:fs.readFileSync(backup)}},maxRedirects:0});
-  ok((r.headers().location||'').includes('success'),'restored');
+const r=await restoreFile(context,fs.readFileSync(backup));
+  ok((r.location||'').includes('success'),'restored');
   ok(await state()==='Stopped'&&procs()===0,'restore with tunnels off stops the tunnel',procs()+' processes');
 // open page from before
 await general({tunnels:true,updates:true}); await page.goto('/Settings?tab=network'); set({'privacy.tunnels':'false'});

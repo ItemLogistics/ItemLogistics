@@ -89,6 +89,7 @@ test('a database of a newer release: a start changes nothing, a restore refuses 
     const file = join(tempFolder(t), 'inventory.db');
     assert.equal(migrateProcess(['--db', file]).status, 0);
     sql(file, "INSERT INTO SchemaMigrations VALUES ('m9999_future', '2030-01-01 00:00:00')");
+    sql(file, "INSERT INTO Users (Id, Username, PasswordHash, Role, IsActive, CreatedAt) VALUES (1, 'alex', 'x', 0, 1, '2026-01-01 00:00:00')");
     const shapeNow = (): string => {
         const db = new DatabaseSync(file, { readOnly: true });
         try {
