@@ -124,13 +124,12 @@ test('no room, seen before anything is held, and a disk that gets full at the sa
     await goesOn(s);
 });
 
-// A small disk: one of its own in memory, else the 64 MB of /dev/shm in a container (the CI), which the test fills up
+// A small disk: one of its own in memory, else one of up to 128 MB in a container (the CI's /small-disk), which the test fills up
 const mount = spawnSync('unshare', ['-rm', 'mount', '-t', 'tmpfs', 'tmpfs', '/mnt'], { encoding: 'utf8' }).status === 0;
-const SHM = '/dev/shm';
-const shm = !mount && existsSync(SHM) && statfsSync(SHM).blocks * statfsSync(SHM).bsize <= 128 * 1024 * 1024;
+const small = mount ? undefined : ['/small-disk', '/dev/shm'].find((disk) => existsSync(disk) && statfsSync(disk).blocks * statfsSync(disk).bsize <= 128 * 1024 * 1024);
 // In the CI it must not go missing without a word
-test('a disk that is really full, for the safety copy and for the copy', { skip: mount || shm || process.env['CI'] ? false : 'no small disk can be made here' }, async (t) => {
-    assert.ok(mount || shm, 'no small disk can be made here');
+test('a disk that is really full, for the safety copy and for the copy', { skip: mount || small || process.env['CI'] ? false : 'no small disk can be made here' }, async (t) => {
+    assert.ok(mount || small, 'no small disk can be made here');
     // The data in use has about 300 KB, its .bak too, the backup 1.5 MB
     for (const [size, kept] of [['800', false], ['1600', true]] as const) {
         const s = site(t);
@@ -139,7 +138,7 @@ test('a disk that is really full, for the safety copy and for the copy', { skip:
         const upload = join(tempFolder(t), 'upload.db');
         copyFileSync(s.backup(`${FILL} UPDATE InventoryItems SET Name = 'New'`), upload);
         // Only the data in use and the .bak go to the small disk
-        const home = mount ? tempFolder(t) : mkdtempSync(join(SHM, 'il-full-'));
+        const home = mount ? tempFolder(t) : mkdtempSync(join(small!, 'il-full-'));
         t.after(() => rmSync(home, { recursive: true, force: true }));
         const live = join(home, 'inventory.db');
         value(s.live, 'PRAGMA wal_checkpoint(TRUNCATE)');

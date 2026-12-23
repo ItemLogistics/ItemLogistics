@@ -55,11 +55,16 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     };
     const work = [book('a'), book('b'), read()];
     const kept = new Set<string>();
+    // The work goes on between the restores, however slow the computer is
+    const goesOn = async (): Promise<void> => {
+        const [bookings, readings] = [answered.length + 8, reads + 20];
+        for (const end = Date.now() + 30_000; (answered.length < bookings || reads < readings) && Date.now() < end;) await sleep(20);
+    };
     for (let round = 0; round < 3; round++) {
         assert.equal(await s.restore(s.again(upload)), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));
         for (const { Notes } of rows(s.bak, 'SELECT Notes FROM StockMovements')) kept.add(String(Notes));
         for (const file of [s.live, s.bak]) intact(file);
-        await sleep(100);
+        await goesOn();
     }
     working = false;
     await Promise.all(work);
