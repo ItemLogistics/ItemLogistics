@@ -3,9 +3,9 @@
     "module": "sds",
     "node": [
       "modules/inventory/data.ts",
-      "modules/sds/routes.ts",
       "modules/settings/internet-list.ts",
-      "modules/settings/module-sections.ts"
+      "modules/settings/module-sections.ts",
+      "routes/table.ts"
     ],
     "routes": [
       "GET /api/sds",
@@ -24,15 +24,16 @@
   {
     "module": "cost",
     "node": [
-      "modules/cost/routes.ts",
       "modules/reports/tabs.ts",
+      "modules/settings/handlers.ts",
       "modules/settings/module-sections.ts",
-      "modules/settings/modules.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",
       "GET /api/cost/item/{itemId:int}",
       "GET /api/cost/valuation",
+      "POST /Settings?handler=SaveCostSettings",
       "POST /api/cost/item/{itemId:int}"
     ],
     "pages": [
@@ -45,14 +46,15 @@
   {
     "module": "forecast",
     "node": [
-      "modules/forecast/routes.ts",
       "modules/reports/tabs.ts",
+      "modules/settings/handlers.ts",
       "modules/settings/module-sections.ts",
-      "modules/settings/modules.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",
-      "GET /api/forecast"
+      "GET /api/forecast",
+      "POST /Settings?handler=SaveForecastSettings"
     ],
     "pages": [
       "reports/reports",
@@ -66,8 +68,7 @@
     "node": [
       "modules/settings/internet-list.ts",
       "notify/deliver.ts",
-      "notify/endpoints.ts",
-      "notify/routes.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /api/webhooks",
@@ -85,7 +86,7 @@
     "node": [
       "front/api-docs.ts",
       "modules/public-api/check.ts",
-      "modules/public-api/keys.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /api/apikeys",
@@ -113,19 +114,21 @@
       "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
+      "modules/settings/handlers.ts",
       "modules/settings/module-sections.ts",
-      "modules/settings/modules.ts",
       "modules/stock/item-routes.ts",
-      "modules/stock/kit-routes.ts",
-      "modules/stock/read-routes.ts",
+      "routes/table.ts",
       "stock/kit-count.ts"
     ],
     "routes": [
+      "GET /Inventory",
       "GET /Reports",
+      "GET /Terminal",
       "GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}",
       "GET /api/inventory/kit/reconcile/pending",
       "GET /api/inventory/kit/status/{id:int}",
       "GET /api/inventory/kit/{id:int}/components",
+      "POST /Settings?handler=SaveKitsSettings",
       "POST /api/inventory/create",
       "POST /api/inventory/kit/checkin",
       "POST /api/inventory/kit/checkout",
@@ -133,9 +136,7 @@
       "POST /api/inventory/kit/lost",
       "POST /api/inventory/kit/quantity",
       "POST /api/inventory/kit/reconcile",
-      "POST /api/inventory/kit/unlink",
-      "GET /Terminal",
-      "GET /Inventory"
+      "POST /api/inventory/kit/unlink"
     ],
     "pages": [
       "pages/inventory",
@@ -153,9 +154,9 @@
     "node": [
       "modules/reports/routes.ts",
       "modules/reports/tabs.ts",
-      "modules/stock/read-routes.ts",
       "modules/terminal/view.ts",
-      "pages/layout/flags.ts"
+      "pages/layout/flags.ts",
+      "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",
@@ -177,11 +178,11 @@
       "modules/clients/store.ts",
       "modules/inventory/data.ts",
       "modules/settings/categories.ts",
+      "modules/settings/handlers.ts",
       "modules/settings/nav.ts",
-      "modules/settings/numbers.ts",
       "modules/settings/tabs.ts",
-      "modules/stock/read-routes.ts",
       "pages/layout/flags.ts",
+      "routes/table.ts",
       "stock/categories.ts",
       "stock/names.ts",
       "stock/numbers.ts"
@@ -213,10 +214,9 @@
       "modules/settings/module-sections.ts",
       "modules/settings/nav.ts",
       "modules/settings/tabs.ts",
-      "modules/stock/maintenance-routes.ts",
-      "modules/vendors/routes.ts",
       "notify/mail-plan.ts",
-      "notify/mail-write.ts"
+      "notify/mail-write.ts",
+      "routes/table.ts"
     ],
     "routes": [
       "DELETE /api/vendors/{id:int}",
@@ -250,9 +250,8 @@
       "modules/settings/module-sections.ts",
       "modules/settings/notifications.ts",
       "notify/deliver.ts",
-      "notify/mail-notify-routes.ts",
-      "notify/mail-routes.ts",
       "notify/mail-write.ts",
+      "routes/table.ts",
       "signin/pages/forgot.ts",
       "signin/pages/login.ts"
     ],
@@ -279,9 +278,9 @@
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/inventory/view/page.ts",
-      "modules/lookup/routes.ts",
       "modules/settings/internet-list.ts",
-      "pages/layout/flags.ts"
+      "pages/layout/flags.ts",
+      "routes/table.ts"
     ],
     "routes": [
       "GET /api/metadata",
@@ -300,8 +299,6 @@
   {
     "module": "reports",
     "node": [
-      "modules/labels/routes.ts",
-      "modules/reports/routes.ts",
       "modules/settings/locations.ts",
       "modules/settings/module-sections.ts",
       "pages/layout/flags.ts",

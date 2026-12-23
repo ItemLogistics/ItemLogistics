@@ -93,6 +93,8 @@ export type Run = (r: Request) => Promise<Response> | Response;
 export interface Handler {
     readonly roles: readonly string[];
     readonly run: Run;
+    /** The module the handler belongs to: while it is off, the handler is an empty 404, before the form is read. */
+    readonly module?: string;
     /** 'raw': the handler reads the body itself (a file). */
     readonly body?: 'form' | 'raw';
     /** What another role gets: the way to the sign-in page, or for a script 403 with a text. */

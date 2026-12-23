@@ -8,13 +8,7 @@ export function setting(db: Db, key: string): string | null | undefined {
     return row === undefined ? undefined : (row['Value'] as string | null);
 }
 
-/** ModuleSwitch.IsOn of module.<key>.enabled: a module that is off by default is on only with "true". */
-export function moduleOn(db: Db, key: string, enabledByDefault = false): boolean {
-    const stored = setting(db, `module.${key}.enabled`);
-    return enabledByDefault ? stored !== 'false' : stored === 'true';
-}
-
-/** A switch that is on by default (InternetSwitches, ModuleSwitch): on unless its value is exactly "false". */
+/** A switch that is on by default (InternetSwitches, modules/registry.ts): on unless its value is exactly "false". */
 export const switchOn = (db: Db, key: string): boolean => setting(db, key) !== 'false';
 
 /**

@@ -3,8 +3,8 @@
 //   GET /api/vendors, GET /api/vendors/search?q=, GET /api/vendors/{id:int}   any signed-in visitor
 //   POST /api/vendors, PUT /api/vendors/{id:int}, DELETE /api/vendors/{id:int}   Admin, Manager
 //   POST /api/vendors/quick-create   Admin, Manager, Staff
-// The front checks the sign-in, the role and the token first. Here, in .NET's order: the module first (off:
-// 404 without a body), then the body (read in the handler, as ReadFromJsonAsync did), then the checks. A body that
+// The front checks the sign-in, the role and the token first, then lib/module-guard.ts the module (off: 404 without a
+// body). Here, in .NET's order: the body (read in the handler, as ReadFromJsonAsync did), then the checks. A body that
 // cannot be read, or has a field of the wrong type, answers 400 {"error": "The request is not valid."} (#80, was a
 // 500); the JSON null reads as no body, so it answers "Name is required.", as before.
 //   - Create and update trim every field and keep '' as ''; a blank name: 400 "Name is required.".
@@ -17,7 +17,6 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindBody, isJsonNull, type Fields } from '../../lib/json-body.ts';
 import { queryValue } from '../../lib/aspnet-query.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import {
@@ -33,14 +32,10 @@ const WRITERS = ['Admin', 'Manager'];
 const trimmed = (value: string | null): string | null => (value === null ? null : trimNet(value));
 
 export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
-    const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'maintenance')) ? null : empty(c, 404));
-    // The body of a write, after the module check; null for the JSON null
+    // The body of a write; null for the JSON null
     const body = async <F extends Fields>(c: Context, fields: F) => {
-        const t = texts.translator(language(c));
-        const off = moduleOff(c);
-        if (off !== null) return off;
         if (await isJsonNull(c)) return null;
-        return bindBody(c, { fields, phase: 'handler', onError: 'json' }, t, () => null);
+        return bindBody(c, { fields, onError: 'json' }, texts.translator(language(c)));
     };
     const nameRequired = (c: Context): Response => {
         const t = texts.translator(language(c));
@@ -50,7 +45,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         ({ name: trimNet(input.name!), phone: trimmed(input.phone), email: trimmed(input.email), address: trimmed(input.address), notes: trimmed(input.notes) });
 
     app.get('/api/vendors/search', (c) => {
-        const stop = refused(c, db, SIGNED_IN) ?? moduleOff(c);
+        const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const q = queryValue(c.req.url, 'q');
         if (isBlank(q ?? null)) return ok(c, []);
@@ -59,7 +54,7 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
     });
 
     app.get('/api/vendors', (c) => {
-        const stop = refused(c, db, SIGNED_IN) ?? moduleOff(c);
+        const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         return ok(c, db!.read(listVendors).map(vendorJson));
     });
@@ -69,8 +64,6 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         const row = db!.read((d) => vendorById(d, id));
         return row === undefined ? empty(c, 404) : ok(c, vendorJson(row));
     });
@@ -102,8 +95,6 @@ export function registerVendorRoutes(app: Hono, db: DbAccess | null, texts: Text
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         await db!.write((d) => deleteVendor(d, id));
         return empty(c, 200);
     });

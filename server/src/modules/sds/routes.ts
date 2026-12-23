@@ -6,8 +6,8 @@
 //   GET /api/sds                       Admin, Manager: every sheet, the newest first, with its item's name
 //   POST /api/sds/{id:int}/delete      Admin, Manager: always {success: true}; also deletes the saved answer of its name
 // The front checks the sign-in, the role and the token first. Every route needs the module sds (off by
-// default; off: 404 without a body). The lookup checks, in this order: itemId bound (missing or no int: the empty 400
-// of Production, also with the module off), the module, the name (blank: 400 "name required"), the item (itemId > 0
+// default; off: 404 without a body, before anything of the request is read, lib/module-guard.ts). The lookup checks, in this
+// order: itemId bound (missing or no int: an empty 400), the name (blank: 400 "name required"), the item (itemId > 0
 // that does not exist: 404 "Item not found." before going online), PubChem's switch ("This source is switched off."),
 // the saved answer (../lookup/cache.ts: a sheet 30 days, a miss with its suggestions 1 day, also while PubChem is
 // down), a name of exactly "." or ".." (a dot segment would move the path: answered as a miss without asking), then
@@ -15,7 +15,7 @@
 // An attach replaces the item's sheets in one BEGIN IMMEDIATE after the fetch, the item checked again there (a restore
 // may have come in between: 404, nothing written); .NET deleted and saved in two steps, so a failure between them lost
 // the old sheet.
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import { apiDate, empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
@@ -23,7 +23,6 @@ import { isBlank, toLowerNet, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
@@ -33,7 +32,7 @@ import { serviceOn } from '../lookup/switches.ts';
 import { fetchSheet, type Fetched, type Sheet } from './pubchem.ts';
 
 const WRITERS = ['Admin', 'Manager'];
-const LOOKUP = { fields: { itemId: 'int', name: 'string?' }, phase: 'binding', onError: 'aspnet' } as const;
+const LOOKUP = { fields: { itemId: 'int', name: 'string?' }, onError: 'aspnet' } as const;
 const SAVED = 'InventoryItemId, Source, ChemicalName, Cid, CasNumber, SignalWord, Pictograms, HazardStatements, PrecautionaryStatements, '
     + 'SdsUrl, FetchedAt';
 const COLUMNS = `Id, ${SAVED}`;
@@ -92,14 +91,13 @@ export interface SdsOptions {
 
 export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
     const { db, texts, now, cacheLog } = o;
-    const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'sds')) ? null : empty(c, 404));
 
     app.get('/api/sds/item/:itemId', (c) => {
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const itemId = routeInt(c.req.param('itemId'));
         if (itemId === null) return empty(c, 404);
-        return moduleOff(c) ?? ok(c, db!.read((d) => all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets WHERE InventoryItemId = ? ORDER BY Source`,
+        return ok(c, db!.read((d) => all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets WHERE InventoryItemId = ? ORDER BY Source`,
             int(itemId))).map((r) => sheetJson(r)));
     });
 
@@ -109,7 +107,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         const stop = refused(c, o.lookups === null ? null : db, WRITERS);
         if (stop !== null) return stop;
         const t = texts.translator(language(c));
-        const query = await bindRouteQuery(c, LOOKUP, t, () => moduleOff(c));
+        const query = bindRouteQuery(c, LOOKUP, t);
         if (query instanceof Response) return query;
         const name = trimNet(query.name ?? '');
         if (isBlank(name)) return ok(c, { error: 'name required' }, 400);
@@ -161,7 +159,7 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
     app.get('/api/sds', (c) => {
         const stop = refused(c, db, WRITERS);
         if (stop !== null) return stop;
-        return moduleOff(c) ?? ok(c, db!.read((d) => {
+        return ok(c, db!.read((d) => {
             const rows = all(d, `SELECT ${COLUMNS} FROM SafetyDataSheets ORDER BY FetchedAt DESC`);
             const names = new Map(all(d, 'SELECT Id, Name FROM InventoryItems WHERE Id IN (SELECT InventoryItemId FROM SafetyDataSheets)')
                 .map((r) => [Number(r['Id']), r['Name'] as string]));
@@ -176,8 +174,6 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         // The saved PubChem answer for its name goes with it (D14), so the next lookup of the name asks PubChem again
         await db!.write((d) => {
             const sheet = get(d, 'SELECT ChemicalName FROM SafetyDataSheets WHERE Id = ?', int(id));

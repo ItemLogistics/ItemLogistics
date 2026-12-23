@@ -5,8 +5,8 @@
 //   POST /api/metadata/{id:int}/refresh        Admin, Manager
 //   POST /api/metadata/{id:int}/delete         Admin, Manager
 // and the switches and the cache of switches.ts. The front checks the sign-in, the role and the token first.
-// Here: the barcode is bound first (missing: the empty 400 of Production, also with the module off), then the module
-// lookup (on by default; off: 404 without a body), then the route's own checks.
+// While the module lookup is off, the four answer 404 without a body, before anything of the request is read
+// (lib/module-guard.ts). Here: the barcode is bound first (missing: an empty 400), then the route's own checks.
 import type { Context, Hono } from 'hono';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -14,7 +14,6 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Lookups } from '../../lib/outbound/get.ts';
 import { bindRouteQuery } from '../../lib/query.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { askAgain, barcodeJson, createBarcodeLookup, writeLeft } from './barcode.ts';
@@ -24,7 +23,7 @@ import { ANSWERED, serviceOf } from './sources.ts';
 import { registerSwitchRoutes, serviceOn } from './switches.ts';
 
 const WRITERS = ['Admin', 'Manager'];
-const BARCODE = { fields: { barcode: 'string' }, phase: 'binding', onError: 'aspnet' } as const;
+const BARCODE = { fields: { barcode: 'string' }, onError: 'aspnet' } as const;
 
 export interface LookupOptions {
     readonly db: DbAccess | null;
@@ -38,7 +37,6 @@ export interface LookupOptions {
 export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
     const { db, texts, now, cacheLog } = o;
     const lookUp = db === null || o.lookups === null ? null : createBarcodeLookup({ db, lookups: o.lookups, cacheLog, now });
-    const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'lookup', true)) ? null : empty(c, 404));
     // Without the outbound lookups (a test app) the routes that go online answer 503, as without the database
     const stopped = (c: Context, roles: readonly string[] | typeof SIGNED_IN): Response | null =>
         refused(c, o.lookups === null ? null : db, roles);
@@ -46,7 +44,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
     app.post('/api/barcode-lookup', async (c) => {
         const stop = stopped(c, SIGNED_IN);
         if (stop !== null) return stop;
-        const query = await bindRouteQuery(c, BARCODE, texts.translator(language(c)), () => moduleOff(c));
+        const query = bindRouteQuery(c, BARCODE, texts.translator(language(c)));
         if (query instanceof Response) return query;
         const barcode = trimNet(query.barcode);
         if (isBlank(barcode)) return ok(c, 'barcode required', 400);
@@ -56,7 +54,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         return ok(c, answer.map(barcodeJson));
     });
 
-    app.get('/api/metadata', (c) => refused(c, db, SIGNED_IN) ?? moduleOff(c) ?? ok(c, db!.read(listMetadata)));
+    app.get('/api/metadata', (c) => refused(c, db, SIGNED_IN) ?? ok(c, db!.read(listMetadata)));
 
     app.post('/api/metadata/:id/refresh', async (c) => {
         const started = o.lookups?.now() ?? 0; // without the lookups: 503 below
@@ -67,8 +65,6 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
         const t = texts.translator(language(c));
-        const off = moduleOff(c);
-        if (off !== null) return off;
         const row = db!.read((d) => metadataById(d, id));
         if (row === undefined) return jsonError(c, 404, t('Metadata not found.'));
         const service = serviceOf(String(row['Source']));
@@ -94,8 +90,6 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         const unlinked = await db!.write((d) => {
             const row = metadataById(d, id);
             return deleteMetadata(d, id, row === undefined ? undefined : serviceOf(String(row['Source'])), cacheLog);

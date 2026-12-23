@@ -13,6 +13,7 @@ import { createApp } from '../src/app.ts';
 import { finish, TARGETS } from '../src/db/notify-queue.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { apiDate } from '../src/lib/answers.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
 import { isJsonType } from '../src/lib/json-body.ts';
 import { maxLeaseMs } from '../src/notify/rules.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
@@ -39,7 +40,7 @@ function app(file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
-    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx });
+    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : dbAccess(file) });
     const call = (path: string, options: Call = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en',
             ...options.headers };
@@ -76,7 +77,7 @@ test('the three routes need the key and the Admin role; without a database 503; 
     assert.equal(endpoints(file).length, 1, 'only the create of Manager,Admin');
 });
 
-test('module off: 404 without a body for each route, nothing written; a body that does not bind fails first', async (t) => {
+test('module off: 404 without a body for each route, whatever is sent, and nothing written', async (t) => {
     const file = notifyDb(t);
     const id = addEndpoint(file, 'https://hooks.example.test/inventory');
     const { list, create, call } = app(file);
@@ -87,8 +88,8 @@ test('module off: 404 without a body for each route, nothing written; a body tha
         for (const body of [{}, { url: 'https://a.test/' }, { url: 'ftp://a.test/' }]) assert.deepEqual(await answer(await create(body)), [404, null, ''], `create ${off}`);
         assert.deepEqual(await answer(await call(`/api/webhooks/${id}/delete`)), [404, null, ''], `delete ${off}`);
     }
-    assert.equal((await create('{"url":5}')).status, 400, 'as the minimal API bound the body before the handler');
-    assert.equal((await create('{}', { type: 'text/plain' })).status, 415);
+    assert.equal((await create('{"url":5}')).status, 404);
+    assert.equal((await create('{}', { type: 'text/plain' })).status, 404);
     assert.equal(endpoints(file).length, 1);
 });
 

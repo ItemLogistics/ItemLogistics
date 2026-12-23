@@ -11,7 +11,6 @@ import { newKey, targetUp } from '../db/notify-queue.ts';
 import { efDate, int, run, type Db } from '../db/sqlite.ts';
 import { empty, ok, routeInt } from '../lib/answers.ts';
 import { dbAccess } from '../lib/db-access.ts';
-import { moduleOn } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { isBusy, type Log } from '../signin/store.ts';
@@ -53,15 +52,14 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         return ok(c, { ok: answer.status < 300, code: answer.status });
     });
 
-    // As Program.cs and WebhookService.SendTestAsync did before 6c: 404 with the module off; the event "test" to the endpoint, enabled
-    // or not; LastStatus and LastSentAt written when it answered; { ok, status, error }.
+    // As Program.cs and WebhookService.SendTestAsync did before 6c: 404 with the module off (lib/module-guard.ts); the event
+    // "test" to the endpoint, enabled or not; LastStatus and LastSentAt written when it answered; { ok, status, error }.
     app.post('/api/webhooks/:id/test', async (c) => {
         if (ctx === null) return empty(c, 503);
         if (!admin(c)) return empty(c, 403);
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const { on, target } = read((db) => ({ on: moduleOn(db, 'webhooks'), target: endpoint(db, id) }));
-        if (!on) return empty(c, 404);
+        const target = read((db) => endpoint(db, id));
         const t = texts.translator(language(c));
         if (target === undefined) return ok(c, { ok: false, status: 0, error: t('Endpoint not found.') });
         const body = envelope('test', ctx.now(), TEST_DATA);

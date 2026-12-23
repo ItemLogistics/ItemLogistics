@@ -36,7 +36,6 @@ export function readSwitches(db: Db): Record<Service, boolean> {
 const REQUIRED = { type: 'bool', required: true } as const;
 const SWITCHES = {
     fields: { openlibrary: REQUIRED, upcitemdb: REQUIRED, openfoodfacts: REQUIRED, pubchem: REQUIRED },
-    phase: 'binding',
     onError: 'json',
 } as const;
 const ADMIN = ['Admin'];
@@ -47,7 +46,7 @@ export function registerSwitchRoutes(app: Hono, db: DbAccess | null, texts: Text
     app.post('/api/lookup/sources', async (c) => {
         const stop = refused(c, db, ADMIN);
         if (stop !== null) return stop;
-        const input = await bindBody(c, SWITCHES, texts.translator(language(c)), () => null);
+        const input = await bindBody(c, SWITCHES, texts.translator(language(c)));
         if (input instanceof Response) return input;
         const at = new Date(now());
         await db!.write((d) => {

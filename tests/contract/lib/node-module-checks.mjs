@@ -3,13 +3,13 @@
 // one is listed under "routes", which demands a case with the module off.
 //
 // A check is, with comments left out and the key in any quotes:
-//   moduleOn(db, 'x'), isOn(db, 'x'), moduleRefused(c, db, 'x')    lib/settings.ts, modules/registry.ts, lib/guard.ts
+//   isOn(db, 'x'), moduleRefused(c, db, 'x')                        modules/registry.ts, lib/module-guard.ts
 //   isOn(db)                                                        of stock/numbers.ts: the numbers module
 //   modules.x, modules['x'], const { x } = ctx.modules              a value of the map of all modules, which is always
 //   enabledMap(db).x, enabledMap(db)['x'], const { x } = enabledMap(db)      called `modules` when it has a name
-//   whileOn('x', managed('x', ...                                   a helper that takes the key first (HELPERS)
+//   managed('x', ...                                                a helper that takes the key first (HELPERS)
 //   'module.x.enabled'                                              the setting itself
-//   module: 'x' in the route table
+//   module: 'x' in the route table (lib/module-guard.ts checks it) and in the handlers of the Settings page (its index.ts does)
 // What asks for a module without naming it, or gives one of these functions or the map another name, is `unread`: it must
 // be one of the known places in HELPERS. The map gets another name in a pattern ({ modules: on }, also of a parameter), in
 // a declaration, assignment or property (on = ctx.modules, { on: ctx.modules }), or as a parameter or variable of the type
@@ -26,21 +26,24 @@ const SRC = new URL('../../../server/src/', import.meta.url).pathname;
  * (none: other files call them; `at` is its place where it is not the first), `unread` each such check as it is written.
  */
 export const HELPERS = {
-    'lib/guard.ts': { takes: [], unread: ['isOn(d, key)'] },
-    'lib/settings.ts': { takes: [], unread: ['`module.${key}.enabled`'] },
-    'modules/registry.ts': { takes: [], unread: ['moduleOn(db, m.key, m.enabledByDefault)', 'moduleOn(db, module.key, module.enabledByDefault)'] },
+    // The module of the route that was asked for, from the route table
+    'lib/module-guard.ts': { takes: [], unread: ['isOn(d, key)', 'moduleRefused(c, db, entry.module)'] },
+    'modules/registry.ts': { takes: [], unread: ['`module.${key}.enabled`'] },
     'modules/reports/tabs.ts': { takes: ['withModule', 'managed'], unread: ['modules[key]', 'modules[key]'] },
+    // The module of the handler that was asked for, from handlers.ts
+    'modules/settings/index.ts': { takes: [], unread: ['moduleRefused(c, access, handler.module)'] },
     'modules/settings/internet-list.ts': { takes: ['on'], unread: ['modules[module]'] },
     'modules/settings/module-sections.ts': { takes: ['section'], at: 1, unread: ['modules[key]'] },
     'modules/settings/modules.ts': { takes: [], unread: ['`module.${module.key}.enabled`', 'modules[module.key]', 'modules[section]'] },
     'modules/settings/tabs.ts': { takes: ['writersWith'], unread: ['modules[module]'] },
-    'modules/stock/read-routes.ts': { takes: ['whileOn'], unread: ['moduleOn(d, module)'] },
     // The module of the page that was asked for, from the route table
     'pages/not-found.ts': { takes: [], unread: ['modules[m.key]'] },
 };
 
 /** The functions that are given the key, and which argument it is. */
-const KEY_AT = { moduleOn: 1, isOn: 1, moduleRefused: 2 };
+const KEY_AT = { isOn: 1, moduleRefused: 2 };
+/** The files with a list whose entries name their module as module: 'x'. */
+const LISTS = ['routes/table.ts', 'modules/settings/handlers.ts'];
 
 /** Every check of a file: { checks: [{ key, at }], unread: [text] }, unread sorted, one entry for each place. */
 export function nodeChecksIn(file, source, read = readCode(source)) {
@@ -127,7 +130,7 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
     // ctx['modules'], and the type PageContext['modules'] of anything but `modules`
     for (const m of text.matchAll(/(?<!\bmodules\??\s*:\s*\w+)\[\s*(['"`])modules\1\s*\]/g)) show(m.index, m.index + m[0].length);
     // One of the functions handed on or imported under another name
-    for (const m of code.matchAll(/(?<![\w$])(?:moduleOn|isOn|moduleRefused|enabledMap)(?![\w$])(?!\s*(?:<[^()]*?>)?\s*\()/g)) {
+    for (const m of code.matchAll(/(?<![\w$])(?:isOn|moduleRefused|enabledMap)(?![\w$])(?!\s*(?:<[^()]*?>)?\s*\()/g)) {
         const line = before(m.index);
         const after = code.slice(m.index + m[0].length);
         const definition = /\bconst\s+$/.test(line) && /^\s*=/.test(after);
@@ -137,7 +140,7 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
 
     for (const m of text.matchAll(/['"`]module\.(\w+)\.enabled['"`]/g)) add(m[1], m.index);
     for (const m of text.matchAll(/`module\.\$\{[^`]*`|['"`]module\.['"`]\s*\+/g)) show(m.index, m.index + m[0].length);
-    if (file === 'routes/table.ts') for (const m of text.matchAll(/\bmodule: '(\w+)'/g)) add(m[1], m.index);
+    if (LISTS.includes(file)) for (const m of text.matchAll(/\bmodule: '(\w+)'/g)) add(m[1], m.index);
     return { checks, unread: unread.sort() };
 }
 

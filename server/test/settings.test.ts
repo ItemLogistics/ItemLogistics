@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { all, openDb, run, runScript, type Db } from '../src/db/sqlite.ts';
-import { deleteSetting, moduleOn, setSwitch, setting, setValue, switchOn } from '../src/lib/settings.ts';
+import { deleteSetting, setSwitch, setting, setValue, switchOn } from '../src/lib/settings.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 
 function current(t: { after(fn: () => void): void }): Db {
@@ -28,16 +28,6 @@ test('switchOn: on unless the value is exactly "false"; setting tells a missing 
         run(db, 'UPDATE AppSettings SET Value = ? WHERE Key = ?', value, key);
         assert.equal(switchOn(db, key), on, JSON.stringify(value));
     }
-});
-
-test('moduleOn: a module off by default is on only with "true", one on by default is off only with "false"', (t) => {
-    const db = current(t);
-    assert.equal(moduleOn(db, 'lookup'), false);
-    assert.equal(moduleOn(db, 'lookup', true), true);
-    setSwitch(db, 'module.lookup.enabled', true);
-    assert.equal(moduleOn(db, 'lookup'), true);
-    setSwitch(db, 'module.lookup.enabled', false);
-    assert.equal(moduleOn(db, 'lookup', true), false);
 });
 
 test('setSwitch: adds the row, then changes Value and UpdatedAt of the same row, in EF\'s date text', (t) => {

@@ -34,6 +34,10 @@ export default withoutCsrf([
     refusalOnly('save-cost-settings', 'SaveCostSettings', { currency: '' }, 'saves the currency on any form (C7)'),
     refusalOnly('save-forecast-settings', 'SaveForecastSettings', { windowDays: '0' }, 'saves the window on any form (C7)'),
     refusalOnly('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false' }, 'saves the settings on any form (C7)'),
+    // While its module is off each is a 404 also for Admin, so nothing is saved
+    post('save-cost-settings-off', 'SaveCostSettings', { currency: 'X' }, { module: 'cost', offOnly: true, identities: ADMIN }),
+    post('save-forecast-settings-off', 'SaveForecastSettings', { windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
+    post('save-kits-settings-off', 'SaveKitsSettings', { reconcileEnabled: 'true' }, { module: 'kits', offOnly: true, identities: ADMIN }),
 
     // No file: refused before the database is touched.
     post('restore-backup-empty', 'RestoreBackup', {}, { partial: 'a backup file replaces the whole database (C7)' }),

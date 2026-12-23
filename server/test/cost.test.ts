@@ -1,5 +1,5 @@
 // The cost module in Node (src/modules/cost, #65 step 7e): the item's cost read and saved as the .NET handlers did it
-// (EF's decimal text, only the changed columns written), the body bound before the module check, the 404 for an item
+// (EF's decimal text, only the changed columns written), the module checked before the body, the 404 for an item
 // that is not there (#65 decision 31), and the valuation with System.Decimal's digits; the roles the front hands on.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -41,7 +41,7 @@ test('the roles: the item\'s cost for any signed-in visitor, the save and the va
     }
 });
 
-test('module off: 404 without a body; the save binds its body first, so a body that does not bind answers 400', async (t) => {
+test('module off: 404 without a body, also for a save whose body does not bind', async (t) => {
     const file = stepDb(t, 'cost', false);
     const item = addItem(file, 'Drill');
     const { call } = stepApp(file);
@@ -49,7 +49,7 @@ test('module off: 404 without a body; the save binds its body first, so a body t
     assert.deepEqual(await answer(await call('/api/cost/valuation')), [404, null, '']);
     assert.deepEqual(await answer(await call(`/api/cost/item/${item}`, { method: 'POST', body: { unitCost: 1 } })), [404, null, '']);
     for (const body of ['{', { unitCost: 'abc' }, { usefulLifeMonths: 1.5 }, { purchaseDate: 3 }])
-        assert.deepEqual(await answer(await call(`/api/cost/item/${item}`, { method: 'POST', body })), [400, JSON_TYPE, INVALID], JSON.stringify(body));
+        assert.deepEqual(await answer(await call(`/api/cost/item/${item}`, { method: 'POST', body })), [404, null, ''], JSON.stringify(body));
     assert.deepEqual(costs(file), []);
 });
 

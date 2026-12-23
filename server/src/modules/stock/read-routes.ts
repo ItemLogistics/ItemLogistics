@@ -3,13 +3,14 @@
 //   GET /api/inventory/status/{id:int}, GET /api/inventory/status?sku=   the status of an item (stock/status.ts); no such
 //                                    item: 200 without a body; no sku in the query: 400 without a body
 //   GET /api/inventory/item/{id:int}   the same for the item window, itemType as its name; no such item: 404 with a text
-//   GET /api/inventory/kit/status/{id:int}   the status while the module kits is on, else 404 without a body
+//   GET /api/inventory/kit/status/{id:int}   the status, for the module kits
 //   GET /api/inventory/search?q=, GET /api/inventory/available, GET /api/scan?code=   the lists of stock/list.ts; a blank
 //                                    q finds nothing, a blank code is 400 without a body
-//   GET /api/jobs/item/{id:int}   the jobs of an item while the module jobs is on, else 404 without a body
-//   GET /api/number-templates?kind=   Admin, Manager: the next free number of every template (stock/numbers.ts) while
-//                                    the module numbers is on, else 404; a kind that is none: 400 without a body first
-// The others are for any signed-in visitor. Each answer is read in one transaction, so its parts fit together.
+//   GET /api/jobs/item/{id:int}   the jobs of an item, for the module jobs
+//   GET /api/number-templates?kind=   Admin, Manager: the next free number of every template (stock/numbers.ts), for the
+//                                    module numbers; a kind that is none: 400 without a body
+// Those of a module are not there while it is off: 404 without a body, whatever was asked (lib/module-guard.ts). All but the
+// last are for any signed-in visitor. Each answer is read in one transaction, so its parts fit together.
 import type { Context, Hono } from 'hono';
 import { run, type Db } from '../../db/sqlite.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
@@ -19,7 +20,6 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import { jobHistory } from '../../stock/job-history.ts';
 import { idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
@@ -67,8 +67,6 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         const id = routeInt(c.req.param('id') ?? '');
         return id === null ? empty(c, 404) : answer(c, id);
     });
-    /** The answer of a route that is there only while its module is on. */
-    const whileOn = <T>(module: string, body: (d: Db) => T): T | undefined => read((d) => (moduleOn(d, module) ? body(d) : undefined));
 
     app.get('/api/inventory/status', (c) => {
         const stop = refused(c, db, SIGNED_IN);
@@ -88,15 +86,9 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         return status === null ? jsonError(c, 404, texts.translator(language(c))('Item not found.')) : ok(c, status);
     });
 
-    ofItem('/api/inventory/kit/status/:id', (c, id) => {
-        const status = whileOn('kits', (d) => itemStatus(d, id));
-        return status === undefined ? empty(c, 404) : orNothing(c, status);
-    });
+    ofItem('/api/inventory/kit/status/:id', (c, id) => orNothing(c, read((d) => itemStatus(d, id))));
 
-    ofItem('/api/jobs/item/:id', (c, id) => {
-        const jobs = whileOn('jobs', (d) => jobHistory(d, id));
-        return jobs === undefined ? empty(c, 404) : ok(c, jobs);
-    });
+    ofItem('/api/jobs/item/:id', (c, id) => ok(c, read((d) => jobHistory(d, id))));
 
     app.get('/api/inventory/search', (c) => {
         const stop = refused(c, db, SIGNED_IN);
@@ -122,8 +114,7 @@ export function registerStockReadRoutes(app: Hono, db: DbAccess | null, texts: T
         const given = queryValue(c.req.url, 'kind');
         const kind = given === undefined ? undefined : numberKind(given);
         if (kind === null) return empty(c, 400);
-        const offers = whileOn('numbers', (d) => numberTemplates(d).filter((t) => kind === undefined || t.kind === kind)
-            .map((t) => ({ id: t.id, next: freeNumbers(d, t, 1)[0]!.number })));
-        return offers === undefined ? empty(c, 404) : ok(c, offers);
+        return ok(c, read((d) => numberTemplates(d).filter((t) => kind === undefined || t.kind === kind)
+            .map((t) => ({ id: t.id, next: freeNumbers(d, t, 1)[0]!.number }))));
     });
 }

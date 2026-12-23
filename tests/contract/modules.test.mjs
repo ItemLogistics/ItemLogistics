@@ -5,8 +5,9 @@
 // modules.json holds one record per module:
 //   node    the files under server/src that check the module (lib/node-module-checks.mjs); a new one fails here until it
 //           is listed, which is the moment to give its route a case
-//   routes  every route the module changes. A check in the file that registers the route is found by the scan, and the gate asks for the route here;
-//           one in another file (a view, the check of an API key, a handler of a page) is added by hand
+//   routes  every route the module changes. The gate asks for those with a module in the route table, the handlers
+//           of the Settings page that name one, and a route whose own file checks one, found by the scan; one that is
+//           checked in another file (a view, the check of an API key) is added by hand
 //   pages   cases ("<area>/<case>") of pages that show more or less while the module is off (the menu, the tabs, a
 //           section), sent with it off as they are
 // Every route in `routes` must be covered by a case tagged with the module (`module` in cases/*.mjs) or by a
@@ -62,9 +63,9 @@ test('the scan of Node finds each way to ask for a module, not one in a comment,
         return { keys: [...new Set(checks.map(c => c.key))].sort(), unread };
     };
     for (const [text, keys, file] of [
-        ["db!.read((d) => moduleOn(d, 'cost', true)); moduleRefused(c, deps.db, 'reports'); isOn(db, 'jobs');", ['cost', 'jobs', 'reports']],
-        ["moduleOn(this.db(), 'cost'); moduleRefused(c, open(a, ')'), 'kits'); isOn(\n  db,\n  `sds`,\n);", ['cost', 'kits', 'sds']],
-        ['moduleOn(db, "cost")', ['cost']],
+        ["db!.read((d) => isOn(d, 'cost')); moduleRefused(c, deps.db, 'reports'); isOn(db, 'jobs');", ['cost', 'jobs', 'reports']],
+        ["isOn(this.db(), 'cost'); moduleRefused(c, open(a, ')'), 'kits'); isOn(\n  db,\n  `sds`,\n);", ['cost', 'kits', 'sds']],
+        ['isOn(db, "cost")', ['cost']],
         ["ctx.modules['kits'] === true && modules.sds && ctx.modules?.jobs && modules?.['cost'] && modules![\"api\"];", ['api', 'cost', 'jobs', 'kits', 'sds']],
         ["enabledMap(db)['cost'] && enabledMap(open(db)).kits;", ['cost', 'kits']],
         ["const { kits, jobs: on, sds = false } = ctx.modules; if (kits) x();", ['jobs', 'kits', 'sds']],
@@ -72,18 +73,20 @@ test('the scan of Node finds each way to ask for a module, not one in a comment,
         ["const { modules: { kits } } = ctx; const f = ({ modules: { jobs } }: Ctx) => jobs; const g = ({ api }: ModuleMap) => api;", ['api', 'jobs', 'kits']],
         ["setting(db, 'module.email.enabled');", ['email']],
         ["import { isOn, takeMany } from '../../stock/numbers.ts';\nconst t = isOn(this.db) ? 1 : 0;", ['numbers']],
-        ["// moduleOn(d, 'cost')\n/* modules['kits'] */ import x from '../modules/api.ts'; asset('/js/settings-modules.js');", []],
+        ["// isOn(d, 'cost')\n/* modules['kits'] */ import x from '../modules/api.ts'; asset('/js/settings-modules.js');", []],
         ['export function view({ t, modules: { kits, jobs = false } }: PageContext): Html { return kits ? a : b; }', ['jobs', 'kits']],
         ["const { modules } = ctx; f({ modules: { a, b: 1 } }, { ...ctx.modules }); const g = (modules: ModuleMap) => modules;", []],
         // Objects and types, not patterns
         ['if (f({ modules: map })) { g(late ? { modules: map } : null, { modules: { a: 1 } }); }', []],
         ["const g = (ctx: { modules: ModuleMap }, modules: PageContext['modules']): { modules: ModuleMap } => ({ modules: ctx.modules });", []],
         ["f({ modules: enabledMap(db) }); const modules = db.read((d) => enabledMap(d));", []],
-        ["const jobs = whileOn('jobs', body);", ['jobs'], 'modules/stock/read-routes.ts'],
+        ["const jobs = managed('jobs', body);", ['jobs'], 'modules/reports/tabs.ts'],
         ["{ method: 'GET', pattern: '/x', roles: null, module: 'reports' }", ['reports'], 'routes/table.ts'],
+        ["SaveCost: { roles: ADMIN, run: saveCost, module: 'cost' },", ['cost'], 'modules/settings/handlers.ts'],
+        ["SaveCost: { roles: ADMIN, run: saveCost, module: 'cost' },", []],
     ]) assert.deepEqual(scan(text, file), { keys, unread: [] }, text);
     for (const [text, unread, file] of [
-        ['moduleOn(open(db), key)', ['moduleOn(open(db), key)']],
+        ['isOn(open(db), key)', ['isOn(open(db), key)']],
         ['moduleRefused(c, db, module)', ['moduleRefused(c, db, module)']],
         ["isOn(db, late ? 'jobs' : 'kits')", ["isOn(db, late ? 'jobs' : 'kits')"]],
         ['modules[key] === true', ['modules[key]']],
@@ -102,12 +105,12 @@ test('the scan of Node finds each way to ask for a module, not one in a comment,
         ['let on; on = ctx.modules; f({ all: ctx.modules });', ['all: ctx.modules', 'on = ctx.modules']],
         ['const { kits: _, ...rest } = ctx.modules;', ['...rest']],
         ['const f = (all: ModuleMap) => all;', ['all: ModuleMap']],
-        ["import { moduleOn as on } from '../lib/settings.ts'; const ask = isOn;", ['isOn', 'moduleOn as on']],
+        ["import { moduleRefused as on } from '../lib/module-guard.ts'; const ask = isOn;", ['isOn', 'moduleRefused as on']],
         ['setting(db, `module.${key}.enabled`)', ['`module.${key}.enabled`']],
         ["setting(db, 'module.' + key + '.enabled')", ["'module.' +"]],
         // A second helper beside the known one
-        ["const a = (m) => moduleOn(d, module); const gate = (m) => moduleOn(d, m); whileOn(m, body);",
-            ['moduleOn(d, m)', 'moduleOn(d, module)', 'whileOn(m, body)'], 'modules/stock/read-routes.ts'],
+        ["const a = (m) => isOn(d, module); const gate = (m) => isOn(d, m); managed(m, body);",
+            ['isOn(d, m)', 'isOn(d, module)', 'managed(m, body)'], 'modules/reports/tabs.ts'],
     ]) assert.deepEqual(scan(text, file).unread, unread, text);
 });
 
@@ -121,7 +124,7 @@ test('the scan of Node ties a check to the routes that use it, also through a he
         }
         const unused = (d: Db): boolean => isOn(d, 'sds');
         export function registerThings(app: Hono): void {
-            const moduleOff = (c: Context): Response | null => (moduleOn(open(), 'cost') ? null : empty(c, 404));
+            const moduleOff = (c: Context): Response | null => (isOn(open(), 'cost') ? null : empty(c, 404));
             const { answer } = { answer: () => moduleOff(c) };
             const ofItem = (path: string, body: Body): void => void app.get(path, (c) => body(c));
             app.get('/api/things', (c) => { const off = moduleOff(c); return off; });
@@ -139,7 +142,7 @@ test('the scan of Node ties a check to the routes that use it, also through a he
     assert.deepEqual(loose, ['sds']);
 });
 
-test('a route of Node whose handler checks a module, or that has one in the route table, is listed in "routes"', () => {
+test('a route of Node whose handler checks a module, or that has one in the route table, and a handler of the Settings page with one is listed in "routes"', () => {
     const { routes: tied, loose } = ofNode;
     const listed = new Map(modules.map(m => [m.module, m.routes]));
     const problems = loose.map(({ key, file }) => `${key}: no route of server/src/${file} reaches its check: tie it to one, or move it to another file`);
@@ -148,8 +151,13 @@ test('a route of Node whose handler checks a module, or that has one in the rout
     for (const r of ROUTES.filter(r => r.module))
         for (const path of [r.pattern, ...r.aliases ?? []])
             if (!listed.get(r.module)?.includes(`${r.method} ${path}`)) problems.push(`${r.module}: ${r.method} ${path} has the module in the route table, list it in "routes"`);
+    const handlers = [...read('../../server/src/modules/settings/handlers.ts').matchAll(/^    (\w+): \{ .*\bmodule: '(\w+)' \},$/gm)];
+    assert.equal(handlers.length, 6, 'the handlers of the Settings page that belong to a module');
+    for (const [, handler, key] of handlers)
+        if (!listed.get(key)?.includes(`POST /Settings?handler=${handler}`)) problems.push(`${key}: ${handler} of the Settings page has the module, list it in "routes"`);
     assert.deepEqual(problems, []);
-    assert.ok(tied.length >= 40, `only ${tied.length} routes with a check found`);
+    assert.ok(tied.length >= 5, `only ${tied.length} routes with a check of their own found`);
+    assert.ok(ROUTES.filter(r => r.module).length >= 50, 'the routes with a module in the route table');
 });
 
 test('every route a module changes has a case that is sent with the module off', () => {

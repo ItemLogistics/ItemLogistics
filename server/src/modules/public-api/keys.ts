@@ -9,9 +9,9 @@
 //     POST /api/apikeys/{id:int}/rotate      {graceHours}: a new key; the old one keeps working for 0 to 720 hours
 //     POST /api/apikeys/{id:int}/enabled     {enabled}: on or off (an unknown id and {} too: off, success)
 //     POST /api/apikeys/{id:int}/delete      success also for an unknown id
-//   Each body is bound before the module check, as a typed parameter of the minimal API was: a type that is not JSON
-//   415, no or a broken body 400, both empty (.NET's answers in Production; #65 step 10 changes them to #80's JSON).
-//   Then the api module (off: 404 without a body), then the checks and texts of ApiKeyEndpoints.
+//   While the api module is off they answer 404 without a body, before a body is read (lib/module-guard.ts). A body is bound
+//   as a typed parameter of the minimal API was: a type that is not JSON 415, no or a broken body 400, both empty (.NET's
+//   answers in Production). Then the checks and texts of ApiKeyEndpoints.
 // No log line holds a key, a hash or a prefix (public-api-secrets.test.ts).
 import { createHash, randomBytes } from 'node:crypto';
 import type { Context, Hono } from 'hono';
@@ -21,7 +21,6 @@ import type { DbAccess } from '../../lib/db-access.ts';
 import { trimNet } from '../../lib/dotnet-case.ts';
 import { refused } from '../../lib/guard.ts';
 import { bindBody, type Fields } from '../../lib/json-body.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import { language } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
 
@@ -82,13 +81,12 @@ const ROTATE_INPUT = { graceHours: { type: 'int', default: 0 } } as const;
 const ENABLED_INPUT = { enabled: 'bool' } as const;
 
 export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
-    const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'api')) ? null : empty(c, 404));
-    // The body as a typed parameter binds it: before the module check, a binding error answered as .NET did
+    // The body as a typed parameter binds it, a binding error answered as .NET did
     const body = <F extends Fields>(c: Context, fields: F) =>
-        bindBody(c, { fields, phase: 'binding', onError: 'aspnet' }, texts.translator(language(c)), () => moduleOff(c));
+        bindBody(c, { fields, onError: 'aspnet' }, texts.translator(language(c)));
 
     app.get('/api/apikeys', (c) => {
-        const stop = refused(c, db, ADMIN) ?? moduleOff(c);
+        const stop = refused(c, db, ADMIN);
         if (stop !== null) return stop;
         const at = new Date(now());
         return ok(c, db!.read(listKeys).map((r) => keyJson(r, at)));
@@ -139,8 +137,6 @@ export function registerKeyRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         await db!.write((d) => run(d, 'DELETE FROM "ApiKeys" WHERE "Id" = ?', int(id)));
         return ok(c, { success: true });
     });

@@ -1,12 +1,11 @@
 // The binders of the routes of #65 step 7 (src/lib/json-body.ts, src/lib/query.ts): the field types as System.Text.Json's
-// web defaults bind them (the answers of .NET 11), record defaults, the required option, both phases around the
-// module check and both ways to answer a binding error. The webhook create of 6d binds through the same binder
+// web defaults bind them (the answers of .NET 11), record defaults, the required option, and both ways to answer a binding
+// error. The webhook create of 6d binds through the same binder
 // (notify-endpoints.test.ts keeps its cases).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
-import { empty } from '../src/lib/answers.ts';
-import { bindBody, bindJson, type Fields, type OnError, type Phase } from '../src/lib/json-body.ts';
+import { bindBody, bindJson, type Fields, type OnError } from '../src/lib/json-body.ts';
 import { bindQuery, bindRouteQuery } from '../src/lib/query.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
@@ -55,18 +54,17 @@ test('nullable fields, record defaults and the required option', () => {
     assert.deepEqual(json('{}', { on: 'bool' }), { on: false });
 });
 
-/** An app with one route that binds its body or query in a phase and answers errors one way; the module is on or off. */
-function app(phase: Phase, onError: OnError, moduleOn: boolean) {
+/** An app with one route that binds its body and one that binds its query, both answering errors one way. */
+function app(onError: OnError) {
     const hono = new Hono();
-    const check = (c: Parameters<typeof empty>[0]) => () => (moduleOn ? null : empty(c, 404));
     hono.post('/body', async (c) => {
         const t = repositoryTexts().translator(c.req.header('X-Lang') ?? 'en');
-        const bound = await bindBody(c, { fields: COST, phase, onError }, t, check(c));
+        const bound = await bindBody(c, { fields: COST, onError }, t);
         return bound instanceof Response ? bound : c.json({ months: bound.months });
     });
-    hono.get('/query', async (c) => {
+    hono.get('/query', (c) => {
         const t = repositoryTexts().translator(c.req.header('X-Lang') ?? 'en');
-        const bound = await bindRouteQuery(c, { fields: { itemId: 'int', name: 'string' }, phase, onError }, t, check(c));
+        const bound = bindRouteQuery(c, { fields: { itemId: 'int', name: 'string' }, onError }, t);
         return bound instanceof Response ? bound : c.json(bound);
     });
     const send = async (path: string, init: RequestInit = {}): Promise<[number, string | null, string]> => {
@@ -83,24 +81,18 @@ function app(phase: Phase, onError: OnError, moduleOn: boolean) {
 const JSON_TYPE = 'application/json; charset=utf-8';
 const NOT_VALID = '{"error":"The request is not valid."}';
 
-test('phase binding binds before the module check, phase handler after it', async () => {
-    assert.deepEqual(await app('binding', 'aspnet', false).body('{"months":"x"}'), [400, null, ''], 'binding: the body fails first');
-    assert.deepEqual(await app('binding', 'aspnet', false).body('{"months":1}'), [404, null, ''], 'binding: then the module');
-    assert.deepEqual(await app('handler', 'json', false).body('{"months":"x"}'), [404, null, ''], 'handler: the module first');
-    assert.deepEqual(await app('handler', 'json', true).body('{"months":"x"}'), [400, JSON_TYPE, NOT_VALID], 'handler: then the body');
-    assert.deepEqual(await app('binding', 'aspnet', false).query('?name=a'), [400, null, ''], 'query, binding: before the module');
-    assert.deepEqual(await app('handler', 'aspnet', false).query('?name=a'), [404, null, ''], 'query, handler: after the module');
-    assert.deepEqual(await app('binding', 'aspnet', true).query('?itemid=+7&NAME=a&name=b'), [200, 'application/json', '{"itemId":7,"name":"a,b"}']);
-});
-
 test('onError aspnet answers as .NET in Production, json with the decided text in the visitor\'s language', async () => {
-    const aspnet = app('binding', 'aspnet', true);
+    const aspnet = app('aspnet');
     assert.deepEqual(await aspnet.body('{"months":5}', 'text/plain'), [415, null, '']);
     assert.deepEqual(await aspnet.body('nope'), [400, null, '']);
     assert.deepEqual(await aspnet.body('null'), [400, null, '']);
     assert.deepEqual(await aspnet.body('{"months":5}'), [200, 'application/json', '{"months":5}']);
-    const asJson = app('binding', 'json', true);
+    assert.deepEqual(await aspnet.body('{"months":"x"}'), [400, null, '']);
+    assert.deepEqual(await aspnet.query('?name=a'), [400, null, '']);
+    assert.deepEqual(await aspnet.query('?itemid=+7&NAME=a&name=b'), [200, 'application/json', '{"itemId":7,"name":"a,b"}']);
+    const asJson = app('json');
     assert.deepEqual(await asJson.body('{"months":5}', 'text/plain'), [400, JSON_TYPE, NOT_VALID]);
+    assert.deepEqual(await asJson.body('{"months":"x"}'), [400, JSON_TYPE, NOT_VALID]);
     assert.deepEqual(await asJson.body('{"unitCost":"1,5"}'), [400, JSON_TYPE, NOT_VALID]);
     // the minimal API's relaxed encoder (ü as it is), as Results.BadRequest writes it
     assert.deepEqual(await asJson.body('[]', 'application/json', 'de'), [400, JSON_TYPE, '{"error":"Die Anfrage ist ungültig."}']);

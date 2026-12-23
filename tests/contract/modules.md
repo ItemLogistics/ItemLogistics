@@ -23,13 +23,15 @@ or is removed if there was none (the seed writes all twelve), so `CHECK_WRITES=1
 instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
 way in for its test run.
 
-Which cases are tagged is decided by reading the code, as the checks sit inside the handlers, pages and views. The gate
+Which cases are tagged is decided by reading the code, as many checks sit inside pages, views and services. The gate
 `modules.test.mjs` keeps this honest without a server:
 
-- `lib/node-module-checks.mjs` finds the files under `server/src` that check a module (`moduleOn`,
-  `isOn`, `moduleRefused`, a value of `enabledMap`, `module` in the route table). `"node"` in `modules.json` must list
-  exactly these files. In a file that registers routes the scan also ties each check to its routes, through the helpers
-  of that file (`moduleOff`, `whileOn`), and fails until such a route is in `"routes"`, which demands a case. A check
+- `lib/node-module-checks.mjs` finds the files under `server/src` that check a module (`isOn`, `moduleRefused`, a value of
+  `enabledMap`, `module` in the route table or in a handler of the Settings page). `"node"` in `modules.json` must list
+  exactly these files. An entry of the route table with a `module` is checked in front of all routes
+  (`server/src/lib/module-guard.ts`), a handler of the Settings page with one before its form
+  (`server/src/modules/settings/handlers.ts`). In a file that registers routes the scan also ties each check to its routes,
+  through the helpers of that file. Each of these must be in `"routes"`, which demands a case. A check
   that asks for a module by a variable, or gives the map another name than `modules`, fails too, unless it is one of the
   known places in `HELPERS`. The header of the file lists the ways to rename the map that the scan sees; a function that
   takes the map as a parameter with another name and another type than the ones there is not noticed.

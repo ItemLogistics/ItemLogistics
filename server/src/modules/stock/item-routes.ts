@@ -64,7 +64,7 @@ export function registerItemRoutes(app: Hono, db: DbAccess | null, texts: Texts,
             }
             const t = texts.translator(language(c));
             if (await isJsonNull(c, MAX_BYTES)) return empty(c, 400);
-            const input = await bindBody(c, { fields, phase: 'handler', onError: 'json', maxBytes: MAX_BYTES }, t, () => null);
+            const input = await bindBody(c, { fields, onError: 'json', maxBytes: MAX_BYTES }, t);
             if (input instanceof Response) return input;
             try {
                 check(input, t);

@@ -7,15 +7,13 @@
 // - int?: a missing name is null; any value that is not an int, the empty one too, is an error.
 // - bool?: a missing name is null; else bool.TryParse ("true" or "false" in any case, white space around), else an
 //   error, also for an empty value.
-// A binding error is answered by the route's onError, in the route's phase around the handler's check, as the body
-// binder does (json-body.ts): phase 'binding' binds before the module check (barcode and itemId answer 400 also with
-// the module off), 'handler' after it.
+// A binding error is answered by the route's onError, as the body binder does (json-body.ts).
 import type { Context } from 'hono';
 import type { Translate } from '../modules/texts/catalog.ts';
 import { queryValue } from './aspnet-query.ts';
 import { NET_WHITE, trimEnds } from './dotnet-case.ts';
 import { tryParseInt } from './dotnet-number.ts';
-import { bindingError, inPhase, type Check, type OnError, type Phase } from './json-body.ts';
+import { bindingError, type OnError } from './json-body.ts';
 
 export type QueryType = 'string' | 'string?' | 'int' | 'int?' | 'bool?';
 type Value<T extends QueryType> = T extends 'string' ? string : T extends 'string?' ? string | null : T extends 'int' ? number
@@ -50,11 +48,10 @@ export function bindQuery<F extends QueryFields>(url: string, fields: F): QueryB
 
 export interface QueryRoute<F extends QueryFields> {
     readonly fields: F;
-    readonly phase: Phase;
     readonly onError: OnError;
 }
 
-/** The query of a route bound in its phase around the check (the module's), a binding error answered as 400. */
-export function bindRouteQuery<F extends QueryFields>(c: Context, route: QueryRoute<F>, t: Translate, check: Check): Promise<QueryBound<F> | Response> {
-    return inPhase(route.phase, () => bindQuery(c.req.url, route.fields) ?? bindingError(c, route.onError, 400, t), check);
+/** The query of a route, a binding error answered as 400. */
+export function bindRouteQuery<F extends QueryFields>(c: Context, route: QueryRoute<F>, t: Translate): QueryBound<F> | Response {
+    return bindQuery(c.req.url, route.fields) ?? bindingError(c, route.onError, 400, t);
 }

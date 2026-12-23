@@ -3,7 +3,7 @@
 // Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
 //   - nothing fails (500) and nothing is logged as an error;
 //   - a route, a file or a document of a module that is off is an empty 404, for a role without it 403 all the same; every other
-//     answer has the status it has with all modules on. What answers otherwise is in EXPECTED or ALWAYS, with its reason;
+//     answer has the status it has with all modules on. What answers otherwise is in EXPECTED, with its reason;
 //     the backup, the one slow answer, is asked for with all on and all off only;
 //   - each link, form, script and picture of a page leads to a file or to a route of the table whose module is on, and never
 //     to a tab, a handler or a section of a module that is off;
@@ -26,7 +26,7 @@ import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { USER_HEADER } from '../src/visitor.ts';
 import { ask as askStep } from './front-files.ts';
-import { addressesIn, ALWAYS, API_KEY, deadEnd, HANDLER_MODULES, matrixDb, moduleOf, NOW, pathOf, secretsOf } from './module-matrix-helpers.ts';
+import { addressesIn, API_KEY, deadEnd, HANDLER_MODULES, matrixDb, NOW, pathOf, secretsOf } from './module-matrix-helpers.ts';
 import { open } from './signin-helpers.ts';
 import { allOn, assets, shell, texts } from './pages-helpers.ts';
 import { ZONES } from './settings-helpers.ts';
@@ -133,11 +133,11 @@ async function matrix(t: { after(fn: () => void): void }) {
 
 const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
 
-test('50 routes belong to a module; the others that carry its name are listed with their reason', () => {
-    const owned = ROUTES.filter((r) => moduleOf(r) !== null);
-    const count = Object.fromEntries(KEYS.map((key) => [key, owned.filter((r) => moduleOf(r) === key).length]));
-    assert.deepEqual(count, { sds: 4, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 4, reports: 2 });
-    assert.deepEqual(Object.keys(ALWAYS).filter((name) => !ROUTES.some((r) => `${r.method} ${r.pattern}` === name)), []);
+test('seven handlers belong to a module (the routes: module-off.test.ts)', () => {
+    assert.deepEqual(HANDLER_MODULES, {
+        ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
+        SaveCostSettings: 'cost', SaveForecastSettings: 'forecast', SaveKitsSettings: 'kits',
+    });
     const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
     assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);
     assert.deepEqual([...Object.values(HANDLER_MODULES), ...EXPECTED.map((e) => e.module)].filter((key) => !KEYS.includes(key)), []);
@@ -161,7 +161,7 @@ test('every page, tab and GET route with all modules on, all off, each alone off
                 if (leaks(body) && handler !== 'DownloadBackup') problems.push(`${at}: a stored secret`);
                 let wanted = usualStatus(asked, role);
                 const special = EXPECTED.find((e) => e.target.test(target) && off(e.module));
-                const gone = allowed(entry, role) && (off(moduleOf(entry)) || off(HANDLER_MODULES[handler ?? '']));
+                const gone = allowed(entry, role) && (off(entry.module) || off(HANDLER_MODULES[handler ?? '']));
                 if (special !== undefined) wanted = special.status;
                 else if (gone) wanted = 404;
                 if (res.status !== wanted) problems.push(`${at}: ${res.status} instead of ${wanted}`);

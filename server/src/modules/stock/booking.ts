@@ -1,7 +1,8 @@
 // A route that books (#65 step 10): what the bookings of items, kits and maintenance have in common. The front checks
 // the sign-in, the role and the token first (front/visitor.ts, front/token.ts). Here, in order:
-//   1. the database and the role (lib/guard.ts), then whether the module of the route is on: 404 without a body when not;
-//      then who books (visitor.ts): without a readable user 503, nothing is booked
+//   1. the database and the role (lib/guard.ts), then a switch of the route beside its module's (isThere): 404 without a
+//      body while it is off; the module itself was asked before (lib/module-guard.ts). Then who books (visitor.ts): without
+//      a readable user 503, nothing is booked
 //   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}
 //      (#80, was a 500)
 //   3. the booking (src/stock) in one transaction: its answer as JSON, or 200 without a body. A rule that says no answers
@@ -30,7 +31,7 @@ export const MAX_BYTES = 64 * 1024;
 export type BookingRoute = <F extends Fields>(path: string, roles: readonly string[], fields: F,
     book: (change: StockChange, input: Bound<F>) => Json | void, isThere?: (db: Db) => boolean) => void;
 
-/** Adds booking routes to the app. isThere: false while the route's module is off. */
+/** Adds booking routes to the app. isThere: false while a switch of its own turns the route off (the count of kits). */
 export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): BookingRoute =>
     (path, roles, fields, book, isThere) => void app.post(path, async (c) => {
         const stop = refused(c, db, roles);
@@ -45,7 +46,7 @@ export const bookingRoutes = (app: Hono, db: DbAccess | null, texts: Texts, now:
         // Hono keeps the bytes for the two reads below. Parsing holds up every other request, so a large body never gets there
         if ((await c.req.arrayBuffer()).byteLength > MAX_BYTES) return jsonError(c, 413, t('The request is not valid.'));
         if (await isJsonNull(c)) return empty(c, 400);
-        const input = await bindBody(c, { fields, phase: 'handler', onError: 'json' }, t, () => null);
+        const input = await bindBody(c, { fields, onError: 'json' }, t);
         if (input instanceof Response) return input;
         try {
             const answer = await bookStock(db!, visitor, t, now, (change) => book(change, input), { request: bookingTime(c) });

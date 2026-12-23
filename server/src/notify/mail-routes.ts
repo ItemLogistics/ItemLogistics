@@ -5,8 +5,8 @@
 //                             {ok, message}. At most 12 s, so that a server that hangs gets an answer too
 // On a provider-hosted site (PROFESSIONAL_SERVICES_HOSTED=true) only the first admin may use them, as the Settings page
 // shows the card only to that one: the others could else send the reset links through a server of their own. While the
-// email module is off, all three answer 404 (#85). The front checks the sign-in, the role and the token first. Saved
-// settings, and a test mail that got through, open the mail server for the queue (mailUp).
+// email module is off, all three answer every admin 404 (#85, lib/module-guard.ts). The front checks the sign-in, the role and
+// the token first. Saved settings, and a test mail that got through, open the mail server for the queue (mailUp).
 import type { Context, Hono } from 'hono';
 import { mayManageProtected } from '../accounts/protected.ts';
 import { isHosted } from '../activity/recent.ts';
@@ -17,7 +17,6 @@ import { trimNet } from '../lib/dotnet-case.ts';
 import { refused } from '../lib/guard.ts';
 import { bindBody } from '../lib/json-body.ts';
 import { stripHtml } from '../lib/net-html.ts';
-import { moduleOn } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { sessionUser } from '../signin/logout.ts';
@@ -36,9 +35,9 @@ export const TEST_LIMIT_MS = 12_000;
 const TEXT = { type: 'string', required: true } as const;
 const FORM = {
     fields: { host: TEXT, port: { type: 'int', required: true }, security: TEXT, user: TEXT, password: TEXT, fromAddress: TEXT, fromName: TEXT },
-    phase: 'binding', onError: 'json',
+    onError: 'json',
 } as const;
-const TEST = { fields: { to: TEXT }, phase: 'binding', onError: 'json' } as const;
+const TEST = { fields: { to: TEXT }, onError: 'json' } as const;
 
 export interface MailRouteOptions {
     readonly db: DbAccess | null;
@@ -51,7 +50,7 @@ export interface MailRouteOptions {
 
 export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
     const { db, notify, sessions, texts, log, now } = o;
-    /** null to go on; else 503 without the database, 403 for another role, or on a hosted site for all but the first admin; 404 while the module is off. */
+    /** null to go on; else 503 without the database, 403 for another role, or on a hosted site for all but the first admin. */
     const stopped = (c: Context): Response | null => {
         c.header('Cache-Control', 'no-store');
         const stop = refused(c, db, ADMIN);
@@ -60,7 +59,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
             const user = sessions === null ? null : sessionUser(c.req.header('Cookie'), sessions);
             if (!db!.read((d) => mayManageProtected(d, user))) return empty(c, 403);
         }
-        return db!.read((d) => moduleOn(d, 'email')) ? null : empty(c, 404);
+        return null;
     };
 
     app.get('/api/mail/settings', (c) => stopped(c) ?? ok(c, db!.read(mailCard)));
@@ -69,7 +68,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         const stop = stopped(c);
         if (stop !== null) return stop;
         const t = texts.translator(language(c));
-        const form = await bindBody(c, FORM, t, () => null);
+        const form = await bindBody(c, FORM, t);
         if (form instanceof Response) return form;
         const error = await db!.write((d) => saveMail(d, form as MailForm, t, now()));
         return error === null ? ok(c, { success: true }) : jsonError(c, 400, error);
@@ -79,7 +78,7 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         const stop = stopped(c) ?? (notify === null ? empty(c, 503) : null);
         if (stop !== null) return stop;
         const t = texts.translator(language(c));
-        const body = await bindBody(c, TEST, t, () => null);
+        const body = await bindBody(c, TEST, t);
         if (body instanceof Response) return body;
         const to = trimNet(body.to!);
         if (to === '') return ok(c, { ok: false, message: t('Enter an address to send the test email to.') });

@@ -203,11 +203,14 @@ test('the three forms of the sections: the recorded answers, and what they store
     }
 });
 
-test('the form of a module that is off: 404, and nothing is stored (#85)', async (t) => {
+test('the form of a module that is off: 404 before the form is read, and nothing is stored (#85)', async (t) => {
     const { file, ask } = settingsApp(t, { off: ['cost', 'forecast', 'kits'] });
     for (const [handler, form, keys] of [['SaveCostSettings', { currency: '€' }, ['module.cost.currency']], ['SaveForecastSettings', { windowDays: '45' }, ['module.forecast.windowdays']],
         ['SaveKitsSettings', { reconcileEnabled: 'true', mode: 'remain' }, ['module.kits.reconcile', 'module.kits.reconcile.mode']]] as [string, Record<string, string>, string[]][]) {
         const before = keys.map((key) => stored(file, key)), answer = await ask(`?handler=${handler}`, { form });
         assert.deepEqual([answer.status, await answer.text(), keys.map((key) => stored(file, key))], [404, '', before], handler);
+        // With the module on, a form of this size is a 413
+        const large = await ask(`?handler=${handler}`, { form: { ...form, more: 'x'.repeat(70_000) } });
+        assert.deepEqual([large.status, large.headers.get('cache-control')], [404, 'no-store'], handler);
     }
 });

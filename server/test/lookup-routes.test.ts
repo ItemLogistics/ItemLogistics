@@ -1,5 +1,5 @@
 // The routes of the online product lookup in Node (src/modules/lookup, #65 step 7f): the roles the front hands on,
-// the binding before the module, the module switch, the answers of the barcode lookup, the explorer's list, refresh and
+// the module switch before the binding, the answers of the barcode lookup, the explorer's list, refresh and
 // delete, and the switch and cache routes, in English and German, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
 import assert from 'node:assert/strict';
@@ -44,11 +44,11 @@ test('every route needs the key and one of its roles; without a database or the 
     assert.equal((await offline.call('/api/metadata')).status, 200);
 });
 
-test('the barcode is bound before the module: missing, the empty 400; then the module, then "barcode required"', async (t) => {
+test('the module first; then the barcode: missing, the empty 400; then "barcode required"', async (t) => {
     const app = await lookupApp(t, {});
     for (const on of ['true', 'false']) {
         setting(app.file, 'module.lookup.enabled', on);
-        assert.deepEqual(await answer(await app.call('/api/barcode-lookup', { method: 'POST', type: null })), [400, null, ''], on);
+        assert.deepEqual(await answer(await app.call('/api/barcode-lookup', { method: 'POST', type: null })), [on === 'true' ? 400 : 404, null, ''], on);
         assert.deepEqual(await answer(await app.call('/api/barcode-lookup?Barcode', { method: 'POST', type: null })),
             on === 'true' ? [400, JSON_TYPE, '"barcode required"'] : [404, null, ''], `empty value ${on}`);
     }

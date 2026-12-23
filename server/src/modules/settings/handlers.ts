@@ -1,5 +1,5 @@
-// Every ?handler= of the Settings page (#65 step 11): who may use it, and the function that answers. The page itself is no
-// handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
+// Every ?handler= of the Settings page (#65 step 11): who may use it, the function that answers, and the module it belongs to,
+// without which it is not there. The page itself is no handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
 import { changePassword } from './account.ts';
 import { addCategory, categoryItemsJson, deleteCategory, editCategory, setItemCategory } from './categories.ts';
 import { downloadBackup, restoreBackup } from './database.ts';
@@ -29,7 +29,7 @@ export const GET_HANDLERS: Readonly<Record<string, Handler>> = {
 
 export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     AddCategory: { roles: WRITERS, run: addCategory },
-    AddNumberTemplate: { roles: WRITERS, run: addNumberTemplate },
+    AddNumberTemplate: { roles: WRITERS, run: addNumberTemplate, module: 'numbers' },
     AddTag: { roles: WRITERS, run: addTag },
     AddUser: { roles: ADMIN, run: addUser },
     ChangePassword: { roles: READERS, run: changePassword },
@@ -38,21 +38,21 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     CreateLocation: { roles: WRITERS, run: createLocation },
     DeleteCategory: { roles: WRITERS, run: deleteCategory },
     DeleteLocation: { roles: WRITERS, run: deleteLocation },
-    DeleteNumberTemplate: { roles: WRITERS, run: deleteNumberTemplate },
+    DeleteNumberTemplate: { roles: WRITERS, run: deleteNumberTemplate, module: 'numbers' },
     DeleteTag: { roles: WRITERS, run: deleteTag },
     DeleteUser: { roles: ADMIN, run: deleteUser },
     EditCategory: { roles: WRITERS, run: editCategory },
-    EditNumberTemplate: { roles: WRITERS, run: editNumberTemplate },
+    EditNumberTemplate: { roles: WRITERS, run: editNumberTemplate, module: 'numbers' },
     EditTag: { roles: WRITERS, run: editTag },
     EditUser: { roles: ADMIN, run: editUser },
     RenameLocation: { roles: WRITERS, run: renameLocation },
     RestoreBackup: { roles: ADMIN, run: restoreBackup, body: 'raw' },
-    SaveCostSettings: { roles: ADMIN, run: saveCostSettings },
-    SaveForecastSettings: { roles: ADMIN, run: saveForecastSettings },
+    SaveCostSettings: { roles: ADMIN, run: saveCostSettings, module: 'cost' },
+    SaveForecastSettings: { roles: ADMIN, run: saveForecastSettings, module: 'forecast' },
     SaveGeneral: { roles: ADMIN, run: saveGeneral },
     SaveHttps: { roles: ADMIN, run: saveHttps, body: 'raw' },
     SaveInternet: { roles: ADMIN, run: saveInternet },
-    SaveKitsSettings: { roles: ADMIN, run: saveKitsSettings },
+    SaveKitsSettings: { roles: ADMIN, run: saveKitsSettings, module: 'kits' },
     SaveLetsEncrypt: { roles: ADMIN, run: saveLetsEncrypt },
     SaveNotifications: { roles: ADMIN, run: saveNotifications },
     SavePublicBaseUrl: { roles: ADMIN, run: savePublicBaseUrl },

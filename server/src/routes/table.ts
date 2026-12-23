@@ -5,7 +5,8 @@
 //
 // A pattern is written with literals, parameters {name} or {name:int}, and the catch-alls /guide/{**path} and
 // /api/docs/{**file}. Roles: null for everybody, '*' for any signed-in visitor, else role names separated by commas. The
-// routes check the role again (lib/guard.ts).
+// routes check the role again (lib/guard.ts). `module` is the one place that says which module switches a route off: the app
+// asks it before the route runs (lib/module-guard.ts), and the page "not found" names that module (front/not-found.ts).
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
@@ -26,7 +27,10 @@ export interface RouteEntry {
      * bytes and sets it no clock (front/limits.ts bodyLimits). For every other request the usual limits stay (#65 step 11).
      */
     readonly upload?: { readonly handler: string; readonly roles: string; readonly maxBody: number };
-    /** The module that switches the route off (lib/guard.ts moduleRefused) */
+    /**
+     * The module the route belongs to: while it is off, the route is an empty 404 (lib/module-guard.ts). The routes about a
+     * module that answer all the same have none; test/module-off.test.ts lists them with their reason.
+     */
     readonly module?: string;
     /** The app gets the shell context as for a page, with the client's address; the route is none, so no HEAD. */
     readonly shell?: true;
@@ -51,41 +55,41 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/Auth/Logout', roles: null },
     // The Test buttons of the notifications and the webhook endpoints (step 6)
     { method: 'POST', pattern: '/api/ntfy/test', roles: ADMIN },
-    { method: 'POST', pattern: '/api/webhooks/{id:int}/test', roles: ADMIN },
-    { method: 'GET', pattern: '/api/webhooks', roles: ADMIN },
-    { method: 'POST', pattern: '/api/webhooks', roles: ADMIN },
-    { method: 'POST', pattern: '/api/webhooks/{id:int}/delete', roles: ADMIN },
+    { method: 'POST', pattern: '/api/webhooks/{id:int}/test', roles: ADMIN, module: 'webhooks' },
+    { method: 'GET', pattern: '/api/webhooks', roles: ADMIN, module: 'webhooks' },
+    { method: 'POST', pattern: '/api/webhooks', roles: ADMIN, module: 'webhooks' },
+    { method: 'POST', pattern: '/api/webhooks/{id:int}/delete', roles: ADMIN, module: 'webhooks' },
     // Vendors, costs, valuation and forecast (step 7e)
-    { method: 'GET', pattern: '/api/vendors', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/vendors/search', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/vendors/{id:int}', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/vendors', roles: WRITERS },
-    { method: 'PUT', pattern: '/api/vendors/{id:int}', roles: WRITERS },
-    { method: 'DELETE', pattern: '/api/vendors/{id:int}', roles: WRITERS },
-    { method: 'POST', pattern: '/api/vendors/quick-create', roles: 'Admin,Manager,Staff' },
-    { method: 'GET', pattern: '/api/cost/item/{itemId:int}', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/cost/item/{itemId:int}', roles: WRITERS },
-    { method: 'GET', pattern: '/api/cost/valuation', roles: WRITERS },
-    { method: 'GET', pattern: '/api/forecast', roles: WRITERS },
+    { method: 'GET', pattern: '/api/vendors', roles: SIGNED_IN, module: 'maintenance' },
+    { method: 'GET', pattern: '/api/vendors/search', roles: SIGNED_IN, module: 'maintenance' },
+    { method: 'GET', pattern: '/api/vendors/{id:int}', roles: SIGNED_IN, module: 'maintenance' },
+    { method: 'POST', pattern: '/api/vendors', roles: WRITERS, module: 'maintenance' },
+    { method: 'PUT', pattern: '/api/vendors/{id:int}', roles: WRITERS, module: 'maintenance' },
+    { method: 'DELETE', pattern: '/api/vendors/{id:int}', roles: WRITERS, module: 'maintenance' },
+    { method: 'POST', pattern: '/api/vendors/quick-create', roles: 'Admin,Manager,Staff', module: 'maintenance' },
+    { method: 'GET', pattern: '/api/cost/item/{itemId:int}', roles: SIGNED_IN, module: 'cost' },
+    { method: 'POST', pattern: '/api/cost/item/{itemId:int}', roles: WRITERS, module: 'cost' },
+    { method: 'GET', pattern: '/api/cost/valuation', roles: WRITERS, module: 'cost' },
+    { method: 'GET', pattern: '/api/forecast', roles: WRITERS, module: 'forecast' },
     // The barcode lookup, the product data and the lookup switches (step 7f)
-    { method: 'POST', pattern: '/api/barcode-lookup', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/metadata', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/metadata/{id:int}/refresh', roles: WRITERS },
-    { method: 'POST', pattern: '/api/metadata/{id:int}/delete', roles: WRITERS },
+    { method: 'POST', pattern: '/api/barcode-lookup', roles: SIGNED_IN, module: 'lookup' },
+    { method: 'GET', pattern: '/api/metadata', roles: SIGNED_IN, module: 'lookup' },
+    { method: 'POST', pattern: '/api/metadata/{id:int}/refresh', roles: WRITERS, module: 'lookup' },
+    { method: 'POST', pattern: '/api/metadata/{id:int}/delete', roles: WRITERS, module: 'lookup' },
     { method: 'GET', pattern: '/api/lookup/sources', roles: ADMIN },
     { method: 'POST', pattern: '/api/lookup/sources', roles: ADMIN },
     { method: 'POST', pattern: '/api/lookup/cache/clear', roles: ADMIN },
     // The safety data sheets (step 7g)
-    { method: 'GET', pattern: '/api/sds/item/{itemId:int}', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/sds/lookup', roles: WRITERS },
-    { method: 'GET', pattern: '/api/sds', roles: WRITERS },
-    { method: 'POST', pattern: '/api/sds/{id:int}/delete', roles: WRITERS },
+    { method: 'GET', pattern: '/api/sds/item/{itemId:int}', roles: SIGNED_IN, module: 'sds' },
+    { method: 'POST', pattern: '/api/sds/lookup', roles: WRITERS, module: 'sds' },
+    { method: 'GET', pattern: '/api/sds', roles: WRITERS, module: 'sds' },
+    { method: 'POST', pattern: '/api/sds/{id:int}/delete', roles: WRITERS, module: 'sds' },
     // The API keys, the Public API's reads and its document (step 7h); /api/v1 checks its key itself
-    { method: 'GET', pattern: '/api/apikeys', roles: ADMIN },
-    { method: 'POST', pattern: '/api/apikeys', roles: ADMIN },
-    { method: 'POST', pattern: '/api/apikeys/{id:int}/rotate', roles: ADMIN },
-    { method: 'POST', pattern: '/api/apikeys/{id:int}/enabled', roles: ADMIN },
-    { method: 'POST', pattern: '/api/apikeys/{id:int}/delete', roles: ADMIN },
+    { method: 'GET', pattern: '/api/apikeys', roles: ADMIN, module: 'api' },
+    { method: 'POST', pattern: '/api/apikeys', roles: ADMIN, module: 'api' },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/rotate', roles: ADMIN, module: 'api' },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/enabled', roles: ADMIN, module: 'api' },
+    { method: 'POST', pattern: '/api/apikeys/{id:int}/delete', roles: ADMIN, module: 'api' },
     { method: 'GET', pattern: '/api/v1/consumables', roles: null },
     { method: 'GET', pattern: '/api/v1/consumables/{id:int}', roles: null },
     { method: 'GET', pattern: '/api/v1/consumables/by-sku/{sku}', roles: null },
@@ -132,25 +136,25 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/Auth/Setup', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Setup', roles: null, page: true },
     // The mail settings and the test mail (#12); on a provider-hosted site Node lets only the first admin in
-    { method: 'GET', pattern: '/api/mail/settings', roles: ADMIN },
-    { method: 'POST', pattern: '/api/mail/settings', roles: ADMIN },
-    { method: 'POST', pattern: '/api/mail/test', roles: ADMIN },
+    { method: 'GET', pattern: '/api/mail/settings', roles: ADMIN, module: 'email' },
+    { method: 'POST', pattern: '/api/mail/settings', roles: ADMIN, module: 'email' },
+    { method: 'POST', pattern: '/api/mail/test', roles: ADMIN, module: 'email' },
     // Who gets mails about what, the summary now, and everybody's own switches (#13)
-    { method: 'GET', pattern: '/api/mail/notify', roles: ADMIN },
-    { method: 'POST', pattern: '/api/mail/notify', roles: ADMIN },
-    { method: 'POST', pattern: '/api/mail/summary', roles: ADMIN },
+    { method: 'GET', pattern: '/api/mail/notify', roles: ADMIN, module: 'email' },
+    { method: 'POST', pattern: '/api/mail/notify', roles: ADMIN, module: 'email' },
+    { method: 'POST', pattern: '/api/mail/summary', roles: ADMIN, module: 'email' },
     { method: 'GET', pattern: '/Account', roles: SIGNED_IN, page: true },
     { method: 'POST', pattern: '/Account', roles: SIGNED_IN, page: true },
     // The reads of the stock, the number templates and the clients (step 10b)
     { method: 'GET', pattern: '/api/inventory/status', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/status/{id:int}', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/item/{id:int}', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/inventory/kit/status/{id:int}', roles: SIGNED_IN },
+    { method: 'GET', pattern: '/api/inventory/kit/status/{id:int}', roles: SIGNED_IN, module: 'kits' },
     { method: 'GET', pattern: '/api/inventory/search', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/inventory/available', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/scan', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/jobs/item/{id:int}', roles: SIGNED_IN },
-    { method: 'GET', pattern: '/api/number-templates', roles: WRITERS },
+    { method: 'GET', pattern: '/api/jobs/item/{id:int}', roles: SIGNED_IN, module: 'jobs' },
+    { method: 'GET', pattern: '/api/number-templates', roles: WRITERS, module: 'numbers' },
     { method: 'GET', pattern: '/api/clients/search', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/clients/{id:int}', roles: SIGNED_IN },
     // What a client had, and its file (step 9)
@@ -166,20 +170,20 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/Clients', roles: SIGNED_IN, page: true, aliases: ['/Clients/Index'], handlers: ['ImportCsv'] },
     { method: 'GET', pattern: '/Terminal', roles: 'Admin,Manager,Staff', page: true, aliases: ['/Terminal/Index'] },
     // Kits and maintenance (step 10e)
-    { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/inventory/kit/link', roles: WRITERS },
-    { method: 'POST', pattern: '/api/inventory/kit/unlink', roles: WRITERS },
-    { method: 'POST', pattern: '/api/inventory/kit/quantity', roles: WRITERS },
-    { method: 'POST', pattern: '/api/inventory/kit/checkout', roles: 'Admin,Manager,Staff' },
+    { method: 'GET', pattern: '/api/inventory/kit/{id:int}/components', roles: SIGNED_IN, module: 'kits' },
+    { method: 'POST', pattern: '/api/inventory/kit/link', roles: WRITERS, module: 'kits' },
+    { method: 'POST', pattern: '/api/inventory/kit/unlink', roles: WRITERS, module: 'kits' },
+    { method: 'POST', pattern: '/api/inventory/kit/quantity', roles: WRITERS, module: 'kits' },
+    { method: 'POST', pattern: '/api/inventory/kit/checkout', roles: 'Admin,Manager,Staff', module: 'kits' },
     { method: 'POST', pattern: '/api/inventory/kit/checkin', roles: 'Admin,Manager,Staff' },
-    { method: 'POST', pattern: '/api/inventory/kit/lost', roles: WRITERS },
+    { method: 'POST', pattern: '/api/inventory/kit/lost', roles: WRITERS, module: 'kits' },
     { method: 'GET', pattern: '/api/inventory/kit/reconcile/meta/{kitCheckoutId:int}', roles: 'Admin,Manager,Staff' },
     { method: 'GET', pattern: '/api/inventory/kit/reconcile/pending', roles: WRITERS },
-    { method: 'POST', pattern: '/api/inventory/kit/reconcile', roles: WRITERS },
-    { method: 'GET', pattern: '/api/inventory/maintenance/status/{id:int}', roles: SIGNED_IN },
-    { method: 'POST', pattern: '/api/inventory/maintenance/schedule', roles: WRITERS },
-    { method: 'POST', pattern: '/api/inventory/maintenance/out', roles: 'Admin,Manager,Staff' },
-    { method: 'POST', pattern: '/api/inventory/maintenance/return', roles: 'Admin,Manager,Staff' },
+    { method: 'POST', pattern: '/api/inventory/kit/reconcile', roles: WRITERS, module: 'kits' },
+    { method: 'GET', pattern: '/api/inventory/maintenance/status/{id:int}', roles: SIGNED_IN, module: 'maintenance' },
+    { method: 'POST', pattern: '/api/inventory/maintenance/schedule', roles: WRITERS, module: 'maintenance' },
+    { method: 'POST', pattern: '/api/inventory/maintenance/out', roles: 'Admin,Manager,Staff', module: 'maintenance' },
+    { method: 'POST', pattern: '/api/inventory/maintenance/return', roles: 'Admin,Manager,Staff', module: 'maintenance' },
     // Items made, edited, deleted and converted, the category made in their windows, and quick-add (step 10i)
     { method: 'POST', pattern: '/api/inventory/create', roles: WRITERS },
     { method: 'POST', pattern: '/api/inventory/edit', roles: WRITERS },

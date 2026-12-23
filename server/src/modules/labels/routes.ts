@@ -6,12 +6,12 @@
 //   200 {"success": true}
 //   400 {"error": ...}   no JSON, no Content-Length or more than 64 KiB, or sizes that are refused, with the reason
 //   409 {"error": ...}   the sizes were changed since the page was made; nothing is written
-// While the Reports module is off, an empty 404, as the sheet itself.
+// While the Reports module is off, an empty 404, as the sheet itself (lib/module-guard.ts).
 // The body is nested, so it is read here and not by bindBody, which binds flat fields.
 import type { Context, Hono } from 'hono';
 import { jsonError, ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
-import { moduleRefused, refused } from '../../lib/guard.ts';
+import { refused } from '../../lib/guard.ts';
 import { isJsonType, mediaType, utf8Body } from '../../lib/json-body.ts';
 import { language } from '../../visitor.ts';
 import type { Texts, Translate } from '../texts/catalog.ts';
@@ -46,7 +46,7 @@ function problemText(problem: Problem, t: Translate): string {
 
 export function registerLabelRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
     app.post('/api/label-sizes', async (c) => {
-        const stop = refused(c, db, WRITERS) ?? moduleRefused(c, db, 'reports');
+        const stop = refused(c, db, WRITERS);
         if (stop !== null) return stop;
         const t = texts.translator(language(c));
         const body = await readJson(c);
