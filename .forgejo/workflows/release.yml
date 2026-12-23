@@ -37,6 +37,8 @@ jobs:
     container:
       # The pinned Node (.forgejo/scripts/fetch-node.sh) runs the server tests and the release script.
       image: node:26.15.0-trixie
+      # The small disk that a test of the restore fills up, as in ci.yml (server/test/restore-stop.test.ts)
+      options: --tmpfs /small-disk:size=64m
 
     steps:
       - uses: actions/checkout@v7

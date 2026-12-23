@@ -45,6 +45,12 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     assert.doesNotMatch(read('.forgejo/workflows/ci.yml'), /check-trusted-keys/);
 });
 
+test('the server tests of a release find the same small disk as those of ci.yml', () => {
+    const disk = (text) => text.match(/^\s+options: .*(--tmpfs \/small-disk:size=\d+m)/m)?.[1];
+    assert.ok(disk(read('.forgejo/workflows/ci.yml')), 'ci.yml has the disk');
+    assert.equal(disk(workflow), disk(read('.forgejo/workflows/ci.yml')));
+});
+
 test('package-linux.sh packs the product package before the test instance\'s deploy/ files go in', () => {
     const product = pack.indexOf('pack "$product"');
     const manifest = pack.indexOf('release-manifest.mjs');
