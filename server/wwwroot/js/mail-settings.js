@@ -1,8 +1,8 @@
 // The mail settings (Settings > Modules > Email Delivery, admins only; #12): the mail server, the sender, and a test mail.
-// The server is Node (notify/mail-routes.ts) behind the .NET app's sign-in and token check (site.js adds the token). The
-// page never gets the stored password, only whether there is one; an empty field keeps it, but not for another server
-// name. The checks here only help with the form: the server makes them all again and says what is wrong. The test mail
-// uses the saved settings, so changes not saved yet are named beside its button.
+// The server is notify/mail-routes.ts (site.js adds the token). The page never gets the stored password, only whether there
+// is one; an empty field keeps it, but not for another server name. The checks here only help with the form: the server
+// makes them all again and says what is wrong. The test mail uses the saved settings, so changes not saved yet are named
+// beside its button. The card below (mail-notify.js) hears of a save and of a test mail that got through.
 (function () {
     var box = document.getElementById('mail-settings');
     if (!box) return;
@@ -155,6 +155,7 @@
             save.disabled = true;
             say();
             send('/api/mail/settings', values()).then(function () {
+                document.dispatchEvent(new Event('mail-server-changed'));
                 return load(t('Email settings saved.'));
             }).catch(function (why) {
                 save.disabled = false;
@@ -167,6 +168,7 @@
             sayTest();
             send('/api/mail/test', { to: to.value }).then(function (answer) {
                 sayTest(answer.ok ? 'success' : 'danger', answer.message);
+                if (answer.ok) document.dispatchEvent(new Event('mail-server-changed')); // the server counts as reachable again
             }, function (why) {
                 sayTest('danger', String(why));
             }).then(function () { go.disabled = false; });

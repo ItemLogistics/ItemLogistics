@@ -44,6 +44,7 @@ export const email = {
         // No field: the mails are in the language of whoever saved last. The codes are those of texts/catalog.ts
         language: { type: 'choice', key: 'email.language', label: 'Language', default: 'en', options: [{ value: 'en', label: 'English' }, { value: 'de', label: 'Deutsch' }] },
     },
-    panel: true, // the mail server; its markup names its script
+    panel: true, // the mail server, whose markup names its script, and the mail notifications
+    scripts: ['/js/mail-notify.js'],
     connections: [{ name: N('Email Delivery'), servers: N('the mail server entered there'), hosts: [] }],
 } as const satisfies Module;

@@ -1,6 +1,5 @@
-// The tab "Notifications" of the Settings page (#65 step 11), a 1:1 port of its part of Index.cshtml: the push messages through an
-// ntfy server, and the place of the card "Email notifications", which wwwroot/js/notifications.js draws (its server:
-// notify/mail-notify-routes.ts). The token never reaches the page, only that there is one.
+// The tab "Notifications" of the Settings page (#65 step 11): the push messages through an ntfy server, and the way to the mail
+// notifications, which are on the screen of the email module (email/panel.ts). The token never reaches the page, only that there is one.
 //
 // The handlers, for admins only (handlers.ts). Each saves in one transaction:
 //   SaveNotifications   ntfyServer (empty: https://ntfy.sh), ntfyTopic (empty: no messages), ntfyToken (empty: the stored one
@@ -8,7 +7,7 @@
 //   ClearNtfyToken      deletes the token
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { setSwitch, setting, setValue } from '../../lib/settings.ts';
-import { attrs, html, join, type Html } from '../../pages/html.ts';
+import { attrs, html, join, localUrl, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import type { PageTexts } from '../../pages/texts.ts';
 import { done, flag, textOrNull } from './answer.ts';
@@ -86,7 +85,9 @@ function eventsCard({ ctx: { texts: { t } }, db }: View): Html {
 export const notificationsTab: TabContent = {
     body: (v) => {
         const { ctx, raw } = v;
-        const { t } = ctx.texts;
+        const { t, THtml } = ctx.texts;
+        // While the module is off its screen says only that; the list has its switch
+        const mails = `/Settings?tab=modules${ctx.modules['email'] === true ? '&section=email' : ''}`;
         return html`
     <form method="post" action="/Settings?handler=SaveNotifications">${pushCard(v)}
 ${eventsCard(v)}
@@ -99,7 +100,7 @@ ${eventsCard(v)}
             <span id="ntfy-test-result" class="ms-1 small align-self-center"></span>
         </div>
     ${tokenField(raw)}</form>
-    <div id="mail-notify" class="mt-4" data-module="${ctx.modules['email'] === true ? 'on' : 'off'}" style="max-width:560px"></div>
+    <p class="text-muted small mt-4" style="max-width:560px">${THtml('Who gets emails about what is set in the module {0}.', html`<a href="${localUrl(mails)}">${t('Email Delivery')}</a>`)}</p>
     <script src="${ctx.assets.asset('/js/notifications.js')}"></script>`;
     },
 };

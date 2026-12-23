@@ -1,0 +1,2 @@
+<script src="/js/mail-notify.js?v=<v>">
+</script>

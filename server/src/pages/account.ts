@@ -1,5 +1,5 @@
 // GET and POST /Account, "My Account" of the user menu (#13), for every role: which of the mails the admin has switched on
-// (Settings > Notifications) this person gets, and where the password is changed. A plain form, no script.
+// (Settings > Modules > Email Delivery) this person gets, and where the password is changed. A plain form, no script.
 //
 // The person is the account behind the session (signin/logout.ts sessionUser), never an id of the request, so nobody can
 // change another one's switches; without one: 403. The form lists the events and the summary that are on for the site,
@@ -72,7 +72,7 @@ function saveMine(db: Db, userId: number, shown: readonly MailTopic[], wanted: R
     return true;
 }
 
-// The events as the switches of Settings > Notifications name them
+// The events as the switches of Settings > Modules > Email Delivery name them
 function label({ t }: PageTexts, topic: MailTopic, summary: SummaryMode): string {
     switch (topic) {
         case 'checkout': return t('Item checked out');

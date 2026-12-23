@@ -196,7 +196,7 @@ test('the forms: each label, hint and option stands at its field on the screen o
 });
 
 test('the texts of the mail settings are those their scripts show at the field', () => {
-    const server = script('mail-settings.js'), notify = script('notifications.js');
+    const server = script('mail-settings.js'), notify = script('mail-notify.js');
     const labelled = (id: string) => (label: string): string => `field(form, '${id}', t('${label}')`;
     const event = (key: string) => (label: string): string => `['${key}', t('${label}')]`;
     const fields: Record<Exclude<keyof typeof email.own, 'language'>, [script: string, shown: (label: string) => string]> = {

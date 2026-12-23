@@ -1,4 +1,4 @@
-// The routes of the card "Email notifications" (#13, Settings > Notifications, wwwroot/js/notifications.js), all Admin,
+// The routes of the card "Email notifications" (#13, Settings > Modules > Email Delivery, wwwroot/js/mail-notify.js), all Admin,
 // never cached, and 404 while the email module is off, as those of "Email Delivery" (mail-routes.ts, lib/module-guard.ts):
 //   GET /api/mail/notify     who gets mails about what, and how the last one did (mail-notify.ts notifyCard)
 //   POST /api/mail/notify    every setting, each time: {success: true}, or {error} and nothing written
