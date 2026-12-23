@@ -19,7 +19,7 @@ public partial class InternetConnectionTests
         "ntfy.sh",                      // Notifications
         "maps.google.com",              // Map links
         "api.github.com",               // Update check
-        "github.com", "localtunnel.me", "serveo.net" // Tunnels
+        "github.com", "localtunnel.me", "serveo.net", "acme-v02.api.letsencrypt.org" // Tunnels; Automatic certificate
     ];
 
     // Names, examples and links to read more. Nothing is loaded from there.

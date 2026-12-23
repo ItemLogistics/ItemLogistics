@@ -133,7 +133,7 @@ test('a file that cannot be loaded turns HTTPS off with one line that names file
     assert.deepEqual(levels, ['error']);
 });
 
-test('no HTTPS: switched off, without a file, and with certificates that would have to be ordered', async (t) => {
+test('no HTTPS: switched off, and without a file', async (t) => {
     const said = async (content: Buffer | null, own: Partial<HttpsSettings>): Promise<string[]> => {
         const { https, lines } = await atStart(t, content, own);
         assert.equal(https, null);
@@ -141,8 +141,6 @@ test('no HTTPS: switched off, without a file, and with certificates that would h
     };
     assert.deepEqual(await said(whole, { enabled: false }), []);
     assert.deepEqual(await said(null, {}), ['warn there is no certificate file: HTTPS is off']);
-    assert.deepEqual(await said(whole, { mode: 'letsencrypt', domain: 'stock.example', letsencrypt: { email: null, tos: true } }),
-        ["warn Let's Encrypt is not available in this version: HTTPS is off, it needs a certificate file"]);
 });
 
 test('files of older programs: 3DES and RC2, also without an integrity check, load with the flag of the unit', async (t) => {

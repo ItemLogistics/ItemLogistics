@@ -31,7 +31,7 @@ const PORT = 5050;
 const DEVELOPMENT_PORT = 5051;
 
 /** A setting of .NET's configuration (Proxy__Port): its names count in any case. */
-function section(env: Env, name: string): string | undefined {
+export function section(env: Env, name: string): string | undefined {
     const wanted = name.toLowerCase();
     const key = Object.keys(env).find((k) => k.toLowerCase() === wanted && env[k] !== undefined);
     return key === undefined ? undefined : env[key];

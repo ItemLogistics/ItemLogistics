@@ -624,7 +624,6 @@
   "Leave the user name empty for a server without a login.": "Benutzername leer lassen, wenn der Server keine Anmeldung verlangt.",
   "Leave Topic blank to disable all notifications.": "Ohne Thema sind alle Benachrichtigungen ausgeschaltet.",
   "Let other systems read consumable stock and record usage over a keyed REST API.": "Andere Systeme können über eine REST-API (mit Schlüssel) Bestände von Verbrauchsartikeln lesen und Verbrauch buchen.",
-  "Let's Encrypt is not available in this version. HTTPS needs a certificate file.": "Let's Encrypt ist in dieser Version nicht verfügbar. HTTPS braucht eine Zertifikatsdatei.",
   "Let's Encrypt settings saved. Restart the service to obtain and enable the certificate.": "Einstellungen für Let's Encrypt gespeichert. Das Zertifikat wird nach einem Neustart des Dienstes bezogen und aktiviert.",
   "Line Value": "Wert",
   "Linked": "Verknüpft",

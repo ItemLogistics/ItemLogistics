@@ -35,6 +35,7 @@ const CONNECTIONS = [
     'maps.google.com', // Map links
     'api.github.com', // Update check
     'github.com', 'localtunnel.me', 'serveo.net', // Tunnels
+    'acme-v02.api.letsencrypt.org', // Automatic certificate (Let's Encrypt)
 ];
 /** Names, examples and links to read more. Nothing is loaded from there. */
 const ONLY_MENTIONED = [
@@ -44,7 +45,6 @@ const ONLY_MENTIONED = [
 const TUNNEL = 'the tunnels, for which the card has the switch "Tunnels"';
 /**
  * The files of server/src that can open a connection: the rows of the card it belongs to, or in one text why it needs none.
- * The .NET app's own, Let's Encrypt, is not in the source here; the card has it (the last test).
  */
 const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'lib/outbound/http.ts': 'the way out itself, for the files that import it',
@@ -61,6 +61,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'notify/adapters/mail/smtp.ts': ['Email Delivery'],
     'signin/pages/forgot.ts': ['Email Delivery'],
     'front/migrate.ts': 'starts this server once more, for the migrations of the database',
+    'hosting/acme/client.ts': ["Automatic certificate (Let's Encrypt)"],
     'hosting/certificate.ts': 'a handshake with itself inside the process, over a pair of streams and no socket',
     'restore/children.ts': 'this program itself, as the child of a restore or a backup',
     'hosting/local-status.ts': 'asks the system for its route only: a UDP socket that sends nothing',
@@ -150,10 +151,10 @@ test('every file that can open a connection belongs to a row of the card, or CAL
     const found = files(SRC).map((file) => relative(SRC, file)).filter((file) => opens(readFileSync(join(SRC, file), 'utf8'), file));
     assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS and to modules/settings/internet-list.ts');
     assert.deepEqual(Object.keys(CALLS).filter((file) => existsSync(join(SRC, file)) && !found.includes(file)), [], 'opens none any more');
-    // The rows, and what the .NET app opens itself: Let's Encrypt; the switches: map links in the browser, the update check, the tunnels
+    // The rows; the switches: map links in the browser, the update check, the tunnels
     const page = await (await settingsApp(t).ask('?tab=general')).text();
     const rows = Object.values(CALLS).flatMap((row) => (typeof row === 'string' ? [] : row));
-    for (const row of [...rows, 'Product pictures', "Automatic certificate (Let's Encrypt)"])
+    for (const row of [...rows, 'Product pictures'])
         assert.ok(page.includes(`>${row.replaceAll('&', '&amp;').replaceAll("'", '&#39;')}</a>`), row);
     for (const name of ['maps', 'updates', 'tunnels']) assert.ok(page.includes(`id="inet-${name}"`), name);
 });

@@ -23,6 +23,7 @@ import { KEY, openSteps, raw } from './front-helpers.ts';
 import { freePort, START_MS } from './helpers.ts';
 import { until } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
+import { DOMAIN } from './fake-acme.ts';
 import { OLD_FILES, OLD_PASSWORD } from './pfx-old-forms.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { issue, makeCa, type TestLeaf } from './tls-helpers.ts';
@@ -241,6 +242,14 @@ test('start: HTTPS by the settings of the database; without a usable certificate
     // The authority of the file made it: nothing is missing, so nothing is said
     assert.deepEqual(await run(password), { plain: '200 Healthy', from80: '302 https://127.0.0.1/health', tls: '200 Healthy', certificates: 2, said: [], code: 0 });
     assert.deepEqual(await run({ 'https.cert.password': 'Another-Test-Only-2!' }), { ...off, said: ['error the certificate file cannot be loaded: HTTPS is off: the password does not fit'] });
-    assert.deepEqual(await run({ ...password, 'https.mode': 'letsencrypt' }), { ...off, said: ["warn Let's Encrypt is not available in this version: HTTPS is off, it needs a certificate file"] });
+    // Without the consent to order certificates the file is served
+    assert.equal((await run({ ...password, 'https.mode': 'letsencrypt', 'https.domain': DOMAIN })).certificates, 2);
+    const ordered = { ...password, 'https.mode': 'letsencrypt', 'https.domain': DOMAIN, 'https.letsencrypt.tos': 'true' };
+    // The authority of the test connects back on the ports 443 and 80; nothing but the certificate changed for the others
+    const said = ['info no stored certificate yet, serving one of its own until a real one is there', 'info looking after the certificate', 'info ordering a certificate',
+        'info a new certificate is served', 'info certificate saved'].map((line) => line.replace('info ', "info Let's Encrypt: "));
+    assert.deepEqual(await run(ordered, { FAKE_ACME: 'http-01' }),
+        { plain: '200 Healthy', from80: '302 https://127.0.0.1/health', tls: '200 Healthy', certificates: 2, said, code: 0, challenge: '404', tried: ['tls-alpn-01', 'http-01'] });
+    assert.deepEqual(await run(ordered, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
     assert.deepEqual(await run(password, { INVENTORYSTORE_PROXY_PORT: '5050' }), { ...off, said: [] });
 });

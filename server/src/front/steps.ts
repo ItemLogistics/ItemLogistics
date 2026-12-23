@@ -11,10 +11,7 @@ import { checkToken } from './token.ts';
 import { checkVisitor, chooseLanguage, visitorHeaders } from './visitor.ts';
 
 /** The HTTP-01 answer of Let's Encrypt, before everything else. */
-const challenge: Step = (call) => {
-    const answer = challengeAnswer(call.path);
-    return answer === null ? null : new Response(answer, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-};
+const challenge: Step = (call) => challengeAnswer(call.request.method, call.path);
 
 /** A body the token step has read is whole and was held to its limits there; every other one is read by the app. */
 const limits: Steps['limits'] = (call, body, send) => {

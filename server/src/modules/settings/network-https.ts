@@ -118,30 +118,27 @@ function certificateForm(v: View, uploaded: boolean): Html {
 
 export function httpsCards(v: View): Html {
     const { t, THtml } = v.ctx.texts;
-    const { enabled, mode } = httpsSettings(v.db);
-    const orders = v.deps.host.letsEncrypt !== false;
+    const { enabled } = httpsSettings(v.db);
     const uploaded = hasCertificate(dataDir(v.deps));
-    const active = enabled && (orders || mode !== 'letsencrypt');
     return html`
                 <div class="accordion-item">
                     <h2 class="accordion-header">
                         <button class="accordion-button ${enabled || uploaded ? '' : 'collapsed'}"
                                 type="button" data-bs-toggle="collapse" data-bs-target="#https-section">
                             <i class="bi bi-lock me-2 text-primary"></i>
-                            ${t('HTTPS / TLS (Port 443)')}${active ? html`
+                            ${t('HTTPS / TLS (Port 443)')}${enabled ? html`
                             <span class="badge bg-success ms-2">${t('Active')}</span>` : uploaded ? html`
                             <span class="badge bg-warning text-dark ms-2">${t('Cert uploaded, disabled')}</span>` : ''}
                         </button>
                     </h2>
                     <div id="https-section" class="accordion-collapse collapse ${enabled || uploaded ? 'show' : ''}">
                         <div class="accordion-body">
-                            <h6 class="mb-2"><i class="bi bi-magic me-1"></i>${t("Automatic certificate (Let's Encrypt)")}</h6>${orders ? html`
+                            <h6 class="mb-2"><i class="bi bi-magic me-1"></i>${t("Automatic certificate (Let's Encrypt)")}</h6>
                             <p class="text-muted small mb-3">
                                 ${t("Inventory Store can obtain and automatically renew a free certificate from Let's Encrypt.")}
                                 ${THtml("Your domain's DNS must point to this server, and ports <strong>80</strong> and <strong>443</strong> must be reachable from the internet.")}
                                 ${t('Changes take effect after restarting the service.')}
-                            </p>${letsEncryptForm(v)}` : html`
-                            <div class="alert alert-info small py-2 mb-0">${t("Let's Encrypt is not available in this version. HTTPS needs a certificate file.")}</div>`}
+                            </p>${letsEncryptForm(v)}
 
                             <hr class="my-4" />
 
@@ -247,7 +244,6 @@ export const saveLetsEncrypt: Run = async (r) => {
     const { form, t, deps } = r;
     const locked = lockedByProxy(r);
     if (locked !== null) return locked;
-    if (deps.host.letsEncrypt === false) return failed('network', t("Let's Encrypt is not available in this version. HTTPS needs a certificate file."));
     const enabled = flag(form, 'leEnabled') === true, tos = flag(form, 'leAcceptTos') === true;
     const domain = trimmed(form, 'leDomain'), email = trimmed(form, 'leEmail');
     if (enabled) {

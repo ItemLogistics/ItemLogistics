@@ -4,7 +4,7 @@ import { createAdaptorServer, type HttpBindings } from '@hono/node-server';
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerOptions } from 'node:http';
 import { createServer as createTlsServer, type Server as TlsServer } from 'node:https';
 import type { AddressInfo, Socket } from 'node:net';
-import type { SecureContextOptions } from 'node:tls';
+import type { SecureContextOptions, TlsOptions, TLSSocket } from 'node:tls';
 import { keepAddress } from '../front/addresses.ts';
 import { NODE_HEADER_SIZE } from '../front/limits.ts';
 import type { Front } from '../front/pipeline.ts';
@@ -17,6 +17,8 @@ export interface TlsConfig {
     readonly port: number;
     /** The certificate with its key (certificate.ts) */
     readonly certificate: SecureContextOptions;
+    /** For certificates from Let's Encrypt (acme/challenges.ts); without it a client gets HTTP/1.1 or no connection */
+    readonly challenges?: { readonly choose: NonNullable<TlsOptions['ALPNCallback']>; end(socket: TLSSocket): boolean };
     /** The plain port that leads to it; the tests name another */
     readonly redirectPort?: number;
 }
@@ -94,9 +96,15 @@ function httpServer(front: Front, make: MakeServer): Server {
 const plainServer = (front: Front): Server => httpServer(front, createServer).on('connection', keepAddress);
 
 /** The HTTPS server, and the end of every connection to it: Node knows only those whose handshake is done. */
-function tlsServer(front: Front, certificate: SecureContextOptions): { readonly server: TlsServer; cutAll(): void } {
+function tlsServer(front: Front, { certificate, challenges }: TlsConfig): { readonly server: TlsServer; cutAll(): void } {
     const open = new Set<Socket>();
-    const server = httpServer(front, (options, listener) => createTlsServer({ ...options, ...TLS_LIMITS, ...certificate }, listener)) as TlsServer;
+    // Over the connection of a challenge a request may come right behind the handshake
+    const guarded = (listener: RequestListener): RequestListener => (challenges === undefined ? listener : (incoming, outgoing) => {
+        if (!challenges.end(incoming.socket as TLSSocket)) listener(incoming, outgoing);
+    });
+    const server = httpServer(front, (options, listener) => createTlsServer(
+        { ...options, ...TLS_LIMITS, ...certificate, ...(challenges && { ALPNCallback: challenges.choose }) }, guarded(listener))) as TlsServer;
+    if (challenges !== undefined) server.on('secureConnection', (socket) => void challenges.end(socket));
     server.on('secureConnection', keepAddress);
     server.on('connection', (socket: Socket) => {
         open.add(socket);
@@ -135,7 +143,7 @@ const closed = (server: Server): Promise<void> => new Promise((resolve) => void 
 
 /** Opens every port, or none: it rejects with the port in the message. */
 export async function openListeners(front: Front, { httpPort, tls = null, addresses = EVERY_ADDRESS }: ListenConfig, log: Log): Promise<Listeners> {
-    const secure = tls === null ? null : tlsServer(front, tls.certificate);
+    const secure = tls === null ? null : tlsServer(front, tls);
     const plan: (readonly [Server, number])[] = [[plainServer(front), httpPort]];
     if (tls !== null && secure !== null) plan.push([plainServer(front), tls.redirectPort ?? REDIRECT_PORT], [secure.server, tls.port]);
     const twice = plan.map(([, port]) => port).find((port, i, all) => port !== 0 && all.indexOf(port) !== i);
