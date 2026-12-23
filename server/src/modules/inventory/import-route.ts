@@ -43,7 +43,7 @@ export function registerItemImportRoute(app: Hono, db: DbAccess | null, texts: T
                 : await bookStock(db!, visitor, t, now, (change) => bookImport(change, file, giveNumbers), { request: bookingTime(c, upload.waitedAt), many: true });
             const errors = [...file.errors, ...booked.errors];
             log('info', 'items imported from a file', { imported: booked.imported, refused: errors.length });
-            return ok(c, { result: resultText(booked.imported, errors, t, tn) });
+            return ok(c, { result: resultText(booked.imported, errors, file.columns, t, tn) });
         } catch (error) {
             if (error instanceof Refused) {
                 log('info', 'a file with items was refused, nothing was imported', { path: c.req.path });

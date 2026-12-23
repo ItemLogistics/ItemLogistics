@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { csvRecords } from '../src/lib/csv-read.ts';
-import { birthDate, importClients, isDay } from '../src/modules/clients/import.ts';
+import { birthDate, clientColumns, importClients, isDay } from '../src/modules/clients/import.ts';
 import type { StockChange } from '../src/stock/change.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { setting } from './step7-helpers.ts';
 import { refusal, rows, stock, watched } from './stock-helpers.ts';
 import { add } from './stock-read-helpers.ts';
+import { repositoryTexts } from './texts-helpers.ts';
 
 function fixture(t: TestContext) {
     const s = stock(t);
@@ -26,12 +27,56 @@ function fixture(t: TestContext) {
 test('every column is read, whatever the spelling and order of the header', async (t) => {
     const f = fixture(t);
     const csv = 'Email,First Name,last_name,Phone,Date of Birth,Address,Notes,Number\nsam@example.test, Sam ,Reed,555-0101,1990-04-02,1 Main St,VIP,K-1\n';
-    assert.deepEqual(await f.run(csv), { imported: 1, skipped: 0, errors: [] });
+    assert.deepEqual(await f.run(csv), { imported: 1, skipped: 0, errors: [], unused: [] });
     const { Id, CreatedAt, UpdatedAt, ...client } = f.clients()[0]!;
     assert.deepEqual({ ...client }, {
         FirstName: 'Sam', LastName: 'Reed', Phone: '555-0101', Email: 'sam@example.test', DateOfBirth: '1990-04-02', Address: '1 Main St', Notes: 'VIP', Number: 'K-1',
     });
     assert.deepEqual([Id, CreatedAt, UpdatedAt], [1, '2026-12-15 12:00:00', '2026-12-15 12:00:00']);
+});
+
+test('the German names, whatever their case, spaces, hyphens and a trailing colon; a column nobody knows is named', async (t) => {
+    const f = fixture(t);
+    const csv = 'E-Mail:;VOR-NAME;nach name;Telefon ;Lieblingsfarbe;Geburts-Datum;Adresse;Notizen;Kundennummer;\nsam@example.test;Sam;Reed;555-0101;rot;2.4.1990;Hauptstr. 1;VIP;K-1;x\n';
+    assert.deepEqual(await f.run(csv), { imported: 1, skipped: 0, errors: [], unused: ['Lieblingsfarbe'] });
+    const { Id, CreatedAt, UpdatedAt, ...client } = f.clients()[0]!;
+    assert.deepEqual({ ...client }, {
+        FirstName: 'Sam', LastName: 'Reed', Phone: '555-0101', Email: 'sam@example.test', DateOfBirth: '1990-04-02', Address: 'Hauptstr. 1', Notes: 'VIP', Number: 'K-1',
+    });
+    const texts = repositoryTexts().translator('de');
+    for (const [english, column] of [['First Name', 'firstname'], ['Last Name', 'lastname'], ['Customer number', 'customernumber'], ['Phone', 'phone'], ['Email', 'email'],
+        ['Date of Birth', 'dateofbirth'], ['Address', 'address'], ['Notes', 'notes']] as const)
+        assert.equal(clientColumns(['Vorname', texts(english)]).columns.get(column), column === 'firstname' ? 0 : 1, `the pages call it ${texts(english)}`);
+});
+
+test('of two columns for the same field the first wins and the second is named', async (t) => {
+    const unused = (header: string): readonly string[] => clientColumns(header.split(',')).unused;
+    assert.deepEqual(unused('Vorname,First Name,Last_Name,Nachname,Telefon,Phone,Phone,Email,E-Mail'), ['First Name', 'Nachname', 'Phone', 'Phone', 'E-Mail']);
+    assert.deepEqual([unused('Name,Number,Kundennummer'), unused('Name,Nummer,Customer Number')], [['Kundennummer'], ['Customer Number']]);
+    // Without a first name the last name is not used; a column without a name cannot be named
+    assert.deepEqual([unused('Name,LastName'), unused('Name,,Phone,')], [['LastName'], []]);
+    const f = fixture(t);
+    await f.run('Vorname,FirstName,Number,Kundennummer\nSam,Wrong,K-1,K-2\n');
+    // Both names of the customer number in one language: a row uses the first of them it has, as ever
+    assert.deepEqual((await f.run('Name,Number,CustomerNumber\nAlex,N-1,C-1\nKim,N-2,\n')).unused, []);
+    assert.deepEqual((await f.run('Name,Nummer,Kundennummer\nMia,N-3,C-3\nBo,N-4,\n')).unused, []);
+    assert.deepEqual(f.clients().map((c) => [c['FirstName'], c['Number']]), [['Sam', 'K-1'], ['Alex', 'C-1'], ['Kim', 'N-2'], ['Mia', 'C-3'], ['Bo', 'N-4']]);
+});
+
+test('"Name" beside "Vorname" is the last name; in English it stays the whole name', async (t) => {
+    const f = fixture(t);
+    assert.deepEqual((await f.run('Name;Vorname\nMüller;Hans\nNora Example;\n')).unused, []);
+    await f.run('Name;Vorname;Nachname\nHans Weiß;Hans;Weiß\n');
+    await f.run('FirstName,Name\nPia,Pia Example\n,Jo Reed\n');
+    assert.deepEqual(f.clients().map((c) => [c['FirstName'], c['LastName']]), [['Hans', 'Müller'], ['Nora', 'Example'], ['Hans', 'Weiß'], ['Pia', null], ['Jo', 'Reed']]);
+});
+
+test('a "Name" that has the first name in it is the whole name also beside "Vorname"', async (t) => {
+    const f = fixture(t);
+    f.known('Mia', 'Example');
+    const csv = 'Name;Vorname\nHans Weiß;Hans\nMia Example;mia\nPeter Hans Groß;Peter Hans\nReed, Jo;Jo\nCher;Cher\nHansen;Hans\n';
+    assert.deepEqual(await f.run(csv), { imported: 5, skipped: 1, errors: [], unused: [] });
+    assert.deepEqual(f.clients().slice(1).map((c) => [c['FirstName'], c['LastName']]), [['Hans', 'Weiß'], ['Peter', 'Hans Groß'], ['Reed,', 'Jo'], ['Cher', null], ['Hans', 'Hansen']]);
 });
 
 test('a single Name column is cut at the first space; empty values are stored as none', async (t) => {
@@ -45,7 +90,7 @@ test('clients on file and repeats in the file are skipped, ignoring case and whe
     f.known('Sam', 'Reed');
     f.known('Hans Peter', 'Müller');
     f.known('Özgür', 'Ärger');
-    assert.deepEqual(await f.run('Name\nsam reed\nAlex Poe\nAlex Poe\nhans peter müller\nözgür ärger\n'), { imported: 1, skipped: 4, errors: [] });
+    assert.deepEqual(await f.run('Name\nsam reed\nAlex Poe\nAlex Poe\nhans peter müller\nözgür ärger\n'), { imported: 1, skipped: 4, errors: [], unused: [] });
     assert.equal(f.clients().length, 4);
 });
 
@@ -54,7 +99,7 @@ for (const header of ['Number', 'Customer number'])
         const f = fixture(t);
         f.known('Sam', null, 'K-1');
         assert.deepEqual(await f.run(`Name,${header}\nAlex, k-1\nKim,K-2\nMia,k-2\nJo,\nBo,\n`), {
-            imported: 3, skipped: 0,
+            imported: 3, skipped: 0, unused: [],
             errors: ['Row 2: the customer number k-1 already belongs to Sam.', 'Row 4: the customer number k-2 already belongs to Kim.'],
         });
         assert.deepEqual(f.numbers(), ['K-1', 'K-2', null, null]);
@@ -64,20 +109,20 @@ test('one number twice on file, from before numbers belonged to one client, stop
     const f = fixture(t);
     f.known('Sam', null, 'K-1');
     f.known('Kim', null, 'k-1 ');
-    assert.deepEqual(await f.run('Name,Number\nAlex,K-9\n'), { imported: 1, skipped: 0, errors: [] });
+    assert.deepEqual(await f.run('Name,Number\nAlex,K-9\n'), { imported: 1, skipped: 0, errors: [], unused: [] });
 });
 
 test('a bad row is named by its place in the file, the rest is imported', async (t) => {
     const f = fixture(t);
     assert.deepEqual(await f.run('Name,DateOfBirth\nSam,not-a-date\n,2000-01-01\n\nAlex,4/2/1990\n'), {
-        imported: 1, skipped: 0, errors: ['Row 2: date of birth must look like 1990-04-02 or 4/2/1990.', 'Row 3: no name.'],
+        imported: 1, skipped: 0, unused: [], errors: ['Row 2: date of birth must look like 1990-04-02 or 4/2/1990.', 'Row 3: no name.'],
     });
 });
 
 test('a file without a name column imports nothing', async (t) => {
     const f = fixture(t);
     for (const csv of ['', 'Phone,Email\n555,a@example.test\n'])
-        assert.deepEqual(await f.run(csv), { imported: 0, skipped: 0, errors: ['The first row must be a header with a Name or FirstName column.'] });
+        assert.deepEqual(await f.run(csv), { imported: 0, skipped: 0, errors: ['The first row must be a header with a Name or FirstName column.'], unused: [] });
     assert.equal(f.clients().length, 0);
 });
 

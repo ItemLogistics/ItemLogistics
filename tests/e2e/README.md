@@ -175,7 +175,7 @@ three in the item window without a control.
   test. It also turns the `sds` module on for a while, and at the end greps
   the server's output and log file for the barcodes and chemical names it looked up.
 - `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
-  the name), the CSV import with commas or semicolons and its messages shown once, a name full of markup, the quick client
+  the name), the CSV import with commas or semicolons, German column names and one nobody knows, and its messages shown once, a name full of markup, the quick client
   of the Terminal, and what a Viewer and Staff see. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two

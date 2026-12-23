@@ -19,6 +19,7 @@
 import type { Context, Hono } from 'hono';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
+import { notUsed } from '../../lib/csv-columns.ts';
 import { csvRecords, fileText } from '../../lib/csv-read.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
@@ -169,11 +170,14 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
         const records = csvRecords(text);
         const result = await save(c, (change) => importClients(change, records, form.templateId), (_, problem) => back({ problem }));
         if (result instanceof Response) return result;
-        const { imported, skipped, errors } = result;
+        const { imported, skipped, errors, unused } = result;
+        // What is no success stays on the page until it is left; the columns first, as a long message is cut at its end
+        const problems = [notUsed(unused, t, tn), errors.length === 0 ? null : `${tn(errors.length, '{0} problem.', '{0} problems.')} ${errors.slice(0, 5).join(' ')}`]
+            .filter((text) => text !== null);
         return back({
             imported: tn(imported, '{0} client imported, {1} skipped because the name is already on file.',
                 '{0} clients imported, {1} skipped because the name is already on file.', skipped),
-            ...(errors.length === 0 ? {} : { problem: `${tn(errors.length, '{0} problem.', '{0} problems.')} ${errors.slice(0, 5).join(' ')}` }),
+            ...(problems.length === 0 ? {} : { problem: problems.join(' ') }),
         });
     });
 }

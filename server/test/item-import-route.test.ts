@@ -56,6 +56,16 @@ test('Admin and Manager import, as themselves; the box gives numbers; the log ha
     f.sound();
 });
 
+test('German column names in any order; the answer names the columns that were not used', async (t) => {
+    const f = fixture(t);
+    const csv = 'Name;Farbe;Art;Menge;Schlagwörter;Quantity;Lagerort\nSäge;rot;Reusable;4;scharf;9;Regal 1\n';
+    assert.deepEqual(await f.send(form(csv)), result('warn:1 item imported successfully. 2 columns were not used: Farbe, Quantity.'));
+    assert.deepEqual(await f.send(form(csv), { culture: 'de' }), result('warn:1 Artikel importiert. 2 Spalten wurden nicht verwendet: Farbe, Quantity.'));
+    assert.deepEqual(['Name', 'Quantity', 'Location', 'MinimumQuantity', 'SKU'].map((column) => f.item(1)[column]), ['Säge', 4, 'Regal 1', 0, null]);
+    assert.deepEqual(f.tagsOf(1), ['scharf']);
+    f.sound();
+});
+
 test('nobody else may import: 403, and nothing is read; without a user nothing is saved', async (t) => {
     const f = fixture(t), before = f.whole();
     for (const roles of ['Staff', 'Viewer', '', null]) assert.equal((await f.send(form(FILE), { roles }))[0], 403, String(roles));

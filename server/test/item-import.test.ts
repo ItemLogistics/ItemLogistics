@@ -16,14 +16,14 @@ import { repositoryTexts } from './texts-helpers.ts';
 
 const HEADER = 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags\n';
 const BAD_QUOTE = (line: number): string => `Row ${line}: A quotation mark is missing or in the wrong place. Nothing was imported.`;
-const plural = (count: number, one: string, many: string): string => english(count === 1 ? one : many, count);
+const plural = (count: number, one: string, many: string, ...values: (string | number)[]): string => english(count === 1 ? one : many, count, ...values);
 
 function fixture(t: TestContext) {
     const s = items(t);
     const load = async (csv: string | Uint8Array, giveNumbers = false): Promise<string> => {
         const file = await readImport(fileText(typeof csv === 'string' ? Buffer.from(csv) : csv), english);
         const { imported, errors } = await s.book((change) => bookImport(change, file, giveNumbers));
-        return resultText(imported, [...file.errors, ...errors], english, plural);
+        return resultText(imported, [...file.errors, ...errors], file.columns, english, plural);
     };
     const all = (columns: string): unknown[][] => rows(s.file, `SELECT ${columns} FROM InventoryItems ORDER BY Id`).map((r) => Object.values(r));
     return { ...s, load, all, skus: () => all('SKU').flat() };
@@ -102,7 +102,7 @@ test('a file without a mark that is no UTF-8 is read as Windows-1252; one that i
     // UTF-16 without its mark, and the start of a workbook
     const nul = Buffer.from(`${HEADER}Consumable,Säge,1\nReusable,Nut,1\n`, 'utf16le');
     const zip = Buffer.concat([Buffer.from('PK\x03\x04\x14\0\x06\0\n\x08\0,\0!\0\xe4\n', 'latin1'), Buffer.alloc(300, '\0\xff,\n\x01', 'latin1')]);
-    for (const bytes of [nul, nul.swap16(), zip]) assert.match(await f.load(bytes), /^warn:0 imported, [1-9]\d* failed\. Row 2: /);
+    for (const bytes of [nul, nul.swap16(), zip]) assert.match(await f.load(bytes), /^warn:0 imported, [1-9]\d* failed\. (?:\d columns? w[^|]*\. )?Row 2: /);
     assert.equal(f.whole(), before);
 });
 
@@ -293,7 +293,8 @@ test('the exported inventory comes back as it was', async (t) => {
 
 test('the German texts', () => {
     const texts = repositoryTexts();
-    const say = (imported: number, errors: { line: number; text: string }[]): string => resultText(imported, errors, texts.translator('de'), texts.plural('de'));
+    const say = (imported: number, errors: { line: number; text: string }[]): string =>
+        resultText(imported, errors, { unused: [], byPlace: new Map() }, texts.translator('de'), texts.plural('de'));
     assert.equal(say(1, []), 'ok:1 Artikel importiert.');
     assert.equal(say(2, [{ line: 9, text: 'b' }, { line: 3, text: 'a' }]), 'warn:2 importiert, 2 fehlgeschlagen. a | b');
 });

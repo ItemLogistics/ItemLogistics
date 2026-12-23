@@ -140,6 +140,19 @@ test('the message counts every problem and names the first five', async (t) => {
     assert.equal(await problem(7), `7 problems. ${named(5)}`);
 });
 
+test('the message names the columns that were not used, five of them, as text; the problems follow', async (t) => {
+    const { send, page } = serve(database(t));
+    const run = async (csv: string, lang = 'en') => messages(await send(IMPORT, { method: 'POST', lang, body: form(csv) }));
+    const imported = '1 client imported, 0 skipped because the name is already on file.';
+    assert.deepEqual(await run('Vorname;Nachname;Telefon\nJo;Reed;1\n'), { imported });
+    const markup = await run('Name,<b>Colour</b>\nMia,red\n');
+    assert.deepEqual(markup, { imported, problem: '1 column was not used: <b>Colour</b>.' });
+    assert.match(await page(`/Clients?${String(new URLSearchParams(markup))}`), /<div class="alert alert-warning">1 column was not used: &lt;b&gt;Colour&lt;\/b&gt;\.</);
+    assert.equal((await run(`Name,a,b,c,d,${'x'.repeat(50)},"f\ng",h\nBo,1\n,2\n`))['problem'],
+        `7 columns were not used: a, b, c, d, ${'x'.repeat(40)}… and 2 more. 1 problem. Row 3: no name.`);
+    assert.equal((await run('Name;Farbe;Größe\nPia;rot;M\n', 'de'))['problem'], '2 Spalten wurden nicht verwendet: Farbe, Größe.');
+});
+
 test('an import of a file in UTF-16, with numbers from a template', async (t) => {
     const file = database(t);
     const { send } = serve(file);
