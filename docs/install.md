@@ -112,7 +112,7 @@ stops, and lets it bind ports 80 and 443 for HTTPS.
 **The air-gap drop-in.** `install.sh` asks for the networks of the clients and writes them to
 `itemlogistics.service.d/airgap.conf`. With it, the app can reach only this server and these networks; the internet
 and every other network are blocked for the app (not for the rest of the server), and nothing leaves the network. The
-packets are dropped, so a lookup can wait its full 10 s: switch the lookup services off. Browsers from other networks
+packets are dropped, so a lookup can wait its full 10 s: turn off Online Product Lookup under Settings > Modules. Browsers from other networks
 are blocked too, so name every network the clients use. Enter takes the server's own networks (not those of Docker or
 virtual machine bridges); `none` writes no rules. Ranges that hold none of the server's addresses are refused, so the
 clients cannot be locked out by a typo, and so is a range that holds only the server's own address (such as
@@ -204,8 +204,9 @@ install, before other people can reach the server.
 
 Then, under Settings:
 - **Users**: add the other users and give them roles.
-- **General**: check the card "Connections to the internet"; on an offline site, switch its four lookup services off.
-- **Modules**: turn on what you need (offline, turning off Online Product Lookup and Safety Data Sheets does the same).
+- **Modules**: turn on what you need. On an offline site, turn off Online Product Lookup, which is on at first, and
+  leave Safety Data Sheets off, or switch off the lookup services on the screens of the two modules.
+- **General**: check the card "Connections to the internet": it shows what is on, and links to where it is switched.
 - **Network**: [HTTPS](operation.md#https-and-reverse-proxy).
 
 A forgotten password, also the admin's: [Passwords](operation.md#passwords).

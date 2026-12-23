@@ -13,8 +13,8 @@ const en = ['en'];
 
 // A route that is sent with the token only to the identities it refuses, with the reason why the allowed ones are left
 // out, and without it to every signed-in identity (noCsrfAs).
-const refusalOnly = (name, path, allowed, why) =>
-    ({ name, method: 'POST', path, identities: refusedBy(allowed), noCsrfAs: SIGNED_IN, partial: why });
+const refusalOnly = (name, path, allowed, why, more = {}) =>
+    ({ name, method: 'POST', path, identities: refusedBy(allowed), noCsrfAs: SIGNED_IN, partial: why, ...more });
 
 export default withoutCsrf([
     // Answers 409 without a service manager, but under one it stops the app: never sent to an admin with the token.
@@ -23,9 +23,12 @@ export default withoutCsrf([
     // Node answers it and asks nobody (#65 step 11); with its switch off: phase B (writes/lookups.mjs)
     { name: 'updates-check', method: 'POST', path: '/api/updates/check' },
 
-    // The lookup switches and the saved lookups (#65 step 7f); the writes are phase B cases (writes/lookups.mjs)
-    refusalOnly('lookup-sources-save', '/api/lookup/sources', ADMIN, 'an admin switches the lookup services'),
-    refusalOnly('lookup-cache-clear', '/api/lookup/cache/clear', ADMIN, 'an admin deletes the saved lookups'),
+    // The saved lookups (#65 steps 7f and 15e), one route for each of the two modules; what they delete: phase B
+    // (writes/lookups.mjs). While the module is off, a 404 also for Admin, so nothing is deleted
+    ...['lookup', 'sds'].flatMap(module => [
+        refusalOnly(`${module}-cache-clear`, `/api/${module}/cache/clear`, ADMIN, 'an admin deletes the saved lookups', { module }),
+        { name: `${module}-cache-clear-off`, module, offOnly: true, method: 'POST', path: `/api/${module}/cache/clear`, identities: ADMIN },
+    ]),
 
     // The mail server and the test mail (#12); the writes are phase B cases (writes/page-config.mjs)
     { name: 'mail-settings-save-empty', module: 'email', method: 'POST', path: '/api/mail/settings', json: {}, partial: 'a whole form saves the mail server' },

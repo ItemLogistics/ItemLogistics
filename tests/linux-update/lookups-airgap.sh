@@ -31,6 +31,25 @@ look() {
   curl -s -o "${3:-/tmp/look.out}" -w '%{http_code} %{time_total}' -b "$JARS/$1" --max-time 30 -X POST \
     -H "RequestVerificationToken: $(cat "$JARS/$1.token")" "$URL$2"
 }
+# save_services <module> [<service>...]: the form of a module's screen (lookup or sds) sent with these services on and its others
+# off; prints "saved", or the status and the address.
+save_services() {
+  of=$1
+  shift
+  n=$#
+  for f in "$@"; do set -- "$@" --data-urlencode "$f=true"; done
+  shift "$n"
+  r=$(curl -s -o /tmp/look.out -w '%{http_code} %{redirect_url}' -b "$JARS/admin" --max-time 30 "$@" --data-urlencode "key=$of" \
+    --data-urlencode "__RequestVerificationToken=$(cat "$JARS/admin.token")" "$URL/Settings?handler=SaveModule")
+  case $r in "302 "*success=*"section=$of") echo saved ;; *) echo "$r" ;; esac
+}
+# services_on: the services whose switch is on, as the screens of the two modules show them.
+services_on() {
+  for of in lookup sds; do
+    get admin "/Settings?tab=modules&section=$of" >/dev/null
+    grep -o "<input[^>]* id=\"$of-[a-z]*\"[^>]* checked" /tmp/page.html | sed 's/.* name="\([a-z]*\)".*/\1/'
+  done | tr '\n' ' ' | sed 's/ $//'
+}
 within() { awk -v t="$1" -v m="$2" 'BEGIN { exit !(t <= m) }'; }
 # One product data row per barcode of $2 for source $1, as an earlier lookup left them.
 md_rows() {
@@ -67,9 +86,7 @@ lookup_setup() {
   check "the first admin through the setup page, signed in" admin_in
   check "the token of the sign-in from a page" token_of admin
   check "the sds module on (lookup is on by default)" setting module.sds.enabled true
-  code=$(curl -s -o /tmp/look.out -w '%{http_code}' -b "$JARS/admin" --max-time 10 "$URL/api/lookup/sources")
-  expect "every lookup service is on" "$code $(tr -d ' \n' </tmp/look.out)" \
-    '200 {"openlibrary":true,"upcitemdb":true,"openfoodfacts":true,"pubchem":true}'
+  expect "every lookup service is on" "$(services_on)" 'openlibrary upcitemdb openfoodfacts pubchem'
 }
 
 # 1. Air gap: no default route, a resolver address with no route to it.
@@ -84,16 +101,15 @@ s_lookups_airgap() {
   md_rows upcitemdb 4711000000062 && md_rows openfoodfacts 4711000000079
   # The barcode services switched off before any service is marked down: asked, each would fail and log a lookup line
   # (info) and lookup-down (warn); once down, a call is logged at debug only, so this must come first.
-  r=$(API_OUT=/tmp/look.out api /api/lookup/sources '{"openlibrary":false,"upcitemdb":false,"openfoodfacts":false,"pubchem":true}')
-  expect "the three barcode services switched off on the card's route" "$r" 200
+  expect "the three barcode services switched off with the form of the module" "$(save_services lookup)" saved
+  expect "  ... only PubChem is left on" "$(services_on)" pubchem
   sleep 1 && t=$(now_j)
   r=$(look admin "/api/barcode-lookup?barcode=$ISBN")
   expect "  ... a barcode lookup (an ISBN) answers []" "${r% *} $(cat /tmp/look.out)" '200 []'
   sleep 1
   expect "  ... and no service is asked: no lookup line since" \
     "$(journalctl --no-pager -o cat --since "$t" | grep -c '"msg":"lookup' || true)" 0
-  r=$(API_OUT=/tmp/look.out api /api/lookup/sources '{"openlibrary":true,"upcitemdb":true,"openfoodfacts":true,"pubchem":true}')
-  expect "  ... switched on again" "$r" 200
+  expect "  ... switched on again" "$(save_services lookup openlibrary upcitemdb openfoodfacts)" saved
   sleep 1 && t=$(now_j)
   r=$(look admin "/api/barcode-lookup?barcode=$ISBN")
   check "the first barcode lookup (an ISBN: all three services) says \"$OFFLINE\" within $LIMIT_AIRGAP s ($r)" \
@@ -121,10 +137,9 @@ s_lookups_airgap() {
   expect "nothing saved in LookupCache (failures never are)" "$(sql 'SELECT count(*) FROM LookupCache;')" 0
   n=$(journalctl --no-pager -o cat --since "$t" | grep -c '"msg":"lookup"' || true)
   check "Node logged its lookups ($n lines with service and outcome, as the first check needs)" test "$n" -gt 0
-  # The four services switched off, as the release notes advise for a server without internet. The services are down
+  # The four services switched off, for a server without internet that keeps the modules on. The services are down
   # now, so the answers, not the log, tell that the switches count.
-  r=$(API_OUT=/tmp/look.out api /api/lookup/sources '{"openlibrary":false,"upcitemdb":false,"openfoodfacts":false,"pubchem":false}')
-  expect "the four services switched off on the card's route" "$r" 200
+  expect "the four services switched off with the forms of the two modules" "$(save_services lookup) $(save_services sds) $(services_on)" 'saved saved '
   r=$(look admin "/api/sds/lookup?itemId=0&name=Ctestanol")
   check "the SDS lookup says \"This source is switched off.\" ($r)" grep -qF 'This source is switched off.' /tmp/look.out
   for src in upcitemdb openfoodfacts; do

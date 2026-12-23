@@ -1,6 +1,6 @@
 // The routes of the online product lookup in Node (src/modules/lookup, #65 step 7f): the roles the front hands on,
 // the module switch before the binding, the answers of the barcode lookup, the explorer's list, refresh and
-// delete, and the switch and cache routes, in English and German, as the .NET handlers answered them (the records of
+// delete, and the clear of the saved lookups, in English and German, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave) with the changes of brief 9.2 and 9.5.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -15,12 +15,8 @@ const ROUTES: [string, 'GET' | 'POST', string[]][] = [
     ['/api/metadata', 'GET', ANY],
     ['/api/metadata/1/refresh', 'POST', ['Admin', 'Manager']],
     ['/api/metadata/1/delete', 'POST', ['Admin', 'Manager']],
-    ['/api/lookup/sources', 'GET', ['Admin']],
-    ['/api/lookup/sources', 'POST', ['Admin']],
     ['/api/lookup/cache/clear', 'POST', ['Admin']],
 ];
-const SWITCHES = { openlibrary: true, upcitemdb: false, openfoodfacts: true, pubchem: false };
-const INVALID = JSON.stringify({ error: 'The request is not valid.' });
 const old = (file: string, barcode: string, source = 'upcitemdb') =>
     sql(file, "INSERT INTO ProductMetadata (Barcode, Source, Name, FetchedAt) VALUES (?, ?, 'Old', '2026-01-02 03:04:05.1234567')", barcode, source);
 
@@ -28,7 +24,7 @@ test('every route needs the key and one of its roles; without a database or the 
     const app = await lookupApp(t, {});
     old(app.file, '4000000000024');
     for (const [path, method, allowed] of ROUTES) {
-        const body = path.endsWith('sources') ? SWITCHES : {};
+        const body = {};
         assert.equal((await app.call(path, { method, body, key: null })).status, 401, path);
         for (const roles of ['', 'Admin1', 'admin', 'Staff', 'Viewer', 'Manager'].filter((r) => allowed !== ANY && !allowed.includes(r)))
             assert.deepEqual(await answer(await app.call(path, { method, body, roles })), [403, null, ''], `${method} ${path} ${roles}`);
@@ -55,11 +51,11 @@ test('the module first; then the barcode: missing, the empty 400; then "barcode 
     setting(app.file, 'module.lookup.enabled', null);
     assert.deepEqual(await answer(await app.lookUp(' \t　')), [400, JSON_TYPE, '"barcode required"']);
     assert.deepEqual(await answer(await app.lookUp('4000000000024')), [200, JSON_TYPE, '[]']);
-    // Module off: every lookup route 404 without a body; the switches and Clear answer
+    // Module off: every lookup route 404 without a body, and nothing is deleted
+    sql(app.file, "INSERT INTO LookupCache VALUES ('upcitemdb', '4000000000093', 1, 'miss', NULL, '2026-12-15 12:00:00', '2026-12-16 12:00:00')");
     setting(app.file, 'module.lookup.enabled', 'false');
-    for (const [path, method] of ROUTES.slice(0, 4)) assert.deepEqual(await answer(await app.call(path, { method, type: null })), [404, null, ''], path);
-    assert.equal((await app.call('/api/lookup/sources')).status, 200);
-    assert.equal((await app.call('/api/lookup/cache/clear', { method: 'POST', type: null })).status, 200);
+    for (const [path, method] of ROUTES) assert.deepEqual(await answer(await app.call(path, { method, type: null })), [404, null, ''], path);
+    assert.equal(rows(app.file, "SELECT * FROM LookupCache WHERE Query = '4000000000093'").length, 1);
 });
 
 test('the explorer lists every row by Barcode and Source with its linked items', async (t) => {
@@ -136,30 +132,6 @@ test('delete: the items unlinked without touching UpdatedAt, the row and its sav
     assert.deepEqual(await answer(await app.call('/api/metadata/1/delete', { method: 'POST', type: null, culture: 'de' })),
         [404, JSON_TYPE, JSON.stringify({ error: 'Produktdaten nicht gefunden.' })]);
     assert.deepEqual(await answer(await app.call('/api/metadata/x/delete', { method: 'POST', type: null })), [404, null, '']);
-});
-
-test('the switches: read as booleans, on unless "false"; all four required, else 400 JSON and nothing written', async (t) => {
-    const app = await lookupApp(t, {});
-    setting(app.file, 'privacy.lookup.pubchem', 'False');
-    setting(app.file, 'privacy.lookup.upcitemdb', 'false');
-    const get = async () => (await app.call('/api/lookup/sources')).json();
-    assert.deepEqual(await get(), { openlibrary: true, upcitemdb: false, openfoodfacts: true, pubchem: true });
-    const before = rows(app.file, "SELECT * FROM AppSettings WHERE Key LIKE 'privacy.lookup.%' ORDER BY Key");
-    for (const body of [{}, { openlibrary: false }, { ...SWITCHES, pubchem: null }, { ...SWITCHES, pubchem: 'false' }, '{', 'null', '[]'])
-        for (const culture of ['en', 'de'])
-            assert.deepEqual(await answer(await app.call('/api/lookup/sources', { method: 'POST', body, culture })),
-                [400, JSON_TYPE, culture === 'en' ? INVALID : '{"error":"Die Anfrage ist ungültig."}'], `${JSON.stringify(body)} ${culture}`);
-    assert.deepEqual(await answer(await app.call('/api/lookup/sources', { method: 'POST', type: null })), [400, JSON_TYPE, INVALID]);
-    assert.deepEqual(rows(app.file, "SELECT * FROM AppSettings WHERE Key LIKE 'privacy.lookup.%' ORDER BY Key"), before);
-    const res = await app.call('/api/lookup/sources', { method: 'POST', body: { OpenLibrary: true, upcitemdb: false, openfoodfacts: true, pubchem: false, other: 1 } });
-    assert.deepEqual(await answer(res), [200, JSON_TYPE, '{"success":true}']);
-    assert.deepEqual(await get(), SWITCHES);
-    assert.deepEqual(rows(app.file, "SELECT Key, Value, UpdatedAt FROM AppSettings WHERE Key LIKE 'privacy.lookup.%' ORDER BY Key"), [
-        { Key: 'privacy.lookup.openfoodfacts', Value: 'true', UpdatedAt: '2026-12-15 12:00:00' },
-        { Key: 'privacy.lookup.openlibrary', Value: 'true', UpdatedAt: '2026-12-15 12:00:00' },
-        { Key: 'privacy.lookup.pubchem', Value: 'false', UpdatedAt: '2026-12-15 12:00:00' },
-        { Key: 'privacy.lookup.upcitemdb', Value: 'false', UpdatedAt: '2026-12-15 12:00:00' },
-    ]);
 });
 
 test('the writes get what is left of 12 s: a source that answers late and a held lock still answer by then', LIMIT, async (t) => {

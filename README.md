@@ -66,8 +66,9 @@ The pictures show made-up demo data.
 - English and German. A user guide is built in at `/UserGuide`.
 
 **Without internet.** Settings > General has a card "Connections to the internet". It shows everything that would
-leave the network, with switches for map links, the update check and the four lookup services. On an offline
-site, switch the lookup services off, or Online Product Lookup and Safety Data Sheets under Settings > Modules.
+leave the network and whether it is on, with switches for map links and the update check and a link to where each other
+one is switched. On an offline site, turn off Online Product Lookup under Settings > Modules and leave Safety Data
+Sheets off. Their screens there also switch each lookup service alone.
 
 ### Modules
 

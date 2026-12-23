@@ -12,11 +12,8 @@
 "sds-lookup-no-item-off|manager|en": {"answer":{"status":404,"type":""},"db":{}},
 "sds-lookup-text-item|manager|en": {"answer":{"status":400,"type":""},"db":{}},
 "sds-lookup-text-item-off|manager|en": {"answer":{"status":404,"type":""},"db":{}},
-"lookup-sources-save|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true}},"db":{"AppSettings":{"added":[{"Id":"<new:AppSettings:1>","Key":"privacy.lookup.openlibrary","Value":"true","UpdatedAt":"<ts>"},{"Id":"<new:AppSettings:2>","Key":"privacy.lookup.upcitemdb","Value":"true","UpdatedAt":"<ts>"},{"Id":"<new:AppSettings:3>","Key":"privacy.lookup.openfoodfacts","Value":"true","UpdatedAt":"<ts>"},{"Id":"<new:AppSettings:4>","Key":"privacy.lookup.pubchem","Value":"true","UpdatedAt":"<ts>"}]}}},
-"lookup-sources-bad-body|admin|en": {"answer":{"status":400,"type":"application/json","body":{"error":"The request is not valid."}},"db":{}},
-"lookup-sources-empty-body|admin|en": {"answer":{"status":400,"type":"application/json","body":{"error":"The request is not valid."}},"db":{}},
-"lookup-sources-partial-body|admin|en": {"answer":{"status":400,"type":"application/json","body":{"error":"The request is not valid."}},"db":{}},
 "lookup-cache-clear|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true,"removed":1}},"db":{"LookupCache":{"removed":[{"Service":"upcitemdb","Query":"4000000000109","Version":1,"Outcome":"miss","Result":null,"FetchedAt":"2026-01-01 00:00:00","ExpiresAt":"2099-01-01 00:00:00"}]}}},
+"sds-cache-clear|admin|en": {"answer":{"status":200,"type":"application/json","body":{"success":true,"removed":0}},"db":{}},
 "updates-check-off-en|staff|en": {"answer":{"status":403,"type":"application/json","body":{"error":"The update check is turned off."}},"db":{}},
 "updates-check-off-de|staff|de": {"answer":{"status":403,"type":"application/json","body":{"error":"Die Suche nach Updates ist ausgeschaltet."}},"db":{}}
 }

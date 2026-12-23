@@ -299,7 +299,7 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
   `fc00::/7` and `fe80::/10`), a range that holds only the server's own addresses, or ranges that hold none of them
   (`ip -o addr`), before anything is written. `--no-airgap` writes a drop-in with comments only, so later runs keep the
   choice.
-- The four lookup services off (Settings > General), or the `lookup` and `sds` modules (7i: PubChem is in `sds`).
+- The `lookup` and `sds` modules off (Settings > Modules), or the four lookup services on their screens (PubChem is in `sds`).
 - **Certificate status lookups (OCSP/AIA):** the server makes none for its own certificate
   (`server/src/hosting/certificate.ts`). An issuer that is missing in the `.pfx` is named in a warning: put the chain in the
   file. Local-CA certificates carry no AIA/CRL/OCSP addresses.

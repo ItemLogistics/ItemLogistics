@@ -71,19 +71,18 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'POST', pattern: '/api/cost/item/{itemId:int}', roles: WRITERS, module: 'cost' },
     { method: 'GET', pattern: '/api/cost/valuation', roles: WRITERS, module: 'cost' },
     { method: 'GET', pattern: '/api/forecast', roles: WRITERS, module: 'forecast' },
-    // The barcode lookup, the product data and the lookup switches (step 7f)
+    // The barcode lookup, the product data and the saved lookups (step 7f)
     { method: 'POST', pattern: '/api/barcode-lookup', roles: SIGNED_IN, module: 'lookup' },
     { method: 'GET', pattern: '/api/metadata', roles: SIGNED_IN, module: 'lookup' },
     { method: 'POST', pattern: '/api/metadata/{id:int}/refresh', roles: WRITERS, module: 'lookup' },
     { method: 'POST', pattern: '/api/metadata/{id:int}/delete', roles: WRITERS, module: 'lookup' },
-    { method: 'GET', pattern: '/api/lookup/sources', roles: ADMIN },
-    { method: 'POST', pattern: '/api/lookup/sources', roles: ADMIN },
-    { method: 'POST', pattern: '/api/lookup/cache/clear', roles: ADMIN },
+    { method: 'POST', pattern: '/api/lookup/cache/clear', roles: ADMIN, module: 'lookup' },
     // The safety data sheets (step 7g)
     { method: 'GET', pattern: '/api/sds/item/{itemId:int}', roles: SIGNED_IN, module: 'sds' },
     { method: 'POST', pattern: '/api/sds/lookup', roles: WRITERS, module: 'sds' },
     { method: 'GET', pattern: '/api/sds', roles: WRITERS, module: 'sds' },
     { method: 'POST', pattern: '/api/sds/{id:int}/delete', roles: WRITERS, module: 'sds' },
+    { method: 'POST', pattern: '/api/sds/cache/clear', roles: ADMIN, module: 'sds' },
     // The API keys, the Public API's reads and its document (step 7h); /api/v1 checks its key itself
     { method: 'GET', pattern: '/api/apikeys', roles: ADMIN, module: 'api' },
     { method: 'POST', pattern: '/api/apikeys', roles: ADMIN, module: 'api' },

@@ -4,5 +4,9 @@
 "unsafe-pages-admin/save-module-forecast-off|admin|de|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-forecast-off|admin|en|off:all": {"status":404,"type":"","body":""},
 "unsafe-pages-admin/save-module-kits-off|admin|de|off:all": {"status":404,"type":"","body":""},
-"unsafe-pages-admin/save-module-kits-off|admin|en|off:all": {"status":404,"type":"","body":""}
+"unsafe-pages-admin/save-module-kits-off|admin|en|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-lookup-off|admin|de|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-lookup-off|admin|en|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-sds-off|admin|de|off:all": {"status":404,"type":"","body":""},
+"unsafe-pages-admin/save-module-sds-off|admin|en|off:all": {"status":404,"type":"","body":""}
 }

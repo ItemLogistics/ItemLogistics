@@ -1,11 +1,15 @@
-// The hand-written part of the module's screen in the settings: the table of all sheets, filled by
-// wwwroot/js/settings-sds.js from /api/sds.
+// The hand-written part of the module's screen in the settings: what PubChem gets, the table of all sheets,
+// filled by wwwroot/js/settings-sds.js from /api/sds, and the card that deletes the saved lookups.
 import { html, type Html } from '../../pages/html.ts';
+import { savedLookupsCard } from '../lookup/panel.ts';
 import type { View } from '../settings/types.ts';
 
 export function sdsPanel(v: View): Html {
     const { t } = v.ctx.texts;
     return html`
+    <p class="text-muted small" style="max-width: 720px;">
+        ${t('PubChem gets the chemical name that is looked up. While it is off, the server never contacts it; the sheets already stored stay.')}
+    </p>
     <div class="card" style="max-width: 1080px;">
         <div class="card-header d-flex align-items-center justify-content-between">
             <span class="fw-semibold"><i class="bi bi-eyedropper me-2"></i>${t('Safety Data Sheets — Metadata')}</span>
@@ -39,5 +43,5 @@ export function sdsPanel(v: View): Html {
                 </table>
             </div>
         </div>
-    </div>`;
+    </div>${savedLookupsCard(v, 'sds')}`;
 }

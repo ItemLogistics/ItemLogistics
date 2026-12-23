@@ -50,14 +50,14 @@ export type Setting = Switch | Text | Whole | Choice | Secret;
 /** What a generated form can hold */
 export type FormSetting = Exclude<Setting, Secret>;
 
-/** Another server the module contacts, a row of the card "Connections to the internet". */
+/** Another server the module contacts, a row of the card "Connections to the internet" (settings/internet-list.ts). */
 export interface Connection {
     readonly name: string;
     /** The servers as the card shows them */
     readonly servers: string;
     /** Their host names; empty when a person enters the address, or for the picture servers */
     readonly hosts: readonly string[];
-    /** The setting of the module that switches this one; without it the module's own switch */
+    /** The switch in form for this one alone; without it the module's own switch */
     readonly switch?: string;
 }
 

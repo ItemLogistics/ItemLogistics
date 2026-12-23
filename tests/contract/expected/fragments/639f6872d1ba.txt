@@ -137,59 +137,67 @@
 "Module"
 </a>
 </div>
-<div class="card" style="max-width: 1080px;">
-<div class="card-header d-flex align-items-center justify-content-between">
-<span class="fw-semibold">
-<i class="bi bi-eyedropper me-2">
+<div class="card mb-3" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+<i class="bi bi-search me-2">
 </i>
-"Sicherheitsdatenblätter – Daten"
-</span>
-<button class="btn btn-sm btn-outline-secondary" onclick="loadSdsTable()" title="Liste neu laden" type="button">
-<i class="bi bi-arrow-repeat">
-</i>
-</button>
+"Online-Produktdaten"
 </div>
 <div class="card-body">
 <p class="text-muted small">
-"Sicherheitsdaten, die bei Artikeln hinterlegt sind. Beim Löschen einer Zeile werden sie vom Artikel entfernt."
+"Barcodes in öffentlichen Produktdatenbanken nachschlagen und Produktbilder daraus anzeigen."
 </p>
-<div class="alert alert-danger d-none" id="sds-table-error">
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="lookup">
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-openlibrary-hint" checked="" class="form-check-input" id="lookup-openlibrary" name="openlibrary" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-openlibrary">
+"Open Library"
+</label>
+<div class="form-text" id="lookup-openlibrary-hint">
+"openlibrary.org, *.openlibrary.org"
 </div>
-<div class="text-center text-muted py-4 d-none" id="sds-table-empty">
-"Noch keine Sicherheitsdatenblätter. Sie werden beim Bearbeiten eines Artikels hinzugefügt."
 </div>
-<div class="table-responsive">
-<table class="table table-sm align-middle">
-<thead>
-<tr>
-<th>
-"Artikel"
-</th>
-<th>
-"Stoff"
-</th>
-<th>
-"CAS"
-</th>
-<th>
-"Signalwort"
-</th>
-<th>
-"Gefahren"
-</th>
-<th>
-"Quelle"
-</th>
-<th class="text-end">
-"Abgerufen"
-</th>
-<th>
-</th>
-</tr>
-</thead>
-<tbody id="sds-table-tbody">
-</tbody>
-</table>
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-upcitemdb-hint" checked="" class="form-check-input" id="lookup-upcitemdb" name="upcitemdb" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-upcitemdb">
+"UPC Item DB"
+</label>
+<div class="form-text" id="lookup-upcitemdb-hint">
+"api.upcitemdb.com, *.upcitemdb.com"
+</div>
+</div>
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-openfoodfacts-hint" checked="" class="form-check-input" id="lookup-openfoodfacts" name="openfoodfacts" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-openfoodfacts">
+"Open Food Facts"
+</label>
+<div class="form-text" id="lookup-openfoodfacts-hint">
+"world.openfoodfacts.org, *.openfoodfacts.org"
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Speichern"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<p class="text-muted small" style="max-width: 720px;">
+"Jeder Dienst erhält den Barcode, der nachgeschlagen wird. Der Server kontaktiert einen ausgeschalteten Dienst nie; früher gespeicherte Produktbilder lädt der Browser weiterhin, solange das Modul eingeschaltet ist."
+</p>
+<div class="card mt-3" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+"Gespeicherte Ergebnisse"
+</div>
+<div class="card-body">
+<p class="text-muted small">
+"Der Server bewahrt die Antworten der Dienste zum Nachschlagen eine Weile auf: einen Tag, wenn ein Dienst nichts gefunden hat, 30 Tage bei den Sicherheitsdaten von PubChem. Das Löschen entfernt die Antworten aller Dienste, und beim nächsten Nachschlagen werden sie neu gefragt. Gespeicherte Produktdaten und Sicherheitsdatenblätter bleiben erhalten."
+</p>
+<button class="btn btn-outline-secondary" id="saved-lookups-clear" onclick="clearSavedLookups('lookup')" type="button">
+"Gespeicherte Ergebnisse löschen"
+</button>
+<div class="d-none" id="saved-lookups-alert" role="status">
 </div>
 </div>
 </div>

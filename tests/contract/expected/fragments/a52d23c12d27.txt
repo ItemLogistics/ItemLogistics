@@ -191,7 +191,7 @@
 </div>
 <div class="card-body">
 <p class="text-muted small mb-3">
-"The app works without internet. Only these functions contact other servers."
+"The app works without internet. Only these functions contact other servers. Map links and the update check are switched here, the others where their name leads."
 </p>
 <form action="/Settings?handler=SaveInternet" method="post">
 <div class="form-check form-switch mb-2">
@@ -217,39 +217,11 @@
 </button>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-<div class="border-top mt-3 pt-3" id="lookup-sources">
-</div>
 </div>
 <ul class="list-group list-group-flush border-top small">
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
-<a href="/Settings?tab=modules">
-"Online Product Lookup"
-</a>
-<span class="text-muted d-block">
-"Open Library, UPC Item DB, Open Food Facts"
-</span>
-</span>
-<span class="badge bg-success">
-"On"
-</span>
-</li>
-<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-<span class="text-break">
-<a href="/Settings?tab=modules">
-"Product pictures"
-</a>
-<span class="text-muted d-block">
-"picture servers"
-</span>
-</span>
-<span class="badge bg-success">
-"On"
-</span>
-</li>
-<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-<span class="text-break">
-<a href="/Settings?tab=modules">
+<a href="/Settings?tab=modules&section=sds">
 "Safety Data Sheets"
 </a>
 <span class="text-muted d-block">
@@ -262,7 +234,20 @@
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
-<a href="/Settings?tab=modules">
+<a href="/Settings?tab=modules&section=webhooks">
+"Webhooks & Integrations"
+</a>
+<span class="text-muted d-block">
+"addresses entered there"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules&section=email">
 "Email Delivery"
 </a>
 <span class="text-muted d-block">
@@ -275,11 +260,50 @@
 </li>
 <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
 <span class="text-break">
-<a href="/Settings?tab=modules">
-"Webhooks & Integrations"
+<a href="/Settings?tab=modules&section=lookup">
+"Online Product Lookup"
 </a>
 <span class="text-muted d-block">
-"addresses entered there"
+"Open Library"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules&section=lookup">
+"Online Product Lookup"
+</a>
+<span class="text-muted d-block">
+"UPC Item DB"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules&section=lookup">
+"Online Product Lookup"
+</a>
+<span class="text-muted d-block">
+"Open Food Facts"
+</span>
+</span>
+<span class="badge bg-success">
+"On"
+</span>
+</li>
+<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+<span class="text-break">
+<a href="/Settings?tab=modules&section=lookup">
+"Product pictures"
+</a>
+<span class="text-muted d-block">
+"picture servers"
 </span>
 </span>
 <span class="badge bg-success">
@@ -314,8 +338,6 @@
 </li>
 </ul>
 </div>
-<script src="/js/lookup-sources.js?v=<v>">
-</script>
 </div>
 </div>
 </div>

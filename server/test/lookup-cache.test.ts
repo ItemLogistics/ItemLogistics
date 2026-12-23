@@ -186,4 +186,17 @@ test('Clear: every saved lookup deleted, the number answered', async (t) => {
     assert.deepEqual(await res.json(), { success: true, removed: 4 });
     assert.deepEqual(cache(app.file), []);
     assert.deepEqual(await (await app.call('/api/lookup/cache/clear', { method: 'POST', type: null })).json(), { success: true, removed: 0 });
+    // The safety data sheets have a route of their own for the same, each with its own module: either works without the other
+    await app.lookUp('4000000000024');
+    for (const [on, off] of [['lookup', 'sds'], ['sds', 'lookup']] as const) {
+        setting(app.file, `module.${on}.enabled`, 'true');
+        setting(app.file, `module.${off}.enabled`, 'false');
+        const clear = (module: string): Promise<Response> => app.call(`/api/${module}/cache/clear`, { method: 'POST', body: {} });
+        sql(app.file, "INSERT OR REPLACE INTO LookupCache VALUES ('pubchem', 'x', 1, 'miss', NULL, '2026-12-15 12:00:00', '2026-12-16 12:00:00')");
+        const before = cache(app.file).length;
+        assert.equal((await clear(off)).status, 404, off);
+        assert.equal(cache(app.file).length, before, off);
+        assert.deepEqual(await (await clear(on)).json(), { success: true, removed: before }, on);
+        assert.deepEqual(cache(app.file), [], on);
+    }
 });

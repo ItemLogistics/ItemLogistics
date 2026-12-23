@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Db } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { readSwitches } from '../src/modules/lookup/switches.ts';
+import { serviceOn } from '../src/modules/lookup/switches.ts';
 import { mailCard } from '../src/notify/mail-config.ts';
 import { extraAddresses, mailEvents, mailLanguage, summaryMode, type MailEvent } from '../src/notify/mail-options.ts';
 import { mailRoles } from '../src/notify/mail-people.ts';
@@ -74,7 +74,7 @@ test('kits: counted only with "true"; the window gets the mode as it is stored, 
 });
 
 test('the lookup services: on unless "false"', async (t) => {
-    for (const service of ['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'] as const) await check(t, `privacy.lookup.${service}`, (db) => readSwitches(db)[service], ON);
+    for (const service of ['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'] as const) await check(t, `privacy.lookup.${service}`, (db) => serviceOn(db, service), ON);
 });
 
 test('the mail server: a missing value stays missing, and the card proposes the usual port and encryption', async (t) => {

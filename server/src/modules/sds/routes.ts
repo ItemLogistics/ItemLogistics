@@ -5,6 +5,8 @@
 //                                      or only shown (a preview, for an item not made yet)
 //   GET /api/sds                       Admin, Manager: every sheet, the newest first, with its item's name
 //   POST /api/sds/{id:int}/delete      Admin, Manager: always {success: true}; also deletes the saved answer of its name
+//   POST /api/sds/cache/clear          Admin: every saved lookup deleted, as POST /api/lookup/cache/clear, which needs the
+//                                      module lookup: {success: true, removed}
 // The front checks the sign-in, the role and the token first. Every route needs the module sds (off by
 // default; off: 404 without a body, before anything of the request is read, lib/module-guard.ts). The lookup checks, in this
 // order: itemId bound (missing or no int: an empty 400), the name (blank: 400 "name required"), the item (itemId > 0
@@ -27,10 +29,11 @@ import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.t
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { writeLeft } from '../lookup/barcode.ts';
-import { deleteCache, MISS_DAYS, readCache, SHEET_DAYS, writeCache, type CacheEntry, type CacheLog } from '../lookup/cache.ts';
+import { clearCache, deleteCache, MISS_DAYS, readCache, SHEET_DAYS, writeCache, type CacheEntry, type CacheLog } from '../lookup/cache.ts';
 import { serviceOn } from '../lookup/switches.ts';
 import { fetchSheet, type Fetched, type Sheet } from './pubchem.ts';
 
+const ADMIN = ['Admin'];
 const WRITERS = ['Admin', 'Manager'];
 const LOOKUP = { fields: { itemId: 'int', name: 'string?' }, onError: 'aspnet' } as const;
 const SAVED = 'InventoryItemId, Source, ChemicalName, Cid, CasNumber, SignalWord, Pictograms, HazardStatements, PrecautionaryStatements, '
@@ -182,4 +185,6 @@ export function registerSdsRoutes(app: Hono, o: SdsOptions): void {
         });
         return ok(c, { success: true });
     });
+
+    app.post('/api/sds/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(clearCache) }));
 }

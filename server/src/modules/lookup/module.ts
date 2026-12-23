@@ -5,12 +5,14 @@ const service = <K extends string>(key: K, label: string, hint: string) => ({ ty
 export const lookup = {
     key: 'lookup', name: N('Online Product Lookup'), icon: 'bi-search', enabledByDefault: true,
     description: N('Look up barcodes in public product databases and show product pictures from them.'),
-    // On the card "Connections to the internet" (switches.ts)
-    own: {
+    // The services, each with the host it is asked at and the domain a redirect may lead to; PubChem is in the manifest of sds
+    form: {
         openlibrary: service('privacy.lookup.openlibrary', 'Open Library', 'openlibrary.org, *.openlibrary.org'),
         upcitemdb: service('privacy.lookup.upcitemdb', 'UPC Item DB', 'api.upcitemdb.com, *.upcitemdb.com'),
         openfoodfacts: service('privacy.lookup.openfoodfacts', 'Open Food Facts', 'world.openfoodfacts.org, *.openfoodfacts.org'),
     },
+    panel: true, // what the services get, and the saved lookups
+    scripts: ['/js/settings-lookups.js'],
     connections: [
         { name: N('Online Product Lookup'), servers: 'Open Library', hosts: ['openlibrary.org'], switch: 'openlibrary' },
         { name: N('Online Product Lookup'), servers: 'UPC Item DB', hosts: ['api.upcitemdb.com'], switch: 'upcitemdb' },

@@ -42,7 +42,7 @@ test('nullable fields, record defaults and the required option', () => {
     assert.deepEqual(json('{}', fields), { a: null, b: null, c: null, grace: 24 });
     assert.deepEqual(json('{"a":null,"b":null,"c":null,"grace":0}', fields), { a: null, b: null, c: null, grace: 0 });
     assert.equal(json('{"grace":null}', fields), null, 'an int with a default is still no int?');
-    // Four required switches (POST /api/lookup/sources): all four or a binding error
+    // Four required switches: all four or a binding error
     const sources: Fields = Object.fromEntries(['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'].map((n) => [n, { type: 'bool', required: true } as const]));
     assert.deepEqual(json('{"openlibrary":true,"upcitemdb":false,"openfoodfacts":true,"PUBCHEM":false}', sources),
         { openlibrary: true, upcitemdb: false, openfoodfacts: true, pubchem: false });

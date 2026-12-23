@@ -161,19 +161,17 @@ test('the tables are in the database, each with one module', (t) => {
     assert.equal(new Set(tables).size, tables.length);
 });
 
-test('the connections: their hosts are those the lookups ask, their switch is one of the module, and the overview shows them', async (t) => {
+test('the connections: their hosts are those the lookups ask, their switch is one in the form of the module, and the overview shows them', async (t) => {
     const connections = MODULES.flatMap((m) => (m.connections ?? []).map((c) => ({ module: m, ...c })));
-    const page = await (await settingsApp(t).ask('?tab=general')).text(), card = script('lookup-sources.js');
+    const page = await (await settingsApp(t).ask('?tab=general')).text();
     for (const { module, name, servers, switch: by } of connections) {
-        const setting = by === undefined ? undefined : module.own?.[by] ?? module.form?.[by];
-        assert.ok(by === undefined || setting?.type === 'switch', `${module.key}: ${by}`);
-        assert.ok(page.includes(`>${name.replaceAll('&', '&amp;')}</a>`) && page.includes(servers), `${module.key}: ${name}, ${servers}`);
+        assert.ok(by === undefined || module.form?.[by]?.type === 'switch', `${module.key}: ${by}`);
+        assert.ok(page.includes(`>${name.replaceAll('&', '&amp;')}</a><span class="text-muted d-block">${servers}</span>`), `${module.key}: ${name}, ${servers}`);
     }
     for (const [service, { origin, domain }] of Object.entries(SERVICES)) {
         const host = new URL(origin).hostname, own = SETTINGS.find((s) => s.name === service)!.setting;
         assert.deepEqual(connections.filter((c) => c.switch === service).map((c) => c.hosts), [[host]], service);
         assert.equal(own.hint, `${host}, *.${domain}`, service);
-        assert.ok(card.includes(`['${service}', '${own.label}', '${host}', '*.${domain}']`), `${service}: ${own.label} in lookup-sources.js`);
     }
     assert.equal(connections.flatMap((c) => c.hosts).length, Object.keys(SERVICES).length);
 });

@@ -118,7 +118,9 @@ async function card(ask: (query: string) => Promise<Response>) {
         on: Object.fromEntries([...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a><span class="text-muted d-block">([^<]*)<\/span><\/span>\s*<span class="badge (bg-\w+)">([^<]*)</g)]
             .map(([, link, name, servers, color, state]) => {
                 assert.equal(color, state === 'On' ? 'bg-success' : 'bg-secondary', name);
-                return [name!.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), [state === 'On', servers, link]];
+                // The product lookup has a row for each service, which is named by its server
+                const row = name === 'Online Product Lookup' ? servers! : name!;
+                return [row.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), [state === 'On', servers, link!.replaceAll('&amp;', '&')]];
             })) as Record<string, [boolean, string, string]>,
         switches: [...page.matchAll(/id="inet-(\w+)"[^>]*? checked="checked"/g)].map((m) => m[1]),
     };
@@ -132,19 +134,22 @@ test('the card of the connections: each row is on exactly while its connection c
         assert.ok(row !== undefined, name);
         return row[0];
     };
-    const modules = { 'Online Product Lookup': 'lookup', 'Product pictures': 'lookup', 'Safety Data Sheets': 'sds', 'Email Delivery': 'email', 'Webhooks & Integrations': 'webhooks' };
+    const modules = { 'Safety Data Sheets': 'sds', 'Webhooks & Integrations': 'webhooks', 'Email Delivery': 'email', 'Open Library': 'lookup', 'UPC Item DB': 'lookup',
+        'Open Food Facts': 'lookup', 'Product pictures': 'lookup' };
     assert.deepEqual(Object.keys((await card(ask)).on), [...Object.keys(modules), 'Notifications', "Automatic certificate (Let's Encrypt)"]);
     for (const [name, module] of Object.entries(modules)) for (const on of [false, true]) {
         setting(file, `module.${module}.enabled`, String(on));
         assert.equal(await isOn(name), on, `${name}: module ${on}`);
+        // To the module's screen, or while there is nothing on it to the list, where it is switched on
+        assert.equal((await card(ask)).on[name]![2], `/Settings?tab=modules${on ? `&section=${module}` : ''}`, name);
     }
-    // The lookup is off when its last service is; the pictures of saved products are still loaded
-    for (const [service, on] of [['openlibrary', true], ['openfoodfacts', true], ['upcitemdb', false]] as const) {
+    // Each service has its own switch; the pictures of saved products are loaded with all of them off
+    const services = { openlibrary: 'Open Library', openfoodfacts: 'Open Food Facts', upcitemdb: 'UPC Item DB', pubchem: 'Safety Data Sheets' }, off: string[] = [];
+    for (const [service, row] of Object.entries(services)) {
         setting(file, `privacy.lookup.${service}`, 'false');
-        assert.deepEqual([await isOn('Online Product Lookup'), await isOn('Product pictures'), await isOn('Safety Data Sheets')], [on, true, true], service);
+        off.push(row);
+        for (const name of Object.keys(modules)) assert.equal(await isOn(name), !off.includes(name), `${service}: ${name}`);
     }
-    setting(file, 'privacy.lookup.pubchem', 'false');
-    assert.equal(await isOn('Safety Data Sheets'), false);
     for (const [topic, on] of [[null, false], ['', false], [' ', false], ['alerts', true]] as const) {
         setting(file, 'ntfy.topic', topic);
         assert.equal(await isOn('Notifications'), on, JSON.stringify(topic));

@@ -154,7 +154,8 @@ module's. It puts back the switches.
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
   deleted (401) (#65 step 7c, for the move of the keys to Node in 7h). Its screenshots are taken after a reload, so
   they never show a key.
-- `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f),
+- `t-lookup.mjs` covers the barcode lookup, the product data list and the lookup switches through Node (#65 step 7f; the
+  switches on the screens of their modules, the overview that links there, and Clear with either module off: step 15e),
   and the safety data sheet in the item's Edit view (7g): attached from the fake PubChem, a PubChem that hangs given
   up within the budget, then the saved sheet attached while offline. Of three lookups in a row whose first answers and
   second fails last, the product modal keeps the third's answer (#65 step 8e; the browser holds the first two calls).

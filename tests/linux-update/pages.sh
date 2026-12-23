@@ -352,8 +352,7 @@ s_pages_airgap() {
   r=$(look admin "/api/barcode-lookup?barcode=4711000000017")
   check "a barcode lookup with the services on: the offline answer within 1 s ($r)" \
     sh -c "[ '${r% *}' = 200 ] && [ \"\$(cat /tmp/look.out)\" = '$OFFLINE_JSON' ] && awk 'BEGIN { exit !(${r#* } <= 1.0) }'"
-  r=$(API_OUT=/tmp/look.out api /api/lookup/sources '{"openlibrary":false,"upcitemdb":false,"openfoodfacts":false,"pubchem":false}')
-  expect "the four services switched off" "$r" 200
+  expect "the three services switched off" "$(save_services lookup)" saved
   r=$(look admin "/api/barcode-lookup?barcode=4711000000024")
   expect "  ... a barcode lookup answers []" "${r% *} $(cat /tmp/look.out)" '200 []'
 }

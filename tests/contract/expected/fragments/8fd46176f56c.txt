@@ -505,6 +505,10 @@
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
+<a aria-label="Configure Online Product Lookup" class="btn btn-sm btn-outline-secondary" href="/Settings?tab=modules&section=lookup" title="Configure">
+<i class="bi bi-gear">
+</i>
+</a>
 </div>
 </div>
 </div>

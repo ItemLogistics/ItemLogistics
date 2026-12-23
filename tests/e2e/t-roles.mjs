@@ -16,7 +16,7 @@ db('update InventoryItems set IsPublic=1');
 db("update InventoryItems set Name='A very long item name that does not fit on a phone screen at all' where Id=2");
 const { browser, page } = await open(port, { locale: 'de-DE', onContext: watchCalls }); page.on('dialog', d => d.accept());
 const errs = []; page.on('pageerror', e => errs.push(e.message));
-const admin = [['GET', '/api/lookup/sources'], ['POST', '/api/lookup/sources'], ['POST', '/api/ntfy/test'], ['POST', '/api/admin/restart']];
+const admin = [['GET', '/api/mail/settings'], ['POST', '/api/lookup/cache/clear'], ['POST', '/api/ntfy/test'], ['POST', '/api/admin/restart']];
 const login = async n => {
   const c = await browser.newContext({ baseURL: 'http://localhost:' + port, locale: 'de-DE' }); const p = await c.newPage();
   await p.goto('/Auth/Login'); await p.locator('input[type=text],input:not([type])').first().fill(n); await p.locator('input[type=password]').first().fill(PASS);

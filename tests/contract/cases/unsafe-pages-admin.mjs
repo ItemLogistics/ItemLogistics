@@ -42,6 +42,8 @@ export default withoutCsrf([
     post('save-module-cost-off', 'SaveModule', { key: 'cost', currency: 'X' }, { module: 'cost', offOnly: true, identities: ADMIN }),
     post('save-module-forecast-off', 'SaveModule', { key: 'forecast', windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
     post('save-module-kits-off', 'SaveModule', { key: 'kits', reconcileEnabled: 'true', mode: 'used' }, { module: 'kits', offOnly: true, identities: ADMIN }),
+    post('save-module-lookup-off', 'SaveModule', { key: 'lookup', openlibrary: 'true' }, { module: 'lookup', offOnly: true, identities: ADMIN }),
+    post('save-module-sds-off', 'SaveModule', { key: 'sds', pubchem: 'true' }, { module: 'sds', offOnly: true, identities: ADMIN }),
 
     // No file: refused before the database is touched.
     post('restore-backup-empty', 'RestoreBackup', {}, { partial: 'a backup file replaces the whole database (C7)' }),
