@@ -3,15 +3,17 @@
 // it the same way (#8).
 //
 // box: the element for the list. look: the classes of its parts { btn, chosen, remove, input, big, close }.
-// on.done(message, kitsBack): booked, the list is empty again. kitsBack: [{ kitId, name }], kits whose parts are all back.
-// on.failed(message): nothing was booked, or the list cannot be changed now. on.kit(item): a kit was scanned, it cannot be in
-// the list. on.canSend(): optional, false stops the booking. on.scan(code): optional, a scanner typed a code into one of the
-// fields; the field gets back what it had and the code is looked up like any scan. on.person(client): optional, the person in
-// "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field. on.typed(): optional, each
-// key in it; what it gives back is undone for a scan. on.notice(message): optional, news that is not an error. options.jobs:
-// with the field for the job number. options.keep: the key under which the bookings on their way or without an answer are
-// kept on this device (see keeping). options.account, options.name: the account the page is for and its name. Every request
-// about a list names the account; the server refuses it (409) when another account signed in on this device meanwhile.
+// on.done(message, kitsBack): booked, the list is empty again. kitsBack: [{ kitId, name }], kits whose parts are all
+// back. on.failed(message): nothing was booked, or the list cannot be changed now. on.kit(item): a kit was scanned, it
+// cannot be in the list. on.canSend(): optional, false stops the booking. on.scan(code, early, decided): optional, a
+// scanner typed a code into one of the fields; the field gets back what it had and the code is looked up like any scan
+// (scanKeys.field); decided gives back true if "Where to" was typed over or emptied by hand before. on.person(client):
+// optional, the person in "Where to" was changed by hand: the client chosen, or null for a typed name or an empty field.
+// on.typed(): optional, each key in it; what it gives back is undone for a scan. on.notice(message): optional, news that
+// is not an error. options.jobs: with the field for the job number. options.keep: the key under which the bookings on
+// their way or without an answer are kept on this device (see keeping).
+// options.account, options.name: the account the page is for and its name. Every request about a list names the account;
+// the server refuses it (409) when another account signed in on this device meanwhile.
 (function () {
     var core = window.scanListCore, MAX = core.MAX, keeping = core.keeping;
     var meaning = core.meaning, count = core.count, buttonText = core.buttonText, doneText = core.doneText, newId = core.newId, h = core.h;
@@ -70,39 +72,27 @@
             placeBar, personBox, job, sendButton, note, discardButton);
 
         // A scanner types fast and ends with Enter. In these fields that is a scan, not a name or a job number: the field
-        // gets back what it had (the same test as in sendScansTo). data-own-scans: scan-keys.js leaves them to it.
-        function catchScans(field, putBack, typed) {
-            var burst = null;    // the keys of a scan that may be coming in; what typed() gave back for them is undone (#8)
-            if (typed) field.addEventListener('input', function () { var undo = !busy() && typed(); if (undo && burst) burst.before.undo.push(undo); });
-            if (!on.scan) return;
-            field.setAttribute('data-own-scans', '');
-            field.addEventListener('keydown', function (e) {
-                var fast = !!burst && e.timeStamp - burst.at < 50;
-                if (e.key === 'Enter' && fast && burst.code.length > 2) {
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                    var code = burst.code, before = burst.before;
-                    burst = null;
-                    if (!busy()) putBack(before);
-                    before.undo.reverse().forEach(function (undo) { undo(); });
-                    field.blur();
-                    on.scan(code);
-                    return;
-                }
-                if (!e.key || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
-                if (!fast) burst = { code: '', before: { value: field.value, target: target, id: whoId.value, undo: [] } };
-                burst.code += e.key;
-                burst.at = e.timeStamp;
-            });
+        // gets back what it had (scanKeys.field). While a booking is on its way or open, nothing in them changes.
+        function catchScans(field, state, putBack, typed, left) {
+            return scanKeys.field(field, { scan: on.scan, state: state, left: left, typed: function () { return !busy() && typed(); },
+                back: function (before) { if (!busy()) putBack(before); } });
         }
-        catchScans(who, function (before) {
+        // "Where to" was changed by hand and on.person has not been told yet: the number of that change, else 0
+        var untold = 0, changes = 0;
+        var whoScans = catchScans(who, function () { return { value: who.value, target: target, id: whoId.value, untold: untold }; }, function (before) {
             whoField.close();
             who.value = before.value;
             whoId.value = before.id;
-            found.classList.add('d-none');
             setTarget(before.target, true);
-        }, function () { var undo = on.typed && on.typed(); setTarget(who.value.trim() ? { person: who.value.trim(), clientId: null } : null, true); return undo; });
-        if (job) catchScans(job, function (before) { job.value = before.value; changed(); });
+            untold = before.untold;
+        }, function () {
+            var undo = on.typed && on.typed(), before = untold, mine = ++changes;
+            setTarget(who.value.trim() ? { person: who.value.trim(), clientId: null } : null, true);
+            untold = mine;
+            // Also when the field is not put back, as a shelf was set meanwhile; not over a later change by hand
+            return function () { if (undo) undo(); if (untold === mine) untold = before; };
+        }, function () { var was = !!untold && !whoId.value && !busy(); untold = 0; return was; });
+        if (job) catchScans(job, function () { return { value: job.value }; }, function (before) { job.value = before.value; changed(); }, changed);
 
         // A shelf label typed or scanned into the field is a shelf, not the name of a client to create
         who.addEventListener('keydown', function (e) {
@@ -123,11 +113,14 @@
             },
             failed: on.failed
         });
-        // Typed over or emptied: no client is picked any more
-        who.addEventListener('change', function () { if (!busy() && !whoId.value && on.person) on.person(null); });
+        // Typed over or emptied: no client is picked any more. Left by a scan whose first keys are still in it: decided()
+        // of on.scan tells it, once those keys are out.
+        who.addEventListener('change', function () { if (!busy() && !whoId.value && !whoScans.undecided() && on.person) on.person(null); });
         // A choice is taken on mousedown, before the field loses the cursor. Afterwards the matches must not cover the button.
-        who.addEventListener('blur', function () { found.classList.add('d-none'); });
-        if (job) job.addEventListener('input', function () { if (!busy()) changed(); });
+        who.addEventListener('blur', function () {
+            found.classList.add('d-none');
+            if (!whoScans.undecided()) untold = 0;
+        });
         // While a booking is on its way or open, typing changes nothing; say why
         box.addEventListener('keydown', function (e) {
             if (busy() && e.target.matches('input') && e.key && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) on.failed(busy());
@@ -468,6 +461,8 @@
                 else if (target && target.clientId) setTarget(null);
             },
             target: function () { return target; },
+            // A promise for when no scan is being typed into "Where to" (scanKeys.field)
+            typed: whoScans.ended,
             size: function () { return rows.length; },
             // Why the list cannot be changed now: a booking on its way, or one without an answer that waits to be sent
             // again or discarded. '' when it can. lockedScan: the same for a scan.

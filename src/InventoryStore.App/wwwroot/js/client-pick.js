@@ -88,13 +88,14 @@ window.unbookedAfter = function (find, before) {
 window.clientPick = function (box, look, on) {
     var IDLE = window.clientPick.IDLE;
     var client = null, lastUse = 0, timer = null, scanned = Date.now();
-    var hand = 0;    // how often the client was picked or let go of by hand
+    var hand = 0;    // the last time the client was picked or let go of by hand that was not undone (byHand), counted by hands
+    var hands = 0;   // never goes back, so that a scan during keys that are undone later is not late for them (#68)
     var gone = -1;   // hand when a client was last let go of by hand
 
     // byHand: picked or let go of by a person, not by a scan, the timer or a closed window. Also when nobody was picked:
     // "Where to" of a list may still show a client released meanwhile, and emptying it lets go of that one (#51).
     function set(next, byHand) {
-        if (byHand) hand++;
+        if (byHand) hand = ++hands;
         if (byHand && client && !next) gone = hand;
         client = next;
         touch();
@@ -153,16 +154,17 @@ window.clientPick = function (box, look, on) {
         used: function () { return client ? lastUse : 0; },
         // A customer number scanned when hand() was `since` and answered now is too late if the client was picked or let
         // go of by hand meanwhile: the one by hand wins, a client let go of is not picked again (#51)
-        hand: function () { return hand; },
-        late: function (since) { return since !== undefined && since !== hand; },
+        hand: function () { return hands; },
+        late: function (since) { return since !== undefined && hand > since; },
         // Late because a client was let go of meanwhile, not only changed
         removed: function (since) { return gone > since; },
         // Changed by hand elsewhere, as when "Where to" of a list is typed in: a customer number on its way is late. left: a
         // client it showed was let go of so. Gives back how to undo it, for keys that were a scan (scan-list.js).
         byHand: function (left) {
-            var mine = ++hand, was = gone;
+            var mine = ++hands, before = hand, was = gone;
+            hand = mine;
             if (left) gone = hand;
-            return function () { if (hand === mine) { hand--; gone = was; } };
+            return function () { if (hand === mine) { hand = before; gone = was; } };
         },
         release: function () { if (client) set(null); else draw(); }
     };

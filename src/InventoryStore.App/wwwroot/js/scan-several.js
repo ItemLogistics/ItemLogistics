@@ -21,7 +21,7 @@ window.scanSeveral = function (box, look, page) {
     var on = false, switches = 0, turn = Promise.resolve();
     var booked = 0;         // how many lists were booked: a quiet line held from before does not replace what was booked
     var problems = null;    // the scans the list did not take, while the message lists them:
-                            // { lines: [{ names, message, kitId, text }], type, text }
+                            // { lines: [{ names, message, kitId, type, text }], text }
     var handed = false;     // the search field has the keys of a keyboard, without the on-screen one
     var waiting = 0, waitTimer = null;
     var holding = 0, holds = Promise.resolve();    // codes of the camera not found, waiting to be named (HOLD)
@@ -32,7 +32,7 @@ window.scanSeveral = function (box, look, page) {
     var used = Date.now();  // when the list was last scanned into or got its client (a booking reopened: the page opened);
                             // the client goes after 10 minutes without
     var stale = null;       // the "Where to" whose client went so: it stays on the screen, but nothing is booked on it
-    var left = null;        // the scans not taken that were listed when the window was opened for one item: { lines, type }
+    var left = null;        // the scans not taken that were listed when the window was opened for one item: { lines }
     var keepKey = box.dataset.keep;
 
     var list = scanList(box, look, {
@@ -47,7 +47,7 @@ window.scanSeveral = function (box, look, page) {
         failed: function (message) { page.alert(message, message === list.locked() ? 'warning' : 'danger'); },
         notice: function (message) { page.alert(message, 'info'); },
         // A scanner typed into "Where to" or the job number: it is a scan like any other
-        scan: code,
+        scan: function (text, early, decided) { if (early) slowStart(text, early, decided); else code(text); },
         // The client in "Where to" is the client picked for everything, there is only one on the screen. Emptied or typed
         // over, it is let go of by hand even if it was released already (closed window, 10 minutes): a customer number
         // answered later does not come back (#51).
@@ -138,6 +138,7 @@ window.scanSeveral = function (box, look, page) {
         line.appendChild(words);
         line.appendChild(kitButton(kitId));
         page.alertBox.appendChild(line);
+        return line;
     }
 
     function sound(kind) { if (on && window.scanFeedback) scanFeedback.play(kind); }
@@ -153,21 +154,27 @@ window.scanSeveral = function (box, look, page) {
         var old = kitId ? null : lines.find(function (l) { return !l.kitId && l.message === message && (shared || l.names.join() === (name || '')); });
         var names = (old ? old.names : []).filter(function (n) { return n !== name; }).concat(name ? [name] : []);
         show(lines.filter(function (l) { return l !== old && !(kitId && l.kitId === kitId); })
-            .concat([{ names: names, message: message, kitId: kitId || null }]), type);
+            .concat([{ names: names, message: message, kitId: kitId || null, type: type }]));
     }
-    function show(lines, type) {
+    // The message has the colour of its newest line. With quiet lines among them it has theirs, and each of the others its
+    // own (#68).
+    function show(lines) {
         if (!lines.length) { problems = null; page.hide(); return; }
         lines.forEach(function (l) { l.text = (l.names.length ? l.names.join(', ') + ': ' : '') + l.message; });
-        page.alert(lines[0].kitId ? '' : lines[0].text, type);
+        var calm = lines.some(quiet), own = function (l) { return calm && !quiet(l); };
+        page.alert(lines[0].kitId || own(lines[0]) ? '' : lines[0].text, calm ? 'info' : lines[lines.length - 1].type);
         lines.forEach(function (l, i) {
-            if (l.kitId) { kitLine(l.text, l.kitId); return; }
-            if (!i) return;
-            var div = document.createElement('div');
-            div.textContent = l.text;
-            page.alertBox.appendChild(div);
+            var div = null;
+            if (l.kitId) div = kitLine(l.text, l.kitId);
+            else if (i || own(l)) {
+                div = document.createElement('div');
+                div.textContent = l.text;
+                page.alertBox.appendChild(div);
+            }
+            if (own(l)) div.className = (div.className + ' bg-' + l.type + '-subtle text-' + l.type + '-emphasis rounded px-2').trim();
         });
         page.alertBox.scrollTop = page.alertBox.scrollHeight;    // a long list scrolls in its box, the newest line in sight
-        problems = { lines: lines, type: type, text: page.alertBox.textContent };
+        problems = { lines: lines, text: page.alertBox.textContent };
     }
     function problem(name, message, type) { note(name, message, type); sound('bad'); }
 
@@ -181,11 +188,12 @@ window.scanSeveral = function (box, look, page) {
         lately.set(code, { at: Date.now(), known: known });
         if (lately.size > KNOWN) lately.delete(lately.keys().next().value);
     }
-    // A maker's code: by the format the camera read it in (BarcodeDetector's names); not known, 8, 12, 13 or 14 digits with
-    // their check digit (EAN, UPC, GTIN; 8 also as UPC-E). The labels of this app are Code 128 or QR, never one.
+    // A maker's code: by the format the camera read it in (BarcodeScanner's names); not known, 8, 12, 13 or 14 digits with
+    // their check digit (EAN, UPC, GTIN; 8 also as UPC-E). ITF is one as the ITF-14 of a carton, a GTIN: shops and
+    // couriers use ITF of other lengths. The labels of this app are Code 128 or QR, never one.
     function maker(code, format) {
-        if (format) return ['ean_13', 'ean_8', 'upc_a', 'upc_e'].indexOf(format) >= 0;
-        if (!/^(\d{8}|\d{12,14})$/.test(code)) return false;
+        if (format && format !== 'itf') return ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'databar', 'databar_exp'].indexOf(format) >= 0;
+        if (!(format ? /^\d{14}$/ : /^(\d{8}|\d{12,14})$/).test(code)) return false;
         var d = code.split('').map(Number), m = d.slice(1, 7), f = m[5];
         function valid(digits) {
             var sum = 0;
@@ -217,7 +225,7 @@ window.scanSeveral = function (box, look, page) {
             if (at !== switches) return;
             var lines = listing() ? problems.lines : [], named = function (l) { return l.names.join() === code; };
             if (answers.indexOf(true) < 0) { drop(function (l) { return named(l) && quiet(l); }); problem(code, t('No item found.'), 'danger'); }
-            else if (makers && was === booked && !lines.some(function (l) { return named(l) && l.message === t('No item found.'); })) note(code, quietText(), listing() ? problems.type : 'info');
+            else if (makers && was === booked && !lines.some(function (l) { return named(l) && l.message === t('No item found.'); })) note(code, quietText(), 'info');
         });
         holds = Promise.all([holds, held]);
     }
@@ -227,7 +235,7 @@ window.scanSeveral = function (box, look, page) {
     function quiet(l) { return l.message === quietText(); }
     // Lines that go: the scans meant by them were taken after all
     function drop(gone) {
-        if (listing()) show(problems.lines.filter(function (l) { return !gone(l); }), problems.type);
+        if (listing()) show(problems.lines.filter(function (l) { return !gone(l); }));
     }
     // A client picked: the customer numbers of that client named as answered too late go
     function forgive(picked) {
@@ -265,7 +273,7 @@ window.scanSeveral = function (box, look, page) {
     // A customer number picks the client, a shelf label is where it goes, several matches are asked about.
     // from: { camera, frame, near, format } for a code of the camera, with the other codes of its picture and of the last
     // moment, and the format it was read in;
-    // { chosen } for a choice among the matches of a code, whose line then goes.
+    // { chosen } for a choice among the matches of a code, whose line then goes; { code } once slowStart knows the code.
     function take(find, query, from) {
         from = from || {};
         if (from.chosen && choosing) {
@@ -287,6 +295,11 @@ window.scanSeveral = function (box, look, page) {
         var at = switches;
         wait(1);
         turn = turn.then(function () { return find; }).then(function (found) {
+            // Late because "Where to" is being typed in: if that is a scan, it is not changed by hand after all. So the
+            // answer waits until the scan has ended or the keys are certain to be typed by hand (#68).
+            return found && found.displayName && page.picked.late(since) ? list.typed().then(function () { return found; }) : found;
+        }).then(function (found) {
+            query = from.code || query;
             // Switched to one at a time meanwhile: not into the hidden list. A client is picked in both modes.
             if (at !== switches) { if (found && found.displayName) pick(found, query, since); else switchedAway(query || found && (found.sku || found.name)); return; }
             if (list.locked()) { problem(query || found && (found.sku || found.name || found.displayName), list.lockedScan(), 'warning'); return; }    // a booking began meanwhile
@@ -306,11 +319,31 @@ window.scanSeveral = function (box, look, page) {
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });
             sound(taken ? 'ok' : 'bad');
             page.clear();
-        }).catch(function (msg) { problem(query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
+        }).catch(function (msg) { problem(from.code || query, typeof msg === 'string' ? msg : t('Action failed.'), 'danger'); })
             .then(function () { wait(-1); });
     }
 
     function code(text) { take(findItems(text), text); }
+
+    // A scan into "Where to" or the job number, with keys typed less than 200 ms before it: the first keys of its code, sent
+    // slowly, or typed by hand (#68). The server knows the code: with all of these keys, some or none. They are taken out
+    // of the field only if they belong to it. None or several of these codes known: nothing is taken, the field stays.
+    function slowStart(text, early, decided) {
+        var from = {}, codes = [], was = page.picked.get();
+        // Typed over by hand before the scan: the client is let go of now, "Where to" could not say so when it was left. Its
+        // keys counted as a change by hand when they came. Not one picked since then.
+        function own(n) { if (decided(n) && was && page.picked.get() === was) page.picked.set(null); }
+        for (var i = 0; i <= early.length; i++) if (early[i] !== ' ') codes.push(early.slice(i) + text);
+        take(Promise.all(codes.map(function (c) {
+            return apiGet('/api/scan?code=' + encodeURIComponent(c)).then(function (found) { return !!(found.client || found.location || found.locationGone || found.items.length); });
+        })).then(function (known) {
+            var those = codes.filter(function (c, i) { return known[i]; });
+            if (those.length !== 1) throw those.length ? t('Several matches. Scan it again.') : t('No item found.');
+            from.code = those[0];
+            own(from.code.length - text.length);
+            return findItems(from.code);
+        }).catch(function (msg) { own(0); throw msg; }), early + text, from);
+    }
 
     // A label the camera counted, with the codes in its picture, those read in the pictures of the last moment and its
     // format (BarcodeScanner)
@@ -407,7 +440,7 @@ window.scanSeveral = function (box, look, page) {
             var kept = keepKey && window.scanListCore ? scanListCore.keeping.size(keepKey) : 0, was = left;
             left = null;
             if (on) return;
-            if (was) { show(was.lines, was.type); problems = null; }    // seen now: not kept for the list
+            if (was) { show(was.lines); problems = null; }    // seen now: not kept for the list
             if (!(kept || list.locked())) return;
             var words = document.createElement('div');
             words.textContent = t('A booking of several items is still open.') + ' ';

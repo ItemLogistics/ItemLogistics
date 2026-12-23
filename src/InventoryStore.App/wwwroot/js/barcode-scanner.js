@@ -7,7 +7,7 @@
 //       onError:  function (err)  { ... },
 //       continuous: function () { ... }      // optional: while true, the camera stays on and
 //   });                                      // onResult(text, picture, near, format) fires for each label shown
-//                                            // (see sightings), with the codes of the picture it counted in,
+//                                            // (see sightings), with the codes in the picture when it counted,
 //                                            // those read in the pictures of the last moment, and its format
 //   ctl.stop();                               // stop the camera + decode loop
 //
@@ -22,8 +22,9 @@
 
     // Retail/inventory formats we care about. Names match the BarcodeDetector spec.
     var FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'qr_code'];
-    // zbar names the formats its own way (ZBAR_EAN13); the others as BarcodeDetector does. ISBN is an EAN-13.
-    var ZBAR = { EAN13: 'ean_13', ISBN13: 'ean_13', ISBN10: 'ean_13', EAN8: 'ean_8', UPCA: 'upc_a', UPCE: 'upc_e', CODE128: 'code_128', QRCODE: 'qr_code' };
+    // zbar names the formats its own way (ZBAR_EAN13); the others as BarcodeDetector does. ISBN is an EAN-13. DataBar has
+    // no name there: databar, databar_exp.
+    var ZBAR = { I25: 'itf', EAN13: 'ean_13', ISBN13: 'ean_13', ISBN10: 'ean_13', EAN8: 'ean_8', UPCA: 'upc_a', UPCE: 'upc_e', CODE128: 'code_128', QRCODE: 'qr_code' };
     function zbarFormat(type) { var name = String(type || '').replace(/^ZBAR_/, ''); return ZBAR[name] || name.toLowerCase(); }
     // A single camera picture can be misread, and the wrong number can even have a valid check digit. A code counts
     // once it was read this often, each time from a new picture. Not in a row: with two codes on a label, the
@@ -95,22 +96,35 @@
     // count now: read SAME_READS times since they came into the picture, and not counted since. A code not seen for
     // GONE_MS has left the picture, also a misread one: it starts again from nothing. near(): the codes read in the
     // pictures of the last GONE_MS, the label of a box turned in the hand that shows its maker's code now.
+    // beside(text): the codes in the picture with this one: read in the same one, or in one since it was read before, as the
+    // browser may report them in turns, one per picture (#68). A label that was gone when this code came is not.
     function sightings() {
-        var codes = new Map();    // text -> { reads, last, counted }
+        var codes = new Map();    // text -> { reads, last, counted, picture, before: the numbers of the last two pictures with it }
+        var pictures = 0;
         return {
             seen: function (texts, now) {
+                pictures++;
                 codes.forEach(function (code, text) { if (now - code.last > GONE_MS) codes.delete(text); });
                 var count = [];
                 texts.filter(function (text, i) { return text && texts.indexOf(text) === i; }).forEach(function (text) {
                     var code = codes.get(text) || { reads: 0, counted: false };
                     code.reads++;
                     code.last = now;
+                    code.before = code.picture || pictures;
+                    code.picture = pictures;
                     codes.set(text, code);
                     if (!code.counted && code.reads >= SAME_READS) { code.counted = true; count.push(text); }
                 });
                 return count;
             },
-            near: function () { return Array.from(codes.keys()); }
+            near: function () { return Array.from(codes.keys()); },
+            beside: function (text) {
+                var since = codes.get(text);
+                return Array.from(codes.keys()).filter(function (other) {
+                    var last = codes.get(other).picture;
+                    return last === since.picture || last > since.before;
+                });
+            }
         };
     }
 
@@ -148,7 +162,7 @@
         function picture(texts, formats) {
             if (stopped || !texts.length) return;
             if (!isContinuous()) { found(texts[0]); return; }
-            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, texts, shown.near(), formats[texts.indexOf(text)]); });
+            shown.seen(texts, Date.now()).forEach(function (text) { if (!stopped) onResult(text, shown.beside(text), shown.near(), formats[texts.indexOf(text)]); });
         }
 
         function loop() {

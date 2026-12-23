@@ -1,5 +1,5 @@
 // The page of "Scan several" for the script tests: elements, keys, a barcode scanner and a list stand-in (#8). Not a
-// test itself; imported by scan-several.test.mjs and scan-several-list.test.mjs.
+// test itself; imported by scan-several.test.mjs, scan-several-list.test.mjs, scan-camera.test.mjs and scan-where-to.test.mjs.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 // An element as far as these scripts use it
@@ -9,7 +9,11 @@ export function element(tag = 'div', type = '', attributes = {}) {
         classes: new Set(),
         get textContent() { return this.own + this.children.map(c => c.textContent).join(''); },
         set textContent(text) { this.own = text; this.children = []; },
-        classList: null,
+        classList: null, style: {},
+        get className() { return [...this.classes].join(' '); },
+        set className(names) { this.classes = new Set(names.split(' ').filter(Boolean)); },
+        replaceChildren(...children) { this.own = ''; this.children = children; },
+        contains: () => false, closest: () => null, querySelectorAll: () => [],
         appendChild(child) { this.children.push(child); return child; },
         setAttribute(name, value) { this.attributes[name] = String(value); },
         removeAttribute(name) { delete this.attributes[name]; },
@@ -22,6 +26,7 @@ export function element(tag = 'div', type = '', attributes = {}) {
         querySelector() { return null; },
         matches(selector) {
             if (selector === 'select') return tag === 'select';
+            if (selector === '[data-qty]') return 'data-qty' in this.attributes;
             if (selector === 'input, textarea') return tag === 'input' || tag === 'textarea';
             if (selector.startsWith('input:not')) return tag === 'textarea' || tag === 'input' && !['radio', 'checkbox', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(type);
             throw new Error('not in this test: ' + selector);
@@ -44,7 +49,7 @@ export function load(names, more = {}) {
         ...more
     };
     page.window = page;
-    page.document = { body: element('body'), addEventListener() {}, createElement: tag => element(tag) };
+    page.document = { body: element('body'), addEventListener() {}, createElement: tag => element(tag), createTextNode: text => { const node = element('#text'); node.own = text; return node; } };
     page.document.activeElement = page.document.body;
     page.keydown = keydown;
     vm.createContext(page);
@@ -91,21 +96,21 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
             if (keep) return;
             if (client) target = base; else if (target && target.clientId) target = null;
         },
-        target: () => target, locked: () => locked, lockedScan: () => 'Scan it again afterwards.', reopen: () => null, size: () => taken.length
+        target: () => target, typed: () => Promise.resolve(), locked: () => locked, lockedScan: () => 'Scan it again afterwards.', reopen: () => null, size: () => taken.length
     };
     const alertBox = element(), box = element();
     box.querySelector = selector => selector === '[data-act=send]' ? send : null;
     // The client picked for everything, as clientPick has it: when it was last used, how often it changed by hand, and
     // when a client was let go of so. As on the pages, a change is passed on to the list while the list is on.
-    let client = null, hand = 0, gone = -1, lastUse = 0, scanned = clock.now;
+    let client = null, hand = 0, hands = 0, gone = -1, lastUse = 0, scanned = clock.now;
     const clients = [], field = element('input', 'text');
     const picked = {
         get: () => client,
-        set: (c, byHand) => { if (byHand) hand++; if (byHand && client && !c) gone = hand; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
+        set: (c, byHand) => { if (byHand) hand = ++hands; if (byHand && client && !c) gone = hand; client = c; lastUse = clock.now; clients.push(c && c.displayName); if (scans.on()) scans.client(c); },
         touch() { scanned = clock.now; if (client) lastUse = clock.now; },
-        used: () => client ? lastUse : 0, scanned: () => scanned, hand: () => hand, late: since => since !== undefined && since !== hand,
+        used: () => client ? lastUse : 0, scanned: () => scanned, hand: () => hands, late: since => since !== undefined && hand > since,
         removed: since => gone > since,
-        byHand(left) { const mine = ++hand, was = gone; if (left) gone = hand; return () => { if (hand === mine) { hand--; gone = was; } }; }
+        byHand(left) { const mine = ++hands, before = hand, was = gone; hand = mine; if (left) gone = hand; return () => { if (hand === mine) { hand = before; gone = was; } }; }
     };
     const scans = page.scanSeveral(box, { chosen: 'btn' }, {
         alert: (message, type) => { alertBox.textContent = message; alertBox.classList.remove('d-none'); alerts.push([message, type]); },
@@ -122,6 +127,62 @@ export function several({ locked = '', answers = {}, target = null } = {}) {
         // Released by the timer or by closing the window (not by hand), as clientPick does
         release: () => { client = null; if (scans.on()) scans.client(null); } };
 }
+
+// The page with the scripts themselves, for the scans typed into "Where to" and the job number (scanKeys.field): the real
+// list, the real client picked for everything. codes: what the server knows, by its code: an item, a client (displayName),
+// a shelf (contents), GONE for the label of a deleted one, or a promise of one of these. type(field, keys): keys as [key, ms
+// after the one before, optional: where in the text the cursor is, else at its end, optional: the end of the text selected
+// from there], to the listeners in the browser's order. empty(field): emptied by hand. ms.at is the time of the page (event.timeStamp, performance.now()). A field that is
+// left tells of its change. settled() fails after a minute and the page stops waiting, so that the run ends.
+export const GONE = {};
+export function whole(codes) {
+    const end = Date.now() + 60000, ms = { at: 10000 }, asked = [], find = code => { asked.push(code); return Promise.resolve(codes[code]); };
+    const played = [], messages = [], known = found => !found ? {} : found.displayName ? { client: found } : found.contents ? { location: found } : { items: [found] };
+    load(['client-pick.js', 'scan-list-core.js', 'scan-list.js', 'scan-keys.js', 'scan-several.js'], {
+        setTimeout: (f, after) => after < 60000 && Date.now() < end ? setTimeout(f, after) : 0,    // nor the 10 minutes of the client
+        performance: { now: () => ms.at }, escHtml: text => text, modules: { jobs: true }, maintenanceWarning: () => null,
+        isLocationLabel: code => /^LOC\d{5,}$/i.test(code),
+        findItems: code => find(code).then(found => { if (found === GONE) throw 'This location no longer exists.'; return found ?? []; }),
+        apiGet: url => find(decodeURIComponent(url.split('=')[1])).then(found => ({ items: [], client: null, location: null, locationGone: found === GONE, ...(found === GONE ? {} : known(found)) })),
+        scanFeedback: { play: kind => played.push(kind), wake() {} }
+    });
+    const box = element(), alertBox = element(), field = element('input', 'text'), pickBox = element();
+    pickBox.querySelector = () => element('button');
+    let scans = null;
+    const picked = page.clientPick(pickBox, {}, { changed: client => { if (scans && scans.on()) scans.client(client); }, failed() {} });
+    scans = page.scanSeveral(box, { btn: 'btn', chosen: 'btn', remove: 'btn', input: 'in', big: 'btn', close: 'btn' }, {
+        alert: (message, type) => { alertBox.textContent = message; alertBox.className = 'alert-' + type; messages.push(message); },
+        hide: () => alertBox.classList.add('d-none'), alertBox, picked, field, active: () => true, begin() {}, pick() {}, clear() {}, switched() {}, openKit() {}
+    });
+    const { settled } = scans;
+    scans.settled = () => Promise.race([settled(), new Promise((_, fail) => { setTimeout(() => fail(new Error('still waiting')), 60000).unref(); })]);
+    const all = el => [el, ...el.children.flatMap(all)], input = label => all(box).find(el => el.attributes['aria-label'] === label);
+    const who = input('Where to'), job = input('Job number');
+    const tell = (el, e) => (el.listeners[e.type] || []).every(listener => { listener(e); return !e.stopped; });
+    for (const el of [who, job]) {
+        const { focus, blur } = el;
+        let had = '';
+        el.focus = () => { if (page.document.activeElement !== el) had = el.value; focus.call(el); };
+        el.blur = () => { if (page.document.activeElement !== el) return; blur.call(el); if (el.value !== had) tell(el, { type: 'change' }); tell(el, { type: 'blur' }); };
+    }
+    const type = (el, keys) => {
+        el.focus();
+        for (const [key, after, place = el.value.length, end = place] of keys) {
+            ms.at += after;
+            const e = { type: 'keydown', key, timeStamp: ms.at, target: el, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+            page.keydown.forEach(listener => listener(e));
+            if (!e.stopped) tell(el, e);
+            if (e.prevented || key.length > 1 && key !== 'Backspace') continue;
+            el.value = key === 'Backspace' ? el.value.slice(0, -1) : el.value.slice(0, place) + key + el.value.slice(end);
+            tell(el, { type: 'input' });
+        }
+    };
+    const empty = el => type(el, [...el.value].map(() => ['Backspace', 150]));
+    scans.toggle();
+    return { scans, picked, who, job, type, empty, ms, asked, played, messages, alertBox, find };
+}
+// The keys of a scanner: gaps between the first keys, 8 ms between the others, then Enter
+export const scanned = (code, slow = [], first = 1000) => [...code, 'Enter'].map((key, i) => [key, i === 0 ? first : slow[i - 1] ?? 8]);
 export const later = (value, ms) => new Promise(resolve => setTimeout(() => resolve(value), ms));
 // Arrays of the page, comparable with those of the test
 export const plain = value => JSON.parse(JSON.stringify(value));
