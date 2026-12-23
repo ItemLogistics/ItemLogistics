@@ -63,7 +63,7 @@ await page.fill('#mail-to', 'someone@example.test');
 await page.click('#mail-test');
 const sent = await said(page, TEST, 'success');
 ok(sent === 'Test email sent to someone@example.test.' && mails.length === 1 && mails[0].to === 'someone@example.test'
-  && mails[0].text.includes('Subject: Inventory Store test email'), 'the test mail arrives', [sent, mails.length]);
+  && mails[0].text.includes('Subject: ItemLogistics test email'), 'the test mail arrives', [sent, mails.length]);
 await page.screenshot({ path: `${shots}mail-card.png`, fullPage: true });
 
 // With a login: the password goes in and never comes out

@@ -74,7 +74,7 @@ test('GET: the page as recorded, with the forgot link only while the email modul
     assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type')], [recorded.cacheControl, 'text/html; charset=utf-8']);
     assert.match(res.headers.get('set-cookie')!, /^inv_csrf=[A-Za-z0-9_-]{43}; path=\/; samesite=lax; httponly$/);
     const page = await res.text();
-    assert.match(page, /<title>Login - Inventory Store<\/title>/);
+    assert.match(page, /<title>Login - ItemLogistics<\/title>/);
     assert.match(page, /<div class="alert alert-success">&lt;b&gt;Done&lt;\/b&gt;<\/div>/);
     assert.match(page, /<input type="hidden" id="returnUrl" value="\/Reports" \/>/);
     assert.match(page, /<input type="hidden" id="af-token" name="__RequestVerificationToken" value="[A-Za-z0-9_-]{86}" \/>/);

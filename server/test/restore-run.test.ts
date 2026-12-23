@@ -17,7 +17,7 @@ import { BEFORE_MIGRATOR, change, damageTable, intact, PLENTY, site, value } fro
 import { ALEX, addSession } from './signin-helpers.ts';
 
 const said = (problem: Outcome, lang = 'en'): string => problemText(texts.translator(lang), problem!);
-const NOT_INTACT = 'This file is not an intact backup of Inventory Store. Nothing was changed.';
+const NOT_INTACT = 'This file is not an intact backup of ItemLogistics. Nothing was changed.';
 
 test('a good file: the data is replaced, the .bak is the data before, every sign-in ends, every account has a new stamp', async (t) => {
     const s = site(t);
@@ -66,7 +66,7 @@ test('a file that is no backup is refused with its text, and nothing changes', a
         assert.deepEqual(problem, { code: 'not-intact' }, what);
         assert.equal(said(problem), NOT_INTACT);
     }
-    assert.equal(said({ code: 'not-intact' }, 'de'), 'Diese Datei ist keine unbeschädigte Sicherung von Inventory Store. Es wurde nichts geändert.');
+    assert.equal(said({ code: 'not-intact' }, 'de'), 'Diese Datei ist keine unbeschädigte Sicherung von ItemLogistics. Es wurde nichts geändert.');
     // Refused by the migrator for a reason a visitor can use
     const foreign = await s.restore(s.backup('CREATE VIEW RefusedByMigrate AS SELECT 1'));
     assert.equal(foreign!.code, 'refused');

@@ -2,6 +2,7 @@
 // shop-floor use, a page of its own (no frame). Staff accounts are limited to it; Admins and Managers can also reach it
 // from the main bar and, unlike Staff, may restock from here. terminal.js fills it; the scripts keep their order, as each
 // uses the ones before it.
+import { APP_NAME, THEME_COLOR } from '../../pages/brand.ts';
 import { isInRole, type PageContext } from '../../pages/context.ts';
 import { html, jsonData, type Html } from '../../pages/html.ts';
 import { scanKeepKey } from '../../pages/layout/flags.ts';
@@ -79,17 +80,17 @@ export function terminalPage(ctx: PageContext): Html {
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>${t('Terminal')} - Inventory Store</title>
+    <title>${t('Terminal')} - ${APP_NAME}</title>
     <script src="${a.asset('/js/theme.js')}"></script>
     ${languageScripts(ctx)}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="${a.asset('/favicon.svg')}">
     <link rel="manifest" href="/terminal.webmanifest" crossorigin="use-credentials">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="${THEME_COLOR}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="${t('Terminal')}">
-    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+    <link rel="apple-touch-icon" href="${a.asset('/img/apple-touch-icon.png')}">
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="${a.asset('/css/site.css')}" />

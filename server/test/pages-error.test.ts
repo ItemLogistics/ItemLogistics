@@ -44,7 +44,7 @@ test('a failed page GET shows the error page in the frame, with one error line',
         assert.deepEqual([res.headers.get('Cache-Control'), res.headers.get('Pragma'), res.headers.get('Expires')], ['no-cache,no-store', 'no-cache', '-1']);
         assert.equal(res.headers.get('X-Frame-Options'), signedIn ? 'SAMEORIGIN' : null);
         const page = await res.text();
-        assert.match(page, /<title>Fehler - Inventory Store<\/title>/);
+        assert.match(page, /<title>Fehler - ItemLogistics<\/title>/);
         assert.ok(page.includes(`<h1 class="mt-3">${texts.translator('de')('Something went wrong')}</h1>`));
         assert.match(page, /<code>TRACE-1<\/code>/);
         assert.equal(page.includes('id="app-wrapper"'), signedIn);

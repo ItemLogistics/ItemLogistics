@@ -33,9 +33,9 @@ export function resetMail(t: PageTexts['t'], username: string, link: string): Re
     const href = htmlEncodeNet(link);
     const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:auto;color:#111;">
   <h2 style="font-weight:600;">${t('Reset your password')}</h2>
-  <p>${t('We received a request to reset the password for your Inventory Store account ({0}).', htmlEncodeNet(username))} ${t('This link expires in 30 minutes.')}</p>
+  <p>${t('We received a request to reset the password for your ItemLogistics account ({0}).', htmlEncodeNet(username))} ${t('This link expires in 30 minutes.')}</p>
   <p style="margin:24px 0;"><a href="${href}"
-     style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;">${t('Reset password')}</a></p>
+     style="background:#0f5561;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;">${t('Reset password')}</a></p>
   <p>${t("If the button doesn't work, paste this link into your browser:")}</p>
   <p style="word-break:break-all;"><a href="${href}">${href}</a></p>
   <p style="color:#666;">${t("If you didn't request this, you can safely ignore this email -- your password won't change.")}</p>

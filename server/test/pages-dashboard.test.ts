@@ -111,7 +111,7 @@ test('GET /: the page in the frame with the token\'s headers, as recorded', asyn
     assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(recorded.names));
     assert.deepEqual([res.headers.get('cache-control'), res.headers.get('x-frame-options')], [recorded.cacheControl, 'SAMEORIGIN']);
     const page = await res.text();
-    assert.match(page, /<title>Dashboard - Inventory Store<\/title>/);
+    assert.match(page, /<title>Dashboard - ItemLogistics<\/title>/);
     assert.match(page, new RegExp(`onclick="openItemModal\\(${id}\\)"`));
     assert.match(page, /<td class="text-end text-warning fw-bold">10<\/td>/);
 });
@@ -128,7 +128,7 @@ test('GET /: 403 without roles, 503 without the database, 500 without a shell co
     const res = await app.request(request({ lang: 'de' }));
     assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('cache-control')], [500, 'text/html; charset=utf-8', 'no-cache,no-store']);
     const page = await res.text();
-    assert.match(page, /<title>Fehler - Inventory Store<\/title>/);
+    assert.match(page, /<title>Fehler - ItemLogistics<\/title>/);
     assert.ok(page.includes('id="app-wrapper"'));
     assert.deepEqual(lines, Array<string>(2).fill('error request failed'));
 });

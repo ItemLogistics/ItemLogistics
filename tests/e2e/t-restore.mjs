@@ -67,7 +67,7 @@ ok(await page.evaluate(() => document.documentElement.outerHTML.includes('Asia/T
 ok(q(live + '.bak', 'pragma integrity_check')[0].integrity_check === 'ok', '.bak is intact');
 ok(q(live + '.bak', "select count(*) n from InventoryItems where Name='old'")[0].n > 0, '.bak has the previous data');
 // A text file and a damaged copy of the backup are refused with the message for it, and nothing changes.
-const refused = 'Diese Datei ist keine unbeschädigte Sicherung von Inventory Store. Es wurde nichts geändert.';
+const refused = 'Diese Datei ist keine unbeschädigte Sicherung von ItemLogistics. Es wurde nichts geändert.';
 const restored = () => q(live, "select count(*) n from InventoryItems where Name like 'R-%'")[0].n;
 const txt = dir + 'x.db'; fs.writeFileSync(txt, 'Name;Menge'); let r = await restore(txt);
 ok(r.text === refused && restored() === n, 'a text file is refused, nothing changed', r.text);

@@ -98,7 +98,7 @@ test('GET /UserGuide: a failure after the context is read shows the error page i
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],
         ['text/html; charset=utf-8', 'no-cache,no-store', 'SAMEORIGIN']);
     const page = await res.text();
-    assert.match(page, /<title>Fehler - Inventory Store<\/title>/);
+    assert.match(page, /<title>Fehler - ItemLogistics<\/title>/);
     assert.ok(page.includes('id="app-wrapper"'));
     assert.doesNotMatch(page, /user-guide-frame/);
     const head = await app.request(new Request('http://node/UserGuide', { method: 'HEAD', headers: request('/UserGuide').headers }));

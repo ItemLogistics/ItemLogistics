@@ -107,7 +107,7 @@
         password.autocomplete = 'new-password';
         var from = field(form, 'from', t('From address'), text('email', saved.fromAddress, 320, 'no-reply@example.com'));
         from.required = true;
-        var name = field(form, 'name', t('From name') + ' ' + t('(optional)'), text('text', saved.fromName, 200, 'Inventory Store'));
+        var name = field(form, 'name', t('From name') + ' ' + t('(optional)'), text('text', saved.fromName, 200, 'ItemLogistics'));
         baseUrl.classList.remove('d-none');
         form.appendChild(baseUrl);
         var save = form.appendChild(el('button', 'btn btn-primary', t('Save')));

@@ -1,6 +1,7 @@
 // The head of every framed page (_Layout.cshtml up to <body>), and the two pieces other pages take too: the scripts of
 // the translations and the service worker's script.
 import { html, type Html } from '../html.ts';
+import { APP_NAME, THEME_COLOR } from '../brand.ts';
 import type { PageContext } from '../context.ts';
 
 /** Before every other script of a page: the translations of a language other than English, then i18n.js. */
@@ -13,7 +14,7 @@ export function languageScripts(ctx: PageContext): Html {
 export const pwaScript = (ctx: PageContext): Html =>
     html`<script src="${ctx.assets.asset('/js/pwa.js')}" data-sw="${ctx.shell.sw}"></script>`;
 
-/** From <!DOCTYPE html> to <body>: title "{title} - Inventory Store", theme.js before the style sheets. */
+/** From <!DOCTYPE html> to <body>: title "{title} - ItemLogistics", theme.js before the style sheets. */
 export function head(ctx: PageContext, title: string | null): Html {
     const a = ctx.assets;
     return html`<!DOCTYPE html>
@@ -21,18 +22,18 @@ export function head(ctx: PageContext, title: string | null): Html {
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>${title ?? ''} - Inventory Store</title>
+    <title>${title ?? ''} - ${APP_NAME}</title>
     <script src="${a.asset('/js/theme.js')}"></script>
     ${languageScripts(ctx)}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="alternate icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="${a.asset('/favicon.svg')}">
+    <link rel="alternate icon" href="${a.asset('/favicon.ico')}">
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="${THEME_COLOR}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Inventory Store">
-    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="${APP_NAME}">
+    <link rel="apple-touch-icon" href="${a.asset('/img/apple-touch-icon.png')}">
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="${a.asset('/css/site.css')}" />

@@ -7,15 +7,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ASSETS, loadAssets, webrootFolder, type AssetPath } from '../src/pages/assets.ts';
+import { ASSETS, loadAssets, MANIFEST_ICONS, webrootFolder, type AssetPath } from '../src/pages/assets.ts';
 import { assets, REPOSITORY_WEBROOT, texts } from './pages-helpers.ts';
 
 const recorded = JSON.parse(readFileSync(new URL('../../tests/contract/expected/assets.json', import.meta.url), 'utf8')) as Record<string, string>;
 
 test('every recorded version comes out the same, and every recorded path is known', () => {
     const files = Object.keys(recorded).filter((p) => !p.startsWith('/i18n/'));
-    assert.deepEqual([...ASSETS].sort(), files.sort());
-    for (const path of ASSETS) assert.equal(assets.asset(path), `${path}?v=${recorded[path]}`, path);
+    // No page links the icons of the manifests, so the contract test records them with the manifests
+    const linked = ASSETS.filter((p) => !(MANIFEST_ICONS as readonly string[]).includes(p));
+    assert.deepEqual([...linked].sort(), files.sort());
+    for (const path of linked) assert.equal(assets.asset(path), `${path}?v=${recorded[path]}`, path);
     // The translation file's version is the catalog's (the texts route, /i18n/<code>.js?v=)
     for (const [path, version] of Object.entries(recorded).filter(([p]) => p.startsWith('/i18n/')))
         assert.equal(texts.version(path.slice('/i18n/'.length, -'.js'.length)), version, path);

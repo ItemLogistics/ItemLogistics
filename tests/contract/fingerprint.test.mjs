@@ -7,7 +7,7 @@ import {
     utcTimes,
 } from './lib/fingerprint.mjs';
 
-const page = (main, { tail = '', foot = 'Inventory Store &copy; 2026' } = {}) => `<!DOCTYPE html>
+const page = (main, { tail = '', foot = 'ItemLogistics &copy; 2026' } = {}) => `<!DOCTYPE html>
 <html lang="en"><head><title>T</title><script src="/js/theme.js?v=abc"></script></head>
 <body><main class="p-3">${main}</main><footer>${foot}</footer>
 <script src="/js/site.js?v=def"></script><script src="/js/pwa.js?v=ghi" data-sw="/sw.js?v=1-2"></script>
@@ -36,7 +36,7 @@ test('normalize: the masks of mask.mjs and the footer year, the request id and t
     assert.ok(lines.includes('"<trace>"'));
     assert.ok(lines.includes('<div data-account="<acct>" data-forget="<acct>" data-keep="<acct>" id="scan-list-box">'));
     assert.ok(lines.includes('<input id="af-token" value="<af>">'));
-    assert.ok(lines.includes('"Inventory Store © <year>"'));
+    assert.ok(lines.includes('"ItemLogistics © <year>"'));
     assert.ok(lines.includes('<script src="/js/theme.js?v=<v>">'));
 });
 
@@ -97,13 +97,13 @@ test('collectAssets and referencedParts', () => {
 });
 
 test('framePage: the title, the active links and the return address of the language links go into page', () => {
-    const shell = ['<title>', '"Settings - Inventory Store"', '</title>', '<a class="topnav-link active" href="/Settings">',
+    const shell = ['<title>', '"Settings - ItemLogistics"', '</title>', '<a class="topnav-link active" href="/Settings">',
         '<a class="" href="/">', '<a class="dropdown-item" href="/language/de?returnUrl=%2FSettings" hreflang="de">',
         '<a class="active" href="#tab">'];
     assert.deepEqual(framePage(shell), {
         shell: ['<title>', '"{{title}}"', '</title>', '<a class="topnav-link" href="/Settings">', '<a class="" href="/">',
             '<a class="dropdown-item" href="/language/de?returnUrl={{return}}" hreflang="de">', '<a class="active" href="#tab">'],
-        page: { title: 'Settings - Inventory Store', active: ['/Settings'], returnUrl: '%2FSettings' },
+        page: { title: 'Settings - ItemLogistics', active: ['/Settings'], returnUrl: '%2FSettings' },
     });
     const html = title => page('').replace('<title>T</title>', `<title>${title}</title>`);
     const [a, b] = [fingerprint(html('A')), fingerprint(html('B'))];

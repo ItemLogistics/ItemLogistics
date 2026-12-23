@@ -68,7 +68,7 @@ function cases(): Case[] {
     return out;
 }
 
-const SUFFIX = ' - Inventory Store';
+const SUFFIX = ' - ItemLogistics';
 
 function contextOf({ file, key, record }: Case) {
     // fingerprints/error|admin|de|off:jobs, hostile-frame|d-hostile|en/answer

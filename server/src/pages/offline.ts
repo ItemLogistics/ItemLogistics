@@ -5,6 +5,7 @@
 import type { Hono } from 'hono';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { LANGUAGES } from '../modules/texts/catalog.ts';
+import { APP_NAME, THEME_COLOR } from './brand.ts';
 import { html, join, pageResponse, type Html } from './html.ts';
 
 // Texts.N: the literal itself, marked for the gate (test/texts-used.test.ts); translated per language below
@@ -46,13 +47,13 @@ export function offlinePage(texts: Texts): Html {
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="${THEME_COLOR}">
     <meta name="robots" content="noindex">
-    <title>Inventory Store</title>
+    <title>${APP_NAME}</title>
     <style>
-        :root { color-scheme: light dark; --bg: #f4f6f9; --fg: #212529; --muted: #6c757d; --card: #fff; }
-        @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; } }
-        :root[data-theme=dark] { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; }
+        :root { color-scheme: light dark; --bg: #f4f6f9; --fg: #212529; --muted: #6c757d; --card: #fff; --button: #0f5561; }
+        @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; --button: #1f7a8a; } }
+        :root[data-theme=dark] { --bg: #1a1d21; --fg: #dee2e6; --muted: #adb5bd; --card: #212529; --button: #1f7a8a; }
         html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg);
                      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
         body { display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100dvh;
@@ -66,7 +67,7 @@ export function offlinePage(texts: Texts): Html {
         .muted { color: var(--muted); font-size: .95rem; }
         button, a.button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
                  font: inherit; min-height: 44px; padding: .5rem 1.25rem; margin-top: .5rem; border: 0; border-radius: 8px;
-                 background: #2563eb; color: #fff; cursor: pointer; text-decoration: none; }
+                 background: var(--button); color: #fff; cursor: pointer; text-decoration: none; }
         [hidden] { display: none !important; }
     </style>
 </head>

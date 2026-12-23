@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.4",
   "info": {
-    "title": "Inventory Store API",
+    "title": "ItemLogistics API",
     "description": "Read consumable stock and record usage. Create a key under Settings > Modules > Public API, then send it in the X-Api-Key header (or as a Bearer token). Every error uses the same shape: { \"error\": { \"code\": \"...\", \"message\": \"...\" } }. A key that sends too many requests gets 429 RATE_LIMITED; wait for Retry-After seconds.",
     "version": "v1"
   },

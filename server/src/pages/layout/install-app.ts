@@ -14,7 +14,7 @@ export function installApp(ctx: PageContext): Html {
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${t('Close')}"></button>
       </div>
       <div class="modal-body">
-        <p>${t('Inventory Store then opens like an app, with its own icon and without the address bar.')}</p>
+        <p>${t('ItemLogistics then opens like an app, with its own icon and without the address bar.')}</p>
         <div data-install="prompt" hidden>
           <button type="button" class="btn btn-primary" id="install-app-now"><i class="bi bi-download me-1"></i>${t('Install')}</button>
         </div>

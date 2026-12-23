@@ -1,0 +1,289 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Settings"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option selected="selected" value="/Settings?tab=network">
+"Network"
+</option>
+<option value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Change Password"
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"General"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Users"
+</a>
+<a class="nav-link active" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Network"
+</a>
+<a class="nav-link" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Public View"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Database"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Notifications"
+</a>
+<a class="nav-link" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Modules"
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Categories"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Tags"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Number Templates"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Vendors"
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="row g-4">
+<div class="col-lg-7">
+<div class="accordion">
+<div class="accordion-item">
+<h2 class="accordion-header">
+<button class="accordion-button" data-bs-target="#https-section" data-bs-toggle="collapse" type="button">
+<i class="bi bi-lock me-2 text-primary">
+</i>
+"HTTPS / TLS (Port 443)"
+<span class="badge bg-success ms-2">
+"Active"
+</span>
+</button>
+</h2>
+<div class="accordion-collapse collapse show" id="https-section">
+<div class="accordion-body">
+<h6 class="mb-2">
+<i class="bi bi-magic me-1">
+</i>
+"Automatic certificate (Let's Encrypt)"
+</h6>
+<p class="text-muted small mb-3">
+"ItemLogistics can obtain and automatically renew a free certificate from Let's Encrypt. Your domain's DNS must point to this server, and ports"
+<strong>
+"80"
+</strong>
+"and"
+<strong>
+"443"
+</strong>
+"must be reachable from the internet. Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveLetsEncrypt" method="post">
+<div class="row g-3 mb-3">
+<div class="col-12">
+<div class="form-check form-switch">
+<input class="form-check-input" id="le-enabled" name="leEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="le-enabled">
+"Enable automatic HTTPS"
+</label>
+</div>
+</div>
+<div class="col-md-6">
+<label class="form-label small mb-1">
+"Domain"
+</label>
+<input class="form-control form-control-sm" name="leDomain" placeholder="e.g. inventory.mycompany.com" type="text" value="inventory.example.test">
+</div>
+<div class="col-md-6">
+<label class="form-label small mb-1">
+"Email"
+<span class="text-muted">
+"(renewal notices)"
+</span>
+</label>
+<input autocomplete="email" class="form-control form-control-sm" name="leEmail" placeholder="you@example.com" type="email">
+</div>
+<div class="col-12">
+<div class="form-check">
+<input class="form-check-input" id="le-tos" name="leAcceptTos" type="checkbox" value="true">
+<label class="form-check-label small" for="le-tos">
+"I accept the"
+<a href="https://letsencrypt.org/repository/" rel="noopener" target="_blank">
+"Let's Encrypt Terms of Service"
+</a>
+</label>
+</div>
+</div>
+</div>
+<button class="btn btn-sm btn-primary" type="submit">
+<i class="bi bi-floppy me-1">
+</i>
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+<hr class="my-4">
+<h6 class="mb-2">
+<i class="bi bi-upload me-1">
+</i>
+"Or upload your own certificate"
+</h6>
+<p class="text-muted small mb-3">
+"Serve ItemLogistics over HTTPS on your own domain using a certificate you provide. Supply a"
+<strong>
+".pfx"
+</strong>
+"file (certificate + private key bundled together). Changes take effect after restarting the service."
+</p>
+<form action="/Settings?handler=SaveHttps" enctype="multipart/form-data" method="post">
+<div class="row g-3 mb-3">
+<div class="col-12">
+<div class="form-check form-switch">
+<input checked="" class="form-check-input" id="https-enabled" name="httpsEnabled" type="checkbox" value="true">
+<label class="form-check-label" for="https-enabled">
+"Enable HTTPS"
+</label>
+</div>
+</div>
+<div class="col-md-8">
+<label class="form-label small mb-1">
+"Domain"
+<span class="text-muted">
+"(for display only)"
+</span>
+</label>
+<input class="form-control form-control-sm" name="httpsDomain" placeholder="e.g. inventory.mycompany.com" type="text" value="inventory.example.test">
+</div>
+<div class="col-md-4">
+<label class="form-label small mb-1">
+"Port"
+</label>
+<input class="form-control form-control-sm" max="65535" min="1" name="httpsPort" type="number" value="443">
+</div>
+<div class="col-md-8">
+<label class="form-label small mb-1">
+"Certificate (.pfx)"
+<span class="text-success ms-1">
+<i class="bi bi-check-circle-fill">
+</i>
+"Certificate uploaded"
+</span>
+</label>
+<input accept=".pfx" class="form-control form-control-sm" name="certFile" type="file">
+<div class="form-text">
+"Upload a new .pfx to replace the existing certificate."
+</div>
+</div>
+<div class="col-md-4">
+<label class="form-label small mb-1">
+"Certificate Password"
+</label>
+<input autocomplete="new-password" class="form-control form-control-sm" name="httpsCertPassword" placeholder="Leave blank to keep current" type="password">
+</div>
+</div>
+<div class="d-flex gap-2 align-items-center flex-wrap">
+<button class="btn btn-sm btn-primary" type="submit">
+<i class="bi bi-floppy me-1">
+</i>
+"Save"
+</button>
+<button class="btn btn-sm btn-outline-danger" onclick="clearHttpsCert()" type="button">
+<i class="bi bi-trash me-1">
+</i>
+"Remove Certificate"
+</button>
+</div>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

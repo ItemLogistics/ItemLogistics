@@ -169,7 +169,7 @@ await page.goto('/Settings?tab=modules&section=webhooks');
 await page.waitForSelector(`button[onclick="testWebhook(${all})"]`);
 h = hooks('all').length; const d0 = dialogs.length; await page.click(`button[onclick="testWebhook(${all})"]`);
 ok(await until(() => dialogs.length > d0) && dialogs.at(-1) === 'Sent: HTTP 200', 'the webhook Test button shows the answer', dialogs.at(-1));
-ok(hooks('all').length === h + 1 && hooks('all').at(-1).event === 'test' && JSON.parse(hooks('all').at(-1).body).data.message === 'Test delivery from Inventory Store.',
+ok(hooks('all').length === h + 1 && hooks('all').at(-1).event === 'test' && JSON.parse(hooks('all').at(-1).body).data.message === 'Test delivery from ItemLogistics.',
   'and the test delivery arrived', JSON.stringify(hooks('all').at(-1)));
 
 ok(errs.length === 0, 'no script errors', errs.join(' | '));

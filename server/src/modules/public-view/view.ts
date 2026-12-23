@@ -2,6 +2,7 @@
 // the parts of pages/layout/head.ts. The items marked public, grouped by category (named groups first, in the
 // language's order, then the items without one), each with what is available; the time of the page, the language
 // links, the pager and the footer. Switched off, it says so; with no public item, too.
+import { APP_NAME, mark } from '../../pages/brand.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { html, join, jsonData, type Html } from '../../pages/html.ts';
 import { languageScripts } from '../../pages/layout/head.ts';
@@ -45,17 +46,12 @@ export function groupByCategory(items: readonly PublicItem[], lang: string): Pub
 const STYLE = html`<style>
     body { font-size: 14px; background: #f8fafc; }
     .pub-header {
-      background: #1e2530; color: #fff;
+      background: #1e2530; color: #fff; --brand-crate: #eaf1f2; --brand-cat: #d9a76c;
       padding: .65rem 1.25rem;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
       gap: .25rem .75rem;
     }
     .pub-brand { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: .5rem; }
-    .pub-badge-box {
-      width: 26px; height: 26px; border-radius: 6px; background: #2563eb;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: .7rem; font-weight: 800; color: #fff; flex-shrink: 0;
-    }
     .pub-updated { font-size: .75rem; color: #94a3b8; }
     .category-label {
       font-size: .7rem; font-weight: 700; text-transform: uppercase;
@@ -73,7 +69,7 @@ const STYLE = html`<style>
     .qty-low  { background: #fef9c3; color: #854d0e; }
     .qty-zero { background: #fee2e2; color: #991b1b; }
     .type-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-    .type-reusable   { background: #2563eb; }
+    .type-reusable   { background: #0f5561; }
     .type-consumable { background: #16a34a; }
     .cat-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .pub-footer { font-size: .7rem; color: #94a3b8; text-align: center; padding: .6rem; }
@@ -195,8 +191,8 @@ export function publicPage(ctx: PageContext, list: readonly PublicItem[] | null,
 
 <div class="pub-header">
   <div class="pub-brand flex-shrink-0">
-    <span class="pub-badge-box">IS</span>
-    Inventory Store
+    ${mark(28)}
+    ${APP_NAME}
   </div>
   <span class="pub-updated text-end">
     ${THtml('Updated {0}', html`<time class="js-dt" datetime="${time.round}" data-fmt="datetime-short">${time.universal}</time>`)}

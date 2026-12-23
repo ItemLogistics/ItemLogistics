@@ -92,7 +92,7 @@ test('mask: JSON fields counting days from or to today', () => {
         { daysOut: '<days>', daysRemaining: '<days>', daysOverdue: null, days: 3, holidays: 4, isOverdue: true });
 });
 
-const PAGE = `<!DOCTYPE html><html lang="de"><head><title>Einstellungen &#x2013; Inventory Store</title>
+const PAGE = `<!DOCTYPE html><html lang="de"><head><title>Einstellungen &#x2013; ItemLogistics</title>
 <script>var x = '<div class="alert alert-danger">from a script</div>';</script><style>.alert{}</style></head><body>
 <!-- <div class="alert">a comment</div> -->
 <h1 class="h3">Einstellungen <small>f&#xFC;r alle</small></h1>
@@ -109,7 +109,7 @@ const PAGE = `<!DOCTYPE html><html lang="de"><head><title>Einstellungen &#x2013;
 test('digest: lang, title, h1, forms and alerts of a page', () => {
     assert.deepEqual(htmlDigest(PAGE), {
         lang: 'de',
-        title: 'Einstellungen – Inventory Store',
+        title: 'Einstellungen – ItemLogistics',
         h1: ['Einstellungen für alle'],
         headings: [],
         forms: [

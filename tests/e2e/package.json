@@ -2,7 +2,7 @@
   "name": "inventory-store-e2e",
   "private": true,
   "type": "module",
-  "description": "Browser tests against a running Inventory Store, see README.md",
+  "description": "Browser tests against a running ItemLogistics, see README.md",
   "dependencies": {
     "playwright-core": "1.61.0"
   }

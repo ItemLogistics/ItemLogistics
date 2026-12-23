@@ -69,7 +69,7 @@ test('every signed-in role reads the list; only Admin and Manager can change it'
             assert.equal(text.includes(part), manages || (part.startsWith('name=') && /Auth\/Logout/.test(text)), `${roles} ${part}`);
         assert.ok(text.includes('2 clients'));
     }
-    assert.match(await page('/Clients', { lang: 'de' }), /<title>Kunden - Inventory Store<\/title>/);
+    assert.match(await page('/Clients', { lang: 'de' }), /<title>Kunden - ItemLogistics<\/title>/);
 });
 
 test('the search: the clients found, the text kept in its field, and what a blank or an odd one does', async (t) => {

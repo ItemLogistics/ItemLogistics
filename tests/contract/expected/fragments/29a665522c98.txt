@@ -1,0 +1,54 @@
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
+<div class="card shadow-sm" style="width: 400px;">
+<div class="card-body p-4">
+<div class="text-center mb-4">
+<svg aria-hidden="true" class="brand-mark" focusable="false" height="56" viewbox="4 4 56 56" width="56">
+<path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
+<path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
+</svg>
+<h2 class="mt-2">
+"ItemLogistics"
+</h2>
+</div>
+<div class="alert alert-danger d-none" id="login-error">
+</div>
+<form autocomplete="on" id="login-form" method="post">
+<input id="af-token" name="__RequestVerificationToken" type="hidden" value="<af>">
+<input id="returnUrl" type="hidden">
+<div class="mb-3">
+<label class="form-label" for="username">
+"Benutzername"
+</label>
+<input autocomplete="username" autofocus="" class="form-control" id="username" name="username">
+</div>
+<div class="mb-3">
+<label class="form-label" for="password">
+"Passwort"
+</label>
+<input autocomplete="current-password" class="form-control" id="password" name="password" type="password">
+</div>
+<div class="form-check mb-4">
+<input class="form-check-input" id="stay" name="stay" type="checkbox" value="true">
+<label class="form-check-label" for="stay">
+"Auf diesem Gerät angemeldet bleiben"
+</label>
+</div>
+<button class="btn btn-primary w-100" id="login-btn" type="submit">
+"Anmelden"
+</button>
+</form>
+<p class="text-center text-muted small mt-3 mb-0">
+<a href="/Auth/ForgotPassword">
+"Passwort vergessen?"
+</a>
+</p>
+<div class="text-center small mt-3">
+<a class="text-muted" href="/language/en?returnUrl=%2FAuth%2FLogin" hreflang="en" lang="en">
+<i class="bi bi-translate me-2">
+</i>
+"English"
+</a>
+</div>
+</div>
+</div>
+</div>

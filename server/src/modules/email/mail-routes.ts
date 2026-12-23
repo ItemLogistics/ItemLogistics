@@ -83,8 +83,8 @@ export function registerMailRoutes(app: Hono, o: MailRouteOptions): void {
         const to = trimNet(body.to!);
         if (to === '') return ok(c, { ok: false, message: t('Enter an address to send the test email to.') });
         const settings = db!.read(mailSettings);
-        const html = `<p>${t('This is a test email from your Inventory Store instance. If you received this, email delivery is working.')}</p>`;
-        const result = await sendOne(notify!, settings, { to, subject: t('Inventory Store test email'), html, text: stripHtml(html) }, log, TEST_LIMIT_MS);
+        const html = `<p>${t('This is a test email from your ItemLogistics instance. If you received this, email delivery is working.')}</p>`;
+        const result = await sendOne(notify!, settings, { to, subject: t('ItemLogistics test email'), html, text: stripHtml(html) }, log, TEST_LIMIT_MS);
         if (result.reason !== 'sent') return ok(c, { ok: false, message: testText(t, result, settings) });
         try {
             await db!.write((d) => mailUp(d, now()), { deadlineMs: LOCK_WAIT_MS });

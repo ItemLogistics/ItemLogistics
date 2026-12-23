@@ -1,0 +1,23 @@
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body">
+<div class="card shadow-sm" style="width: 400px;">
+<div class="card-body p-4">
+<div class="text-center mb-4">
+<svg aria-hidden="true" class="brand-mark" focusable="false" height="56" viewbox="4 4 56 56" width="56">
+<path d="M4 36H60V44H56V60H8V44H4ZM24 48V52H40V48Z" fill="var(--brand-crate, #0f5561)" fill-rule="evenodd">
+<path d="M12 32V4H16L24 12H40L48 4H52V32ZM20 20V24H24V20ZM40 20V24H44V20Z" fill="var(--brand-cat, #a8763e)" fill-rule="evenodd">
+</svg>
+<h2 class="mt-2">
+"ItemLogistics"
+</h2>
+</div>
+<div class="alert alert-danger">
+"Dieser Link ist ungültig oder abgelaufen."
+</div>
+<p class="text-center mb-0">
+<a href="/Auth/ForgotPassword">
+"Neuen Link anfordern"
+</a>
+</p>
+</div>
+</div>
+</div>

@@ -74,7 +74,7 @@ test('every signed-in role reads the list; the windows, the buttons and the dele
         assert.ok(text.includes('<span>5 items</span>'));
         assert.equal(cells(text, 'Glue').length, 11, 'the last cell is empty, not missing');
     }
-    assert.match(await page('/Inventory', { lang: 'de' }), /<title>Inventar - Inventory Store<\/title>/);
+    assert.match(await page('/Inventory', { lang: 'de' }), /<title>Inventar - ItemLogistics<\/title>/);
 });
 
 test('the cells of a row: type, category, empty and missing values, counts, status, and the text the filter reads', async (t) => {
@@ -169,9 +169,22 @@ test('without an item: only who has the window is offered to add one', async (t)
     const { page } = serve(signinDb(t));
     for (const roles of ROLES) {
         const text = await page('/Inventory', { roles });
-        assert.ok(text.includes('No items found.') && !text.includes('id="inv-tbody"') && !text.includes('0 items'));
-        assert.equal(text.includes('Add your first item.'), WRITERS.includes(roles), roles);
-        assert.equal(text.includes('openAddItemModal();return false;'), WRITERS.includes(roles), roles);
+        assert.ok(text.includes('No items yet. The cat is waiting.') && text.includes('<svg class="brand-mark" width="84"') && !text.includes('No items found.') && !text.includes('id="inv-tbody"') && !text.includes('0 items'));
+        const empty = text.slice(text.indexOf('id="inventory-empty"'));
+        assert.equal(empty.slice(0, empty.indexOf('</div>')).includes('onclick="openAddItemModal()"'), WRITERS.includes(roles), roles);
+        // A search that finds nothing is no empty inventory
+        const search = await page('/Inventory?q=nothing', { roles });
+        assert.ok(search.includes('No items found.') && !search.includes('id="inventory-empty"'));
+        assert.equal(search.includes('openAddItemModal();return false;'), WRITERS.includes(roles), roles);
+    }
+    assert.ok((await page('/Inventory', { lang: 'de' })).includes('Noch keine Artikel. Die Katze wartet.'));
+});
+
+test('a search or a category without a hit among the items shows no cat', async (t) => {
+    const { page } = serve(database(t));
+    for (const query of ['?q=nothing-has-this-name', '?category=9999']) {
+        const text = await page(`/Inventory${query}`);
+        assert.ok(text.includes('No items found.') && !text.includes('id="inventory-empty"'), query);
     }
 });
 

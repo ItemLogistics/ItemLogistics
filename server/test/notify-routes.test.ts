@@ -58,7 +58,7 @@ test('ntfy test: no topic, an answer, no answer; the shape .NET recorded; a succ
     const recorded = contractRecords('writes-ntfy')['ntfy-test|admin|en'] as unknown as { answer: { body: unknown } };
     assert.deepEqual(await json(await call('/api/ntfy/test')), recorded.answer.body);
     assert.equal(fact(file, 'notify.targets'), '{}', 'opened again');
-    assert.deepEqual(r.got.map((g) => [g.path, g.headers['title'], g.body]), [['/push-me', 'Test Notification', 'This is a test notification from Inventory Store.']]);
+    assert.deepEqual(r.got.map((g) => [g.path, g.headers['title'], g.body]), [['/push-me', 'Test Notification', 'This is a test notification from ItemLogistics.']]);
     assert.deepEqual(await json(await call('/api/ntfy/test')), { ok: false, code: 500 });
     setting(file, 'ntfy.server', `http://127.0.0.1:${await freePort()}`);
     assert.deepEqual(await json(await call('/api/ntfy/test')), { ok: false, code: 0 }, 'no answer');
@@ -84,7 +84,7 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
     const recorded = contractRecords('writes-webhooks')['webhook-test|admin|en'] as unknown as { answer: { body: unknown } };
     assert.deepEqual(await json(await call(`/api/webhooks/+${id}/test`)), recorded.answer.body);
     const [got] = r.got;
-    assert.deepEqual(JSON.parse(got!.body), { event: 'test', timestamp: '2026-12-15T12:00:00Z', data: { message: 'Test delivery from Inventory Store.' } });
+    assert.deepEqual(JSON.parse(got!.body), { event: 'test', timestamp: '2026-12-15T12:00:00Z', data: { message: 'Test delivery from ItemLogistics.' } });
     assert.equal(got!.headers['x-inventorystore-event'], 'test');
     assert.match(String(got!.headers['x-inventorystore-signature']), /^sha256=[0-9a-f]{64}$/);
     assert.match(String(got!.headers['x-itemlogistics-delivery']), /^[0-9a-f]{32}$/);

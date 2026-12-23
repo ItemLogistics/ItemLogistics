@@ -15,7 +15,7 @@ import { tail } from './tail.ts';
 export type Active = 'Dashboard' | 'Inventory' | 'Clients' | 'Reports' | 'Settings' | 'UserGuide';
 
 export interface Frame {
-    /** ViewData["Title"]: the page's title before " - Inventory Store" */
+    /** ViewData["Title"]: the page's title before " - ItemLogistics" */
     readonly title: string | null;
     readonly active: Active | null;
 }

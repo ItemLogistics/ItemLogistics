@@ -5,7 +5,7 @@ import { attrs, html, join, type Html } from '../../../pages/html.ts';
 import { layout } from '../../../pages/layout/index.ts';
 import type { InventoryList, InventoryQuery } from '../data.ts';
 import { addWindow } from './add-window.ts';
-import { itemTable, noItems, type Shown } from './table.ts';
+import { emptyInventory, itemTable, noItems, type Shown } from './table.ts';
 import { deleteWindow, importWindow, metadataWindow } from './windows.ts';
 
 export interface InventoryView extends Shown {
@@ -93,7 +93,9 @@ export function* inventoryBody(ctx: PageContext, view: InventoryView): Generator
     yield top(ctx, query.open, canWrite);
     if (query.message !== null) yield message(query.message);
     yield filters(ctx, query, list);
-    if (list.rows.length === 0) yield noItems(ctx.texts, canWrite);
+    // Without a search, total counts every item there is
+    if (list.total === 0 && query.search === null) yield emptyInventory(ctx.texts, canWrite);
+    else if (list.rows.length === 0) yield noItems(ctx.texts, canWrite);
     else {
         yield* itemTable(ctx, list.rows, view);
         yield countLine(ctx, query, list);

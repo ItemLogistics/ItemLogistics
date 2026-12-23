@@ -34,7 +34,7 @@ test('ntfy: the path is the topic, the text plain, Title, Priority, Tags, and Be
     assert.equal(first!.headers['content-type'], 'text/plain; charset=utf-8');
     assert.deepEqual([first!.headers['title'], first!.headers['priority'], first!.headers['tags']], ['Test Notification', 'default', 'bell']);
     assert.equal(first!.headers['authorization'], 'Bearer tk_1');
-    assert.equal(first!.body, 'This is a test notification from Inventory Store.');
+    assert.equal(first!.body, 'This is a test notification from ItemLogistics.');
     assert.equal(second!.headers['authorization'], undefined, 'a blank token is no token');
 });
 

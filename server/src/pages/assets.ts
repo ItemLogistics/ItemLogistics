@@ -1,4 +1,4 @@
-// The addresses of the app's own scripts and style sheets with their version (#65 step 8): asset('/js/site.js') is
+// The addresses of the app's own scripts, style sheets and icons with their version (#65 step 8): asset('/js/site.js') is
 // /js/site.js?v=<base64url of the file's SHA-256>, as asp-append-version writes it, so a browser loads a changed file
 // at once and keeps an unchanged one. Only the files of ASSETS are known, never a path from a request; each hash is
 // kept until the file's size or time changes.
@@ -14,8 +14,12 @@ import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { moduleScripts, webFile } from './module-scripts.ts';
 
-/** Every file the pages link with a version. A page that links another adds it here. */
+/** The icons only the manifests name (modules/app-manifest). */
+export const MANIFEST_ICONS = ['/img/icon-192.png', '/img/icon-512.png', '/img/icon-maskable-192.png', '/img/icon-maskable-512.png'] as const;
+
+/** Every file the pages and the manifests link with a version. A page that links another adds it here. */
 export const ASSETS = [
+    '/favicon.ico', '/favicon.svg', '/img/apple-touch-icon.png', ...MANIFEST_ICONS,
     '/css/phone.css', '/css/site.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-detail.js', '/js/inventory-import.js', '/js/inventory-list.js',

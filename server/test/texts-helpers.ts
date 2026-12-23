@@ -18,8 +18,8 @@ export function repositoryTexts(): Texts {
 const KEY = 'test-key-'.padEnd(43, 'k');
 
 // Sends a GET to the app as the front does: with the key and the given internal headers.
-export function forwarded(): (path: string, headers?: Record<string, string>) => Promise<Response> {
-    const app: Hono = createApp(KEY, repositoryTexts(), () => {});
+export function forwarded(options: Parameters<typeof createApp>[3] = {}): (path: string, headers?: Record<string, string>) => Promise<Response> {
+    const app: Hono = createApp(KEY, repositoryTexts(), () => {}, options);
     return async (path, headers = {}) => app.request(path, { headers: { [KEY_HEADER]: KEY, ...headers } });
 }
 

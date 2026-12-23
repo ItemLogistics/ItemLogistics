@@ -85,7 +85,7 @@ const roomText = (t: Translate, { folder, free, need }: Room): string =>
 /** Why nothing was restored, in the admin's language. */
 export function problemText(t: Translate, problem: NonNullable<Outcome>): string {
     switch (problem.code) {
-        case 'not-intact': return t('This file is not an intact backup of Inventory Store. Nothing was changed.');
+        case 'not-intact': return t('This file is not an intact backup of ItemLogistics. Nothing was changed.');
         case 'room': return roomText(t, problem.room);
         case 'wipe-room': return t('The uploaded backup could not be rebuilt: {0} has {1} MB free, {2} MB are needed. Free some space and restore again. The data in use was not changed.',
             problem.room.folder, problem.room.free, problem.room.need);

@@ -1,12 +1,15 @@
 <div align="center">
 
-<img src="docs/favicon.svg" alt="App icon" width="72" height="72">
-
-# ItemLogistics
+<h1>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/images/lockup-dark.svg">
+<img src="docs/images/lockup-light.svg" alt="ItemLogistics" width="376" height="64">
+</picture>
+</h1>
 
 Inventory software for small teams, on your own Linux server, used in the browser.
 
-[![Release: v26.1223.1314-il](https://img.shields.io/badge/release-v26.1223.1314--il-2563eb.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
+[![Release: v26.1223.1314-il](https://img.shields.io/badge/release-v26.1223.1314--il-0f5561.svg)](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/releases)
 [![Server: Debian or Ubuntu](https://img.shields.io/badge/server-Debian%20%7C%20Ubuntu-444.svg)](docs/install.md#requirements)
 [![Languages: English and German](https://img.shields.io/badge/languages-English%20%7C%20German-444.svg)](#features)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -23,9 +26,9 @@ browser, on a PC, a tablet or a phone in the same network. Nothing is installed 
 up, it works without internet.
 
 > [!NOTE]
-> ItemLogistics is a fork of [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) (MIT). Inside, the
-> app is still named Inventory Store (page titles, file names, the start script `InventoryStore.App`, the `INVENTORYSTORE_*`
-> settings) until the code is renamed.
+> ItemLogistics is a fork of [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) (MIT). A few
+> technical names still come from it, such as the start script `InventoryStore.App`, the `INVENTORYSTORE_*` settings and the
+> `X-InventoryStore-*` headers of the webhooks.
 
 ## Screenshots
 
@@ -219,6 +222,7 @@ Layout of the repository, build, tests and CI: [docs/development.md](docs/develo
 | [https-local-ca.md](docs/https-local-ca.md) ([German](docs/https-local-ca.de.md)) | HTTPS without internet, with the server's own certificate authority |
 | [api.md](docs/api.md) | the Public API and the health check |
 | [development.md](docs/development.md) | layout, build, tests, CI |
+| [brand.md](docs/brand.md) | logo, name and colours |
 | [linux-tests.md](docs/linux-tests.md) | the container tests of installing and updating |
 | [offline-updates.md](docs/offline-updates.md), [update-signing.md](docs/update-signing.md) | how signed updates are designed, and how a release is signed |
 

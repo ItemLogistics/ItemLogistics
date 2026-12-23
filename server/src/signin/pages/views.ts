@@ -4,6 +4,7 @@
 // tests find what they found before. The forms of 8i and 8j are written as Razor's
 // tag helpers wrote them: the data-val attributes of each field's rules, the validation span (field-validation-valid,
 // or field-validation-error with the message and input-validation-error on the field), and the antiforgery field last.
+import { APP_NAME, mark } from '../../pages/brand.ts';
 import type { PageContext } from '../../pages/context.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { layout } from '../../pages/layout/index.ts';
@@ -28,8 +29,8 @@ export function loginBody(ctx: PageContext, view: LoginView): Html {
     <div class="card shadow-sm" style="width: 400px;">
         <div class="card-body p-4">
             <div class="text-center mb-4">
-                <i class="bi bi-box-seam display-4 text-primary"></i>
-                <h2 class="mt-2">Inventory Store</h2>
+                ${mark(56)}
+                <h2 class="mt-2">${APP_NAME}</h2>
             </div>
 
 ${view.success === null ? '' : html`                <div class="alert alert-success">${view.success}</div>
@@ -102,8 +103,8 @@ const CARD_START = html`
     <div class="card shadow-sm" style="width: 400px;">
         <div class="card-body p-4">
             <div class="text-center mb-4">
-                <i class="bi bi-box-seam display-4 text-primary"></i>
-                <h2 class="mt-2">Inventory Store</h2>
+                ${mark(56)}
+                <h2 class="mt-2">${APP_NAME}</h2>
             </div>
 
 `;
@@ -210,12 +211,12 @@ export function setupBody(ctx: PageContext, view: SetupView): Html {
     const options = join(view.zones.map((z) => html`
                                 ${option(z.id, z.display)}`));
     return html`
-<div class="min-vh-100 d-flex align-items-center justify-content-center bg-light">
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary">
     <div class="card shadow-sm" style="width: 460px;">
         <div class="card-body p-4">
             <div class="text-center mb-4">
-                <i class="bi bi-box-seam display-4 text-primary"></i>
-                <h2 class="mt-2 mb-1">${t('Welcome to Inventory Store')}</h2>
+                ${mark(56)}
+                <h2 class="mt-2 mb-1">${t('Welcome to ItemLogistics')}</h2>
                 <p class="text-muted">${t('Create an admin account to get started.')}</p>
             </div>
 
