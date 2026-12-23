@@ -14,11 +14,4 @@ public interface INumberTemplateService
     // The numbers given stay, and the categories that used it lose only their template
     Task DeleteAsync(int id);
     Task SetCategoryTemplateAsync(int categoryId, int? templateId);
-
-    /// <summary>
-    /// The next free numbers of the template, and the template moves on. None without a template or when the module is off.
-    /// Joins the stock transaction that saves the items, so a failed save leaves the template as it was.
-    /// </summary>
-    /// <param name="alsoInUse">Numbers that are not saved yet, such as the rows of an import</param>
-    Task<IReadOnlyList<string>> TakeManyAsync(int? templateId, NumberKind kind, int count, IReadOnlyCollection<string> alsoInUse);
 }

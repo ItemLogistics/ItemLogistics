@@ -1,8 +1,6 @@
-using System.Text;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Services;
 using InventoryStore.Domain.Entities;
-using InventoryStore.Domain.Enums;
 using InventoryStore.Tests.Fakes;
 
 namespace InventoryStore.Tests;
@@ -27,15 +25,14 @@ public class LocationRequiredTests
     {
         _categories.Categories.AddRange([_tools, _parts]);
         _locations = new LocationService(_places, _inventory, _activity, new FakeStockTransaction());
-        // The tags and the number templates are only used for tags and own numbers, which these tests never have.
-        _service = new InventoryService(_inventory, _activity, _categories, null!,
-            _locations, new SilentWebhookService(), new FakeStockTransaction(), null!);
+        // The tags are only used for tags, which these tests never have.
+        _service = new InventoryService(_inventory, _activity, _categories, null!, _locations, new FakeStockTransaction());
     }
 
     private async Task DeleteLocation(string name)
     {
         await _locations.FindOrCreateAsync(name);
-        await _locations.DeleteAsync((await _places.GetByNameAsync(name))!.Id, _inventory.Items.Count(i => i.Location == name), 1, "alex");
+        await _locations.DeleteAsync(_places.Locations.Single(l => l.Name == name).Id, _inventory.Items.Count(i => i.Location == name), 1, "alex");
     }
 
     private T Existing<T>(T item, string? location = null, Category? category = null, bool locationRequired = false) where T : InventoryItem
@@ -50,42 +47,14 @@ public class LocationRequiredTests
         return item;
     }
 
-    private Task<InventoryItemDto> Create(string? location, int? categoryId = null, bool locationRequired = false, ItemType type = ItemType.Reusable) =>
-        _service.CreateItemAsync(new CreateInventoryItemDto("Drill", 1, null, location, null, 0, type, null, categoryId, null,
-            LocationRequired: locationRequired), 1, "alex");
-
     private static async Task AssertRefused(string message, Func<Task> action) =>
         Assert.Equal(message, (await Assert.ThrowsAsync<InvalidOperationException>(action)).Message);
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("  ")]
-    public async Task CreatingWithoutALocation_IsRefused_WhenTheCategoryNeedsOne(string? location)
-    {
-        await AssertRefused(ToolsMessage, () => Create(location, ToolsId));
-        Assert.Empty(_inventory.Items);
-    }
-
-    [Fact]
-    public async Task CreatingWithoutALocation_IsRefused_WhenTheItemNeedsOne()
-    {
-        await AssertRefused(ItemMessage, () => Create(null, locationRequired: true));
-        Assert.Empty(_inventory.Items);
-    }
-
-    [Fact]
-    public async Task Creating_Works_WithALocationOrWhenNothingNeedsOne()
-    {
-        Assert.True((await Create("Shelf A", ToolsId, locationRequired: true)).LocationRequired);
-        Assert.False((await Create(null, PartsId)).LocationRequired);
-        Assert.Null((await Create(null)).Location);
-    }
 
     [Fact]
     public async Task Kits_NeverNeedALocation()
     {
-        await Create(null, ToolsId, locationRequired: true, ItemType.Kit);
-        var kit = Existing(new KitItem(), "Shelf A", _tools);
+        Existing(new KitItem(), category: _tools);
+        var kit = Existing(new KitItem(), "Shelf A", _tools, locationRequired: true);
 
         await DeleteLocation("Shelf A");
 
@@ -138,6 +107,9 @@ public class LocationRequiredTests
 
         await _service.SetItemLocationAsync(item.Id, "Shelf B", 1, "alex");
         Assert.Equal("Shelf B", item.Location);
+
+        var own = Existing(new ReusableItem(), "Shelf A", locationRequired: true);
+        await AssertRefused(ItemMessage, () => _service.SetItemLocationAsync(own.Id, null, 1, "alex"));
     }
 
     [Fact]
@@ -173,24 +145,6 @@ public class LocationRequiredTests
         await DeleteLocation("Shelf A");
 
         Assert.Null(item.Location);
-    }
-
-    [Fact]
-    public async Task Importing_FailsTheRowsWithoutALocationAndKeepsTheOthers()
-    {
-        const string csv = """
-            Type,Name,Quantity,MinimumQuantity,SKU,Location,Category
-            Reusable,Drill,1,0,,,Tools
-            Reusable,Saw,1,0,,Shelf A,Tools
-            Consumable,Screws,1,0,,,Parts
-            Consumable,Glue,1,0,,,New category
-            """;
-
-        var (imported, failed, errors) = await _service.ImportFromCsvAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)), 1, "alex");
-
-        Assert.Equal((3, 1), (imported, failed));
-        Assert.Equal($"Row 2: {ToolsMessage}", Assert.Single(errors));
-        Assert.Equal(["Saw", "Screws", "Glue"], _inventory.Items.Select(i => i.Name));
     }
 
     [Fact]

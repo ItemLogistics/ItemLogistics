@@ -46,36 +46,4 @@ public class TagRepository : ITagRepository
             await _context.SaveChangesAsync();
         }
     }
-
-    public async Task<List<Tag>> GetOrCreateByNamesAsync(IEnumerable<string> names)
-    {
-        // Normalise: trim, drop blanks, dedupe case-insensitively.
-        var wanted = names
-            .Select(n => n?.Trim() ?? string.Empty)
-            .Where(n => n.Length > 0)
-            .GroupBy(n => n.ToLower())
-            .Select(g => g.First())
-            .ToList();
-
-        if (wanted.Count == 0) return new List<Tag>();
-
-        var lowered = wanted.Select(n => n.ToLower()).ToHashSet();
-        var existing = await _context.Tags
-            .Where(t => lowered.Contains(t.Name.ToLower()))
-            .ToListAsync();
-
-        var result = new List<Tag>(existing);
-        var have = existing.Select(t => t.Name.ToLower()).ToHashSet();
-
-        foreach (var name in wanted)
-        {
-            if (have.Contains(name.ToLower())) continue;
-            var tag = new Tag { Name = name };
-            _context.Tags.Add(tag);
-            result.Add(tag);
-        }
-
-        await _context.SaveChangesAsync();
-        return result;
-    }
 }

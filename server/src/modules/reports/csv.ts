@@ -62,7 +62,8 @@ export function lostCsv(rows: readonly LostRow[], lang: string, signal?: AbortSi
 }
 
 function inventoryCell(text: string | null): string {
-    const cell = guarded(text ?? '');
+    // A text that has such an apostrophe itself gets one more, for the import to take off
+    const cell = /^'+[=+\-@\t\r\n＝＋－＠]/.test(text ?? '') ? `'${text}` : guarded(text ?? '');
     return /[,"\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }
 

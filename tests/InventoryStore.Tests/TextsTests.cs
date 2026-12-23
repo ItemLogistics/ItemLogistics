@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text.Json;
 using InventoryStore.Application.Localization;
 
 namespace InventoryStore.Tests;
@@ -44,18 +43,4 @@ public class TextsTests
         Assert.Equal(text, T(text));
     }
 
-    // The rows of tests/fixtures/date-input.json, read by Node's test too; a row with an offset runs where the local zone has its zone's rules (Etc/UTC is UTC)
-    private static bool InZone(string zone) => TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var z) && z.HasSameRules(TimeZoneInfo.Local);
-    public static IEnumerable<object?[]> DateRows() =>
-        JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "date-input.json"))).RootElement.GetProperty("rows").EnumerateArray()
-            .Where(row => !row.TryGetProperty("zone", out var zone) || InZone(zone.GetString()!))
-            .Select(row => new object?[] { row.GetProperty("text").GetString(), row.GetProperty("date").GetString() });
-
-    [Theory]
-    [MemberData(nameof(DateRows))]
-    public void DateInput_MeansTheSameInEveryLanguage(string? text, string? date)
-    {
-        foreach (var culture in new[] { "en", "de", "en-GB" })
-            Assert.Equal(date, In(culture, () => DateInput.Parse(text)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
-    }
 }

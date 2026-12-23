@@ -35,6 +35,12 @@ export function moduleRefused(c: Context, db: DbAccess | null, key: string): Res
  * How long a booking of this request may still be saved: 12 s after the .NET app sent it on, so never after the app gave up
  * (15 s, NodeForwarding) and told the client that it failed. The end of the connection (signal) comes too late to rely on: the
  * app may answer before it closes. Without a readable time nothing is booked.
+ *
+ * The app's 15 s begin again with every piece of a body it sends on, so a long upload counts from waitedAt (upload.ts), the
+ * last moment at which it was still under way.
  */
-export const bookingTime = (c: Context): WriteOptions =>
-    ({ deadlineMs: Math.min(WRITE_DEADLINE_MS, WRITE_DEADLINE_MS - (sentMsAgo(c) ?? Infinity)), signal: c.req.raw.signal });
+export function bookingTime(c: Context, waitedAt: number | null = null): WriteOptions {
+    const sent = sentMsAgo(c);
+    const ago = sent === null ? Infinity : waitedAt === null ? sent : Math.min(sent, performance.now() - waitedAt);
+    return { deadlineMs: Math.min(WRITE_DEADLINE_MS, WRITE_DEADLINE_MS - ago), signal: c.req.raw.signal };
+}

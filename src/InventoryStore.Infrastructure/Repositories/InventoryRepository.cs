@@ -32,13 +32,6 @@ public class InventoryRepository : IInventoryRepository
             .Include("Components.ComponentItem")
             .FirstOrDefaultAsync(i => i.Id == id);
 
-    public async Task<InventoryItem> CreateAsync(InventoryItem item)
-    {
-        _context.InventoryItems.Add(item);
-        await _context.SaveChangesAsync();
-        return item;
-    }
-
     public async Task UpdateAsync(InventoryItem item)
     {
         _context.InventoryItems.Update(item);

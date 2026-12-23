@@ -78,7 +78,8 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
 - **Visitor:** the .NET app sends the visitor's language (`en`, `de`), as it resolved it, in `X-Internal-Culture`, and
   for a signed-in visitor the roles, separated by commas, in `X-Internal-Roles` (no such header: not signed in) and who it is
   in `X-Internal-User`: base64url of the JSON `{id, username, account}`, the login name, never the display name. Without a
-  readable one a booking answers 503. 12 s after `X-Internal-Sent` (monotonic clock, ns) Node books nothing.
+  readable one a booking answers 503. 12 s after `X-Internal-Sent` (monotonic clock, ns) Node books nothing;
+  the import of items counts from the end of its upload (`src/lib/upload.ts`).
   The app removes the client's `X-Internal-*` and proxy headers and those of Node's answers (`X-Internal-Reload`, values
   separated by commas: `timezone`, the app reads its stored zone again; `tunnels`, it stops a running tunnel before the answer goes on).
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
@@ -203,9 +204,9 @@ and on another build with the same data (p50, p95); the p95 may grow by less tha
 
 Pushes to ntfy, webhooks and (from #13) mail go through a queue in the shared database (`src/db/notify-queue.ts`, tables
 of m0004). A change writes a row of `Notifications` (`Kind` `notice` or `event`, `Name`, the JSON `Payload`) in its own
-transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. Since #65
-step 6c the .NET app sends nothing itself: `QueuedMessages` (Infrastructure) writes the rows of a stock change inside
-its transaction, right before the commit (`StockTransaction`), so a message that cannot be written fails the change and
+transaction; the sender fans each one out into `NotificationDeliveries`, one per target, and sends them. The .NET
+app sends nothing itself, and since step 10i no change of it has a message: `bookStock` (`src/stock/change.ts`) writes the
+rows of a stock change inside its transaction, right before the commit, so a message that cannot be written fails the change and
 a failed change leaves no message; a sign-in writes its `login` notice with its session (`signin/pages/login.ts`). An
 idle tick only reads and takes no write lock.
 
@@ -472,14 +473,11 @@ level. Without a Node that can do this, the app does not start, and a restore is
 ## One database file
 
 Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node every booking (the routes in
-`src/modules/stock`, rules in `src/stock`: one item, since 10c scanned lists, since 10e kits and maintenance) and the
-clients (`src/modules/clients`, step 10f), .NET the item form and the import. Both give numbers from the number templates,
-Node those of the clients and .NET those of the items, each in its stock change. Node reads the stock tables in one read
-transaction for each answer. The file
-10c), the clients (`src/modules/clients`, step 10f) and items made, edited, deleted and converted, with the category and
-the quick-add (`item-routes.ts` there, step 10i), .NET the rest (kits, maintenance, the CSV import of items, the public
-flag and the category and tag of an item in Settings). Both give numbers from the number templates, .NET only those of
-the import, each in its stock change. Node reads them in one read transaction for each answer. The file
+`src/modules/stock`, rules in `src/stock`: one item, since 10c scanned lists, since 10e kits and maintenance), the clients
+(`src/modules/clients`, step 10f) and since step 10i all that makes, edits, deletes or converts an item, with the category
+and the quick-add (`item-routes.ts` there) and the CSV import (`src/modules/inventory`); .NET only the public flag, the
+category, the tag and the location of an item in Settings. The numbers from the number templates are given by Node alone,
+in its stock changes. Node reads the stock tables in one read transaction for each answer. The file
 runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the

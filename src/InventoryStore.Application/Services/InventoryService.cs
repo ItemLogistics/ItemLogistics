@@ -1,4 +1,3 @@
-using System.Text;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Localization;
@@ -15,9 +14,7 @@ public class InventoryService : IInventoryService
     private readonly ICategoryRepository _categoryRepository;
     private readonly ITagRepository _tagRepository;
     private readonly ILocationService _locations;
-    private readonly IWebhookService _webhooks;
     private readonly IStockTransaction _stock;
-    private readonly INumberTemplateService _numbers;
 
     public InventoryService(
         IInventoryRepository inventoryRepository,
@@ -25,26 +22,15 @@ public class InventoryService : IInventoryService
         ICategoryRepository categoryRepository,
         ITagRepository tagRepository,
         ILocationService locations,
-        IWebhookService webhooks,
-        IStockTransaction stock,
-        INumberTemplateService numbers)
+        IStockTransaction stock)
     {
         _inventoryRepository  = inventoryRepository;
         _activityLogRepository = activityLogRepository;
         _categoryRepository   = categoryRepository;
         _tagRepository        = tagRepository;
         _locations            = locations;
-        _webhooks             = webhooks;
         _stock                = stock;
-        _numbers              = numbers;
     }
-
-    // Takes the payload as it is now, not as it is when the message goes out.
-    private void Webhook(string eventName, object payload) =>
-        _stock.AfterCommit(() => _webhooks.DispatchAsync(eventName, payload));
-
-    private static object ItemPayload(InventoryItem item) =>
-        new { id = item.Id, name = item.Name, sku = item.SKU, quantity = item.Quantity };
 
     public async Task<IEnumerable<InventoryItemDto>> GetAllItemsAsync()
         => (await _inventoryRepository.GetAllAsync()).Select(MapToDto);
@@ -69,61 +55,10 @@ public class InventoryService : IInventoryService
     }
 
     // A location that was not changed stays as it is written, even if another one differs only in upper and lower case.
-    private async Task<string?> LocationNameAsync(string? entered, string? current = null) =>
+    private async Task<string?> LocationNameAsync(string? entered, string? current) =>
         string.IsNullOrWhiteSpace(entered)          ? null
         : entered.Trim() == current?.Trim()         ? current
         : await _locations.FindOrCreateAsync(entered);
-
-    public Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username) =>
-        CreateItemAsync(dto, userId, username, []);
-
-    /// <param name="notSavedYet">Numbers a template must not give, such as the SKUs in the rows of an import</param>
-    private Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username,
-        IReadOnlyCollection<string> notSavedYet) => _stock.RunAsync(async () =>
-    {
-        InventoryItem item = dto.ItemType switch
-        {
-            ItemType.Reusable => new ReusableItem(),
-            ItemType.Kit      => new KitItem { AllowPartial = dto.AllowPartial },
-            _                 => new ConsumableItem()
-        };
-
-        await EnsureLocationAsync(item, dto.Location, dto.CategoryId, dto.LocationRequired);
-
-        item.Name            = dto.Name.Trim();
-        item.Quantity        = dto.Quantity;
-        item.Description     = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
-        item.Location        = await LocationNameAsync(dto.Location);
-        item.LocationRequired = dto.LocationRequired;
-        // A typed or scanned code comes first
-        item.SKU             = string.IsNullOrWhiteSpace(dto.SKU) ? await OwnNumberAsync(dto.NumberTemplateId, notSavedYet) : dto.SKU.Trim();
-        item.MinimumQuantity = dto.MinimumQuantity;
-        item.ScanWarning        = string.IsNullOrWhiteSpace(dto.ScanWarning) ? null : dto.ScanWarning.Trim();
-        item.CategoryId         = dto.CategoryId;
-        item.ExpiryDate         = dto.ExpiryDate;
-        item.SelectedMetadataId = dto.SelectedMetadataId;
-        item.CreatedByUserId    = userId;
-        item.CreatedAt       = DateTime.UtcNow;
-        item.UpdatedAt       = DateTime.UtcNow;
-
-        if (dto.Tags is { Count: > 0 })
-            item.Tags = await _tagRepository.GetOrCreateByNamesAsync(dto.Tags);
-
-        var created = await _inventoryRepository.CreateAsync(item);
-
-        await _activityLogRepository.CreateAsync(new ActivityLog
-        {
-            UserId = userId, Username = username,
-            Action = "Created", EntityType = "InventoryItem", EntityId = created.Id,
-            Details = $"Created {dto.ItemType} item '{created.Name}'"
-        });
-
-        Webhook("item.created", new { item = ItemPayload(created), actor = username });
-        return MapToDto(created);
-    });
-
-    private async Task<string?> OwnNumberAsync(int? templateId, IReadOnlyCollection<string> notSavedYet) =>
-        templateId is null ? null : (await _numbers.TakeManyAsync(templateId, NumberKind.Item, 1, notSavedYet)).FirstOrDefault();
 
     public Task SetItemPublicAsync(int id, bool isPublic) => _stock.RunAsync(async () =>
     {
@@ -255,169 +190,4 @@ public class InventoryService : IInventoryService
             Details = $"'{item.Name}' tag '{tagName}' {(assigned ? "added" : "removed")}"
         });
     });
-
-    public async Task<(int Imported, int Failed, IReadOnlyList<string> Errors)> ImportFromCsvAsync(
-        Stream csvStream, int userId, string username, bool giveNumbers = false)
-    {
-        var errors = new List<string>();
-        int imported = 0, failed = 0;
-
-        var categories = (await _categoryRepository.GetAllAsync()).ToList();
-
-        using var reader = new System.IO.StreamReader(csvStream);
-        var header = await reader.ReadLineAsync();
-        if (header is null) return (0, 0, errors);
-
-        var lines = new List<string>();
-        for (string? read; (read = await reader.ReadLineAsync()) is not null; ) lines.Add(read);
-
-        // A SKU in a later row must not be given to an earlier row without one
-        var skusInFile = giveNumbers
-            ? lines.Select(ParseCsvLine).Where(c => c.Length > 4 && !string.IsNullOrWhiteSpace(c[4])).Select(c => c[4].Trim())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase)
-            : [];
-
-        int lineNum = 1;
-        foreach (var line in lines)
-        {
-            lineNum++;
-            if (string.IsNullOrWhiteSpace(line)) continue;
-
-            var cols = ParseCsvLine(line);
-            if (cols.Length < 2)
-            {
-                errors.Add(T("Row {0}: too few columns.", lineNum));
-                failed++;
-                continue;
-            }
-
-            var typeStr  = cols.Length > 0 ? cols[0].Trim() : "";
-            var name     = cols.Length > 1 ? cols[1].Trim() : "";
-            var qtyStr   = cols.Length > 2 ? cols[2].Trim() : "0";
-            var minStr   = cols.Length > 3 ? cols[3].Trim() : "0";
-            var sku        = cols.Length > 4 ? cols[4].Trim() : null;
-            var location   = cols.Length > 5 ? cols[5].Trim() : null;
-            var catName    = cols.Length > 6 ? cols[6].Trim() : null;
-            var expiryStr  = cols.Length > 7 ? cols[7].Trim() : null;
-            var desc       = cols.Length > 8 ? cols[8].Trim() : null;
-            var warning    = cols.Length > 9 ? cols[9].Trim() : null;
-            var tagsStr    = cols.Length > 10 ? cols[10].Trim() : null;
-
-            var tagNames = string.IsNullOrWhiteSpace(tagsStr)
-                ? new List<string>()
-                : tagsStr.Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                errors.Add(T("Row {0}: Name is required.", lineNum));
-                failed++;
-                continue;
-            }
-
-            ItemType itemType;
-            if (string.Equals(typeStr, "Reusable", StringComparison.OrdinalIgnoreCase))
-                itemType = ItemType.Reusable;
-            else if (string.Equals(typeStr, "Consumable", StringComparison.OrdinalIgnoreCase))
-                itemType = ItemType.Consumable;
-            else if (string.Equals(typeStr, "Kit", StringComparison.OrdinalIgnoreCase))
-            {
-                errors.Add(T("Row {0}: Kits can't be imported from CSV; build them in the app.", lineNum));
-                failed++;
-                continue;
-            }
-            else
-            {
-                errors.Add(T("Row {0}: Type must be 'Reusable' or 'Consumable' (got '{1}').", lineNum, typeStr));
-                failed++;
-                continue;
-            }
-
-            if (!int.TryParse(qtyStr, out var qty) || qty < 0)
-            {
-                errors.Add(T("Row {0}: Quantity must be a non-negative integer.", lineNum));
-                failed++;
-                continue;
-            }
-
-            int.TryParse(minStr, out var minQty);
-
-            var expiryDate = DateInput.Parse(expiryStr);
-            if (!string.IsNullOrWhiteSpace(expiryStr) && expiryDate is null)
-            {
-                errors.Add(T("Row {0}: ExpiryDate must look like 2026-12-31 (got '{1}').", lineNum, expiryStr));
-                failed++;
-                continue;
-            }
-
-            // Resolve category by name, creating it if needed
-            int? categoryId = null, numberTemplateId = null;
-            if (!string.IsNullOrWhiteSpace(catName))
-            {
-                var cat = categories.FirstOrDefault(c =>
-                    string.Equals(c.Name, catName, StringComparison.OrdinalIgnoreCase));
-                if (cat is null)
-                {
-                    cat = await _categoryRepository.CreateAsync(new Category { Name = catName });
-                    categories.Add(cat);
-                }
-                categoryId = cat.Id;
-                // Rows without a SKU get the next number of the template of their category
-                if (giveNumbers) numberTemplateId = cat.NumberTemplateId;
-            }
-
-            try
-            {
-                await CreateItemAsync(new CreateInventoryItemDto(
-                    name, qty, string.IsNullOrWhiteSpace(desc) ? null : desc,
-                    string.IsNullOrWhiteSpace(location) ? null : location,
-                    string.IsNullOrWhiteSpace(sku) ? null : sku,
-                    minQty, itemType,
-                    string.IsNullOrWhiteSpace(warning) ? null : warning,
-                    categoryId, expiryDate, null, tagNames, NumberTemplateId: numberTemplateId), userId, username, skusInFile);
-                imported++;
-            }
-            catch (Exception ex)
-            {
-                errors.Add(T("Row {0}: {1}", lineNum, ex.Message));
-                failed++;
-            }
-        }
-
-        return (imported, failed, errors);
-    }
-
-    private static string[] ParseCsvLine(string line)
-    {
-        var fields = new List<string>();
-        int i = 0;
-        while (i < line.Length)
-        {
-            if (line[i] == '"')
-            {
-                i++;
-                var sb = new StringBuilder();
-                while (i < line.Length)
-                {
-                    if (line[i] == '"')
-                    {
-                        i++;
-                        if (i < line.Length && line[i] == '"') { sb.Append('"'); i++; }
-                        else break;
-                    }
-                    else { sb.Append(line[i]); i++; }
-                }
-                fields.Add(sb.ToString());
-                if (i < line.Length && line[i] == ',') i++;
-            }
-            else
-            {
-                int start = i;
-                while (i < line.Length && line[i] != ',') i++;
-                fields.Add(line[start..i]);
-                if (i < line.Length) i++;
-            }
-        }
-        // The export puts an apostrophe before a cell a spreadsheet would run (server/src/lib/csv.ts guarded)
-        return fields.Select(f => f.Length > 1 && f[0] == '\'' && "=+-@\t\r\n＝＋－＠".Contains(f[1]) ? f[1..] : f).ToArray();
-    }
 }

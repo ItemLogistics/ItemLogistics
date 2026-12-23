@@ -1,7 +1,6 @@
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Domain.Entities;
-using InventoryStore.Domain.Enums;
 using InventoryStore.Tests.Fakes;
 using Microsoft.EntityFrameworkCore;
 
@@ -65,22 +64,27 @@ public class LocationTests : IAsyncLifetime
         var first  = await NewItem("regal ä");
         var second = await NewItem("Bin 12");
 
-        Assert.Equal("Regal Ä", first.Location);
-        Assert.Equal("Bin 12", second.Location);
+        Assert.Equal("Regal Ä", first);
+        Assert.Equal("Bin 12", second);
         Assert.Equal("Bin 12 1, Regal Ä 1", await List());
     }
 
-    private Task<InventoryItemDto> NewItem(string? location) => _db.Use<IInventoryService, InventoryItemDto>(s =>
-        s.CreateItemAsync(new CreateInventoryItemDto("New", 1, null, location, null, 0, ItemType.Reusable, null, null, null), 1, "alex"));
+    // The place typed on the Settings page for an item without one, as it is stored
+    private async Task<string?> NewItem(string location)
+    {
+        var item = await Item("New", null);
+        await Change((IInventoryService s) => s.SetItemLocationAsync(item, location, 1, "alex"));
+        return await PlaceOf(item);
+    }
 
     [Fact]
-    public async Task WhenBothSpellingsExist_ANewItemKeepsItsOwn()
+    public async Task WhenBothSpellingsExist_AnItemGetsItsOwn()
     {
         await Item("Drill", "Shelf A");
         await Item("Saw", "shelf a");
         await AddLocationsInUse();
 
-        Assert.Equal("shelf a", (await NewItem("shelf a")).Location);
+        Assert.Equal("shelf a", await NewItem("shelf a"));
     }
 
     [Fact]

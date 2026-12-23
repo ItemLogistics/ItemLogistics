@@ -72,12 +72,11 @@ public class StockTransactionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AFailureInTheMiddle_LeavesNothingBehindAndSendsNothing()
+    public async Task AFailureInTheMiddle_LeavesNothingBehind()
     {
         var drill = await _db.AddAsync(new ReusableItem { Name = "Drill", Quantity = 5 });
         var screws = await _db.AddAsync(new ConsumableItem { Name = "Screws", Quantity = 20 });
         var open = await CheckOut(drill);
-        _db.Messages.Queued.Clear();
         _db.Failure.On = true;
 
         Func<Task>[] actions = [() => CheckOut(drill), () => CheckIn(open), () => Consume(screws)];
@@ -87,7 +86,6 @@ public class StockTransactionTests : IAsyncLifetime
         Assert.Equal(20, (await _db.ItemAsync<ConsumableItem>(screws)).Quantity);
         Assert.Equal(0, await _db.Read(db => db.StockMovements.CountAsync()));
         Assert.Empty(await _db.DifferencesAsync());
-        Assert.Empty(_db.Messages.Queued);
     }
 
     [Fact]
@@ -107,19 +105,6 @@ public class StockTransactionTests : IAsyncLifetime
         Assert.Equal("Kim", Assert.Single(await _db.Read(db => db.CheckoutRecords.ToListAsync())).CheckedOutBy);
     }
 
-    [Fact]
-    public async Task MessagesAreQueuedWithTheChange_AndAFailedMessageFailsIt()
-    {
-        var drill = await _db.AddAsync(new ReusableItem { Name = "Drill", Quantity = 5 });
-
-        await CheckOut(drill, 2);
-        Assert.Equal(["item.booked", "item.checkout"], _db.Messages.Queued);
-
-        _db.Messages.Fails = true;
-        await Assert.ThrowsAsync<Microsoft.Data.Sqlite.SqliteException>(() => CheckOut(drill));
-        Assert.Equal(2, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -132,7 +117,6 @@ public class StockTransactionTests : IAsyncLifetime
             var both = services.GetRequiredService<IStockTransaction>().RunAsync(async () =>
             {
                 await services.CheckOut(drill);
-                Assert.Empty(_db.Messages.Queued);
                 // Handling the error here must not save the first half.
                 try { await services.CheckOut(drill, secondFails ? 9 : 1); }
                 catch (InvalidOperationException) { }
@@ -142,7 +126,6 @@ public class StockTransactionTests : IAsyncLifetime
         });
 
         Assert.Equal(secondFails ? 0 : 2, (await _db.ItemAsync<ReusableItem>(drill)).CheckedOutCount);
-        Assert.Equal(secondFails ? 0 : 4, _db.Messages.Queued.Count);
         Assert.Empty(await _db.DifferencesAsync());
     }
 

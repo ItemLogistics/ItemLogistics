@@ -15,17 +15,14 @@ public sealed class StockDatabase : IAsyncLifetime
     public string File { get; }
     private readonly ServiceProvider _services;
 
-    public RecordingMessages Messages { get; } = new();
     public FailureSwitch Failure { get; } = new();
 
-    // queue: the messages go into the app's queue table (QueuedMessages, #65 step 6) instead of to Messages.
-    public StockDatabase(bool queue = false)
+    public StockDatabase()
     {
         File = Path.Combine(Path.GetTempPath(), $"stock-{Guid.NewGuid():N}.db");
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddInfrastructure($"Data Source={File}");
-        if (!queue) services.AddSingleton<IWebhookService>(Messages);
         services.AddSingleton<IHostingMode, SelfHosted>();
         services.AddSingleton(Failure);
         services.AddScoped<IActivityLogRepository, BreakableActivityLog>();

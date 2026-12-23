@@ -1,15 +1,13 @@
 // Phase B, what the inventory list sends to make, change and delete items (/api/inventory/..., Node since #65 step 10i),
 // kits and their members (/api/inventory/kit, Node since step 10e), each on rows of its own (lib/page-fixtures.mjs), as Admin
-// or Manager. The answers are JSON without a message, so English only, except the CSV import (/Inventory?handler=ImportCsv):
-// it redirects with its message in the query, and as the
-// rows it writes do not depend on the language it is sent in both, with a file of its own each. The refusals are in
+// or Manager. The answers are JSON without a message, so English only, except the CSV import (import): it
+// answers with its message, and as the rows it writes do not depend on the language it is sent in both, with a file of its own each. The refusals are in
 // cases/unsafe-pages-inventory.mjs.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { P } from '../lib/page-fixtures.mjs';
 
 const { item, template } = P;
-const post = (name, handler, form, more = {}) =>
-    ({ name, path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', identity: 'manager', ...more });
+const load = (name, form, more) => ({ name, path: '/api/inventory/import', form, owner: '/Inventory', identity: 'manager', ...more });
 const member = (name, action, json) => ({ name, path: `/api/inventory/kit/${action}`, json, owner: '/Inventory', identity: 'manager' });
 const api = (name, action, json, more = {}) => ({ name, path: `/api/inventory/${action}`, json, identity: 'manager', ...more });
 const csv = (name, rows) => ({
@@ -56,7 +54,7 @@ export default [
     api('create-category', 'categories', { name: 'P Quick Category', color: '#123456' }),
     // A row with a SKU and a new tag, a row without one in a category whose template gives it a number (at a new
     // location), and a kit, which is refused: the message counts and names the failed row
-    post('import-csv-en', 'ImportCsv', { giveNumbers: 'true' }, {
+    load('import-csv-en', { giveNumbers: 'true' }, {
         identity: 'admin',
         files: csv('items-en.csv', [
             'Consumable,P Import Tape,20,5,P-IMP-1,Shelf A,Cables,2027-01-31,Grey tape,,p-import',
@@ -65,5 +63,5 @@ export default [
         ]),
     }),
     // A category that does not exist yet is made
-    post('import-csv-de', 'ImportCsv', {}, { lang: 'de', files: csv('items-de.csv', ['Consumable,P Import Gloves,100,10,,,P Import New Category']) }),
+    load('import-csv-de', {}, { lang: 'de', files: csv('items-de.csv', ['Consumable,P Import Gloves,100,10,,,P Import New Category']) }),
 ];

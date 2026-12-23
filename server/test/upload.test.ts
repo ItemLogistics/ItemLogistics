@@ -1,7 +1,11 @@
 // A file sent with a form (src/lib/upload.ts, #65 step 10i): which part is the file, the text fields beside it, and what is
 // refused: another body, one that is cut off, and too many bytes.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { connect, type AddressInfo } from 'node:net';
 import test from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { readUpload, type Upload } from '../src/lib/upload.ts';
 
@@ -73,4 +77,33 @@ test('a file of the most bytes passes, one byte more is 413, and so is a body fa
     assert.equal(await upload(form(['csvFile', file(bytes(LIMIT + 1))])), 413);
     assert.equal(await upload(form(['csvFile', file('a')], ['note', 'x'.repeat(100_000)])), 413);
     assert.equal(await upload(bytes(200_000), { 'Content-Type': 'text/csv' }), 400, 'the type is looked at first');
+});
+
+test('waitedAt is the time before the rest of the body was sent, however long Node stood still after that', async (t) => {
+    const app = new Hono(), [body, headers] = raw(`${PART}--XX--\n`);
+    let started = (): void => undefined;
+    const reading = new Promise<void>((resolve) => { started = resolve; });
+    let result: Upload | 400 | 413 | undefined;
+    app.post('/', async (c) => {
+        started();
+        result = await readUpload(c, 'csvFile', LIMIT);
+        return c.text('');
+    });
+    const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1' });
+    t.after(() => server.close());
+    await once(server, 'listening');
+    const client = connect((server.address() as AddressInfo).port, '127.0.0.1');
+    t.after(() => client.destroy());
+    await once(client, 'connect');
+    const before = performance.now();
+    client.write(`POST / HTTP/1.1\r\nHost: x\r\nContent-Type: ${headers['Content-Type']!}\r\nContent-Length: ${body.length}\r\n\r\n${body.slice(0, 50)}`);
+    await reading;
+    await sleep(400);
+    const answered = once(client, 'data'), sent = performance.now();
+    client.write(body.slice(50)); // written to the connection at once, read after the standstill
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
+    await answered;
+    assert.ok(typeof result === 'object' && result.waitedAt !== null);
+    assert.equal(text(result), 'a,b');
+    assert.ok(result.waitedAt > before && result.waitedAt <= sent, `${result.waitedAt - before} ms, sent after ${sent - before} ms`);
 });

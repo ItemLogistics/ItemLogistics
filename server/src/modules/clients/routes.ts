@@ -22,8 +22,9 @@ import { csvRecords, fileText } from '../../lib/csv-read.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import { bookingTime, refused, SIGNED_IN } from '../../lib/guard.ts';
-import { bindBody, bodyUpTo, isJsonNull, type Fields } from '../../lib/json-body.ts';
+import { bindBody, isJsonNull, type Fields } from '../../lib/json-body.ts';
 import { switchOn } from '../../lib/settings.ts';
+import { readUpload } from '../../lib/upload.ts';
 import { urlEncode } from '../../lib/url-encode.ts';
 import { errorText } from '../../log.ts';
 import { pageContext, type PageDeps } from '../../pages/context.ts';
@@ -52,8 +53,6 @@ const NEW_CLIENT = { ...CLIENT, numberTemplateId: 'int?' } as const;
 const QUICK = { name: 'string?' } as const;
 
 const FILE_LIMIT = 2 * 1024 * 1024;
-/** The other fields of the form and the lines between its parts */
-const FORM_REST = 64 * 1024;
 /** The most characters a message takes in the address, written as %XX */
 const MESSAGE_LIMIT = 4000;
 
@@ -189,26 +188,10 @@ function shortened(message: string): string {
     return kept;
 }
 
-/**
- * The file of the import's form, and the template to give numbers from; null without a file, for an empty one, and for one
- * over 2 MB: of a larger body no more than that is kept.
- */
+/** The file of the import's form, and the template to give numbers from; null without a file, for an empty one, and for one over 2 MB. */
 async function uploaded(c: Context): Promise<{ file: Uint8Array; templateId: number | null } | null> {
-    const type = c.req.header('Content-Type') ?? '';
-    const body = await bodyUpTo(c.req.raw, FILE_LIMIT + FORM_REST);
-    if (body === null || !/^multipart\/form-data[ \t]*;/i.test(type)) return null;
-    let fields: [string, string | File][];
-    try {
-        fields = [...(await new Response(body as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': type } }).formData()).entries()] as [string, string | File][];
-    } catch {
-        return null;
-    }
-    const first = (name: string): string | File | undefined => fields.find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
-    const text = (name: string): string => {
-        const value = first(name);
-        return typeof value === 'string' ? trimNet(value) : '';
-    };
-    const file = first('csvFile');
-    if (file === undefined || typeof file === 'string' || file.name === '' || file.size === 0 || file.size > FILE_LIMIT) return null;
-    return { file: new Uint8Array(await file.arrayBuffer()), templateId: text('giveNumbers').toLowerCase() === 'true' ? routeInt(text('numberTemplateId')) : null };
+    const upload = await readUpload(c, 'csvFile', FILE_LIMIT);
+    if (typeof upload === 'number' || upload.file === null) return null;
+    const text = (name: string): string => trimNet(upload.form(name)[0] ?? '');
+    return { file: upload.file, templateId: text('giveNumbers').toLowerCase() === 'true' ? routeInt(text('numberTemplateId')) : null };
 }

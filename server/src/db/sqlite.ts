@@ -1,7 +1,7 @@
 // node:sqlite with the rules of the shared database file (server/README.md, "One database file"): one opener, writes in
 // BEGIN IMMEDIATE with a short wait and retries, integers bound as BigInt and dates in EF Core's format. Imports only
 // node: modules, like everything in src/db (db-frozen.test.ts checks it).
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
 export type Row = Record<string, unknown>;
@@ -27,11 +27,35 @@ export function openDb(file: string, options: OpenOptions = {}): Db {
     return db;
 }
 
-export const all = (db: Db, sql: string, ...params: SQLInputValue[]): Row[] => db.prepare(sql).all(...params) as Row[];
+const kept = new WeakMap<Db, Map<string, StatementSync>>();
+
+/** Runs work, which must not wait for anything, with each statement on this connection prepared once: for thousands of rows. */
+export function keepStatements<T>(db: Db, work: () => T): T {
+    if (kept.has(db)) return work();
+    kept.set(db, new Map());
+    try {
+        return work();
+    } finally {
+        kept.delete(db);
+    }
+}
+
+function statement(db: Db, sql: string): StatementSync {
+    const ready = kept.get(db);
+    if (ready === undefined) return db.prepare(sql);
+    let found = ready.get(sql);
+    if (found === undefined) ready.set(sql, found = db.prepare(sql));
+    return found;
+}
+
+export const all = (db: Db, sql: string, ...params: SQLInputValue[]): Row[] => statement(db, sql).all(...params) as Row[];
 export const get = (db: Db, sql: string, ...params: SQLInputValue[]): Row | undefined =>
-    db.prepare(sql).get(...params) as Row | undefined;
+    statement(db, sql).get(...params) as Row | undefined;
 export const run = (db: Db, sql: string, ...params: SQLInputValue[]): number =>
-    Number(db.prepare(sql).run(...params).changes);
+    Number(statement(db, sql).run(...params).changes);
+/** Adds one row; its Id. */
+export const insert = (db: Db, sql: string, ...params: SQLInputValue[]): number =>
+    Number(statement(db, sql).run(...params).lastInsertRowid);
 /** The first column of the first row. */
 export const scalar = (db: Db, sql: string, ...params: SQLInputValue[]): unknown => {
     const row = get(db, sql, ...params);

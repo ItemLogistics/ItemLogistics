@@ -71,8 +71,6 @@ const MODULE_VIEWS = {
     '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
     '/Inventory': 'modules/inventory/view/page.ts',
 };
-// Its import still goes to .NET, so the Razor file stays, without any markup
-const POST_ONLY = new Set(['/Inventory']);
 const NODE_PAGES = [...FORWARDED, ...HOSTING].filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {
@@ -90,9 +88,7 @@ test('fingerprints: whole for exactly the pages whose Razor file sets Layout = n
         const path = c.lenient ? c.route : c.path;
         const node = nodePage(path);
         if (node !== undefined) {
-            const left = razorFile(path);
-            if (left !== undefined && POST_ONLY.has(node.pattern)) assert.match(readFileSync(left, 'utf8'), /^@page\n@model [\w.]+\n$/, `${c.path}: markup left in its Razor file`);
-            else assert.ok(left === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
+            assert.ok(razorFile(path) === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
             assert.ok(existsSync(node.template), `${c.name}: no Node template ${node.template.pathname}`);
             assert.equal(!!c.fingerprint.whole, !/\blayout\(/.test(readFileSync(node.template, 'utf8')), `${c.name}: ${c.path} in Node`);
             continue;

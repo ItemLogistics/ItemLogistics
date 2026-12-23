@@ -28,7 +28,7 @@ public class NumberTemplateService : INumberTemplateService
     {
         var templates = new List<NumberTemplateDto>();
         foreach (var t in (await _templates.GetAllAsync()).Where(t => kind is null || t.Kind == kind))
-            templates.Add(new NumberTemplateDto(t.Id, t.Kind, t.Prefix, (await FreeNumbersAsync(t, 1, [])).Single().Number));
+            templates.Add(new NumberTemplateDto(t.Id, t.Kind, t.Prefix, await NextFreeAsync(t)));
         return templates;
     }
 
@@ -57,23 +57,6 @@ public class NumberTemplateService : INumberTemplateService
         await _templates.SetCategoryTemplateAsync(categoryId, templateId);
     });
 
-    public async Task<IReadOnlyList<string>> TakeManyAsync(int? templateId, NumberKind kind, int count, IReadOnlyCollection<string> alsoInUse)
-    {
-        if (templateId is not { } id || count <= 0 || !await IsOnAsync()) return [];
-
-        return await _transaction.RunAsync(async () =>
-        {
-            var template = await _templates.GetByIdAsync(id);
-            if (template is null || template.Kind != kind)
-                throw new InvalidOperationException(T("This number template no longer exists. Choose another one or type a number."));
-
-            var numbers = await FreeNumbersAsync(template, count, alsoInUse);
-            template.NextNumber = numbers[^1].Value + 1;
-            await _templates.UpdateAsync(template);
-            return numbers.Select(n => n.Number).ToList();
-        });
-    }
-
     // The prefix decides which template a scanned number belongs to, so two templates must not share it.
     private async Task SetNextAsync(NumberTemplate template, string? next)
     {
@@ -90,25 +73,16 @@ public class NumberTemplateService : INumberTemplateService
     private async Task<NumberTemplate> GetAsync(int id) =>
         await _templates.GetByIdAsync(id) ?? throw new InvalidOperationException(T("This number template no longer exists."));
 
-    // The next numbers of the template that nobody has yet, ignoring the case. Asks only about the numbers it would give.
-    private async Task<List<(string Number, long Value)>> FreeNumbersAsync(NumberTemplate template, int count, IReadOnlyCollection<string> alsoInUse)
+    // The next number of the template that nobody has yet, ignoring the case. Node gives it (server/src/stock/numbers.ts).
+    private async Task<string> NextFreeAsync(NumberTemplate template)
     {
-        var notSavedYet = alsoInUse is HashSet<string> set && set.Comparer == StringComparer.OrdinalIgnoreCase
-            ? set : new HashSet<string>(alsoInUse, StringComparer.OrdinalIgnoreCase);
-        var free = new List<(string Number, long Value)>(count);
-        for (var start = template.NextNumber; free.Count < count; )
+        const int batch = 10;
+        for (var start = template.NextNumber; ; start += batch)
         {
-            // A few more than needed, because typed numbers can be among them
-            var batch = Math.Clamp(count - free.Count + 10, 10, 500);
-            var candidates = Enumerable.Range(0, batch)
-                .Select(i => (Number: NumberTemplateText.Format(template.Prefix, start + i, template.Digits), Value: start + i))
-                .Where(c => !notSavedYet.Contains(c.Number))
-                .ToList();
-            var inUse = await _templates.NumbersInUseAsync(candidates.Select(c => c.Number).ToList());
-            free.AddRange(candidates.Where(c => !inUse.Contains(c.Number)).Take(count - free.Count));
-            start += batch;
+            var candidates = Enumerable.Range(0, batch).Select(i => NumberTemplateText.Format(template.Prefix, start + i, template.Digits)).ToList();
+            var inUse = await _templates.NumbersInUseAsync(candidates);
+            if (candidates.Find(c => !inUse.Contains(c)) is { } free) return free;
         }
-        return free;
     }
 
     private static string Format(NumberTemplate template) =>

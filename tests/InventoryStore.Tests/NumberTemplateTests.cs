@@ -1,4 +1,3 @@
-using System.Text;
 using InventoryStore.Application.DTOs;
 using InventoryStore.Application.Interfaces.Services;
 using InventoryStore.Application.Services;
@@ -32,9 +31,10 @@ public class NumberTemplateTests : IAsyncLifetime
     private Task<IReadOnlyList<NumberTemplateDto>> Templates() =>
         _db.Use<INumberTemplateService, IReadOnlyList<NumberTemplateDto>>(n => n.GetAllAsync());
 
-    private async Task<string?> Item(int? template, string? typed = null, ItemType type = ItemType.Consumable, int? category = null) =>
-        (await _db.Use<IInventoryService, InventoryItemDto>(i => i.CreateItemAsync(
-            new CreateInventoryItemDto("Water", 1, null, "Shelf", typed, 0, type, null, category, null, NumberTemplateId: template), 1, "alex"))).SKU;
+    // What an item gets on another page: Node takes the numbers (server/src/stock/numbers.ts), here they are just there
+    private Task Given(string number) => _db.AddAsync(new ReusableItem { Name = "Water", SKU = number });
+
+    private async Task<string> Next() => (await Templates())[0].Next;
 
     [Theory]
     [InlineData("X-1", "X-", 1, 1)]
@@ -53,32 +53,18 @@ public class NumberTemplateTests : IAsyncLifetime
         Assert.Throws<InvalidOperationException>(() => NumberTemplateText.Parse(text));
 
     [Fact]
-    public async Task LeadingZeros_Stay()
+    public async Task TheNextNumber_IsTheFirstNobodyHas_WithItsZeros_IgnoringCase()
     {
-        var k = await Template(NumberKind.Item, "K-0099");
+        await Template(NumberKind.Item, "K-0099");
+        Assert.Equal("K-0099", await Next());
 
-        Assert.Equal(["K-0099", "K-0100"], [await Item(k.Id), await Item(k.Id)]);
+        foreach (var number in (string[])["k-0099", "K-0100", "K-0102"]) await Given(number);
+        await _db.Use<AppDbContext>(async db => { db.Clients.Add(new Client { FirstName = "Sam", Number = "K-0101" }); await db.SaveChangesAsync(); });
+        Assert.Equal("K-0103", await Next());
+
+        for (var i = 103; i < 125; i++) await Given($"K-0{i}");
+        Assert.Equal("K-0125", await Next());
         Assert.Equal("K-10000", NumberTemplateText.Format("K-", 10000, 4));
-    }
-
-    [Fact]
-    public async Task TwoTemplates_CountEachOnItsOwn()
-    {
-        var x = await Template(NumberKind.Item, "X-1");
-        var abc = await Template(NumberKind.Item, "ABC-12");
-
-        Assert.Equal(["X-1", "ABC-12", "X-2", "ABC-13"], [await Item(x.Id), await Item(abc.Id), await Item(x.Id), await Item(abc.Id)]);
-    }
-
-    [Fact]
-    public async Task ATypedNumber_ComesFirstAndIsSkippedLater_IgnoringCase()
-    {
-        var x = await Template(NumberKind.Item, "X-1");
-        await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "X-3" });
-
-        Assert.Equal("x-2", await Item(x.Id, typed: "x-2"));
-        Assert.Equal("X-1", (await Templates())[0].Next);
-        Assert.Equal(["X-1", "X-4"], [await Item(x.Id), await Item(x.Id)]);
     }
 
     [Fact]
@@ -102,7 +88,7 @@ public class NumberTemplateTests : IAsyncLifetime
         var drinkable = await _db.Use<ICategoryService, CategoryDto>(c => c.CreateAsync(new CreateCategoryDto("Drinkable", null)));
         await _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(drinkable.Id, h20.Id));
         Assert.Equal(h20.Id, (await Category(drinkable.Id)).NumberTemplateId);
-        Assert.Equal("H20-1", await Item(h20.Id, category: drinkable.Id));
+        await Given("H20-1");
 
         await _db.Use<INumberTemplateService>(n => n.DeleteAsync(h20.Id));
 
@@ -110,7 +96,6 @@ public class NumberTemplateTests : IAsyncLifetime
         Assert.Equal("Drinkable", (await Category(drinkable.Id)).Name);
         Assert.Null((await Category(drinkable.Id)).NumberTemplateId);
         Assert.Equal(1, await _db.Read(db => db.InventoryItems.CountAsync(i => i.SKU == "H20-1")));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Item(h20.Id));
     }
 
     private Task<CategoryDto> Category(int id) => _db.Use<ICategoryService, CategoryDto>(async c => (await c.GetByIdAsync(id))!);
@@ -123,125 +108,16 @@ public class NumberTemplateTests : IAsyncLifetime
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(tools.Id, clients.Id)));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Item(clients.Id));
-    }
-
-    [Fact]
-    public async Task AFailedSave_DoesNotMoveTheCounter()
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-
-        _db.Failure.On = true;
-        await Assert.ThrowsAsync<IOException>(() => Item(h20.Id));
-        _db.Failure.On = false;
-
-        Assert.Equal(0, await _db.Read(db => db.InventoryItems.CountAsync()));
-        Assert.Equal("H20-1", await Item(h20.Id));
-    }
-
-    [Fact]
-    public async Task SavingAtTheSameTime_GivesDifferentNumbers()
-    {
-        var x = await Template(NumberKind.Item, "X-1");
-        var h20 = await Template(NumberKind.Item, "H20-1");
-
-        var numbers = await Task.WhenAll(Enumerable.Range(0, 40).Select(i => Task.Run(() =>
-            i % 2 == 0 ? Item(x.Id) : Item(h20.Id))));
-
-        Assert.Equal(40, numbers.Distinct().Count());
-        Assert.Equal(Enumerable.Range(1, 20).Select(i => $"X-{i}").Order(), numbers.Where(n => n!.StartsWith('X')).Order());
-        Assert.Equal(["X-21", "H20-21"], (await Templates()).Select(t => t.Next));
-    }
-
-    [Theory]
-    [InlineData(ItemType.Consumable)]
-    [InlineData(ItemType.Reusable)]
-    [InlineData(ItemType.Kit)]
-    public async Task EveryKindOfItem_GetsTheNumber_AndAnExistingSkuIsNeverReplaced(ItemType type)
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-
-        Assert.Equal("H20-1", await Item(h20.Id, type: type));
-        Assert.Equal("4006381333931", await Item(h20.Id, typed: "4006381333931", type: type));
-        Assert.Equal("H20-2", (await Templates())[0].Next);
-    }
-
-    [Fact]
-    public async Task WithTheModuleOff_NoNumberIsGiven_AndTheGivenOnesStay()
-    {
-        var x = await Template(NumberKind.Item, "X-1");
-        Assert.Equal("X-1", await Item(x.Id));
-
-        await SwitchModule(false);
-
-        Assert.Null(await Item(x.Id));
-        Assert.Equal(1, await _db.Read(db => db.InventoryItems.CountAsync(i => i.SKU == "X-1")));
-    }
-
-    [Fact]
-    public async Task TheItemImport_UsesTheTemplateOfTheCategory()
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-        var drinkable = await _db.Use<ICategoryService, CategoryDto>(c => c.CreateAsync(new CreateCategoryDto("Drinkable", null)));
-        await _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(drinkable.Id, h20.Id));
-        var csv = "Type,Name,Quantity,MinimumQuantity,SKU,Location,Category\n" +
-                  "Consumable,Water,1,0,,,Drinkable\nConsumable,Juice,1,0,J-9,,Drinkable\nReusable,Drill,1,0,,,Tools\n";
-        var import = (bool give) => _db.Use<IInventoryService, (int, int, IReadOnlyList<string>)>(i =>
-            i.ImportFromCsvAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)), 1, "alex", give));
-
-        await import(false);
-        await import(true);
-
-        var items = await _db.Read(db => db.InventoryItems.OrderBy(i => i.Id).ToListAsync());
-        Assert.Equal(["Water ", "Juice J-9", "Drill ", "Water H20-1", "Juice J-9", "Drill "], items.Select(i => $"{i.Name} {i.SKU}"));
-    }
-
-    [Fact]
-    public async Task TheItemImport_NeverGivesASkuThatALaterRowNames_InAnyCategory()
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-        var drinkable = await _db.Use<ICategoryService, CategoryDto>(c => c.CreateAsync(new CreateCategoryDto("Drinkable", null)));
-        await _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(drinkable.Id, h20.Id));
-        var csv = "Type,Name,Quantity,MinimumQuantity,SKU,Location,Category\n" +
-                  "Consumable,Water,1,0,,,Drinkable\nConsumable,Juice,1,0,H20-1,,Drinkable\nReusable,Kettle,1,0,h20-2,,Tools\n";
-
-        await _db.Use<IInventoryService, (int, int, IReadOnlyList<string>)>(i =>
-            i.ImportFromCsvAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)), 1, "alex", true));
-
-        var items = await _db.Read(db => db.InventoryItems.OrderBy(i => i.Id).ToListAsync());
-        Assert.Equal(["Water H20-3", "Juice H20-1", "Kettle h20-2"], items.Select(i => $"{i.Name} {i.SKU}"));
-        Assert.Equal("H20-4", (await Templates())[0].Next);
-    }
-
-    [Fact]
-    public async Task AGoneTemplate_GivesTheMessageInTheImportAndWhenSaving()
-    {
-        var h20 = await Template(NumberKind.Item, "H20-1");
-        var x = await Template(NumberKind.Client, "X-1");
-        var drinkable = await _db.Use<ICategoryService, CategoryDto>(c => c.CreateAsync(new CreateCategoryDto("Drinkable", null)));
-        await _db.Use<INumberTemplateService>(n => n.SetCategoryTemplateAsync(drinkable.Id, h20.Id));
-        var csv = "Type,Name,Quantity,MinimumQuantity,SKU,Location,Category\nConsumable,Water,1,0,,,Drinkable\n";
-        // The import read the category before the template was deleted
-        await _db.Use<AppDbContext>(db => db.Database.ExecuteSqlRawAsync("DELETE FROM NumberTemplates WHERE Kind = 1"));
-
-        var (imported, failed, errors) = await _db.Use<IInventoryService, (int, int, IReadOnlyList<string>)>(i =>
-            i.ImportFromCsvAsync(new MemoryStream(Encoding.UTF8.GetBytes(csv)), 1, "alex", true));
-
-        Assert.Equal((0, 1), (imported, failed));
-        Assert.Contains("This number template no longer exists.", Assert.Single(errors));
-        foreach (var save in new Func<Task>[] { () => Item(h20.Id), () => Item(x.Id), () => Item(99999) })
-            Assert.StartsWith("This number template no longer exists.", (await Assert.ThrowsAsync<InvalidOperationException>(save)).Message);
-        Assert.Equal(0, await _db.Read(db => db.InventoryItems.CountAsync()));
     }
 
     [Fact]
     public async Task OtherLettersThanAToZ_AreAlsoSkippedIgnoringTheCase()
     {
-        var u = await Template(NumberKind.Item, "Ü-1");
+        await Template(NumberKind.Item, "Ü-1");
         await _db.AddAsync(new ReusableItem { Name = "Drill", SKU = "ü-1" });
         await _db.Use<AppDbContext>(async db => { db.Clients.Add(new Client { FirstName = "Sam", Number = "ü-2" }); await db.SaveChangesAsync(); });
 
-        Assert.Equal("Ü-3", await Item(u.Id));
+        Assert.Equal("Ü-3", await Next());
     }
 
     [Fact]
@@ -255,7 +131,7 @@ public class NumberTemplateTests : IAsyncLifetime
         try
         {
             await _db.Use<DatabaseBackup>(b => b.CreateAsync(file));
-            Assert.Equal(["X-1", "X-2"], [await Item(x.Id), await Item(x.Id)]);
+            await _db.Use<INumberTemplateService>(n => n.UpdateAsync(x.Id, "X-3"));
             // Made again under another id, and with lower case letters
             await _db.Use<INumberTemplateService>(n => n.DeleteAsync(z.Id));
             await Template(NumberKind.Item, "z-0040");
@@ -264,7 +140,6 @@ public class NumberTemplateTests : IAsyncLifetime
             await _db.Use<DatabaseBackup>(b => b.RestoreAsync(file));
 
             Assert.Equal(["X-3", "Z-0040", "B-7"], (await Templates()).OrderBy(t => t.Id).Select(t => t.Next));
-            Assert.Equal("X-3", await Item(x.Id));
         }
         finally
         {

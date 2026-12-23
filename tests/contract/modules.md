@@ -48,9 +48,8 @@ Which cases are tagged is decided by reading the code, as the checks sit inside 
   services that write routes reach, and their effect only shows on an allowed write. Phase B records two of them: the
   quick create of a client in Node (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of
   Node's sender (a consume with the webhooks module on and off). The page writes record the others:
-  SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with it on) and
-  NumberTemplateService.TakeManyAsync (the item import with it on), and of Node's takeMany a new item and the client
-  import with it on and off, and an edited item with it on.
+  SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with it on), and of Node's
+  takeMany a new item and the imports of clients and of items with it on and off, and an edited item with it on.
 - `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;

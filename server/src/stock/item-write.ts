@@ -4,14 +4,14 @@
 // Foreign keys are off on Node's connections (db/sqlite.ts), so a category or product data that is gone is refused here.
 // An edit writes only what the form holds: never a counter, and the quantity only when the user changed it, so nothing that
 // was booked while the form was open is undone.
-import { get, int, run } from '../db/sqlite.ts';
+import { get, insert, int, run } from '../db/sqlite.ts';
 import { parseDateInput } from '../lib/date-input.ts';
 import { isBlank, trimNet } from '../lib/dotnet-case.ts';
 import { Refused, type StockChange } from './change.ts';
 import { addLocation, ensureLocation, findLocation } from './item-location.ts';
 import type { StockItem } from './item-row.ts';
 import { KIT, REUSABLE, type ItemType } from './items.ts';
-import { findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
+import { addItemTag, findOrCreateTags, insertCategory, Names, setTags, type CategoryRow } from './names.ts';
 import { ITEM_NUMBER, takeMany } from './numbers.ts';
 import { itemOr, itemPayload } from './records.ts';
 
@@ -132,14 +132,14 @@ export function insertNew(change: StockChange, item: CheckedItem, names?: Names,
     if (sku !== null) names?.addNumber(sku);
     // Only a reusable item has counters; the columns of the other kinds stay NULL, as EF wrote them
     const counter = item.type === REUSABLE ? int(0) : null;
-    const id = Number(db.prepare(`INSERT INTO "InventoryItems" ("Name", "Quantity", "Description", "Location", "LocationRequired", "SKU",
+    const id = insert(db, `INSERT INTO "InventoryItems" ("Name", "Quantity", "Description", "Location", "LocationRequired", "SKU",
         "MinimumQuantity", "ScanWarning", "ExpiryDate", "CategoryId", "IsPublic", "IsMetadataMatched", "SelectedMetadataId", "CreatedAt", "UpdatedAt",
         "CreatedByUserId", "ItemType", "AllowPartial", "CheckedOutCount", "LostCount", "OutForMaintenanceCount")
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(name, int(item.quantity), textOf(item.description), location, bit(item.locationRequired), sku, int(item.minimum), textOf(item.scanWarning),
-            parseDateInput(item.expiry), idOf(categoryId), idOf(item.metadataId), at, at, int(actor.id), int(item.type),
-            item.type === KIT ? bit(item.allowPartial) : null, counter, counter, counter).lastInsertRowid);
-    if (item.tags.length > 0) setTags(change, id, findOrCreateTags(change, item.tags, names));
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    name, int(item.quantity), textOf(item.description), location, bit(item.locationRequired), sku, int(item.minimum), textOf(item.scanWarning),
+    parseDateInput(item.expiry), idOf(categoryId), idOf(item.metadataId), at, at, int(actor.id), int(item.type),
+    item.type === KIT ? bit(item.allowPartial) : null, counter, counter, counter);
+    if (item.tags.length > 0) for (const tag of findOrCreateTags(change, item.tags, names)) addItemTag(change, id, tag);
     change.log('Created', id, `Created ${TYPE_NAMES[item.type]} item '${name}'`);
     change.event('item.created', { item: itemPayload({ id, name, sku, quantity: item.quantity }), actor: actor.username });
     return { id, number };

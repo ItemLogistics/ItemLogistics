@@ -1,12 +1,12 @@
-// Phase B, the CSV import of the inventory list (#65 step 10h), recorded from .NET before it moves: how it reads quotation
-// marks, line ends and encodings, which rows it refuses, and how it gives numbers. page-items.mjs has a plain import. A
-// file of refused rows only writes nothing, so it is sent in both languages. The rows are those of
+// Phase B, the CSV import of the inventory list (/api/inventory/import, Node since #65 step 10i): how it reads quotation
+// marks, line ends and encodings, which rows and which files it refuses, and how it gives numbers. page-items.mjs has a
+// plain import. A file of refused rows only writes nothing, so it is sent in both languages. The rows are those of
 // lib/item-write-fixtures.mjs.
 import { setUpImports } from '../lib/item-write-fixtures.mjs';
 
 const HEAD = 'Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags';
 const send = (name, content, form = {}, more = {}) => ({
-    name: `i-${name}`, path: '/Inventory?handler=ImportCsv', form, owner: '/Inventory', identity: 'manager',
+    name: `i-${name}`, path: '/api/inventory/import', form, owner: '/Inventory', identity: 'manager',
     files: { csvFile: { name: 'items.csv', type: 'text/csv', content } }, ...more,
 });
 const rows = (name, list, form, more) => send(name, [HEAD, ...list, ''].join('\n'), form, more);
@@ -58,7 +58,7 @@ export default [
     // Only the first five are named
     ...both(rows('more-than-five', Array.from({ length: 7 }, (_, i) => `Thing${i + 1},M Unknown Type,1`))),
     ...both(rows('semicolons', ['Consumable;M Semicolons;1'])),
-    // The message is too long for the address the browser is sent to (cases/inventory-page.mjs: result-too-long)
+    // Cells of 2,000 characters: the result is cut, as the page puts it into an address (cases/inventory-page.mjs: result-too-long)
     rows('long-refusals', [...['m', 'n', 'o', 'p', 'q'].map(l => `${long(l)},M Long,1`), 'Consumable,M After Long,1']),
     ...both(rows('only-a-header', [])),
     ...both(send('empty-file', '')),

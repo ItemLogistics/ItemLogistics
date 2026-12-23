@@ -1,0 +1,207 @@
+// Tests for the scripts of the item windows (add, edit, import, delete), run with: node --test tests/scripts/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { load } from './script-page.mjs';
+
+// The edit window. fetch answers with what ask(id) gives for the item: [status, body], a promise of it, or an error it throws.
+function editWindow(ask) {
+    const page = load(['site.js', 'inventory-detail.js']);
+    const elements = {}, filled = [];
+    page.document.getElementById = id => elements[id] ??= {
+        value: 'x', disabled: false, hidden: new Set(['edit-form', 'edit-alert'].includes(id) ? ['d-none'] : []), links: [],
+        get classList() { return { add: name => this.hidden.add(name), remove: name => this.hidden.delete(name), toggle() {} }; },
+        set className(names) { this.hidden = new Set(names.split(' ')); }, appendChild(link) { this.links.push(link.href); },
+        addEventListener() {}, removeEventListener() {}, scrollIntoView() {},
+    };
+    page.document.createElement = () => ({}); page.bootstrap = { Modal: class { show() {} } }; page.navigator = { onLine: true };
+    page.populateEditForm = data => { if (!data.item) throw new TypeError('no item'); filled.push(data.item.name); };
+    page.fetch = async url => {
+        const id = +url.match(/^\/api\/inventory\/form-data\?item=(\d+)$/)[1];
+        const [status, body] = await ask(id); return new Response(JSON.stringify(body), { status });
+    };
+    const shown = id => !page.document.getElementById(id).hidden.has('d-none');
+    const now = () => ({ loading: shown('edit-loading'), form: shown('edit-form'), save: !elements['edit-save-btn'].disabled,
+        message: shown('edit-alert') ? elements['edit-alert'].textContent : null });
+    return { page, now, filled, links: () => elements['edit-alert'].links };
+}
+const editable = { loading: false, form: true, save: true, message: null }, loading = { loading: true, form: false, save: false, message: null };
+
+test('an item that cannot be loaded leaves the edit window with the reason, without the form and without Save', async () => {
+    let answer = [200, { item: { name: 'A' } }];
+    const { page, now, filled, links } = editWindow(() => { if (answer instanceof Error) throw answer; return answer; });
+    const failed = async (next, message) => {
+        answer = [200, { item: { name: 'A' } }]; await page.openEditModal(1); assert.deepEqual(now(), editable);
+        answer = next; const opened = page.openEditModal(2);
+        assert.deepEqual(now(), loading, 'the item before cannot be saved while the next one loads');
+        await opened; assert.deepEqual(now(), { ...loading, loading: false, message });
+    };
+    await failed([404, { error: 'Item not found.' }], 'Item not found.');
+    await failed([401, {}], 'You have been signed out. Nothing was saved.');
+    assert.equal(links().length, 1, 'with the way to the sign-in page'); assert.match(links()[0], /^\/Auth\/Login\?ReturnUrl=/);
+    await failed(new TypeError('no answer'), 'No connection to the server.');
+    await failed([200, {}], 'Failed to load item.');
+    assert.deepEqual(new Set(filled), new Set(['A']));
+});
+
+test('an answer that comes after the edit window was opened for another item changes nothing in it', async () => {
+    for (const late of [[200, { item: { name: 'A' } }], [404, { error: 'Item not found.' }]]) {
+        const answers = {}, { page, now, filled } = editWindow(id => new Promise(done => { answers[id] = done; }));
+        const first = page.openEditModal(1), second = page.openEditModal(2);
+        answers[1](late); await first; assert.deepEqual([now(), filled], [loading, []]);
+        answers[2]([200, { item: { name: 'B' } }]); await second; assert.deepEqual([now(), filled], [editable, ['B']]);
+    }
+});
+
+// Sends the form of a window of /Inventory, the import's or, with another `use`, that one's; the server gives `answer`, or
+// none at all (null)
+const MB = 1024 * 1024;
+const importing = { send: (page, form) => form.submit(), to: '/api/inventory/import', script: 'inventory-import.js', size: 2 * MB };
+async function sendForm(answer, { send, to, values, script, size } = importing) {
+    const button = { disabled: false, focus() {} }, held = new Set(), during = [], shown = new Set(['d-none']), went = [], sent = [];
+    const alert = { textContent: '', classList: { add: name => shown.add(name) }, set className(names) { shown.clear(); names.split(' ').forEach(n => shown.add(n)); } };
+    let submitted = null;
+    const form = { closest: () => win, querySelector: () => button, elements: { csvFile: { files: [{ size }] } }, addEventListener: (name, work) => { submitted = work; },
+        submit: async () => { submitted({ preventDefault() {} }); await new Promise(done => setImmediate(done)); } };
+    const page = load(['site.js', 'inventory-list.js', ...(script ? [script] : [])], values, { importForm: form, 'import-alert': alert });
+    page.FormData = class { constructor(form) { this.form = form; } };
+    page.location.assign = to => went.push(to);
+    const links = [], later = [];
+    page.document.createElement = () => ({ focus() {} });     // the way back in for a signed-out user, the way to the result
+    alert.appendChild = link => links.push(link.href);
+    page.setTimeout = work => later.push(work);
+    page.navigator = { onLine: true };
+    const win = { querySelectorAll: () => [button], addEventListener: (name, work) => held.add(work), removeEventListener: (name, work) => held.delete(work) };
+    page.fetch = async (url, options) => { sent.push([url, options.method]); during.push(button.disabled, held.size); if (!answer) throw new TypeError('no answer'); return answer; };
+    const again = () => send(page, form, alert);
+    await Promise.all([again(), again()]);
+    if (went.length) await again();    // the page is not left yet
+    if (size > 2 * MB) return { sent, message: alert.textContent };
+    assert.deepEqual(sent, [[to, 'POST']], 'sent once, however often it is called');
+    assert.deepEqual(during, [true, 1], 'the window cannot be closed while the request runs');
+    assert.equal(held.size, button.disabled ? 1 : 0);
+    const now = () => ({ went, message: shown.has('d-none') ? null : alert.textContent, waiting: button.disabled });
+    return { ...now(), later: () => { later.forEach(work => work()); return { ...now(), held: held.size, links }; } };
+}
+
+const answered = (status, text = '', type = 'application/json; charset=utf-8') => new Response(text, { status, headers: type ? { 'Content-Type': type } : {} });
+
+test('the import window: an answer leads to the list with the result, anything else is shown in the window', async () => {
+    const to = '/Inventory?importResult=warn%3A1%20imported%2C%201%20failed.%20Row%203%3A%20a%26b';
+    const { later, ...sent } = await sendForm(answered(200, '{"result":"warn:1 imported, 1 failed. Row 3: a&b"}'));
+    assert.deepEqual(sent, { went: [to], message: null, waiting: true });
+    // Loading the page was stopped: after a while the window can be closed again and leads to the result
+    const { message, waiting, held, links } = later();
+    assert.deepEqual([waiting, held, links], [false, 0, [to]]); assert.match(message, /already answered/);
+    assert.deepEqual((await sendForm(answered(200, '{"result":"error:No file selected."}'))).went, ['/Inventory?importResult=error%3ANo%20file%20selected.']);
+    for (const [given, text] of [[answered(400, '{"error":"The request is not valid."}'), /not valid/], [answered(400, '', null), /out of date/], [answered(403, '', null), /permission|not allowed/i],
+        [answered(413, '{"error":"The file is larger than 2 MB. Nothing was imported."}'), /larger than 2 MB/], [answered(503, '{"error":"The data is in use right now."}'), /in use/],
+        [answered(500, '', null), /went wrong/], [answered(401, '', null), /signed out/], [null, /No answer from the server/]]) {
+        const shown = await sendForm(given);
+        assert.deepEqual([shown.went, shown.waiting], [[], false]);
+        assert.match(shown.message, text);
+    }
+    const large = await sendForm(null, { ...importing, size: 2 * MB + 1 });
+    assert.deepEqual(large.sent, [], 'a file over the limit is not sent'); assert.match(large.message, /larger than/);
+});
+
+test('the delete window: gone or refused with a reason it leads to the list, which shows it, anything else is shown in the window', async () => {
+    const deleting = {
+        to: '/api/inventory/delete', values: { deleteItemId: '7' },
+        send: (page, form, alert) => page.sendFromWindow(form, alert, page.deleteItem),
+    };
+    const answer = (status, text = '', type = 'text/plain; charset=utf-8') => answered(status, text, type);
+    assert.deepEqual((await sendForm(answer(200, '', null), deleting)).went, ['/Inventory']);
+    assert.deepEqual((await sendForm(answer(400, 'Kit & Co is out.'), deleting)).went, ['/Inventory?importResult=error%3AKit%20%26%20Co%20is%20out.']);
+    for (const [given, message] of [[answer(400, '{"error":"The request is not valid."}', 'application/json'), /not valid/], [answer(503, '{"error":"Busy."}', 'application/json'), /Busy/],
+        [answer(401, '', null), /signed out/], [null, /No answer from the server/]]) {
+        const shown = await sendForm(given, deleting);
+        assert.deepEqual([shown.went, shown.waiting], [[], false]);
+        assert.match(shown.message, message);
+    }
+});
+
+// Every element of the page is there once, with a value and a button's `disabled`
+function keepElements(page) {
+    const all = {}, first = page.document.getElementById;
+    page.document.getElementById = id => all[id] ??= Object.assign(first(id), { value: '1', validity: { badInput: false }, disabled: false, focus() {}, scrollIntoView() {} });
+    return page.document.getElementById;
+}
+
+for (const [name, script, save, button, to] of [
+    ['a new item', 'inventory-add.js', 'saveAddItem', 'add-save-btn', '/api/inventory/create'],
+    ['an edited item', 'inventory-detail.js', 'saveEditItem', 'edit-save-btn', '/api/inventory/edit'],
+    ['a conversion', 'inventory-detail.js', 'doConvertType', 'convert-type-btn', '/api/inventory/convert']]) {
+    test(`${name} is sent once, however often it is called, and again only after a refusal`, async () => {
+        const page = load(['site.js', 'inventory-detail.js'], {});
+        const byId = keepElements(page), sent = [], left = [];
+        page.initSkuScanner = () => {};
+        page.document.querySelector = () => ({ value: 'Consumable' });
+        page.navigator = { onLine: true };
+        page.location.reload = () => left.push('reload');
+        page.showFlashToast = () => {};
+        page.bootstrap = { Modal: class { show() {} hide() { left.push('hide'); } } };
+        if (script !== 'inventory-detail.js')
+            vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${script}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(`${save === 'saveAddItem' ? '_addItemModal' : '_editModal'} = new bootstrap.Modal(); _editReady = true`, page);
+        let status = 400;
+        page.fetch = async url => { sent.push(url); return new Response(status === 200 ? '{"id":7}' : 'No.', { status }); };
+
+        await Promise.all([page[save](), page[save]()]);
+        assert.deepEqual([sent, left, byId(button).disabled], [[to], [], false], 'refused: sent once, the button is free again');
+        status = 200;
+        await Promise.all([page[save](), page[save]()]);
+        assert.deepEqual([sent.length, byId(button).disabled], [2, true], 'saved: sent once more, the button stays off');
+        assert.ok(left.includes('hide'));
+        await page[save]();
+        assert.equal(sent.length, 2, 'nothing is sent while the window closes');
+    });
+}
+
+test('the edit window saves only the item whose data it shows', async () => {
+    const page = load(['site.js', 'inventory-detail.js'], {}), byId = keepElements(page);
+    const sent = [], filled = [], notes = [], alerts = [], loads = {}, saves = [];
+    page.bootstrap = { Modal: class { show() {} hide() { filled.push('hide'); } } };
+    page.populateEditForm = data => filled.push(data.item);
+    page.showToast = (text, type) => notes.push([text, type]);
+    page.showEditAlert = text => alerts.push(text);
+    page.fetch = (url, options) => new Promise((answer, fail) => {
+        if (!options?.body) loads[url.split('item=')[1]] = { answer: item => answer(new Response(JSON.stringify({ item }))), fail };
+        else { sent.push(JSON.parse(options.body).id); saves.push((status, body) => answer(new Response(JSON.stringify(body), { status }))); }
+    });
+    page.navigator = { onLine: true };
+    const off = () => byId('edit-save-btn').disabled, tries = async () => { page.saveEditItem(); page.doConvertType(); };
+
+    const first = page.openEditModal(1); await tries();
+    assert.deepEqual([off(), sent], [true, []], 'still loading: nothing can be saved');
+    loads[1].answer('A'); await first; assert.deepEqual([off(), filled], [false, ['A']]);
+
+    const failed = page.openEditModal(2); loads[2].fail(new TypeError('no answer')); await failed; await tries();
+    assert.deepEqual([off(), sent, alerts.length], [true, [], 1], 'not loaded: the values of the item before are not saved');
+
+    const slow = page.openEditModal(3), next = page.openEditModal(4);
+    loads[4].answer('D'); await next; loads[3].answer('C'); await slow;
+    assert.deepEqual([off(), filled], [false, ['A', 'D']], 'the late answer for another item is left out');
+
+    // Opened again for another item while the save runs: its answer neither closes that window nor switches Save on early
+    const quantity = () => vm.runInContext('_editOpeningQuantity', page);
+    for (const [status, body, note] of [[409, { error: 'changed to 16', currentQuantity: 16 }, ['1: changed to 16', 'danger']], [200, {}, ['Changes saved.', 'success']]]) {
+        const again = page.openEditModal(4); loads[4].answer('D'); await again;
+        const saving = page.saveEditItem(), other = page.openEditModal(5);
+        saves.at(-1)(status, body); await saving;
+        assert.deepEqual([off(), notes.at(-1), quantity(), alerts.length], [true, note, null, 1]);
+        loads[5].answer('E'); await other; assert.equal(off(), false);
+    }
+    assert.deepEqual([sent, filled.includes('hide')], [[4, 4], false]);
+});
+
+test('a quantity is a whole number or left empty; anything else is refused before it is sent', () => {
+    const page = load(['site.js', 'inventory-detail.js']), field = { value: '', validity: { badInput: false } };
+    page.document.getElementById = () => field;
+    const read = (value, badInput = false) => { Object.assign(field, { value, validity: { badInput } }); return page.wholeNumber('x'); };
+    assert.deepEqual([read(''), read(' 7 '), read('0'), read('-3')], [null, 7, 0, -3]);
+    for (const [value, badInput] of [['1.5'], ['1e3'], ['two'], ['', true]])
+        assert.throws(() => read(value, badInput), error => error === 'Enter the quantity as a whole number.');
+    assert.deepEqual([page.idOrNull(''), page.idOrNull(undefined), page.idOrNull('12')], [null, null, 12]);
+});

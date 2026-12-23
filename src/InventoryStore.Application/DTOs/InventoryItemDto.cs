@@ -35,23 +35,4 @@ public record InventoryItemDto(
     bool LocationRequired = false
 );
 
-public record CreateInventoryItemDto(
-    string Name,
-    int Quantity,
-    string? Description,
-    string? Location,
-    string? SKU,
-    int MinimumQuantity,
-    ItemType ItemType,
-    string? ScanWarning,
-    int? CategoryId,
-    DateOnly? ExpiryDate,
-    int? SelectedMetadataId = null,
-    IReadOnlyList<string>? Tags = null,
-    bool AllowPartial = false,
-    bool LocationRequired = false,
-    // Gives the next number of this template when no SKU was typed
-    int? NumberTemplateId = null
-);
-
 public record LocationSummaryDto(int Id, string Name, int Count);

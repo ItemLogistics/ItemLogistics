@@ -10,7 +10,4 @@ public interface ITagRepository
     Task<Tag> CreateAsync(Tag tag);
     Task UpdateAsync(Tag tag);
     Task DeleteAsync(int id);
-
-    // Resolves the given names to existing tags (case-insensitive), creating any that are missing.
-    Task<List<Tag>> GetOrCreateByNamesAsync(IEnumerable<string> names);
 }

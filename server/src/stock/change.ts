@@ -7,7 +7,7 @@
 //
 // The messages of a change (push notices, webhook events) are collected in order and written into the outbox of the
 // notifications after the body, before the commit: a message exists if and only if its change is saved.
-import { efDate, int, run, type Db } from '../db/sqlite.ts';
+import { efDate, int, keepStatements, run, type Db } from '../db/sqlite.ts';
 import { enqueue, type Kind } from '../db/notify-queue.ts';
 import type { DbAccess, WriteOptions } from '../lib/db-access.ts';
 import { toJson, type Json } from '../lib/dotnet-json.ts';
@@ -94,11 +94,11 @@ export type { StockChange };
  * database is busy or writes are held (db-access.ts), it is tried again until the deadline, each time with a new change, so
  * body must touch nothing outside; then the busy error is thrown (isBusy) and nothing is booked. request: guard.ts
  * bookingTime(c), so that one the .NET app has given up is not booked, as its client may send it again (null: no request).
- * batch: its pushes become one message (ItemPush).
+ * batch: its pushes become one message (ItemPush). many: thousands of rows, so each statement is prepared only once.
  */
 export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: () => number, body: (change: StockChange) => T,
-    options: { readonly request: WriteOptions | null; readonly batch?: boolean }): Promise<T> {
-    return access.write((db) => {
+    options: { readonly request: WriteOptions | null; readonly batch?: boolean; readonly many?: boolean }): Promise<T> {
+    const work = (db: Db): T => {
         const at = now();
         const messages: Message[] = [];
         const pushes: ItemPush[] | null = options.batch === true ? [] : null;
@@ -107,5 +107,6 @@ export function bookStock<T>(access: DbAccess, actor: Actor, t: Translate, now: 
             messages.push({ kind: 'notice', name: 'batch', payload: { pushes: pushes.map(({ out, item, who, quantity }) => ({ out, item, who, quantity })) } });
         for (const m of messages) enqueue(db, m.kind, m.name, toJson(m.payload, 'default'), at);
         return result;
-    }, options.request ?? {});
+    };
+    return access.write(options.many === true ? (db) => keepStatements(db, () => work(db)) : work, options.request ?? {});
 }

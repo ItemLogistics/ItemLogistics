@@ -1,17 +1,15 @@
-// What the inventory list sends to edit items and categories (/api/inventory/..., Node since #65 step 10i) and a kit's members
-// (/api/inventory/kit, Node since step 10e), and the import (/Inventory?handler=...), sent so that nothing is changed: the
+// What the inventory list sends to edit items and categories and to import items (/api/inventory/..., Node since #65 step 10i)
+// and for a kit's members (/api/inventory/kit, Node since step 10e), sent so that nothing is changed: the
 // first case of a route goes to all seven identities, the further ones only to Admin and Manager, who may write, and every
 // request is refused before anything is written (an id that does not exist, an item of the wrong kind, an empty or taken
-// name, no file). Viewer and Staff get a 403, or are sent back to the list (the import). The stock bookings are in
+// name, no file). Viewer and Staff get a 403. The stock bookings are in
 // unsafe-pages-stock.mjs. withoutCsrf adds each request once more without the antiforgery token.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 import { withoutCsrf } from '../lib/cases.mjs';
 
 const { item, missing } = F;
+const EMPTY_FILE = { csvFile: { name: 'items.csv', type: 'text/csv', content: '' } };
 const WRITERS = ['admin', 'manager'];
-const post = (name, handler, form, more = {}) =>
-    ({ name, method: 'POST', path: `/Inventory?handler=${handler}`, form, owner: '/Inventory', ...more });
-const writers = (name, handler, form) => post(name, handler, form, { identities: WRITERS });
 const api = (name, action, json, more = {}) => ({ name, method: 'POST', path: `/api/inventory/${action}`, json, ...more });
 // A new kit is refused while the kits module is off, and the routes of the members are not there then; the first case of
 // each is sent with it off too (modules.json).
@@ -33,8 +31,8 @@ export default withoutCsrf([
     api('create-category-empty', 'categories', { name: '' }),
     api('create-category-taken', 'categories', { name: 'Tools' }, { identities: WRITERS }),
 
-    // No file: the form is answered before anything is read.
-    post('import-csv-empty', 'ImportCsv', {}),
+    // A file without a byte counts as none
+    { name: 'import-csv-empty', method: 'POST', path: '/api/inventory/import', form: {}, files: EMPTY_FILE, owner: '/Inventory' },
 
     api('convert-missing', 'convert', { id: missing }),
     api('convert-kit', 'convert', { id: item.kit }, { identities: WRITERS }),

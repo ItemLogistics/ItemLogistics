@@ -1,7 +1,6 @@
-// DateInput.Parse of the .NET app (Application/Localization/DateInput.cs, #65 step 7): DateTime.TryParseExact with
+// A typed date, read as the .NET app read it (DateInput.Parse, #65 step 7): DateTime.TryParseExact with
 // 10 date forms times 5 time forms plus 3 ISO forms, the invariant culture, AllowWhiteSpaces and RoundtripKind, then
-// DateOnly.FromDateTime. The rows of tests/fixtures/date-input.json are read by this port's test and by the xUnit
-// theory, so both say the same.
+// DateOnly.FromDateTime. The rows of tests/fixtures/date-input.json were checked against .NET too.
 //
 // How TryParseExact reads these forms:
 // - White space (char.IsWhiteSpace) may stand before and after the text and before every part of the form; a space in
@@ -231,7 +230,7 @@ function readForm(r: Reader, form: readonly string[], p: Parts): boolean {
     return true;
 }
 
-/** DateInput.Parse: the date as yyyy-MM-dd, or null. */
+/** The date as yyyy-MM-dd, or null. */
 export function parseDateInput(text: string | null | undefined): string | null {
     if (text === null || text === undefined) return null;
     for (const form of TOKENS) {
