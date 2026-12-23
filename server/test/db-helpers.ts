@@ -18,7 +18,8 @@ export const HISTORY = readdirSync(join(FIXTURES, 'history')).filter((n) => n.en
 
 export function tempFolder(t: { after(fn: () => void): void }): string {
     const dir = mkdtempSync(join(tmpdir(), 'db-test-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    // This runs before what the test ends later: a server that still writes here can put a file into a folder that is being removed
+    t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }));
     return dir;
 }
 

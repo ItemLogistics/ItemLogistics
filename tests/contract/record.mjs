@@ -1,6 +1,6 @@
 // record.mjs [writes [area...]]: sends every case like the contract test does and rewrites expected/<area>.json with the
-// answers, then does the same for the module-off part (expected/modules-off-<module>.json, see lib/modules.mjs) and
-// records the headers of lib/headers.mjs (expected/headers.json), the asset versions the fingerprinted pages link
+// answers, then does the same for the module-off part (expected/modules-off-<module>.json and, with every module off,
+// expected/modules-off-all-<area>.json, see lib/modules.mjs) and records the headers of lib/headers.mjs (expected/headers.json), the asset versions the fingerprinted pages link
 // (expected/assets.json, with those of the first-run page) and the part files of the fingerprints (expected/shells/,
 // expected/fragments/, lib/fingerprint.mjs): it writes and keeps those a record names and the page bodies written by hand
 // that changes.mjs and changes-*.mjs name, also for an entry already applied, and removes the others. With "writes"

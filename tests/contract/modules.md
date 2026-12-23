@@ -9,7 +9,11 @@ for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or se
 on. The answers are in `expected/modules-off-<module>.json`, keyed `<area>/<case>|identity|lang|off:<module>`, compared
 and recorded like the others (`lib/modules.mjs`). A case with `offOnly: true` is sent only with its module off, as it
 would write with the module on: a kit made through `/api/inventory/create` is refused only while kits is off.
-The module part takes about 5 of the run's seconds.
+Then every module is switched off at once and all of these cases are sent once more, the ones without a valid token left
+out, as they never get as far as a module. Their answers are in `expected/modules-off-all-<area>.json`, a file for each
+case file, keyed `<area>/<case>|identity|lang|off:all`. Which pages, tabs and reads answer in the other states (each
+module alone on, too) is checked on the server alone, without records: `server/test/module-matrix.test.ts`.
+The module part takes about 12 of the run's seconds, 5 of them with every module off.
 
 The switch is the row `module.<key>.enabled` of `AppSettings`. The app reads it from the database on every request (no
 cache in `SettingsService` or `AppSettingRepository`), so the harness writes the row directly through `node:sqlite`
@@ -42,7 +46,8 @@ Which cases are tagged is decided by reading the code, as the checks sit inside 
   Node's sender (a consume with the webhooks module on and off). The page writes record the others:
   SetCategoryTemplateAsync (AddCategory with the numbers module on and off, EditCategory with it on), and of Node's
   takeMany a new item and the imports of clients and of items with it on and off, and an edited item with it on.
-- `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module, under 500 lines.
+- `expected/modules-off-*.json` must hold exactly the keys of the run, one file per module and, for
+  all of them off, one per case file, each under 500 lines.
 
 Cases may be tagged on routes that do not check their module, to record that they answer the same while it is off;
 `node --test --test-reporter=spec tests/contract/modules.test.mjs` lists them (none today: every kit route and the

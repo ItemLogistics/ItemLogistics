@@ -1,6 +1,7 @@
 // The module-off part of the contract: each module is switched off, the cases tagged with it (`module` in
 // cases/*.mjs) and the pages listed for it in modules.json are sent again, and the module is switched back on. The
-// answers are in expected/modules-off-<module>.json, keyed "<area>/<case>|identity|lang|off:<module>".
+// answers are in expected/modules-off-<module>.json, keyed "<area>/<case>|identity|lang|off:<module>". Last, every module is
+// off at once: the same cases, one record file per case file (expected/modules-off-all-<area>.json, "...|off:all").
 //
 // The switch is the AppSettings row module.<key>.enabled. The app reads it from the database on every request (no
 // cache: SettingsService and AppSettingRepository go to the database each time), so the harness writes the row
@@ -23,12 +24,19 @@ export const readModules = () => JSON.parse(readFileSync(new URL('../modules.jso
 
 export const offArea = module => `modules-off-${module}`;
 
+// In the place of a module: every module of MODULES.
+export const ALL = 'all';
+
 // offPlan(areas): one entry per module of modules.json, { module, area, runs }, each run { key, c, identity, lang }:
 // first the cases tagged with the module, then the pages listed for it ("<area>/<case>"), each as every identity and
 // language it names, in area and case order.
+//
+// Then one entry per case file with every module off: { module: 'all', area: 'modules-off-all-<area>', runs }, each case
+// sent above once, whatever modules it was sent for. Without the requests that lack the token or carry a wrong one: they
+// are refused before any module is asked for, which the runs above show for each route.
 export function offPlan(areas, modules = readModules()) {
     const byRef = new Map(areas.flatMap(({ area, cases }) => cases.map(c => [`${area}/${c.name}`, c])));
-    return modules.map(({ module, pages }) => {
+    const single = modules.map(({ module, pages }) => {
         const runs = [];
         const add = (ref, c) => {
             for (const { identity, lang } of expand(c, true))
@@ -42,6 +50,13 @@ export function offPlan(areas, modules = readModules()) {
         }
         return { module, area: offArea(module), runs };
     });
+    const sent = new Set(single.flatMap(({ runs }) => runs.map(r => r.c)));
+    const all = areas.map(({ area, cases }) => ({
+        module: ALL, area: offArea(`${ALL}-${area}`),
+        runs: cases.filter(c => sent.has(c) && c.csrf !== false && !c.tokenOf).flatMap(c => expand(c, true)
+            .map(({ identity, lang }) => ({ key: `${area}/${c.name}|${identity}|${lang}|off:${ALL}`, c, identity, lang }))),
+    }));
+    return [...single, ...all.filter(({ runs }) => runs.length > 0)];
 }
 
 const open = dataDir => new DatabaseSync(join(dataDir, 'inventory-dev.db'), { timeout: 5000 });
@@ -91,11 +106,11 @@ export function putSettings(dataDir, values) {
     };
 }
 
-// switchOff(dataDir, module): sets module.<module>.enabled to "false" and returns a function that puts the row back as
-// it was.
+// switchOff(dataDir, module): sets module.<module>.enabled to "false", with ALL that of every module, and returns a
+// function that puts the rows back as they were.
 export function switchOff(dataDir, module) {
-    if (!MODULES.includes(module)) throw new Error(`unknown module ${module}`);
-    return putSettings(dataDir, { [`module.${module}.enabled`]: 'false' });
+    if (module !== ALL && !MODULES.includes(module)) throw new Error(`unknown module ${module}`);
+    return putSettings(dataDir, Object.fromEntries((module === ALL ? MODULES : [module]).map(m => [`module.${m}.enabled`, 'false'])));
 }
 
 // The ntfy settings of the Settings page (read by Node, server/src/notify/settings.ts): the server, topic and token,

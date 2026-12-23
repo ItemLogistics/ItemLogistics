@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { html } from '../src/pages/html.ts';
+import { MODULES } from '../src/modules/registry.ts';
 import { layout, type Active } from '../src/pages/layout/index.ts';
 import { allOn, context, fingerprintLib, type FingerprintRecord } from './pages-helpers.ts';
 
@@ -83,7 +84,8 @@ function contextOf({ file, key, record }: Case) {
     return {
         ctx: context({
             lang, user, roles: role === null ? [] : [role], returnUrl: page.returnUrl ?? '%2F',
-            modules: allOn(off?.replace(/^off:/, '') ?? state?.off ?? null),
+            // off:all, every module (tests/contract/lib/modules.mjs)
+            modules: off === 'off:all' ? Object.fromEntries(MODULES.map((m) => [m.key, false])) : allOn(off?.replace(/^off:/, '') ?? state?.off ?? null),
             currency: HOSTILE_FRAMES.has(name) ? HOSTILE_CURRENCY['module.cost.currency']! : '$',
             tz: file === 'first-run.json' ? '' : state?.tz ?? 'Europe/Berlin',
         }),

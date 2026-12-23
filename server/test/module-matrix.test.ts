@@ -1,0 +1,199 @@
+// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 26
+// states. In each of them every page, every tab of Reports and Settings, every file and every other GET route is asked for, as
+// Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
+//   - nothing fails (500) and nothing is logged as an error;
+//   - a route, a file or a document of a module that is off is an empty 404, for a role without it 403 all the same; every other
+//     answer has the status it has with all modules on. What answers otherwise is in EXPECTED or ALWAYS, with its reason;
+//     the backup, the one slow answer, is asked for with all on and all off only;
+//   - each link, form, script and picture of a page leads to a file or to a route of the table whose module is on, and never
+//     to a tab, a handler or a section of a module that is off;
+//   - no answer and no log line holds a stored secret, the key of the Public API or the token of the sign-in (secretsOf).
+// The answers themselves are in tests/contract (modules.md), what the scripts of a page ask for with all modules off in
+// tests/e2e/t-modules-off.mjs.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
+import { loadApiDocs, serveApiDocs } from '../src/front/api-docs.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
+import { guideFolder, loadGuide } from '../src/modules/guide/files.ts';
+import { MODULES, type ModuleMap } from '../src/modules/registry.ts';
+import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
+import { GET_HANDLERS } from '../src/modules/settings/handlers.ts';
+import { TABS as SETTINGS_TABS } from '../src/modules/settings/tabs.ts';
+import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
+import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
+import { createSessionStore } from '../src/signin/store.ts';
+import { USER_HEADER } from '../src/visitor.ts';
+import { ask as askStep } from './front-files.ts';
+import { addressesIn, ALWAYS, API_KEY, deadEnd, HANDLER_MODULES, matrixDb, moduleOf, NOW, pathOf, secretsOf } from './module-matrix-helpers.ts';
+import { open } from './signin-helpers.ts';
+import { allOn, assets, shell, texts } from './pages-helpers.ts';
+import { ZONES } from './settings-helpers.ts';
+import { sentAgo } from './step7-helpers.ts';
+
+const KEY = 'module-matrix-'.padEnd(43, 'k');
+const ROLES = ['Admin', 'Manager', 'Staff', 'Viewer'] as const;
+type Role = (typeof ROLES)[number] | null;
+const KEYS = MODULES.map((m) => m.key);
+
+interface State { readonly name: string; readonly modules: ModuleMap; readonly roles: readonly Role[] }
+const state = (name: string, on: (key: string) => boolean, roles: readonly Role[] = ['Admin', 'Viewer', null]): State =>
+    ({ name, modules: Object.fromEntries(KEYS.map((key) => [key, on(key)])), roles });
+const ALL_ON = state('all on', () => true, [...ROLES, null]);
+const STATES: readonly State[] = [
+    state('all off', () => false, [...ROLES, null]),
+    ...KEYS.map((key) => state(`${key} off`, (k) => k !== key)),
+    ...KEYS.map((key) => state(`only ${key}`, (k) => k === key)),
+];
+
+interface Asked { readonly entry: RouteEntry; readonly target: string; readonly handler?: string }
+const GET = ROUTES.filter((r) => r.method === 'GET');
+/** Every GET route once, and its page with each tab, section and file. The steps of the front (extra) but the documents of the API answer nothing of a module. */
+const ASKED: readonly Asked[] = GET.filter((r) => r.pattern !== '/.well-known/acme-challenge/{token}').flatMap((entry) => {
+    const one = (query: string, handler?: string): Asked => ({ entry, target: pathOf(entry.pattern) + query, ...(handler === undefined ? {} : { handler }) });
+    const files = (entry.handlers ?? []).map((name) => one(`?handler=${name}${name.endsWith('ItemsJson') ? '&id=1&location=Shelf' : ''}`, name));
+    switch (entry.pattern) {
+        case '/Reports': return [one(''), ...REPORT_TABS.map(({ name }) => one(`?tab=${name}`)), one('?tab=barcodes&show=locations'), one('?tab=lost&show=writtenoff'), ...files];
+        case '/Settings': return [one(''), ...SETTINGS_TABS.map(({ key }) => one(`?tab=${key}`)), ...KEYS.map((key) => one(`?tab=modules&section=${key}`)), ...files];
+        case '/Inventory': return [one(''), one('?open=3'), one('?q=Drill&category=1')];
+        case '/Clients': return [one(''), one('?open=1')];
+        case '/api/inventory/form-data': return [one(''), one('?item=1')];
+        case '/api/inventory/status': return [one('?sku=TIES')];
+        case '/api/inventory/search': return [one('?q=Drill')];
+        case '/api/scan': return [one('?code=DRILL')];
+        default: return [one('')];
+    }
+});
+
+/** The status of what is no 200 with every module on, for a visitor whose role is right. */
+const ON: Readonly<Record<string, number>> = {
+    '/language/de': 302, '/Inventory/Edit': 302, '/api/docs': 301,
+    // A program on this computer has to show a key, and there are accounts already
+    '/api/local/status': 403, '/Auth/Setup': 302,
+};
+/** What a module that is off changes besides the routes that are off with it. */
+const EXPECTED: readonly { readonly target: RegExp; readonly module: string; readonly status: number; readonly body?: string }[] = [
+    { target: /^\/api\/v1\//, module: 'api', status: 404, body: 'API_DISABLED' }, // the key is checked first
+    { target: /^\/api\/docs/, module: 'api', status: 404 },
+    { target: /^\/Auth\/ForgotPassword$/, module: 'email', status: 302 }, // back to the sign-in page
+];
+
+const allowed = ({ roles }: RouteEntry, role: Role): boolean =>
+    roles === null || (role !== null && (roles === '*' || roles.split(',').includes(role)));
+/** The status with every module on. */
+function usualStatus({ entry, target, handler }: Asked, role: Role): number {
+    if (!allowed(entry, role)) return 403;
+    if (entry.pattern === '/api/scan/move/{requestId}' && role === 'Viewer') return 403; // checked by the route itself
+    // A handler of the Settings page the role may not use leads to the sign-in page
+    if (entry.pattern === '/Settings' && handler !== undefined && !GET_HANDLERS[handler]!.roles.includes(role!)) return 302;
+    return ON[target] ?? 200;
+}
+/** Whether the visitor asks for it: without a sign-in only what is open, as the front lets nothing else through. */
+const asks = ({ entry }: Asked, role: Role): boolean => (role === null ? entry.roles === null : entry.roles !== null);
+
+async function matrix(t: { after(fn: () => void): void }) {
+    const { file } = matrixDb(t);
+    const lines: string[] = [];
+    const log = (level: string, msg: string, fields = {}): void => void lines.push(JSON.stringify({ level, msg, ...fields }));
+    const access = dbAccess(file);
+    const guide = await loadGuide(guideFolder(fileURLToPath(new URL('../src', import.meta.url))), () => assert.fail('a file of the guide is missing'));
+    const sessions = createSessionStore(file, { now: () => NOW });
+    const notify = { file, second: 1_000, outbound: 'loopback', now: () => NOW, log } as const;
+    const app = createApp(KEY, texts, log, { assets, db: access, guide, zones: ZONES, now: () => NOW, sessions, notify });
+    const token = sessions.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
+    assert.ok(token !== null);
+    const cookie = `inv_session=${token}`, secrets = secretsOf(token);
+    const docs = serveApiDocs(await loadApiDocs(fileURLToPath(new URL('../api-docs', import.meta.url)), () => assert.fail('a file of the API page is missing')), access);
+    const db = open(file);
+    t.after(() => db.close());
+    const put = db.prepare(`INSERT INTO AppSettings ("Key", "Value", UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')
+        ON CONFLICT ("Key") DO UPDATE SET "Value" = excluded."Value"`);
+    return {
+        lines,
+        leaks: (text: string): boolean => secrets.some((secret) => text.includes(secret)),
+        turn: ({ modules }: State): void => { for (const key of KEYS) put.run(`module.${key}.enabled`, modules[key] === true ? 'true' : 'false'); },
+        ask: async ({ target }: Asked, role: Role): Promise<Response> => {
+            // The front answers the files of the API page itself
+            const page = target.startsWith('/api/docs') ? await askStep(docs, target) : null;
+            if (page !== null) return page;
+            const headers: Record<string, string> = {
+                [KEY_HEADER]: KEY, [CULTURE_HEADER]: 'en', ...sentAgo(), ...(target.startsWith('/api/v1/') ? { 'X-Api-Key': API_KEY } : {}),
+                [SHELL_HEADER]: encodeShell(shell({ user: role === null ? null : {}, path: target.split('?')[0]!, returnUrl: encodeURIComponent(target) })),
+            };
+            if (role !== null) {
+                headers['Cookie'] = cookie;
+                headers[ROLES_HEADER] = role;
+                headers[USER_HEADER] = Buffer.from(JSON.stringify({ id: 1, username: 'alex', account: '1:1' })).toString('base64url');
+            }
+            return app.request(new Request(`http://node${target}`, { headers }));
+        },
+    };
+}
+
+const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
+
+test('50 routes belong to a module; the others that carry its name are listed with their reason', () => {
+    const owned = ROUTES.filter((r) => moduleOf(r) !== null);
+    const count = Object.fromEntries(KEYS.map((key) => [key, owned.filter((r) => moduleOf(r) === key).length]));
+    assert.deepEqual(count, { sds: 4, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 4, reports: 2 });
+    assert.deepEqual(Object.keys(ALWAYS).filter((name) => !ROUTES.some((r) => `${r.method} ${r.pattern}` === name)), []);
+    const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
+    assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);
+    assert.deepEqual([...Object.values(HANDLER_MODULES), ...EXPECTED.map((e) => e.module)].filter((key) => !KEYS.includes(key)), []);
+});
+
+test('every page, tab and GET route with all modules on, all off, each alone off and each alone on', async (t) => {
+    const { lines, leaks, turn, ask } = await matrix(t);
+    const problems: string[] = [];
+    const seen = { answers: 0, pages: 0, addresses: 0 };
+    for (const now of [ALL_ON, ...STATES]) {
+        turn(now);
+        const dead = new Map<string, string | null>();
+        const off = (key: string | null | undefined): boolean => key != null && now.modules[key] !== true;
+        for (const role of now.roles)
+            for (const asked of ASKED.filter((a) => asks(a, role) && (a.handler !== 'DownloadBackup' || now.roles.length > 3))) {
+                const { entry, target, handler } = asked;
+                const at = `${now.name}, ${role ?? 'signed out'}: GET ${target}`;
+                const res = await ask(asked, role);
+                const body = await res.text();
+                seen.answers++;
+                if (leaks(body) && handler !== 'DownloadBackup') problems.push(`${at}: a stored secret`);
+                let wanted = usualStatus(asked, role);
+                const special = EXPECTED.find((e) => e.target.test(target) && off(e.module));
+                const gone = allowed(entry, role) && (off(moduleOf(entry)) || off(HANDLER_MODULES[handler ?? '']));
+                if (special !== undefined) wanted = special.status;
+                else if (gone) wanted = 404;
+                if (res.status !== wanted) problems.push(`${at}: ${res.status} instead of ${wanted}`);
+                if (gone && (body !== '' || res.headers.get('content-type') !== null)) problems.push(`${at}: a 404 that is not empty`);
+                if (special?.body !== undefined && !body.includes(special.body)) problems.push(`${at}: ${body.slice(0, 80)}`);
+                // The guide and the API page are documents of their own, without a link into the app
+                if (res.status !== 200 || !isPage(res) || entry.extra === true || entry.pattern.startsWith('/guide/')) continue;
+                seen.pages++;
+                for (const address of addressesIn(body)) {
+                    seen.addresses++;
+                    const name = `${address.method} ${new URL(address.target, `http://node${target}`).href}`;
+                    if (!dead.has(name)) dead.set(name, deadEnd(address, target, now.modules));
+                    if (dead.get(name) !== null) problems.push(`${at}: ${address.method} ${address.target}: ${dead.get(name)}`);
+                }
+            }
+    }
+    problems.push(...lines.filter((line) => line.includes('"level":"error"') || leaks(line)));
+    assert.deepEqual([...new Set(problems)], []);
+    t.diagnostic(JSON.stringify(seen));
+    assert.ok(seen.answers > 4_000 && seen.pages > 1_500 && seen.addresses > 50_000, JSON.stringify(seen));
+});
+
+test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {
+    const page = `<a href="/Nowhere">x</a><a class='a' href="/Reports?tab=jobs&amp;x=1">x</a><form method="post" action="/Settings?handler=Nope"></form>
+        <form action="/api/cost/item/1" method="post"><button formaction="/Clients"></button></form><select onchange="go('/api/metadata')"></select>
+        <option value="/Settings?tab=numbers"><img src="/img/none.svg" /><a href="/Settings?tab=modules&amp;section=sds">x</a><a href="//else.test">x</a>
+        <script type="application/json">{"url":"/api/forecast"}</script><a href="/Clients">fine</a><script src="/js/site.js?v=1"></script>`;
+    const found = addressesIn(page);
+    const dead = (modules: ModuleMap): string[] => found.map((a) => [`${a.method} ${a.target}`, deadEnd(a, '/', modules)]).filter(([, why]) => why !== null).map((x) => x.join(': '));
+    const always = ['GET /Nowhere: no route and no file', 'POST /Settings?handler=Nope: no handler Nope', 'GET /img/none.svg: no route and no file'];
+    assert.deepEqual(dead(allOn()), always);
+    assert.deepEqual(dead(Object.fromEntries(KEYS.map((key) => [key, key === 'reports']))).sort(), [...always, 'GET /Reports?tab=jobs&x=1: the report jobs is off',
+        'POST /api/cost/item/1: the module cost is off', 'GET /api/metadata: the module lookup is off', 'GET /Settings?tab=numbers: the module numbers is off',
+        'GET /Settings?tab=modules&section=sds: the module sds is off', 'GET /api/forecast: the module forecast is off'].sort());
+});
