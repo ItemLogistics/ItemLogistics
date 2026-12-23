@@ -131,15 +131,15 @@
 "<time>"
 </time>
 </div>
-<p class="d-none d-print-block small mb-2" data-unit="locations" id="print-filter">
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
 </p>
 <div aria-label="Labels for" class="btn-group btn-group-sm mb-3 no-print" role="group">
-<a class="btn btn-outline-primary" href="/Reports?tab=barcodes">
+<a class="btn btn-primary" href="/Reports?tab=barcodes">
 <i class="bi bi-box-seam me-1">
 </i>
 "Items"
 </a>
-<a class="btn btn-primary" href="/Reports?tab=barcodes&show=locations">
+<a class="btn btn-outline-primary" href="/Reports?tab=barcodes&show=locations">
 <i class="bi bi-geo-alt me-1">
 </i>
 "Locations"
@@ -188,6 +188,11 @@
 </label>
 <input autocomplete="off" class="form-control form-control-sm" id="label-height" max="200" min="15" step="any" style="width:6.5rem" type="number">
 </div>
+<div class="label-size d-none">
+<button class="btn btn-sm btn-outline-secondary" id="label-sizes-edit" type="button">
+"Edit label sizes"
+</button>
+</div>
 </div>
 <div class="text-danger small mt-1 d-none" id="label-size-error" role="alert">
 </div>
@@ -200,7 +205,18 @@
 </button>
 </div>
 <div class="d-flex gap-2 mb-3 align-items-center flex-wrap no-print">
-<input aria-label="Search" class="form-control form-control-sm" id="f-bc-q" placeholder="Search by name…" style="max-width:220px" type="search">
+<input aria-label="Search" class="form-control form-control-sm" id="f-bc-q" placeholder="Search name or SKU..." style="max-width:220px" type="search">
+<select aria-label="Location" class="form-select form-select-sm" id="f-bc-location" style="max-width:180px">
+<option value="">
+"All Locations"
+</option>
+<option value="Shelf A">
+"Shelf A"
+</option>
+<option value="Workbench">
+"Workbench"
+</option>
+</select>
 <span class="small d-none" id="label-ticked">
 <span id="label-ticked-text">
 </span>
@@ -212,23 +228,12 @@
 </span>
 </div>
 <div class="barcode-grid" id="barcode-grid">
-<div class="barcode-card" data-location="" data-name="Shelf A" data-pick="" data-sku-val="LOC00001">
-<input aria-label="Shelf A" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-card" data-location="Workbench" data-name="Cable Tester" data-pick="" data-sku-val="TL-CABLE">
+<input aria-label="Cable Tester" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
 <div class="barcode-name">
-"Shelf A"
+"Cable Tester"
 </div>
-<div class="barcode-picture">
-</div>
-<div class="barcode-missing small text-danger d-none">
-"Does not fit"
-</div>
-<div class="barcode-sku">
-"LOC00001"
-</div>
-</div>
-<div class="barcode-card" data-location="" data-name="Workbench" data-pick="" data-sku-val="LOC00002">
-<input aria-label="Workbench" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
-<div class="barcode-name">
+<div class="barcode-location">
 "Workbench"
 </div>
 <div class="barcode-picture">
@@ -237,7 +242,58 @@
 "Does not fit"
 </div>
 <div class="barcode-sku">
-"LOC00002"
+"TL-CABLE"
+</div>
+</div>
+<div class="barcode-card" data-location="Shelf A" data-name="Cable Ties 200 mm" data-pick="" data-sku-val="CT-200">
+<input aria-label="Cable Ties 200 mm" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Cable Ties 200 mm"
+</div>
+<div class="barcode-location">
+"Shelf A"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Does not fit"
+</div>
+<div class="barcode-sku">
+"CT-200"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="Label Tape 12 mm" data-pick="" data-sku-val="LT-12">
+<input aria-label="Label Tape 12 mm" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Label Tape 12 mm"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Does not fit"
+</div>
+<div class="barcode-sku">
+"LT-12"
+</div>
+</div>
+<div class="barcode-card" data-location="Workbench" data-name="Network Kit" data-pick="" data-sku-val="KIT-NET">
+<input aria-label="Network Kit" autocomplete="off" class="form-check-input barcode-tick no-print" type="checkbox">
+<div class="barcode-name">
+"Network Kit"
+</div>
+<div class="barcode-location">
+"Workbench"
+</div>
+<div class="barcode-picture">
+</div>
+<div class="barcode-missing small text-danger d-none">
+"Does not fit"
+</div>
+<div class="barcode-sku">
+"KIT-NET"
 </div>
 </div>
 </div>
@@ -246,6 +302,11 @@
 <script src="/lib/qrcode/qrcode.js">
 </script>
 <script src="/js/labels.js?v=<v>">
+</script>
+<script id="label-sizes" type="application/json">
+"{\"rev\":\"\",\"sizes\":[],\"locations\":null,\"uncategorized\":null,\"categories\":{},\"categoryList\":[{\"id\":1,\"name\":\"Cables\"},{\"id\":2,\"name\":\"Tools\"}]}"
+</script>
+<script src="/js/label-sizes.js?v=<v>">
 </script>
 </div>
 </div>

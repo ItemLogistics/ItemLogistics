@@ -78,6 +78,7 @@
 {"method":"GET","pattern":"/api/inventory/status/{id:int}","roles":"*"},
 {"method":"POST","pattern":"/api/inventory/writeoff","roles":"Admin,Manager"},
 {"method":"GET","pattern":"/api/jobs/item/{id:int}","roles":"*"},
+{"method":"POST","pattern":"/api/label-sizes","roles":"Admin,Manager","module":"reports"},
 {"method":"POST","pattern":"/api/local/reset-admin","roles":null,"page":true},
 {"method":"POST","pattern":"/api/lookup/cache/clear","roles":"Admin"},
 {"method":"GET","pattern":"/api/lookup/sources","roles":"Admin"},

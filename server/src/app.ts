@@ -25,7 +25,7 @@
 // (modules/stock/maintenance-routes.ts); since 10h the Inventory page (modules/inventory).
 // Since step 11 the Settings page (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
 // password on the server (accounts/local-reset.ts); what a save changes that the .NET app keeps in memory goes back in a
-// header of the answers (lib/reload.ts).
+// header of the answers (lib/reload.ts). The shared label sizes of the Barcode Sheet (#14) are saved in modules/labels.
 
 import { Hono } from 'hono';
 import { registerLocalReset } from './accounts/local-reset.ts';
@@ -40,6 +40,7 @@ import { registerCostRoutes } from './modules/cost/routes.ts';
 import { registerDashboardPage } from './modules/dashboard/routes.ts';
 import { registerForecastRoutes } from './modules/forecast/routes.ts';
 import { registerItemImportRoute } from './modules/inventory/import-route.ts';
+import { registerLabelRoutes } from './modules/labels/routes.ts';
 import { KeyCheck } from './modules/public-api/check.ts';
 import { registerKeyRoutes } from './modules/public-api/keys.ts';
 import { registerOpenApiRoute } from './modules/public-api/openapi.ts';
@@ -156,6 +157,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerVendorRoutes(app, db, texts, now);
     registerCostRoutes(app, db, texts, now);
     registerForecastRoutes(app, db, now);
+    registerLabelRoutes(app, db, texts, now);
     registerBookRoutes(app, db, texts, now, log);
     registerItemRoutes(app, db, texts, now, log);
     registerItemImportRoute(app, db, texts, now, log);

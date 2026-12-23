@@ -311,6 +311,7 @@
     "module": "reports",
     "checks": [],
     "node": [
+      "modules/labels/routes.ts",
       "modules/reports/routes.ts",
       "modules/settings/locations.ts",
       "modules/settings/module-sections.ts",
@@ -326,7 +327,8 @@
       "GET /Reports?handler=ExportLostCsv",
       "GET /Reports/Index",
       "HEAD /Reports",
-      "HEAD /Reports/Index"
+      "HEAD /Reports/Index",
+      "POST /api/label-sizes"
     ],
     "pages": [
       "pages/dashboard",

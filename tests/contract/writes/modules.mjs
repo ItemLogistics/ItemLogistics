@@ -1,12 +1,19 @@
 // Phase B, the module routes that only write the database: cost, deleting a safety data sheet or stored product data.
 // Since #65 step 7c also the purchase date in three forms, a unit cost sent as a text, a cost for an item that does not
-// exist, and the delete of an item with a cost and a sheet (the rows the database removes with it). The refusals are in
+// exist, and the delete of an item with a cost and a sheet (the rows the database removes with it). Then the shared label
+// sizes (#14): saved, refused for a page made before that save, and emptied again. The refusals are in
 // cases/unsafe-modules.mjs.
 import { W } from '../lib/write-fixtures.mjs';
 import { A } from '../lib/api-fixtures.mjs';
+import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const { item } = W;
 const cost = (name, id, json) => ({ name, path: `/api/cost/item/${id}`, route: '/api/cost/item/{itemId:int}', identity: 'manager', json });
+const labels = (name, json, more) =>
+    ({ name, path: '/api/label-sizes', json: { locations: null, uncategorized: null, categories: {}, ...json }, ...more });
+const SIZES = [{ name: 'Small', width: 62, height: 29 }, { name: 'Kiste groß', width: 100, height: 60.5 }];
+// Of the text label-sizes-save stores (modules/labels/sizes.ts): the start of its SHA-256
+const SAVED = '3803ede1181cca23';
 
 export default [
     {
@@ -29,4 +36,10 @@ export default [
     {
         name: 'item-delete-with-cost', path: '/api/inventory/delete', json: { id: A.item.deleteWithCost }, identity: 'admin',
     },
+    // The category that does not exist is left out
+    labels('label-sizes-save', {
+        rev: '', sizes: SIZES, locations: 'Kiste groß', categories: { [F.category.cables]: 'Small', [F.missing]: 'Small' },
+    }, { identity: 'manager' }),
+    labels('label-sizes-stale', { rev: '', sizes: [] }, { lang: 'de', after: 'label-sizes-save' }),
+    labels('label-sizes-clear', { rev: SAVED, sizes: [] }, { after: 'label-sizes-save', cleanup: true }),
 ];

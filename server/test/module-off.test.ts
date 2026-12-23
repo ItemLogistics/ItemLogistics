@@ -18,18 +18,22 @@ const GATED = FORWARDED.filter((r) => r.module !== undefined);
 function server(t: { after(fn: () => void): void }) {
     const file = signinDb(t);
     const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file) });
+    // A POST sends a JSON body its route refuses, so that nothing is written and an answer other than 404 shows that it was reached
     const ask = async (route: Forwarded, query: string, role: string, method: string = route.method): Promise<Response> => app.request(new Request(
-        `http://node${route.pattern}${query}`, { method, headers: {
+        `http://node${route.pattern}${query}`, { method, ...(method === 'POST' ? { body: '{}' } : {}), headers: {
+            ...(method === 'POST' ? { 'Content-Type': 'application/json', 'Content-Length': '2' } : {}),
             [KEY_HEADER]: KEY, [ROLES_HEADER]: role, [SHELL_HEADER]: encodeShell(shell({ user: {}, path: route.pattern, returnUrl: encodeURIComponent(route.pattern) })) } }));
     return { file, ask };
 }
 const rolesOf = (r: Forwarded): string[] => (r.roles === null || r.roles === '*' ? ['Admin', 'Manager', 'Staff', 'Viewer'] : r.roles.split(','));
+/** What a route answers that is on: a page 200, a POST the 400 for its body. */
+const onStatus = (r: Forwarded): number => (r.method === 'POST' ? 400 : 200);
 /** The page as it opens, an unknown handler, and each handler in its own spelling and another. */
 const queries = (r: Forwarded): string[] => ['', '?handler=Nope', ...(r.handlers ?? []).flatMap((h) => [`?handler=${h}`, `?handler=${h.toLowerCase()}`])];
 
 test('the table names modules of the registry, and the Reports page is one of them', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
-    assert.deepEqual(GATED.filter((r) => r.module === 'reports').map((r) => `${r.method} ${r.pattern}`), ['GET /Reports']);
+    assert.deepEqual(GATED.filter((r) => r.module === 'reports').map((r) => `${r.method} ${r.pattern}`), ['GET /Reports', 'POST /api/label-sizes']);
     // Its other addresses reach Node as the pattern (NodeHostRules.Expand); tests/contract/live/fresh-guide.test.mjs asks for them through the app
     assert.deepEqual(GATED.filter((r) => r.module === 'reports').flatMap((r) => r.aliases ?? []), ['/Reports/Index']);
     // The addresses are written out here, so none has a parameter to fill
@@ -60,11 +64,12 @@ test('without a stored switch the module counts as the registry says; a module t
         const byDefault = MODULES.find((m) => m.key === route.module)!.enabledByDefault;
         for (const query of queries(route)) {
             const res = await ask(route, query, 'Admin');
-            assert.equal(res.status, byDefault ? 200 : 404, route.pattern + query);
+            assert.equal(res.status, byDefault ? onStatus(route) : 404, route.pattern + query);
+            if (byDefault && route.method === 'POST') assert.equal(typeof (await res.json() as { error?: unknown }).error, 'string', route.pattern);
             if (byDefault && query !== '' && !query.includes('Nope')) assert.equal(res.headers.get('content-type'), 'text/csv', route.pattern + query);
         }
-        const other = byDefault ? 200 : 404;
-        for (const [value, status] of [['True', other], ['', other], ['true', 200], ['false', 404]] as const) {
+        const on = onStatus(route), other = byDefault ? on : 404;
+        for (const [value, status] of [['True', other], ['', other], ['true', on], ['false', 404]] as const) {
             setting(file, `module.${route.module}.enabled`, value);
             assert.equal((await ask(route, '', 'Admin')).status, status, `${route.pattern} "${value}"`);
         }

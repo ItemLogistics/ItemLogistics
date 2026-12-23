@@ -2,7 +2,8 @@
 // Maintenance Due and the Barcode Sheet. .NET had no tests of these; the cases follow its code.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { itemLabels, locationCode, locationLabels } from '../src/modules/reports/data/labels.ts';
+import { NONE } from '../src/modules/labels/sizes.ts';
+import { itemLabels, locationCode, locationLabels, sheetSizes } from '../src/modules/reports/data/labels.ts';
 import { maintenanceReport } from '../src/modules/reports/data/maintenance.ts';
 import { nextDueDateOrFail } from '../src/stock/maintenance-due.ts';
 import { expiryReport, incompleteKits, stockReport, takeInventory } from '../src/modules/reports/data/stock.ts';
@@ -179,7 +180,7 @@ for (const lang of LANGUAGES)
     test(`the labels of the locations are by name ignoring case, equal ones by their Id (${lang})`, async (t) => {
         const seed = reportDb(t);
         ['Zange', 'apple', 'Apple', 'Äpfel', 'Bohrer'].forEach((Name, i) => seed.add('Locations', { Id: i + 1, Name }));
-        const labels = (pick: string) => seed.read((db) => locationLabels(db, lang, pick));
+        const labels = (pick: string) => seed.read((db) => locationLabels(db, lang, pick, NONE));
         assert.deepEqual((await labels('')).map((l) => [l.name, l.code, l.place, l.ticked]), [['Äpfel', 'LOC00004', null, false], ['apple', 'LOC00002', null, false],
             ['Apple', 'LOC00003', null, false], ['Bohrer', 'LOC00005', null, false], ['Zange', 'LOC00001', null, false]]);
         assert.deepEqual((await labels('3')).filter((l) => l.ticked).map((l) => l.name), ['Apple']);
@@ -190,7 +191,16 @@ for (const lang of LANGUAGES)
 test('the labels of the items are those with an SKU, as it is stored', async (t) => {
     const seed = reportDb(t);
     for (const [Name, SKU] of [['c', ' S-1 '], ['b', ''], ['a', 'S-2'], ['d', ' \u00a0'], ['e', null]] as const) seed.add('InventoryItems', { Name, SKU, Location: 'A' });
-    const { labels, withoutSku } = itemLabels(stockReport(await items(seed)));
-    assert.deepEqual(labels, [{ name: 'a', code: 'S-2', place: 'A', ticked: false }, { name: 'c', code: ' S-1 ', place: 'A', ticked: false }]);
+    const { labels, withoutSku } = itemLabels(stockReport(await items(seed)), NONE);
+    assert.deepEqual(labels, [{ name: 'a', code: 'S-2', place: 'A', ticked: false, size: null }, { name: 'c', code: ' S-1 ', place: 'A', ticked: false, size: null }]);
     assert.equal(withoutSku, 3);
 });
+
+for (const lang of LANGUAGES)
+    test(`the categories a label size can be set for are by name ignoring case, and only read for who may set it (${lang})`, async (t) => {
+        const seed = reportDb(t);
+        ['Zange', 'apple', 'Apple', 'Äpfel', 'Bohrer'].forEach((Name, i) => seed.add('Categories', { Id: i + 1, Name }));
+        const list = (canEdit: boolean) => seed.read((db) => sheetSizes(db, lang, canEdit));
+        assert.deepEqual((await list(true)).categoryList!.map((c) => [c.id, c.name]), [[4, 'Äpfel'], [2, 'apple'], [3, 'Apple'], [5, 'Bohrer'], [1, 'Zange']]);
+        assert.deepEqual(await list(false), { sizes: NONE, rev: '', categoryList: null });
+    });

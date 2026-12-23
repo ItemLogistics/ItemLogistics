@@ -155,12 +155,20 @@ function listPicture(text, code) {
     return svg;
 }
 
+// How many of the labels (the cards the search shows) belong to each size, in the order of the sizes; the rest have none.
+function labelGroups(names, labels) {
+    const groups = names.map(name => ({ name, count: labels.filter(label => label.size === name).length })).filter(group => group.count);
+    return { groups, rest: labels.length - groups.reduce((sum, group) => sum + group.count, 0) };
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     const grid = document.getElementById('barcode-grid');
     if (!grid) return;
 
     const $ = id => document.getElementById(id);
     const paper = $('label-paper'), code = $('label-code'), width = $('label-width'), height = $('label-height');
+    // The shared sizes and the line with the number of labels of each; both missing while none is saved
+    const format = $('label-format'), groupsBox = $('label-groups');
     // The resolution, only for a label printer
     const dpiBox = document.createElement('div');
     const dpiLabel = dpiBox.appendChild(document.createElement('label')), dpi = dpiBox.appendChild(document.createElement('select'));
@@ -175,23 +183,71 @@ document.addEventListener('DOMContentLoaded', function () {
     const item  = card => ({ name: card.dataset.name, place: card.dataset.location, code: card.dataset.skuVal });
     const ticked = () => cards.filter(card => card.classList.contains('ticked'));
     // Ticked items are printed even when the search hides them. Nothing ticked prints what the search shows.
-    const chosen = () => ticked().length ? ticked() : cards.filter(card => card.style.display !== 'none');
+    const shown  = () => cards.filter(card => card.style.display !== 'none');
+    const chosen = () => ticked().length ? ticked() : shown();
     const storeKey = 'label-print';
 
     const pageStyle = document.head.appendChild(document.createElement('style'));
     const printArea = document.body.appendChild(document.createElement('div'));
     printArea.id = 'label-print';
-    let size = { width: 62, height: 29 };
+    let size = { width: 62, height: 29 }, sizeFits = true, remembered = '';
 
     try {
         const saved = JSON.parse(localStorage.getItem(storeKey)) || {};
         if (['list', 'a4', 'printer'].includes(saved.paper)) paper.value = saved.paper;
         if (['barcode', 'qr'].includes(saved.code)) code.value = saved.code;
         if (Object.keys(DOTS).includes(saved.dpi)) dpi.value = saved.dpi;
+        if (typeof saved.format === 'string') remembered = saved.format;
         if (saved.width && saved.height) size = { width: +saved.width, height: +saved.height };
     } catch { /* nothing saved or not allowed */ }
     width.value = size.width;
     height.value = size.height;
+
+    // A shared size fills both fields. "Own size" leaves them as they are.
+    function takeFormat() {
+        const { width: wide, height: high } = format.selectedOptions[0].dataset;
+        if (format.value) [width.value, height.value] = [wide, high];
+    }
+    if (format && Array.from(format.options).some(option => option.value === remembered)) {
+        format.value = remembered;
+        takeFormat();
+    }
+
+    // One button per shared size, made once, so that a click keeps the keyboard focus
+    const groupButtons = !format || !groupsBox ? [] : Array.from(format.options).filter(option => option.value).map(option => {
+        const button = groupsBox.appendChild(document.createElement('button'));
+        button.type = 'button';
+        button.className = 'btn btn-sm btn-outline-secondary';
+        button.addEventListener('click', () => {
+            const visible = new Set(shown());
+            cards.forEach(card => tick(card, visible.has(card) && card.dataset.size === option.value));
+            format.value = option.value;
+            takeFormat();
+            apply();
+            showTicked();
+        });
+        return { name: option.value, text: option.text, button };
+    });
+    const groupRest = groupsBox?.appendChild(document.createElement('span'));
+    if (groupRest) groupRest.className = 'text-muted small';
+
+    // The numbers count what the search shows, ticked or not. A size is marked while exactly its labels are ticked.
+    function showGroups() {
+        if (!groupButtons.length) return;
+        const visible = shown(), picked = ticked();
+        const { groups, rest } = labelGroups(groupButtons.map(group => group.name), visible.map(card => card.dataset));
+        for (const { name, text, button } of groupButtons) {
+            const count = groups.find(group => group.name === name)?.count ?? 0;
+            const active = sizeFits && count > 0 && format.value === name && picked.length === count
+                && picked.every(card => card.dataset.size === name && card.style.display !== 'none');
+            button.textContent = text + ': ' + count;
+            button.classList.toggle('d-none', count === 0);
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        }
+        groupRest.textContent = rest > 0 ? t('Without a size: {0}', rest) : '';
+        groupsBox.classList.toggle('d-none', paper.value === 'list' || groups.length === 0);
+    }
 
     function readSize() {
         const limit = sizeLimit(paper.value);
@@ -213,7 +269,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const labels = paper.value !== 'list';
         document.querySelectorAll('.label-size').forEach(box => box.classList.toggle('d-none', !labels));
         dpiBox.classList.toggle('d-none', paper.value !== 'printer');
-        const valid = !labels || readSize();
+        const valid = sizeFits = !labels || readSize();
+        showGroups();
         $('print-report').disabled = !valid;
         if (!valid) return false;
         if (!labels) $('label-size-error').classList.add('d-none');
@@ -258,7 +315,7 @@ document.addEventListener('DOMContentLoaded', function () {
         wait = 0;
         // Only what could be drawn is remembered, or the next visit would start with an error
         if (!draw()) return;
-        try { localStorage.setItem(storeKey, JSON.stringify({ paper: paper.value, code: code.value, dpi: dpi.value, ...size })); } catch { /* private window */ }
+        try { localStorage.setItem(storeKey, JSON.stringify({ paper: paper.value, code: code.value, dpi: dpi.value, format: format?.value, ...size })); } catch { /* private window */ }
     }
 
     function showTicked() {
@@ -267,6 +324,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $('label-ticked').classList.toggle('d-none', count === 0);
         $('label-ticked-text').textContent = t('{0} selected', count);
         showMissing();
+        showGroups();
     }
 
     function tick(card, on) {
@@ -275,7 +333,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     [paper, code, dpi].forEach(select => select.addEventListener('change', apply));
+    format?.addEventListener('change', () => { takeFormat(); apply(); });
     [width, height].forEach(input => input.addEventListener('input', () => {
+        if (format) format.value = '';
         clearTimeout(wait);
         wait = setTimeout(apply, 300);
     }));
@@ -288,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function () {
         showTicked();
     });
 
-    grid.addEventListener('filtered', showMissing);
+    grid.addEventListener('filtered', () => { showMissing(); showGroups(); });
 
     window.addEventListener('beforeprint', () => {
         printArea.replaceChildren();

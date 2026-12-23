@@ -113,6 +113,7 @@
 {"method":"GET","path":"/api/inventory/status/{id:int}","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/writeoff","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/jobs/item/{id:int}","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
+{"method":"POST","path":"/api/label-sizes","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/local/reset-admin","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"GET","path":"/api/local/status","kind":"minimal","handler":"Program.ConfigureApp","auth":"none","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/lookup/cache/clear","kind":"minimal","handler":"Node.NodeForwarding.MapRoutes","auth":"cookie","roles":["Admin"],"antiforgery":true,"group":null,"aliases":[]},

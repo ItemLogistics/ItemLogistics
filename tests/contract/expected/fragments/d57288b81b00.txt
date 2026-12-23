@@ -188,6 +188,11 @@
 </label>
 <input autocomplete="off" class="form-control form-control-sm" id="label-height" max="200" min="15" step="any" style="width:6.5rem" type="number">
 </div>
+<div class="label-size d-none">
+<button class="btn btn-sm btn-outline-secondary" id="label-sizes-edit" type="button">
+"Etikettengrößen bearbeiten"
+</button>
+</div>
 </div>
 <div class="text-danger small mt-1 d-none" id="label-size-error" role="alert">
 </div>
@@ -246,6 +251,11 @@
 <script src="/lib/qrcode/qrcode.js">
 </script>
 <script src="/js/labels.js?v=<v>">
+</script>
+<script id="label-sizes" type="application/json">
+"{\"rev\":\"\",\"sizes\":[],\"locations\":null,\"uncategorized\":null,\"categories\":{},\"categoryList\":[{\"id\":1,\"name\":\"Cables\"},{\"id\":2,\"name\":\"Tools\"}]}"
+</script>
+<script src="/js/label-sizes.js?v=<v>">
 </script>
 </div>
 </div>
