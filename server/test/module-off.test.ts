@@ -30,7 +30,7 @@ const queries = (r: Forwarded): string[] => ['', '?handler=Nope', ...(r.handlers
 test('the table names modules of the registry, and the Reports page is one of them', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(GATED.filter((r) => r.module === 'reports').map((r) => `${r.method} ${r.pattern}`), ['GET /Reports']);
-    // Its other addresses reach Node as the pattern (NodeHostRules.Expand); tests/node-host asks for them through the app
+    // Its other addresses reach Node as the pattern (NodeHostRules.Expand); tests/contract/live/fresh-guide.test.mjs asks for them through the app
     assert.deepEqual(GATED.filter((r) => r.module === 'reports').flatMap((r) => r.aliases ?? []), ['/Reports/Index']);
     // The addresses are written out here, so none has a parameter to fill
     assert.deepEqual(GATED.filter((r) => r.pattern.includes('{')), []);

@@ -3,7 +3,7 @@
 // file"). The .NET app books the same way (StockTransaction.RunAsync) until its last stock writes have moved.
 //
 // Every function that books takes a StockChange first, and only bookStock makes one: the type is exported, the class is
-// not, so no write in this folder can run outside the transaction (tests/shared-db/stock-writes.test.mjs relies on it).
+// not, so no write in this folder can run outside the transaction (tests/scripts/stock-writes.test.mjs relies on it).
 //
 // The messages of a change (push notices, webhook events) are collected in order and written into the outbox of the
 // notifications after the body, before the commit: a message exists if and only if its change is saved.

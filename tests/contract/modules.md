@@ -2,7 +2,7 @@
 
 Part of [README.md](README.md): what the run sends while a module is off, and how `modules.json` and the tags stay complete.
 
-Each of the twelve modules (`ModuleRegistry.cs`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
+Each of the twelve modules (`server/src/modules/registry.ts`: sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance,
 email, lookup, reports) is switched off once, after the cases ran with every module on. While it is off, the run sends the
 cases tagged with it (`module: 'cost'` in `cases/*.mjs`, as every identity and language they name) and the pages listed
 for it in `modules.json` (`"pages"`, cases of other areas whose menu, tabs or sections change), then switches it back
@@ -19,23 +19,31 @@ or is removed if there was none (the seed writes all twelve), so `CHECK_WRITES=1
 instead of `"false"`. A rebuilt server that keeps the switches somewhere else, or caches them, needs the same direct
 way in for its test run.
 
-Which cases are tagged is decided by reading the C#, as the checks sit inside the handlers, pages and views. The gate
+Which cases are tagged is decided by reading the code, as the checks sit inside the handlers, pages and views. The gate
 `modules.test.mjs` keeps this honest without a server:
 
 - `lib/module-checks.mjs` finds every module check in `src/` (`IsEnabledAsync("x")`, `IsModuleEnabled("x")`, a value
   of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
   nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
   `modules.json` must list exactly these, so a new check fails the gate until it is listed.
-- The route of an owner (a minimal API route, or a page handler such as `OnPostKitLinkAsync` of the inventory page,
-  which is `POST /Inventory?handler=KitLink`), and every route in `"routes"`, must have a case tagged with the module
-  or a page in `"pages"` on that route. `"routes"` is kept by hand for the checks the scan cannot tie to a route: helper
-  methods (the number template handlers), the middleware of `/api/docs`, and the routes Node answers or checks (its
-  check is in `server/src`, which the scan does not read): the webhook Test button and endpoints (step 6), the vendors,
+- `lib/node-module-checks.mjs` does the same for Node: the files under `server/src` that check a module (`moduleOn`,
+  `isOn`, `moduleRefused`, a value of `enabledMap`, `module` in the route table). `"node"` in `modules.json` must list
+  exactly these files. In a file that registers routes the scan also ties each check to its routes, through the helpers
+  of that file (`moduleOff`, `whileOn`), and fails until such a route is in `"routes"`, which demands a case. A check
+  that asks for a module by a variable, or gives the map another name than `modules`, fails too, unless it is one of the
+  known places in `HELPERS`. The header of the file lists the ways to rename the map that the scan sees; a function that
+  takes the map as a parameter with another name and another type than the ones there is not noticed. This half stays when
+  the last C# goes.
+- The route of an owner (a minimal API route, or a page handler such as `OnPostImportCsvAsync` of the inventory page,
+  which is `POST /Inventory?handler=ImportCsv`), and every route in `"routes"`, must have a case tagged with the module
+  or a page in `"pages"` on that route. Of the C# checks `"routes"` has only those the scan cannot tie to a route: helper
+  methods (the number template handlers). Of Node it has every route: the ones the scan asks for, and by hand those whose
+  check is in another file than their registration (a view such as the Terminal, the key check of the Public API and its
+  documents, a handler of the Reports page). The scan does not tell when such a check is new in a file that is already
+  listed under `"node"` for the module: look at the routes that use the file. Listed so far: the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
-  (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9; a new or moved
-  check there is added to `"routes"` by hand, nothing fails when it is missing), the mail settings (#12), the reads of
-  kits, jobs and number templates (10b), the Clients page and the Terminal (10f),
-  a new kit (10i). Views (the layout) have no route of
+  (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9), the mail settings (#12), the reads of
+  kits, jobs and number templates (10b), the Clients page and the Terminal (10f), a new kit (10i). Views (the layout) have no route of
   their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and
   services that write routes reach, and their effect only shows on an allowed write. Phase B records two of them: the
   quick create of a client in Node (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of

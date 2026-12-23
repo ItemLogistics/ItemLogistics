@@ -488,9 +488,10 @@ holds all stock changes and every other write through `DbAccess.write` back (`PO
 writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep it so:
 
 ```bash
-node --test tests/shared-db/*.test.mjs        # each stock write runs in RunAsync or takes a StockChange, or is listed
-                                              # with its reason (stock-writes-allowed.json, stock-writes-node-allowed.json)
-node tests/shared-db/stock-writes.mjs --all   # the list of all of them, the Node ones last
+node --test tests/scripts/stock-writes.test.mjs   # each stock write of Node takes a StockChange, or is listed with its
+                                                  # reason (tests/scripts/stock-writes-node-allowed.json)
+node tests/scripts/stock-writes.mjs               # the list of all of them
+node --test tests/shared-db/*.test.mjs            # the same for .NET: in RunAsync, or in stock-writes-allowed.json
 PORT=7191 tests/shared-db/run.sh              # both servers write one item at once, lists and kits too, then a restore under load
 ```
 

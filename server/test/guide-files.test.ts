@@ -62,7 +62,7 @@ test('read from docs/: every file, the page as the .NET app served it while the 
     for (const { served, source } of GUIDE_FILES) {
         const bytes = guide.files.get(served)!;
         const now = readFileSync(join(DOCS, source));
-        if (sha256(now) !== FIXTURE.sources[served]) continue; // edited since the record: tests/node-host/guide.test.mjs
+        if (sha256(now) !== FIXTURE.sources[served]) continue; // edited since the record: tests/contract/live/fresh-guide.test.mjs
         assert.deepEqual([bytes.byteLength, sha256(bytes)], [FIXTURE.files[served]!.length, FIXTURE.files[served]!.sha256], served);
     }
 });

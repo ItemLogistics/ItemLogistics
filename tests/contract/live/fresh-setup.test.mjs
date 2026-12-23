@@ -1,29 +1,20 @@
-// The first-run setup page in Node (#65 step 8j), as processes: the app on a fresh database of its own, run by run.sh
-// after the other files; Linux only.
-//   - a page open to everybody sends to it while there is no account (FirstRunMiddleware stays in the app)
+// The first-run setup page on a fresh database (#65 step 8j), first in run-fresh.sh, whose later files sign in as the
+// admin this one makes:
+//   - a page open to everybody sends to it while there is no account
 //   - its time zones are the list the app wrote to zones.json beside the database, in that order
 //   - after the setup with a zone, the app's pages carry the zone at once (the JSON block app-config.js reads, APP_TZ),
-//     without a restart: Node's answer has the app read it again (X-Internal-Reload), which never reaches the client
+//     without a restart, and no internal header reaches the client
 //   - a second setup: 302 to /, no sign-in, nothing changed
+// The page itself and its refusals: expected/first-run.json (first-admin.mjs) and server/test/signin-setup.test.ts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { Jar, afToken, send } from '../contract/lib/http.mjs';
+import { PASSWORD, USERS } from '../lib/fixtures.mjs';
+import { Jar, afToken, send } from '../lib/http.mjs';
 
-const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
-const port = process.env.PORT ?? '7155';
-const base = `http://127.0.0.1:${port}`;
-const data = join(root, 'tests/e2e/.data', port);
-const PASSWORD = 'Setup-Host-Only-42!';
-
-function app(command, env = {}, ...rest) {
-    const run = spawnSync(join(root, 'tests/e2e/app.sh'), [command, ...(command === 'start' ? [root, port, ...rest] : [port])],
-        { env: { ...process.env, ...env }, encoding: 'utf8' });
-    assert.equal(run.status, 0, `app.sh ${command}: ${run.stdout}${run.stderr}`);
-}
+const { BASE_URL: base, DATA_DIR: data } = process.env;
 
 const decode = text => text.replace(/&#x([0-9a-f]+);|&#(\d+);/gi, (_, hex, dec) => String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec)))
     .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
@@ -33,10 +24,7 @@ const count = sql => {
     try { return db.prepare(sql).get().n; } finally { db.close(); }
 };
 
-test.after(() => app('stop'));
-
 test('the setup page offers the app\'s zones, and the zone it stores counts at once', async () => {
-    app('start', {}, 'fresh');
     for (const path of ['/Auth/Login', '/Public']) {
         const sent = await send(base, { path, jar: new Jar() });
         assert.deepEqual([sent.status, sent.headers.get('location')], [302, '/Auth/Setup'], path);
@@ -55,14 +43,14 @@ test('the setup page offers the app\'s zones, and the zone it stores counts at o
 
     const res = await send(base, {
         method: 'POST', path: '/Auth/Setup', jar, form: {
-            'Input.Username': 'setup-admin', 'Input.Password': PASSWORD, 'Input.ConfirmPassword': PASSWORD, 'Input.TimeZoneId': zone.id,
+            'Input.Username': USERS.admin.username, 'Input.Password': PASSWORD, 'Input.ConfirmPassword': PASSWORD, 'Input.TimeZoneId': zone.id,
             __RequestVerificationToken: afToken(page.text),
         },
     });
     assert.deepEqual([res.status, res.headers.get('location')], [302, '/']);
     assert.ok(jar.cookies.has('inv_session'), 'signed in');
     assert.deepEqual([...res.headers.keys()].filter(h => h.startsWith('x-internal-')), [], 'no internal header reaches the client');
-    // Node's page and a page .NET renders in Node's frame, both with the zone just stored
+    // Every page has the zone just stored
     for (const path of ['/', '/Settings']) {
         const shown = await send(base, { path, jar });
         assert.equal(shown.status, 200, path);

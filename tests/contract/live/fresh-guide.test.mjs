@@ -1,5 +1,4 @@
-// The user guide (#65 step 8f), as processes: the app on a fresh database of its own, run by run.sh after the other
-// files; Linux only.
+// The user guide (#65 step 8f) and what the largest allowed request brings a page, on the fresh app of run-fresh.sh:
 //   - the guide's files as the app serves them under /guide/, compared with tests/fixtures/guide-files.json: per file
 //     the status, Content-Type, the header names, the length and the SHA-256 of the bytes, and HEAD, Range and
 //     If-Modified-Since. The fixture was recorded once from the .NET app, before Node served the guide; it is never
@@ -7,28 +6,22 @@
 //     file's source in docs/ is as recorded, its bytes must be the recorded ones; after an edit, the current file's
 //     (the page: the source without its byte order mark and its pictures from other servers).
 //   - the user guide page signed in with a query at the request-line limit and a cookie that brings the request's
-//     headers near the limit of all headers: the page, not 431; the same for the sign-in page and its POST (step 8h),
-//     which also takes a multipart form and refuses one over 64 KB
+//     headers near the limit of all headers: the page, not 431; the same for the Reports page, one of its files, the
+//     sign-in page and its POST (step 8h), which also takes a multipart form and refuses one over 64 KB
 //   - the Reports page with its module off (step 9): an empty 404 in every spelling of its address
-//   - while Node cannot answer: the guide not signed in is the sign-in redirect, signed in the 503 of the sign-in check,
-//     as every signed-in request
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { signIn } from '../contract/lib/identities.mjs';
-import { USERS } from '../contract/lib/fixtures.mjs';
+import { USERS } from '../lib/fixtures.mjs';
+import { signIn } from '../lib/identities.mjs';
 
-const root = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
-const port = process.env.PORT ?? '7155';
-const base = `http://127.0.0.1:${port}`;
+const root = new URL('../../..', import.meta.url).pathname.replace(/\/$/, '');
+const { BASE_URL: base, DATA_DIR: data } = process.env;
 const FIXTURE = join(root, 'tests/fixtures/guide-files.json');
-const work = mkdtempSync(join(tmpdir(), 'node-host-guide-'));
 
 // The served paths under /guide/ and their files under docs/
 const FILES = {
@@ -40,30 +33,13 @@ const FILES = {
     'lib/fontawesome/webfonts/fa-regular-400.woff2': 'lib/fontawesome/webfonts/fa-regular-400.woff2',
     'lib/fontawesome/webfonts/fa-solid-900.woff2': 'lib/fontawesome/webfonts/fa-solid-900.woff2',
 };
-// Headers that only frame the answer
-const FRAMING = new Set(['date', 'connection', 'keep-alive']);
+// Headers that only frame the answer, and the name of the server, which only .NET sends
+const FRAMING = new Set(['date', 'connection', 'keep-alive', 'server']);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const source = path => readFileSync(join(root, 'docs', path));
 
-// Not spawnSync: while that blocks, this process does not see that the stopped app closed its connections, and the next
-// fetch would take one of them ("other side closed")
-async function app(command, env = {}, ...rest) {
-    const args = [command, ...(command === 'start' ? [root, port, ...rest] : [port])];
-    await new Promise((done, failed) => execFile(join(root, 'tests/e2e/app.sh'), args, { env: { ...process.env, ...env }, encoding: 'utf8' },
-        (error, stdout, stderr) => (error ? failed(new Error(`app.sh ${command}: ${stdout}${stderr}`)) : done())));
-}
-
 let jar;
-test.before(async () => {
-    await app('start', {}, 'fresh');
-    const first = spawnSync(process.execPath, [join(root, 'tests/contract/first-admin.mjs')], { env: { ...process.env, BASE_URL: base }, encoding: 'utf8' });
-    assert.equal(first.status, 0, first.stdout + first.stderr);
-    jar = await signIn(base, USERS.admin.username);
-});
-test.after(async () => {
-    await app('stop');
-    rmSync(work, { recursive: true, force: true });
-});
+test.before(async () => { jar = await signIn(base, USERS.admin.username); });
 
 // One request through node:http, exactly the headers given; the answer's status, headers and bytes
 function get(path, { method = 'GET', headers = {}, body } = {}) {
@@ -125,7 +101,7 @@ test('the guide\'s files, HEAD, Range and If-Modified-Since as recorded (tests/f
     assert.deepEqual(Object.keys(fixture.files).sort(), Object.keys(FILES).sort(), 'the list of files');
     for (const [path, want] of Object.entries(fixture.files)) {
         const { body, ...have } = got.files[path];
-        assert.deepEqual([have.status, have.type, have.names], [want.status, want.type, want.names], path);
+        assert.deepEqual([have.status, have.type, have.names], [want.status, want.type, want.names.filter(n => !FRAMING.has(n))], path);
         const now = source(FILES[path]);
         // The bytes as recorded while the source is; after an edit of a guide file, its current source
         if (sha256(now) === fixture.sources[path])
@@ -138,7 +114,7 @@ test('the guide\'s files, HEAD, Range and If-Modified-Since as recorded (tests/f
     assert.deepEqual(got.ifModifiedSince, fixture.ifModifiedSince, 'If-Modified-Since');
 });
 
-// Kestrel takes a request line of 8 KB and 32 KB of headers; the app adds the page's shell context to what it sends Node
+// The app takes a request line of 8 KB and 32 KB of headers (the limits themselves: lib/hosting-limit-cases.mjs)
 test('the user guide page with a query at the request-line limit and a cookie near the header limit: the page', async () => {
     const line = path => `GET ${path} HTTP/1.1\r\n`.length;
     // %25 is "%", which the language links write as %2525: the longest shell context per character of the address
@@ -148,11 +124,11 @@ test('the user guide page with a query at the request-line limit and a cookie ne
     const res = await get(path, { headers: { Cookie: cookie, 'Accept-Language': 'de' } });
     assert.equal(res.status, 200, `${line(path)} bytes of request line`);
     assert.match(res.body.toString('utf8'), /<iframe class="user-guide-frame"/);
-    assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit, Kestrel refuses it');
+    assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit');
 });
 
-// The Reports page is Node's since step 9, and so are its files: the one route of the page takes ?handler= along
-test('the Reports page with a query at the request-line limit and a cookie near the header limit: the page, and its file through the app', async () => {
+// Its files have the address of the page, with ?handler=
+test('the Reports page with a query at the request-line limit and a cookie near the header limit: the page, and its file', async () => {
     const line = path => `GET ${path} HTTP/1.1\r\n`.length;
     let path = '/Reports?tab=jobs&item=';
     while (line(`${path}%25`) <= 8_192) path += '%25';
@@ -160,7 +136,7 @@ test('the Reports page with a query at the request-line limit and a cookie near 
     assert.equal(res.status, 200, `${line(path)} bytes of request line`);
     const page = res.body.toString('utf8');
     assert.match(page, /^<!DOCTYPE html>\n<html lang="de">[\s\S]*<\/main>[\s\S]*\/js\/reports\.js\?v=[\s\S]*<\/html>/);
-    assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit, Kestrel refuses it');
+    assert.equal((await get(`${path}%25%25`, { headers: { Cookie: jar.header } })).status, 414, 'beyond the limit');
 
     const day = new Date().toISOString().slice(0, 10);
     const file = await get('/Reports?handler=exportcsv', { headers: signedIn() });
@@ -176,7 +152,7 @@ test('the Reports page with a query at the request-line limit and a cookie near 
 });
 
 test('the Reports page with its module off: signed in an empty 404 in every spelling, for its files and HEAD too; not signed in the sign-in redirect', async () => {
-    const db = new DatabaseSync(join(root, 'tests/e2e/.data', port, 'inventory-dev.db'), { timeout: 5000 });
+    const db = new DatabaseSync(join(data, 'inventory-dev.db'), { timeout: 5000 });
     const ask = async (target, method) => {
         const res = await get(target, { method, headers: signedIn() });
         return `${res.status} ${res.headers['content-type'] ?? ''} ${res.body.length}`;
@@ -195,7 +171,6 @@ test('the Reports page with its module off: signed in an empty 404 in every spel
     for (const target of targets) assert.match(await ask(target, 'GET'), /^200 text\/(?:html|csv)/, target);
 });
 
-// The sign-in page is Node's since step 8h: its GET and its POST carry the shell context with the same address
 test('the sign-in page and its POST with a ReturnUrl at the request-line limit and a cookie near the header limit', async () => {
     const line = (method, path) => `${method} ${path} HTTP/1.1\r\n`.length;
     const longest = method => {
@@ -214,7 +189,7 @@ test('the sign-in page and its POST with a ReturnUrl at the request-line limit a
     const res = await get(longest('POST'), { method: 'POST', body, headers: { Cookie: `${csrf}; ${pad}`,
         'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } });
     assert.equal(`${res.status} ${res.body}`, '400 Invalid username or password.');
-    // A multipart form, read by .NET for its token and by Node for the fields; a form over 64 KB is not read (413)
+    // A multipart form with its token and fields; a form over 64 KB is not read (413)
     const parts = new FormData();
     for (const [name, value] of [['username', 'nobody-multipart'], ['password', 'x'], ['__RequestVerificationToken', token]]) parts.append(name, value);
     const multipart = new Response(parts);
@@ -228,18 +203,4 @@ test('the sign-in page and its POST with a ReturnUrl at the request-line limit a
             'Content-Type': 'application/x-www-form-urlencoded', ...framing } });
         assert.equal(`${over.status} ${over.body}`, '413 ', JSON.stringify(Object.keys(framing)));
     }
-});
-
-test('while Node cannot answer: the guide and the Reports page signed in are the sign-in check\'s 503, not signed in the sign-in redirect', async () => {
-    const gone = join(work, 'gone-node.sh');
-    writeFileSync(gone, `#!/bin/sh\n[ "$3" = migrate ] && exec "${process.env.ITEMLOGISTICS_NODE_EXE}" "$@"\nexit 127\n`, { mode: 0o755 });
-    await app('stop');
-    await app('start', { ITEMLOGISTICS_NODE_EXE: gone, APP_HEALTH: '/health' });
-    for (const path of ['/guide/index.html', '/guide/theme.css', '/Reports?tab=activity', '/Reports?handler=ExportCsv']) {
-        const anonymous = await get(path);
-        assert.equal(`${anonymous.status} ${anonymous.headers.location}`, `302 http://127.0.0.1:${port}/Auth/Login?ReturnUrl=${encodeURIComponent(path)}`, path);
-        const signed = await get(path, { headers: signedIn() });
-        assert.equal(`${signed.status} ${signed.body}`, '503 Signing in is not possible just now. Try again in a minute.', path);
-    }
-    await app('stop');
 });

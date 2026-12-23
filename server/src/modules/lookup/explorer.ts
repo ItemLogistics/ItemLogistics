@@ -5,7 +5,7 @@
 //     source and barcode deleted (found) or saved again (miss);
 //   - delete: in one BEGIN IMMEDIATE the items unlinked (SelectedMetadataId NULL, IsMetadataMatched 0, UpdatedAt as
 //     it was, as EF did), the row and the saved answer of its source and barcode deleted.
-// The items' link columns are the only stock-table columns Node writes here (tests/shared-db/stock-writes-node-allowed.json).
+// The items' link columns are the only stock-table columns Node writes here (tests/scripts/stock-writes-node-allowed.json).
 import type { Json } from '../../lib/dotnet-json.ts';
 import { apiDate } from '../../lib/answers.ts';
 import { all, efDate, get, int, run, type Db, type Row } from '../../db/sqlite.ts';

@@ -7,6 +7,8 @@ import { expand, loadCases, refusedBy, withoutCsrf, wrongCsrf } from './lib/case
 import { LAST_AREAS, WRITE_AREAS, loadWrites } from './lib/writes.mjs';
 import { ACTIVITY } from './lib/data-fixtures.mjs';
 import { PASSWORD } from './lib/fixtures.mjs';
+import { FORWARDED } from '../../server/src/routes/forwarded.ts';
+import { HOSTING } from '../../server/src/routes/hosting.ts';
 
 test('refusedBy keeps the order of the identities', () => {
     assert.deepEqual(refusedBy(['admin']), ['anonymous', 'manager', 'viewer', 'staff', 'apikey', 'tray']);
@@ -60,7 +62,7 @@ function razorFile(path) {
     return [`${page || 'Index'}.cshtml`, `${page}/Index.cshtml`].map(f => new URL(f, base)).find(existsSync);
 }
 
-// A page Node renders (#65 step 8f on): a page entry of server/forwarded-routes.json, its template
+// A page Node renders (#65 step 8f on): a page entry of the route tables of server/src/routes, its template
 // server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9 and 10f) or of the sign-in pages (steps 8h to 8j);
 // it has no frame when the template never calls layout()
 const MODULE_VIEWS = {
@@ -68,7 +70,7 @@ const MODULE_VIEWS = {
     '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts', '/Auth/Setup': 'signin/pages/views.ts',
     '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
 };
-const NODE_PAGES = JSON.parse(readFileSync(new URL('../../server/forwarded-routes.json', import.meta.url), 'utf8')).filter(r => r.page)
+const NODE_PAGES = [...FORWARDED, ...HOSTING].filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {
     const pattern = NODE_PAGES.find(([p]) => p === path.split('?')[0].replace(/(.)\/$/, '$1').toLowerCase())?.[1];

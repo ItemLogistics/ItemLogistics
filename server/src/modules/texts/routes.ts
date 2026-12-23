@@ -1,5 +1,5 @@
 // The translation files and the language switch, answered as the .NET app answered them until #65 step 3g deleted its
-// handlers (its answers are recorded in tests/contract/expected/ and tests/node-host/moved.json). Open to everyone: the
+// handlers (its answers are recorded in tests/contract/expected/ and tests/fixtures/moved-routes.json). Open to everyone: the
 // login page needs both.
 //
 // The .NET app forwards only requests that matched its own routes, and rebuilds the path from the route pattern and
