@@ -38,6 +38,10 @@ export interface StartOptions {
     args?: string[];
 }
 
+// How long a server may take until it is ready or has ended. `start` needs about 1 s of CPU time (two Node starts one after
+// the other, and every migration), but on a machine with many builds side by side it waited over a minute to get it.
+export const START_MS = 180_000;
+
 export const newKey = (): string => randomBytes(32).toString('base64url');
 
 export function start(entry: string, options: StartOptions = {}): Running {
@@ -57,7 +61,7 @@ export function start(entry: string, options: StartOptions = {}): Running {
     const lines = (): Record<string, unknown>[] =>
         out.split('\n').filter((l) => l !== '').map((l) => JSON.parse(l) as Record<string, unknown>);
     const ready = new Promise<Ready>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`no ready line within 10 s\n${out}${err}`)), 10_000);
+        const timer = setTimeout(() => reject(new Error(`no ready line within ${START_MS / 1000} s\n${out}${err}`)), START_MS);
         const check = (): void => {
             const line = out.split('\n').find((l) => l.includes('"event":"ready"'));
             if (line === undefined) return;

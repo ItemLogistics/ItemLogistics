@@ -18,7 +18,7 @@ step 7e `src/modules/vendors` (the maintenance module's vendors), `src/modules/c
 `src/modules/lookup` (the barcode lookup, the product data explorer, the switches of the lookup services and the
 `LookupCache` of their answers); since step 7g `src/modules/sds` (the safety data sheets from PubChem); since step 7h
 `src/modules/public-api` (the API keys, the Public API, since 10a with its stock changes, and its document, see "Public API" below); since step 8f
-`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings, rules in `src/stock`: of one item, since 10c of scanned lists, since 10e of kits and maintenance; since 10b also its reads: status, search, scan, jobs, number templates; since 10i `item-routes.ts`: create, edit, delete and convert an item, a new category, quick-add) and `src/modules/clients` (its reads; since step 9 also what a client had with its file, since 10f all of the clients: their changes, the page and the CSV import), since 10f `src/modules/terminal` (the Terminal page); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default); since step 11 `src/modules/settings` (the Settings page: `tabs.ts` and `handlers.ts` list its parts; not forwarded yet). The server without .NET in front (#65 step 12, `server.mjs start`, not available yet) goes into `src/front` (what a request passes before the app) and `src/hosting` (ports, certificates, tunnels); its routes are in `src/routes/hosting.ts`. Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
+`src/modules/guide` (the user guide's files); since 8g `src/modules/dashboard`, `src/modules/public-view` (read only, with `src/stock`, `src/activity`); since 10a `src/modules/stock` (the bookings, rules in `src/stock`: of one item, since 10c of scanned lists, since 10e of kits and maintenance; since 10b also its reads: status, search, scan, jobs, number templates; since 10i `item-routes.ts`: create, edit, delete and convert an item, a new category, quick-add) and `src/modules/clients` (its reads; since step 9 also what a client had with its file, since 10f all of the clients: their changes, the page and the CSV import), since 10f `src/modules/terminal` (the Terminal page); since step 9 `src/modules/reports` (the Reports page and its CSV files, read only, a module of its own that is on by default); since step 11 `src/modules/settings` (the Settings page: `tabs.ts` and `handlers.ts` list its parts; not forwarded yet). The server without .NET in front (#65 step 12, `server.mjs start`, which ships unused until it answers every route) is in `src/front` (its start, and what a request passes before the app) and `src/hosting` (ports, certificates, tunnels); its routes are in `src/routes/hosting.ts`. Step 7's modules offline and over rollbacks, with a benchmark: `docs/simple-apis.md`. Step 8's page kit, and how to move a page with it: `docs/pages.md`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
 
@@ -95,15 +95,13 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   {"time":"2026-12-17T12:00:00.000Z","level":"info","msg":"ready","event":"ready","hostname":"127.0.0.1","port":40123,"pid":4711}
   ```
 - **Database:** `--db` names the shared database file, an absolute path (#65 step 5b). Node keeps the sign-ins there
-  (`src/signin`, see "Sign-in" below): the routes `POST /internal/session/{check,start,keep,bridge,end}`, which .NET
-  calls, and the sign-out `POST /Auth/Logout`, which .NET forwards. A connection per call; a write waits at most 2 s for
-  the lock and then answers 503, and a `start` not done 2.5 s after its request came answers 503 and writes nothing
-  (.NET waits 3 s, so a sign-in it reports as failed never happens). Without `--db`, or without the `Sessions` table, these routes answer 503 (logged once
-  at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows 1 minute after the start, then
-  hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
+  (`src/signin`, see "Sign-in" below): the routes `POST /internal/session/{check,start,keep,bridge,end}`, which .NET calls, and
+  the sign-out `POST /Auth/Logout`, which .NET forwards. A connection per call; a write waits at most 2 s for the lock and then answers 503, and a `start` not
+  done 2.5 s after its request came answers 503 and writes nothing (.NET waits 3 s, so a sign-in it reports as failed never happens). Without `--db`, or
+  without the `Sessions` table, these routes answer 503 (logged once at the start); Node warns unless the file is in WAL mode. A clean-up deletes old rows
+  1 minute after the start, then hourly, 500 at a time (`ITEMLOGISTICS_NODE_CLEANUP_MS`, 1 to 86400000, sets both times; only the tests use it).
 - **Notifications:** with `--db` and the queue tables, the sender runs (see "Notifications" below).
-- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port, translation files or
-  notification setting of the tests.
+- **Exit codes:** 0 stopped, 1 could not listen or stop in time, 2 wrong command, key, port, translation files or notification setting of the tests.
 
 To try it by hand, keep stdin open after the key with `cat`, and stop it with Ctrl+C:
 
@@ -112,8 +110,10 @@ KEY=$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')
 (echo "$KEY"; cat) | node src/main.ts serve
 curl -H "X-Internal-Key: $KEY" http://127.0.0.1:<port>/internal/health     # ok
 ```
-
 `echo "$KEY" | node src/main.ts serve` stops at once: the end of stdin means the parent is gone.
+
+Without .NET (#65 step 12): `node --disable-sigusr1 --use-system-ca --openssl-legacy-provider server.mjs start`, with the settings of
+`docs/operation.md` in the environment; it runs `migrate` itself. Exit codes and order: `src/front/start.ts`; in the tests: `APP_FRONT=node` (`tests/e2e/app.sh`).
 
 ## Sign-in (`src/signin`, #65 step 5)
 

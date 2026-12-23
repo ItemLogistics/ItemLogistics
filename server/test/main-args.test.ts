@@ -1,6 +1,6 @@
 // The arguments of `serve` (serve-args.ts): --db, --wwwroot and --zones, each with an absolute path, and --app with what the app
-// knows about itself as JSON (lib/app-info.ts), in any order and each at most once. Anything else is a usage error. `start` is not
-// available yet.
+// knows about itself as JSON (lib/app-info.ts), in any order and each at most once. Anything else is a usage error. `start` takes
+// none (front-start.test.ts runs it).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
@@ -68,11 +68,9 @@ test('the server starts with --app, and ends with 2 when it is wrong', async (t)
     assert.match(wrong.stderr, /^usage: .*--app <JSON>/);
 });
 
-test('start ends with 2 and starts nothing; with an argument it is a usage error', () => {
-    for (const [args, text] of [[['start'], /^server\.mjs start is not available yet\n$/], [['start', '--db'], /^usage: /]] as const) {
-        const run = spawnSync(process.execPath, [MAIN, ...args], { encoding: 'utf8', input: '', timeout: 30_000 });
-        assert.equal(run.status, 2, run.stderr);
-        assert.match(run.stderr, text);
-        assert.equal(run.stdout, '');
-    }
+test('start takes no argument', () => {
+    const run = spawnSync(process.execPath, [MAIN, 'start', '--db'], { encoding: 'utf8', input: '', timeout: 30_000 });
+    assert.equal(run.status, 2, run.stderr);
+    assert.match(run.stderr, /^usage: /);
+    assert.equal(run.stdout, '');
 });

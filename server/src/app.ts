@@ -29,6 +29,7 @@
 
 import { Hono } from 'hono';
 import { registerLocalReset, RESET_ADMIN_PATH } from './accounts/local-reset.ts';
+import { registerHealth } from './front/health.ts';
 import { keyCheck } from './key.ts';
 import { errorText, log as writeLog } from './log.ts';
 import { registerManifestRoutes } from './modules/app-manifest/routes.ts';
@@ -81,7 +82,7 @@ import type { SessionStore } from './signin/store.ts';
 import { CULTURE_HEADER } from './visitor.ts';
 import type { Assets } from './pages/assets.ts';
 import { registerAccountPage } from './pages/account.ts';
-import { errorAnswer } from './pages/error-page.ts';
+import { errorAnswer, registerErrorPage } from './pages/error-page.ts';
 import { registerLayoutRoute } from './pages/layout-route.ts';
 import { registerOfflinePage } from './pages/offline.ts';
 import { registerUserGuidePage } from './pages/user-guide.ts';
@@ -195,6 +196,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     if (options.hosting === true) {
         // The routes of routes/hosting.ts register here, one line each (#65 step 12)
+        registerHealth(app, db);
+        registerErrorPage(app, pages);
     }
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options

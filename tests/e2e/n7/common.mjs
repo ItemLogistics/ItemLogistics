@@ -1,11 +1,11 @@
 // n7/common.mjs: what the parts of t-n7.mjs share: the database, the settings, the ntfy stub that collects the pushes,
 // a signed-in session per role and the helpers of the Terminal's list.
 import { open, ok, out, PASS, watchCalls, settled, until } from '../lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
-import { execFileSync } from 'node:child_process'; import { readlinkSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
 export { ok, settled, until };
 export const port=+process.argv[2], H=new URL('..',import.meta.url).pathname, dir=H+`.data/${port}/`, O=out(port);
-// The worktree of the running app, for a restart: its process runs in <worktree>/src/InventoryStore.App
-export const WT=readlinkSync(`/proc/${readFileSync(H+`.data/pid-${port}`,'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/,'');
+// The worktree of the running app, for a restart: app.sh writes it beside the pid
+export const WT=readFileSync(H+`.data/wt-${port}`,'utf8').trim();
 // the id of a list asked about in the German part, asked again by other users in the rights part
 export const shared={askId:''};
 export const restart=()=>execFileSync(H+'app.sh',['start',WT,String(port)],{stdio:'ignore'});

@@ -1,0 +1,98 @@
+// The settings of `start` (front/config.ts): the names, their order and what counts as a value, as ProxyOptions.cs and
+// .NET's configuration read them.
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { ConfigError } from '../src/config.ts';
+import { cleanEnvironment, frontConfig, singleAddress } from '../src/front/config.ts';
+import { tempFolder } from './db-helpers.ts';
+
+const read = (env: Record<string, string>) => frontConfig(env, '/nowhere/node');
+
+test('without settings: the installed data folder, port 5050, no proxy, no update check', () => {
+    const c = read({});
+    assert.equal(c.dataDir, '/usr/share/InventoryStore');
+    assert.equal(c.database, '/usr/share/InventoryStore/inventory.db');
+    assert.equal(c.development, false);
+    assert.deepEqual(c.proxy, { enabled: false, redirectToTls: false, trusted: [] });
+    assert.equal(c.commit, '');
+    assert.deepEqual({ ...c.info, supervised: false }, {
+        version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false,
+    });
+});
+
+test('the data folder and Development', () => {
+    assert.equal(read({ INVENTORYSTORE_DATA: '/data/x' }).database, '/data/x/inventory.db');
+    assert.equal(read({ INVENTORYSTORE_DATA: '  ' }).dataDir, '/usr/share/InventoryStore');
+    const dev = read({ INVENTORYSTORE_DATA: '/data/x', ASPNETCORE_ENVIRONMENT: 'Development' });
+    assert.deepEqual([dev.database, dev.info.httpPort, dev.development], ['/data/x/inventory-dev.db', 5051, true]);
+});
+
+test('the proxy: a port turns it on, INVENTORYSTORE_* comes first, a value that does not parse is passed over', () => {
+    const port = (env: Record<string, string>) => { const { info } = read(env); return [info.httpPort, info.proxy.enabled]; };
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '8080' }), [8080, true]);
+    assert.deepEqual(port({ Proxy__Port: '8081' }), [8081, true]);
+    assert.deepEqual(port({ PROXY__PORT: '8082' }), [8082, true]);
+    assert.deepEqual(port({ inventorystore_proxy_port: '8083' }), [5050, false]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '8080', Proxy__Port: '8081' }), [8080, true]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '', Proxy__Port: '8081' }), [8081, true]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: 'x', Proxy__Port: ' 8081 ' }), [8081, true]);
+    // 0 parses, so the next name has no turn, and it is no port
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '0', Proxy__Port: '8081' }), [5050, false]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_PORT: '-5' }), [5050, false]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'True' }), [5050, true]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: '1' }), [5050, false]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'yes', Proxy__Enabled: 'true' }), [5050, true]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'false', Proxy__Enabled: 'true' }), [5050, false]);
+    assert.deepEqual(port({ INVENTORYSTORE_PROXY_ENABLED: 'false', INVENTORYSTORE_PROXY_PORT: '8080' }), [8080, true]);
+    assert.throws(() => read({ INVENTORYSTORE_PROXY_PORT: '65536' }), ConfigError);
+    assert.equal(read({ INVENTORYSTORE_PROXY_REDIRECT_TO_TLS: ' TRUE ' }).proxy.redirectToTls, true);
+    assert.equal(read({ proxy__redirecttotls: 'true' }).proxy.redirectToTls, true);
+    assert.equal(read({ GitHub__Repository: ' owner/name ' }).info.repository, 'owner/name');
+});
+
+test('the trusted proxies: split at comma, semicolon and space, an entry that is no address left out', () => {
+    const trusted = (value: string) => read({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: value }).proxy.trusted;
+    assert.deepEqual(trusted('10.0.0.1, 10.0.0.2;::1 fd00::1'), ['10.0.0.1', '10.0.0.2', '::1', 'fd00::1']);
+    assert.deepEqual(trusted('proxy.example,10.0.0.0/8,,10.0.0.1'), ['10.0.0.1']);
+    assert.deepEqual(read({ Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, ['10.0.0.3']);
+    assert.deepEqual(read({ INVENTORYSTORE_PROXY_TRUSTED_PROXIES: '', Proxy__TrustedProxies: '10.0.0.3' }).proxy.trusted, []);
+});
+
+// What IPAddress.TryParse of .NET 11 gave for each
+test('an address is read as .NET read it, so that no entry it took is lost', () => {
+    const cases: [string, string | null][] = [
+        ['1', '0.0.0.1'], ['1.2', '1.0.0.2'], ['1.2.3', '1.2.0.3'], ['0x7f.1', '127.0.0.1'], ['010.0.0.1', '8.0.0.1'], ['08.0.0.1', null],
+        ['4294967295', '255.255.255.255'], ['4294967296', null], ['1.256', '1.0.1.0'], ['256.1', null], ['1.2.3.256', null], ['1.2.3.4.5', null],
+        ['1..2', null], ['0x', null], ['127.0.0.1:80', null], ['[127.0.0.1]', null], ['-1', null], ['1e3', null], ['', null],
+        ['[::1]', '::1'], ['[::1]:80', '::1'], ['[::1]:0x50', '::1'], ['[::1]x', null], ['[::1', null], ['::1%', '::1'], ['::1/128', null],
+        ['fe80::1%2', 'fe80::1%2'], ['::ffff:127.0.0.1', '::ffff:127.0.0.1'],
+    ];
+    for (const [text, expected] of cases) assert.equal(singleAddress(text), expected, text);
+});
+
+test('version and commit come from the files of the package beside the server folder', (t) => {
+    const app = tempFolder(t);
+    mkdirSync(join(app, 'node'));
+    writeFileSync(join(app, 'VERSION'), '26.1222.0900-il\n');
+    writeFileSync(join(app, 'COMMIT'), 'abc123\n');
+    const c = frontConfig({}, join(app, 'node'));
+    assert.deepEqual([c.info.version, c.commit], ['26.1222.0900-il', 'abc123']);
+});
+
+test('systemd starts the server again only when it is the parent process', (t) => {
+    const folder = tempFolder(t);
+    const supervised = (name: string | null): boolean => {
+        const file = join(folder, name === null ? 'none' : 'comm');
+        if (name !== null) writeFileSync(file, `${name}\n`);
+        return frontConfig({}, '/nowhere/node', file).info.supervised;
+    };
+    assert.deepEqual(['systemd', 'bash', 'systemd-run', '', null].map(supervised), [true, false, false, false, false]);
+});
+
+test('every NODE_ name leaves the environment, in any case', () => {
+    const env: Record<string, string | undefined> = { NODE_OPTIONS: '--x', node_path: '/x', PATH: '/bin', ITEMLOGISTICS_NODE_EXE: '/n', NODE: '1' };
+    assert.deepEqual(cleanEnvironment(env), ['NODE_OPTIONS', 'node_path']);
+    assert.deepEqual(env, { PATH: '/bin', ITEMLOGISTICS_NODE_EXE: '/n', NODE: '1' });
+});

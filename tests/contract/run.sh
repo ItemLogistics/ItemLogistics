@@ -37,6 +37,9 @@
 # "Intended changes"), and phase B runs also when phase A failed, so one run shows every intended change; record is
 # refused then, as expected/ holds today's answers only, and so is CONTRACT_STEP without CONTRACT_TARGET=next. When
 # phase A failed, the CHECK_WRITES compare is skipped (a failed case may have stopped halfway) and the run says so.
+# With APP_FRONT=node (#65 step 12) app.sh starts the server without .NET in front. The run then asks only the cases
+# whose route Node answers (lib/front.mjs), prints how many requests it left out, and fails when one it asked differs.
+# It records nothing: expected/ must hold every case.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -49,11 +52,20 @@ case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record reco
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "run.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
+[ "${APP_FRONT:-dotnet}" = dotnet ] || [ "$mode" = test ] || { echo "run.sh record needs APP_FRONT=dotnet (the default)" >&2; exit 2; }
 failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
 
-trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
+# The three test files of a run with APP_FRONT=node each add a line to it
+export LEFT_OUT_FILE="$E/.data/$port-left-out"
+rm -f "$LEFT_OUT_FILE"
+left_out() {
+  [ -f "$LEFT_OUT_FILE" ] || return 0
+  echo "APP_FRONT=node: $(awk '{ n += $1 } END { print n }' "$LEFT_OUT_FILE") requests left out in all, Node does not answer their routes yet"
+  rm -f "$LEFT_OUT_FILE"
+}
+trap '"$E/app.sh" stop "$port"; left_out;rm -rf "$copy" "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
 "$E/app.sh" start "$root" "$port" fresh
@@ -103,7 +115,9 @@ fi
 "$E/app.sh" stop "$port"
 if [ "$mode" = test ]; then
   cp "$E/.data/log-$port" "$E/.data/log-$port-phase-l"
-  PORT=$port "$H/run-fresh.sh" || failed=$?
+  # Its setup page needs the zone list beside the server, and it opens the Settings page: both are still .NET's
+  if [ "${APP_FRONT:-dotnet}" = node ]; then echo "APP_FRONT=node: the fresh run is left out until Node has the zone list and the Settings page"
+  else PORT=$port "$H/run-fresh.sh" || failed=$?; fi
 fi
 if [ "${HOSTING:-1}" != 0 ]; then
   "$H/hosting.sh" "$mode" || failed=$?

@@ -3,7 +3,7 @@
 // the certificate tool instead and exits
 // (https-cli.ts); `server.mjs migrate ...` sets up or updates the tables of the database file and exits (migrate-cli.ts,
 // src/db); `server.mjs notify status|pause|resume ...` shows or brakes the notification sender (notify/cli.ts);
-// `server.mjs start` is the place of the server without .NET (front/start.ts), not available yet.
+// `server.mjs start` is the server without .NET in front (front/start.ts); the rest of this file is `serve`.
 //
 // 1. Reads the internal key from the first line of stdin, and the translations (modules/texts/catalog.ts). Finds the
 //    pages' scripts and style sheets (pages/assets.ts, --wwwroot): without them, a warning and links without versions.
@@ -53,11 +53,12 @@ if (process.argv[2] === 'https') process.exit(httpsCommand(process.argv.slice(3)
 if (process.argv[2] === 'migrate') process.exit(migrateCommand(process.argv.slice(3)));
 if (process.argv[2] === 'notify') process.exit(notifyCommand(process.argv.slice(3)));
 // The server without .NET in front, which takes no arguments (front/start.ts); it never comes back here
-if (process.argv[2] === 'start' && process.argv.length === 3) await startServer(process.env);
+if (process.argv[2] === 'start' && process.argv.length === 3) await startServer(process.env, fileURLToPath(import.meta.url));
 // serve, with --db <absolute database file>, --wwwroot <absolute folder>, --zones <absolute file> and --app <JSON> in any order (serve-args.ts)
 const serveArgs = parseServeArgs(process.argv.slice(3));
 if (process.argv[2] !== 'serve' || serveArgs === null) {
     process.stderr.write('usage: node server.mjs serve [--db <absolute database file>] [--wwwroot <absolute folder>] [--zones <absolute file>] [--app <JSON>]   (the internal key is the first line on stdin)\n'
+        + '       node server.mjs start   (the server without the .NET app; its settings come from the environment)\n'
         + '       node server.mjs https use-local|restore ...   (the certificate tool runs it)\n'
         + '       node server.mjs migrate [--check | --for-restore | --wipe] --db <file>   (the app runs it before it starts)\n'
         + '       node server.mjs notify status|pause|resume --db <file>   (the notification sender)\n');

@@ -109,6 +109,8 @@ both languages, while the browser that signed in before still gets the confirmat
   preferred. Node's notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
   default 100 here, 1000 in production: a tick every 0.1 s, a send timeout of 1 s, retries after 6 and 30 s), so that
   a test of a push or a webhook waits seconds; set it to 1000 to see the real times.
+- `APP_FRONT=node` (#65 step 12) starts the server without .NET in front (`server.mjs start`) with the same variables,
+  database and port, and builds nothing; `dotnet` is the default. `.data/wt-<port>` holds the worktree of the running app.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
   with the same dead proxy, which only loopback and the made-up names the tests map to `127.0.0.1` (`*.test`,
   `*.example`) bypass. So Chromium's own background requests (check-in, time, sign-in state) go nowhere, and Firefox

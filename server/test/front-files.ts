@@ -37,7 +37,7 @@ export async function serveSteps(t: { after(fn: () => unknown): void }, steps: r
         }
         if (path === '/Auth/Login')
             return new Response('<input name="__RequestVerificationToken" value="token">', { headers: { 'Content-Type': 'text/html' } });
-        return new Response(null, { status: 404, headers: request.method === 'HEAD' ? {} : { 'Content-Length': '0' } });
+        return new Response(null, { status: 404, headers: { 'Content-Length': '0' } });
     });
     const server = createServer((incoming, outgoing) => {
         // The listener refuses some targets that are cases here

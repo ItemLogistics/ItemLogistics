@@ -1,20 +1,150 @@
 // `server.mjs start` (#65 step 12): the server without .NET in front, one process with the public ports. It takes no
-// arguments; everything comes from the environment and the database. The order of the start is below; each part stands
-// at its place once it is built. Until then the command ends with 2, as a wrong use, and changes nothing.
+// arguments; everything comes from the environment (config.ts) and the database. The order of the start is that of
+// startServer below; a part that is not built yet has an empty place there.
+//
+//   node --disable-sigusr1 --use-system-ca --openssl-legacy-provider server.mjs start
+//
+// One JSON line per event on stdout; "event":"ready" with the port when the port is open. SIGTERM and SIGINT end it
+// (stop.ts), also while it still starts. Exit codes: 0 stopped; 1 the database could not be brought up to date, a port
+// could not be opened, an error nobody caught, or not stopped in time; 2 a wrong setting or missing translations.
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { createApp } from '../app.ts';
+import { cleanUpTimes, ConfigError, notifySecond, outbound } from '../config.ts';
+import type { HostState } from '../hosting/host-state.ts';
+import { openListeners } from '../hosting/listen.ts';
+import type { AppInfo } from '../lib/app-info.ts';
+import { loadTimeZones, NO_ZONES, type TimeZones } from '../lib/time-zones.ts';
+import { errorText, log } from '../log.ts';
+import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
+import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
+import { loadAssets, type Assets } from '../pages/assets.ts';
+import { openParts } from '../start-parts.ts';
+import { apiDocsFolder, loadApiDocs, serveApiDocs, type ApiDocs } from './api-docs.ts';
+import { cleanEnvironment, frontConfig, type FrontConfig } from './config.ts';
+import { runMigrate } from './migrate.ts';
+import { createFront } from './pipeline.ts';
+import { loadStaticFiles, serveStatic, type StaticFiles } from './static.ts';
+import { frontSteps } from './steps.ts';
+import { crash, endProcess, stopServer } from './stop.ts';
 
-/** Runs the server until a signal ends the process; it never returns. */
-export async function startServer(_env: NodeJS.ProcessEnv): Promise<never> {
-    // configuration (config.ts)
+const warn = log.bind(null, 'warn');
+
+/** No tunnel can run yet: the pages show it as stopped. */
+const withoutTunnel = (app: AppInfo): HostState => ({
+    app, tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {},
+});
+
+interface Files {
+    readonly texts: Texts; readonly assets: Assets; readonly guide: Guide; readonly zones: TimeZones;
+    readonly statics: StaticFiles; readonly docs: ApiDocs;
+}
+
+/** The translations, without which nothing starts, and the files the pages show, each missing one with a warning. */
+async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot, development }: FrontConfig): Promise<Files> {
+    const texts = loadTexts(textsFolder(env, serverFolder));
+    const statics = loadStaticFiles(webroot, warn, development);
+    // Without the folder the line of loadStaticFiles says it all
+    const assets = loadAssets(webroot, existsSync(webroot) ? warn : () => {});
+    const docs = await loadApiDocs(apiDocsFolder(serverFolder), warn);
+    const guide = await loadGuide(guideFolder(serverFolder), warn);
+    const list = join(serverFolder, 'zones.json');
+    let zones = NO_ZONES;
+    if (existsSync(list)) zones = loadTimeZones(list, warn);
+    else warn('no time zone list: the setup page offers only the device time zone', { file: list });
+    log('info', 'files loaded', { texts: texts.folder, webroot, statics: statics.names.length, docs: docs.files.size, guide: guide.files.size, zones: zones.options.length });
+    return { texts, assets, guide, zones, statics, docs };
+}
+
+function settings(env: NodeJS.ProcessEnv, serverFolder: string) {
+    return { config: frontConfig(env, serverFolder), cleanUp: cleanUpTimes(env), notify: { second: notifySecond(env), outbound: outbound(env) } };
+}
+
+/** Ends the start: a wrong setting with 2, everything else with 1. */
+function giveUp(message: string, error?: unknown): Promise<never> {
+    log('error', message, error === undefined ? {} : { error: errorText(error) });
+    endProcess(error instanceof ConfigError ? 2 : 1);
+    return new Promise(() => {});
+}
+
+/** The first line: what the server runs with. No setting here is secret. */
+function sayStart({ info, database, proxy, development }: FrontConfig): void {
+    log('info', 'starting', {
+        version: info.version, node: process.version, pid: process.pid, database, port: info.httpPort, development,
+        proxy: proxy.enabled, redirectToTls: proxy.redirectToTls, trustedProxies: proxy.trusted.length, supervised: info.supervised,
+    });
+}
+
+/**
+ * Runs the server until a signal ends the process; it never returns. entry: the server file, main.ts or server.mjs.
+ * steps: those of the front; the tests set their own.
+ */
+export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: typeof frontSteps = frontSteps): Promise<never> {
+    process.on('uncaughtException', (error, origin) => crash(error, origin, log));
+    // Until the ports are open, a signal ends the start, with the migrate process it may have
+    const starting = new AbortController();
+    let stop = (reason: string): void => {
+        log('info', 'stopping before the start was done', { reason });
+        starting.abort();
+        endProcess(0);
+    };
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => stop(signal));
+
+    const serverFolder = dirname(entry);
+    const removed = cleanEnvironment(env);
+    let set: ReturnType<typeof settings>;
+    try {
+        set = settings(env, serverFolder);
+    } catch (error) {
+        return giveUp('a setting is wrong', error);
+    }
+    const { config, cleanUp, notify } = set;
     // log file
-    // web root, texts, guide and time zones
-    // migrate
+    sayStart(config);
+    if (removed.length > 0) warn('NODE_* variables are set for the server; no program it starts gets them', { names: removed.join(', ') });
+
+    let files: Files;
+    try {
+        files = await loadFiles(env, serverFolder, config);
+        mkdirSync(config.dataDir, { recursive: true });
+    } catch (error) {
+        return giveUp('the server cannot start', error);
+    }
+    const failed = await runMigrate({ entry, db: config.database, log, signal: starting.signal });
+    if (starting.signal.aborted) return new Promise(() => {});
+    if (failed !== null) return giveUp(`the database could not be set up, so the server does not start: ${failed}`);
     // counter report
-    // openParts (start-parts.ts), createApp with host and hosting: true, createFront (pipeline.ts)
-    // static
+
+    const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify });
+    const host = withoutTunnel(config.info);
+    const key = randomBytes(32).toString('base64url');
+    const app = createApp(key, files.texts, log, {
+        sessions: parts.sessions, notify: parts.notify, db: parts.db, outbound: parts.outbound, assets: files.assets, guide: files.guide,
+        zones: files.zones, host, hosting: true,
+    });
+    const front = createFront({
+        info: config.info, sessions: parts.sessions, db: parts.db, texts: files.texts, log, proxy: config.proxy, commit: config.commit,
+        app: (request, bindings) => app.fetch(request, bindings), key,
+    }, steps({ statics: serveStatic(files.statics), docs: parts.db === null ? () => null : serveApiDocs(files.docs, parts.db) }));
     // https
     // acme
-    // openListeners (hosting/listen.ts), ready, then parts.begin()
+    let listeners;
+    try {
+        listeners = await openListeners(front, { httpPort: config.info.httpPort }, log);
+    } catch (error) {
+        return giveUp('cannot listen', error);
+    }
+    const running = { listeners, parts, stopTunnel: () => host.stopTunnel() };
+    let stopping = false;
+    stop = (reason) => {
+        if (stopping) return;
+        stopping = true;
+        void stopServer(running, reason, log);
+    };
+    // ready to systemd
+    log('info', 'ready', { event: 'ready', port: listeners.httpPort, pid: process.pid });
+    parts.begin();
     // tunnel
-    process.stderr.write('server.mjs start is not available yet\n');
-    process.exit(2);
+    return new Promise(() => {});
 }

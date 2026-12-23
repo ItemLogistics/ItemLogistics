@@ -42,6 +42,40 @@ export const BODY_LIMITS: BodyLimits = { max: 30_000_000, clock: { grace: 5000, 
 /** For a step that reads a form before the app: the same clock; readForm (signin/logout.ts) has a size limit of its own. */
 export const FORM_LIMITS: BodyLimits = { max: Infinity, clock: BODY_LIMITS.clock };
 
+/** The clock runs in steps of so many ms at most, and a step counts no more than that, however long the server itself stood still in it. */
+const STEP = 250;
+
+/** So many ms, and then one more round of input: after a standstill the timers come before what the client sent meanwhile. */
+function pause(ms: number): { readonly over: Promise<null>; readonly stop: () => void } {
+    let round: NodeJS.Immediate | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    const over = new Promise<null>((resolve) => { timer = setTimeout(() => { round = setImmediate(resolve, null); }, ms); });
+    return { over, stop: () => { clearTimeout(timer); clearImmediate(round); } };
+}
+
+/** What a clock keeps between two pieces of a body. */
+export interface BodyProgress { received: number; waited: number }
+
+/** The next piece of a body; null when the clock ran out, or once `given up` says that nobody waits for it any more. */
+export async function nextPiece(
+    reader: ReadableStreamDefaultReader<Uint8Array>, clock: BodyClock | null, progress: BodyProgress, givenUp: () => boolean = () => false,
+): Promise<Awaited<ReturnType<typeof reader.read>> | null> {
+    const reading = reader.read();
+    if (clock === null) return reading;
+    const allowed = Math.min(clock.longest, Math.max(clock.grace, progress.received / clock.rate * 1000));
+    for (;;) {
+        const step = Math.max(0, Math.min(STEP, allowed - progress.waited));
+        const from = performance.now();
+        const { over, stop } = pause(step);
+        const next = await Promise.race([reading, over]).finally(stop);
+        progress.waited += Math.min(step, performance.now() - from);
+        if (next !== null) return next;
+        if (progress.waited < allowed && !givenUp()) continue;
+        reading.catch(() => {}); // a client that hangs up later is no error of anybody
+        return null;
+    }
+}
+
 /** The field `upload` of a route entry: the one handler that takes a large file, for these roles. */
 export interface Upload {
     readonly handler: string;
@@ -101,12 +135,10 @@ export async function withBodyLimits<T>(
     const reader = source.getReader() as ReadableStreamDefaultReader<Uint8Array>;
     const { promise: refused, resolve: refuse } = Promise.withResolvers<void>();
     let verdict: Response | null = null;
-    let received = 0;
-    let waited = 0;
-    let cancelled = false;
-    let timer: NodeJS.Timeout | undefined;
+    const progress: BodyProgress = { received: 0, waited: 0 };
+    let over = false;
     const { max, clock } = limits;
-    const ended = (): boolean => cancelled || verdict !== null;
+    const ended = (): boolean => over || verdict !== null;
     const body = new ReadableStream<Uint8Array>({
         pull(controller) {
             // The source is only left alone, not cancelled: that would close the connection before the answer is out
@@ -115,33 +147,25 @@ export async function withBodyLimits<T>(
                 refuse(); // first, so that it wins over a reader that fails at once
                 controller.error(new Error(status === 413 ? 'the body is too large' : 'the body came too slowly'));
             };
-            const from = performance.now();
-            if (clock !== null) {
-                const allowed = Math.min(clock.longest, Math.max(clock.grace, received / clock.rate * 1000));
-                timer = setTimeout(stop, Math.max(0, allowed - waited), 408);
-            }
-            return reader.read().then(({ done, value }) => {
-                clearTimeout(timer);
-                waited += performance.now() - from;
+            return nextPiece(reader, clock, progress, ended).then((next) => {
                 if (ended()) return;
-                if (done) return controller.close();
-                received += value.byteLength;
-                if (received > max) return stop(413);
-                controller.enqueue(value);
+                if (next === null) return stop(408);
+                if (next.done) return controller.close();
+                progress.received += next.value.byteLength;
+                if (progress.received > max) return stop(413);
+                controller.enqueue(next.value);
             }, (error: unknown) => {
-                clearTimeout(timer);
                 if (!ended()) controller.error(error);
             });
         },
         cancel() {
-            cancelled = true;
-            clearTimeout(timer);
+            over = true;
         },
     }, { highWaterMark: 0 });
     try {
         const answer = await Promise.race([refused, send(body)]);
         return verdict ?? answer as T;
     } finally {
-        clearTimeout(timer);
+        over = true;
     }
 }

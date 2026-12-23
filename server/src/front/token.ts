@@ -16,6 +16,7 @@ import { parseCookies } from '../signin/cookies.ts';
 import { CSRF_COOKIE, decodeRaw, FIELD_NAME } from '../signin/csrf.ts';
 import { FORM, FORM_LIMIT } from '../signin/logout.ts';
 import { hasAccount } from './first-run.ts';
+import { BODY_LIMITS, nextPiece, type BodyProgress } from './limits.ts';
 import { closed, type FrontCall, type FrontParts, type Step } from './pipeline.ts';
 import { decodedPath, empty, isBelow, signInNotChecked } from './visitor.ts';
 
@@ -53,44 +54,22 @@ function fits(masked: string, raw: Buffer): boolean {
 /** The most bytes of a form: signed in, what every body may have; not signed in, what the sign-in pages read (they answer 413 too). */
 const SIGNED_IN_LIMIT = 30_000_000;
 
-/** How long a body may take, in ms of waiting for the client: `grace`, then on average `rate` bytes per second, at most `longest`. */
-export const BODY_CLOCK = { grace: 5000, rate: 240, longest: 300_000 };
-/** The clock runs in steps of so many ms at most, and a step counts no more than that, however long the server itself stood still in it. */
-const STEP = 250;
-
-/** So many ms, and then one more round of input: after a standstill the timers come before what the client sent meanwhile. */
-function pause(ms: number): { readonly over: Promise<null>; readonly stop: () => void } {
-    let round: NodeJS.Immediate | undefined;
-    let timer: NodeJS.Timeout | undefined;
-    const over = new Promise<null>((resolve) => { timer = setTimeout(() => { round = setImmediate(resolve, null); }, ms); });
-    return { over, stop: () => { clearTimeout(timer); clearImmediate(round); } };
-}
-
 /**
  * The whole body; or the answer 413 when it has more than `limit` bytes, 408 when it comes too slowly. The rest of a
  * refused one is left to the server: a cancel would close the connection before the answer is out. Throws when it breaks off.
  */
-export async function readBody(request: Request, limit: number, clock = BODY_CLOCK): Promise<Uint8Array<ArrayBuffer> | Response> {
+export async function readBody(request: Request, limit: number, clock = BODY_LIMITS.clock): Promise<Uint8Array<ArrayBuffer> | Response> {
     if (Number(request.headers.get('Content-Length') ?? 0) > limit) return empty(413);
     if (request.body === null) return new Uint8Array(0);
     const reader = (request.body as ReadableStream<Uint8Array>).getReader();
     // One buffer that grows: a list of millions of tiny pieces would take many times their size
     let bytes = new Uint8Array(Math.min(limit, 65_536));
     let size = 0;
-    let waited = 0;
+    const progress: BodyProgress = { received: 0, waited: 0 };
     try {
         for (;;) {
-            const allowed = Math.min(clock.longest, Math.max(clock.grace, size / clock.rate * 1000));
-            const reading = reader.read();
-            let next: Awaited<typeof reading> | null = null;
-            while (next === null) {
-                const step = Math.max(0, Math.min(STEP, allowed - waited));
-                const from = performance.now();
-                const { over, stop } = pause(step);
-                next = await Promise.race([reading, over]).finally(stop);
-                waited += Math.min(step, performance.now() - from);
-                if (next === null && waited >= allowed) return new Response(null, { status: 408, headers: { Connection: 'close' } });
-            }
+            const next = await nextPiece(reader, clock, progress);
+            if (next === null) return new Response(null, { status: 408, headers: { Connection: 'close' } });
             if (next.done) return bytes.subarray(0, size);
             const end = size + next.value.byteLength;
             if (end > limit) return empty(413);
@@ -100,7 +79,7 @@ export async function readBody(request: Request, limit: number, clock = BODY_CLO
                 bytes = larger;
             }
             bytes.set(next.value, size);
-            size = end;
+            size = progress.received = end;
         }
     } finally {
         reader.releaseLock();

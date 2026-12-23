@@ -5,9 +5,9 @@
 import { open, launch, out } from './lib.mjs';
 import { execFileSync } from 'child_process';
 const H = new URL('.', import.meta.url).pathname.replace(/\/$/, '');
-import { readFileSync, readlinkSync } from 'fs';
+import { readFileSync } from 'fs';
 // the worktree the app runs from (app.sh started it there)
-const WT = process.env.WT || readlinkSync(`/proc/${readFileSync(`${H}/.data/pid-${+process.argv[2]}`, 'utf8').trim()}/cwd`).replace(/\/src\/InventoryStore\.App$/, '');
+const WT = process.env.WT || readFileSync(`${H}/.data/wt-${+process.argv[2]}`, 'utf8').trim();
 const [port, masterPort] = [+process.argv[2], +process.argv[3] || 0];
 const app = (...args) => execFileSync(`${H}/app.sh`, args.map(String), { stdio: 'ignore' });
 let failures = 0;

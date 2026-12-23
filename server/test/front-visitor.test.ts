@@ -3,20 +3,16 @@
 // and a probe of ToTitleCase and of the request localization of .NET 11).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Context } from 'hono';
-import { createApp, KEY_HEADER } from '../src/app.ts';
 import type { FrontCall } from '../src/front/pipeline.ts';
 import {
-    accountKey, appHeaders, checkVisitor, chooseLanguage, decodedPath, isBelow, requestLanguage, shellOf, titleCase, withoutInternalHeaders,
+    accountKey, checkVisitor, chooseLanguage, decodedPath, isBelow, requestLanguage, shellOf, titleCase, visitorHeaders,
 } from '../src/front/visitor.ts';
-import { sentMsAgo } from '../src/visitor.ts';
 import { decodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ROLES } from '../src/signin/rules.ts';
 import { call, cookieOf, NOBODY, OTHER_METHOD, parts, route, seen, signedInAs, signIn, TABLES, UNKNOWN, type CallOptions } from './front-call-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { ALEX, holdLock, KIM, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
-const SIDE = { key: 'front-test-'.padEnd(43, 'k'), build: '0a1b2c3d' };
 const REFUSED = { status: 401, location: null, body: '' };
 
 test('the path is decoded once, but for %2F; a folder ends at a slash', () => {
@@ -226,7 +222,7 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     const file = signinDb(t);
     const p = parts(file);
     const user = signedInAs('Staff');
-    const shell = shellOf(page({ path: '/acc%6funt', query: '?Tab=a+b&success=Saved&error=x&importResult=1&n=%C3%A4&x', user, address: { scheme: 'https', host: 'shop.test:81' } }), p, SIDE);
+    const shell = shellOf(page({ path: '/acc%6funt', query: '?Tab=a+b&success=Saved&error=x&importResult=1&n=%C3%A4&x', user, address: { scheme: 'https', host: 'shop.test:81' } }), p);
     assert.match(shell.trace, /^[0-9A-V]{13}:[0-9A-F]{8}$/);
     assert.deepEqual({ ...shell, trace: '', zone: '' }, {
         v: 1, path: '/account', returnUrl: '%2Faccount%3FTab%3Da%2520b%26n%3D%25C3%25A4%26x%3D', https: true, host: 'shop.test:81', client: '203.0.113.7',
@@ -236,7 +232,7 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     assert.equal(shell.zone, new Intl.DateTimeFormat().resolvedOptions().timeZone);
     const zone = (value: string): string[] => {
         write(file, ["INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.timezone', ?, '') ON CONFLICT (Key) DO UPDATE SET Value = excluded.Value", value]);
-        const { tz, zone } = shellOf(page(), p, SIDE);
+        const { tz, zone } = shellOf(page(), p);
         return [tz, zone];
     };
     // A change counts at the next page
@@ -247,76 +243,33 @@ test('the frame of a page gets the request, the sign-in and the time zone as it 
     const db = { ...p.db!, read: <T>(body: (d: never) => T): T => { if (away) throw new Error('busy'); return p.db!.read(body as never); } };
     zone('Asia/Tokyo');
     const shaky = parts(file, { db });
-    shellOf(page(), shaky, SIDE);
+    shellOf(page(), shaky);
     away = true;
-    assert.equal(shellOf(page(), shaky, SIDE).tz, 'Asia/Tokyo');
-    const anonymous = shellOf(page({ user: null }), parts(null), { ...SIDE, update: { version: '27.1', url: 'https://example.invalid/r' } });
-    assert.deepEqual([anonymous.user, anonymous.tz, anonymous.update], [null, '', { version: '27.1', url: 'https://example.invalid/r' }]);
+    assert.equal(shellOf(page(), shaky).tz, 'Asia/Tokyo');
+    const anonymous = shellOf(page({ user: null }), parts(null));
+    assert.deepEqual([anonymous.user, anonymous.tz, anonymous.update], [null, '', null]);
     assert.notEqual(anonymous.trace, shell.trace);
 });
 
 test('the messages of the page before are left out of the way back by their exact names only', () => {
-    const back = (query: string): string => decodeURIComponent(shellOf(page({ query }), parts(null), SIDE).returnUrl);
+    const back = (query: string): string => decodeURIComponent(shellOf(page({ query }), parts(null)).returnUrl);
     for (const [query, kept] of [['?success=1', '/Account'], ['', '/Account'], ['?Success=1&%73uccess=2', '/Account'], ['?success=1&Success=2', '/Account?Success=1&Success=2'],
         ['?Success=1', '/Account?Success=1'], ['?a=1&b=2&a=3', '/Account?a=1&a=3&b=2'], ['?&=x&a', '/Account?=x&a='], ['?q="<>', '/Account?q=%22%3C%3E']])
         assert.equal(back(query!), kept, query);
 });
 
-test('the app gets the sign-in, the language, the time and its key from the front alone', (t) => {
+test('the app is told the sign-in, and on a page what its frame shows', (t) => {
     const p = parts(signinDb(t));
-    const lies = {
-        'X-Internal-Key': 'x', 'x-internal-roles': 'Admin', 'X-INTERNAL-USER': 'eyJpZCI6MX0', 'X-Internal-Culture': 'de', 'X-Internal-Shell': 'e30', 'X-Internal-Sent': '1',
-        'X-Internal-New': '1', 'X_Internal_Roles': 'Admin', 'X-Internal_User': 'x', 'X-Forwarded-For': '1.2.3.4', 'x-forwarded-proto': 'https', 'X-FORWARDED-HOST': 'a',
-        'X_Forwarded_For': '1.2.3.4', 'X-Original-For': '1.2.3.4', 'x-original-host': 'a', Forwarded: 'for=1.2.3.4',
-    };
-    const kept = { accept: 'text/html', cookie: 'a=b', 'x-api-key': 'inv_1', 'x-internally': 'kept', 'x-forwarded': 'kept' };
-    const names = (headers: Headers): string[] => [...headers.keys()].filter((name) => /internal[-_]|forwarded|original/.test(name) && name !== 'x-forwarded').sort();
-    // Not signed in, on a route that is no page: nothing says who it is, whatever the client wrote
-    const nobody = appHeaders(call({ match: route('GET /language/{code}'), headers: { ...lies, ...kept } }), p, SIDE);
-    assert.deepEqual(names(nobody), ['x-internal-culture', 'x-internal-key', 'x-internal-sent']);
-    for (const [name, value] of Object.entries(kept)) assert.equal(nobody.get(name), value, name);
-    assert.deepEqual([nobody.get(KEY_HEADER), nobody.get('X-Internal-Culture')], [SIDE.key, 'en']);
-    assert.ok(process.hrtime.bigint() - BigInt(nobody.get('X-Internal-Sent')!) < 5_000_000_000n);
-    // Signed in, on a page
+    // Not signed in, on a route that is no page: nothing
+    assert.deepEqual(visitorHeaders(call({ match: route('GET /language/{code}') }), p), {});
     const user = { ...signedInAs('Staff'), username: 'süß' };
-    const signed = appHeaders(page({ headers: lies, language: 'de', user }), p, SIDE);
-    assert.deepEqual(names(signed), ['x-internal-culture', 'x-internal-key', 'x-internal-roles', 'x-internal-sent', 'x-internal-shell', 'x-internal-user']);
-    assert.deepEqual([signed.get('X-Internal-Roles'), signed.get('X-Internal-Culture')], ['Staff', 'de']);
+    const signed = visitorHeaders(page({ language: 'de', user }), p);
+    assert.deepEqual(Object.keys(signed).sort(), ['X-Internal-Roles', 'X-Internal-Shell', 'X-Internal-User']);
+    assert.equal(signed['X-Internal-Roles'], 'Staff');
     // The login name, never the display name
-    assert.deepEqual(JSON.parse(Buffer.from(signed.get('X-Internal-User')!, 'base64url').toString()), { id: 7, username: 'süß', account: '7-8de49ab96c9d707' });
-    assert.equal(decodeShell(signed.get(SHELL_HEADER)!).user?.name, "sam O'NEIL");
+    assert.deepEqual(JSON.parse(Buffer.from(signed['X-Internal-User']!, 'base64url').toString()), { id: 7, username: 'süß', account: '7-8de49ab96c9d707' });
+    assert.equal(decodeShell(signed[SHELL_HEADER]!).user?.name, "sam O'NEIL");
     // A form of a page gets the frame too; a route that is no page, another method and an unknown path do not
-    assert.ok(appHeaders(call({ match: route('POST /Auth/Login') }), p, SIDE).has(SHELL_HEADER));
-    for (const match of [route('GET /api/vendors'), OTHER_METHOD, UNKNOWN]) assert.ok(!appHeaders(call({ match, user }), p, SIDE).has(SHELL_HEADER));
-});
-
-test('the app takes the headers: a page in the frame of the sign-in, and nobody without them', async (t) => {
-    const file = signinDb(t);
-    const p = parts(file);
-    const app = createApp(SIDE.key, texts, () => {}, { sessions: p.sessions, db: p.db });
-    const asker = call({ match: route('GET /Account'), headers: { ...cookieOf(signIn(file)), 'Accept-Language': 'de' } });
-    chooseLanguage(asker, p);
-    assert.equal(await checkVisitor(asker, p), null);
-    const answer = await app.request('/Account', { headers: appHeaders(asker, p, SIDE) });
-    const text = await answer.text();
-    assert.equal(answer.status, 200);
-    assert.match(text, /<html lang="de"/);
-    assert.match(text, /Alex Admin/);
-    // When it was sent on, as a booking reads it
-    const ago = sentMsAgo(new Context(new Request('http://app.internal/', { headers: appHeaders(call(), p, SIDE) })));
-    assert.ok(ago !== null && ago >= 0 && ago < 5_000);
-    const lied = await app.request('/api/apikeys', { headers: appHeaders(call({ match: route('GET /api/apikeys'), headers: { 'X-Internal-Roles': 'Admin' } }), p, SIDE) });
-    assert.equal(lied.status, 403);
-});
-
-test('no internal header of the app leaves with the answer', async () => {
-    const plain = new Response('a', { headers: { 'X-Frame-Options': 'SAMEORIGIN' } });
-    assert.equal(withoutInternalHeaders(plain), plain);
-    const headers = new Headers({ 'X-Internal-Reload': 'timezone', 'x-internal-echo': 'node', X_Internal_Key: 'x', Location: '/' });
-    headers.append('Set-Cookie', 'a=1');
-    headers.append('Set-Cookie', 'b=2');
-    const answer = withoutInternalHeaders(new Response('body', { status: 302, headers }));
-    assert.deepEqual([...answer.headers], [['content-type', 'text/plain;charset=UTF-8'], ['location', '/'], ['set-cookie', 'a=1'], ['set-cookie', 'b=2']]);
-    assert.deepEqual([answer.status, await answer.text()], [302, 'body']);
-    assert.equal(withoutInternalHeaders(new Response(null, { status: 304, headers: { 'X-Internal-Echo': '1' } })).status, 304);
+    assert.ok(SHELL_HEADER in visitorHeaders(call({ match: route('POST /Auth/Login') }), p));
+    for (const match of [route('GET /api/vendors'), OTHER_METHOD, UNKNOWN]) assert.ok(!(SHELL_HEADER in visitorHeaders(call({ match, user }), p)));
 });

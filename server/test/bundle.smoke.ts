@@ -5,9 +5,11 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { copyGuide } from '../src/modules/guide/copy.ts';
+import { exitWithin, freePort, start } from './helpers.ts';
 import { serverTests } from './server-suite.ts';
 import { REPOSITORY_TEXTS } from './texts-helpers.ts';
 
@@ -26,3 +28,16 @@ cpSync(webroot, join(folder, 'wwwroot'), { recursive: true });
 await copyGuide(docs, join(node, 'guide'));
 
 serverTests(join(node, 'server.mjs'), join(node, 'texts'));
+
+test('start: the bundle sets up an empty data folder with its own migrate, opens its port and stops', async (t) => {
+    const port = await freePort();
+    const running = start(join(node, 'server.mjs'), { key: null, args: ['start'], env: {
+        INVENTORYSTORE_DATA: join(folder, 'data'), INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
+    } });
+    t.after(() => running.kill());
+    assert.equal((await running.ready).port, port);
+    assert.ok(existsSync(join(folder, 'data', 'inventory.db')));
+    await (await fetch(`http://127.0.0.1:${port}/health`)).arrayBuffer();
+    running.child.kill('SIGTERM');
+    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+});
