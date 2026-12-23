@@ -50,7 +50,7 @@ loopback_guard() {
 }
 # The Node process of the app has the guard in its environment.
 guarded() {
-  pid=$(pgrep -P "$(main_pid)" -f server.mjs | head -n 1)
+  pid=$(node_pid)
   [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qx ITEMLOGISTICS_NODE_OUTBOUND=loopback
 }
 
@@ -200,7 +200,7 @@ s_n1_notify_update() {
   st=$(notify_cli status 2>&1)
   has "N: notify status as the service user: not paused, mark 0" "$st" '"paused": false'
   has "  ... mark 0" "$st" '"mark": 0'
-  check "N: the token of the bridged sign-in" api_ready
+  check "N: signed in again, the token from a page" api_ready
   check "N: the first checkout (u2)" book_ok ctest-u2
   check "N: its webhook arrives" wait_for 20 at_least 2 hooks
   check "N: and its push" wait_for 20 at_least 2 pushes
@@ -374,12 +374,11 @@ s_notify_power_cut() {
   wait_for 120 sh -c '[ "$(wc -l </tmp/burst.log)" -ge 200 ]' || bad "the burst did not reach 200 checkouts"
   at=$(wc -l </tmp/burst.log)
   hooks=$(rq hooks)
-  old=$(main_pid) oldnode=$(pgrep -P "$(main_pid)" -f server.mjs | head -n 1)
+  old=$(main_pid)
   # systemd 252 (Debian 12) may exit 1 for a process that was gone before its signal came ("auxiliary processes"):
-  # what counts is that the app's .NET and Node processes are gone.
+  # what counts is that the server is gone.
   systemctl kill -s KILL itemlogistics >/tmp/kill.out 2>&1 || note "systemctl kill said: $(tr '\n' ' ' </tmp/kill.out)"
-  check "systemctl kill -s KILL itemlogistics: .NET ($old) and Node ($oldnode) are gone" \
-    wait_for 5 sh -c "! kill -0 $old 2>/dev/null && ! kill -0 ${oldnode:-$old} 2>/dev/null"
+  check "systemctl kill -s KILL itemlogistics: the server ($old) is gone" wait_for 5 sh -c "! kill -0 $old 2>/dev/null"
   at_kill=$(open_rows)
   note "killed after $at checkouts, $hooks webhooks received by then"
   check "the cut hit open deliveries: $at_kill open with the app down" test "$at_kill" -gt 0

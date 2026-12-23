@@ -10,6 +10,9 @@ Description=ItemLogistics: finish an interrupted update before the app starts
 Before=itemlogistics.service
 # Local file systems only: /opt and /var/lib must be mounted, nothing else is needed.
 RequiresMountsFor=/opt/itemlogistics /var/lib/itemlogistics /var/lib/itemlogistics-update
+# It runs with every start of the app, which takes less than a second: systemd's limit of 5 starts in 10 s would keep the
+# app down after a few quick restarts.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

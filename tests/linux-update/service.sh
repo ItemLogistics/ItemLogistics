@@ -1,0 +1,203 @@
+# The server as a service of systemd, and the reset of the admin password on the server (#65 step 13b;
+# docs/linux-tests.md), sourced by scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses.
+# - service: one process under the product's unit, that said it is ready; the log file and the journal hold the same lines,
+#   warnings with their priority; seven quick restarts; a certificate file that cannot be read leaves port 5050 working; a restart with an
+#   upload under way ends within 6 s; the memory after $SOAK_MINUTES of pages and bookings; then the unit of the test
+#   instance (.forgejo/deploy/inventar.service), which starts the start script and takes the ready message from its main
+#   process only.
+# - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
+# shellcheck shell=sh
+
+# HTTPS with a certificate of the local CA, for the scenarios https and front-switch
+HTTPS_URL=https://il-ctest.ctest.lan/health
+HTTPS_AT="il-ctest.ctest.lan:443:$LAN_IP"
+https_health() { [ "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$HTTPS_AT" "$HTTPS_URL")" = Healthy ]; }
+fingerprint() { openssl x509 -noout -fingerprint -sha256; }
+served_cert() { openssl s_client -connect "$LAN_IP:443" -servername il-ctest.ctest.lan </dev/null 2>/dev/null | fingerprint; }
+issued_cert() { fingerprint <"$(ls -1d "$UPD/ca/issued/"* | tail -n 1)/server.crt"; }
+# https_answers "<when>": HTTPS answers with the certificate the local CA issued
+https_answers() {
+  check "$1: HTTPS answers on port 443, checked with the local CA" wait_for 60 https_health
+  expect "$1:   ... with the issued certificate" "$(served_cert)" "$(issued_cert)"
+}
+# The certificate of the local CA put in by hand, with the app stopped
+https_by_hand() {
+  itemlogistics-cert init --site ctest --domain ctest.lan >/dev/null 2>&1 \
+    && itemlogistics-cert issue --dns il-ctest.ctest.lan --dns il-ctest --ip "$LAN_IP" >/dev/null 2>&1
+  check "CA and certificate (il-ctest.ctest.lan, il-ctest, $LAN_IP) made" test $? = 0
+  dir=$(ls -1d "$UPD/ca/issued/"* | tail -n 1)
+  mkdir -p /root/export && itemlogistics-cert export-ca /root/export >/dev/null
+  systemctl stop itemlogistics
+  check "https.pfx into the data folder (itemlogistics 0600)" install -o itemlogistics -g itemlogistics -m 0600 "$dir/https.pfx" "$DATA/https.pfx"
+  check "manual HTTPS on port 443, no password" sql "DELETE FROM AppSettings WHERE Key IN ('https.enabled','https.mode','https.port','https.cert.password');
+    INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('https.enabled','true','2026-12-18T00:00:00Z'), ('https.mode','manual','2026-12-18T00:00:00Z'), ('https.port','443','2026-12-18T00:00:00Z');"
+  check "the app starts" systemctl start itemlogistics
+}
+
+LOG_FILE=$DATA/logs/inventorystore/inventorystore.log
+# The JSON lines of the journal and those of the log file
+journal_lines() { journalctl --sync; journalctl -u itemlogistics --no-pager -o cat | grep '^{'; }
+file_lines() { sed -n 's/^[^{]* \[main\] server - {/{/p' "$LOG_FILE"; }
+same_lines() {
+  journal_lines >/tmp/lines.journal
+  file_lines >/tmp/lines.file
+  [ -s /tmp/lines.file ] || { echo "no lines in $LOG_FILE"; return 1; }
+  diff /tmp/lines.journal /tmp/lines.file | head -n 4 | cut -c1-200 >/tmp/lines.diff
+  [ ! -s /tmp/lines.diff ] || { cat /tmp/lines.diff; return 1; }
+}
+# The processes of the unit $1, one line each
+processes_of() { cat "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1")/cgroup.procs"; }
+# timed_restart: systemctl restart; the milliseconds it took, and a failure when it failed
+timed_restart() {
+  s=$(date +%s%3N)
+  systemctl restart itemlogistics || return 1
+  echo $(($(date +%s%3N) - s))
+}
+# One browser of the soak: pages, files, a list as CSV and bookings, one after the other until the time $1 (seconds)
+soak() {
+  while [ "$(date +%s)" -lt "$1" ]; do
+    for p in / /Inventory /Reports '/Reports?handler=ExportCsv' /Clients /Terminal /UserGuide /guide/index.html /js/site.js; do
+      curl -s -o /dev/null -w '%{http_code}\n' -b "$JARS/admin" --max-time 30 "$URL$p" >>"/tmp/soak-$2"
+    done
+    r=$(API_OUT=/tmp/soak-api-$2 book "ctest-soak-$2")
+    echo "booking $r" >>"/tmp/soak-$2"
+  done
+}
+
+s_service() {
+  note "$(systemctl --version | head -n 1)"
+  check "install v1" install_v1
+  check "healthy" wait_health 30
+  expect "the unit: started, and it waits for the message of a child too" \
+    "$(systemctl show -p Type -p NotifyAccess -p ActiveState itemlogistics | sort | tr '\n' ' ')" 'ActiveState=active NotifyAccess=all Type=notify '
+  has "the server said that it is ready" "$(journal_lines | grep '"event":"ready"' | tail -n 1)" '"port":5050'
+  pid=$(main_pid)
+  expect "the unit has one process, the server" "$(processes_of itemlogistics | tr '\n' ' ')" "$pid "
+  check "the first admin through the setup page, signed in" admin_in
+  check "the token of the sign-in from a page" api_ready
+  check "an item to book" new_item
+  ITEM=$(item_id)
+
+  # A slow upload: 20 KB/s, so it takes minutes; the restart ends it
+  head -c 20000000 /dev/zero | tr '\0' 'x' >/tmp/upload.csv
+  curl -s -o /tmp/upload.out -w '%{http_code}' --limit-rate 20K -b "$JARS/admin" --max-time 120 \
+    -H "RequestVerificationToken: $(cat "$JARS/admin.token")" -F 'csvFile=@/tmp/upload.csv;type=text/csv' \
+    "$URL/api/inventory/import" >/tmp/upload.code 2>/dev/null &
+  upload=$!
+  sleep 3
+  check "an upload is under way" kill -0 "$upload"
+  took=$(timed_restart)
+  check "systemctl restart with the upload open: within 6 s ($took ms)" test "${took:-99999}" -le 6000
+  check "healthy" wait_health 30
+  wait "$upload" 2>/dev/null
+  has "the server stopped by itself, not by a signal of systemd" "$(systemctl show -p Result itemlogistics)" 'Result=success'
+  expect "no kill after a time limit" "$(journalctl -u itemlogistics --no-pager -o cat | grep -c 'timed out\|Killing process' || true)" 0
+
+  ok7=0
+  s=$(date +%s)
+  for i in 1 2 3 4 5 6 7; do systemctl restart itemlogistics && ok7=$((ok7 + 1)); done
+  expect "seven restarts in a row within $(($(date +%s) - s)) s: each one starts it" "$ok7" 7
+  check "healthy" wait_health 30
+
+  # A certificate file that is none: one error line, and the server goes on without HTTPS
+  printf 'this is no certificate' >"$DATA/https.pfx" && chown itemlogistics: "$DATA/https.pfx"
+  setting https.enabled true && setting https.mode manual && setting https.port 443
+  check "a restart with an https.pfx that cannot be read" systemctl restart itemlogistics
+  check "port 5050 answers" wait_health 30
+  journalctl --sync
+  expect "the journal has it as an error (journalctl -p err)" \
+    "$(journalctl -u itemlogistics --no-pager -o cat -p err | grep -c 'https.pfx' || true)" 1
+  rm -f "$DATA/https.pfx" && setting https.enabled false && systemctl restart itemlogistics
+  check "healthy without it" wait_health 30
+
+  minutes=${SOAK_MINUTES:-1}
+  check "the token of the sign-in" api_ready
+  # An item of its own: an hour books more than the 20,000 pieces of the other one
+  expect "an item with a million pieces" "$(api /api/inventory/quick-add '{"name":"ctest-soak","quantity":1000000,"itemType":1}')" 200
+  ITEM=$(sql "SELECT Id FROM InventoryItems WHERE Name = 'ctest-soak';")
+  rm -f /tmp/soak-[1-4]
+  until=$(($(date +%s) + minutes * 60))
+  for i in 1 2 3 4; do soak "$until" "$i" & soaks="${soaks:-} $!"; done
+  # shellcheck disable=SC2086 # process ids
+  wait $soaks
+  n=$(cat /tmp/soak-[1-4] | wc -l)
+  expect "$minutes min of pages and bookings, 4 at a time: all of $n answered 200" "$(grep -hvc '^\(booking \)\?200$' /tmp/soak-[1-4] | paste -sd+ | xargs -I{} sh -c 'echo $(({}))')" 0
+  expect "  ... the item has as many out as bookings were answered 200, and as many records" \
+    "$(sql "SELECT CheckedOutCount || ' ' || (SELECT sum(Quantity) FROM CheckoutRecords WHERE InventoryItemId = $ITEM) FROM InventoryItems WHERE Id = $ITEM;")" \
+    "$(cat /tmp/soak-[1-4] | grep -c '^booking 200$') $(cat /tmp/soak-[1-4] | grep -c '^booking 200$')"
+  rss=$(awk '/^VmRSS/ { print int($2 / 1024) }' "/proc/$(main_pid)/status")
+  check "then the server has less than 300 MB of memory ($rss MB)" test "$rss" -lt 300
+
+  check "stopped" systemctl stop itemlogistics
+  expect "  ... and ended as wanted" "$(systemctl show -p Result --value itemlogistics) $(systemctl show -p ActiveState --value itemlogistics)" 'success inactive'
+  check "the log file and the journal hold the same $(file_lines | wc -l) lines" same_lines
+  expect "journalctl -p warning gives the lines of warnings and errors" \
+    "$(journalctl -u itemlogistics --no-pager -o cat -p warning | grep -c '^{' || true)" "$(file_lines | grep -cE '"level":"(warn|error)"' || true)"
+
+  s_deployed_unit
+}
+
+# The unit of the test instance, with the start script. It has no NotifyAccess line: the message must come from the main
+# process, which the script does with systemd-notify --exec (from systemd 254 on); systemd 252 needs the line
+# NotifyAccess=all. /bin/sh is dash on all three.
+s_deployed_unit() {
+  expect "/bin/sh is dash" "$(readlink -f /bin/sh)" /usr/bin/dash
+  useradd --system --user-group --home-dir /var/lib/inventar --no-create-home --shell /usr/sbin/nologin inventar
+  mkdir -p /srv/inventar && cp -a "$OPT/releases/$V1" /srv/inventar/v1 && ln -sfn v1 /srv/inventar/current
+  mkdir -p /srv/inventar/v1/deploy && cp /root/ctest/backup-db.sh /srv/inventar/v1/deploy/
+  cp /root/ctest/inventar.service /etc/systemd/system/
+  if ! systemd-notify --help | grep -q -e --exec; then
+    note "systemd-notify has no --exec here: the unit gets NotifyAccess=all"
+    mkdir -p /etc/systemd/system/inventar.service.d
+    printf '[Service]\nNotifyAccess=all\n' >/etc/systemd/system/inventar.service.d/notify.conf
+  fi
+  # NODE_OPTIONS of the machine must not reach the server, and there is nothing at that path
+  printf '[Service]\nEnvironment=NODE_OPTIONS=--require=/nonexistent/ctest.cjs\n' >/tmp/node-options.conf
+  mkdir -p /etc/systemd/system/inventar.service.d && cp /tmp/node-options.conf /etc/systemd/system/inventar.service.d/
+  systemctl daemon-reload
+  check "the test instance's unit starts the start script" systemctl start inventar
+  check "healthy" wait_health 60
+  main=$(systemctl show -p MainPID --value inventar)
+  expect "its main process has become the server" "$(readlink "/proc/$main/exe")" /srv/inventar/v1/node/node
+  expect "  ... and is the only one" "$(processes_of inventar | tr '\n' ' ')" "$main "
+  check "  ... without NODE_OPTIONS" sh -c "! tr '\\0' '\\n' <'/proc/$main/environ' | grep -q '^NODE_'"
+  check "a restart" systemctl restart inventar
+  check "healthy" wait_health 60
+  check "a stop" systemctl stop inventar
+  expect "  ... ended as wanted" "$(systemctl show -p Result --value inventar)" success
+}
+
+RESET=/root/ctest/reset
+# reset_admin <password>: the script as an admin runs it, the password on its standard input
+reset_admin() { printf '%s\n' "$1" | env -i PATH="$PATH" sh "$OPT/current/system/reset-admin-password.sh"; }
+s_admin_reset() {
+  check "install v1" install_v1
+  check "healthy" wait_health 30
+  check "the first admin through the setup page, signed in" admin_in
+  expect "  ... gets the inventory" "$(get admin /Inventory)" 200
+  before=$(sql "SELECT PasswordHash FROM Users WHERE Username = 'ctest-admin';")
+
+  # Another program on the port the unit names: the key must not go there
+  check "a web server that is not the service, on port 7000" web_server
+  mkdir -p "$DROPINS" && printf '[Service]\nEnvironment=INVENTORYSTORE_PROXY_PORT=7000\n' >"$DROPINS/ctest-port.conf"
+  systemctl daemon-reload
+  reset_admin ctest-pass-2026-other >"$RESET.out" 2>&1
+  check "the port of the unit answered by another process: the script refuses" test $? != 0
+  has "  ... and says so" "$(cat "$RESET.out")" 'is not the service .itemlogistics. .*Nothing was sent'
+  rm -f "$DROPINS/ctest-port.conf" && systemctl daemon-reload
+  same "  ... the password is as before" "$(sql "SELECT PasswordHash FROM Users WHERE Username = 'ctest-admin';")" "$before"
+
+  t=$(now_j)
+  reset_admin "$NEW_PASS" >"$RESET.out" 2>&1
+  check "reset-admin-password.sh under the real unit, without DATA_DIR and PORT ($(tail -n 1 "$RESET.out" | cut -c1-120))" test $? = 0
+  has "  ... names the account" "$(cat "$RESET.out")" "The password of the admin account 'ctest-admin' is set"
+  expect "the sign-in of before has ended" "$(get admin /Inventory)" 302
+  check "the new password signs in" login_pw admin ctest-admin "$NEW_PASS"
+  check "neither the key nor the password is in the journal or the log files" sh -c \
+    "! journalctl --no-pager -o cat | grep -qF -e '$(cat "$DATA/local-api.key")' -e '$NEW_PASS' && ! grep -rqF -e '$(cat "$DATA/local-api.key")' -e '$NEW_PASS' '$DATA/logs'"
+  note "$(journalctl --no-pager -o cat --since "$t" | grep '^{' | tail -n 1 | cut -c1-160)"
+  systemctl stop itemlogistics
+  reset_admin "$PASS" >"$RESET.out" 2>&1
+  check "with the service stopped the script refuses" test $? != 0
+  has "  ... and says why" "$(cat "$RESET.out")" 'is not running'
+}

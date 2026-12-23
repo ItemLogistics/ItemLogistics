@@ -44,9 +44,16 @@ test('it differs from the unit of the .NET app only in how the server is started
     const mine = settings(unit);
     assert.deepEqual(old.filter((line) => !mine.includes(line)), ['[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App']);
     assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [
+        '[Unit] StartLimitIntervalSec=0',
         '[Service] NotifyAccess=all',
         '[Service] ExecStart=/opt/itemlogistics/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/itemlogistics/current/node/server.mjs start',
         '[Service] SuccessExitStatus=SIGKILL',
         '[Service] Environment=UV_THREADPOOL_SIZE=8',
     ]);
+});
+
+test('a few quick restarts do not keep the app down: neither its unit nor the resume unit before it has a start limit', () => {
+    for (const text of [unit, repo('linux/system/itemlogistics-update-resume.service')])
+        assert.ok(settings(text).includes('[Unit] StartLimitIntervalSec=0'));
+    assert.ok(settings(unit).includes('[Unit] Requires=itemlogistics-update-resume.service'));
 });

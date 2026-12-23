@@ -34,6 +34,8 @@ GUIDE_UNSHIPPED="lib/fontawesome/webfonts/fa-brands-400.ttf lib/fontawesome/webf
 lib/fontawesome/webfonts/fa-solid-900.ttf lib/fontawesome/webfonts/fa-v4compatibility.ttf
 lib/fontawesome/webfonts/fa-v4compatibility.woff2"
 ZONE=Pacific/Chatham
+# The zone list of the running release
+ZONES=$OPT/current/node/zones.json
 
 # The Python checks, written once per container.
 py_checks() {
@@ -131,6 +133,20 @@ the_roles() {
   login alex ctest-alex true && login kim ctest-kim '' && login sam ctest-sam true || return 1
   rm -f "$JARS/anon"
 }
+# roles_go_on "<when>": after an update from N-1. A sign-in that N-1 kept in Sessions goes on; one of an older N-1 (its old
+# cookie, n1.sh) has ended, and that browser signs in again.
+roles_go_on() {
+  if [ -n "$(cookie admin inv_session)" ]; then
+    for j in admin alex kim sam; do expect "$1: $j is still signed in" "$(get "$j" /Inventory)" 200; done
+    return
+  fi
+  keep_old admin alex kim sam
+  old_ignored "$1" admin alex kim sam
+  signed_in_again "$1" admin ctest-admin ''
+  signed_in_again "$1" alex ctest-alex true
+  signed_in_again "$1" kim ctest-kim ''
+  signed_in_again "$1" sam ctest-sam true
+}
 # no_text <text>: in no line of the journal or the app's log files.
 no_text() {
   if journalctl --no-pager -o cat | grep -q -F -- "$1"; then echo "in the journal"; return 1; fi
@@ -189,8 +205,9 @@ s_n1_pages() {
 
   last_n1=$(sql "SELECT LastLoginAt FROM Users WHERE Username = 'ctest-alex';")
   apply_v2 "N-1 -> N"
+  roles_go_on N
   statuses n $ROLE_JARS
-  same_statuses "N: every page answers each role (signed in under N-1) as N-1 did" n1 n
+  same_statuses "N: every page answers each role as N-1 did" n1 n
   for p in / /Inventory /Settings /UserGuide /guide/index.html /Offline; do
     expect "N: the admin gets $p" "$(status_of n admin "$p")" 200
   done
@@ -224,18 +241,24 @@ s_n1_pages() {
   expect "current points at N-1" "$(current)" "releases/$N1"
   check "healthy on N-1 with N's database" wait_health 30
   check "N-1: kim signs in with the password set by Node's reset page" login_pw kim ctest-kim "$NEW_PASS"
-  statuses n1-again $ROLE_JARS
-  same_statuses "N-1 on N's data: every page answers each role as before the update" n1 n1-again
+  # Their old cookies went with the sign-in under N, where N-1 keeps no Sessions. alex only after the look at the last sign-in
+  again() { [ "$(get "$1" /Inventory)" = 200 ] || check "N-1: $1 signs in" login_again "$1" "ctest-$1" ''; }
+  again admin
   expect "N-1: alex's last sign-in is still the one Node wrote" "$(sql "SELECT LastLoginAt FROM Users WHERE Username = 'ctest-alex';")" "$last_n"
   expect "N-1: its user accounts as the admin" "$(get admin '/Settings?tab=users')" 200
   want=$(sql "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', '$last_n');")
   expect "  ... alex's row shows that time" "$(row_time ctest-alex)" "${want:-(no time written by Node)}"
+  again alex
+  again sam
+  statuses n1-again $ROLE_JARS
+  same_statuses "N-1 on N's data: every page answers each role as before the update" n1 n1-again
   check "N-1: sam's password set through its reset page with the row made under N" reset_with "$raw2" "$NEW_PASS"
   check "N-1: sam signs in with it" login_pw sam ctest-sam "$NEW_PASS"
   expect "N-1: both tokens are used" "$(sql "SELECT count(*) FROM PasswordResetTokens WHERE UsedAt IS NOT NULL;")" 2
 
   apply_v2 "N again"
   check "N again: kim signs in with the password set by Node's reset page" login_pw kim ctest-kim "$NEW_PASS"
+  check "N again: the admin signs in" login admin ctest-admin ''
   check "N again: alex signs in" login alex ctest-alex true
   check "N again: sam signs in with the password set by N-1's reset page" login_pw sam ctest-sam "$NEW_PASS"
   statuses n-again $ROLE_JARS
@@ -253,8 +276,8 @@ s_n1_pages_setup() {
   rm -f "$JARS/admin"
   expect "N: the setup page" "$(get admin /Auth/Setup)" 200
   py_checks
-  check "N: it offers the zones of zones.json, in their order" python3 /root/py/zones.py /tmp/page.html "$DATA/zones.json"
-  check "N: $ZONE is one of them" grep -q "\"$ZONE\"" "$DATA/zones.json"
+  check "N: it offers the zones of zones.json, in their order" python3 /root/py/zones.py /tmp/page.html "$ZONES"
+  check "N: $ZONE is one of them" grep -q "\"$ZONE\"" "$ZONES"
   r=$(post admin /Auth/Setup Input.Username=ctest-admin "Input.Password=$PASS" "Input.ConfirmPassword=$PASS" "Input.TimeZoneId=$ZONE")
   expect "N: the first admin and the zone through Node's setup page" "$r" "302 $URL/"
   expect "N: one account, an admin (role 0)" "$(sql "SELECT count(*) || ' ' || max(Role) FROM Users;")" '1 0'
@@ -289,7 +312,7 @@ s_pages_airgap() {
   rm -f "$JARS/admin"
   expect "the setup page" "$(get admin /Auth/Setup)" 200
   cp /tmp/page.html "$saved/setup" && echo /Auth/Setup >>"$saved.read"
-  check "it offers the zones of zones.json, in their order" python3 /root/py/zones.py /tmp/page.html "$DATA/zones.json"
+  check "it offers the zones of zones.json, in their order" python3 /root/py/zones.py /tmp/page.html "$ZONES"
   check "the first admin through the setup page, signed in" admin_in
   check "a Manager, a Viewer and a Staff account, each signed in" the_roles
   check "mail ready (a mail server nobody runs), so the forgot-password page opens" mail_ready

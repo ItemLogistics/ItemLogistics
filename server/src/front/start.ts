@@ -26,6 +26,7 @@ import { errorText, log } from '../log.ts';
 import { guideFolder, loadGuide, type Guide } from '../modules/guide/files.ts';
 import { loadTexts, textsFolder, type Texts } from '../modules/texts/catalog.ts';
 import { loadAssets, type Assets } from '../pages/assets.ts';
+import { holdOpen } from '../lib/db-access.ts';
 import { openParts } from '../start-parts.ts';
 import { reportCounters } from '../stock/counter-check.ts';
 import { apiDocsFolder, loadApiDocs, serveApiDocs, type ApiDocs } from './api-docs.ts';
@@ -124,6 +125,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     makeLocalKey(config.dataDir, log);
 
     const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify });
+    const closeDatabase = holdOpen(config.database, log);
     // Behind a proxy, which has the certificate, the settings are not even read
     const tls = await httpsAtStart(config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log), config.dataDir, log);
     const host = hostOf(config.info, tls);
@@ -146,7 +148,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     } catch (error) {
         return giveUp('cannot listen', error);
     }
-    const running = { listeners, parts, stopTunnel: () => host.stopTunnel() };
+    const running = { listeners, parts, stopTunnel: () => host.stopTunnel(), closeDatabase };
     let stopping = false;
     stop = (reason) => {
         if (stopping) return;

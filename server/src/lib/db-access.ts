@@ -21,8 +21,9 @@
 // (NodeForwarding), so its deadline counts from the time the app sent the request on (guard.ts bookingTime) and is looked at
 // before every try and once more before the COMMIT; the signal ends the wait for a client that left.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { openDb, run, withImmediate, type Db } from '../db/sqlite.ts';
-import { isBusy, type SessionStore } from '../signin/store.ts';
+import { openDb, run, scalar, withImmediate, type Db } from '../db/sqlite.ts';
+import { errorText } from '../log.ts';
+import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
 
 /** One try for the write lock, as the notification sender's (sender.ts LOCK_TRY_MS). */
 export const TRY_MS = 5;
@@ -128,6 +129,24 @@ export function dbAccess(file: string): DbAccess {
             }
         },
     };
+}
+
+/**
+ * One connection that does nothing, held open while the server runs without the .NET app, whose pool had one: SQLite writes the
+ * -wal file back and deletes it when the last connection closes, so without it nearly every request would pay for that. It
+ * is in no transaction, so it holds up no writer, checkpoint or restore. Returns what closes it, the last of all: the -wal file
+ * is written back then.
+ */
+export function holdOpen(file: string, log: Log): () => void {
+    try {
+        const db = openDb(file, { timeoutMs: READ_TIMEOUT_MS });
+        // The file is opened with the first read
+        scalar(db, 'SELECT count(*) FROM sqlite_schema');
+        return () => db.close();
+    } catch (error) {
+        log('warn', 'no connection to the database is held open, so the server is slower', { error: errorText(error) });
+        return () => {};
+    }
 }
 
 /**

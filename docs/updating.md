@@ -65,10 +65,13 @@ of the database made before its tables change. Until the setup has run again, ev
 From the release with #65 step 5 on, every sign-in is kept in the database (table `Sessions`; server/README.md,
 "Sign-in"), not in the browser's cookie alone. For a site that updates from `v26.1218.0849-il`, the release before:
 
-- **Nobody signs in again.** At its first request after the update, a browser's old sign-in cookie is taken over once
-  into a sign-in kept in the database. The old cookie stays in the browser, unused and never renewed, for a rollback.
-  An old cookie counts at most 8 hours, or 30 days with "Stay signed in", after it was last renewed, so the takeover
-  ends about 30 days after the update; a device first used again after that signs in again.
+- **Who updates directly from `v26.1218.0849-il` to a release without .NET signs in once more**, on every device: the
+  old sign-in cookie is not read there. It stays in the browser for a rollback until a sign-in or a sign-out deletes it.
+- **An update to a release with step 5 that still has .NET signs nobody out.** At its first request after the update, a
+  browser's old sign-in cookie is taken over once into a sign-in kept in the database. The old cookie stays in the
+  browser, unused and never renewed, for a rollback. An old cookie counts at most 8 hours, or 30 days with "Stay signed
+  in", after it was last renewed, so the takeover ends about 30 days after the update; a device first used again after
+  that signs in again. The sign-ins in the database go on in every later release, with .NET or without it.
 - **Reload pages left open over the update, once.** Every changing request now needs the token of its sign-in, with
   no grace period. A page loaded from the release before fails every save with 400 ("Something went wrong (400)." or
   the browser's error page), and its sign-out button answers 400, until it is reloaded. A sign-in page left open says "Login failed. Please try again."
@@ -138,6 +141,20 @@ buttons are checked by the contract tests, the 405 by the browser tests). Step 8
 | forward again after it | As the first row. |
 | back with the data, or a backup of the release before restored | Nothing of step 8 to undo; the key of `inv_known` is made again at its first use, so older cookies stop counting. |
 | the user guide | Its files ship in the release folder (`app/node/guide/`), not in the data folder: each release serves its own copy. |
+
+## The first release without .NET
+
+One program answers now, `node/node`; the .NET app is gone from the package (#65 step 13). Settings, data, addresses and
+the commands on the server stay as they are. What changes:
+
+- **Sign-ins** in the database go on. Only who comes directly from `v26.1218.0849-il` signs in once more (above).
+- **The log** has the server's own lines only, one JSON object each, in the journal and in the log file. The word `Node: `
+  that stood before them is gone, and so are .NET's own lines: change a search or an alarm that looks for either.
+- **Going back** to the last release with .NET is `sudo itemlogistics-update rollback`, with or without the data, as after
+  any update, as long as it is the release before the running one. Do not remove .NET's libraries (`libicu`, `libssl`)
+  from the server, nor `keys/` and `zones.json` from the data folder, while that way back is wanted: the release with .NET
+  needs them. From the second release without .NET on, only the steps by hand lead there: "Back to a release with .NET"
+  below.
 
 ## Notifications after the update to #65 step 6
 
@@ -328,10 +345,45 @@ sign-in deletes it.
 |---|---|
 | back to `v26.1218.0849-il` with the data (`rollback --yes`, or the way back after a failed update) | The data of before the update, and nothing carried. A browser stays signed in while its old cookie counts: 8 hours, or 30 days with "Stay signed in", after that release last renewed it. A browser that signed in or out under the newer release has no old cookie left and signs in again. |
 | back to `v26.1218.0849-il` with `--keep-data` | That release ignores the sign-ins in the database and checks old cookies against the accounts as they are now (a password changed since ends them). A sign-in made under the newer release needs a new one there. A copy of an old cookie (taken from a browser before the update) that was signed out under the newer release counts there again, as it did before the update. |
-| forward again (`apply`, or `apply --reinstall` after a failed update) after either | Old cookies that still count are taken over again (for at most another 30 days). After `--keep-data` the first start finds the older release's mark and drops the database's live sign-ins; after a data rollback there are none. A browser without an old cookie that counts (it signed out under either release, or signed in only under the newer one) signs in again. A copy of an old cookie signed out under the newer release: after `--keep-data` it stays out, unless `v26.1218.0849-il` renewed it meanwhile (on a request 1 hour after its last renewal with "Stay signed in", 4 hours without), which gives it a new value that is taken over again; after a data rollback the newer release's record of that sign-out went with its data, so the copy is taken over again until it expires. |
+| forward again (`apply`, or `apply --reinstall` after a failed update) after either, to a release without .NET | Whoever signed in under `v26.1218.0849-il` signs in once more. After `--keep-data` the first start drops the database's live sign-ins, so everybody does. |
+| the same to a release that still has .NET | Old cookies that still count are taken over again (for at most another 30 days). After `--keep-data` the first start finds the older release's mark and drops the database's live sign-ins; after a data rollback there are none. A browser without an old cookie that counts (it signed out under either release, or signed in only under the newer one) signs in again. A copy of an old cookie signed out under the newer release: after `--keep-data` it stays out, unless `v26.1218.0849-il` renewed it meanwhile (on a request 1 hour after its last renewal with "Stay signed in", 4 hours without), which gives it a new value that is taken over again; after a data rollback the newer release's record of that sign-out went with its data, so the copy is taken over again until it expires. |
 | back to the newer release with `rollback --yes` again (undoing a data rollback to `v26.1218.0849-il`) | The newer release's data as the first rollback left it, its sign-ins included. Nothing is carried (the older data has no sign-ins), so a sign-out made in between under `v26.1218.0849-il` does not count; to end every sign-in, stop the app and run the `migrate --for-restore` line below, then start it. This also drops the open notification rows of that data (`notify-dropped`, reason `restore`). Old cookies issued or renewed under `v26.1218.0849-il` in between are not taken over (the restored data takes over only old cookies issued before the first sign-in after the first update), so a device signed in only there signs in again. |
 | back between two releases that both have step 5, with the data (also the way back after a failed update) | The sign-ins of the data that is replaced are carried into the restored data: a sign-out, a suspended account or a new password since still ends them, and a sign-in made since stays if its account is the same in the restored data. Passwords come back with the data, so a password changed since is the old one again. |
 | back between two such releases with `--keep-data` | Nothing changes. |
+
+### Back to a release with .NET
+
+`rollback` knows only the release before the running one, and `apply` and `install.sh` refuse an older package. So from
+the second release without .NET on, a release with .NET comes back by hand only, on the data its last backup set holds:
+what was entered since is lost. Only the newest five sets are kept, so right after the update from the last release with
+.NET, copy that set to a safe place, beside the package of that release:
+
+```bash
+sudo cp -a /var/lib/itemlogistics-update/backups/<old version>-to-<new version>-<time> /root/
+```
+
+To go back (`<old version>` is the release with .NET; .NET's libraries must be installed, [install.md](install.md#requirements)):
+
+1. Stop the app and keep the present data: `sudo systemctl stop itemlogistics`, then
+   `sudo cp -a /var/lib/itemlogistics /root/itemlogistics-data`.
+2. Put the kept set back: step 3 of "When resume fails" below, with that set.
+3. Unpack the package with .NET as a release:
+
+   ```bash
+   sudo mkdir -p /opt/itemlogistics/releases/<old version>
+   sudo tar -xzf itemlogistics-<old version>-linux-x64.tar.gz --strip-components=1 -C /opt/itemlogistics/releases/<old version> app
+   ```
+
+4. Set the link and the units:
+
+   ```bash
+   sudo ln -sfn releases/<old version> /opt/itemlogistics/current
+   cd /opt/itemlogistics/current/system && sudo cp itemlogistics.service itemlogistics-update-resume.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   ```
+
+5. End the sign-ins the set brought back, with the command of "A database put back by hand" below.
+6. `sudo systemctl start itemlogistics`, then `sudo itemlogistics-update status`.
 
 ## After a power cut
 

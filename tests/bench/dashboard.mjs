@@ -21,6 +21,8 @@ if (![2, 4].includes(args.length) || !(count >= 20)) {
     process.exit(2);
 }
 const ITEMS = 20_000, WARM = 5, LOOP_LIMIT = 20;
+// What the page may take more at p95 when the two servers have different fronts (run.sh)
+const MORE = Number(process.env.BENCH_MORE_MS ?? 0);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function items(dataDir) {
@@ -79,9 +81,9 @@ if (servers.length === 2) {
         missed = true;
         console.log(`the two dashboards differ: body ${a} against ${b}`);
     }
-    if (after.p95 > before.p95) {
+    if (after.p95 > before.p95 + MORE) {
         missed = true;
-        console.log(`p95 ${after.p95.toFixed(2)} ms (limit: at most the baseline's ${before.p95.toFixed(2)} ms)`);
+        console.log(`p95 ${after.p95.toFixed(2)} ms (limit: at most the baseline's ${before.p95.toFixed(2)} ms${MORE ? ` and ${MORE} ms` : ''})`);
     }
     if (!after.loopDelay) {
         missed = true;

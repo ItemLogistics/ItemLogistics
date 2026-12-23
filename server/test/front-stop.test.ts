@@ -29,7 +29,7 @@ const settings = (data: string, port: number): Record<string, string> => ({
     INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', COZART_LOG_DIR: data,
 });
 
-test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment', async () => {
+test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment, the database last', async () => {
     const steps: string[] = [];
     let release = (): void => {};
     const listeners: Stopping['listeners'] = {
@@ -39,8 +39,8 @@ test('the order: no new requests, the sender, the tunnel; open connections are c
     };
     const codes: number[] = [];
     const from = performance.now();
-    await stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
-    assert.deepEqual(steps, ['close', 'sender', 'tunnel', 'idle', 'cut']);
+    await stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel'), closeDatabase: () => void steps.push('database') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    assert.deepEqual(steps, ['close', 'sender', 'tunnel', 'idle', 'cut', 'database']);
     assert.deepEqual(codes, [0]);
     const took = performance.now() - from;
     assert.ok(took >= 450 && took < 3_000, String(took));
@@ -50,7 +50,7 @@ test('a stop that hangs ends after 5 s with 1', async () => {
     const never = new Promise<void>(() => {});
     const listeners: Stopping['listeners'] = { close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
     const from = performance.now();
-    const code = await new Promise((resolve) => void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never }, 'SIGTERM', () => {}, resolve));
+    const code = await new Promise((resolve) => void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never, closeDatabase() {} }, 'SIGTERM', () => {}, resolve));
     assert.equal(code, 1);
     assert.ok(performance.now() - from < 6_000);
 });

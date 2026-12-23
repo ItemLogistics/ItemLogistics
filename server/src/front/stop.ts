@@ -22,10 +22,12 @@ export interface Running {
     readonly listeners: Pick<Listeners, 'close' | 'closeIdleConnections' | 'closeAllConnections'>;
     readonly parts: Pick<Parts, 'stop'>;
     stopTunnel(): Promise<void>;
+    /** Closes the connection that was held open (lib/db-access.ts holdOpen) */
+    closeDatabase(): void;
 }
 
-/** Takes no new request, keeps the results of the sends that ended, ends the tunnel and closes the ports; then the process. */
-export async function stopServer({ listeners, parts, stopTunnel }: Running, reason: string, log: Log,
+/** Takes no new request, keeps the results of the sends that ended, ends the tunnel, closes the ports and the database; then the process. */
+export async function stopServer({ listeners, parts, stopTunnel, closeDatabase }: Running, reason: string, log: Log,
     end: (code: number) => void = endProcess): Promise<void> {
     log('info', 'stopping', { reason });
     const late = setTimeout(() => {
@@ -40,7 +42,12 @@ export async function stopServer({ listeners, parts, stopTunnel }: Running, reas
     await Promise.all([closed, tunnel]);
     clearTimeout(cut);
     clearTimeout(late);
-    // Every database connection lives only as long as its work, so none is open here
+    // The other connections live only as long as their work, so this is the last one
+    try {
+        closeDatabase();
+    } catch (error) {
+        log('error', 'the database could not be closed', { error: errorText(error) });
+    }
     log('info', 'stopped');
     end(0);
 }
