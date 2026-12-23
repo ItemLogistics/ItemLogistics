@@ -73,9 +73,10 @@ maintainer signs it offline and publishes it ([update-signing.md](update-signing
 ## Moving to TypeScript
 
 The server is moving from C# to TypeScript, one area at a time
-([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 8 of 16 are done and released. Today
-the .NET app is in front. It starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only,
-and forwards the routes that have moved (the list: `server/forwarded-routes.json`).
+([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 11 of 16 are done, except for the
+check place ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 8 are released. Today the
+.NET app is in front. It starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only, and
+forwards the routes that have moved (the list: `server/forwarded-routes.json`).
 
 | Node answers or does | Still .NET |
 |---|---|
