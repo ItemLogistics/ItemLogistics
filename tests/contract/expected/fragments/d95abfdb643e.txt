@@ -139,28 +139,73 @@
 </div>
 <div class="card mb-3" style="max-width: 720px;">
 <div class="card-header fw-semibold">
-<i class="bi bi-tools me-2">
+<i class="bi bi-graph-down-arrow me-2">
 </i>
-"Maintenance"
+"Consumption Forecasting"
 </div>
 <div class="card-body">
-<p class="text-muted small mb-2">
-"Set a service schedule on a reusable item under its"
-<strong>
-"Edit › Maintenance"
-</strong>
-"tab, then send it out for service from the item's view. Due and overdue items show a warning on scan, checkout, and the Terminal."
+<p class="text-muted small">
+"Project run-out dates for consumables from their real usage history."
 </p>
-<a class="btn btn-sm btn-outline-secondary" href="/Settings?tab=vendors">
-<i class="bi bi-truck me-1">
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="forecast">
+<div class="mb-3">
+<label class="form-label" for="forecast-windowDays">
+"Usage window (days)"
+</label>
+<input aria-describedby="forecast-windowDays-hint" class="form-control" id="forecast-windowDays" max="2147483647" min="1" name="windowDays" required="" style="max-width: 240px;" type="number" value="30">
+<div class="form-text" id="forecast-windowDays-hint">
+"Run-out dates are projected from average daily use over this many recent days."
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<div class="card" style="max-width: 1080px;">
+<div class="card-header d-flex align-items-center justify-content-between">
+<span class="fw-semibold">
+"Forecast"
+</span>
+<button class="btn btn-sm btn-outline-secondary" onclick="loadForecast()" title="Reload" type="button">
+<i class="bi bi-arrow-repeat">
 </i>
-"Manage Vendors"
-</a>
-<a class="btn btn-sm btn-outline-secondary" href="/Reports?tab=maintenance">
-<i class="bi bi-bar-chart me-1">
-</i>
-"Maintenance Due Report"
-</a>
+</button>
+</div>
+<div class="card-body">
+<div class="alert alert-danger d-none" id="fc-error">
+</div>
+<div class="text-center text-muted py-3 d-none" id="fc-empty">
+"No consumption recorded yet in this window."
+</div>
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+<thead>
+<tr>
+<th>
+"Item"
+</th>
+<th class="text-end">
+"In Stock"
+</th>
+<th class="text-end">
+"Avg/Day"
+</th>
+<th class="text-end">
+"Days Left"
+</th>
+<th>
+"Projected Run-out"
+</th>
+</tr>
+</thead>
+<tbody id="fc-tbody">
+</tbody>
+</table>
+</div>
 </div>
 </div>
 </div>

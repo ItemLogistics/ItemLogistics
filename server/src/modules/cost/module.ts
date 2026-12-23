@@ -5,6 +5,6 @@ export const cost = {
     description: N('Record a unit cost per item and see total inventory value and depreciation.'),
     form: { currency: { type: 'text', key: 'module.cost.currency', label: N('Currency symbol'), default: '$', max: 8 } },
     panel: true, // the valuation
-    scripts: ['/js/settings-modules.js'],
+    scripts: ['/js/settings-cost.js'],
     tables: ['ItemCosts'],
 } as const satisfies Module;

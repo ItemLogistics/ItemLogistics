@@ -8,7 +8,7 @@ export const sds = {
         pubchem: { type: 'switch', key: 'privacy.lookup.pubchem', label: 'PubChem', hint: 'pubchem.ncbi.nlm.nih.gov, *.ncbi.nlm.nih.gov', default: true, off: 'false' },
     },
     panel: true, // the sheets
-    scripts: ['/js/settings-modules.js'],
+    scripts: ['/js/settings-sds.js'],
     connections: [{ name: N('Safety Data Sheets'), servers: 'PubChem', hosts: ['pubchem.ncbi.nlm.nih.gov'], switch: 'pubchem' }],
     tables: ['SafetyDataSheets'],
 } as const satisfies Module;

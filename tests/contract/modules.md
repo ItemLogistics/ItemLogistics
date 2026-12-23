@@ -41,7 +41,8 @@ Which cases are tagged is decided by reading the code, as many checks sit inside
   listed under `"node"` for the module: look at the routes that use the file. Listed so far: the webhook Test button and endpoints (step 6), the vendors,
   costs and forecast (step 7e), the lookups (7f), the safety data sheets (7g), the API keys and the Public API
   (7h, its two stock POSTs since 10a), the forgot page (8i), the Reports page and its files (step 9), the mail settings (#12), the reads of
-  kits, jobs and number templates (10b), the Clients page and the Terminal (10f), the Inventory page (10h), a new kit (10i). Views (the layout) have no route of
+  kits, jobs and number templates (10b), the Clients page and the Terminal (10f), the Inventory page (10h), a new kit (10i), the form of a module's
+  settings (`SaveModule`, which names its module in a field, 15d). Views (the layout) have no route of
   their own; the pages that show them are listed where the digest sees a difference. Some checks sit in helpers and
   services that write routes reach, and their effect only shows on an allowed write. Phase B records two of them: the
   quick create of a client in Node (`/api/clients/quick-create` with the numbers module on and off) and the fan-out of

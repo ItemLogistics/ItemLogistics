@@ -1,34 +1,23 @@
-// The tab "Modules" of the Settings page (#65 step 11), a 1:1 port of its part of Index.cshtml: the list of the modules with
-// their switches, or the section of ?section= (module-sections.ts, module-webhooks.ts, module-api.ts); a section nobody knows
-// shows nothing. The names of the sections are compared exactly.
+// The tab "Modules" of the Settings page (#65 step 11): the list of the modules with their switches, or the screen of the
+// module ?section= names (module-screen.ts); a section nobody knows, or of a module without a screen, shows nothing. The names
+// of the sections are compared exactly.
 //
-// The handlers, for admins only (handlers.ts). Each saves in one transaction:
-//   ToggleModule           key, enabled: the switch of a module, its key compared ignoring case. The email module only for
-//                          those who may change the mail settings (accounts/protected.ts)
-//   SaveCostSettings       currency: trimmed, "$" when it is empty; shown as entered, always as text
-//   SaveForecastSettings   windowDays: 30 when it is no number above 0
-//   SaveKitsSettings       reconcileEnabled ("true" or NULL), mode ("remain", else "used")
-// The last three belong to their module (handlers.ts): while it is off, they answer 404 (#85), before the form is read.
+// The handlers, for admins only (handlers.ts):
+//   ToggleModule   key, enabled: the switch of a module, its key compared ignoring case. The email module only for those who
+//                  may change the mail settings (accounts/protected.ts)
+//   SaveModule     the form of a module's screen (module-screen.ts)
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setValue } from '../../lib/settings.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
-import { cost } from '../cost/module.ts';
-import { forecast } from '../forecast/module.ts';
-import { kits } from '../kits/module.ts';
-import { hasScreen, switchText, type Module } from '../manifest.ts';
+import { hasScreen, type Module } from '../manifest.ts';
 import { MODULES } from '../registry.ts';
-import { done, failed, flag, forbidden, number, textOrNull } from './answer.ts';
-import { apiSection } from './module-api.ts';
-import { costSection, emailSection, forecastSection, kitsSection, maintenanceSection, sdsSection } from './module-sections.ts';
-import { webhooksSection } from './module-webhooks.ts';
+import { done, failed, flag, forbidden } from './answer.ts';
+import { moduleScreen, namedModule } from './module-screen.ts';
 import type { Run, TabContent, View } from './types.ts';
 
-const SECTIONS: ReadonlyMap<string, (v: View) => Html> = new Map([
-    ['sds', sdsSection], ['cost', costSection], ['maintenance', maintenanceSection], ['forecast', forecastSection],
-    ['kits', kitsSection], ['email', emailSection], ['webhooks', webhooksSection], ['api', apiSection],
-]);
+/** The module whose screen ?section= names. */
+const screenOf = (section: string): Module | undefined => MODULES.find((m) => m.key === section && hasScreen(m));
 
 function configureLink({ ctx: { texts: { t } } }: View, module: Module, on: boolean): Html {
     if (!hasScreen(module)) return html``;
@@ -81,45 +70,23 @@ function moduleList(v: View): Html {
 }
 
 export const modulesTab: TabContent = {
-    body: (v) => (v.section === null ? moduleList(v) : SECTIONS.get(v.section)?.(v) ?? html``),
-    // Those of the section, while its module is on
-    scripts: ({ section, ctx }) => (section === null || ctx.modules[section] !== true ? [] : MODULES.find((m) => m.key === section)?.scripts ?? []),
+    body: (v) => {
+        if (v.section === null) return moduleList(v);
+        const module = screenOf(v.section);
+        return module === undefined ? html`` : moduleScreen(v, module);
+    },
+    // Those of the screen, while its module is on
+    scripts: ({ section, ctx }) => (section === null || ctx.modules[section] !== true ? [] : screenOf(section)?.scripts ?? []),
 };
 
 /** ModuleSwitch.ToStored: off is NULL, or "false" for a module that is on by default. */
 const switchValue = (module: Module, on: boolean): string | null => (on ? 'true' : module.enabledByDefault ? 'false' : null);
 
 export const toggleModule: Run = async ({ db, visitor, form, t, deps, write }) => {
-    const key = textOrNull(form, 'key');
-    const module = key === null ? undefined : MODULES.find((m) => equalsIgnoreCase(m.key, key));
+    const module = namedModule(form);
     if (module === undefined) return failed('modules', t('Unknown module.'));
     if (module.key === 'email' && !mayManageProtected(db, visitor.id)) return forbidden();
     const on = flag(form, 'enabled') === true;
     await write((d) => setValue(d, `module.${module.key}.enabled`, switchValue(module, on), new Date(deps.now())));
     return done('modules', on ? t('{0} module enabled.', t(module.name)) : t('{0} module disabled.', t(module.name)));
-};
-
-const currencyOf = cost.form.currency, windowDays = forecast.form.windowDays;
-
-export const saveCostSettings: Run = async ({ form, t, deps, write }) => {
-    const currency = trimNet(textOrNull(form, 'currency') ?? currencyOf.default);
-    await write((d) => setValue(d, currencyOf.key, currency, new Date(deps.now())));
-    return done('modules', t('Currency saved.'), 'cost');
-};
-
-export const saveForecastSettings: Run = async ({ form, t, deps, write }) => {
-    const days = number(form, 'windowDays') ?? 0;
-    await write((d) => setValue(d, windowDays.key, String(days >= windowDays.min ? days : windowDays.default), new Date(deps.now())));
-    return done('modules', t('Forecast window saved.'), 'forecast');
-};
-
-export const saveKitsSettings: Run = async ({ form, t, deps, write }) => {
-    const reconcile = flag(form, 'reconcileEnabled') === true;
-    const mode = textOrNull(form, 'mode') === 'remain' ? 'remain' : 'used';
-    await write((d) => {
-        const now = new Date(deps.now());
-        setValue(d, kits.form.reconcileEnabled.key, switchText(kits.form.reconcileEnabled, reconcile), now);
-        setValue(d, kits.form.mode.key, mode, now);
-    });
-    return done('modules', t('Kit settings saved.'), 'kits');
 };

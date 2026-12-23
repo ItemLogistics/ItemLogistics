@@ -1,7 +1,8 @@
 // t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
 // section opens without a script error and loads only its own file; then what the buttons do whose values come in data
 // attributes: edit and suspend a user, also with the box of the edit window, the own password with its brake, edit a category and a tag and put items into them, edit a number template,
-// the windows of the locations, the public view's switch, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules;
+// the windows of the locations, the public view's switch, a vendor added, edited and deleted, a webhook endpoint, the tables of three modules, and
+// the forms and links of the modules: saved, refused outside the limits, and all of it on a phone without sideways scrolling;
 // at last what the section of the safety data sheets says while its module is off.
 import { DatabaseSync } from 'node:sqlite';
 import { open, ok, summary, addUsers, signIn, session, PASS, WAIT_MS } from './lib.mjs';
@@ -12,7 +13,7 @@ const db = (sql, ...a) => {
   const d = new DatabaseSync(live, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); }
 };
-for (const m of ['sds', 'cost', 'forecast', 'webhooks', 'api', 'maintenance', 'numbers'])
+for (const m of ['sds', 'cost', 'forecast', 'webhooks', 'api', 'maintenance', 'numbers', 'kits'])
   db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, 'true', '2026-01-01 00:00:00')", `module.${m}.enabled`);
 
 const { browser, page } = await open(port, { locale: 'en-US' });
@@ -31,7 +32,8 @@ for (const [where, file] of Object.entries({
   account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
   locations: 'settings-catalog,settings-locations', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
   database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
-  'modules&section=sds': 'settings-modules', 'modules&section=cost': 'settings-modules', 'modules&section=forecast': 'settings-modules',
+  'modules&section=sds': 'settings-sds', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
+  'modules&section=kits': '', 'modules&section=maintenance': '', 'modules&section=numbers': '',
   'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys',
 })) {
   await go(where); await page.waitForLoadState('networkidle');
@@ -168,13 +170,46 @@ for (const [section, table] of [['sds', 'sds-table'], ['cost', 'val'], ['forecas
   ok(await soon(async () => await page.locator(`#${table}-tbody tr`).count() > 0 || await page.locator(`#${table}-empty:not(.d-none)`).count() === 1)
     && await page.locator(`#${table}-error:not(.d-none)`).count() === 0, `${section}: the table is filled, or says that it is empty`);
 }
+// The forms of the modules
+const setting = key => db('SELECT Value FROM AppSettings WHERE Key=?', key)[0]?.Value;
+const save = () => submit(page.locator('form[action$="handler=SaveModule"] button[type=submit]'));
+const said = async kind => (await page.locator(`.alert-${kind}.alert-dismissible`).innerText()).trim();
+await go('modules&section=kits');
+await page.getByLabel('Reconcile consumables at check-in').check(); await page.getByLabel('Remaining: count up what came back unused').check(); await save();
+ok(await said('success') === 'Settings saved.' && setting('module.kits.reconcile') === 'true' && setting('module.kits.reconcile.mode') === 'remain'
+  && await page.isChecked('#kits-reconcileEnabled') && await page.isChecked('#kits-mode-remain'), 'the form of the kits is saved, and shows what is saved');
+await page.uncheck('#kits-reconcileEnabled'); await page.check('#kits-mode-used'); await save();
+ok(setting('module.kits.reconcile') === null && setting('module.kits.reconcile.mode') === 'used', 'and back');
+await go('modules&section=forecast'); await page.getByLabel('Usage window (days)').fill('45'); await save();
+ok(await said('success') === 'Settings saved.' && setting('module.forecast.windowdays') === '45' && await page.inputValue('#forecast-windowDays') === '45', 'the days of the forecast are saved');
+await page.fill('#forecast-windowDays', '0'); await page.locator('form[action$="handler=SaveModule"] button[type=submit]').click();
+ok(await page.evaluate(() => document.getElementById('forecast-windowDays').validity.rangeUnderflow) && !page.url().includes('error='), 'the browser does not send 0 days');
+await page.evaluate(() => { document.querySelector('form[action$="handler=SaveModule"]').noValidate = true; }); await save();
+ok((await said('danger')).startsWith("'Usage window (days)': enter a whole number from 1 to") && setting('module.forecast.windowdays') === '45'
+  && await page.inputValue('#forecast-windowDays') === '45', 'sent all the same, they are refused with the name of the field, and nothing is saved', await said('danger'));
+await page.fill('#forecast-windowDays', '30'); await save();
+for (const [section, link, to] of [['numbers', 'Manage Number Templates', '/Settings?tab=numbers'], ['maintenance', 'Manage Vendors', '/Settings?tab=vendors']]) {
+  await go('modules'); await page.locator(`a[href="/Settings?tab=modules&section=${section}"]`).click(); await page.waitForURL(`**&section=${section}`);
+  await page.locator('.page-content a.btn', { hasText: link }).click(); await page.waitForURL(`**${to}`);
+  ok(page.url().endsWith(to), `${section}: from the list of the modules over its screen to its own tab`);
+}
+// On a phone. #content-wrapper is what scrolls in this layout: the document keeps its width, however wide the page is
+await page.setViewportSize({ width: 390, height: 844 });
+db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
+for (const section of ['', 'sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email']) {
+  await go(section === '' ? 'modules' : `modules&section=${section}`); await page.waitForLoadState('networkidle');
+  const wide = await page.evaluate(() => Math.max(...[document.documentElement, document.getElementById('content-wrapper')].map(e => e.scrollWidth - e.clientWidth)));
+  ok(wide <= 0 && await page.locator('.alert-warning a[href="/Settings?tab=modules"]').count() === 0, `${section || 'the list'}: no sideways scrolling at 390 px`, `${wide} px`);
+}
+db("DELETE FROM AppSettings WHERE Key='module.email.enabled'");
+await page.setViewportSize({ width: 1280, height: 720 });
 // A module that is off: the section says only that, with the way to switch it on
 db("UPDATE AppSettings SET Value='false' WHERE Key='module.sds.enabled'");
-for (const [lang, text] of [['en', 'The Safety Data Sheets module is disabled. Enable it to manage safety data sheets.'],
-  ['de', 'Das Modul „Sicherheitsdatenblätter“ ist deaktiviert. Zum Verwalten der Sicherheitsdatenblätter aktivieren.']]) {
+for (const [lang, text] of [['en', 'The Safety Data Sheets module is disabled. Enable it to configure.'],
+  ['de', 'Das Modul „Sicherheitsdatenblätter“ ist deaktiviert. Zum Einrichten aktivieren.']]) {
   await page.goto(`/language/${lang}?returnUrl=${encodeURIComponent('/Settings?tab=modules&section=sds')}`);
-  const said = page.locator('.alert', { has: page.locator('a[href="/Settings?tab=modules"]') });
-  ok((await said.innerText()).replace(/\s+/g, ' ').trim() === text && await page.locator('#sds-tbody').count() === 0, `the sheets while their module is off (${lang})`, await said.innerText());
+  const line = page.locator('.alert', { has: page.locator('a[href="/Settings?tab=modules"]') });
+  ok((await line.innerText()).replace(/\s+/g, ' ').trim() === text && await page.locator('#sds-tbody').count() === 0, `the sheets while their module is off (${lang})`, await line.innerText());
 }
 ok(!errors.length, 'no script error', errors.join(' | '));
 await browser.close(); summary();

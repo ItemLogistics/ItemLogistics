@@ -33,7 +33,8 @@ export const HELPERS = {
     // The module of the handler that was asked for, from handlers.ts
     'modules/settings/index.ts': { takes: [], unread: ['moduleRefused(c, access, handler.module)'] },
     'modules/settings/internet-list.ts': { takes: ['on'], unread: ['modules[module]'] },
-    'modules/settings/module-sections.ts': { takes: ['section'], at: 1, unread: ['modules[key]'] },
+    // The module of the screen, one a link needs, and for SaveModule the one its form names
+    'modules/settings/module-screen.ts': { takes: [], unread: ['moduleRefused(c, deps.db, module.key)', 'modules[module.key]', 'modules[needs]'] },
     'modules/settings/modules.ts': { takes: [], unread: ['`module.${module.key}.enabled`', 'modules[module.key]', 'modules[section]'] },
     'modules/settings/tabs.ts': { takes: ['writersWith'], unread: ['modules[module]'] },
     // The module of the page that was asked for, from the route table

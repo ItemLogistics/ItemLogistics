@@ -144,13 +144,10 @@
 "Wartung"
 </div>
 <div class="card-body">
-<p class="text-muted small mb-2">
-"Der Wartungsplan eines Mehrwegartikels wird unter"
-<strong>
-"Bearbeiten › Wartung"
-</strong>
-"festgelegt. In Wartung gegeben wird der Artikel in seiner Ansicht. Ist eine Wartung fällig oder überfällig, erscheint beim Scannen, beim Ausleihen und im Terminal ein Hinweis."
+<p class="text-muted small">
+"Wartungspläne verwalten, Artikel an Dienstleister geben und Hinweise auf fällige und überfällige Wartungen erhalten."
 </p>
+<div class="d-flex flex-wrap gap-2">
 <a class="btn btn-sm btn-outline-secondary" href="/Settings?tab=vendors">
 <i class="bi bi-truck me-1">
 </i>
@@ -163,5 +160,13 @@
 </a>
 </div>
 </div>
+</div>
+<p class="text-muted small" style="max-width: 720px;">
+"Der Wartungsplan eines Mehrwegartikels wird unter"
+<strong>
+"Bearbeiten › Wartung"
+</strong>
+"festgelegt. In Wartung gegeben wird der Artikel in seiner Ansicht. Ist eine Wartung fällig oder überfällig, erscheint beim Scannen, beim Ausleihen und im Terminal ein Hinweis."
+</p>
 </div>
 </div>

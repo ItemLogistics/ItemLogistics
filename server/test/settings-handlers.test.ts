@@ -35,7 +35,7 @@ test('every handler of the page has its line in the route table, which tests/con
     const [get, post] = ['GET', 'POST'].map((method) => ROUTES.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
     assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
     assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
-    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 36]);
+    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 34]);
     assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
     assert.equal(get!.upload, undefined);
     assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });
@@ -57,8 +57,8 @@ test('the role of each handler: who may, and what the others get', async (t) => 
     }
     // The roles themselves, as the handlers of the .NET app checked them
     const admins = Object.entries(POST_HANDLERS).filter(([, h]) => h.roles.length === 1).map(([name]) => name).sort();
-    assert.deepEqual(admins, ['AddUser', 'ClearHttpsCert', 'ClearNtfyToken', 'DeleteUser', 'EditUser', 'RestoreBackup', 'SaveCostSettings', 'SaveForecastSettings',
-        'SaveGeneral', 'SaveHttps', 'SaveInternet', 'SaveKitsSettings', 'SaveLetsEncrypt', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
+    assert.deepEqual(admins, ['AddUser', 'ClearHttpsCert', 'ClearNtfyToken', 'DeleteUser', 'EditUser', 'RestoreBackup', 'SaveGeneral',
+        'SaveHttps', 'SaveInternet', 'SaveLetsEncrypt', 'SaveModule', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
         'ToggleModule', 'ToggleSuspend']);
     assert.deepEqual(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).filter(([, h]) => h.roles.includes('Viewer')).map(([name]) => name).sort(),
         ['ChangePassword', 'LocationsJson']);
@@ -234,19 +234,19 @@ test('a database that cannot be read when the module of a handler is checked: th
     const { ask, file, lines } = settingsApp(t);
     const before = rows(file, 'SELECT * FROM AppSettings ORDER BY Key');
     const names = Object.entries(POST_HANDLERS).filter(([, handler]) => handler.module !== undefined).map(([name]) => name);
-    assert.equal(names.length, 6);
+    assert.equal(names.length, 3);
     // In WAL a writer does not stop a reader, a lock of the whole file does
     const lock = new DatabaseSync(file);
     try {
         lock.exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
-        for (const name of [names[0]!, 'SaveCostSettings']) {
-            const res = await ask(`?handler=${name}`, { form: { currency: 'X' } });
+        for (const name of [names[0]!, 'SaveModule']) {
+            const res = await ask(`?handler=${name}`, { form: { key: 'cost', currency: 'X' } });
             assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY], name);
         }
     } finally {
         lock.close();
     }
-    assert.deepEqual(lines.map((l) => [l.level, l['event'], l['handler']]), [['warn', 'settings-busy', names[0]], ['warn', 'settings-busy', 'SaveCostSettings']]);
+    assert.deepEqual(lines.map((l) => [l.level, l['event'], l['handler']]), [['warn', 'settings-busy', names[0]], ['warn', 'settings-busy', 'SaveModule']]);
     assert.deepEqual(rows(file, 'SELECT * FROM AppSettings ORDER BY Key'), before);
 });
 

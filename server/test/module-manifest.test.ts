@@ -178,8 +178,8 @@ test('the connections: their hosts are those the lookups ask, their switch is on
     assert.equal(connections.flatMap((c) => c.hosts).length, Object.keys(SERVICES).length);
 });
 
-/** What the page or the script that shows a field today writes for it; a page has the texts escaped or, with markup, as they are. */
-const escaped = (text: string): string => (text.includes('<') ? text : text.replaceAll('&', '&amp;'));
+/** A text as a page shows it */
+const escaped = (text: string): string => text.replaceAll('&', '&amp;');
 const quoted = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('the forms: each label, hint and option stands at its field on the screen of its module', async (t) => {
@@ -188,8 +188,9 @@ test('the forms: each label, hint and option stands at its field on the screen o
         const page = await (await ask(`?tab=modules&section=${module.key}`)).text(), at = `${module.key}.${name}`;
         const label = (text: string): string => `<label[^>]*>${quoted(escaped(text))}</label>`;
         const input = (value = ''): string => `<input[^>]* name="${name}"${value === '' ? '' : `[^>]* value="${value}"`}[^>]*>`;
-        // A switch and an option have their label behind the field, the others before it
-        const field = s.type === 'switch' ? `${input()}\\s*${label(s.label)}` : `${label(s.label)}\\s*(?:<div[^>]*>\\s*)?${input()}`;
+        // A switch and an option have their label behind the field, a number and a text before it, a choice a heading
+        const field = s.type === 'switch' ? `${input()}\\s*${label(s.label)}` : s.type === 'choice' ? `aria-labelledby="(${module.key}-${name}-label)"[^>]*>\\s*<div[^>]* id="\\1">${quoted(escaped(s.label))}</div>`
+            : `${label(s.label)}\\s*${input()}`;
         assert.match(page, new RegExp(field), at);
         if (s.type === 'choice') for (const o of s.options) assert.match(page, new RegExp(`${input(o.value)}\\s*${label(o.label)}`), `${at}: ${o.value}`);
         if (s.hint !== undefined) assert.ok(page.includes(`class="form-text">${escaped(s.hint)}`), at);

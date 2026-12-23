@@ -10,5 +10,5 @@ export const forecast = {
         },
     },
     panel: true, // the forecast
-    scripts: ['/js/settings-modules.js'],
+    scripts: ['/js/settings-forecast.js'],
 } as const satisfies Module;

@@ -5,8 +5,8 @@ export const maintenance = {
     description: N('Track service schedules, send items out to vendors, and get due / overdue alerts.'),
     panel: true, // how it works
     links: [
-        { label: N('Manage Vendors'), href: '/Settings?tab=vendors' },
-        { label: N('Maintenance Due Report'), href: '/Reports?tab=maintenance', needs: 'reports' },
+        { label: N('Manage Vendors'), href: '/Settings?tab=vendors', icon: 'bi-truck' },
+        { label: N('Maintenance Due Report'), href: '/Reports?tab=maintenance', icon: 'bi-bar-chart', needs: 'reports' },
     ],
     tables: ['MaintenanceSchedules', 'MaintenanceVisits', 'Vendors'],
 } as const satisfies Module;

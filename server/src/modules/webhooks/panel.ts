@@ -1,17 +1,15 @@
-// The section "Webhooks & Integrations" of the tab "Modules" of the Settings page (#65 step 11), a 1:1 port of its part of
-// Index.cshtml: a new endpoint with its events, and the table of the endpoints, which wwwroot/js/settings-webhooks.js fills from
-// /api/webhooks.
+// The hand-written part of the module's screen in the settings: a new endpoint with its events, and the table of the endpoints,
+// which wwwroot/js/settings-webhooks.js fills from /api/webhooks.
 import { html, join, type Html } from '../../pages/html.ts';
-import { section } from './module-sections.ts';
-import type { View } from './types.ts';
+import type { View } from '../settings/types.ts';
 
 /** The events a new endpoint may be told, all chosen at first. */
 export const EVENTS = ['item.checkout', 'item.checkin', 'item.lost', 'item.found', 'item.writtenoff', 'item.consumed', 'item.restocked',
     'item.lowstock', 'item.created', 'item.updated', 'item.deleted'] as const;
 
-export function webhooksSection(v: View): Html {
+export function webhooksPanel(v: View): Html {
     const { t } = v.ctx.texts;
-    return section(v, 'webhooks', t('Webhooks'), () => html`
+    return html`
     <div class="card mb-3" style="max-width: 820px;">
         <div class="card-header fw-semibold"><i class="bi bi-broadcast me-2"></i>${t('Add endpoint')}</div>
         <div class="card-body">
@@ -52,5 +50,5 @@ export function webhooksSection(v: View): Html {
                 </table>
             </div>
         </div>
-    </div>`);
+    </div>`;
 }

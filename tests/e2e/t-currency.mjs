@@ -1,10 +1,10 @@
 // t-currency.mjs <port>: the valuation shows the currency text exactly as entered, on Reports > Valuation and on
-// Settings > Modules > Cost & Valuation. A longer currency text is saved with the form of the settings, and every amount
+// Settings > Modules > Cost & Valuation. A currency text with markup is saved with the form of the settings, and every amount
 // of both pages starts with exactly that text. The currency of before is put back at the end and shows again.
 import { open, ok, summary, dbFile, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
-const port = +process.argv[2], CURRENCY = '<b>CHF</b>';
+const port = +process.argv[2], CURRENCY = '<b>$</b>';
 const stored = () => {
   const d = new DatabaseSync(dbFile(port), { readOnly: true, timeout: 20000 });
   try { return d.prepare("select Value from AppSettings where Key='module.cost.currency'").get()?.Value; } finally { d.close(); }
@@ -18,7 +18,7 @@ const errors = []; page.on('pageerror', e => errors.push(`${page.url()}: ${e.mes
 async function save(currency) {
   await page.goto('/Settings?tab=modules&section=cost');
   return page.evaluate(async value => {
-    const form = document.querySelector('form[action*="handler=SaveCostSettings"]'), body = new URLSearchParams(new FormData(form));
+    const form = document.querySelector('form[action*="handler=SaveModule"]'), body = new URLSearchParams(new FormData(form));
     body.set('currency', value);
     return new URL((await fetch(form.action, { method: 'POST', body })).url).search;
   }, currency);
