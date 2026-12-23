@@ -35,6 +35,7 @@ import { Worker, isMainThread, workerData, parentPort } from 'node:worker_thread
 import { PASSWORD, USERS } from '../contract/lib/fixtures.mjs';
 import { httpRound, restoreUnderLoad, scanRound, seedDrill } from './race-http.mjs';
 import { kitRound, seedKit } from './race-kits.mjs';
+import { LIMIT_MS, WAIT_MS, clock, repeatedRequests, request } from './standstill.mjs';
 
 export const API_KEY = 'inv_sharedDbRaceKey' + '0'.repeat(24);
 const ITEM = 'Shared stock race';
@@ -158,20 +159,18 @@ async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
     set(start, 1);
     set(start, 0);
     await sleep(100); // the bookings are under way
-    const s = performance.now();
-    const res = await fetch(`${baseUrl}/Auth/Setup`, {
+    const res = await request(`${baseUrl}/Auth/Setup`, {
         method: 'POST', redirect: 'manual', headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ 'Input.Username': 'race-admin', 'Input.Password': SIGNIN_PASSWORD, 'Input.ConfirmPassword': SIGNIN_PASSWORD,
             __RequestVerificationToken: token ?? '' }).toString(),
     });
-    const took = performance.now() - s;
-    const text = await res.text();
+    const { ms: took, text } = res;
     const node = (await Promise.all(done)).flat();
     const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const users = db.prepare('SELECT count(*) AS n FROM Users').get().n;
     db.close();
     const problems = [];
-    if (res.status !== 302 || res.headers.get('location') !== '/' || took >= 10_000)
+    if (res.status !== 302 || res.headers.get('location') !== '/' || took >= LIMIT_MS)
         problems.push(`the setup answered ${res.status} ${res.headers.get('location') ?? ''} after ${took.toFixed(0)} ms: ${text.slice(0, 200)}`);
     if (users !== 1) problems.push(`${users} accounts after the setup`);
     const okNode = node.filter(r => r.ok).length;
@@ -189,7 +188,7 @@ async function receiver(file) {
     const got = [];
     const server = http.createServer((q, s) => {
         q.resume();
-        q.on('end', () => { got.push({ path: q.url, key: q.headers['x-itemlogistics-delivery'], at: performance.now() }); s.end('{}'); });
+        q.on('end', () => { got.push({ path: q.url, key: q.headers['x-itemlogistics-delivery'], at: clock.now() }); s.end('{}'); });
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`, now = efDate();
@@ -207,20 +206,19 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // One sign-in through the page: its token and cookie first, then the POST; ok when it answers 200 within 10 s
 async function signIn(baseUrl, username, password = SIGNIN_PASSWORD) {
-    const s = performance.now();
+    const took = clock.watch();
     try {
         const page = await fetch(`${baseUrl}/Auth/Login`);
         const csrf = page.headers.getSetCookie().find(c => c.startsWith('inv_csrf='))?.split(';')[0];
         const token = (await page.text()).match(/id="af-token" name="__RequestVerificationToken" value="([^"]+)"/)?.[1];
-        const res = await fetch(`${baseUrl}/Auth/Login`, {
+        const res = await request(`${baseUrl}/Auth/Login`, {
             method: 'POST', headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({ username, password, __RequestVerificationToken: token ?? '' }).toString(),
         });
-        const text = await res.text();
-        const ms = performance.now() - s;
-        const ok = res.status === 200 && ms < 10_000;
-        return { ok, error: ok ? null : `sign-in ${res.status} after ${ms.toFixed(0)} ms: ${text.slice(0, 200)}`, ms };
-    } catch (e) { return { ok: false, error: `sign-in: ${e.message}`, ms: performance.now() - s }; }
+        const ms = took().steady;
+        const ok = res.status === 200 && ms < LIMIT_MS;
+        return { ok, error: ok ? null : `sign-in ${res.status} after ${ms.toFixed(0)} ms: ${res.text.slice(0, 200)}`, ms };
+    } catch (e) { return { ok: false, error: `sign-in: ${e.message}`, ms: took().steady }; }
 }
 
 // SIGNINS one after the other and 10 at once, two per account, while the bookings run
@@ -235,8 +233,8 @@ async function signIns(baseUrl, count) {
 // One reset of RESET_USER's password: a link of 30 minutes written as reset-tokens.ts writes it, the form sent twice
 // at once; then a sign-in with the new password (its result, as signIn's, joins the sign-ins)
 async function resetOnce(file, baseUrl, n) {
-    const s = performance.now();
-    const fail = error => ({ ok: false, error: `reset: ${error}`, ms: performance.now() - s });
+    const took = clock.watch();
+    const fail = error => ({ ok: false, error: `reset: ${error}`, ms: took().steady });
     try {
         const raw = randomBytes(32).toString('base64url');
         codes.push(raw);
@@ -252,21 +250,21 @@ async function resetOnce(file, baseUrl, n) {
         const password = `Race-Reset-${n}-42!`;
         const body = new URLSearchParams({ 'Input.Token': raw, 'Input.NewPassword': password, 'Input.ConfirmPassword': password,
             __RequestVerificationToken: token ?? '' }).toString();
-        const post = () => fetch(`${baseUrl}/Auth/ResetPassword`, { method: 'POST', redirect: 'manual', body,
+        const post = () => request(`${baseUrl}/Auth/ResetPassword`, { method: 'POST', redirect: 'manual', body,
             headers: { Cookie: csrf ?? '', 'Content-Type': 'application/x-www-form-urlencoded' } });
         const answers = await Promise.all([post(), post()]);
-        const ms = performance.now() - s;
+        const ms = took().steady;
         const statuses = answers.map(r => r.status).sort().join(' ');
         const set = answers.find(r => r.status === 302)?.headers.get('location') ?? '';
-        const shown = await Promise.all(answers.map(r => r.text()));
-        if (statuses !== '200 302' || !set.startsWith('/Auth/Login?success=') || ms >= 10_000)
+        const shown = answers.map(r => r.text);
+        if (statuses !== '200 302' || !set.startsWith('/Auth/Login?success=') || ms >= LIMIT_MS)
             return fail(`${statuses} after ${ms.toFixed(0)} ms ${set} ${shown.join(' ').slice(0, 200)}`);
         const check = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
         const rows = check.prepare("SELECT count(*) AS n FROM ActivityLogs WHERE Action = 'PasswordResetCompleted'").get().n - before;
         check.close();
         if (rows !== 1) return fail(`${rows} PasswordResetCompleted rows`);
         const signedIn = await signIn(baseUrl, RESET_USER, password);
-        return signedIn.ok ? { ok: true, error: null, ms: performance.now() - s } : fail(`the new password: ${signedIn.error}`);
+        return signedIn.ok ? { ok: true, error: null, ms: took().steady } : fail(`the new password: ${signedIn.error}`);
     } catch (e) { return fail(e.message); }
 }
 
@@ -288,18 +286,17 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     const signedIn = signIns(baseUrl, signinCount);
     const reset = signinCount ? resetOnce(file, baseUrl, n) : null;
     const app = await Promise.all(Array.from({ length: bookings }, async () => {
-        const s = performance.now();
+        const took = clock.watch();
         try {
-            const res = await fetch(`${baseUrl}/api/v1/consumables/${id}/consume`, {
+            const res = await request(`${baseUrl}/api/v1/consumables/${id}/consume`, {
                 method: 'POST', headers: { 'X-Api-Key': API_KEY, 'Content-Type': 'application/json' },
                 body: JSON.stringify({ quantity: 1, notes: 'race' }),
             });
-            const text = await res.text();
             set(start, 1);
-            return { ok: res.status === 200, error: res.status === 200 ? null : `${res.status} ${text.slice(0, 200)}`, ms: performance.now() - s };
-        } catch (e) { return { ok: false, error: e.message, ms: performance.now() - s }; }
+            return { ok: res.status === 200, error: res.status === 200 ? null : `${res.status} ${res.text.slice(0, 200)}`, ms: res.ms };
+        } catch (e) { return { ok: false, error: e.message, ms: took().steady }; }
     }));
-    const lastBooking = performance.now();
+    const lastBooking = clock.now(), booked = performance.now();
     const node = (await Promise.all(done)).flat();
     const logins = await signedIn;
     const resetResult = await reset;
@@ -309,7 +306,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     const rows = db.prepare("SELECT Name FROM Notifications WHERE Id > ? AND Name <> 'login'").all(mark).map(r => r.Name);
     const loginRows = db.prepare("SELECT count(*) AS n FROM Notifications WHERE Id > ? AND Name = 'login'").get(mark).n;
     const hooks = () => got.slice(seen).filter(r => r.path === '/hook');
-    while (new Set(hooks().map(r => r.key)).size < rows.length && performance.now() - lastBooking < 10_000) await sleep(50);
+    while (new Set(hooks().map(r => r.key)).size < rows.length && performance.now() - booked < WAIT_MS) await sleep(50);
     await sleep(300); // a delivery sent twice would come now
     const delivered = hooks(), keys = new Set(delivered.map(r => r.key));
     const latest = Math.max(0, ...delivered.map(r => r.at - lastBooking));
@@ -332,7 +329,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     if (rows.length !== okApp || rows.some(r => r !== 'item.consumed')) problems.push(`${rows.length} notifications queued for ${okApp} bookings`);
     if (keys.size !== rows.length || delivered.length !== rows.length || delivered.some(r => !/^[0-9a-f]{32}$/.test(r.key ?? '')))
         problems.push(`${delivered.length} webhooks with ${keys.size} delivery keys for ${rows.length} notifications`);
-    if (latest > 10_000) problems.push(`the last webhook ${latest.toFixed(0)} ms after the last booking`);
+    if (latest > LIMIT_MS) problems.push(`the last webhook ${latest.toFixed(0)} ms after the last booking`);
     if (got.slice(seen).some(r => r.path !== '/hook')) problems.push('a push was sent');
     const okLogins = logins.filter(r => r.ok).length;
     if (okLogins !== logins.length) problems.push(`${okLogins} of ${logins.length} sign-ins answered 200 within 10 s`);
@@ -379,7 +376,7 @@ async function race(dir, baseUrl) {
     const warm = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     const warmed = warm.prepare(`SELECT count(*) AS n FROM Notifications WHERE Name = 'item.consumed'`).get().n;
     warm.close();
-    for (let i = 0; i < 100 && deliveries.got.filter(r => r.path === '/hook').length < warmed; i++) await sleep(100);
+    for (const end = performance.now() + WAIT_MS; performance.now() < end && deliveries.got.filter(r => r.path === '/hook').length < warmed;) await sleep(100);
     let failed = setupFailed;
     if (mode !== 'wal') { console.log('FAIL the database is not in WAL mode'); failed = true; }
     // A round in which one side happens to finish before the other starts proves nothing, but is no error either: on a
@@ -405,6 +402,7 @@ async function race(dir, baseUrl) {
     if (mostTurns < 4) { console.log(`FAIL the two sides never overlapped (at most ${mostTurns} turns in a round)`); failed = true; }
     for (let n = 1; n <= 3; n++) if (!await restoreUnderLoad(file, baseUrl, admin, n)) failed = true;
     deliveries.close();
+    if (repeatedRequests()) console.log(`the computer stood still: ${repeatedRequests()} requests or saves refused as too late were sent again`);
     if (process.env.APP_LOG && codes.length) {
         const log = readFileSync(process.env.APP_LOG, 'utf8');
         const leaked = codes.filter(code => log.includes(code)).length;

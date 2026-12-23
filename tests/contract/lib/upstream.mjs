@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { steadyClock } from './steady-clock.mjs';
 
 export const UPSTREAM_HOSTS = ['openlibrary.org', 'api.upcitemdb.com', 'world.openfoodfacts.org', 'pubchem.ncbi.nlm.nih.gov'];
 
@@ -52,13 +53,15 @@ export function readFixtures() {
 // startUpstream({ cert, key, port, hang }): { port, take(), dropped(), close() } with the proxy listening on
 // 127.0.0.1:port (0: any free port). take() returns the requests logged since the last take ({ host, path, query,
 // userAgent } each, in arrival order) and forgets them. hang lists targets ("<host> <path>?<query>", as in index.json)
-// that are logged but never answered, a source that hangs (tests/e2e/t-lookup.mjs); dropped() returns for each of them
-// that the app gave up so far the milliseconds from its arrival until the app closed the connection, and forgets
-// them; close() ends the rest.
+// that are logged but never answered, a source that hangs (tests/e2e/t-lookup.mjs); dropped() returns { at, steady } for
+// each of them that the app gave up so far, and forgets them: at is when the app closed the connection
+// (performance.now()), steady the milliseconds from its arrival until then in which the computer worked
+// (steady-clock.mjs); close() ends the rest.
 export async function startUpstream({ cert, key, port = 0, hang = [] }) {
     const fixtures = readFixtures();
     const log = [];
     const gaveUp = [];
+    const clock = hang.length ? await steadyClock() : null;
     const context = createSecureContext({ cert: readFileSync(cert), key: readFileSync(key) });
     const sockets = new Set();
     const web = createHttpServer((req, res) => {
@@ -66,8 +69,8 @@ export async function startUpstream({ cert, key, port = 0, hang = [] }) {
         const url = new URL(req.url, `https://${host}`);
         log.push({ host, path: url.pathname, query: url.search, userAgent: req.headers['user-agent'] ?? null });
         if (hang.includes(`${host} ${url.pathname}${url.search}`)) {
-            const since = performance.now();
-            req.socket.once('close', () => gaveUp.push(Math.round(performance.now() - since)));
+            const took = clock.watch();
+            req.socket.once('close', () => gaveUp.push({ at: performance.now(), steady: Math.round(took().steady) }));
             return;
         }
         const hit = fixtures[`${host} ${url.pathname}${url.search}`];

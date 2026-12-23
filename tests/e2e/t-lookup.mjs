@@ -16,7 +16,8 @@ import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { makeCa, startUpstream } from '../contract/lib/upstream.mjs';
-import { dbFile, open, ok, out, summary } from './lib.mjs';
+import { steadyClock } from '../contract/lib/steady-clock.mjs';
+import { dbFile, open, ok, out, summary, until, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const H = new URL('.', import.meta.url).pathname, wt = join(H, '../..'), shots = out(port);
@@ -57,18 +58,38 @@ page.on('pageerror', e => errors.push(e.message));
 const toast = (p, text) => p.locator('#toast-container .toast-body', { hasText: text }).first()
   .waitFor().then(() => true, () => false);
 
+// ask(p, path, click): a click that makes one call to path, and what is known of its time: asked, just before the click
+// (performance.now()); took, from the request sent to the answer received, as the browser timed it on the wall clock,
+// without the click or the browser's work around it; steady, the same without the time the computer stood still.
+const clock = await steadyClock();
+const ask = async (p, path, click) => {
+  const calls = r => r.url().includes(path);
+  const sent = p.waitForRequest(calls, { timeout: WAIT_MS }).then(() => clock.watch());
+  const answer = p.waitForResponse(calls, { timeout: WAIT_MS });
+  const asked = performance.now();
+  await click();
+  const watch = await sent, res = await answer, steady = Math.round(watch().steady);
+  const { requestStart, responseStart } = res.request().timing();
+  const took = requestStart >= 0 && responseStart >= 0 ? Math.round(responseStart - requestStart) : null;
+  return { status: res.status(), asked, took, steady };
+};
+// gaveUp(call): the hanging source of this call, once the app closed its connection: { after, steady }, after counted on
+// the wall clock from the call's asked. The budget is a timer of the app and runs on the wall clock, so "not before its
+// 10 s" is checked there; "within 10.5 s" where a computer that stands still does not count.
+const gaveUp = async call => {
+  const all = [];
+  await until(() => all.push(...up.dropped()));
+  return all.map(({ at, steady }) => ({ after: Math.round(at - call.asked), steady }));
+};
+const inBudget = list => list.length === 1 && list[0].after >= 9500 && list[0].steady <= 10500;
+const inTime = call => call.took !== null && call.took >= 9500 && call.steady <= 12000;
 // The product modal: the barcode goes to the three sources at once, Open Library finds it
 const lookUp = async (barcode, p = page) => {
   await p.evaluate(() => openAddItemModal());
   await p.fill('#add-sku', barcode);
-  const answer = p.waitForResponse(r => r.url().includes('/api/barcode-lookup'), { timeout: 60000 });
-  await p.locator('#addItemModal button[onclick^="openUpcLookup"]').click();
-  const res = await answer;
-  // The server's time only (request sent to answer received), not the click or the browser's work around it
-  const { requestStart, responseStart } = res.request().timing();
-  const took = requestStart >= 0 && responseStart >= 0 ? Math.round(responseStart - requestStart) : null;
+  const call = await ask(p, '/api/barcode-lookup', () => p.locator('#addItemModal button[onclick^="openUpcLookup"]').click());
   await p.locator('#upc-lookup-spinner.d-none').waitFor({ state: 'attached' });
-  return { status: res.status(), took };
+  return call;
 };
 await page.goto('/Inventory');
 const isbn = await lookUp(ISBN);
@@ -137,15 +158,13 @@ await two.browser.close();
 up.take();
 
 // A source that hangs: the others answer, the lookup gives up within its budget of 10 s. The fake source measures when
-// Node closes its connection (the budget's own time, 10.5 s at most); the browser's time adds the forwarding and the
-// write, which other workers of ci.sh competing for the CPU can stretch, so it only has to stay well below the 15 s
-// after which .NET's forwarder would give up
+// Node closes its connection (the budget's own time, 10.5 s at most); the browser's time adds the write, which other
+// workers of ci.sh competing for the CPU can stretch, so it only has to stay below 12 s
 await page.goto('/Inventory');
 const hung = await lookUp(HANGS);
-let dropped = up.dropped();
-for (let i = 0; i < 20 && dropped.length === 0; i++) await new Promise(r => setTimeout(r, 100)).then(() => { dropped = up.dropped(); });
-ok(dropped.length === 1 && dropped[0] >= 9000 && dropped[0] <= 10500, 'hang: the source is given up within 10.5 s', dropped);
-ok(hung.status === 200 && hung.took !== null && hung.took >= 9500 && hung.took <= 12000, 'hang: answered well before 15 s', hung);
+let dropped = await gaveUp(hung);
+ok(inBudget(dropped), 'hang: the source is given up within 10.5 s', dropped);
+ok(hung.status === 200 && inTime(hung), 'hang: answered within 12 s', hung);
 ok(await page.locator('#upc-lookup-empty:not(.d-none)').count() === 1, 'hang: nothing found is shown');
 ok(hosts() === 'api.upcitemdb.com,world.openfoodfacts.org', 'hang: both barcode sources were asked');
 
@@ -231,12 +250,13 @@ ok(db("SELECT Value FROM AppSettings WHERE Key = 'privacy.lookup.upcitemdb'")[0]
 await page.locator('#lookup-sources').screenshot({ path: shots + 'lookup-card.png' });
 
 // The safety data sheet in the item's Edit view: the name to PubChem, then GHS and CAS; attached and saved for later
+let sdsCall; // the last one, as ask gives it
 const sdsLookup = async (p, name, text) => {
   await p.goto('/Inventory');
   await p.evaluate(id => openEditModal(id), itemId);
   await p.click('#edit-tab-safety-btn');
   await p.fill('#edit-sds-name', name);
-  await p.click('#edit-sds-lookup-btn');
+  sdsCall = await ask(p, '/api/sds/lookup', () => p.click('#edit-sds-lookup-btn'));
   return p.locator('#edit-sds-status', { hasText: text }).waitFor().then(() => true, () => false);
 };
 up.take();
@@ -248,14 +268,10 @@ ok(attached.length === 1 && attached[0].Cid === '180' && attached[0].CasNumber =
 ok(db("SELECT Outcome FROM LookupCache WHERE Service = 'pubchem' AND Query = 'acetone'")[0]?.Outcome === 'found', 'sds: the sheet is saved');
 await page.locator('#edit-sds-result').screenshot({ path: shots + 'lookup-sds.png' });
 // PubChem hangs: given up within the budget (as the barcode source above), said as no connection, the sheet kept
-const sdsAnswer = page.waitForResponse(r => r.url().includes('/api/sds/lookup'), { timeout: 60000 });
 const sdsHangSaid = await sdsLookup(page, HANGS_SDS, 'Lookup failed: no connection.');
-const sdsTiming = (await sdsAnswer).request().timing();
-const sdsTook = Math.round(sdsTiming.responseStart - sdsTiming.requestStart);
-dropped = up.dropped();
-for (let i = 0; i < 20 && dropped.length === 0; i++) await new Promise(r => setTimeout(r, 100)).then(() => { dropped = up.dropped(); });
-ok(dropped.length === 1 && dropped[0] >= 9000 && dropped[0] <= 10500, 'sds hang: PubChem is given up within 10.5 s', dropped);
-ok(sdsHangSaid && sdsTook >= 9500 && sdsTook <= 12000, 'sds hang: no connection, answered well before 15 s', sdsTook);
+dropped = await gaveUp(sdsCall);
+ok(inBudget(dropped), 'sds hang: PubChem is given up within 10.5 s', dropped);
+ok(sdsHangSaid && inTime(sdsCall), 'sds hang: no connection, answered within 12 s', sdsCall);
 ok(hosts() === 'pubchem.ncbi.nlm.nih.gov' && (await page.innerText('#edit-sds-result')).includes('67-64-1')
   && db('SELECT Cid FROM SafetyDataSheets WHERE InventoryItemId = ?', itemId)[0]?.Cid === '180',
   'sds hang: only the name was asked, the attached sheet is kept');

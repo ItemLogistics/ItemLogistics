@@ -5,7 +5,7 @@
 // sent, a double click sends once, and a file and a delete that work lead to the list with its message. If loading that list is
 // stopped, the window is free again and leads to the result; a sign-in that ends while the import runs does not hide it.
 // Last the edit window: an item that could not be loaded cannot be saved with the fields of the one edited before.
-import { open, ok, summary, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, PASS, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -29,7 +29,7 @@ for (const [role, p] of [['Viewer', viewer], ['Admin', page]]) {
   ok(true, role + ': the search box filters the list');
   await p.goto('/Inventory?open=' + item.id);
   const title = p.locator('#itemDetailModal.show #modal-item-name');    // "Loading..." until the item is there
-  ok(await title.filter({ hasText: item.name }).waitFor({ timeout: 10000 }).then(() => true, () => false), role + ': ?open= shows the item', item.name);
+  ok(await title.filter({ hasText: item.name }).waitFor({ timeout: WAIT_MS }).then(() => true, () => false), role + ': ?open= shows the item', item.name);
 }
 ok(errors.length === 0, 'no script error', errors.join(' | '));
 
@@ -41,7 +41,7 @@ const restore = () => page.evaluate(() => { const token = document.getElementByI
 let posts = 0; page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/api/inventory/import')) posts++; });
 await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click(); await page.locator('#importModal.show').waitFor();
 await page.locator('#importModal input[type=file]').setInputFiles(file);
-await spoil(); await page.locator('#importModal button[type=submit]').click(); await page.locator('#import-alert:not(.d-none)').waitFor({ timeout: 10000 });
+await spoil(); await page.locator('#importModal button[type=submit]').click(); await page.locator('#import-alert:not(.d-none)').waitFor({ timeout: WAIT_MS });
 ok(/out of date/.test(await page.locator('#import-alert').innerText()) && count() === 0, 'import refused: the reason is in the window', await page.locator('#import-alert').innerText());
 await restore();
 // No answer: the window stays open while the request runs, and its message is still there when it is opened again
@@ -53,11 +53,11 @@ await page.route(importUrl, async route => { await lost; await route.abort('conn
 await submit.click(); await page.locator('#importModal button:disabled').first().waitFor();
 await page.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('importModal')).hide()); await page.waitForTimeout(500);
 ok(await page.locator('#importModal.show').isVisible() && await page.locator('#importModal button:enabled').count() === 0, 'import: the window cannot be closed while the request runs');
-lose(); await importAlert.filter({ hasText: 'No answer from the server' }).waitFor({ timeout: 10000 }); await page.unroute(importUrl); await reopen();
+lose(); await importAlert.filter({ hasText: 'No answer from the server' }).waitFor({ timeout: WAIT_MS }); await page.unroute(importUrl); await reopen();
 ok(/may have been saved/.test(await importAlert.innerText()), 'import without an answer: opened again, the window still says so', await importAlert.innerText());
 // Over the size the server takes: said before anything is sent
 posts = 0; await page.locator('#importModal input[type=file]').setInputFiles({ ...file, buffer: Buffer.alloc(2 * 1024 * 1024 + 1, 'x') }); await submit.click();
-await importAlert.filter({ hasText: 'The file is larger than 2 MB.' }).waitFor({ timeout: 10000 }); ok(posts === 0, 'import: a file that is too large is not sent');
+await importAlert.filter({ hasText: 'The file is larger than 2 MB.' }).waitFor({ timeout: WAIT_MS }); ok(posts === 0, 'import: a file that is too large is not sent');
 await page.locator('#importModal input[type=file]').setInputFiles(file);
 posts = 0;
 await Promise.all([page.waitForURL(/importResult=ok/), page.locator('#importModal button[type=submit]').dblclick()]);
@@ -66,7 +66,7 @@ ok((await page.locator('.alert-success').innerText()).includes('1 item imported'
 
 const id = db("select Id id from InventoryItems where Name='Window Test'")[0].id;
 await page.evaluate(id => confirmDelete({ dataset: { itemId: id, itemName: 'Window Test' } }), id); await page.locator('#deleteModal.show').waitFor();
-await spoil(); await page.locator('#deleteModal button[type=submit]').click(); await page.locator('#delete-alert:not(.d-none)').waitFor({ timeout: 10000 });
+await spoil(); await page.locator('#deleteModal button[type=submit]').click(); await page.locator('#delete-alert:not(.d-none)').waitFor({ timeout: WAIT_MS });
 ok(/out of date/.test(await page.locator('#delete-alert').innerText()) && count() === 1, 'delete refused: the reason is in the window');
 await restore(); await Promise.all([page.waitForNavigation(), page.locator('#deleteModal button[type=submit]').click()]);
 ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' && count() === 0, 'delete: the item is gone, back in the list', page.url());
@@ -75,20 +75,20 @@ ok(new URL(page.url()).pathname + new URL(page.url()).search === '/Inventory' &&
 const chooseFile = async () => { await page.goto('/Inventory'); await page.locator('[data-bs-target="#importModal"]').click();
   await page.locator('#importModal.show').waitFor(); await page.locator('#importModal input[type=file]').setInputFiles(file); };
 await chooseFile(); await page.evaluate(() => addEventListener('beforeunload', () => setTimeout(() => stop()), { once: true })); posts = 0; await submit.click();
-await importAlert.filter({ hasText: 'The server has already answered. Do not send it again.' }).waitFor({ timeout: 30000 });
+await importAlert.filter({ hasText: 'The server has already answered. Do not send it again.' }).waitFor({ timeout: WAIT_MS });
 ok(posts === 1 && count() === 1 && await page.locator('#importModal button:disabled').count() === 0, 'import: loading the result was stopped, the window says so and is free');
 await reopen(); await Promise.all([page.waitForURL(/importResult=ok/), importAlert.locator('a').click()]);
 ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import: its link shows the result');
 
 // The sign-in ends: before the import nothing is saved; while it runs (with the first item saved) the sign-in page leads to the result
 const end = 'update Sessions set EndedAt=unixepoch()*1000 where EndedAt is null';
-await chooseFile(); db(end); await submit.click(); await importAlert.filter({ hasText: 'signed out' }).waitFor({ timeout: 10000 });
+await chooseFile(); db(end); await submit.click(); await importAlert.filter({ hasText: 'signed out' }).waitFor({ timeout: WAIT_MS });
 ok(/Nothing was saved/.test(await importAlert.innerText()) && count() === 1, 'import after the sign-in ended: nothing is saved, and the window says so');
 const signIn = async () => { await page.locator('input[type=text],input:not([type])').first().fill('testadmin'); await page.locator('input[type=password]').first().fill(PASS);
   await Promise.all([page.waitForURL(/\/Inventory/), page.locator('input[type=password]').first().press('Enter')]); };
 await importAlert.locator('a').click(); await page.waitForURL(/\/Auth\/Login/); await signIn(); await chooseFile();
 db(`create trigger EndSignIn after insert on InventoryItems begin ${end}; end`);
-await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: 15000 }); db('drop trigger EndSignIn');
+await submit.click(); await page.waitForURL(/\/Auth\/Login/, { timeout: WAIT_MS }); db('drop trigger EndSignIn');
 ok(count() === 2, 'import while the sign-in ends: saved, and on to the sign-in page', page.url());
 await signIn(); ok((await page.locator('.alert-success').innerText()).includes('1 item imported'), 'import while the sign-in ends: the result is shown after signing in', page.url());
 // Typing or scanning while the add window still opens: every digit stays in its field; without that the cursor waits in the name
@@ -99,7 +99,7 @@ for (const wait of [0, 50, 150]) {
   ok(typed[0] === '4000000000024' && typed[1] === '', `add: a number typed ${wait} ms after the window shows stays whole`, JSON.stringify(typed));
 }
 await page.goto('/Inventory'); await page.evaluate(() => openAddItemModal());
-ok(await page.waitForFunction(() => document.activeElement?.id === 'add-name', null, { timeout: 10000 }).then(() => true, () => false), 'add: the cursor starts in the name');
+ok(await page.waitForFunction(() => document.activeElement?.id === 'add-name', null, { timeout: WAIT_MS }).then(() => true, () => false), 'add: the cursor starts in the name');
 
 // "Edit" after a booking in the window of an item: the edit window opens, and the list is loaded again when it closes
 const stock = () => db('select Quantity q from InventoryItems where Id=?', item.id)[0].q, editButton = page.locator('#itemDetailModal.show #btn-switch-edit');
@@ -107,14 +107,14 @@ for (const way of ['cancelled', 'saved']) {
   await page.goto('/Inventory?open=' + item.id); await editButton.waitFor(); await page.evaluate(() => { window.sameDocument = true; });
   const before = stock(); await page.locator('#itemDetailModal button[onclick="handleRestock()"]').click();
   await page.locator('#modal-stat-qty', { hasText: new RegExp(`^${before + 1}$`) }).waitFor(); await editButton.click();
-  const opened = await page.locator('#editItemModal.show #edit-form').waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const opened = await page.locator('#editItemModal.show #edit-form').waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
   ok(opened, `edit after a booking: the edit window opens (${way})`); if (!opened) continue;
   if (way === 'saved') {
     await page.locator('#edit-save-btn').click(); await editButton.waitFor();
     ok(await page.evaluate(() => window.sameDocument === true), 'edit after a booking: saving leads back to the item');
     await page.locator('#itemDetailModal .btn-close').first().click();
   } else await page.locator('#editItemModal [data-bs-dismiss=modal]').last().click();
-  await page.waitForFunction(() => !window.sameDocument && document.readyState === 'complete', null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => !window.sameDocument && document.readyState === 'complete', null, { timeout: WAIT_MS }).catch(() => {});
   const row = await page.locator(`.inventory-row[data-item-id="${item.id}"]`).innerText();
   ok(stock() === before + 1 && row.split(/\s+/).includes(String(before + 1)), `edit after a booking: the list shows the new stock (${way})`, row.replace(/\s+/g, ' '));
 }
@@ -128,7 +128,7 @@ await page.goto('/Inventory'); await edit(one.id); await form.waitFor(); await p
 ok(await saveBtn.isEnabled() && await page.locator('#edit-name').inputValue() === one.name, 'edit: the item is loaded and can be saved'); await cancel();
 const before = whole(two.id); posts = 0;
 await page.route(editUrl(two.id), route => route.abort('connectionreset')); await edit(two.id);
-await page.locator('#edit-alert').filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: 10000 }); await page.waitForTimeout(500);
+await page.locator('#edit-alert').filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: WAIT_MS }); await page.waitForTimeout(500);
 await page.unroute(editUrl(two.id)); await saveBtn.click({ force: true }).catch(() => {}); await page.waitForTimeout(500);
 ok(await saveBtn.isDisabled() && !await form.isVisible() && posts === 0 && whole(two.id) === before, 'edit: an item that did not load cannot be saved', `${posts} sent`);
 await cancel(); await edit(two.id); await form.waitFor(); await page.waitForTimeout(500);

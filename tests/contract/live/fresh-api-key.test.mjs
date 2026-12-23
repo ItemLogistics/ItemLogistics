@@ -72,9 +72,16 @@ test('over the key\'s rate: a stock POST gets the 429 with its Retry-After, noth
     }
     assert.equal(read.status, 429, read.text);
     const before = quantity();
-    // A POST that gets a token meanwhile is for no item (404, nothing booked); the bucket stays empty
+    // A POST that gets a token meanwhile is for no item (404, nothing booked). 100 at a time too: a computer that stood
+    // still, or is slow, has given the bucket tokens again, faster than one POST after the other would take them
     let post;
-    for (let i = 0; i < 200 && (post = await send('POST', '/api/v1/consumables/999999/consume', key, '{"quantity":1}')).status === 404; i++);
+    for (const end = Date.now() + 60_000; post?.status !== 429 && Date.now() < end;) {
+        const posts = await Promise.all(Array.from({ length: 100 }, () => send('POST', '/api/v1/consumables/999999/consume', key, '{"quantity":1}')));
+        post = posts.find(r => r.status === 429);
+        const others = posts.filter(r => r.status !== 429 && r.status !== 404);
+        assert.deepEqual(others.map(r => [r.status, r.text]), [], 'a POST for no item: 404 or 429');
+    }
+    assert.ok(post, 'the bucket is empty within a minute');
     assert.deepEqual([post.status, post.type], [429, 'application/json; charset=utf-8'], post.text);
     assert.match(post.retry ?? '', /^[1-9]\d*$/);
     assert.deepEqual(JSON.parse(post.text), { error: { code: 'RATE_LIMITED',

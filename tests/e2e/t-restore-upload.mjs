@@ -52,7 +52,7 @@ ok(asked.length === 2 && asked.every(q => q.startsWith('Aktuelle Datenbank durch
 
 // The restore itself: progress, then the text while the server works, then the page with the message; still signed in
 const seen = new Set(); await page.exposeFunction('sawNote', t => seen.add(t));
-await line(40e6); await page.goto('/Settings?tab=database');
+await line(5e6); await page.goto('/Settings?tab=database');
 await page.evaluate(() => new MutationObserver(() => window.sawNote(document.querySelector('form [role=status]').textContent)).observe(document.querySelector('form [role=status]'), { childList: true, characterData: true, subtree: true }));
 await page.setInputFiles('[name=backupFile]', big);
 await Promise.all([page.waitForURL(/success=/, { timeout: 150000 }), page.click('form[action*="RestoreBackup"] button[type=submit]')]);

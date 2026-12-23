@@ -4,7 +4,7 @@
 // conversion from the window work, their refusals are shown as text, and each save writes one row of the activity log.
 // Add, save, convert, delete and quick-add called twice in the same moment are sent once.
 // An item whose data could not be loaded cannot be saved.
-import { open, ok, summary } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { open, ok, summary, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
   try { return d.prepare(sql).all(...a); } finally { d.close(); } };
@@ -19,8 +19,8 @@ const alert = page.locator('#edit-alert'), save = page.locator('#edit-save-btn')
 // Opens a window with a function of the page and waits until it is open: Bootstrap closes no window that still opens
 const opened = (modal, call, arg) => page.evaluate(([modal, call, arg]) => new Promise(done => { document.getElementById(modal).addEventListener('shown.bs.modal', () => done(), { once: true }); window[call](arg); }), [modal, call, arg]);
 const openEdit = async (which = id) => { await page.goto('/Inventory'); await opened('editItemModal', 'openEditModal', which); await page.locator('#edit-form').waitFor({ state: 'visible' }); };
-const refused = async text => { await save.click(); await alert.filter({ hasText: text }).waitFor({ timeout: 10000 }); return alert.innerText(); };
-const saved = async () => { await save.click(); await view.waitFor({ timeout: 10000 }); };
+const refused = async text => { await save.click(); await alert.filter({ hasText: text }).waitFor({ timeout: WAIT_MS }); return alert.innerText(); };
+const saved = async () => { await save.click(); await view.waitFor({ timeout: WAIT_MS }); };
 
 let posts = 0; page.on('request', r => { if (r.method() === 'POST') posts++; });
 await openEdit(); await page.fill('#edit-quantity', '');
@@ -41,17 +41,17 @@ ok(await refused('This category no longer exists. Choose another one.') && item(
 // A new one from the window: a name that is taken is refused with the reason
 const make = async name => { await page.locator('#edit-new-cat-name').fill(name); await page.locator('#edit-new-cat-save').click(); };
 await page.locator('#edit-new-cat-btn').click(); await send('/api/inventory/categories', { name: 'New Shelf' }); await make('new shelf');
-await page.locator('#edit-new-cat-error', { hasText: "A category named 'new shelf' already exists." }).waitFor({ timeout: 10000 }); ok(true, 'a category name that is taken: the window says so');
+await page.locator('#edit-new-cat-error', { hasText: "A category named 'new shelf' already exists." }).waitFor({ timeout: WAIT_MS }); ok(true, 'a category name that is taken: the window says so');
 await make('Newer Shelf'); await page.waitForFunction(() => document.querySelector('#edit-category').selectedOptions[0]?.textContent === 'Newer Shelf'); await saved();
 ok(item().Name === 'Edit Test 2' && item().CategoryId === db("select Id i from Categories where Name='Newer Shelf'")[0].i, 'with another category the item is saved');
 ok(logs() === 'Created,Updated,Consume,Updated,Updated', 'one row of the activity log for each save, none for a refusal', logs());
 
 const convert = async () => { await openEdit(); await page.evaluate(() => doConvertType()); };
-await convert(); await view.waitFor({ timeout: 10000 }); ok(item().ItemType === 1 && item().CheckedOutCount === 0 && item().Quantity === 30, 'converted to reusable, the stock stays');
+await convert(); await view.waitFor({ timeout: WAIT_MS }); ok(item().ItemType === 1 && item().CheckedOutCount === 0 && item().Quantity === 30, 'converted to reusable, the stock stays');
 await send('/api/inventory/checkout', { itemId: id, quantity: 1, checkedOutBy: 'Sam' }); await convert();
-await alert.filter({ hasText: 'Cannot convert: 1 unit is currently checked out.' }).waitFor({ timeout: 10000 }); ok(item().ItemType === 1, 'one is checked out: not converted, and the window says why');
+await alert.filter({ hasText: 'Cannot convert: 1 unit is currently checked out.' }).waitFor({ timeout: WAIT_MS }); ok(item().ItemType === 1, 'one is checked out: not converted, and the window says why');
 await page.goto('/Inventory'); await page.locator(`[onclick="confirmDelete(this)"][data-item-id="${id}"]`).first().evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); }));
-await page.evaluate(() => document.getElementById('deleteForm').requestSubmit()); const refusal = page.locator('.alert').filter({ hasText: 'This item cannot be deleted: 1 piece is checked out.' }); await refusal.waitFor({ timeout: 10000 });
+await page.evaluate(() => document.getElementById('deleteForm').requestSubmit()); const refusal = page.locator('.alert').filter({ hasText: 'This item cannot be deleted: 1 piece is checked out.' }); await refusal.waitFor({ timeout: WAIT_MS });
 await page.waitForTimeout(4500); ok(await refusal.isVisible(), 'the reason stays until it is closed');
 ok(item().CheckedOutCount === 1, 'nor deleted, and the page says why');
 // Twice in the same moment, without a button: sent once. Counted are the requests and the rows
@@ -63,9 +63,9 @@ await page.goto('/Inventory'); await opened('addItemModal', 'openAddItemModal');
 await Promise.all([page.waitForNavigation(), page.evaluate(() => { saveAddItem(); saveAddItem(); })]);
 await once('add', '/api/inventory/create', () => rows('Twice').length === 1 && rows('Twice')[0].q === 4 && acts('Twice') === 'Created', () => acts('Twice'));
 const twice = rows('Twice')[0].i, edit = async () => { await openEdit(twice); sent.length = 0; };
-await edit(); await page.fill('#edit-quantity', '6'); await page.evaluate(() => { saveEditItem(); saveEditItem(); }); await view.waitFor({ timeout: 10000 });
+await edit(); await page.fill('#edit-quantity', '6'); await page.evaluate(() => { saveEditItem(); saveEditItem(); }); await view.waitFor({ timeout: WAIT_MS });
 await once('save', '/api/inventory/edit', () => rows('Twice')[0].q === 6 && acts('Twice') === 'Created,Updated', () => acts('Twice'));
-await edit(); await page.evaluate(() => { doConvertType(); doConvertType(); }); await view.waitFor({ timeout: 10000 });
+await edit(); await page.evaluate(() => { doConvertType(); doConvertType(); }); await view.waitFor({ timeout: WAIT_MS });
 await once('convert', '/api/inventory/convert', () => rows('Twice')[0].t === 1 && acts('Twice') === 'Created,Updated,TypeConverted', () => acts('Twice'));
 await page.goto('/Inventory'); await page.locator(`[onclick="confirmDelete(this)"][data-item-id="${twice}"]`).first().evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); })); sent.length = 0;
 await Promise.all([page.waitForNavigation(), page.evaluate(() => { const f = document.getElementById('deleteForm'); f.requestSubmit(); f.requestSubmit(); })]);
@@ -74,7 +74,7 @@ await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/inventory/qu
 await once('quick-add', '/api/inventory/quick-add', () => rows('Quick Twice').length === 1 && rows('Quick Twice')[0].q === 3 && acts('Quick Twice') === 'Created', () => acts('Quick Twice'));
 // Another item whose data does not come: the values of the item shown before are not saved to it
 const next = rows('Quick Twice')[0].i; await openEdit(); await page.locator('#editItemModal .modal-footer [data-bs-dismiss]').click(); await page.locator('#editItemModal').waitFor({ state: 'hidden' });
-await page.route('**/api/inventory/form-data?item=*', r => r.abort()); await opened('editItemModal', 'openEditModal', next); await alert.filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: 10000 }); sent.length = 0;
+await page.route('**/api/inventory/form-data?item=*', r => r.abort()); await opened('editItemModal', 'openEditModal', next); await alert.filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: WAIT_MS }); sent.length = 0;
 const off = await save.isDisabled(); await page.evaluate(() => saveEditItem()); await page.waitForTimeout(500); await page.unroute('**/api/inventory/form-data?item=*');
 ok(off && sent.length === 0 && rows('Quick Twice')[0].i === next && acts('Quick Twice') === 'Created', 'an item that could not be loaded: Save is off, nothing is sent', `${off}, ${sent}`);
 ok(db('pragma foreign_key_check').length === 0, 'no row refers to one that is gone');

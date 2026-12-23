@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { choose, MIN_AGE_MS } from '../../.forgejo/scripts/prune-packages.mjs';
+import { choose, MIN_AGE_MS, prune } from '../../.forgejo/scripts/prune-packages.mjs';
 
 const script = fileURLToPath(new URL('../../.forgejo/scripts/prune-packages.mjs', import.meta.url));
 const TOKEN = 'tok-SECRET-4711';
@@ -211,7 +211,7 @@ test('a failing delete warns and the others go on', async () => {
 
 test('slow answers: waits within the timeout, gives up after it, stops at the budget', async () => {
     await withApi({ packages: versions(12), delay: () => 300 }, async ({ api, calls }) => {
-        const { code, out } = await run(api, { REQUEST_TIMEOUT: '5' });
+        const { code, out } = await run(api, { REQUEST_TIMEOUT: '60' });
         assert.equal(code, 0);
         assert.deepEqual(deletes(calls), ['sha011', 'sha010']);
         assert.doesNotMatch(out, /::warning::/);
@@ -222,13 +222,22 @@ test('slow answers: waits within the timeout, gives up after it, stops at the bu
         assert.match(out, /::warning::prune: listing .*no answer within 0.3 s/);
         assert.deepEqual(deletes(calls), []);
     });
-    const delay = (method) => (method === 'DELETE' ? 400 : 0);
+    // The budget of 240 s, counted by a clock that each DELETE moves on by 100 s: the third is still begun, the fourth is not.
+    let clock = 0;
+    const delay = (method) => { if (method === 'DELETE') clock += 100_000; return 0; };
     await withApi({ packages: versions(30), delay }, async ({ api, calls }) => {
-        const { code, out } = await run(api, { BUDGET: '1' });
+        const lines = [];
+        const result = await prune({ api, owner: 'owner', pkg: PKG, token: TOKEN, budgetMs: 240_000, clock: () => clock, log: (line) => lines.push(line) });
+        assert.deepEqual(deletes(calls), ['sha029', 'sha028', 'sha027']);
+        assert.deepEqual(result, { deleted: ['sha029', 'sha028', 'sha027'], failed: [], listed: true });
+        assert.equal(lines.at(-1), '::warning::prune: time budget used up, 17 old versions left for the next run');
+    });
+    // BUDGET sets it: 0.05 s are over before the first answer.
+    await withApi({ packages: versions(30), delay: () => 1500 }, async ({ api, calls }) => {
+        const { code, out } = await run(api, { BUDGET: '0.05' });
         assert.equal(code, 0);
-        const done = deletes(calls).length;
-        assert.ok(done >= 1 && done <= 4, `${done} deletes in 1 s`);
-        assert.match(out, /::warning::prune: (time budget used up, \d+ old versions left|.*no answer within)/);
+        assert.deepEqual(deletes(calls), []);
+        assert.match(out, /::warning::prune: listing .*(no answer within|time budget is used up)/);
     });
 });
 

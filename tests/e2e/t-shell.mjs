@@ -14,7 +14,7 @@
 // answer 400 of the app as well, but the one asked for. Last, as Admin with the Reports module switched off on the Settings page
 // (#65 step 9): no link to the reports in the frame, on the dashboard, beside a location or in the maintenance settings, their
 // page and files an empty 404; switched on again, all of it is back. The settings and items it changes are put back at the end.
-import { open, launch, ok, summary, dbFile } from './lib.mjs';
+import { open, launch, ok, summary, dbFile, WAIT_MS } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2], base = `http://localhost:${port}`;
@@ -71,7 +71,7 @@ async function tour(page, w, urls) {
   return wrong;
 }
 
-const shown = (page, selector) => page.locator(selector).waitFor({ state: 'visible', timeout: 15000 }).then(() => true, () => false);
+const shown = (page, selector) => page.locator(selector).waitFor({ state: 'visible', timeout: WAIT_MS }).then(() => true, () => false);
 
 // The language link of the page or of the user menu; returns the address and the language it leads to
 async function switchLanguage(page, code) {
@@ -114,7 +114,7 @@ async function signedIn(role, name) {
     const onFailed = r => failed.push({ url: r.url(), error: r.failure()?.errorText ?? 'failed' });
     page.on('request', onRequest); page.on('response', onResponse); page.on('requestfailed', onFailed);
     await page.goto('/UserGuide');
-    const part = await page.frameLocator('.user-guide-frame').locator('#phone-app').waitFor({ state: 'attached', timeout: 15000 }).then(() => true, () => false);
+    const part = await page.frameLocator('.user-guide-frame').locator('#phone-app').waitFor({ state: 'attached', timeout: WAIT_MS }).then(() => true, () => false);
     await page.waitForLoadState('networkidle').catch(() => {});
     page.off('request', onRequest); page.off('response', onResponse); page.off('requestfailed', onFailed);
     const inGuide = u => new URL(u).pathname.startsWith('/guide/');
@@ -127,7 +127,7 @@ async function signedIn(role, name) {
     ok(/\d/.test(await page.innerText('#pub-range')), `${name}: the public page shows its range`, await page.innerText('#pub-range'));
     w.at = 'dashboard'; await page.goto('/');
     ok(await page.waitForFunction(() => ['avail-results', 'avail-empty'].some(id => !document.getElementById(id).classList.contains('d-none')),
-      null, { timeout: 15000 }).then(() => true, () => false), `${name}: the dashboard loads the items to check out`);
+      null, { timeout: WAIT_MS }).then(() => true, () => false), `${name}: the dashboard loads the items to check out`);
     ok(!await page.locator('#topnav a[target=_blank]').count(), `${name}: no update link`);
     await page.click('button[onclick="openScannerModal(null)"]');
     ok(await shown(page, '#scannerModal'), `${name}: the scan window opens from the dashboard`);

@@ -18,10 +18,10 @@ const REFUSED: MailResult = { reason: 'refused', status: 0, message: null, code:
 export const isAddress = (to: string): boolean => to.length <= MAX_ADDRESS && !isBlank(to) && !/[\r\n,;]/.test(to);
 
 /** timeoutMs: the most the send may take (the forgot page's budget), else the mail limit (rules.ts TIMEOUT_S). */
-export async function sendOne(ctx: Pick<NotifyContext, 'second' | 'outbound'>, settings: MailSettings, mail: Message, log: Log,
+export async function sendOne(ctx: Pick<NotifyContext, 'second' | 'limitMs' | 'outbound'>, settings: MailSettings, mail: Message, log: Log,
     timeoutMs?: number, key = newKey()): Promise<MailResult> {
     const result = !isAddress(mail.to) && mailReady(settings) ? REFUSED
-        : await sendMail(settings, mail, { second: ctx.second, outbound: ctx.outbound, timeoutMs, key });
+        : await sendMail(settings, mail, { second: ctx.second, limitMs: ctx.limitMs, outbound: ctx.outbound, timeoutMs, key });
     if (result.reason !== 'sent') {
         const { reason, status, message, code } = result;
         log('error', 'mail-failed', { event: 'mail-failed', reason, status, message, code });

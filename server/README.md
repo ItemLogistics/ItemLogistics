@@ -294,8 +294,7 @@ Node answers the Test buttons `POST /api/ntfy/test` and `POST /api/webhooks/{id}
 ignores a pause or back-off and opens the target when it gets through; the status of a webhook test is tried for up to 2
 s, the opening of a target for 50 ms, in tries of 5 ms as the sender's).
 
-**Mail** (#12, #13: the mail server, the mails about events, the summary and their routes) is described beside the code,
-in [`src/notify/README.md`](src/notify/README.md).
+**Mail** (#12, #13: server, mails about events, summary, routes): [`src/notify/README.md`](src/notify/README.md).
 
 Since #65 step 6d Node also answers the webhook endpoints of the Settings page and is the only writer of
 `WebhookEndpoints` (`src/notify/endpoints.ts`, forwarded with the Admin role as above). `GET /api/webhooks`: 404 with the
@@ -314,10 +313,11 @@ that moment is left to the sender, which writes how it went (a retry of it is dr
 or delete waits up to 12 s for the write lock (a restore holds it), within the 15 s the app gives Node, then 500. The
 table keeps its shape, so the release before reads and writes it as before.
 
-For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is the length of one second of the sender,
-and every time above but retention scales with it; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1
-before connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets both for every app it starts, the
-sender ten times as fast (100).
+For the tests only: `ITEMLOGISTICS_NODE_NOTIFY_MS` (1 to 60000, default 1000) is one second of the sender, and every
+time above but retention scales with it; `ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS` (1 to 600000) sets the time of a send
+apart from it (the lease: that and 60 such seconds); `ITEMLOGISTICS_NODE_LOOKUP_MS` (1 to 60000, default 1000) is one
+second of the lookups; `ITEMLOGISTICS_NODE_OUTBOUND=loopback` refuses every host but 127.0.0.0/8 and ::1 before
+connecting (`blocked (test)`), also on a redirect. `tests/e2e/app.sh` sets the first (100), second (30000) and last.
 
 ## Public API (`src/modules/public-api`, #65 step 7h)
 

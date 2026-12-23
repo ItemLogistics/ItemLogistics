@@ -7,6 +7,9 @@ import { createServer } from 'node:http';
 import { createHmac } from 'node:crypto';
 import { maskJson, maskText } from './mask.mjs';
 
+// How long a wait for something that comes may last (a delivery, an empty queue, a line of the log): longer than any time
+// the computer of the CI stood still so far. It passes only when a test fails.
+export const WAIT_MS = 60_000;
 const HOOK = '/hook';
 const isDelivery = request => request.path === HOOK;
 
@@ -41,7 +44,7 @@ export async function startReceiver() {
         },
         // Waits until at least `webhook` deliveries and `push` pushes are in and no request came for `quiet` ms
         // (counted from the last request or mark), or `timeout` ms have passed.
-        async settle({ webhook = 0, push = 0, quiet = 500, timeout = 8000 } = {}) {
+        async settle({ webhook = 0, push = 0, quiet = 500, timeout = WAIT_MS } = {}) {
             const end = Date.now() + timeout;
             const short = () => got.filter(isDelivery).length < webhook || got.filter(r => !isDelivery(r)).length < push;
             while (Date.now() < end && (short() || Date.now() - last < quiet))

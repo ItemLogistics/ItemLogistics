@@ -112,8 +112,10 @@ both languages, while the browser that signed in before still gets the confirmat
   count from the worktree), and `start` waits for `/health?node=1`, which needs Node to answer too. So before the first
   run: `cd server && npm ci && npm run build`, and `npm run build` again after a change in `server/`, as the bundle is
   preferred. Node's notification sender runs ten times as fast as in production (`ITEMLOGISTICS_NODE_NOTIFY_MS`,
-  default 100 here, 1000 in production: a tick every 0.1 s, a send timeout of 1 s, retries after 6 and 30 s), so that
-  a test of a push or a webhook waits seconds; set it to 1000 to see the real times.
+  default 100 here, 1000 in production: a tick every 0.1 s, retries after 6 and 30 s), so that a test of a push or a
+  webhook waits seconds; set it to 1000 to see the real times. How long one send may take is set apart from it
+  (`ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS`, default 30000 here), as a computer that stands still for a second would
+  otherwise have it sent twice.
 - `app.sh` starts the server without .NET (`server.mjs start`) and builds nothing. `APP_FRONT=dotnet` (#65 step 13)
   starts the .NET app in front of it instead, with the same variables, database and port. `.data/wt-<port>` holds the worktree of the running app.
 - No browser reaches out either: `open()`, `launch()` and `launchPersistent()` in `lib.mjs` start Chromium and Firefox
@@ -130,7 +132,7 @@ both languages, while the browser that signed in before still gets the confirmat
   renewal and expiry back, as if it had been made that long ago), `apiPost(page, url, data)` (`page.request.post` with
   the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
   returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
-  (asks until `f()` is true, at most 20 s), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in
+  (asks until `f()` is true, at most `WAIT_MS`, a minute), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in
   cookies from before #65 step 5 with the app's keys, for `t-bridge`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
@@ -146,8 +148,9 @@ both languages, while the browser that signed in before still gets the confirmat
   and PubChem made to hang), and closes that upstream near its end to check the offline answers (the product modal
   since #65 step 8e, the refresh and the safety data lookup). The hang checks take
   the budget's time where the upstream sees Node close the connection (10.5 s at most); the browser's time adds the
-  forwarding and the write, which the other workers can stretch on a small runner, so it only has to stay below 12 s
-  (the forwarder gives up at 15 s). The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
+  write, which the other workers can stretch on a small runner, so it only has to stay below 12 s. Both upper limits
+  leave out the time the computer stood still (`tests/contract/lib/steady-clock.mjs`); that the budget is not cut short
+  is checked on the wall clock. The app is left pointing at a closed proxy; `suite.sh` starts a new one for the next
   test. It also turns the `sds` module on for a while, and at the end greps
   .NET's output and log file for the barcodes and chemical names it looked up.
 - `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
@@ -157,8 +160,8 @@ both languages, while the browser that signed in before still gets the confirmat
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a
   target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
-  while a later change waits for its fan-out (written into the queue directly, as the kill has to come within the
-  send's 1 s timeout; both sent once it runs again, which the .NET app sees to or, with Node in front, the test itself with `app.sh`, the first with the same key), a restore
+  while a later change waits for its fan-out (written into the queue directly, as the kill has to come while the send
+  is in flight; both sent once it runs again, which the .NET app sees to or, with Node in front, the test itself with `app.sh`, the first with the same key), a restore
   that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
 - `t-labels.mjs`, `t-labels2.mjs` and `t-labels-firefox.mjs` print the Barcode Sheet to PDF and read the codes back, the
   last one in Firefox and at 203 and 300 dpi (#14). They need `zbarimg`, `pdfinfo` and `pdftoppm`, and CI installs only

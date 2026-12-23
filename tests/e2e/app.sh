@@ -3,8 +3,10 @@
 # No way out of the machine: ssh and cloudflared are stubs, HTTP goes to a dead proxy, no SSH agent; Node's notifications
 # reach 127.0.0.1 and ::1 only (ITEMLOGISTICS_NODE_OUTBOUND, server/README.md). The browsers the tests start get a dead
 # proxy of their own (lib.mjs noNet). Node's sender runs ten times as fast as installed (ITEMLOGISTICS_NODE_NOTIFY_MS,
-# default 100 here: a tick every 0.1 s, a send times out after 1 s, the first retry after 6 s), so that a push or
-# webhook arrives within a few tenths of a second, as the tests expect.
+# default 100 here: a tick every 0.1 s, the first retry after 6 s), so that a push or webhook arrives within a few tenths of
+# a second, as the tests expect. How long one send may take does not shrink with it: ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS,
+# default 30000 here, so that a computer that stands still for a moment does not have a mail or webhook sent twice. A send
+# cut by the end of the app goes out again after its lease, those 30 s and 6 s more.
 # start builds the worktree (not with APP_BUILT=1) and runs it with its own database in .data/<port> (log and pid next to
 # it in .data).
 # APP_HTTPS_PROXY replaces the dead proxy for https with another one, and APP_CA_FILE is then the only CA the app trusts
@@ -103,6 +105,7 @@ start)
   INVENTORYSTORE_DATA="$D/$port" COZART_LOG_DIR="$D/$port/logs" INVENTORYSTORE_PROXY_PORT=$pp \
     ASPNETCORE_ENVIRONMENT=Development ITEMLOGISTICS_NODE_OUTBOUND=loopback \
     ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-100} \
+    ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS=${ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS:-30000} \
     HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY="${APP_HTTPS_PROXY:-http://127.0.0.1:9}" NO_PROXY=localhost,127.0.0.1 PATH="$H/bin:$PATH" \
     env -u SSH_AUTH_SOCK "${certs[@]}" setsid nohup "${supervised[@]}" "${run[@]}" >"$D/log-$port" 2>&1 </dev/null &
   echo $! >"$D/pid-$port"

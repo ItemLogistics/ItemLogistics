@@ -3,7 +3,8 @@
 //
 // Durations are written in seconds and multiplied by `second`, the length of one second in ms: 1000, or the value of
 // ITEMLOGISTICS_NODE_NOTIFY_MS in the process tests (config.ts notifySecond). That covers every duration of the sender
-// except retention, which runs on the clean-up timer of the sign-ins.
+// except retention, which runs on the clean-up timer of the sign-ins. The time of one send can be set apart from it
+// (ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS, tests only).
 import { createHash } from 'node:crypto';
 
 export type Channel = 'ntfy' | 'webhook' | 'mail';
@@ -68,9 +69,12 @@ export const KEEP_NOTIFICATIONS_MS = 7 * 24 * 3_600_000;
 /** Seconds of the sender in ms, scaled by the length of one second. */
 export const ms = (seconds: number, second: number): number => Math.round(seconds * second);
 
-export const leaseMs = (channel: Channel, second: number): number => ms(TIMEOUT_S[channel] + LEASE_MARGIN_S, second);
+/** How long one send may take: limitMs, a setting of the tests (config.ts notifyLimit), else TIMEOUT_S scaled. */
+export const sendMs = (channel: Channel, second: number, limitMs?: number): number => limitMs ?? ms(TIMEOUT_S[channel], second);
+export const leaseMs = (channel: Channel, second: number, limitMs?: number): number => sendMs(channel, second, limitMs) + ms(LEASE_MARGIN_S, second);
 /** The longest lease of any channel: the clock rule for LeaseUntil. */
-export const maxLeaseMs = (second: number): number => ms(Math.max(...Object.values(TIMEOUT_S)) + LEASE_MARGIN_S, second);
+export const maxLeaseMs = (second: number, limitMs?: number): number =>
+    Math.max(...(Object.keys(TIMEOUT_S) as Channel[]).map((channel) => leaseMs(channel, second, limitMs)));
 
 /**
  * The clock rule: a time further ahead of now than it can ever be set (a clock that stepped back since) counts as now,

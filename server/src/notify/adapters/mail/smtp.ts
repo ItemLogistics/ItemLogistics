@@ -19,7 +19,7 @@ import MailComposer from 'nodemailer/lib/mail-composer';
 import SMTPConnection from 'nodemailer/lib/smtp-connection';
 import type { Outbound } from '../../../lib/outbound/http.ts';
 import { isBlank } from '../../render.ts';
-import { ms, shortResult, TIMEOUT_S } from '../../rules.ts';
+import { sendMs, shortResult } from '../../rules.ts';
 import type { MailSettings, SmtpSettings } from '../../settings.ts';
 import type { MailReason, MailResult, Message } from './index.ts';
 
@@ -36,6 +36,8 @@ export interface SmtpOptions {
     /** The Message-ID's first part: the delivery's Key, so a mail sent twice is recognised as one. */
     readonly key: string;
     readonly timeoutMs?: number;
+    /** How long one send may take instead of the 15 s (config.ts notifyLimit, tests only). */
+    readonly limitMs?: number | undefined;
     /** Tests only: another lookup than Node's. */
     readonly lookup?: LookupFunction;
 }
@@ -124,7 +126,7 @@ const domainOf = (address: string): string => domainToASCII(address.slice(addres
 /** Sends one mail; never throws. The settings are ready (smtpReady). */
 export function smtpSend(s: MailSettings, m: Message, o: SmtpOptions): Promise<MailResult> {
     const { host, port, security, user, password } = s.smtp;
-    const limit = Math.max(1, Math.min(ms(TIMEOUT_S.mail, o.second), o.timeoutMs ?? Infinity));
+    const limit = Math.max(1, Math.min(sendMs('mail', o.second, o.limitMs), o.timeoutMs ?? Infinity));
     let stage: Stage = 'connect';
     return new Promise((resolve) => {
         let socket: Socket | undefined;

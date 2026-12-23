@@ -5,7 +5,7 @@
 // to the password. In German, dark and at phone width too. The push form above the card (save, Clear token) as before;
 // Send Test is in t-notify.mjs.
 import { DatabaseSync } from 'node:sqlite';
-import { addUsers, apiPost, dbFile, ok, open, out, PASS, summary } from './lib.mjs';
+import { addUsers, apiPost, dbFile, ok, open, out, PASS, summary, WAIT_MS } from './lib.mjs';
 import { relay } from './relay.mjs';
 
 const port = +process.argv[2], shots = out(port), PAGE = '/Settings?tab=notifications';
@@ -33,7 +33,7 @@ for (const name of ['mona', 'stan']) db('UPDATE Users SET Email = ? WHERE Userna
 const card = async (p, form = '#mail-notify-form') => { await p.goto(PAGE); await p.locator(`#mail-notify ${form}`).waitFor(); };
 const said = async (p, kind) => {
   const alert = p.locator(`#mail-notify-form [role=status] .alert-${kind}`);
-  await alert.waitFor({ timeout: 20000 }).catch(() => {});
+  await alert.waitFor({ timeout: WAIT_MS }).catch(() => {});
   return await alert.count() ? (await alert.innerText()).trim() : '';
 };
 
@@ -65,7 +65,7 @@ ok(await page.isChecked('#mail-notify-role-Manager') && await page.isChecked('#m
 await page.click('#mail-notify-now');
 // The server's minute starts while it answers, so the wait for its end below counts from the answer
 const queued = await said(page, 'success'), at = Date.now();
-ok(queued === 'Summary queued for 2 addresses.' && await until(() => mails.length === 2, 15000), 'the summary now: a mail to each', [queued, mails.map(m => m.to)]);
+ok(queued === 'Summary queued for 2 addresses.' && await until(() => mails.length === 2, WAIT_MS), 'the summary now: a mail to each', [queued, mails.map(m => m.to)]);
 ok(mails.map(m => m.to).sort().join() === 'mona@example.test,ops@example.test' && textOf(mails[0]).includes('Fiber Patch LC-LC OS2 5 m'), 'with what is low on stock');
 await page.click('#mail-notify-now');
 const soon = await said(page, 'danger');
@@ -99,19 +99,28 @@ ok(own.includes('Dieses Konto erhält zurzeit keine E-Mails.') && own.includes('
 
 // Two checkouts and one of them lost: once the collecting time is over one mail to each, without the lost one for mona.
 // The time starts with the first notification that is not planned yet, so those of the sign-ins above have to be planned
-const planned = await until(() => {
-  const [r] = db("SELECT (SELECT CAST(Value AS INTEGER) FROM NodeState WHERE Key = 'mail.planned-to') AS mark, (SELECT max(Id) FROM Notifications) AS newest");
-  return r.mark !== null && r.mark >= r.newest;
-}, 60000);
-ok(planned, 'everything before is planned');
-mails.length = 0;
-const items = db('SELECT Id, Name FROM InventoryItems WHERE ItemType = 1 AND Quantity - CheckedOutCount - LostCount > 2 ORDER BY Id LIMIT 2');
-const took = [];
-for (const item of items) took.push((await apiPost(page, '/api/inventory/checkout', { itemId: item.Id, checkedOutBy: 'Bob', quantity: 1 })).status());
-ok(took.every(status => status === 200), 'two checkouts booked', took);
-const record = db('SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT 1', items[0].Id)[0].Id;
-const lost = (await apiPost(page, '/api/inventory/lost', { recordId: record, notes: '' })).status();
-ok(lost === 200 && db('SELECT IsLost FROM CheckoutRecords WHERE Id = ?', record)[0].IsLost === 1, 'one marked lost', lost);
+const marks = () => db("SELECT (SELECT CAST(Value AS INTEGER) FROM NodeState WHERE Key = 'mail.planned-to') AS mark, (SELECT max(Id) FROM Notifications) AS newest")[0];
+const allPlanned = () => until(() => { const { mark, newest } = marks(); return mark !== null && mark >= newest; }, WAIT_MS);
+const noneOpen = () => until(() => !db("SELECT 1 FROM NotificationDeliveries WHERE Channel = 'mail' AND State IN ('pending', 'sending')").length, WAIT_MS);
+ok(await allPlanned(), 'everything before is planned');
+// The collecting time is 6 s here. When it ran out between the first checkout and the lost item, as on a computer that
+// stood still, more than one mail to each is right: then the round is made again with other items, at most 5 times
+const free = db('SELECT Id, Name FROM InventoryItems WHERE ItemType = 1 AND Quantity - CheckedOutCount - LostCount > 2 ORDER BY Id LIMIT 10');
+let items, together = false;
+while (!together && free.length >= 2) {
+  items = free.splice(0, 2);
+  mails.length = 0;
+  const before = marks().newest, took = [];
+  for (const item of items) took.push((await apiPost(page, '/api/inventory/checkout', { itemId: item.Id, checkedOutBy: 'Bob', quantity: 1 })).status());
+  ok(took.every(status => status === 200), 'two checkouts booked', took);
+  const record = db('SELECT Id FROM CheckoutRecords WHERE InventoryItemId = ? ORDER BY Id DESC LIMIT 1', items[0].Id)[0].Id;
+  const lost = (await apiPost(page, '/api/inventory/lost', { recordId: record, notes: '' })).status();
+  ok(lost === 200 && db('SELECT IsLost FROM CheckoutRecords WHERE Id = ?', record)[0].IsLost === 1, 'one marked lost', lost);
+  // All three are booked and none is planned yet, so one plan holds them all
+  together = marks().mark <= before;
+  if (!together) { await allPlanned(); await noneOpen(); }
+}
+ok(together, 'the checkouts and the lost item came within one collecting time');
 await until(() => mails.length >= 2, 100000);
 await new Promise(r => setTimeout(r, 6000)); // a second plan, which would send the same again
 const [forMona, forOps] = ['mona', 'ops'].map(name => mails.filter(m => m.to === `${name}@example.test`));

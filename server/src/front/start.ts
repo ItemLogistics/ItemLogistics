@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createApp } from '../app.ts';
-import { cleanUpTimes, ConfigError, notifySecond, outbound } from '../config.ts';
+import { cleanUpTimes, ConfigError, lookupSecond, notifyLimit, notifySecond, outbound } from '../config.ts';
 import { httpsAtStart, type Certificate } from '../hosting/certificate.ts';
 import type { HostState } from '../hosting/host-state.ts';
 import { openListeners } from '../hosting/listen.ts';
@@ -63,7 +63,10 @@ async function loadFiles(env: NodeJS.ProcessEnv, serverFolder: string, { webroot
 }
 
 function settings(env: NodeJS.ProcessEnv, serverFolder: string) {
-    return { config: frontConfig(env, serverFolder), cleanUp: cleanUpTimes(env), notify: { second: notifySecond(env), outbound: outbound(env) } };
+    return {
+        config: frontConfig(env, serverFolder), cleanUp: cleanUpTimes(env), lookups: { second: lookupSecond(env) },
+        notify: { second: notifySecond(env), limitMs: notifyLimit(env), outbound: outbound(env) },
+    };
 }
 
 /** Ends the start: a wrong setting with 2, everything else with 1. */
@@ -104,7 +107,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     } catch (error) {
         return giveUp('a setting is wrong', error);
     }
-    const { config, cleanUp, notify } = set;
+    const { config, cleanUp, notify, lookups } = set;
     // Taken out of the environment before any other program is started
     const ready = readyMessage(env, log);
     openLogFile({ env, dataDir: config.dataDir });
@@ -124,7 +127,7 @@ export async function startServer(env: NodeJS.ProcessEnv, entry: string, steps: 
     reportCounters(config.database, log);
     makeLocalKey(config.dataDir, log);
 
-    const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify });
+    const parts = openParts({ db: config.database, env, texts: files.texts, log, cleanUp, notify, lookups });
     const closeDatabase = holdOpen(config.database, log);
     // Behind a proxy, which has the certificate, the settings are not even read
     const tls = await httpsAtStart(config.proxy.enabled ? HTTPS_OFF : loadHttpsSettings(config.database, log), config.dataDir, log);

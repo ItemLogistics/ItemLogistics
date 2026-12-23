@@ -106,11 +106,12 @@ test('rawRequest sends the target as it is and reads each form of an answer', as
 });
 
 test('rawRequest sends a body slowly, stops at the answer and sees the close', async () => {
+    // A minute of sending, so that a pause of the computer does not make up for all of it before the answer is there
     const { res, got } = await answering('\r\n\r\nabcd', 'HTTP/1.1 408 T\r\nContent-Length: 0\r\n\r\n', { close: true },
-        port => rawRequest({ port, method: 'POST', body: 'abcdefgh'.repeat(9), pace: { bytes: 2, everyMs: 20 }, closeWaitMs: 500 }));
+        port => rawRequest({ port, method: 'POST', body: 'abcdefgh'.repeat(750), pace: { bytes: 2, everyMs: 20 }, closeWaitMs: 30_000 }));
     assert.equal(res.status, 408);
     assert.ok(res.closed);
-    assert.ok(got.length < got.indexOf('\r\n\r\n') + 4 + 72, 'the rest of the body is not sent');
+    assert.ok(got.length < got.indexOf('\r\n\r\n') + 4 + 6000, 'the rest of the body is not sent');
 });
 
 test('rawRequest catches up with what it sent too late', async () => {

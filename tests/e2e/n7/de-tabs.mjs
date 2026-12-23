@@ -1,6 +1,6 @@
 // n7/de-tabs.mjs: German, desktop, Admin, on from de-list: two tabs of one account (R4-3, D1), and a list belongs to the
 // account it was made for (R4-1, D4).
-import { ok, shared, port, H, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools, hold, settled, until } from './common.mjs';
+import { ok, shared, port, H, dir, restart, db, id, item, openRecs, setting, diff, pushes, session, tools, hold, settled, until, WAIT_MS } from './common.mjs';
 export async function run(S){
 let said; const {browser,page,errs,w,pause,scan,list,button,alert,heard,row,count,book,to,WHO,JOB,scanInto,note,inView,listOn,DISCARD,keptKeys,watch,losing,armLose}=S;
 // R4-3: two tabs of the same account keep one open booking each; the oldest opens first and says how many more wait
@@ -127,7 +127,10 @@ await page.click(DISCARD); await w(); ok((await alert())==='Nicht gespeichert. D
 ok(!verrs.length,'no script errors in the Viewer tab',verrs.join(' | '));
 
 // D2-D4: signing out. A Terminal tab that shows no list, while another one locks one.
-const t1=await page.context().newPage(); const t1errs=[]; t1.on('pageerror',e=>t1errs.push(e.message)); await t1.goto('/Terminal'); await settled(t1);
+// After 15 s its form would be free again by itself (pwa.js). That timer never ends here, so a sign-out asked for right after Cancel
+// can only go because Cancel freed the form.
+const t1=await page.context().newPage(); await t1.addInitScript(()=>{const start=window.setTimeout; window.setTimeout=(f,ms,...rest)=>ms===15000?0:start(f,ms,...rest);});
+const t1errs=[]; t1.on('pageerror',e=>t1errs.push(e.message)); await t1.goto('/Terminal'); await settled(t1);
 await page.bringToFront();
 await page.route('**/api/scan/move',r=>r.abort('connectionreset')); await scan('SFP-1G-LX'); await to('Abmelden Offline'); await book(); await page.unroute('**/api/scan/move');
 ok((await keptKeys()).length===1,'D2: locked and kept');
@@ -151,9 +154,9 @@ await t1.reload(); await settled(t1); // its sign-out form holds the token of th
 await t1.bringToFront(); let q=[]; let answered=0; const ask=d=>{q.push(d.type()); (q.length<3?d.dismiss():d.accept()).then(()=>{answered++;},()=>{});}; t1.on('dialog',ask);
 await t1.click('form[data-forget] button[type=submit]'); await until(()=>answered===1); await settled(t1);
 ok(q.join()==='beforeunload'&&t1.url().endsWith('/Terminal')&&(await keptKeys()).length===1,'D4: the Terminal tab without a list asks; Cancel: it stays, the booking is kept',q.join());
-await t1.focus('form[data-forget] button[type=submit]'); await t1.keyboard.press('Enter'); await until(()=>answered===2,12000); await settled(t1);
+await t1.focus('form[data-forget] button[type=submit]'); await t1.keyboard.press('Enter'); await until(()=>answered===2); await settled(t1);
 ok(q.join()==='beforeunload,beforeunload'&&t1.url().endsWith('/Terminal')&&(await keptKeys()).length===1,'D4: right after Cancel, Logout by keyboard asks again at once (not 15 s later)',q.join());
-await Promise.all([t1.waitForNavigation({timeout:12000}),t1.click('form[data-forget] button[type=submit]')]); await settled(t1); t1.off('dialog',ask);
+await Promise.all([t1.waitForNavigation({timeout:WAIT_MS}),t1.click('form[data-forget] button[type=submit]')]); await settled(t1); t1.off('dialog',ask);
 ok(q.length===3&&t1.url().includes('/Auth/Login')&&(await t1.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('it-scan-open-')))).length===0,'D4: and by tap at once too: Leave signs out and forgets the kept booking',q.join()+' '+t1.url());
 ok(!t1errs.length,'no script errors in the Terminal tab without a list',t1errs.join(' | ')); await t1.close();
 // the tab with the list still holds it in the page: leaving it asks, as the device keeps it no more

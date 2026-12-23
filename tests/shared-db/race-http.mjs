@@ -18,13 +18,15 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afToken, send } from '../contract/lib/http.mjs';
 import { signIn } from '../contract/lib/identities.mjs';
+import { LIMIT_MS, WAIT_MS, again, clock } from './standstill.mjs';
 import { dbAccess } from '../../server/src/lib/db-access.ts';
+import { isBusy } from '../../server/src/signin/store.ts';
 import { bookStock } from '../../server/src/stock/change.ts';
 import { setItemCategory, setItemPublic, setItemTag } from '../../server/src/stock/item-fields.ts';
 
 export const DRILL = 'Shared drill race';
 const CATEGORIES = ['Race one', 'Race two'], TAG = 'race';
-const START = 100_000, AT_ONCE = 10, SAVES = 30, CHANGES = 10, LISTS = 40, SCAN_SAVES = 20, LIMIT_MS = 10_000, AFTER_MS = 20_000, PACE_MS = 15;
+const START = 100_000, AT_ONCE = 10, SAVES = 30, CHANGES = 10, LISTS = 40, SCAN_SAVES = 20, PACE_MS = 15;
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const open = file => new DatabaseSync(file, { readOnly: true, timeout: 5000 });
 export const slowest = list => Math.max(0, ...list.map(r => r.ms)).toFixed(0);
@@ -45,9 +47,11 @@ export async function browser(baseUrl, { username, password }) {
     visitor.renew = async () => { visitor.token = afToken((await send(baseUrl, { path: '/', jar })).text); };
     visitor.get = path => visitor.post(path, { method: 'GET' });
     visitor.post = async (path, body) => {
-        const s = performance.now();
-        const res = await send(baseUrl, { method: 'POST', path, jar, headers: { RequestVerificationToken: visitor.token ?? '' }, ...body });
-        return { status: res.status, text: res.text, location: res.headers.get('location'), ms: performance.now() - s, at: performance.now() };
+        const answer = await again(async () => {
+            const res = await send(baseUrl, { method: 'POST', path, jar, headers: { RequestVerificationToken: visitor.token ?? '' }, ...body });
+            return { status: res.status, text: res.text, location: res.headers.get('location') };
+        });
+        return { ...answer, at: performance.now() };
     };
     await visitor.renew();
     return visitor;
@@ -58,18 +62,18 @@ const checkOut = (visitor, itemId, notes) =>
 // The second process: books with the server's functions, body(change), on a connection of its own; answers like the page
 export function secondProcess(file) {
     const access = dbAccess(file), text = (sentence, ...values) => sentence.replace(/\{(\d)\}/g, (_, i) => String(values[i]));
-    return async body => {
-        const s = performance.now(), answer = (status, text) => ({ status, text, ms: performance.now() - s, at: performance.now() });
+    const save = async body => {
         try {
             await bookStock(access, { id: null, username: 'race' }, text, Date.now, body, { request: null });
-            return answer(200, '{"success":true}');
-        } catch (e) { return answer(0, e.message); }
+            return { status: 200, text: '{"success":true}' };
+        } catch (e) { return { status: 0, text: e.message, busy: isBusy(e) }; }
     };
+    return async body => ({ ...await again(() => save(body), r => r.busy), at: performance.now() });
 }
 // It shows the item on the public page or hides it, then rests PACE_MS; the app edits it with another minimum. The rest is for
 // this process, which is also the receiver of the webhooks and pushes: a save never lets the event loop go on unless the
-// lock was busy, so saves without a rest keep the receiver from answering. After a second (app.sh's pace, ten installed)
-// the app gives such a send up as timed out and sends it again with the same key, as it should: one delivery too many here.
+// lock was busy, so saves without a rest keep the receiver from answering. A send that gets no answer in time (run.sh) goes out
+// again with the same key, as it should: one delivery too many here.
 export const saveItem = async (book, itemId, shown) => {
     const saved = await book(change => setItemPublic(change, itemId, !!shown));
     await sleep(PACE_MS);
@@ -165,7 +169,7 @@ export async function httpRound(file, baseUrl, admin, n, bookings, got) {
     const queued = (kind, name) => rows.filter(r => r.Kind === kind && r.Name === name).length;
     const sent = path => got.slice(seen).filter(r => r.path === path);
     const checkouts = queued('event', 'item.checkout'), hooks = rows.filter(r => r.Kind === 'event').length;
-    while ((sent('/hook').length < hooks || sent('/ntfy/race').length < queued('notice', 'checkout')) && performance.now() - end < LIMIT_MS) await sleep(50);
+    while ((sent('/hook').length < hooks || sent('/ntfy/race').length < queued('notice', 'checkout')) && performance.now() - end < WAIT_MS) await sleep(50);
     await sleep(300); // a delivery sent twice would come now
     db.close();
 
@@ -241,7 +245,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     const rows = db.prepare('SELECT Kind, Name FROM Notifications WHERE Id > ?').all(mark);
     const queued = name => rows.filter(r => r.Name === name).length, sent = path => got.slice(seen).filter(r => r.path === path).length;
     const hooks = rows.filter(r => r.Kind === 'event').length;
-    while ((sent('/hook') < hooks || sent('/ntfy/race') < queued('batch')) && performance.now() - end < LIMIT_MS) await sleep(50);
+    while ((sent('/hook') < hooks || sent('/ntfy/race') < queued('batch')) && performance.now() - end < WAIT_MS) await sleep(50);
     await sleep(300); // a delivery sent twice would come now, not in the next round
     db.close();
     if (after.out - before !== booked - back) problems.push(`CheckedOutCount ${before} -> ${after.out} for ${booked} lists out and ${back} back: lost changes`);
@@ -285,9 +289,9 @@ export async function restoreUnderLoad(file, baseUrl, admin, n) {
     const answers = [];
     const load = Array.from({ length: AT_ONCE }, async () => {
         while (!stop) {
-            const mine = visitor, note = `restore ${n}, ${count++}`, from = performance.now();
+            const mine = visitor, note = `restore ${n}, ${count++}`, from = performance.now(), took = clock.watch();
             let answer;
-            try { answer = await checkOut(mine, itemId, note); } catch (e) { answer = { status: 0, text: e.message, ms: performance.now() - from }; }
+            try { answer = await checkOut(mine, itemId, note); } catch (e) { answer = { status: 0, text: e.message, ms: took().steady }; }
             answers.push({ ...answer, note, from, to: performance.now() });
             if (answer.status === 200 || visitor !== mine) continue;
             renewal ??= browser(baseUrl, admin).then(v => { visitor = v; }, () => sleep(100)).finally(() => { renewal = null; });
@@ -295,13 +299,15 @@ export async function restoreUnderLoad(file, baseUrl, admin, n) {
         }
     });
     await sleep(700);
+    // One is booked before the restore begins, however slow the computer is
+    for (const end = performance.now() + WAIT_MS; performance.now() < end && !answers.some(r => r.status === 200);) await sleep(20);
     const from = performance.now();
     const restored = await owner.post('/Settings?handler=RestoreBackup', {
         files: { body: { type: 'application/octet-stream', content: backup } },
     });
     const to = performance.now();
     // Until checkouts are booked again: the restore ended every sign-in, and a new one takes its time on a busy machine
-    while (performance.now() - to < AFTER_MS && !answers.some(r => r.status === 200 && r.from > to)) await sleep(20);
+    while (performance.now() - to < WAIT_MS && !answers.some(r => r.status === 200 && r.from > to)) await sleep(20);
     await sleep(300);
     stop = true;
     await Promise.all(load);

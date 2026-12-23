@@ -3,7 +3,7 @@
 // working; a disabled key gets 403, an enabled one works again, a deleted one gets 401 (#65 step 7c: recorded against
 // the .NET handlers, unchanged once Node answers the keys and /api/v1 in step 7h).
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, out, summary } from './lib.mjs';
+import { open, ok, out, summary, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const dir = new URL(`./.data/${port}/`, import.meta.url).pathname, shots = out(port);
@@ -27,12 +27,12 @@ const use = async key => {
 };
 const row = () => page.locator('#ak-tbody tr', { hasText: 'E2E Key' });
 const reveal = async () => {
-  await page.locator('#ak-reveal:not(.d-none)').waitFor({ timeout: 10000 });
+  await page.locator('#ak-reveal:not(.d-none)').waitFor({ timeout: WAIT_MS });
   return page.inputValue('#ak-reveal-key');
 };
-// shows(selector): whether the list, drawn again after a click, shows it within 10 s (loadApiKeys empties the table
+// shows(selector): whether the list, drawn again after a click, shows it within WAIT_MS (loadApiKeys empties the table
 // first and fills it after the answer, so a count right after the click could see the empty table)
-const shows = selector => page.locator(selector).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+const shows = selector => page.locator(selector).first().waitFor({ timeout: WAIT_MS }).then(() => true, () => false);
 const click = async (button, answer) => {
   if (answer !== undefined) answers.push(answer);
   const reload = page.waitForResponse(r => r.url().endsWith('/api/apikeys') && r.request().method() === 'GET');
@@ -45,13 +45,13 @@ await page.fill('#ak-name', 'E2E Key');
 await page.click('button[onclick="createApiKey()"]');
 const first = await reveal();
 ok(/^inv_[A-Za-z0-9_-]{43}$/.test(first), 'create: the key is shown', first.slice(0, 8));
-await row().waitFor({ timeout: 10000 });
+await row().waitFor({ timeout: WAIT_MS });
 ok((await row().innerText()).includes(first.slice(0, 8)), 'create: the list shows its prefix only');
 ok(await use(first) === '200', 'create: the key works', await use(first));
 await page.reload();
 ok(await page.locator('#ak-reveal.d-none').count() === 1, 'create: the key is not shown again');
 // Only now: the screenshot is kept when a run fails, and must not show a key
-await row().waitFor({ timeout: 10000 });
+await row().waitFor({ timeout: WAIT_MS });
 await page.screenshot({ path: shots + 'apikeys-created.png' });
 
 await click('rotateApiKey', '1');
@@ -85,12 +85,12 @@ ok(await use(second) === '401 INVALID_API_KEY' && await use(first) === '401 INVA
 const drawn = await page.waitForFunction(() => {
   const body = document.getElementById('ak-tbody'), empty = document.getElementById('ak-empty');
   return (body.rows.length > 0 || !empty.classList.contains('d-none')) && ![...body.rows].some(r => r.textContent.includes('E2E Key'));
-}, null, { timeout: 10000 }).then(() => true, () => false);
+}, null, { timeout: WAIT_MS }).then(() => true, () => false);
 ok(drawn, 'delete: gone from the list');
 ok(db("SELECT count(*) AS n FROM ApiKeys WHERE Name = 'E2E Key'")[0].n === 0, 'delete: the row is gone');
 // The rotated key is still in the box until a reload: the kept screenshot must not show it
 await page.reload();
-await page.locator('#ak-tbody tr, #ak-empty:not(.d-none)').first().waitFor({ timeout: 10000 });
+await page.locator('#ak-tbody tr, #ak-empty:not(.d-none)').first().waitFor({ timeout: WAIT_MS });
 ok(await page.locator('#ak-reveal.d-none').count() === 1 && await page.inputValue('#ak-reveal-key') === '',
   'delete: no key shown before the screenshot');
 await page.screenshot({ path: shots + 'apikeys-deleted.png' });

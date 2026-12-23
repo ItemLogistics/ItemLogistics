@@ -9,6 +9,8 @@ import { setCookieRecord } from './headers.mjs';
 import { decodeEntities } from './digest.mjs';
 import { maskJson, maskText } from './mask.mjs';
 import { headerOf, rawRequest } from './raw-http.mjs';
+import { WAIT_MS } from './receiver.mjs';
+import { steadyClock } from './steady-clock.mjs';
 
 const WWWROOT = new URL('../../../src/InventoryStore.App/wwwroot/', import.meta.url).pathname;
 // Not part of the contract: the framing of the body, the time, and that the connection stays open, which some servers say
@@ -17,6 +19,8 @@ const staysOpen = (name, value) => name === 'connection' && value.toLowerCase() 
 const WRONG_TOKEN = 'A'.repeat(86);
 const LONG_TEXT = 2000;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// How long an answer took, as the records say it
+export const after = ms => (ms < 4500 ? 'at once' : ms < 15_000 ? 'about 5 s' : ms < 45_000 ? 'about 30 s' : 'later');
 
 // The files served without a sign-in: path under wwwroot -> bytes
 export const staticFiles = () => new Map(readdirSync(WWWROOT, { recursive: true, withFileTypes: true }).filter(f => f.isFile())
@@ -129,10 +133,14 @@ class HostingClient {
     async run(c) {
         if (c.seen) return this.seen(c);
         const request = await this.request(c);
-        // A refused body may break the connection before the answer is read: such a case is sent again
-        for (let tries = c.fill ? 5 : 1; ; tries--) {
+        if (c.timed) request.steady = await steadyClock();
+        // A refused body may break the connection before the answer is read: such a case is sent again. So is a timed one
+        // while which the computer stood still, so that its time says nothing: the wall clock and the one that stands
+        // still with the computer then give it two different labels
+        for (let tries = c.fill || c.timed ? 5 : 1; ; tries--) {
             const answer = await rawRequest(request);
-            if (answer.status !== null || tries <= 1) return this.record(c, answer);
+            const counts = c.timed ? after(answer.ms) === after(answer.steadyMs) : answer.status !== null;
+            if (counts || tries <= 1) return this.record(c, answer);
         }
     }
 
@@ -143,7 +151,7 @@ class HostingClient {
             record.body = this.body(headers, body, c);
         }
         if (c.shell) record.user = shellUser(body.toString('utf8'));
-        if (c.timed) Object.assign(record, { closed, after: ms < 4500 ? 'at once' : ms < 15_000 ? 'about 5 s' : ms < 45_000 ? 'about 30 s' : 'later' });
+        if (c.timed) Object.assign(record, { closed, after: after(ms) });
         if (alpn !== undefined) record.alpn = alpn;
         return record;
     }
@@ -218,7 +226,7 @@ class HostingClient {
         })));
         const wrong = tries.find(t => t.status !== 400 || !t.body.length);
         if (wrong) throw new Error(`${c.key}: a failed sign-in answered ${wrong.status}`);
-        for (const until = Date.now() + 5000; ;) {
+        for (const until = Date.now() + WAIT_MS; ;) {
             const client = readFileSync(this.logFile, 'utf8').slice(before).match(/sign-in brake: login from (.*?) waits 15 min/)?.[1];
             if (client !== undefined) return { ...record, client };
             if (Date.now() > until) throw new Error(`${c.key}: no line of the sign-in brake in the log`);

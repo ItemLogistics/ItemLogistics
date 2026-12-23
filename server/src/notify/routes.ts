@@ -44,7 +44,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         if (!admin(c)) return empty(c, 403);
         const settings = read(ntfySettings);
         if (!ntfyConfigured(settings)) return ok(c, { ok: false, code: 0 });
-        const answer = await post(ntfyPost(settings, TEST_PUSH, ctx.second), ctx.outbound);
+        const answer = await post(ntfyPost(settings, TEST_PUSH, ctx.second, ctx.limitMs), ctx.outbound);
         if ('error' in answer) {
             log('warn', 'ntfy test failed', { event: 'notify-test', target: ntfyName(settings), result: answer.error });
             return ok(c, { ok: false, code: 0 });
@@ -65,7 +65,7 @@ export function registerNotifyRoutes(app: Hono, ctx: NotifyContext | null, texts
         const t = texts.translator(language(c));
         if (target === undefined) return ok(c, { ok: false, status: 0, error: t('Endpoint not found.') });
         const body = envelope('test', ctx.now(), TEST_DATA);
-        const answer = await post(webhookPost(target, 'test', body, newKey(), ctx.second), ctx.outbound);
+        const answer = await post(webhookPost(target, 'test', body, newKey(), ctx.second, ctx.limitMs), ctx.outbound);
         if ('error' in answer) {
             log('warn', 'webhook test failed', { event: 'notify-test', target: webhookName(target), result: answer.error });
             return ok(c, { ok: false, status: 0, error: answer.error });

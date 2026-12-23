@@ -7,9 +7,10 @@
 //   ledger; one message per booking; the last state of both on the public page in place; every answer within 10 s. With UNSAFE=1 a save
 //   that reads outside the lock takes the place of the second process's, so the check must find lost changes (to see that it can).
 import { browser, open, repeated, saveItem, saveUnsafe, secondProcess, sleep, slowest } from './race-http.mjs';
+import { LIMIT_MS, WAIT_MS } from './standstill.mjs';
 
 const KIT = 'Shared kit race', DRILL = 'Kit drill race', TAPE = 'Kit tape race';
-const START = 100_000, AT_ONCE = 10, KITS = 48, SAVES = 30, LIMIT_MS = 10_000;
+const START = 100_000, AT_ONCE = 10, KITS = 48, SAVES = 30;
 
 // The kit and its two members, and kits that are counted when they come back; added by race.mjs seed
 export function seedKit(db, now, userId) {
@@ -86,7 +87,7 @@ export async function kitRound(file, baseUrl, admin, n, got) {
     const messages = [queued('event', 'kit.checkout'), queued('notice', 'checkout'), queued('notice', 'checkin'), queued('notice', 'lost')].join();
     if (messages !== [done.out, done.out, back, done.lost].join()) problems.push(`kit.checkout, checkout, checkin, lost: ${messages}, expected ${[done.out, done.out, back, done.lost]}`);
     const hooks = rows.filter(r => r.Kind === 'event').length, pushes = done.out + back + done.lost;
-    while ((sent('/hook') < hooks || sent('/ntfy/race') < pushes) && performance.now() - end < LIMIT_MS) await sleep(50);
+    while ((sent('/hook') < hooks || sent('/ntfy/race') < pushes) && performance.now() - end < WAIT_MS) await sleep(50);
     await sleep(300); // a delivery sent twice would come now, not in the next round
     if (sent('/hook') !== hooks || sent('/ntfy/race') !== pushes) problems.push(`${sent('/hook')} webhooks for ${hooks} events, ${sent('/ntfy/race')} pushes for ${pushes} notices; ${repeated(got.slice(seen))} webhooks came again with the same key`);
     db.close();

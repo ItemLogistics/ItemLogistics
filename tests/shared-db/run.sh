@@ -13,8 +13,9 @@ root=$(cd "$H/../.." && pwd)
 port=${PORT:-7191}
 export BASE_URL="http://127.0.0.1:$port"
 # The sender at the installed pace: at app.sh's, ten times as fast, a webhook is sent again after one second without an
-# answer, and on a busy computer the race stands still for longer than that
-export ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-1000}
+# answer, and on a busy computer the race stands still for longer than that. How long one send may take is set apart from it, a
+# minute: a standstill of 10 s would have it sent twice. That the webhooks come within 10 s is checked by race.mjs
+export ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-1000} ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS=${ITEMLOGISTICS_NODE_NOTIFY_TIMEOUT_MS:-60000}
 data="$E/.data/$port"
 
 trap '"$E/app.sh" stop "$port"; rm -rf "$data"' EXIT

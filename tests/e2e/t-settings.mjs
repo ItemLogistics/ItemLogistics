@@ -4,7 +4,7 @@
 // the windows of the locations, the public view's switch and the address of a tunnel, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules;
 // at last what the section of the safety data sheets says while its module is off.
 import { DatabaseSync } from 'node:sqlite';
-import { open, ok, summary, addUsers, signIn, session, PASS } from './lib.mjs';
+import { open, ok, summary, addUsers, signIn, session, PASS, WAIT_MS } from './lib.mjs';
 
 const port = +process.argv[2];
 const live = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -22,7 +22,7 @@ let accept = true;
 page.on('dialog', d => { asked.push(d.message()); return accept ? d.accept() : d.dismiss(); });
 const go = where => page.goto(`/Settings?tab=${where}`);
 const files = () => page.evaluate(() => [...document.scripts].map(s => s.src.match(/\/js\/(settings-[a-z-]+)\.js\?v=/)?.[1]).filter(Boolean).join());
-const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: 30000 });
+const modal = id => page.locator(`#${id}.show`).waitFor({ timeout: WAIT_MS });
 // Whether the condition comes true within 8 s
 const soon = async check => { for (let i = 0; i < 300; i++) { if (await check()) return true; await page.waitForTimeout(100); } return false; };
 const submit = locator => Promise.all([page.waitForNavigation(), locator.click()]);
@@ -99,7 +99,7 @@ for (const [tab, kind, name, prefix] of [['categories', 'category', 'e2e "cat"',
   if (kind === 'category') ok(await page.isChecked('#editCatLocationRequired') && await page.inputValue('#editCatColor') === '#dc3545', 'categories: and the colour and the location switch');
   await go(tab); await page.evaluate(p => pgSz(p, 100), `${prefix}s-pg`);
   const before = db('SELECT CategoryId FROM InventoryItems WHERE Id=?', item)[0].CategoryId;
-  await at('manage').click(); await page.locator(`#mgr-${prefix}-content:not(.d-none)`).waitFor({ timeout: 30000 });
+  await at('manage').click(); await page.locator(`#mgr-${prefix}-content:not(.d-none)`).waitFor({ timeout: WAIT_MS });
   await page.selectOption(`#mgr-${prefix}-add-select`, String(item)); await page.locator(`button[onclick="mgr${prefix === 'cat' ? 'Cat' : 'Tag'}AddItem()"]`).click();
   ok(await soon(async () => await page.locator(`#mgr-${prefix}-in-list button`).count() === 1), `${tab}: an item is put in`);
   await page.locator(`#mgr-${prefix}-in-list button`).click();
@@ -129,7 +129,7 @@ await openRename("E2E \\'Rack\\' <b>");
 await page.fill('#renameLocTo', 'E2E Rack'); ok(await page.locator('#renameLocWarning.d-none').count() === 1, 'a new name asks nothing');
 await submit(page.locator('#renameLocSubmit')); ok(places() === 'E2E Rack,E2E Shelf', 'a location is renamed', places());
 const stored = db('SELECT Id, Location FROM InventoryItems ORDER BY Id LIMIT 1')[0], placeOf = () => db('SELECT Location FROM InventoryItems WHERE Id=?', stored.Id)[0].Location;
-const openItems = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[onclick^=openManage]').click(); await page.locator('#mgr-content:not(.d-none)').waitFor({ timeout: 8000 }); };
+const openItems = async name => { await page.evaluate(() => pgSz('locs-pg', 100)); await place(name).locator('button[onclick^=openManage]').click(); await page.locator('#mgr-content:not(.d-none)').waitFor({ timeout: WAIT_MS }); };
 await openItems('E2E Shelf'); await page.selectOption('#mgr-add-select', String(stored.Id)); await page.locator('button[onclick="mgrAddItem()"]').click();
 ok(await soon(async () => await page.locator('#mgr-at-list button').count() === 1) && placeOf() === 'E2E Shelf', 'an item is put there');
 await page.locator('#mgr-at-list button').click();
