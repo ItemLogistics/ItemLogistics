@@ -84,6 +84,9 @@ test('the reader walks what the writer wrote and refuses what DER forbids', () =
     // An object identifier cut off inside an arc, or with a padded arc.
     assert.throws(() => oidText(read(Buffer.from('06022a86', 'hex'))), /cut off/);
     assert.throws(() => oidText(read(Buffer.from('06032a8001', 'hex'))), /not minimal/);
+    // One arc of many bytes would take time that grows with the square of its length
+    assert.match(oidText(read(tlv(0x06, Buffer.from(`${'ff'.repeat(63)}01`, 'hex')))), /^2\.\d+$/);
+    assert.throws(() => oidText(read(tlv(0x06, Buffer.from(`${'ff'.repeat(64)}01`, 'hex')))), /too long/);
 });
 
 test('bit strings: at most 7 unused bits, and those zero', () => {

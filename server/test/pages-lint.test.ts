@@ -158,8 +158,9 @@ function address(value: string): boolean {
 }
 const addressValues = (t: string): string[] => attributes(t)
     .filter((a) => ['href', 'src', 'action'].includes(a.name) && a.value.includes('${') && !address(a.value)).map((a) => a.text);
-// The project behind the push messages, on the tab "Notifications" of the Settings page
-const FOLLOWED = ['https://ntfy.sh'];
+// Links of the Settings page that open in a tab of their own: the project behind the push messages (tab "Notifications"), Serveo's
+// account and its console, and the terms of Let's Encrypt (tab "Network")
+const FOLLOWED = ['https://ntfy.sh', 'https://serveo.net', 'https://console.serveo.net', 'https://letsencrypt.org/repository/'];
 const followed = new RegExp(`<a href=(["'])(?:${FOLLOWED.map((url) => url.replaceAll('.', '\\.')).join('|')})\\1 target=\\1_blank\\1`, 'g');
 const internetAddresses = (text: string): string[] =>
     [...text.replace(followed, '').matchAll(/\b(?:src|href)\s*=\s*["']?\s*(?:https?:)?\/\//gi)].map((m) => m[0]);
@@ -234,8 +235,9 @@ test('the rules catch what they are for, and pass what is allowed', () => {
                 '<link href="${ctx.assets.asset(\'/css/a.css\')}">', '<a href="${update.url}">', "<a href='${localUrl(x)}'>", '<a href="${serverUrl(host, port)}">',
                 '<a href="${localUrl(x)}?r=${u}">', '<a title="${x}">', '<a href="/x">']],
         [internetAddresses, ['<script src="https://cdn.example/x.js">', '<a href=//other.example>', "<img SRC = 'http://x'>",
-            '<a href="https://ntfy.sh">', '<a href="https://ntfy.sh.example" target="_blank">', '<img src="https://ntfy.sh">'],
-            ['<a href="/x">', '<a title="https://x">', '<a href="https://ntfy.sh" target="_blank">']],
+            '<a href="https://ntfy.sh">', '<a href="https://ntfy.sh.example" target="_blank">', '<img src="https://ntfy.sh">',
+            '<a href="https://serveo.net">', '<a href="https://serveo.net.example" target="_blank">'],
+            ['<a href="/x">', '<a title="https://x">', '<a href="https://ntfy.sh" target="_blank">', '<a href="https://serveo.net" target="_blank">']],
     ];
     for (const [rule, bad, good] of cases) {
         for (const t of bad) assert.notDeepEqual(rule(t), [], `${rule.name} misses ${t}`);

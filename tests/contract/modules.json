@@ -200,6 +200,7 @@
       "modules/clients/store.ts",
       "modules/settings/categories.ts",
       "modules/settings/nav.ts",
+      "modules/settings/numbers.ts",
       "modules/settings/tabs.ts",
       "modules/stock/read-routes.ts",
       "pages/layout/flags.ts",
@@ -334,6 +335,7 @@
     ],
     "node": [
       "modules/reports/routes.ts",
+      "modules/settings/locations.ts",
       "modules/settings/module-sections.ts",
       "pages/layout/flags.ts",
       "routes/forwarded.ts",

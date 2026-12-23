@@ -142,9 +142,13 @@ export function children(node: Node): Node[] {
     return out;
 }
 
+/** No object identifier in use is near it. The work for one long arc grows with the square of its length. */
+const MAX_OID_BYTES = 64;
+
 /** The dotted text of an OBJECT IDENTIFIER element. */
 export function oidText(node: Node): string {
     if (node.tag !== 0x06 || node.content.length === 0) throw new Error('DER: not an object identifier');
+    if (node.content.length > MAX_OID_BYTES) throw new Error('DER: object identifier too long');
     const arcs: bigint[] = [];
     let value = 0n;
     let start = true;

@@ -259,9 +259,19 @@ is HMAC-SHA256 with a key from the PKCS#12 key derivation (SHA-256, 16-byte salt
 the empty password with a MAC, as `openssl pkcs12 -export -passout pass:` writes it. OpenSSL 3 reads it without
 `-legacy`, `node:tls` loads it, and so does Kestrel with no password set.
 
-`server/src/tls/pkcs12-read.ts` reads `.pfx` files for `import` and `init --from`: the MAC with SHA-1 or SHA-2, PBES2
-(PBKDF2 with SHA-1 or SHA-2; AES-CBC or 3DES), the older PKCS#12 3DES scheme, plain and shrouded key bags. RC2, RC4
-and PBMAC1 are refused with a hint; more than 10 million iterations are refused as well.
+`server/src/tls/pkcs12-read.ts` reads `.pfx` files, in DER or BER: the MAC with SHA-1 or SHA-2, PBES2 (PBKDF2 with SHA-1
+or SHA-2; AES-CBC or 3DES), the older PKCS#12 3DES scheme, plain and shrouded key bags. RC2, RC4 and PBMAC1 are refused
+with a hint. It has two users:
+
+- The certificate tool, for `import` and `init --from`. A file without a MAC is refused.
+- The form for a certificate file on the Settings page (`server/src/hosting/cert-file.ts`). A file without a MAC is
+  taken: Kestrel serves it too. So is one that fails only because of RC2, when it has a key and the password fits. The
+  check runs in the only thread of the server, so nothing in a file may make it work for long.
+
+The work of a file is limited: the iterations of every key derivation in it, times the blocks of the hash that the key
+needs, added up. More than 10 million are refused for the tool, more than 2.5 million for the form. 3DES takes three
+blocks for its key and IV, so its iterations count three times; AES-256 takes one block with SHA-256 and two with
+SHA-1. An empty password has two forms, and each one that is tried counts.
 
 ## How it is checked
 
