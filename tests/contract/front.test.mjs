@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadCases, loadRoutes } from './lib/cases.mjs';
-import { NOT_BUILT, caseFilter, inTables } from './lib/front.mjs';
+import { loadCases } from './lib/cases.mjs';
+import { caseFilter, inTables } from './lib/front.mjs';
 
 const TABLES = [
     { method: 'GET', pattern: '/Reports', page: true, aliases: ['/Reports/Index'] }, { method: 'GET', pattern: '/health' },
@@ -29,23 +29,22 @@ test('with .NET in front every case is asked; with Node the others are left out 
     const node = await caseFilter({ APP_FRONT: 'node', LEFT_OUT_FILE: join(dir, 'left') }, TABLES);
     t.mock.method(console, 'log', () => {});
     const cases = [{ path: '/health' }, { path: '/Settings' }, { path: '/api/tunnel/status' }, { path: '/css/x.css', route: '/{**file}' }, { path: '/no/such/route' }];
-    assert.deepEqual(cases.map(c => node.asks(c)), [true, false, false, true, true]);
+    assert.deepEqual(cases.map(c => node.asks(c)), [true, false, true, true, true]);
     // A form needs the token of the page it is sent from; without one, or as a GET, it does not
     const form = { method: 'POST', path: '/health' };
     assert.deepEqual([{ ...form, owner: '/Reports' }, { ...form, owner: '/Settings', csrf: false }, { path: '/health', owner: '/Settings' }, { ...form, owner: '/Settings' }]
         .map(c => node.asks(c)), [true, true, true, false]);
     node.leave(2);
     node.report();
-    assert.equal(node.left, 5);
-    assert.equal(readFileSync(join(dir, 'left'), 'utf8'), '5\n');
+    assert.equal(node.left, 4);
+    assert.equal(readFileSync(join(dir, 'left'), 'utf8'), '4\n');
 });
 
-test('with the tables of the server: every line of NOT_BUILT names a route, and most cases are asked', async () => {
-    const ids = loadRoutes().map(r => `${r.method} ${r.path}`);
-    for (const pattern of NOT_BUILT) assert.ok(ids.some(id => pattern.test(id)), String(pattern));
+test('with the tables of the server: most cases are asked, those of the tunnels among them', async () => {
     const node = await caseFilter({ APP_FRONT: 'node' });
     const cases = (await loadCases()).flatMap(a => a.cases);
     const asked = cases.filter(c => node.asks(c));
     assert.equal(asked.length + node.left, cases.length);
+    assert.ok(cases.filter(c => c.path.startsWith('/api/tunnel/')).every(c => asked.includes(c)));
     assert.ok(asked.some(c => c.path === '/health') && asked.length > cases.length / 2, `${asked.length} of ${cases.length} asked`);
 });
