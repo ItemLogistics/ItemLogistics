@@ -507,7 +507,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <h3>Importing clients from a CSV file</h3>
       <p>Admins and Managers can add many clients at once. On the <strong>Clients</strong> page click <strong>Import</strong> and choose a CSV file whose first row is a header:</p>
       <pre><code>FirstName,LastName,Number,Phone,Email,DateOfBirth,Address,Notes</code></pre>
-      <p>Only a name is required, and a single <code>Name</code> column works in place of first and last name. Dates of birth look like <code>1990-04-02</code> or <code>4/2/1990</code>. A client whose name is already on file is skipped, so importing the same file twice does not create duplicates. <code>Number</code> is the customer number. Rows that cannot be read, or with a customer number that already belongs to someone else, are reported by row number and the rest still import.</p>
+      <p>Only a name is required, and a single <code>Name</code> column works in place of first and last name. Dates of birth look like <code>1990-04-02</code> or <code>4/2/1990</code>. A client whose name is already on file is skipped, so importing the same file twice does not create duplicates. <code>Number</code> is the customer number. The separator and the encoding of the file can be the same as in the <a href="#csv">import of items</a>. Rows that cannot be read, or with a customer number that already belongs to someone else, are reported by row number and the rest still import.</p>
 
       <h3>Viewing a client's checkout history</h3>
       <p>Click any client row to open their contact card. Below the contact details (phone, email, address, etc.) you will see a <strong>Checkout History</strong> section listing every item that client has ever borrowed. The buttons above the list show everything or only one status, each with its number. Each row shows the item, the quantity, when it was checked out, and the status with the day it ended. Job number and kit are named below the item. <strong>Export CSV</strong> saves the list as you filtered it.</p>
@@ -980,7 +980,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>Requires Admin or Manager role. The Import button is not shown to Staff and Viewers. A file can have up to 2 MB, 5,000 rows and 15,000 tags (those of all rows counted together); split a longer list into several files.</p>
       <ol>
         <li>Go to <strong>Inventory</strong> and click <strong>Import</strong></li>
-        <li>Prepare a CSV file with commas or semicolons between the columns (spreadsheets with German settings write semicolons). The first row must be the header, and it decides which of the two separates the columns in the whole file. In Excel choose the file type <strong>CSV UTF-8</strong>, so that letters such as <code>ä</code> are kept:</li>
+        <li>Prepare a CSV file with commas or semicolons between the columns (spreadsheets with German settings write semicolons). The first row must be the header, and it decides which of the two separates the columns in the whole file. Files in UTF-8 are read, and also those Excel saves as plain <strong>CSV</strong> on a Western European system. For letters of other languages, such as <code>ł</code> or <code>ж</code>, choose the file type <strong>CSV UTF-8</strong> in Excel:</li>
       </ol>
       <pre><code>Type,Name,Quantity,MinimumQuantity,SKU,Location,Category,ExpiryDate,Description,ScanWarning,Tags</code></pre>
       <table>

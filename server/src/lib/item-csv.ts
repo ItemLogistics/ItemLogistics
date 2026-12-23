@@ -1,5 +1,6 @@
 // The records of the item import's CSV file (#65 step 10i). Not the clients' reader (lib/csv-read.ts, with the clients'
 // rules): that one opens a quoted part at any quotation mark, so a name such as Monitor 27" would swallow the rows behind it.
+// Both take the separator from itemCsvForm, each with its own rule for the quotation marks.
 //
 // - A comma or a semicolon separates the cells, one of them in the whole file: spreadsheets with German settings write the
 //   semicolon. The header line tells which (itemCsvForm); the other one is text. A record ends at CRLF, LF or CR outside
@@ -51,11 +52,14 @@ function at(pattern: RegExp, text: string, start: number): string {
     return pattern.exec(text)![0];
 }
 
-/** The header line has more semicolons than commas outside quotes: a semicolon separates the cells. Otherwise a comma does. */
-function separatorOf(text: string, start: number): Separator {
+/**
+ * The header line has more semicolons than commas outside quotes: a semicolon separates the cells. Otherwise a comma does.
+ * quotesAnywhere: a quoted part may open inside a cell too, as in the clients' reader.
+ */
+function separatorOf(text: string, start: number, quotesAnywhere: boolean): Separator {
     let commas = 0, semicolons = 0;
     for (let i = start, cellStart = true; i < text.length && text[i] !== '\r' && text[i] !== '\n';) {
-        if (cellStart && text[i] === '"') {
+        if ((cellStart || quotesAnywhere) && text[i] === '"') {
             do {
                 i = text.indexOf('"', i + 1) + 1;
                 if (i === 0) return semicolons > commas ? ';' : ','; // never closed
@@ -71,10 +75,10 @@ function separatorOf(text: string, start: number): Separator {
     return semicolons > commas ? ';' : ',';
 }
 
-export function itemCsvForm(text: string): ItemCsvForm {
+export function itemCsvForm(text: string, quotesAnywhere = false): ItemCsvForm {
     SEP_LINE.lastIndex = 0;
     const start = SEP_LINE.exec(text)?.[0].length ?? 0;
-    return { separator: separatorOf(text, start), start, line: start === 0 ? 1 : 2 };
+    return { separator: separatorOf(text, start, quotesAnywhere), start, line: start === 0 ? 1 : 2 };
 }
 
 /** The records from the header on in the order of the file, one at a time, so that a long file can be read in turns. Throws BadQuote. */

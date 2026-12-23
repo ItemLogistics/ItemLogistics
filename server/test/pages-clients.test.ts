@@ -152,12 +152,28 @@ test('an import of a file in UTF-16, with numbers from a template', async (t) =>
     assert.equal(rows(file, 'SELECT count(*) AS n FROM Clients')[0]!['n'], 4);
 });
 
-test('no file, an empty one, one over 2 MB or no form at all: one message, nothing imported', async (t) => {
+test('an import of a file as a German spreadsheet saves it: semicolons, in Windows-1252 or UTF-8', async (t) => {
     const file = database(t);
     const { send } = serve(file);
+    const upload = async (bytes: Uint8Array) => messages(await send(IMPORT, { method: 'POST', body: form(bytes) }));
+    const csv = (name: string): string => `Name;Number;Address;Notes;DateOfBirth\r\n${name};K-${name.length};"Straße 5; Köln, Süd";1.000,50 €;2.4.1990\r\nAda Example;;;;\r\n`;
+    const windows1252 = Buffer.from(csv('Jörg Weiß').replaceAll('€', '\x80'), 'latin1');
+    for (const bytes of [windows1252, Buffer.from(csv('Zoë Ł')), Buffer.from(`\ufeff${csv('Änne')}`)])
+        assert.deepEqual(await upload(bytes), { imported: '1 client imported, 1 skipped because the name is already on file.' });
+    const saved = rows(file, 'SELECT FirstName f, LastName l, Address a, Notes n, DateOfBirth d FROM Clients WHERE Id > 2 ORDER BY Id').map((r) => Object.values(r));
+    const rest = ['Straße 5; Köln, Süd', '1.000,50 €', '1990-04-02'];
+    assert.deepEqual(saved, [['Jörg', 'Weiß', ...rest], ['Zoë', 'Ł', ...rest], ['Änne', null, ...rest]]);
+});
+
+test('no file, an empty one, one over 2 MB, one that is no text or no form at all: one message, nothing imported', async (t) => {
+    const file = database(t);
+    const { send } = serve(file);
+    const utf16 = (separator: string): Buffer => Buffer.from(`Name${separator}Number\r\nSäm${separator}1\r\nKim${separator}2\r\n`, 'utf16le');
     const big = `Name\n${'x'.repeat(2 * 1024 * 1024)}\n`;
     for (const [what, body, headers] of [
         ['no file', form(null), {}], ['an empty file', form(''), {}], ['2 MB', form(big), {}], ['far more', form(big.repeat(3)), {}],
+        ['UTF-16 without a mark, semicolons', form(utf16(';')), {}], ['with commas', form(utf16(',')), {}], ['high byte first', form(utf16(';').swap16()), {}],
+        ['one NUL in UTF-8', form('Name\nSam\0\n'), {}],
         ['text in its place', form(null, { csvFile: 'Name\nX\n' }), {}], ['another type', 'csvFile=x', { 'Content-Type': 'application/x-www-form-urlencoded' }],
         ['no parts', 'Name', { 'Content-Type': 'multipart/form-data; boundary=x' }], ['no boundary', 'Name', { 'Content-Type': 'multipart/form-data' }],
     ] as const)
@@ -179,14 +195,17 @@ test('a long message is cut, so that the address fits into a header', async (t) 
     }
 });
 
-test('who may import: another role goes to the sign-in page, a post without the handler is 404; busy and late requests save nothing', async (t) => {
+test('who may import: another role gets 403 and the reason, a post without the handler is 404; busy and late requests save nothing', async (t) => {
     const file = database(t);
     const { send } = serve(file);
     const body = () => form('Name\nNew One\n');
     for (const roles of ['Staff', 'Viewer']) {
-        const res = await send(IMPORT, { method: 'POST', roles, body: body() });
-        assert.deepEqual([res.status, res.headers.get('location')], [302, '/Auth/Login'], roles);
+        for (const [lang, error] of [['en', 'You do not have permission to do that.'], ['de', 'Dafür fehlt die Berechtigung.']] as const) {
+            const res = await send(IMPORT, { method: 'POST', roles, lang, body: body() });
+            assert.deepEqual([res.status, res.headers.get('location'), await res.json()], [403, null, { error }], roles);
+        }
     }
+    for (const roles of ['Admin', 'Manager']) assert.equal((await send(IMPORT, { method: 'POST', roles, body: form(null) })).status, 302, roles);
     assert.equal((await send(IMPORT, { method: 'POST', roles: null, body: body() })).status, 403);
     for (const path of ['/Clients', '/Clients?handler=', '/Clients?handler=Other']) assert.equal((await send(path, { method: 'POST', body: body() })).status, 404, path);
     const busy = { problem: 'The data is in use right now. Try again.' };

@@ -64,6 +64,7 @@ function importWindow(ctx: PageContext, { templates }: ClientsView): Html {
                     <p class="text-muted small mb-3">
                         ${t('CSV columns (header row required):')}<br />
                         <code>FirstName, LastName, Number, Phone, Email, DateOfBirth, Address, Notes</code><br />
+                        ${t('A comma or a semicolon separates the columns.')}<br />
                         ${THtml('Only a name is needed, and a single <code>Name</code> column also works.')}
                         ${t('Dates look like 1990-04-02 or 4/2/1990.')} ${t('Clients whose name is already on file are skipped.')}
                         ${THtml('<code>Number</code> is the customer number. Each one belongs to one client only.')}
