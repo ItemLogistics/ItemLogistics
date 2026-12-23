@@ -7,10 +7,10 @@
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
 // their scripts. Not of reports: its scripts are on its own page only, which is not there while it is off.
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
-// when a script binds it with addEventListener. The ones of the kits that still are, in the item and the edit window, are in
-// KNOWN with the request each sends.
+// when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
+// the rest of the kit; both are done at the end.
 // A module missing from the settings is off or on as its default, so all twelve are written, and put back at the end.
-import { open, ok, summary, dbFile, settled, watchCalls } from './lib.mjs';
+import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
 const port = +process.argv[2];
@@ -98,9 +98,9 @@ async function tour(on) {
   ok((await page.locator('#view-modal-body').innerText()).includes(`${client.first} ${client.last ?? ''}`.trim()), `${at}: the name`);
   await loaded('#client-history tbody tr', '#view-modal-body p.text-danger');
   at = 'edit client'; await page.click('#view-edit-btn'); await shown('opens', '#edit-firstname'); await done();
-  ok(await page.inputValue('#edit-firstname') === client.first, `${at}: shows the client`); await loaded('#edit-firstname', '#clientEditModal #edit-alert');
+  ok(await page.inputValue('#edit-firstname') === client.first, `${at}: shows the client`); await loaded('#edit-firstname', '#client-edit-alert');
   await go('/Clients'); at = 'new client'; await page.locator('button[onclick="openClientEdit(null)"]').first().click(); await shown('opens', '#edit-firstname'); await done();
-  await loaded('#edit-firstname', '#clientEditModal #edit-alert');
+  await loaded('#edit-firstname', '#client-edit-alert');
   await go('/Terminal');
   for (const [what, item] of items) {
     at = `Terminal, ${what}`; await page.fill('#term-search-input', item.sku); await page.press('#term-search-input', 'Enter');
@@ -118,36 +118,26 @@ const run = async on => {
   await settled(page);
   return { asked, errors: [...new Set(errors)], controls };
 };
-// With kits off a kit that is out can still come back. The other controls of the kits are of no use then, as each request
-// is refused, but the two windows show them all the same: known, not repaired here. One that goes must leave this list too.
+// With kits off a kit that is out can still come back
 const BACK = ['handleKitCheckin', 'termKitCheckin'];
-const KNOWN = {
-  controls: ['handleKitCheckout', 'handleKitLost', 'changeKitMemberQty', 'removeKitMember', 'onKitSearchInput'],
-  asked: ['Check Out: POST /api/inventory/kit/checkout 404', 'Mark Lost: POST /api/inventory/kit/lost 404',
-    ...['quantity', 'unlink', 'link'].flatMap((path, i) => [`${['Per kit', 'Remove', 'Add'][i]}: POST /api/inventory/kit/${path} 404`,
-      `${['Per kit', 'Remove', 'Add'][i]}: GET /api/inventory/kit/{id}/components 404`])],
-};
-// Uses each of them, as far as it is there; what it asked for
-async function useKitControls(kit) {
-  const found = [];
-  const use = async (what, selector, act) => {
-    const control = page.locator(selector).filter({ visible: true }).first();
-    if (!await control.count()) return;
-    at = what; asked = []; await act(control); await settled(page);
-    found.push(...list(asked.filter(r => OWN.test(r.path))).map(line => line.replace(/\/\d+\//, '/{id}/')));
-  };
-  await go('/Inventory?open=' + kit.id); await shown('its content', '#modal-content');
-  await use('Check Out', 'button[onclick="handleKitCheckout()"]', async button => { await page.fill('#kit-co-by', 'Sam'); await button.click(); });
-  await use('Mark Lost', 'button[onclick^="handleKitLost("]', button => button.click());
-  await go('/Inventory'); await page.evaluate(id => openEditModal(id), kit.id); await shown('its content', '#edit-form');
-  await use('Per kit', 'input[onchange^="changeKitMemberQty("]', async input => { await input.fill('2'); await input.press('Tab'); });
-  await use('Remove', 'button[onclick^="removeKitMember("]', button => button.click());
-  await use('Add', '#edit-kit-search', async input => {
-    await input.fill(items[0][1].name); await page.locator('#edit-kit-dd > div').first().waitFor(); await page.locator('#edit-kit-dd > div').first().dispatchEvent('mousedown');
-  });
-  return found;
+// With all modules off: saves the kit in its edit window, which shows nothing of what is in it, and checks one in
+async function useKit({ id }) {
+  const kit = () => db('select MinimumQuantity least, AllowPartial partial from InventoryItems where Id=?', id)[0];
+  const members = () => JSON.stringify(db('select * from KitComponents where KitItemId=? order by Id', id));
+  const out = () => db('select Id id from KitCheckouts where KitItemId=? and CheckedInAt is null and IsLost=0 order by Id', id).map(k => k.id);
+  const held = members(), first = out()[0], count = out().length;
+  for (const partial of [1, 0]) {
+    db('update InventoryItems set AllowPartial=? where Id=?', partial, id);
+    await go('/Inventory'); at = 'edit window, kits off'; await page.evaluate(i => openEditModal(i), id); await shown('its content', '#edit-form');
+    await page.fill('#edit-min-quantity', String(7 + partial)); await page.click('#edit-save-btn');
+    ok(await until(() => kit().least === 7 + partial) && kit().partial === partial && members() === held, `${at}: saves the kit, and what is in it stays (${partial})`, JSON.stringify(kit()));
+    await settled(page);
+  }
+  await go('/Inventory?open=' + id); at = 'item window, kits off'; await shown('its content', '#modal-content');
+  await page.locator(`button[onclick="handleKitCheckin(${first})"]`).click();
+  ok(await until(() => out().length === count - 1) && !out().includes(first), `${at}: a kit that is out comes back`, out().join());
+  await shown('says so', '#modal-alert.alert-success');
 }
-const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const list = answers => [...new Set(answers.map(r => `${r.at}: ${r.method} ${r.path} ${r.status}`))];
 set('module.kits.reconcile', 'true');
 try {
@@ -171,9 +161,9 @@ try {
   const unknown = gone.filter(([name]) => !MODULE_CONTROL.test(name));
   ok(unknown.length === 0, 'every control that goes with the modules is known as one', unknown.map(([name, at]) => `${at}: ${name}`).join(' | '));
   const left = [...off.controls].filter(([name]) => MODULE_CONTROL.test(name) && !BACK.includes(name));
-  ok(same(left.map(([name]) => name), KNOWN.controls), 'all off: no control of a module, but the known ones of the kits', left.map(([name, at]) => `${at}: ${name}`).join(' | '));
-  const refused = await useKitControls(items[2][1]);
-  ok(same(refused, KNOWN.asked), 'all off: these are refused, as known', refused.join(' | '));
+  ok(left.length === 0, 'all off: no control of a module', left.map(([name, at]) => `${at}: ${name}`).join(' | '));
+  asked = []; await useKit(items[2][1]);
+  const refused = list(asked.filter(r => r.status >= 400)); ok(refused.length === 0, 'all off: none of it is refused', refused.join(' | '));
   ok((await page.request.get('/Reports')).status() === 404, 'all off: the Reports page is not there');
   await go('/'); ok(await page.locator('a[href^="/Reports"]').count() === 0, 'all off: no link leads to it');
 } finally {
