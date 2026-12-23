@@ -30,6 +30,7 @@ s_install() {
   expect "current points at v1" "$(current)" "releases/$V1"
   expect "updater points at v1" "$(updater)" "releases/$V1"
   pid=$(main_pid)
+  own_libraries "on v1"
   expect "the app runs as itemlogistics" "$(ps -o user= -p "$pid")" itemlogistics
   check "the program runs from the release" sh -c "readlink /proc/$pid/exe | grep -qx '$OPT/releases/$V1/node/node'"
   check "the service user cannot write /opt/itemlogistics" sh -c "! runuser -u itemlogistics -- touch $OPT/ctest"

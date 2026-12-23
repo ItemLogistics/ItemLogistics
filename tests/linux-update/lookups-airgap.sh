@@ -246,13 +246,22 @@ EOF
   # The stop: threads that wait for a name hold a process back, so it ends itself (a new start: no service is marked down)
   check "a new start" systemctl restart itemlogistics
   check "healthy" wait_health 30
-  for b in $BARCODES; do (look admin "/api/barcode-lookup?barcode=$b" "/tmp/storm/stop-$b" >/dev/null) & done
-  (look admin "/api/barcode-lookup?barcode=$ISBN" /tmp/storm/stop-isbn >/dev/null) &
+  # Codes without a row of product data: one that has a row is answered from it, without a lookup
+  asked=
+  for b in 4711000000130 4711000000147 4711000000154 4711000000161 4711000000178 9784711000075; do
+    (look admin "/api/barcode-lookup?barcode=$b" "/tmp/storm/stop-$b" >"/tmp/storm/stop-$b.time") &
+    asked="$asked $!"
+  done
   sleep 2
+  open=0
+  for p in $asked; do ! kill -0 "$p" 2>/dev/null || open=$((open + 1)); done
+  expect "six barcode lookups still wait for their names after 2 s" "$open" 6
   old=$(main_pid)
-  took=$(timed_restart)
-  check "systemctl restart while names are looked up: within 6 s ($took ms)" test "${took:-99999}" -le 6000
-  wait
+  # SIGKILL from the server itself: only with a lookup open (server/src/front/stop.ts)
+  stop_and_start "while names are looked up" 'success 2 9'
+  # shellcheck disable=SC2086 # process ids
+  wait $asked
+  expect "  ... none of the six was answered" "$(cut -c1-3 /tmp/storm/stop-*.time | sort | uniq -c | tr -s ' \n' ' ')" ' 6 000 '
   check "  ... the server of before ($old) is gone" sh -c "! kill -0 $old 2>/dev/null"
   expect "  ... nothing had to be killed by systemd" "$(journalctl -u itemlogistics --no-pager -o cat | grep -cE 'timed out|Killing process' || true)" 0
   check "  ... healthy again" wait_health 30

@@ -14,6 +14,7 @@ runs_dotnet() { expect "$1: the server is the one with .NET" "$(program)" "$OPT/
 runs_node() {
   expect "$1: the server is Node" "$(program)" "$OPT/releases/$V2/node/node"
   expect "$1:   ... and the only process of the unit" "$(processes_of itemlogistics | wc -l)" 1
+  own_libraries "$1"
 }
 # rows: every table with its number of rows. NodeState holds what the server keeps for itself (times of its own work).
 rows() {
@@ -141,19 +142,22 @@ s_back_by_hand() {
   # What the next update would do: the release before last is gone
   rm -rf "${OPT:?}/releases/$N1"
 
-  check "1. stopped" systemctl stop itemlogistics
+  check "1. the package is whole" sh -c 'cd /root/pkgs/n1 && sha256sum -c itemlogistics-*-linux-x64.tar.gz.sha256'
+  check "2. stopped" systemctl stop itemlogistics
   cp -a "$DATA" /root/itemlogistics-data
   (cd "$DATA" && rm -f inventory.db inventory.db-wal inventory.db-shm inventory.db-journal \
     .sessions-carry.json .sessions-carry.json.new .sessions-carry.json.applying)
+  # 3. The set
   cp -a /root/set/inventory.db* "$DATA/" && cp -a /root/set/data/. "$DATA/" && chown -R itemlogistics: "$DATA"
   if [ -d /root/set/ca ]; then cp -a /root/set/ca/. "$UPD/ca/"; fi
   mkdir -p "$OPT/releases/$N1"
-  check "3. the package unpacked as a release" tar -xzf "$(echo /root/pkgs/n1/itemlogistics-*-linux-x64.tar.gz)" --strip-components=1 -C "$OPT/releases/$N1" app
+  check "4. the package unpacked as a release" tar -xzf "$(echo /root/pkgs/n1/itemlogistics-*-linux-x64.tar.gz)" --strip-components=1 -C "$OPT/releases/$N1" app
+  # 5. The link and the units
   ln -sfn "releases/$N1" "$OPT/current"
   (cd "$OPT/current/system" && cp itemlogistics.service itemlogistics-update-resume.service /etc/systemd/system/)
   systemctl daemon-reload
-  check "5. the sign-ins ended" sh -c "cd / && runuser -u itemlogistics -- $OPT/current/node/node $OPT/current/node/server.mjs migrate --for-restore --db $DATA/inventory.db"
-  check "6. started" systemctl start itemlogistics
+  check "6. the sign-ins ended" sh -c "cd / && runuser -u itemlogistics -- $OPT/current/node/node $OPT/current/node/server.mjs migrate --for-restore --db $DATA/inventory.db"
+  check "7. started" systemctl start itemlogistics
   check "healthy" wait_health 60
   runs_dotnet "back by hand"
   expect "the data of the set" "$(marker before)$(marker after)" kept

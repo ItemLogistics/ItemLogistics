@@ -148,8 +148,9 @@ One program answers now, `node/node`; the .NET app is gone from the package (#65
 the commands on the server stay as they are. What changes:
 
 - **Sign-ins** in the database go on. Only who comes directly from `v26.1218.0849-il` signs in once more (above).
-- **The log** has the server's own lines only, one JSON object each, in the journal and in the log file. The word `Node: `
-  that stood before them is gone, and so are .NET's own lines: change a search or an alarm that looks for either.
+- **The log** has the server's own lines only. In the journal a line is one JSON object; in the log file the time and the level,
+  in the form they always had, and `[main] server - ` stand before it. The word `Node: ` before the JSON object is gone, and so are
+  .NET's own lines: change a search or an alarm that looks for either.
 - **Going back** to the last release with .NET is `sudo itemlogistics-update rollback`, with or without the data, as after
   any update, as long as it is the release before the running one. Do not remove .NET's libraries (`libicu`, `libssl`)
   from the server, nor `keys/` and `zones.json` from the data folder, while that way back is wanted: the release with .NET
@@ -356,25 +357,34 @@ sign-in deletes it.
 `rollback` knows only the release before the running one, and `apply` and `install.sh` refuse an older package. So from
 the second release without .NET on, a release with .NET comes back by hand only, on the data its last backup set holds:
 what was entered since is lost. Only the newest five sets are kept, so right after the update from the last release with
-.NET, copy that set to a safe place, beside the package of that release:
+.NET, copy that set to a safe place, with the package of that release and its `.sha256` file:
 
 ```bash
 sudo cp -a /var/lib/itemlogistics-update/backups/<old version>-to-<new version>-<time> /root/
+sudo cp itemlogistics-<old version>-linux-x64.tar.gz itemlogistics-<old version>-linux-x64.tar.gz.sha256 /root/
 ```
+
+Nothing checks the package's signature on this way, so keep the files where only root can change them.
 
 To go back (`<old version>` is the release with .NET; .NET's libraries must be installed, [install.md](install.md#requirements)):
 
-1. Stop the app and keep the present data: `sudo systemctl stop itemlogistics`, then
+1. Check the package, and go on only if it says `OK`:
+
+   ```bash
+   sudo sh -c 'cd /root && sha256sum -c itemlogistics-<old version>-linux-x64.tar.gz.sha256'
+   ```
+
+2. Stop the app and keep the present data: `sudo systemctl stop itemlogistics`, then
    `sudo cp -a /var/lib/itemlogistics /root/itemlogistics-data`.
-2. Put the kept set back: step 3 of "When resume fails" below, with that set.
-3. Unpack the package with .NET as a release:
+3. Put the kept set back: step 3 of "When resume fails" below, with that set.
+4. Unpack the package with .NET as a release:
 
    ```bash
    sudo mkdir -p /opt/itemlogistics/releases/<old version>
-   sudo tar -xzf itemlogistics-<old version>-linux-x64.tar.gz --strip-components=1 -C /opt/itemlogistics/releases/<old version> app
+   sudo tar -xzf /root/itemlogistics-<old version>-linux-x64.tar.gz --strip-components=1 -C /opt/itemlogistics/releases/<old version> app
    ```
 
-4. Set the link and the units:
+5. Set the link and the units:
 
    ```bash
    sudo ln -sfn releases/<old version> /opt/itemlogistics/current
@@ -382,8 +392,8 @@ To go back (`<old version>` is the release with .NET; .NET's libraries must be i
    sudo systemctl daemon-reload
    ```
 
-5. End the sign-ins the set brought back, with the command of "A database put back by hand" below.
-6. `sudo systemctl start itemlogistics`, then `sudo itemlogistics-update status`.
+6. End the sign-ins the set brought back, with the command of "A database put back by hand" below.
+7. `sudo systemctl start itemlogistics`, then `sudo itemlogistics-update status`.
 
 ## After a power cut
 

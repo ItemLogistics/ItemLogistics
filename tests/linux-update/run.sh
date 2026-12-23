@@ -18,7 +18,8 @@
 #
 # Every container is named il-ctest-<distro>-<scenario>; only those are removed. There are two images per distribution,
 # built once with network (apt, the README's packages and systemd): il-ctest-<distro> has the ICU library, which a release
-# with .NET needs, and runs what installs one; il-ctest-<distro>-bare is without it and runs everything else. PREFIX=<name>
+# with .NET needs, and runs what installs one; il-ctest-<distro>-bare is without it and runs everything else. OpenSSL's
+# library is in both: systemd, curl and openssl use it. PREFIX=<name>
 # replaces il-ctest, for a run beside another one. SOAK_MINUTES=60 keeps the server of the scenario
 # service busy for an hour (default 1) before its memory is read. The containers run with --network none.
 # systemd runs as PID 1 with CAP_SYS_ADMIN and CAP_SYS_PTRACE added (no --privileged, private cgroup namespace): the

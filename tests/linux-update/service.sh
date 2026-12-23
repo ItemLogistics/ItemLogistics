@@ -1,8 +1,8 @@
 # The server as a service of systemd, and the reset of the admin password on the server (#65 step 13b;
 # docs/linux-tests.md), sourced by scenarios.sh after n1.sh, notify.sh and lookups-airgap.sh, whose helpers it uses.
 # - service: one process under the product's unit, that said it is ready; the log file and the journal hold the same lines,
-#   warnings with their priority; seven quick restarts; a certificate file that cannot be read leaves port 5050 working; a restart with an
-#   upload under way ends within 6 s; the memory after $SOAK_MINUTES of pages and bookings; then the unit of the test
+#   warnings with their priority; seven quick restarts; a certificate file that cannot be read leaves port 5050 working; a stop and a start
+#   with an upload under way take less than 6 s, and the server ends by itself, without an error; the memory after $SOAK_MINUTES of pages and bookings; then the unit of the test
 #   instance (.forgejo/deploy/inventar.service), which starts the start script and takes the ready message from its main
 #   process only.
 # - admin-reset: linux/system/reset-admin-password.sh as an admin runs it, without DATA_DIR and PORT.
@@ -47,11 +47,32 @@ same_lines() {
 }
 # The processes of the unit $1, one line each
 processes_of() { cat "/sys/fs/cgroup$(systemctl show -p ControlGroup --value "$1")/cgroup.procs"; }
-# timed_restart: systemctl restart; the milliseconds it took, and a failure when it failed
-timed_restart() {
+# stop_and_start "<while what>" "<how it has to end>": what `systemctl restart` does, in two steps, because the next start
+# sets the result back that systemd keeps of the process. The end is `<Result> <ExecMainCode> <ExecMainStatus>`:
+# `success 1 0` is an exit with 0, `success 2 9` the server's own SIGKILL while a name lookup is open.
+stop_and_start() {
+  before=$(main_pid)
   s=$(date +%s%3N)
-  systemctl restart itemlogistics || return 1
-  echo $(($(date +%s%3N) - s))
+  check "$1: systemctl stop" systemctl stop itemlogistics
+  ended=$(for p in Result ExecMainCode ExecMainStatus; do systemctl show -p "$p" --value itemlogistics; done | paste -sd' ')
+  check "$1: systemctl start" systemctl start itemlogistics
+  took=$(($(date +%s%3N) - s))
+  check "  ... both within 6 s ($took ms)" test "$took" -le 6000
+  expect "  ... how the server ended (result, code, status)" "$ended" "$2"
+  stopped_cleanly "  ... its log" "$before"
+}
+# stopped_cleanly "<what>" <process id>: the last line of that server says that it stopped, and it logged no error
+stopped_cleanly() {
+  journalctl --sync
+  journalctl _SYSTEMD_UNIT=itemlogistics.service "_PID=$2" --no-pager -o cat >/tmp/ctest-ended
+  has "$1: 'stopped' is the last line" "$(tail -n 1 /tmp/ctest-ended)" '"level":"info","msg":"stopped"'
+  expect "$1: no error" "$(grep -c '"level":"error"' /tmp/ctest-ended || true)" 0
+}
+# own_libraries "<when>": the server uses the ICU and OpenSSL that are part of Node, not those of the system
+own_libraries() {
+  cp "/proc/$(main_pid)/maps" /tmp/ctest-maps
+  expect "$1: of Node, ICU and OpenSSL the server has loaded only the program Node" \
+    "$(grep -oE '/(node|lib(icu|ssl|crypto)[^/ ]*)$' /tmp/ctest-maps | sort -u | tr '\n' ' ')" '/node '
 }
 # One browser of the soak: pages, files, a list as CSV and bookings, one after the other until the time $1 (seconds)
 soak() {
@@ -78,25 +99,25 @@ s_service() {
   check "an item to book" new_item
   ITEM=$(item_id)
 
-  # A slow upload: 20 KB/s, so it takes minutes; the restart ends it
+  # A slow upload: 20 KB/s, so it takes minutes; the stop ends it. (An empty Expect: no "100 Continue", which curl would report as the status)
   head -c 20000000 /dev/zero | tr '\0' 'x' >/tmp/upload.csv
-  curl -s -o /tmp/upload.out -w '%{http_code}' --limit-rate 20K -b "$JARS/admin" --max-time 120 \
+  curl -s -o /tmp/upload.out -w '%{http_code}' --limit-rate 20K -b "$JARS/admin" --max-time 120 -H 'Expect:' \
     -H "RequestVerificationToken: $(cat "$JARS/admin.token")" -F 'csvFile=@/tmp/upload.csv;type=text/csv' \
     "$URL/api/inventory/import" >/tmp/upload.code 2>/dev/null &
   upload=$!
   sleep 3
   check "an upload is under way" kill -0 "$upload"
-  took=$(timed_restart)
-  check "systemctl restart with the upload open: within 6 s ($took ms)" test "${took:-99999}" -le 6000
+  stop_and_start "with the upload open" 'success 1 0'
   check "healthy" wait_health 30
   wait "$upload" 2>/dev/null
-  has "the server stopped by itself, not by a signal of systemd" "$(systemctl show -p Result itemlogistics)" 'Result=success'
+  expect "  ... the upload was cut, not answered" "$(cat /tmp/upload.code)" 000
   expect "no kill after a time limit" "$(journalctl -u itemlogistics --no-pager -o cat | grep -c 'timed out\|Killing process' || true)" 0
 
-  ok7=0
+  ok7=0 pids7=
   s=$(date +%s)
-  for i in 1 2 3 4 5 6 7; do systemctl restart itemlogistics && ok7=$((ok7 + 1)); done
+  for i in 1 2 3 4 5 6 7; do pids7="$pids7 $(main_pid)"; systemctl restart itemlogistics && ok7=$((ok7 + 1)); done
   expect "seven restarts in a row within $(($(date +%s) - s)) s: each one starts it" "$ok7" 7
+  for p in $pids7; do stopped_cleanly "  ... server $p" "$p"; done
   check "healthy" wait_health 30
 
   # A certificate file that is none: one error line, and the server goes on without HTTPS
@@ -127,9 +148,12 @@ s_service() {
     "$(cat /tmp/soak-[1-4] | grep -c '^booking 200$') $(cat /tmp/soak-[1-4] | grep -c '^booking 200$')"
   rss=$(awk '/^VmRSS/ { print int($2 / 1024) }' "/proc/$(main_pid)/status")
   check "then the server has less than 300 MB of memory ($rss MB)" test "$rss" -lt 300
+  own_libraries "then"
 
+  last=$(main_pid)
   check "stopped" systemctl stop itemlogistics
   expect "  ... and ended as wanted" "$(systemctl show -p Result --value itemlogistics) $(systemctl show -p ActiveState --value itemlogistics)" 'success inactive'
+  stopped_cleanly "  ... its log" "$last"
   check "the log file and the journal hold the same $(file_lines | wc -l) lines" same_lines
   expect "journalctl -p warning gives the lines of warnings and errors" \
     "$(journalctl -u itemlogistics --no-pager -o cat -p warning | grep -c '^{' || true)" "$(file_lines | grep -cE '"level":"(warn|error)"' || true)"
