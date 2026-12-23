@@ -11,6 +11,6 @@ export function load(scripts, values = {}, elements = {}) {
     page.document = { addEventListener() {}, getElementById: element, querySelectorAll: () => [], querySelector: () => null };
     vm.createContext(page);
     for (const name of scripts)
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }

@@ -1,5 +1,5 @@
 // The site's time zone, its days and the UTC time they start and end (#65 step 9), as DayRange and AppTimeZone of the
-// .NET app count them. An instant is counted in ticks, .NET's 100 ns since 0001-01-01, in a bigint: a day ends one
+// .NET app counted them. An instant is counted in ticks, .NET's 100 ns since 0001-01-01, in a bigint: a day ends one
 // tick before the next one starts, which milliseconds cannot hold.
 //
 // A day starts at local midnight. Some countries change the clocks at midnight: where that midnight is missing, the day

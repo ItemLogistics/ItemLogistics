@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = name => readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/${name}`, import.meta.url), 'utf8');
+const source = name => readFileSync(new URL(`../../server/wwwroot/${name}`, import.meta.url), 'utf8');
 
 // The service worker in an empty worker scope. `stored` holds the caches by name, `network` answers fetch.
 function worker(version, { stored = {}, network = () => Promise.resolve({ from: 'network' }) } = {}) {

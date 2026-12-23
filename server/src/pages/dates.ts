@@ -1,4 +1,4 @@
-// Dates and durations as the .NET app's pages write them (#65 step 9): ShortDate, DayMonth and DurationText. The order
+// Dates and durations as the .NET app's pages wrote them (#65 step 9): ShortDate, DayMonth and DurationText. The order
 // comes from the translation file, the month names from this table: .NET's abbreviated ones, which its own culture data
 // gives, so a change of the browser's or of Node's data does not change a page.
 import type { PageTexts } from './texts.ts';

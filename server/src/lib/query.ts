@@ -1,4 +1,4 @@
-// Query values bound as the .NET app's minimal API binds typed handler parameters (#65 step 7), read with
+// Query values bound as the .NET app's minimal API bound typed handler parameters (#65 step 7), read with
 // aspnet-query.ts queryValue: names ignore case; a name that is there gives its values joined with commas, the empty
 // ones left out ("?a=&a=b" is "b"; "?a=" and "?a" are ""). As .NET 11 answered (a probe of the minimal API):
 // - string (required): a missing name is a binding error; an empty value reaches the handler as "".

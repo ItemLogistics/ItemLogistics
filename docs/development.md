@@ -1,103 +1,130 @@
 # Development
 
-How the repository is laid out, built and tested, and how far the move from C# to TypeScript is.
+How the repository is laid out, and how to build, run and test the server. How the server itself works is in
+[server/README.md](../server/README.md).
 
 ## Layout
 
 ```
-src/InventoryStore.Domain          entities, enums, repository interfaces
-src/InventoryStore.Application     services, DTOs, translations (Localization/de.json)
-src/InventoryStore.Infrastructure  EF Core with SQLite, repositories
-src/InventoryStore.App             ASP.NET Core app: pages, APIs, starts and forwards to the Node server
-server/                            TypeScript server (Node), see server/README.md
-tests/                             .NET tests, contract, browser, Node host and shared database tests
-.forgejo/                          CI workflows and scripts, the test server's deploy files
-linux/system/                      app/system/ of the package: install.sh, unit, wrappers, admin and backup scripts
-linux/                             scripts of the original project, not used here
-docs/                              these documents and the README's pictures, and the user guide with its styles, fonts and
-                                   icons (only the guide is in the package: node/guide/, served by Node)
+server/src/          the server: TypeScript, run by Node without a build step
+server/wwwroot/      scripts, style sheets, pictures and libraries of the pages
+server/texts/        translations; the English texts are in the code
+server/api-docs/     Swagger UI for the documentation of the Public API
+server/data/         the time zones a site can choose
+server/test/         tests of the server
+server/docs/         how pages and simple APIs are written
+schema/              the tables of the database, written by npm run schema
+tests/contract/      the recorded answers of every route, and the test that compares them
+tests/e2e/           browser tests
+tests/scripts/       tests of the browser scripts, the package, the installer and the release scripts
+tests/shared-db/     many bookings at the same time on one database
+tests/linux-update/  installing and updating in containers, by hand (linux-tests.md)
+tests/bench/         measurements against another build, by hand
+linux/system/        system/ of the package: installer, units, admin and backup scripts
+linux/start/         the start script InventoryStore.App of the package, for updaters and units of older releases
+tools/               the offline signing tool for releases
+.forgejo/            CI workflows, build scripts and the files of the test server
+docs/                these documents, the pictures of the README, and the user guide with its styles, fonts and icons
 ```
 
 ## Build and run
 
-**Needs:** Linux x86-64, the .NET 11 SDK (CI uses 11.0.101), the ICU library, `libatomic1`, Node 26.15.0 or a later
-26.x (npm refuses other versions). For the browser tests also Python 3, the .NET SDK in `~/.dotnet` and the
-Playwright browsers (see [tests/e2e/README.md](../tests/e2e/README.md)).
-
-**Run from the repository:**
+**Needs:** Linux x86-64, `libatomic1`, and Node 26.15.0 or a later 26.x (npm refuses other versions). There is one build tool,
+esbuild, which `npm ci` brings.
 
 ```bash
-cd server && npm ci && npm run build && cd ..
+cd server
+npm ci
 INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONMENT=Development \
-  ITEMLOGISTICS_NODE_EXE="$(command -v node)" ITEMLOGISTICS_NODE_SERVER="$PWD/server/dist/server.mjs" \
-  dotnet run -r linux-x64 --project src/InventoryStore.App
+  node --disable-sigusr1 --use-system-ca --openssl-legacy-provider src/main.ts start
 ```
 
-The app is then at `http://localhost:5051`. Always pass `-r linux-x64`; the project picks its Linux target from it.
-Without `INVENTORYSTORE_DATA` the data would go to `/usr/share/InventoryStore`. Without the two Node paths the app does
-not start, since Node sets up the database. A run from the repository checks the original project's releases for
-updates; set `GitHub__Repository=` to turn that off.
+The app is then at `http://localhost:5051`, and the first page creates the admin. The database is `inventory-dev.db` in the
+data folder. Ctrl-C ends the app. After a change of the server start it again; scripts and style sheets in
+`server/wwwroot` are read again when they change.
+
+The bundle is the file that ships. This builds it and runs it in place of the sources:
+
+```bash
+cd server
+npm run build            # dist/server.mjs and dist/update.mjs, the updater
+INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONMENT=Development \
+  node --disable-sigusr1 --use-system-ca --openssl-legacy-provider dist/server.mjs start
+```
+
+`node src/main.ts` without a command prints the other commands: the database setup, the certificates and the queue of the
+notifications.
 
 ## Tests
 
-The same as in CI:
+In `server/`:
 
 ```bash
-dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
-node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
-(cd server && npm ci && npm run typecheck && npm test && npm run build && npm run smoke)
-CHECK_WRITES=1 tests/contract/run.sh               # contract test
-PORT=7155 tests/node-host/run.sh                   # the app starting and forwarding to Node, and without it
-PORT=7154 tests/shared-db/run.sh                   # the app and Node threads writing stock in one database at once
-(cd tests/e2e && npm ci && npx playwright-core install chromium && ./ci.sh)   # browser tests, Chromium
-sh .forgejo/scripts/package-linux.sh release       # build and smoke-test the package
-sh .forgejo/scripts/dump-routes.sh --check release/app-<commit>.tar.gz   # routes match tests/contract/routes.json
-sh .forgejo/scripts/csharp-lines.sh                # C# line limit, see below
+npm run typecheck
+npm test                 # the sources; a file alone: node --test test/texts.test.ts
+npm run build && npm run smoke    # the bundle
 ```
 
-Details: [tests/e2e/README.md](../tests/e2e/README.md), [tests/contract/README.md](../tests/contract/README.md),
-[server/README.md](../server/README.md). The container tests of installing and updating are not in CI:
+In the repository's top folder. The tests of the browser scripts, the package and the contract harness need no packages from
+npm:
+
+```bash
+node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
+```
+
+These start the bundle, so run `npm run build` in `server/` first. They need `python3` and `openssl`:
+
+```bash
+CHECK_WRITES=1 tests/contract/run.sh        # every route against its recorded answers
+tests/shared-db/run.sh                      # many bookings at once
+```
+
+The browser tests run in Chromium, which `npx` downloads here. They need `python3`, which writes the demo data. They start the
+bundle as it is, so build it after every change of the server; an old one is tested without a warning.
+[tests/e2e/README.md](../tests/e2e/README.md) has single tests, workers and ports.
+
+```bash
+(cd server && npm run build)
+cd tests/e2e
+npm ci
+npx playwright-core install chromium
+./ci.sh
+```
+
+### Files that are written by a command
+
+A test compares each of them with the code. After such a change, write the file again and look at the difference in the
+review:
+
+```bash
+cd server
+npm run schema           # schema/sqlite/current.sql, after a new migration
+npm run routes           # tests/contract/routes.json, after a change of a route
+```
+
+The recorded answers of the contract test: [tests/contract/README.md](../tests/contract/README.md).
+
+## The package
+
+```bash
+sh .forgejo/scripts/package-linux.sh release
+sh .forgejo/scripts/dump-routes.sh --check release/app-<commit>.tar.gz    # its routes are those of routes.json
+```
+
+The first command downloads the pinned Node (SHA256-checked, kept in `~/.cache/node-dist`), builds the bundle with it,
+puts the package together in `release/` and starts it as a test. What is in the package, and how its version is made:
+[install.md](install.md#build-the-package-yourself). Software from others that goes into it needs an entry in
+[NOTICES.md](../NOTICES.md); `tests/scripts/notices.test.mjs` checks the npm packages and the libraries of the pages.
+
+The container tests of installing and updating are not in CI. Run them by hand before a release:
 [linux-tests.md](linux-tests.md).
 
 ## CI and the merge rule
 
-Forgejo runs `.forgejo/workflows/`. `ci.yml` checks the TypeScript server, the C# line
-limit, the .NET and Node tests, builds the package and checks its routes. `e2e.yml` runs two jobs on every push:
-"Browser tests" and "Contract and Node host". A pull request is merged only when CI and both e2e jobs are green.
-Each green commit on `master` is installed on the project's test server; CI deletes all its packages but the newest
-10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`). `.github/workflows/` is upstream's, unused.
+Forgejo runs `.forgejo/workflows/`. `ci.yml` checks and tests the server, runs the tests of the scripts, builds the package and
+checks its routes. `e2e.yml` runs two jobs on every push: "Browser tests" and "Contract and shared database". A pull request is
+merged only when CI and both e2e jobs are green. Each green commit on `master` is installed on the project's test server; CI
+deletes all its packages but the newest 10 and those under two days old (`.forgejo/scripts/prune-packages.mjs`).
 
 **Releases.** A signed tag starts `release.yml`, which tests, builds the package and attaches it to a draft release. The
 maintainer signs it offline and publishes it ([update-signing.md](update-signing.md)).
-
-## Moving to TypeScript
-
-The server is moving from C# to TypeScript, one area at a time
-([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 11 of 16 are done, except for the
-check place ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 8 are released. Today the
-.NET app is in front. It starts the Node server from the package's `node/` folder beside itself, on 127.0.0.1 only, and
-forwards the routes that have moved (the list: `server/forwarded-routes.json`).
-
-| Node answers or does | Still .NET |
-|---|---|
-| setting up the database at every start | the network side: ports, HTTPS, proxy mode, tunnels |
-| the sign-ins; the sign-in, first-run setup, forgot and reset password pages | the error page and `/health` |
-| the frame of the pages (menu, header, scan and item windows) | |
-| the dashboard, the Inventory page, My Account, the clients, the Terminal, the reports with their CSV files, the public page, the user guide and the offline page | |
-| the Settings page: users, categories, tags, locations, number templates, modules, network settings, backup and restore | |
-| pushes, webhooks and mail | |
-| vendors, item costs, valuation, forecast, the online lookups, safety data sheets | |
-| bookings of one item: check out, return, lost, found, write off, use, restock, move; lists of scanned items ("Scan several"); kits and their members; maintenance; what the item window, the scanner and the search of items and clients read | |
-| making, editing, deleting, converting and importing items, a new category from the item window, quick-add in the scanner | |
-| the Public API and its keys; translations, language switch, app manifests | |
-
-The C# handlers of these routes are deleted when Node takes them over, and there is no switching back; the way back is
-`itemlogistics-update rollback --keep-data` to the previous release. While Node is not ready (just after a start, or
-after a crash until it is started again after 1, 2, 4 … 60 s), these routes, `/health?node=1`, the framed pages and
-Node's own pages answer 503 "Node server unavailable" (a page that needs a sign-in: the sign-in check's 503); the error
-page, `/health` and static files work. Node sets up the tables before the app answers; both share one database file,
-and each booking and the import of items is one `BEGIN IMMEDIATE` transaction (`server/README.md`, "One database file";
-tested by `tests/shared-db`).
-
-New server features are written in TypeScript only; C# only gets fixes. CI enforces this with a limit on the lines of
-C# (`.forgejo/csharp-limit`, checked by `.forgejo/scripts/csharp-lines.sh`).

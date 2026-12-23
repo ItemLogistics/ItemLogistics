@@ -1,5 +1,5 @@
 // m0004_notify: the queue of notifications (#65 step 6), two tables of Node's own (not in EF's model).
-//   - Notifications: the outbox. Producers only insert (.NET inside the stock transaction, Node at a sign-in); Node
+//   - Notifications: the outbox. Producers only insert (in the transaction of a stock change or of a sign-in); Node
 //     deletes old rows. Kind is 'notice' (told to people: a push now, a mail with #13) or 'event' (webhooks); Name says
 //     which one (checkout, lowstock, login, item.checkout, ...); Payload is the JSON the producer wrote, never a secret;
 //     Source is 'dotnet' or 'node'; CreatedAt is when the change was booked.

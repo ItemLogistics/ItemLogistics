@@ -58,7 +58,7 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
     assert.match(folderScript, /grep -q 'node_modules' "\$dir\/update\.mjs" && fail/);
     assert.match(folderScript, /env -i "\$dir\/\$program" "\$dir\/update\.mjs" keys/);
     assert.match(folderScript, /grep -Eqx 'test-\[a-z0-9-\]\{1,24\}:\[A-Za-z0-9\+\/\]\{43\}='/);
-    assert.match(folderScript, /cp src\/InventoryStore\.Application\/Localization\/\*\.json "\$dir\/texts\/"/);
+    assert.match(folderScript, /cp server\/texts\/\*\.json "\$dir\/texts\/"/);
     assert.match(folderScript, /^cp -R server\/api-docs "\$dir\/api-docs"$/m, 'the page of the API document (server/src/front/api-docs.ts)');
     assert.match(folderScript, /^cp server\/data\/zones\.json "\$dir\/zones\.json"$/m, 'the time zones (server/src/lib/time-zones.ts)');
     assert.match(folderScript, /cmp -s "\$dir\/\$program" "\$source"/, 'the shipped program is checked against the pin');
@@ -69,7 +69,7 @@ test('node-folder.sh takes the Node program of the pin and the package uses it',
 test('package-linux.sh takes everything but Node from the repository, and nothing of .NET', () => {
     const pack = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8');
     assert.doesNotMatch(pack, /\bdotnet\b/);
-    for (const line of ['cp -R src/InventoryStore.App/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
+    for (const line of ['cp -R server/wwwroot "$rel/wwwroot"', 'cp NOTICES.md "$rel/NOTICES.md"',
         'cp linux/start/InventoryStore.App "$rel/InventoryStore.App"', 'chmod 0755 "$rel/InventoryStore.App"'])
         assert.ok(pack.split('\n').includes(line), line);
     // A file of a release with .NET that came along would be refused

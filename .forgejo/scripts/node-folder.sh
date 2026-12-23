@@ -60,7 +60,7 @@ source="$node_dir/bin/node"
 mkdir -p "$dir/texts"
 cp "$source" "$dir/$program"
 cp "$node_dir/LICENSE" "$tmp/server/dist/server.mjs" "$tmp/server/dist/update.mjs" "$dir/"
-cp src/InventoryStore.Application/Localization/*.json "$dir/texts/"
+cp server/texts/*.json "$dir/texts/"
 # Exactly the listed files, with the pinned Node (types stripped, no build step); it refuses a link, a dotfile or a
 # missing file, which stops the build
 "$node_dir/bin/node" "$tmp/server/src/modules/guide/copy.ts" docs "$dir/guide" >&2

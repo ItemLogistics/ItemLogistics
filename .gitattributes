@@ -1,4 +1,4 @@
 *.sh text eol=lf
-wwwroot/lib/** -text
+server/wwwroot/lib/** -text
 tests/contract/*.json text eol=lf
 server/api-docs/** -text

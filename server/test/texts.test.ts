@@ -23,7 +23,7 @@ test('the folder: the setting, then texts/ next to the server file, then the rep
     const server = tempFolder(t);
     assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: '/opt/x/texts' }, server), '/opt/x/texts');
     assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: 'lang' }, server), join(server, 'lang'));
-    assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: '' }, server), resolve(server, '../../src/InventoryStore.Application/Localization'));
+    assert.equal(textsFolder({ ITEMLOGISTICS_NODE_TEXTS: '' }, server), resolve(server, '../texts'));
     mkdirSync(join(server, 'texts'));
     assert.equal(textsFolder({}, server), join(server, 'texts'));
     const src = new URL('../src', import.meta.url).pathname;

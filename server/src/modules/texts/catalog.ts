@@ -1,11 +1,10 @@
-// The translations: the <code>.json files (src/InventoryStore.Application/Localization), read
+// The translations: the <code>.json files (server/texts), read
 // once at start. English is the key language: its file is optional, and a text without a translation stays English.
 //
 // Where the files are (the first that applies):
 // 1. ITEMLOGISTICS_NODE_TEXTS: a folder, absolute or relative to the folder of the server file.
 // 2. texts/ next to the server file: the shipped layout, server.mjs and texts/de.json side by side.
-// 3. ../../src/InventoryStore.Application/Localization from the server file: the repository, for both
-//    server/src/main.ts and server/dist/server.mjs.
+// 3. ../texts from the server file: the repository, server/texts for both server/src/main.ts and server/dist/server.mjs.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,7 +16,6 @@ import { format, type TextValue } from '../../lib/texts.ts';
 // To add a language, add it here, its name in pages/layout/nav.ts and its json file.
 export const LANGUAGES: readonly string[] = ['en', 'de'];
 export const DEFAULT_LANGUAGE = 'en';
-const REPOSITORY_TEXTS = ['..', '..', 'src', 'InventoryStore.Application', 'Localization'];
 
 export type Translate = (text: string, ...values: TextValue[]) => string;
 /** Texts.Tn: one for a count of exactly 1, else many, translated; the count fills {0}, the values {1} on. */
@@ -31,7 +29,7 @@ export interface Texts {
     json(code: string): string | undefined;
     // The first 12 hex characters of the SHA-256 of json(code): the ?v= of the pages.
     version(code: string): string | undefined;
-    // t('Save') in the given language. Pass whole literal texts: TextCatalogTests reads the t( calls from the source.
+    // t('Save') in the given language. Pass whole literal texts: test/texts-used.test.ts reads the t( calls from the source.
     // Values come after the literal and fill {0}, {1} ... as Texts.T(text, values) does (lib/texts.ts).
     translator(code: string): Translate;
     // tn(count, one, many) in the given language, for the same gate: both texts as whole literals.
@@ -43,7 +41,7 @@ export function textsFolder(env: Readonly<Record<string, string | undefined>>, s
     if (configured !== undefined && configured !== '')
         return isAbsolute(configured) ? configured : resolve(serverFolder, configured);
     const shipped = join(serverFolder, 'texts');
-    return existsSync(shipped) ? shipped : resolve(serverFolder, ...REPOSITORY_TEXTS);
+    return existsSync(shipped) ? shipped : resolve(serverFolder, '..', 'texts');
 }
 
 // An integer-like key ("1", "42") would move to the front of a JavaScript object, so the order, the bytes and the

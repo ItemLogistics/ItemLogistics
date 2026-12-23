@@ -1,4 +1,4 @@
-// The texts of a page in the visitor's language (#65 step 8), with the names TextCatalogTests reads from the source: t
+// The texts of a page in the visitor's language (#65 step 8), with the names test/texts-used.test.ts reads from the source: t
 // for a sentence, tn for one of two by a count, THtml for a sentence with markup, N for a text kept for later. Their
 // first argument (the first two for tn) is always the whole literal text, so the gate finds every text a page uses.
 import type { Texts } from '../modules/texts/catalog.ts';

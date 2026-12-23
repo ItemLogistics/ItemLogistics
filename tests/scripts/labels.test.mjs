@@ -13,7 +13,7 @@ function load() {
     page.document = { addEventListener() {}, getElementById: () => null };
     vm.createContext(page);
     for (const name of ['lib/jsbarcode/JsBarcode.all.min.js', 'lib/qrcode/qrcode.js', 'js/labels.js'])
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }
 

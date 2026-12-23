@@ -22,7 +22,7 @@ function load(localStorage = storage()) {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'location-card.js', 'scan-list-core.js', 'scan-list.js'])
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page.scanList;
 }
 
@@ -32,7 +32,7 @@ function loadCore(page) {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'scan-list-core.js'])
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page.scanListCore;
 }
 
@@ -318,7 +318,7 @@ function cardPage() {
     page.window = page;
     vm.createContext(page);
     for (const name of ['i18n.js', 'location-card.js', 'scan-list-core.js'])
-        vm.runInContext(readFileSync(new URL(`../../src/InventoryStore.App/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
     return page;
 }
 const inside = (node, name) => name in node.attributes ? node : node.children.reduce((found, child) => found ?? inside(child, name), null);

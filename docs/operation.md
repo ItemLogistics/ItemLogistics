@@ -26,9 +26,7 @@ Network, or `sudo systemctl restart itemlogistics`. systemd starts the app again
 ## Configuration
 
 Most settings are made in the browser under Settings and are stored in the database. A few are read once at start
-from the environment; some of them can also come from `appsettings.json` in the app folder (the environment wins).
-Do not edit `appsettings.json` in `/opt/itemlogistics`: it belongs to one version and an update brings a new one. Set
-them in a systemd drop-in, for example:
+from the environment. Set them in a systemd drop-in, which an update leaves alone, for example:
 
 ```bash
 sudo systemctl edit itemlogistics
@@ -43,19 +41,16 @@ Then `sudo systemctl restart itemlogistics`.
 
 | Setting | Meaning |
 |---|---|
-| `INVENTORYSTORE_DATA` | The data folder (environment only). **Required on Linux**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/itemlogistics`. |
+| `INVENTORYSTORE_DATA` | The data folder. **Required**: without it the app tries `/usr/share/InventoryStore`, which the service cannot write. The unit sets `/var/lib/itemlogistics`. |
 | `ASPNETCORE_ENVIRONMENT` | `Production` on a server (the unit sets it). `Development` uses port 5051 and `inventory-dev.db`. |
-| `INVENTORYSTORE_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port` (or `Proxy:Port` in appsettings.json). |
+| `INVENTORYSTORE_PROXY_PORT` | Turns on proxy mode on this port. See below. Also `Proxy__Port`. |
 | `INVENTORYSTORE_PROXY_REDIRECT_TO_TLS` | `true`: redirect plain HTTP to HTTPS, judged by the proxy's `X-Forwarded-Proto`. Also `Proxy__RedirectToTls`. |
 | `INVENTORYSTORE_PROXY_ENABLED` | `true`: accept forwarded headers on the normal port 5050. Also `Proxy__Enabled`. |
 | `INVENTORYSTORE_PROXY_TRUSTED_PROXIES` | Comma-separated addresses that may send `X-Forwarded-*`. Empty means any. Also `Proxy__TrustedProxies`. |
-| `ITEMLOGISTICS_NODE_EXE` | The Node program. The package's `appsettings.json` sets `node/node` (relative to the app folder). |
-| `ITEMLOGISTICS_NODE_SERVER` | The Node server bundle. The package's `appsettings.json` sets `node/server.mjs`. Without this or the one above, Node cannot set up the database, so the app does not start and the log says why. |
-| `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Folders for Node of the translation files and of the app's scripts and style sheets (environment only; a relative path is from the folder of `server.mjs`). Default: `texts/` beside `server.mjs`. The app passes its web root as `--wwwroot`, which wins: the webroot variable only counts for a Node started by hand. |
-| `ITEMLOGISTICS_NODE_PORT` | Fixed port for Node on 127.0.0.1 (environment only). Default: a free port. Node never listens on other addresses. |
-| `ITEMLOGISTICS_NODE_MODE` | No longer read: the Node server always runs. A value that is still set only logs a warning; remove it from the unit. |
-| `COZART_LOG_DIR` | Root folder for the log file (environment only). Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
-| `GitHub__Repository` | The update check (`GitHub:Repository` in appsettings.json). The package leaves it empty, which turns the check off. |
+| `ITEMLOGISTICS_NODE_TEXTS`, `ITEMLOGISTICS_NODE_WEBROOT` | Other folders for the translation files and for the scripts and style sheets of the pages. A relative path is from the folder of `server.mjs`. Default: `node/texts` and `wwwroot` of the package. |
+| `COZART_LOG_DIR` | Root folder for the log file. Default `/var/log/cozart`; if the app cannot write there, it uses `<data>/logs` and says so at start. The unit sets `/var/lib/itemlogistics/logs`. |
+| `Https__AcmeDirectory` | The address (https) of another certificate authority that works like Let's Encrypt. Default: Let's Encrypt. |
+| `http_proxy`, `https_proxy`, `no_proxy` | The proxy for what the app itself asks for: lookups, webhooks, ntfy, Let's Encrypt, the download of cloudflared. |
 
 ## HTTPS and reverse proxy
 
@@ -70,7 +65,7 @@ certificate authority; the devices must trust that authority. The server can be 
 `itemlogistics-cert` makes the authority and the certificate and turns HTTPS on, without internet
 ([https-local-ca.md](https-local-ca.md), [German](https-local-ca.de.md)). A certificate and key in PEM files become a
 `.pfx` with `openssl pkcs12 -export -out https.pfx -inkey privkey.pem -in fullchain.pem`. Let's Encrypt is also
-available there, but it needs internet and a public DNS name.
+available there, but it needs internet and a public DNS name; its certificates are renewed while the app runs.
 
 **Reverse proxy.** Put nginx, Caddy or another proxy in front and let it handle TLS. Set a port, and the app runs in
 proxy mode: it listens only on that port, plain HTTP, ignores its own HTTPS settings and honours `X-Forwarded-*`
@@ -99,17 +94,16 @@ Everything the app keeps is in the data folder, `/var/lib/itemlogistics`:
 | Path | Content |
 |---|---|
 | `inventory.db` (+ `-wal`, `-shm`) | the SQLite database |
-| `keys/` | the app's Data Protection keys: they read the sign-in cookies of releases before #65 step 5, which are swapped once for a sign-in kept in the database (accepted for about 30 days after the update; [server/README.md](../server/README.md), "Sign-in") |
 | `local-api.key` | the key for local admin requests (password reset) |
 | `https.pfx` | the uploaded certificate, if any |
 | `certs/`, `accounts/` | the Let's Encrypt certificate and account, if used |
 | `inventory.db.bak`, `backups/` | the database as it was before the last Restore from Backup; copies of it from before a change of its tables (the newest three), and a file on its way in or out (`transfer/`); `backups/` is not in the nightly backup |
-| `zones.json` | the time zones the setup page offers, written anew at every start (no secret; may be deleted) |
 | `logs/inventorystore/inventorystore.log` | the log file (the unit sets `COZART_LOG_DIR`) |
 | `tools/`, `serveo_ed25519` | the tunnel program and key, if a tunnel was used |
+| `keys/`, `zones.json` | left by a release with .NET, if one was installed. This version does not read them, [going back](updating.md#back-to-a-release-with-net) to such a release needs them |
 
 The folder and its files are readable only by the service account (and root). The app also logs to the journal:
-`sudo journalctl -u itemlogistics -f`. At every start Node (`node/server.mjs migrate`) creates or updates the tables,
+`sudo journalctl -u itemlogistics -f`. Every start (`node/server.mjs migrate`) creates or updates the tables,
 copying the database to `backups/` in the data folder before a change ([server/README.md](../server/README.md)); there
 are no manual steps. This may take at most 10 minutes; if it takes longer, it is stopped and the app does not start.
 An update then goes back to the version before. A change of the tables also needs

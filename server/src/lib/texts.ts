@@ -1,6 +1,6 @@
-// Texts with values, as Texts.T(text, values) of the .NET app fills them (#65 step 7): string.Format on the translated
+// Texts with values, as Texts.T(text, values) of the .NET app filled them (#65 step 7): string.Format on the translated
 // text. The translator of a request (modules/texts/catalog.ts) takes the values after the literal text, which stays
-// its first argument, so TextCatalogTests still finds every text a call uses.
+// its first argument, so test/texts-used.test.ts finds every text a call uses.
 
 /** A value of a text: a string as it is, an int as its digits (the same in every language). */
 export type TextValue = string | number;

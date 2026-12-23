@@ -215,8 +215,8 @@ test('a broken stored value is replaced by a save that names its revision', asyn
 });
 
 test('the smallest and largest side are those of the Barcode Sheet', () => {
-    const script = readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/labels.js', import.meta.url), 'utf8');
+    const script = readFileSync(new URL('../wwwroot/js/labels.js', import.meta.url), 'utf8');
     assert.ok(script.includes(`const LABEL_MIN = ${MIN_MM}, LABEL_MAX = ${MAX_MM};`));
-    const edit = readFileSync(new URL('../../src/InventoryStore.App/wwwroot/js/label-sizes.js', import.meta.url), 'utf8');
+    const edit = readFileSync(new URL('../wwwroot/js/label-sizes.js', import.meta.url), 'utf8');
     assert.ok(edit.includes(`min: '${MIN_MM}', max: '${MAX_MM}'`));
 });

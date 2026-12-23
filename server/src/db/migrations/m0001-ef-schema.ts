@@ -1,6 +1,6 @@
 // EF Core's create script for the model of 98ccc00 (db.Database.GenerateCreateScript(), EF Core 11.0.1), frozen: the
 // tables an empty database got from EnsureCreated in the C# DatabaseInitializer, and the shape m0002_normalize
-// rebuilds every table to. Applied migrations never change (db-frozen.test.ts pins this text); a later model
+// rebuilds every table to. Applied migrations never change (db-schema-file.test.ts pins this text); a later model
 // change is a new migration.
 export const EF_SCHEMA = `
 CREATE TABLE "ActivityLogs" (

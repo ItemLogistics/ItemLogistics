@@ -150,7 +150,7 @@ test('a hazard name gives its picture, the special words before the general ones
     const words = (file: string) => [...readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').matchAll(/\['([a-z ]+)', '(GHS\d\d)'\]/g)].map((m) => [m[1], m[2]]);
     const ours = words('server/src/modules/inventory/pictograms.ts');
     assert.equal(ours.length, 12);
-    assert.deepEqual(words('src/InventoryStore.App/wwwroot/js/site.js'), ours);
+    assert.deepEqual(words('server/wwwroot/js/site.js'), ours);
 });
 
 test('?open= names the item of the window, ?importResult= shows a message as text', async (t) => {

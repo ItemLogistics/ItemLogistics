@@ -12,7 +12,7 @@ import { headerOf, rawRequest } from './raw-http.mjs';
 import { WAIT_MS } from './receiver.mjs';
 import { steadyClock } from './steady-clock.mjs';
 
-const WWWROOT = new URL('../../../src/InventoryStore.App/wwwroot/', import.meta.url).pathname;
+const WWWROOT = new URL('../../../server/wwwroot/', import.meta.url).pathname;
 // Not part of the contract: the framing of the body, the time, and that the connection stays open, which some servers say
 const FRAMING = new Set(['date', 'transfer-encoding', 'keep-alive', 'content-length']);
 const staysOpen = (name, value) => name === 'connection' && value.toLowerCase() === 'keep-alive';

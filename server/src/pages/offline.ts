@@ -7,7 +7,7 @@ import type { Texts } from '../modules/texts/catalog.ts';
 import { LANGUAGES } from '../modules/texts/catalog.ts';
 import { html, join, pageResponse, type Html } from './html.ts';
 
-// Texts.N: the literal itself, marked for the gate (TextCatalogTests); translated per language below
+// Texts.N: the literal itself, marked for the gate (test/texts-used.test.ts); translated per language below
 const N = (text: string): string => text;
 const TEXTS = [
     N('No connection'),

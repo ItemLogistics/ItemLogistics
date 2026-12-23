@@ -5,11 +5,11 @@
 //
 // The folder, the first that applies:
 // 1. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
-// 2. ../wwwroot from the server file: the package, app/node/server.mjs beside app/wwwroot.
-// 3. ../../src/InventoryStore.App/wwwroot from the server file: the repository, for src/main.ts and dist/server.mjs.
+// 2. ../wwwroot from the server file: app/node/server.mjs beside app/wwwroot in the package, and server/wwwroot in the
+//    repository, for src/main.ts and dist/server.mjs.
 // Without the folder or a file the link has no version (as asp-append-version without the file) and one warn line says so.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 
 /** Every file the pages link with a version. A page that links another adds it here. */
@@ -30,14 +30,11 @@ export const ASSETS = [
 
 export type AssetPath = (typeof ASSETS)[number];
 
-const REPOSITORY_WEBROOT = ['..', '..', 'src', 'InventoryStore.App', 'wwwroot'];
-
 export function webrootFolder(env: Readonly<Record<string, string | undefined>>, serverFolder: string): string {
     const configured = env['ITEMLOGISTICS_NODE_WEBROOT'];
     if (configured !== undefined && configured !== '')
         return isAbsolute(configured) ? configured : resolve(serverFolder, configured);
-    const shipped = resolve(serverFolder, '..', 'wwwroot');
-    return existsSync(shipped) ? shipped : resolve(serverFolder, ...REPOSITORY_WEBROOT);
+    return resolve(serverFolder, '..', 'wwwroot');
 }
 
 export interface Assets {

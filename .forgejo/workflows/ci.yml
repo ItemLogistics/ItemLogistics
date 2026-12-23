@@ -113,7 +113,7 @@ jobs:
             [ "$code" = 201 ] || { echo "upload of $f failed: HTTP $code"; exit 1; }
           done
 
-      # Each release is about 100 MB, one per master commit (#100): keep the newest 10, the one just published and all
+      # Each release is about 50 MB, one per master commit (#100): keep the newest 10, the one just published and all
       # from the last two days; the reasons are in the script. It only warns: a failed or slow prune (the API takes about
       # 30 s a request, the script stops after 4 minutes and the next run goes on) never turns the commit red, which
       # would hold back the deploy. Like every step here, it runs only when all before it passed, the publish too.

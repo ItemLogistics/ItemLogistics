@@ -9,7 +9,7 @@ import { ASSETS } from '../../server/src/pages/assets.ts';
 import { blankTsComments } from './stock-writes.mjs';
 
 const SRC = new URL('../../server/src/', import.meta.url);
-const WWWROOT = new URL('../../src/InventoryStore.App/wwwroot/', import.meta.url);
+const WWWROOT = new URL('../../server/wwwroot/', import.meta.url);
 const sources = readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.ts')).sort()
     .map(file => ({ file, text: blankTsComments(readFileSync(new URL(file, SRC), 'utf8')) }));
 

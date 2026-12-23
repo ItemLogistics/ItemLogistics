@@ -21,7 +21,7 @@ function files(dir: string, kinds: RegExp): string[] {
 
 const NODE = readdirSync(join(ROOT, 'server/src'), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => relative(ROOT, join(e.parentPath, e.name))).sort();
-const SCRIPTS = files('src/InventoryStore.App/wwwroot/js', /\.js$/);
+const SCRIPTS = files('server/wwwroot/js', /\.js$/);
 
 // Translated for the messages of the tunnels, which come with PR 12f: it takes this list away
 const TUNNELS = [

@@ -20,7 +20,7 @@ test('an ITF-14 of a carton and a DataBar beside a label are makers\' codes; ITF
 });
 
 test('the zbar library names an ITF-14 as the page expects it', async () => {
-    const lib = new URL('../../src/InventoryStore.App/wwwroot/lib/zbar-wasm/', import.meta.url), wasm = readFileSync(new URL('zbar.wasm', lib));
+    const lib = new URL('../../server/wwwroot/lib/zbar-wasm/', import.meta.url), wasm = readFileSync(new URL('zbar.wasm', lib));
     const page = { console, TextDecoder, setTimeout, document: { currentScript: { src: '/lib/zbar-wasm/index.js' } }, fetch: async () => ({ ok: true, arrayBuffer: async () => wasm }) };
     page.window = page;
     vm.createContext(page);

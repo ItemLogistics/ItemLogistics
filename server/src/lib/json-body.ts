@@ -1,4 +1,4 @@
-// A JSON body bound as the .NET app's minimal API binds a record parameter (or ReadFromJsonAsync reads it), with the
+// A JSON body bound as the .NET app's minimal API bound a record parameter (or ReadFromJsonAsync read it), with the
 // web defaults of System.Text.Json (#65 steps 6d and 7). Checked against .NET 11 (server/test/json-body.test.ts):
 // - The body: a request without one (Content-Length: 0) is a binding error; a content type that is not JSON is 415;
 //   the body is read in the charset of the content type as .NET reads it (one .NET does not have throws: 500).

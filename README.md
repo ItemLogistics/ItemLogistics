@@ -24,7 +24,7 @@ up, it works without internet.
 
 > [!NOTE]
 > ItemLogistics is a fork of [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) (MIT). Inside, the
-> app is still named Inventory Store (page titles, file names, the program `InventoryStore.App`, the `INVENTORYSTORE_*`
+> app is still named Inventory Store (page titles, file names, the start script `InventoryStore.App`, the `INVENTORYSTORE_*`
 > settings) until the code is renamed.
 
 ## Screenshots
@@ -92,18 +92,21 @@ Off until an admin turns them on under Settings > Modules, except Online Product
 
 ### Requirements
 
-A 64-bit x86 server with Debian or Ubuntu and systemd, and a processor with SSE4.2 and POPCNT (in a virtual machine, set
-the CPU type to `host` or `x86-64-v2`). .NET and Node are inside the package. The commands on this page use `sudo`. If
-your Debian has no `sudo`, run them as root without it.
+A 64-bit x86 server with Debian or Ubuntu and systemd. The package brings its own Node.js. The commands on this page use
+`sudo`. If your Debian has no `sudo`, run them as root without it.
 
-A few packages come from the distribution. Install them while the server still has internet. Installing, updating and
-going back are tested on all three, in containers ([how](docs/linux-tests.md)).
+A few packages come from the distribution. Install them while the server still has internet:
 
-| Distribution | Command |
-|---|---|
-| Debian 13 | `sudo apt install libicu76 libssl3t64 libatomic1 curl iproute2 python3` |
-| Debian 12 | `sudo apt install libicu72 libssl3 libatomic1 curl iproute2 python3` |
-| Ubuntu 24.04 | `sudo apt install libicu74 libssl3t64 libatomic1 curl iproute2 python3` |
+```bash
+sudo apt install libatomic1 curl iproute2 python3
+```
+
+> [!IMPORTANT]
+> Release `26.1223.1314-il` and older ones still contain .NET. They also need ICU and OpenSSL 3, and a processor with SSE4.2
+> and POPCNT. For them, install the packages of [this table](docs/install.md#releases-with-net) while the server has internet.
+
+Installing, updating and going back are tested on Debian 13, Debian 12 and Ubuntu 24.04, in containers
+([how](docs/linux-tests.md)).
 
 ### Install on Debian or Ubuntu
 
@@ -204,25 +207,6 @@ With the Public API module on, other programs can read consumables and book usag
 
 Layout of the repository, build, tests and CI: [docs/development.md](docs/development.md).
 
-## Moving to TypeScript
-
-The server is moving from C# to TypeScript, one area at a time
-([issue #65](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/65)). Steps 1 to 11 of 16 are done, except for the
-check place for returned items ([#9](https://forgejo.skyfar.de/SkyfaR/ItemLogistics/issues/9)); steps 1 to 11 are part of
-the current release, the last one with .NET. In the code after it the server runs without .NET: Node also opens the ports
-and serves HTTPS. The package shrinks from about 103 MB to about 51 MB, and the data stays as it is.
-
-What comes next:
-
-1. the first release without .NET, after a test on a real server,
-2. the C# code is deleted.
-
-> [!IMPORTANT]
-> The tunnels (Cloudflare, localtunnel, Serveo) go together with .NET. If you use one, set up HTTPS with your own domain
-> or a reverse proxy before the next release: [docs/operation.md](docs/operation.md#https-and-reverse-proxy).
-
-What runs where: [docs/development.md](docs/development.md#moving-to-typescript).
-
 ## Documents
 
 | Document | What is in it |
@@ -232,7 +216,7 @@ What runs where: [docs/development.md](docs/development.md#moving-to-typescript)
 | [updating.md](docs/updating.md) | updates in detail: what changes, going back, after a power cut |
 | [https-local-ca.md](docs/https-local-ca.md) ([German](docs/https-local-ca.de.md)) | HTTPS without internet, with the server's own certificate authority |
 | [api.md](docs/api.md) | the Public API and the health check |
-| [development.md](docs/development.md) | layout, build, tests, CI, the move to TypeScript |
+| [development.md](docs/development.md) | layout, build, tests, CI |
 | [linux-tests.md](docs/linux-tests.md) | the container tests of installing and updating |
 | [offline-updates.md](docs/offline-updates.md), [update-signing.md](docs/update-signing.md) | how signed updates are designed, and how a release is signed |
 
@@ -240,4 +224,4 @@ What runs where: [docs/development.md](docs/development.md#moving-to-typescript)
 
 MIT, see [LICENSE](LICENSE). ItemLogistics is a fork of
 [JTCozart/inventory-store](https://github.com/JTCozart/inventory-store) by Jake Cozart and keeps its license.
-Third-party software, including the bundled .NET runtime and Node.js, is listed in [NOTICES.md](NOTICES.md).
+Third-party software, including the bundled Node.js, is listed in [NOTICES.md](NOTICES.md).

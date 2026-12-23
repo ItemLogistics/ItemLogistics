@@ -257,7 +257,7 @@ bags (the server certificate, paired with the key by `localKeyId` = SHA-1 of the
 PKCS#8 under PBES2: PBKDF2 with HMAC-SHA256, 16-byte salt, 2048 iterations, AES-256-CBC with a 16-byte IV. The MAC
 is HMAC-SHA256 with a key from the PKCS#12 key derivation (SHA-256, 16-byte salt, 2048 iterations). No password is
 the empty password with a MAC, as `openssl pkcs12 -export -passout pass:` writes it. OpenSSL 3 reads it without
-`-legacy`, `node:tls` loads it, and so does Kestrel with no password set.
+`-legacy`, `node:tls` loads it with no password set.
 
 `server/src/tls/pkcs12-read.ts` reads `.pfx` files, in DER or BER: the MAC with SHA-1 or SHA-2, PBES2 (PBKDF2 with SHA-1
 or SHA-2; AES-CBC or 3DES), the older PKCS#12 3DES scheme, plain and shrouded key bags. RC2, RC4 and PBMAC1 are refused
@@ -265,7 +265,7 @@ with a hint. It has two users:
 
 - The certificate tool, for `import` and `init --from`. A file without a MAC is refused.
 - The form for a certificate file on the Settings page (`server/src/hosting/cert-file.ts`). A file without a MAC is
-  taken: Kestrel serves it too. So is one that fails only because of RC2, when it has a key and the password fits. The
+  taken: the server can serve it. So is one that fails only because of RC2, when it has a key and the password fits. The
   check runs in the only thread of the server, so nothing in a file may make it work for long.
 
 The work of a file is limited: the iterations of every key derivation in it, times the blocks of the hash that the key
@@ -295,7 +295,7 @@ SHA-1. An empty password has two forms, and each one that is tried counts.
 - `update.mjs selftest` (run before a release's updater is trusted): a fixed key (RFC 6979, A.2.5) and a fixed time
   must give known DER for both templates (SHA-256 of the TBS parts in `server/src/tls/selftest.ts`), the signed
   certificates must parse back and verify, a name outside the constraints must be refused, and the `.pfx` must load.
-- **.NET:** `.forgejo/scripts/https-smoke.sh`, run by `package-linux.sh` on the packed app: the app makes its database,
+- **The packed app:** `.forgejo/scripts/https-smoke.sh`, run by `package-linux.sh` on the packed app: the app makes its database,
   a throwaway CA and certificate from `server/src/tls` go in as `https.pfx`, the package's `server.mjs https
   use-local` turns manual HTTPS on in that database, the app starts inside a user and network namespace of its own
   (`unshare -rn`, so it may bind 80 and the HTTPS port without root), `curl --cacert ca.pem` gets `/health` (and fails
