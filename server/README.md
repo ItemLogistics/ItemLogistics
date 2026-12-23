@@ -1,6 +1,6 @@
 # The server of ItemLogistics
 
-One Node process answers everything: the pages, the APIs, the scripts and pictures of the pages, HTTPS and the tunnels. The
+One Node process answers everything: the pages, the APIs, the scripts and pictures of the pages, HTTPS. The
 data is one SQLite file. Node runs the TypeScript files as they are; the package carries one bundle, `node/server.mjs`.
 
 It needs Node 26.15.0, the version CI uses and the one that ships (pinned in `.forgejo/scripts/fetch-node.sh`).
@@ -27,7 +27,7 @@ properties), and imports name the `.ts` file.
 |---|---|
 | `main.ts` | the commands: `start`, `migrate`, `https`, `notify`, `restore`, `backup` |
 | `front/` | the start and the stop, and the steps a request goes through before the app (below) |
-| `hosting/` | ports, certificates, Let's Encrypt (`acme/`), the tunnels (`tunnel/`), the log file, the message to systemd |
+| `hosting/` | ports, certificates, Let's Encrypt (`acme/`), the log file, the message to systemd |
 | `routes/table.ts` | every route with its method, roles and module |
 | `app.ts` | the app behind the front: registers the routes of the modules |
 | `modules/` | one folder per area: its routes, pages and reads |
@@ -87,8 +87,6 @@ environment ([docs/operation.md](../docs/operation.md#configuration), read by `f
   backup to restore may be larger and take an hour.
 - **The stop** (`front/stop.ts`): on SIGTERM and SIGINT. Exit codes: 0 stopped; 1 the database could not be set up, a port could
   not be opened or the stop took too long; 2 a wrong setting or missing translations.
-- **Tunnels** (`hosting/tunnel`): `cloudflared` and `ssh` run as programs of their own, localtunnel in the server itself. Their
-  name lookups go one at a time through `lib/outbound/names.ts`, which has the sum of the threads.
 
 **A proxy for outgoing requests** (`lib/outbound/proxy.ts`): `http_proxy` or `HTTP_PROXY` (under CGI only `http_proxy`),
 `https_proxy` or `HTTPS_PROXY`, `all_proxy` or `ALL_PROXY` for a missing one, `no_proxy` or `NO_PROXY`; the lower-case name comes
@@ -325,6 +323,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   | `m0007_lookup_cache` | adds `LookupCache`, the saved answers of the lookup services (misses for a day, PubChem's complete sheets for 30 days), pruned every hour; an older release ignores it |
   | `m0008_activity_timestamp` | adds the index `IX_ActivityLogs_Timestamp`; an older release does not need it, but refuses a backup made with it |
   | `m0009_check_places` | adds `CheckPlaces`, the locations where returned items wait until they are released, and `CheckRecords`, the checkout records such a place holds instead of a person. An older release ignores both and shows those pieces as lent to "In check: <place>" until they are checked in, but refuses a backup made with it |
+  | `m0010_no_tunnels` | deletes the settings of the removed tunnels: `tunnel.autostart`, `tunnel.token`, `tunnel.url`, `tunnel.lt.subdomain`, `tunnel.serveo.subdomain`, `serveo.ssh.public`, `serveo.ssh.private` and `privacy.tunnels` (event `tunnels-removed` with the count `settings`, and `token` and `key` as 1 where one was saved, never the text), with `secure_delete` on, and asks for the wipe. An older release takes the tunnels as never set up |
 - **Before anything changes:** `PRAGMA integrity_check` (a damaged file is refused, with the hint: `REINDEX` for an
   index problem, otherwise a restore), the free space (three times the database, plus 16 MB; for `--for-restore` a
   refusal for lack of it has `code` `restore-room`, with `folder`, `free` and `need` in MB, for the app's restore page),
@@ -354,7 +353,7 @@ a newer release, which it leaves alone). Each line on stdout is a JSON log line,
   with a warning (`extra-objects`), at a start and in a restore; views and triggers too at a start, but `--for-restore`
   refuses a backup with views or triggers this app never makes (they run code on reads and writes). A rebuild that
   would lose a column of unknown origin is refused.
-- **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (m0006) or of a table dropped
+- **The wipe** (`src/db/wipe.ts`): after the `COMMIT` of a migration that asks for it (m0006, m0010) or of a table dropped
   again or a setting deleted again, `VACUUM` writes the file anew and `PRAGMA wal_checkpoint(TRUNCATE)` empties the `-wal` file, so text freed
   before the update (rows a cascade deleted, a key overwritten in place) leaves the file too (event `wiped`). It needs
   free space of twice the database in its folder and of once the database in SQLite's temporary folder, where the

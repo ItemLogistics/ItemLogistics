@@ -1,8 +1,8 @@
 // The card "Connections to the internet" on the tab "General" of the Settings page (#65 step 11), a 1:1 port of
-// _InternetConnections.cshtml: everything that contacts another server, each with whether it is on. Three of them are switched
+// _InternetConnections.cshtml: everything that contacts another server, each with whether it is on. Two of them are switched
 // here (general.ts saveInternet), the four lookup services below them by wwwroot/js/lookup-sources.js, and the rows at the end link to where
 // theirs is. Whoever adds a connection adds it here; test/internet-hosts.test.ts looks for the ones that are missing.
-import { httpsSettings, TUNNELS_KEY } from '../../hosting/settings.ts';
+import { httpsSettings } from '../../hosting/settings.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { setting, switchOn } from '../../lib/settings.ts';
 import { UPDATES_KEY, updatesConfigured } from '../../lib/update-check.ts';
@@ -11,7 +11,7 @@ import { tokenField } from '../../pages/layout/nav.ts';
 import { serviceOn } from '../lookup/switches.ts';
 import type { View } from './types.ts';
 
-/** InternetSwitches.Maps, on until it is switched off; the update check's key is in lib/update-check.ts, the tunnels' in hosting/settings.ts */
+/** InternetSwitches.Maps, on until it is switched off; the update check's key is in lib/update-check.ts */
 export const MAPS_KEY = 'privacy.maps';
 /** ntfy.server without a row */
 export const NTFY_SERVER = 'https://ntfy.sh';
@@ -73,12 +73,9 @@ export function internetList(v: View): Html {
                         name: 'maps', on: switchOn(db, MAPS_KEY), label: t('Map links'), margin: 'mb-2',
                         hint: t("Opens a client's address in Google Maps. When off, the address is plain text."),
                     })}${switchRow({
-                        name: 'updates', on: switchOn(db, UPDATES_KEY), label: t('Update check'), margin: 'mb-2',
+                        name: 'updates', on: switchOn(db, UPDATES_KEY), label: t('Update check'), margin: 'mb-3',
                         hint: t('Asks GitHub once a day for a newer version.'),
                         ...(updatesConfigured(deps.app) ? {} : { more: t('Not used in this version.') }),
-                    })}${switchRow({
-                        name: 'tunnels', on: switchOn(db, TUNNELS_KEY), label: t('Tunnels'), margin: 'mb-3',
-                        hint: t('Remote access through Cloudflare, localtunnel or Serveo. Turning this off stops a running tunnel.'),
                     })}
                         <button type="submit" class="btn btn-primary">${t('Save')}</button>
                     ${tokenField(raw)}</form>

@@ -7,7 +7,6 @@ import { saveGeneral, saveInternet, savePublicBaseUrl } from './general.ts';
 import { createLocation, deleteLocation, locationItemsJson, locationsJson, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
 import { saveCostSettings, saveForecastSettings, saveKitsSettings, toggleModule } from './modules.ts';
 import { clearHttpsCert, saveHttps, saveLetsEncrypt } from './network-https.ts';
-import { saveTunnelConfig } from './network-tunnel.ts';
 import { clearNtfyToken, saveNotifications } from './notifications.ts';
 import { addNumberTemplate, deleteNumberTemplate, editNumberTemplate } from './numbers.ts';
 import { savePublicViewSetting, togglePublicItem } from './public-view.ts';
@@ -58,7 +57,6 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     SaveNotifications: { roles: ADMIN, run: saveNotifications },
     SavePublicBaseUrl: { roles: ADMIN, run: savePublicBaseUrl },
     SavePublicViewSetting: { roles: ADMIN, run: savePublicViewSetting },
-    SaveTunnelConfig: { roles: ADMIN, run: saveTunnelConfig },
     SetCheckPlace: { roles: WRITERS, run: setCheckPlace, refusal: 'json' },
     SetItemCategory: { roles: WRITERS, run: setItemCategory, refusal: 'json' },
     SetItemLocation: { roles: WRITERS, run: setItemLocation, refusal: 'json' },

@@ -1,6 +1,6 @@
 // The tab "Database" of the Settings page (modules/settings/database.ts, #65 step 11): the page against its record, the
 // download, and the restore as a request: what is refused before anything is read, an upload that is cut off or too large, the
-// new sign-in, two at once, a visitor who leaves, the tunnel. The restore itself is in restore-*.test.ts.
+// new sign-in, two at once, a visitor who leaves. The restore itself is in restore-*.test.ts.
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -13,11 +13,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { serve } from '@hono/node-server';
-import type { HostState } from '../src/hosting/host-state.ts';
-import { TUNNELS_KEY } from '../src/hosting/settings.ts';
 import { failed } from '../src/modules/settings/answer.ts';
 import { databaseHandlers, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
-import { NO_HOST } from '../src/modules/settings/index.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
 import { runner, type Run } from '../src/restore/children.ts';
 import { backupCommand } from '../src/restore/command.ts';
@@ -35,9 +32,9 @@ const RESTORED = '/Settings?tab=database&success=Database%20restored%20successfu
 const said = (text: string): string => failed('database', text).headers.get('location')!;
 const NO_FILE = said('No file selected.');
 
-function database(t: Teardown, parts: DatabaseParts = {}, host: HostState = NO_HOST) {
+function database(t: Teardown, parts: DatabaseParts = {}) {
     const { downloadBackup, restoreBackup } = databaseHandlers(parts);
-    const s = settingsApp(t, { host, tables: {
+    const s = settingsApp(t, { tables: {
         tabs: TABS, get: { DownloadBackup: { roles: ['Admin'], run: downloadBackup } }, post: { RestoreBackup: { roles: ['Admin'], run: restoreBackup, body: 'raw' } },
     } });
     const sessions = createSessionStore(s.file, { now: () => NOW });
@@ -310,42 +307,18 @@ test('two at once: the second is refused at once, and the next one after it is n
     assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
 });
 
-test('a visitor who leaves after the upload: the restore goes on, no sign-in is made, a tunnel is stopped all the same', async (t) => {
+test('a visitor who leaves after the upload: the restore goes on, no sign-in is made', async (t) => {
     const gone = new AbortController();
     const real = runner(() => {});
-    let stops = 0;
     const s = database(t, { run: (...a) => {
         gone.abort();
         return real(...a);
-    } }, { ...NO_HOST, stopTunnel: () => Promise.resolve(void stops++) });
-    setting(s.file, TUNNELS_KEY, 'false');
+    } });
     const upload = readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
     await s.send(upload, { signal: gone.signal, headers: { Cookie: s.cookie() } });
     assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
     assert.equal(value(s.file, 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
-    assert.equal(stops, 1);
     assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'restored');
-});
-
-test('after a restore the tunnel is stopped when the restored switch is off, and only then', async (t) => {
-    let stops = 0;
-    const host: HostState = { ...NO_HOST, stopTunnel: () => Promise.resolve(void stops++) };
-    for (const [stored, want] of [['true', 0], ['false', 1]] as const) {
-        stops = 0;
-        const s = database(t, {}, host);
-        setting(s.file, TUNNELS_KEY, stored);
-        const upload = readFileSync(backupOf(s.file));
-        // What counts is the restored switch
-        setting(s.file, TUNNELS_KEY, stored === 'true' ? 'false' : 'true');
-        await s.send(upload, { headers: { Cookie: s.cookie() } });
-        assert.equal(stops, want, stored);
-    }
-    // Refused: the tunnel stays as it is
-    stops = 0;
-    const s = database(t, {}, host);
-    setting(s.file, TUNNELS_KEY, 'false');
-    await s.send(Buffer.from('no database'));
-    assert.equal(stops, 0);
 });
 
 /** Sends the head of a request with a body of 1000 bytes and `chunks` pieces of 100 of it, one every 100 ms; what came back. */

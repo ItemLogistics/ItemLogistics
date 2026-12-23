@@ -84,7 +84,7 @@ https://github.com/lindell/JsBarcode
 
 ### qrcode
 
-Version 1.5.1 in `wwwroot/lib/qrcode`. It draws the QR codes on labels and of the tunnel address.
+Version 1.5.1 in `wwwroot/lib/qrcode`. It draws the QR codes on labels.
 
 **Copyright** (c) 2012 Ryan Day  
 **License:** MIT, text in `wwwroot/lib/qrcode/LICENSE`  
@@ -238,14 +238,6 @@ https://unece.org/transport/dangerous-goods/ghs-pictograms
 ---
 
 ## Not in the package
-
-### cloudflared (Cloudflare Tunnel client)
-
-The server downloads this program from GitHub into the data folder when an admin starts a Cloudflare tunnel.
-
-**Copyright** (c) Cloudflare, Inc.  
-**License:** Apache License 2.0  
-https://github.com/cloudflare/cloudflared/blob/master/LICENSE
 
 ### Data services
 

@@ -20,13 +20,9 @@ const ROLES = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const GENERAL = '?tab=general';
 const NOTIFICATIONS = '?tab=notifications';
 
-/** The app of the contract run named a repository (appsettings.json) and has a proxy in front; stops counts stopTunnel */
-function host(app: Partial<HostState['app']> = {}): HostState & { stops: number } {
-    const state = {
-        ...NO_HOST, app: { ...NO_HOST.app, repository: 'owner/name', proxy: { enabled: true, redirectToTls: false }, ...app }, stops: 0,
-        stopTunnel: () => Promise.resolve(void state.stops++),
-    };
-    return state;
+/** The app of the contract run named a repository (appsettings.json) and has a proxy in front */
+function host(app: Partial<HostState['app']> = {}): HostState {
+    return { ...NO_HOST, app: { ...NO_HOST.app, repository: 'owner/name', proxy: { enabled: true, redirectToTls: false }, ...app } };
 }
 const contentOf = (page: string, dropOptions?: string): { hash: string; text: string; scripts: string } => {
     const { record, parts } = fingerprintLib.fingerprint(page, dropOptions === undefined ? {} : { dropOptions });
@@ -114,7 +110,7 @@ test('the saved values are shown as text, the token never, only that there is on
     }
 });
 
-/** The rows of the card, [name, servers, link, state], and its three switches */
+/** The rows of the card, [name, servers, link, state], and its two switches */
 async function card(ask: (query: string) => Promise<Response>) {
     const page = await (await ask(GENERAL)).text();
     return {
@@ -158,7 +154,7 @@ test('the card of the connections: each row is on exactly while its connection c
         setting(file, 'https.mode', mode);
         assert.equal(await isOn("Automatic certificate (Let's Encrypt)"), on, `${enabled} ${mode}`);
     }
-    for (const [key, name] of [['privacy.maps', 'maps'], ['privacy.updates', 'updates'], ['privacy.tunnels', 'tunnels']] as const) {
+    for (const [key, name] of [['privacy.maps', 'maps'], ['privacy.updates', 'updates']] as const) {
         assert.ok((await card(ask)).switches.includes(name), `${name}: on until it is switched off`);
         setting(file, key, 'false');
         assert.ok(!(await card(ask)).switches.includes(name), name);
@@ -240,8 +236,7 @@ test('the recorded forms one after the other: the same answers, and the same row
 test('the refused forms: the recorded answers, nothing written; other roles are sent to the sign-in page', async (t) => {
     const cases = ((await contract('cases/unsafe-pages-admin.mjs')).default as Case[]).filter((c) => HANDLERS.test(c.path) && !c.name.endsWith('-no-csrf'));
     assert.deepEqual(cases.map((c) => c.name), ['save-general-bad-zone', 'save-public-base-url-bad', 'save-internet', 'save-notifications', 'clear-ntfy-token']);
-    const state = host();
-    const { file, ask } = settingsApp(t, { host: state });
+    const { file, ask } = settingsApp(t, { host: host() });
     const before = settingsOf(file, '');
     for (const { name, path, form = {} } of cases) for (const lang of LANGS) for (const [identity, roles] of Object.entries(ROLES)) {
         // What an admin may save has no recorded refusal
@@ -250,7 +245,7 @@ test('the refused forms: the recorded answers, nothing written; other roles are 
         const res = await ask(path.replace('/Settings', ''), { form, roles, lang });
         assert.deepEqual([res.status, res.headers.get('location')], [want.status, want.location], `${name} ${identity} ${lang}`);
     }
-    assert.deepEqual([settingsOf(file, ''), state.stops], [before, 0]);
+    assert.deepEqual(settingsOf(file, ''), before);
 });
 
 test('SavePublicBaseUrl: an absolute http or https address, without the slashes at its end', async (t) => {
@@ -289,23 +284,19 @@ test('the public address is a protected setting: who may not change it sees that
     assert.equal(stored(file, 'app.publicBaseUrl'), 'https://b.example.test');
 });
 
-test('SaveInternet: every switch is saved, what is not sent as off; tunnels off stops a running one after the save', async (t) => {
-    const state = host();
-    let seen: unknown;
-    const { file, ask } = settingsApp(t, { host: { ...state, stopTunnel: () => {
-        seen = stored(file, 'privacy.tunnels');
-        return state.stopTunnel();
-    } } });
+test('SaveInternet: both switches are saved, what is not sent as off', async (t) => {
+    const { file, ask } = settingsApp(t, { host: host() });
     const post = poster(ask);
     const saves = async (form: Record<string, string>): Promise<unknown[]> => {
         assert.equal(said(await post('SaveInternet', form)), '/Settings?tab=general&success=Connections saved.');
-        return ['maps', 'updates', 'tunnels'].map((name) => stored(file, `privacy.${name}`));
+        return ['maps', 'updates'].map((name) => stored(file, `privacy.${name}`));
     };
-    assert.deepEqual([await saves({ tunnels: 'true', updates: 'x' }), state.stops], [['false', 'false', 'true'], 0]);
-    assert.deepEqual([await saves({ maps: 'True', updates: 'true' }), state.stops, seen], [['true', 'true', 'false'], 1, 'false']);
+    assert.deepEqual(await saves({ updates: 'x' }), ['false', 'false']);
+    assert.deepEqual(await saves({ maps: 'True', updates: 'true' }), ['true', 'true']);
     // Each switch alone
-    for (const on of ['maps', 'updates', 'tunnels'])
-        assert.deepEqual(await saves({ [on]: 'true' }), ['maps', 'updates', 'tunnels'].map((name) => String(name === on)), on);
+    for (const on of ['maps', 'updates']) assert.deepEqual(await saves({ [on]: 'true' }), ['maps', 'updates'].map((name) => String(name === on)), on);
+    // A page from before the update still sends the switch of the tunnels: nothing keeps it
+    assert.deepEqual([await saves({ maps: 'true', tunnels: 'true' }), Object.keys(settingsOf(file, 'privacy.')).sort()], [['true', 'false'], ['privacy.maps', 'privacy.updates']]);
 });
 
 test('SaveNotifications: a typed token replaces the stored one, an empty field keeps it, and only ClearNtfyToken deletes it', async (t) => {
@@ -329,7 +320,7 @@ test('SaveNotifications: a typed token replaces the stored one, an empty field k
 test('a save is all or nothing', async (t) => {
     const { file, ask } = settingsApp(t);
     const post = poster(ask);
-    sql(file, "CREATE TRIGGER no_login BEFORE INSERT ON AppSettings WHEN NEW.Key IN ('ntfy.notify.login', 'privacy.tunnels') BEGIN SELECT RAISE(ABORT, 'full'); END");
+    sql(file, "CREATE TRIGGER no_login BEFORE INSERT ON AppSettings WHEN NEW.Key IN ('ntfy.notify.login', 'privacy.updates') BEGIN SELECT RAISE(ABORT, 'full'); END");
     assert.deepEqual([(await post('SaveNotifications', { ntfyTopic: 'a', ntfyToken: 'tk' })).status, settingsOf(file, 'ntfy.')], [500, {}]);
     assert.deepEqual([(await post('SaveInternet')).status, settingsOf(file, 'privacy.')], [500, {}]);
 });

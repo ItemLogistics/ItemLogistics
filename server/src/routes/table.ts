@@ -206,7 +206,7 @@ export const ROUTES: readonly RouteEntry[] = [
             'DeleteCategory', 'DeleteLocation', 'DeleteNumberTemplate', 'DeleteTag', 'DeleteUser', 'EditCategory', 'EditNumberTemplate',
             'EditTag', 'EditUser', 'RenameLocation', 'RestoreBackup', 'SaveCostSettings', 'SaveForecastSettings', 'SaveGeneral', 'SaveHttps',
             'SaveInternet', 'SaveKitsSettings', 'SaveLetsEncrypt', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
-            'SaveTunnelConfig', 'SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem',
+            'SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem',
             'ToggleSuspend',
         ],
         upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 1_073_741_824 },
@@ -219,14 +219,6 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/Error', roles: null },
     // For programs on this computer: the key of accounts/local-key.ts instead of a sign-in
     { method: 'GET', pattern: '/api/local/status', roles: null, shell: true },
-    { method: 'GET', pattern: '/api/tunnel/status', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/start-quick', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/start-named', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/start-localtunnel', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/start-serveo', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/generate-serveo-key', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/regenerate-serveo-key', roles: ADMIN },
-    { method: 'POST', pattern: '/api/tunnel/stop', roles: ADMIN },
     { method: 'POST', pattern: '/api/admin/restart', roles: ADMIN },
     // Answered before any match (hosting/acme/challenges.ts); here for the list and the tests
     { method: 'GET', pattern: '/.well-known/acme-challenge/{token}', roles: null, extra: true },

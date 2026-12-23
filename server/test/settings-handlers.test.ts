@@ -35,7 +35,7 @@ test('every handler of the page has its line in the route table, which tests/con
     const [get, post] = ['GET', 'POST'].map((method) => ROUTES.find((r) => r.method === method && r.pattern === SETTINGS_PATH)!);
     assert.deepEqual(get!.handlers, Object.keys(GET_HANDLERS).sort());
     assert.deepEqual(post!.handlers, Object.keys(POST_HANDLERS).sort());
-    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 37]);
+    assert.deepEqual([get!.handlers!.length, post!.handlers!.length], [5, 36]);
     assert.deepEqual([get!.roles, post!.roles], [READERS.join(','), READERS.join(',')]);
     assert.equal(get!.upload, undefined);
     assert.deepEqual(post!.upload, { handler: 'RestoreBackup', roles: POST_HANDLERS['RestoreBackup']!.roles.join(','), maxBody: MAX_BACKUP_BYTES });
@@ -59,7 +59,7 @@ test('the role of each handler: who may, and what the others get', async (t) => 
     const admins = Object.entries(POST_HANDLERS).filter(([, h]) => h.roles.length === 1).map(([name]) => name).sort();
     assert.deepEqual(admins, ['AddUser', 'ClearHttpsCert', 'ClearNtfyToken', 'DeleteUser', 'EditUser', 'RestoreBackup', 'SaveCostSettings', 'SaveForecastSettings',
         'SaveGeneral', 'SaveHttps', 'SaveInternet', 'SaveKitsSettings', 'SaveLetsEncrypt', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
-        'SaveTunnelConfig', 'ToggleModule', 'ToggleSuspend']);
+        'ToggleModule', 'ToggleSuspend']);
     assert.deepEqual(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).filter(([, h]) => h.roles.includes('Viewer')).map(([name]) => name).sort(),
         ['ChangePassword', 'LocationsJson']);
     assert.deepEqual(Object.entries(GET_HANDLERS).filter(([, h]) => h.roles.length === 1).map(([name]) => name), ['DownloadBackup']);

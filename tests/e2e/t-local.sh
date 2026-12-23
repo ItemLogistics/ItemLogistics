@@ -10,7 +10,7 @@ h(){ python3 -c "import sqlite3,hashlib,sys;print(hashlib.md5(sqlite3.connect(sy
 code(){ curl -s -o /dev/null -w %{http_code} "$@"; }
 before=$(h)
 for a in "http://localhost:$P" "http://127.0.0.1:$P" "http://[::1]:$P"; do
-  for x in "X-None: 1" "Host: abc.trycloudflare.com" "X-Forwarded-For: 127.0.0.1" "X-Local-Secret;" "X-Local-Secret: 0000" "Cookie: X-Local-Secret=$K"; do
+  for x in "X-None: 1" "Host: inventory.example.com" "X-Forwarded-For: 127.0.0.1" "X-Local-Secret;" "X-Local-Secret: 0000" "Cookie: X-Local-Secret=$K"; do
     r=$(code -X POST -H "$x" -H 'Content-Type: application/json' -d "$N" "$a/api/local/reset-admin"); s=$(code -H "$x" "$a/api/local/status")
     [ "$r" = 403 ] && [ "$s" = 403 ]; check $? "$a [${x%%=*}]: reset $r, status $s (403 for both)"
   done

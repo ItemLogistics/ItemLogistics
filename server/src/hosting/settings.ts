@@ -1,4 +1,4 @@
-// The settings of HTTPS and of the tunnels in AppSettings (#65 step 12). The front reads HTTPS
+// The settings of HTTPS in AppSettings (#65 step 12). The front reads HTTPS
 // once at the start, and never behind a proxy, which has the certificate itself.
 import { openDb, type Db } from '../db/sqlite.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
@@ -6,8 +6,6 @@ import { setting } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
 
-/** The switch of the tunnels on the tab "General", on until it is switched off */
-export const TUNNELS_KEY = 'privacy.tunnels';
 export const HTTPS_PORT = 443;
 
 export interface HttpsSettings {
@@ -25,20 +23,6 @@ export const HTTPS_OFF: HttpsSettings = {
     enabled: false, mode: 'manual', port: HTTPS_PORT, certPassword: null, domain: null, letsencrypt: { email: null, tos: false },
 };
 
-const AUTOSTART = ['quick', 'named', 'localtunnel', 'serveo'] as const;
-export type TunnelKind = (typeof AUTOSTART)[number];
-
-export interface TunnelSettings {
-    /** The tunnel to start with the server; null: none */
-    readonly autostart: TunnelKind | null;
-    /** The token of a named tunnel. Never logged. */
-    readonly token: string | null;
-    /** The public address of a named tunnel */
-    readonly url: string | null;
-    readonly localtunnelSubdomain: string | null;
-    readonly serveoSubdomain: string | null;
-}
-
 const text = (db: Db, key: string): string | null => setting(db, key) ?? null;
 
 export function httpsSettings(db: Db): HttpsSettings {
@@ -51,17 +35,6 @@ export function httpsSettings(db: Db): HttpsSettings {
         certPassword: text(db, 'https.cert.password'),
         domain: text(db, 'https.domain'),
         letsencrypt: { email: text(db, 'https.letsencrypt.email'), tos: text(db, 'https.letsencrypt.tos') === 'true' },
-    };
-}
-
-export function tunnelSettings(db: Db): TunnelSettings {
-    const autostart = text(db, 'tunnel.autostart');
-    return {
-        autostart: AUTOSTART.find((kind) => kind === autostart) ?? null,
-        token: text(db, 'tunnel.token'),
-        url: text(db, 'tunnel.url'),
-        localtunnelSubdomain: text(db, 'tunnel.lt.subdomain'),
-        serveoSubdomain: text(db, 'tunnel.serveo.subdomain'),
     };
 }
 

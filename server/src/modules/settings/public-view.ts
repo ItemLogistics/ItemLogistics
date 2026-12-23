@@ -1,6 +1,5 @@
 // The tab "Public View" of the Settings page (#65 step 11): the switch of the public stock page (modules/public-view), the code
-// that embeds it and the items it shows, and their handlers. The address of a running tunnel is added by the script,
-// wwwroot/js/settings-public-view.js, which asks /api/tunnel/status.
+// that embeds it and the items it shows, and their handlers.
 import type { Db } from '../../db/sqlite.ts';
 import { cultureCompare } from '../../lib/collate.ts';
 import { sortInTurns } from '../../lib/event-loop.ts';
@@ -105,7 +104,7 @@ const embedCard = ({ texts: { t } }: PageContext, url: string): Html => html`
                     <div class="card-header fw-semibold"><i class="bi bi-code-slash me-2"></i>${t('Embed Code')}</div>
                     <div class="card-body">
                         <p class="text-muted small mb-2">
-                            ${t('Copy this tag into any web page. Use your tunnel URL for external access.')}
+                            ${t('Copy this tag into any web page. For access from outside, use the public address of the server.')}
                         </p>
                         <div class="input-group input-group-sm mb-2">
                             <input type="text" id="embed-code" readonly class="form-control font-monospace small"

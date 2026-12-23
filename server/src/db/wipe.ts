@@ -1,10 +1,11 @@
-// The wipe after a migration that removed data that must not stay on the disk (m0006: the assistant's conversations
-// and the key of its outside service). PRAGMA secure_delete zeroes only what is freed while it is on; text freed before
-// (rows a cascade deleted, a value overwritten in place) can sit in free pages and freeblocks. VACUUM writes every page
-// anew, so no old cell survives in the file, and PRAGMA wal_checkpoint(TRUNCATE) then copies the -wal file back and
-// empties it. Runs after COMMIT: the data is ready either way, so at a start any failure (too little room, another
-// program reading, a full disk, an I/O error) is a warning "wipe-skipped" with its reason and the start goes on; a
-// failed VACUUM leaves the file as it was. `server.mjs migrate --wipe` runs it again once there is room.
+// The wipe after a migration that removed data that must not stay on the disk (m0006: the assistant's conversations and
+// the key of its outside service; m0010: the tunnels' token and private key). PRAGMA secure_delete zeroes only what is
+// freed while it is on; text freed before (rows a cascade deleted, a value overwritten in place) can sit in free pages
+// and freeblocks. VACUUM writes every page anew, so no old cell survives in the file, and PRAGMA
+// wal_checkpoint(TRUNCATE) then copies the -wal file back and empties it. Runs after COMMIT: the data is ready either
+// way, so at a start any failure (too little room, another program reading, a full disk, an I/O error) is a warning
+// "wipe-skipped" with its reason and the start goes on; a failed VACUUM leaves the file as it was.
+// `server.mjs migrate --wipe` runs it again once there is room.
 // Until a wipe is done, the file <database>.wipe-pending stays beside the database with the reason. It is written before
 // the VACUUM, so a run stopped during it (the start stops migrate after 10 minutes) leaves it too. Every later start
 // that does not wipe repeats the warning from it; it does not wipe again by itself, so a VACUUM too slow for the start

@@ -1,11 +1,8 @@
 // The tab "Network" of the Settings page (#65 step 11), a 1:1 port of Index.cshtml: behind a reverse proxy only how the
-// server is set up, as the proxy has the public address and TLS; else the tunnels (network-tunnel.ts), HTTPS
-// (network-https.ts) and the restart. Tunnels that are switched off (tab "General") are not shown at all.
-import { TUNNELS_KEY } from '../../hosting/settings.ts';
-import { switchOn } from '../../lib/settings.ts';
+// server is set up, as the proxy has the public address and TLS; else HTTPS and the restart
+// (network-https.ts).
 import { html, type Html } from '../../pages/html.ts';
 import { httpsCards } from './network-https.ts';
-import { autostartCard, tunnelCards, tunnelStatus } from './network-tunnel.ts';
 import type { TabContent, View } from './types.ts';
 
 function behindProxy({ ctx, deps }: View): Html {
@@ -44,22 +41,15 @@ function behindProxy({ ctx, deps }: View): Html {
     </div>`;
 }
 
-function direct(v: View): Html {
-    const tunnels = switchOn(v.db, TUNNELS_KEY);
-    return html`
+const direct = (v: View): Html => html`
     <div class="row g-4">
-        ${tunnels ? tunnelStatus(v) : ''}
         <div class="col-lg-7">
-            <div class="accordion" id="tunnelAccordion">
-                ${tunnels ? tunnelCards(v) : ''}
-                ${httpsCards(v)}
-                ${tunnels ? autostartCard(v) : ''}
+            <div class="accordion">${httpsCards(v)}
             </div>
         </div>
     </div>`;
-}
 
 export const networkTab: TabContent = {
     body: (v) => (v.deps.app.proxy.enabled ? behindProxy(v) : direct(v)),
-    scripts: ['/lib/qrcode/qrcode.js', '/js/settings-network.js'],
+    scripts: ['/js/settings-network.js'],
 };

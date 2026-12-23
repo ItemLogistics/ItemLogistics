@@ -43,8 +43,6 @@ import type { Handler, Request, Script, SettingsDeps, Tab, Visitor } from './typ
 /** A server that was told nothing about itself (the tests, npm start). */
 export const NO_HOST: HostState = {
     app: { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
-    tunnel: () => ({ state: 'Stopped', url: null, error: null }),
-    stopTunnel: () => Promise.resolve(),
 };
 
 const isAsset = (path: string): path is AssetPath => (ASSETS as readonly string[]).includes(path);

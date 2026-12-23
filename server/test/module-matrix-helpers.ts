@@ -6,7 +6,6 @@ import { KNOWN_SECRET_KEY } from '../src/db/signin-data.ts';
 import { decodeOnce, matcher } from '../src/front/match.ts';
 import type { ModuleMap } from '../src/modules/registry.ts';
 import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
-import { PRIVATE_KEY, PUBLIC_KEY } from '../src/hosting/tunnel/keys.ts';
 import { hashKey } from '../src/modules/public-api/keys.ts';
 import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { sessionId } from '../src/signin/rules.ts';
@@ -103,8 +102,7 @@ export function matrixDb(t: { after(fn: () => void): void }): Seed {
         'ntfy.server': 'http://127.0.0.1:9', 'ntfy.topic': 'stock', 'ntfy.token': `${SECRET}-ntfy`,
         'module.email.smtpHost': '127.0.0.1', 'module.email.smtpPort': '9', 'module.email.smtpSecurity': 'starttls', 'module.email.smtpUser': 'mailer',
         'module.email.smtpPassword': `${SECRET}-mail`, 'module.email.fromAddress': 'stock@example.test',
-        'https.cert.password': `${SECRET}-cert`, 'tunnel.token': `${SECRET}-tunnel`,
-        [PRIVATE_KEY]: `${SECRET}-ssh`, [PUBLIC_KEY]: 'ssh-rsa AAAA-of-the-matrix InventoryStore',
+        'https.cert.password': `${SECRET}-cert`,
     })) setting(file, key, value);
     return seed;
 }

@@ -1,7 +1,7 @@
 // t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
 // section opens without a script error and loads only its own file; then what the buttons do whose values come in data
 // attributes: edit and suspend a user, also with the box of the edit window, the own password with its brake, edit a category and a tag and put items into them, edit a number template,
-// the windows of the locations, the public view's switch and the address of a tunnel, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules;
+// the windows of the locations, the public view's switch, a vendor added, edited and deleted, a webhook endpoint, and the tables of three modules;
 // at last what the section of the safety data sheets says while its module is off.
 import { DatabaseSync } from 'node:sqlite';
 import { open, ok, summary, addUsers, signIn, session, PASS, WAIT_MS } from './lib.mjs';
@@ -149,14 +149,7 @@ const toggle = page.locator('.public-item-toggle').first(), was = await toggle.i
 const shown = () => page.locator('.public-item-toggle:checked').count(), n = await shown();
 await Promise.all([page.waitForResponse(r => r.url().includes('TogglePublicItem')), toggle.click()]);
 ok(await soon(async () => (await page.locator('.card-header .text-muted.small').first().innerText()).startsWith(String(n + (was ? -1 : 1)))), 'the counter of the public view follows the switch');
-const asksTunnel = page.waitForResponse('**/api/tunnel/status');
 await go('publicview'); ok(await page.locator(`.public-item-toggle[data-item-id="${id}"]`).isChecked() !== was, 'and the switch is saved');
-const tunnel = body => page.route('**/api/tunnel/status', r => r.fulfill({ json: body }));
-await asksTunnel; await page.waitForLoadState('networkidle');    // the script has its answer
-ok(await page.locator('.form-text .bi-cloud').count() === 0, 'without a tunnel no address of one');
-await tunnel({ state: 'Running', url: 'https://e2e.example.com', error: null }); await go('publicview');
-ok(await soon(async () => await page.locator('.form-text a[href="https://e2e.example.com/public"][target="_blank"]').count() === 1), 'the address of a running tunnel is shown');
-await page.unroute('**/api/tunnel/status');
 
 // Vendors, webhooks and the tables of the modules
 await go('vendors'); await page.locator('button[onclick="openVendorEdit(null)"]').click(); await modal('vendorEditModal');

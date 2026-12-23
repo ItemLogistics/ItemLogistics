@@ -1,5 +1,5 @@
 // t-roles.mjs <port>: what each role may do (#25, #47). One user per role with the test admin's password (made here),
-// the public view on, a long item name. The tunnel API answers 403 for every role but Admin; a Viewer gets 403 for a
+// the public view on, a long item name. What only an admin may ask for answers 403 for every other role; a Viewer gets 403 for a
 // checkout, Manager and Staff get the quantity refused; every role can open the client list. Then, as Admin: the refusal
 // messages of the item page, a return keeps the old note, a kit that is out cannot be deleted, the Terminal's maintenance
 // warnings, and no sideways scrolling at 390 px.
@@ -16,7 +16,7 @@ db('update InventoryItems set IsPublic=1');
 db("update InventoryItems set Name='A very long item name that does not fit on a phone screen at all' where Id=2");
 const { browser, page } = await open(port, { locale: 'de-DE', onContext: watchCalls }); page.on('dialog', d => d.accept());
 const errs = []; page.on('pageerror', e => errs.push(e.message));
-const tun = ['status', 'start-quick', 'start-named', 'start-localtunnel', 'start-serveo', 'generate-serveo-key', 'regenerate-serveo-key', 'stop'];
+const admin = [['GET', '/api/lookup/sources'], ['POST', '/api/lookup/sources'], ['POST', '/api/ntfy/test'], ['POST', '/api/admin/restart']];
 const login = async n => {
   const c = await browser.newContext({ baseURL: 'http://localhost:' + port, locale: 'de-DE' }); const p = await c.newPage();
   await p.goto('/Auth/Login'); await p.locator('input[type=text],input:not([type])').first().fill(n); await p.locator('input[type=password]').first().fill(PASS);
@@ -24,9 +24,8 @@ const login = async n => {
 };
 for (const [n, , role] of users) {
   const p = await login(n); await p.goto('/');
-  const tunnel = await p.evaluate(async tun => { const o = []; for (const t of tun) o.push((await fetch('/api/tunnel/' + t,
-    { method: t === 'status' ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: t === 'status' ? undefined : '{}' })).status); return o; }, tun);
-  ok(tunnel.every(s => s === 403), role + ': tunnel API 403 for all ' + tun.length + ' calls', tunnel.join());
+  const codes = await p.evaluate(async calls => { const o = []; for (const [method, path] of calls) o.push((await fetch(path, { method })).status); return o; }, admin);
+  ok(codes.every(s => s === 403), role + ': 403 for the ' + admin.length + ' calls of an admin', codes.join());
   const checkout = await p.evaluate(async () => { const x = await fetch('/api/inventory/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ itemId: 1, checkedOutBy: '', quantity: 99999 }) }); return x.status + ' ' + await x.text(); });
   if (role === 'Viewer') ok(checkout.startsWith('403'), 'Viewer: checkout 403', checkout);

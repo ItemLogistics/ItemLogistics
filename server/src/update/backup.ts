@@ -2,7 +2,7 @@
 // is stopped, backups/<from>-to-<to>-<UTC time>/ (root 0700) gets: the SQLite files of the data folder (inventory.db
 // and its -wal, -shm and -journal, as they lie: copied together after the stop they are consistent), checked on a
 // scratch copy with PRAGMA integrity_check (dbcheck.ts); the rest of the data folder in data/ (sign-in keys,
-// https.pfx, local-api.key, ...; not backups/, logs/, tools/ with cloudflared or .sessions-carry.json*) and the CA
+// https.pfx, local-api.key, ...; not backups/, logs/, tools/ with the tunnel program of older releases or .sessions-carry.json*) and the CA
 // folder in ca/ (tree.ts); the units and the air-gap drop-in in units/; backup.json naming each file's size, sha256,
 // mode and owner and what was skipped (a symbolic link is never followed), synced, then the marker `complete`. A
 // restore checks every sha256 first, then puts the files back under temporary names renamed into place (owner and mode

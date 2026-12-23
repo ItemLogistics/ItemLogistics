@@ -24,12 +24,10 @@ import { signinDb } from './signin-helpers.ts';
 
 const HERE = '127.0.0.1';
 const info = (supervised = false): AppInfo => ({ version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5077, supervised });
-const hostOf = (tunnel: ReturnType<HostState['tunnel']>, supervised = false): HostState =>
-    ({ app: info(supervised), tunnel: () => tunnel, stopTunnel: () => Promise.resolve() });
-const STOPPED = hostOf({ state: 'Stopped', url: null, error: null });
+const HOST: HostState = { app: info() };
 
 /** A database, its key file, and the app of `start` behind the front's match, sign-in check and headers. */
-function served(t: TestContext, host: HostState = STOPPED) {
+function served(t: TestContext, host: HostState = HOST) {
     const file = signinDb(t);
     makeLocalKey(dirname(file), () => {});
     const p = parts(file);
@@ -53,7 +51,7 @@ test('GET /api/local/status answers this computer with the key, and nobody else'
         (await ask('GET', path, remote, header === undefined ? {} : { 'X-Local-Secret': header }))[0];
     const [code, type, body] = await ask('GET', '/api/local/status', HERE, { 'X-Local-Secret': secret });
     assert.deepEqual([code, type], [200, 'application/json; charset=utf-8']);
-    assert.match(body, /^\{"networkUrl":"http:\/\/(localhost|\d+(\.\d+){3}):5077","tunnelState":"Stopped","tunnelUrl":null\}$/);
+    assert.match(body, /^\{"networkUrl":"http:\/\/(localhost|\d+(\.\d+){3}):5077"\}$/);
     assert.deepEqual(await ask('GET', '/api/local/status', HERE), [403, null, '']);
     for (const wrong of ['', 'x', '0'.repeat(64), `${secret}, ${secret}`, secret.slice(1)]) assert.equal(await status(HERE, wrong), 403, wrong);
     for (const [remote, wanted] of [['::1', 200], ['::ffff:127.0.0.1', 200], ['192.168.1.20', 403], ['::ffff:192.168.1.20', 403], ['', 403]] as const)
@@ -66,20 +64,14 @@ test('GET /api/local/status answers this computer with the key, and nobody else'
     for (const header of [undefined, '', secret]) assert.equal(await status(HERE, header), 403);
 });
 
-test('the status names the tunnel that runs', async (t) => {
-    const { ask, secret } = served(t, hostOf({ state: 'Running', url: 'https://shop.example.test', error: null }));
-    const [, , body] = await ask('GET', '/api/local/status', HERE, { 'X-Local-Secret': secret });
-    assert.ok(body.endsWith('"tunnelState":"Running","tunnelUrl":"https://shop.example.test"}'), body);
-});
-
 test('the status without a database is 503, and nothing says who asks: an error, never an answer', async (t) => {
     const app = new Hono();
-    registerLocalStatus(app, null, STOPPED);
+    registerLocalStatus(app, null, HOST);
     assert.equal((await app.request('/api/local/status')).status, 503);
     const { file, secret } = served(t);
     const bare = new Hono();
     bare.onError((_error, c) => c.body(null, 500));
-    registerLocalStatus(bare, dbAccess(file), STOPPED, () => Promise.resolve('192.0.2.1'));
+    registerLocalStatus(bare, dbAccess(file), HOST, () => Promise.resolve('192.0.2.1'));
     assert.equal((await bare.request('/api/local/status', { headers: { 'X-Local-Secret': secret } })).status, 500);
 });
 
@@ -153,7 +145,7 @@ test('the restart answers 200 first and stops the server after it', async (t) =>
 });
 
 test('the app of start, begun by systemd: the restart ends this process with SIGTERM, the ordered stop', async (t) => {
-    const { ask, file } = served(t, hostOf({ state: 'Stopped', url: null, error: null }, true));
+    const { ask, file } = served(t, { app: info(true) });
     const admin = cookieOf(signIn(file));
     const kill = t.mock.method(process, 'kill', () => true);
     t.mock.timers.enable({ apis: ['setTimeout'] });

@@ -27,7 +27,7 @@ const PROXY = host({ proxy: { enabled: true, redirectToTls: false } });
 const fragment = (id: string): string[] => readFileSync(new URL(`../../tests/contract/expected/fragments/${id}.txt`, import.meta.url), 'utf8').trimEnd().split('\n');
 /** The content of a page as the records have it, one line for each tag and text */
 const linesOf = (page: string): string[] => fingerprintLib.fingerprint(page).parts.find(({ dir }) => dir === 'fragments')!.lines;
-const saved = (file: string): Values => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key GLOB 'https.*' OR Key GLOB 'tunnel.*' ORDER BY Id")
+const saved = (file: string): Values => Object.fromEntries(rows(file, "SELECT Key, Value FROM AppSettings WHERE Key GLOB 'https.*' ORDER BY Id")
     .map((row) => [String(row['Key']), row['Value'] as string | null]));
 const said = (res: Response): [string, string] => {
     assert.equal(res.status, 302);
@@ -40,11 +40,7 @@ const LETS = {
     'https.mode': 'letsencrypt', 'https.enabled': 'true', 'https.port': '443', 'https.domain': 'inventory.example.test',
     'https.letsencrypt.email': 'admin@example.test', 'https.letsencrypt.tos': 'true',
 };
-const TOKEN = 'contract-tunnel-token', PASSWORD = 'contract-cert-password';
-const TUNNELS = {
-    'tunnel.token': TOKEN, 'tunnel.url': 'https://named.example.test', 'tunnel.lt.subdomain': 'contract-lt', 'tunnel.autostart': 'named',
-    'tunnel.serveo.subdomain': 'contract-serveo', 'serveo.ssh.public': 'ssh-rsa Y29udHJhY3Q= contract',
-};
+const PASSWORD = 'contract-cert-password';
 const MANUAL = { 'https.mode': 'manual', 'https.enabled': 'true', 'https.port': '443', 'https.domain': 'inventory.example.test', 'https.cert.password': PASSWORD };
 
 const ca = makeCa(), leaf = issue(ca);
@@ -76,9 +72,6 @@ test('the page as installed equals the recorded one', async (t) => {
     const cases: [string, 'en' | 'de', Values, boolean?][] = [
         ['network', 'en', {}], ['network-de', 'de', {}], ['network-lets-encrypt', 'en', LETS],
         ['network-lets-encrypt-off', 'en', { ...LETS, 'https.enabled': 'false', 'https.letsencrypt.tos': 'false' }],
-        ['network-tunnel-values', 'en', TUNNELS], ['network-tunnel-values-de', 'de', TUNNELS],
-        ...['quick', 'serveo', 'localtunnel'].map((name): [string, 'en', Values] => [`network-autostart-${name}`, 'en', { 'tunnel.autostart': name }]),
-        ['network-tunnels-off', 'en', { ...TUNNELS, 'privacy.tunnels': 'false' }], ['network-tunnels-off-de', 'de', { ...TUNNELS, 'privacy.tunnels': 'false' }],
         ['network-certificate', 'en', MANUAL, true], ['network-certificate-de', 'de', MANUAL, true],
         ['network-certificate-off', 'en', { ...MANUAL, 'https.enabled': 'false', 'https.domain': null }, true],
     ];
@@ -90,7 +83,7 @@ test('the page as installed equals the recorded one', async (t) => {
 });
 
 test('behind a reverse proxy the page is the recorded one, and no form saves anything', async (t) => {
-    const { page, post, send, file, path } = network(t, { host: PROXY, values: TUNNELS });
+    const { page, post, send, file, path } = network(t, { host: PROXY, values: MANUAL });
     for (const lang of ['en', 'de']) {
         const got = linesOf(await page({ lang }));
         const want = fragment(recorded('fingerprints', `settings-network|admin|${lang}`).fingerprint!.body);
@@ -101,8 +94,8 @@ test('behind a reverse proxy the page is the recorded one, and no form saves any
     assert.match(await network(t, { host: host({ proxy: { enabled: true, redirectToTls: true }, httpPort: 8080 }) }).page(), />8080 <[^]*Redirect to TLS<\/dt>\s*<dd class="col-7">Enabled</);
     const before = saved(file);
     const refused = ['error', 'Network settings are disabled when in a hosted environment. The reverse proxy owns the public address and TLS.'];
-    for (const handler of ['SaveHttps', 'SaveLetsEncrypt', 'ClearHttpsCert', 'SaveTunnelConfig']) {
-        assert.deepEqual(said(await post(handler, { httpsEnabled: 'true', leDomain: 'x', tunnelToken: '' })), refused, handler);
+    for (const handler of ['SaveHttps', 'SaveLetsEncrypt', 'ClearHttpsCert']) {
+        assert.deepEqual(said(await post(handler, { httpsEnabled: 'true', leDomain: 'x' })), refused, handler);
     }
     assert.deepEqual(said(await send(pfx(''), { httpsEnabled: 'true' })), refused);
     assert.deepEqual([saved(file), existsSync(path)], [before, false]);
@@ -113,8 +106,8 @@ test('the restart button is there only where something starts the server again; 
     assert.ok(!(await network(t).page()).includes(button));
     const { page } = network(t, { host: host({ supervised: true }) });
     const admin = await page();
-    assert.ok(admin.includes(button) && admin.includes('id="restart-status"') && admin.includes('/js/settings-network.js?v=') && admin.includes('/lib/qrcode/qrcode.js'));
-    for (const roles of ['Manager', 'Viewer']) assert.ok(!/settings-network\.js|qrcode/.test(await page({ roles })), roles);
+    assert.ok(admin.includes(button) && admin.includes('id="restart-status"') && admin.includes('/js/settings-network.js?v='));
+    for (const roles of ['Manager', 'Viewer']) assert.ok(!(await page({ roles })).includes('settings-network.js'), roles);
 });
 
 test('the served certificate file lacks its issuer: the tab names it, as long as a file is there', async (t) => {
@@ -122,23 +115,6 @@ test('the served certificate file lacks its issuer: the tab names it, as long as
     const lacking = host({}, { missingIssuer: '<Zwischenstelle>' });
     for (const [cert, state, shown] of [[Buffer.from('x'), lacking, true], [null, lacking, false], [Buffer.from('x'), host({}, { missingIssuer: null }), false]] as const)
         assert.equal((await network(t, { cert, host: state, values: MANUAL }).page({ lang: 'de' })).includes(notice), shown);
-});
-
-test('a tunnel form saves its own field and leaves the others; an automatic start that is no choice any more stays as saved', async (t) => {
-    const { page, post, file } = network(t, { values: TUNNELS });
-    const forms = [...(await page()).matchAll(/<form method="post" action="\/Settings\?handler=SaveTunnelConfig">([^]*?)<\/form>/g)].map((m) => m[1]!);
-    const names = forms.map((form) => [...form.matchAll(/ name="(\w+)"/g)].map((m) => m[1]).filter((name) => name !== '__RequestVerificationToken'));
-    assert.deepEqual(names, [['serveoSubdomain'], ['ltSubdomain'], ['autostart']]);
-    assert.match(forms[2]!, /<option value="named" selected="selected">/);
-    const { 'serveo.ssh.public': _key, ...before } = TUNNELS;
-    assert.deepEqual(said(await post('SaveTunnelConfig', { autostart: 'named' })), ['success', 'Tunnel settings saved.']);
-    assert.deepEqual(saved(file), before);
-    await post('SaveTunnelConfig', { serveoSubdomain: 'mine' });
-    assert.deepEqual(saved(file), { ...before, 'tunnel.serveo.subdomain': 'mine' });
-    await post('SaveTunnelConfig', { ltSubdomain: ' ' });
-    await post('SaveTunnelConfig', { autostart: '' });
-    assert.deepEqual(saved(file), { ...before, 'tunnel.serveo.subdomain': 'mine', 'tunnel.lt.subdomain': null, 'tunnel.autostart': null });
-    assert.ok(!(await page()).includes('value="named"'), 'nobody can choose it');
 });
 
 const SAVED = 'HTTPS settings saved. Restart the service for changes to take effect.';
@@ -314,21 +290,20 @@ test('only an admin saves here', async (t) => {
     const denied = (res: Response, what: string): void => assert.deepEqual([res.status, res.headers.get('location')], [302, LOGIN_PATH], what);
     const { post, send, file } = network(t);
     for (const roles of ['Manager', 'Viewer']) {
-        for (const handler of ['SaveHttps', 'SaveLetsEncrypt', 'ClearHttpsCert', 'SaveTunnelConfig']) denied(await post(handler, {}, { roles }), handler);
+        for (const handler of ['SaveHttps', 'SaveLetsEncrypt', 'ClearHttpsCert']) denied(await post(handler, {}, { roles }), handler);
         denied(await send(pfx(''), {}, { roles }), 'with a file');
     }
     assert.deepEqual(saved(file), {});
 });
 
 test('pages, answers and log lines hold no passwords', async (t) => {
-    const { page, send, post, lines, path } = network(t, { values: { ...TUNNELS, ...MANUAL }, cert: pfx(PASSWORD), host: host({ supervised: true }) });
+    const { page, send, post, lines, path } = network(t, { values: MANUAL, cert: pfx(PASSWORD), host: host({ supervised: true }) });
     const seen: string[] = [await page(), await page({ lang: 'de' })];
     const note = async (res: Response): Promise<void> => void seen.push(JSON.stringify([...res.headers]), await res.text());
     const secret = 'typed-secret-1';
     await note(await send(pfx('x'), { httpsCertPassword: secret, httpsEnabled: 'true' }));
     await note(await post('SaveHttps', { httpsCertPassword: secret }));
     await note(await send(pfx(secret), { httpsCertPassword: secret, httpsEnabled: 'true' }));
-    await note(await post('SaveTunnelConfig', { tunnelToken: secret }));
     // The folder takes no file: the save fails with a mistake that is logged
     mkdirSync(`${path}.new`);
     const failed = await send(pfx(secret), { httpsCertPassword: secret });
@@ -336,6 +311,5 @@ test('pages, answers and log lines hold no passwords', async (t) => {
     await note(failed);
     seen.push(await page(), JSON.stringify(lines));
     assert.ok(lines.length > 0);
-    for (const value of [TOKEN, PASSWORD, secret]) assert.ok(!seen.join('\n').includes(value), value);
-    assert.ok(!seen[0]!.includes('named.example.test'));
+    for (const value of [PASSWORD, secret]) assert.ok(!seen.join('\n').includes(value), value);
 });

@@ -6,10 +6,8 @@
 //                       device zone
 //   SavePublicBaseUrl   publicBaseUrl: an absolute http or https address without the slashes at its end, or nothing. One of the
 //                       protected settings: accounts/protected.ts says who may change it
-//   SaveInternet        maps, updates, tunnels: the three switches of the card, all of them on every save. Tunnels off stops a
-//                       running one before the answer
+//   SaveInternet        maps, updates: the two switches of the card, both of them on every save
 import { mayManageProtected } from '../../accounts/protected.ts';
-import { TUNNELS_KEY } from '../../hosting/settings.ts';
 import { trimEnds, trimNet } from '../../lib/dotnet-case.ts';
 import { setSwitch, setting, setValue } from '../../lib/settings.ts';
 import { UPDATES_KEY } from '../../lib/update-check.ts';
@@ -69,7 +67,7 @@ function publicBaseUrl({ ctx: { texts: { t, THtml } }, db, visitor, raw }: View)
                 <div class="card-body">
                     <p class="text-muted small mb-3">
                         ${t('The address people use to reach this app from outside — used wherever the app needs to build an absolute link back to itself server-side (currently: password-reset emails and the link to My Account in other emails).')}
-                        ${THtml('<strong>Set this if the app is reachable over the internet</strong> (including via a tunnel) or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.')}
+                        ${THtml('<strong>Set this if the app is reachable over the internet</strong> or through a proxy. Without it, password-reset emails are only sent if the app was opened with the name or IP address of this computer, and other emails come without the link.')}
                     </p>
                     <form method="post" action="/Settings?handler=SavePublicBaseUrl">
                         <div class="mb-3">
@@ -118,13 +116,11 @@ export const savePublicBaseUrl: Run = async ({ db, visitor, form, t, deps, write
 };
 
 export const saveInternet: Run = async ({ form, t, deps, write }) => {
-    const [maps, updates, tunnels] = ['maps', 'updates', 'tunnels'].map((name) => flag(form, name) === true) as [boolean, boolean, boolean];
+    const maps = flag(form, 'maps') === true, updates = flag(form, 'updates') === true;
     await write((d) => {
         const now = new Date(deps.now());
         setSwitch(d, MAPS_KEY, maps, now);
         setSwitch(d, UPDATES_KEY, updates, now);
-        setSwitch(d, TUNNELS_KEY, tunnels, now);
     });
-    if (!tunnels) await deps.host.stopTunnel();
     return done('general', t('Connections saved.'));
 };

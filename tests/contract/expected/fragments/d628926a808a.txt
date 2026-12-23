@@ -179,7 +179,7 @@
 </div>
 <div class="card-body">
 <p class="text-muted small mb-2">
-"Copy this tag into any web page. Use your tunnel URL for external access."
+"Copy this tag into any web page. For access from outside, use the public address of the server."
 </p>
 <div class="input-group input-group-sm mb-2">
 <input class="form-control font-monospace small" id="embed-code" readonly="" type="text" value="<iframe src=\"http://<host>/public\" width=\"100%\" height=\"600\" frameborder=\"0\" style=\"border:none;border-radius:8px;\"></iframe>">

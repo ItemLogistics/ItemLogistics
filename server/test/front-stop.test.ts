@@ -29,7 +29,7 @@ const settings = (data: string, port: number): Record<string, string> => ({
     INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_NOTIFY_MS: '1000', COZART_LOG_DIR: data,
 });
 
-test('the order: no new requests, the sender, the tunnel; open connections are cut after a moment, the database last', async (t) => {
+test('the order: no new requests, the sender; open connections are cut after a moment, the database last', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const steps: string[] = [];
     let release = (): void => {};
@@ -39,8 +39,8 @@ test('the order: no new requests, the sender, the tunnel; open connections are c
         closeAllConnections: () => { steps.push('cut'); release(); },
     };
     const codes: number[] = [];
-    const stopped = stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, stopTunnel: async () => void steps.push('tunnel'), closeDatabase: () => void steps.push('database') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
-    const first = ['close', 'sender', 'tunnel', 'idle'];
+    const stopped = stopServer({ listeners, parts: { stop: () => void steps.push('sender') }, closeDatabase: () => void steps.push('database') }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    const first = ['close', 'sender', 'idle'];
     assert.deepEqual(steps, first);
     t.mock.timers.tick(499);
     assert.deepEqual(steps, first, 'the moment is 500 ms');
@@ -56,7 +56,7 @@ test('a stop that hangs ends after 5 s with 1', (t) => {
     const never = new Promise<void>(() => {});
     const listeners: Stopping['listeners'] = { close: () => never, closeIdleConnections() {}, closeAllConnections() {} };
     const codes: number[] = [];
-    void stopServer({ listeners, parts: { stop() {} }, stopTunnel: () => never, closeDatabase() {} }, 'SIGTERM', () => {}, (c) => void codes.push(c));
+    void stopServer({ listeners, parts: { stop() {} }, closeDatabase() {} }, 'SIGTERM', () => {}, (c) => void codes.push(c));
     t.mock.timers.tick(4_999);
     assert.deepEqual(codes, []);
     t.mock.timers.tick(1);

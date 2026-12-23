@@ -179,12 +179,10 @@ wrong kind, a record already returned), each also without the antiforgery token.
 below). Where even a refused request is not safe, a case is sent only to the refused identities, or stops before the
 effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs` lists these routes:
 
-- only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
-  `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key routes, which act
+- only refused identities: `/api/admin/restart` (under a service manager it stops the app) and `/api/ntfy/test`, which act
   outside the database on any request that gets through. Without the token they go to every signed-in identity,
   the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the admin, with the
   harness's receiver as the ntfy server (`writes/ntfy.mjs`)
-- stopped before the effect: the other tunnel starts (no token or subdomain)
 
 The routes that go online for a value they do not have (`/api/metadata/{id}/refresh`, `POST /api/barcode-lookup`,
 `POST /api/sds/lookup`) are covered by phase B with the network blocked and by phase L with sources that answer.
@@ -200,15 +198,14 @@ gets a redirect to `/Auth/Login` without it or a JSON 403, the allowed roles a f
 wrong current password, a time zone or address that is none, no file), and every signed-in role the same post without
 the token (400). The messages of the redirects are in the `Location` query (`?error=`, `?importResult=`), so every
 allowed case is recorded in German and English; what `/Clients` shows of the client import's message (`?problem=`) is a
-case of its own, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS and
-tunnel forms stop at its lock. Partial here (the allowed writes of these routes are in phase B, except those with a
+case of its own, per language. A contract run has a reverse proxy in front (`app.sh`), so the HTTPS forms
+stop at its lock. Partial here (the allowed writes of these routes are in phase B, except those with a
 reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
   get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the three module settings (`SaveCostSettings`,
   `SaveForecastSettings`, `SaveKitsSettings`) and `SavePublicViewSetting`
-- stopped before the effect: `RestoreBackup` (no file), the HTTPS and tunnel forms (the
-  proxy lock)
+- stopped before the effect: `RestoreBackup` (no file), the HTTPS forms (the proxy lock)
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie, so
   that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing written),
   a token that does not exist and no sign-in to end; the signed-in roles and anonymous send them without the token
@@ -280,7 +277,7 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
 - **Direct run (#65 step 11).** In a run behind the reverse proxy of phase B the network tab of Settings is locked. So
   `run-direct.sh`, called by `run.sh` at its end, starts the app without one (`NOPROXY=1` of `tests/e2e/app.sh`) on a
   fresh database with the seed of phase B, data in `tests/e2e/.data/<port>-direct`, and runs only the areas of
-  `DIRECT_AREAS` (`writes/settings-network.mjs`: the tab in its states, the HTTPS, Let's Encrypt and tunnel forms). Such an app always
+  `DIRECT_AREAS` (`writes/settings-network.mjs`: the tab in its states, the HTTPS and Let's Encrypt forms). Such an app always
   listens on 5051, so the run makes a network namespace of its own; where none can be made (the CI's container) it goes
   without one and fails when something listens there. The check `cert-file` records whether the certificate file exists,
   its mode, and whether it is the file that was sent.
@@ -393,11 +390,11 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   assistant): `#ai-chat-`, `section=ai` (only at the end of a link), `AI Assistant`, `KI-Assistent`, `module.ai.`, and
   two shape rules for entries without a marker (`SHAPES`): the widget's form, beside a lost `#ai-chat-` button, and
   one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
-- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check,
-  the tunnels and the Serveo keys) have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
-  HTTPS, Let's Encrypt and tunnel forms, which stop at the lock of the reverse proxy in phase B, are written in the direct
+- **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
+  have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
+  HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct
   run: they only save, as nothing restarts the app after them. The settings forms that only save (notifications, connections, the module settings) are written with
-  values that reach nothing: no tunnel runs, and ntfy is asked only by other routes. The forgotten password is sent while
+  values that reach nothing: ntfy is asked only by other routes. The forgotten password is sent while
   `writes/page-config.mjs` has email delivery set up (`forgot-password`): it saves a new reset code and marks the user's
   older ones used. Its mail, the two test mails (#12) and the nine of "Send summary now" (#13) go to port 9 of this
   computer, where nothing listens; `noMail` in `lib/modules.mjs` takes the mail settings and the `email.*` rows away. A
@@ -479,6 +476,6 @@ the reports, step 9, were the last, so the list is empty). The new body of a fin
   the step it has reached.
 - **Open.** Decided, but without a record here: a body that cannot be read (#80), apart from move, checkout, quick-add, the
   cost route and the vendors, and the forms of the modules while their module is off (#85). `server/test` has both
-  (`stock-*-routes`, `item-routes`, `clients-routes`, `tunnel-routes`, `settings-modules`).
+  (`stock-*-routes`, `item-routes`, `clients-routes`, `settings-modules`).
 
   Not decided yet: #85's unified module-off answers, and whether a sheet without GHS and CAS views is cached (`sds-attach-cid-only`).

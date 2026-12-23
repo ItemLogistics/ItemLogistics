@@ -49,7 +49,7 @@ Supported: Debian 13 (stable since August 2025) and 12, Ubuntu 24.04 LTS, x86-64
    asks for the client networks of the air-gap drop-in (section 6, or `--lan`/`--no-airgap`). Create the
    first admin **before** LAN clients can reach port 5050 (the setup page is open to whoever comes first). No
    trusted key exists yet: compare the tar.gz's sha256 with the maintainer's value from a second channel (phone, paper).
-3. **HTTPS:** Let's Encrypt and tunnels cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal
+3. **HTTPS:** Let's Encrypt cannot work air-gapped. Built with PH1: a first `install.sh` at a terminal
    asks for HTTPS with the local CA (`--https-local` without one; section 7): `itemlogistics-cert init`, `issue`,
    `use` make the CA and server certificate and turn HTTPS on. A company certificate is the alternative (`cert
    import`, or the `.pfx` upload under Settings > Network). Then the air-gap checklist (section 6) and the CA on each
@@ -211,7 +211,7 @@ set's name only; every path is derived from validated values; anything else refu
 3. **Stop** `itemlogistics.service`.
 4. **Back up** into `backups/before-<to>-<UTC ts>/`: copy `inventory.db`, `-wal`, `-shm` while stopped (as
    `.forgejo/deploy/backup-db.sh`), checkpoint the copy, `PRAGMA integrity_check` (`node:sqlite`); tar the
-   rest of the data folder (sign-in keys, `https.pfx`, `local-api.key`; not `backups/`, `logs/`, cloudflared);
+   rest of the data folder (sign-in keys, `https.pfx`, `local-api.key`; not `backups/`, `logs/`, `tools/`);
    copy `ca/` and the unit files; fsync, then the `complete` marker. SQLite never opens the live DB as root. Root
    touches the data folder only while the app is stopped, never follows a link (`lstat`, `O_NOFOLLOW`; a planted
    `inventory.db -> /etc/shadow` is skipped and reported), creates files `O_EXCL|O_NOFOLLOW` + `fchown`.
@@ -290,7 +290,7 @@ changes): rollback as step 8 (idempotent; temp name + rename); refused, app down
 What the app still tries to reach on the internet, and how each is handled (HTTPS itself is section 7):
 - **Air-gap drop-in** `itemlogistics.service.d/airgap.conf`, offered by `install.sh`: `IPAddressDeny=any`,
   `IPAddressAllow=localhost` + LAN ranges (as `.forgejo/deploy/inventar.service`). It blocks every internet call,
-  silences the tunnel autostart and bounds certificate status lookups. It drops the packets: a
+  bounds certificate status lookups. It drops the packets: a
   lookup fails at once only where names do not resolve; where a LAN resolver knows them it waits 10 s (down for 5 min
   after two), hence the switches below. It also drops incoming packets, so `install.sh` checks the ranges against the
   server's own addresses. Built in P1: the ranges come from the prompt (default: the server's own networks without
@@ -303,8 +303,8 @@ What the app still tries to reach on the internet, and how each is handled (HTTP
 - **Certificate status lookups (OCSP/AIA):** the server makes none for its own certificate
   (`server/src/hosting/certificate.ts`). An issuer that is missing in the `.pfx` is named in a warning: put the chain in the
   file. Local-CA certificates carry no AIA/CRL/OCSP addresses.
-- Map links and tunnels off (`server/src/modules/settings/internet-list.ts`); dead links in
-  `docs/user-guide.html` (map and tunnel sections).
+- Map links off (`server/src/modules/settings/internet-list.ts`); dead links in
+  `docs/user-guide.html` (map section).
 - Air-gap smoke (VM without NIC): fresh install and update, `/health?node=1`, first HTTPS handshake, every page via
   `tests/e2e/t-privacy.mjs` from a second VM, log after one hour without repeating connection errors.
 

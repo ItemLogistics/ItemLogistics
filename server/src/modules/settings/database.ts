@@ -11,8 +11,6 @@
 import { closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { databaseBytes, type SpaceProbe } from '../../db/backup.ts';
-import { TUNNELS_KEY } from '../../hosting/settings.ts';
-import { switchOn } from '../../lib/settings.ts';
 import { zoneOfPage } from '../../lib/zone.ts';
 import { errorText } from '../../log.ts';
 import { requestShell } from '../../pages/context.ts';
@@ -129,15 +127,6 @@ function ownSignIn({ c, deps }: Request): SignedIn | null {
     return null;
 }
 
-/** A running tunnel stops when the restored data has tunnels switched off, also when nobody waits for the answer any more. */
-async function stopTunnel({ deps }: Request): Promise<void> {
-    try {
-        if (!deps.db!.read((d) => switchOn(d, TUNNELS_KEY))) await deps.host.stopTunnel();
-    } catch (error) {
-        deps.log('error', 'a running tunnel could not be stopped after a restore', { event: 'restore-tunnel', error: errorText(error) });
-    }
-}
-
 /** The answer after a restore: this device goes on with a new sign-in, or its account is not in the restored data. */
 function signedInAnew({ c, t, deps }: Request, own: SignedIn | null): Response {
     const cookies = c.req.header('Cookie');
@@ -210,7 +199,6 @@ export function databaseHandlers(parts: DatabaseParts = {}): { downloadBackup: R
         }
         r.saved();
         log('info', 'all data was replaced by a backup', { event: 'restore-ended', result: 'restored', user: r.visitor.id });
-        await stopTunnel(r);
         return signedInAnew(r, own);
     }
 
