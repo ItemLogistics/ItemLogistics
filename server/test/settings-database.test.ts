@@ -7,6 +7,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
@@ -15,6 +16,7 @@ import { serve } from '@hono/node-server';
 import { requestTimes } from '../src/config.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
 import { askReload, TUNNELS_KEY, waitingReloads } from '../src/lib/reload.ts';
+import { UPDATES_KEY } from '../src/lib/update-check.ts';
 import { failed } from '../src/modules/settings/answer.ts';
 import { databaseHandlers, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
@@ -23,7 +25,7 @@ import { runner, type Run } from '../src/restore/children.ts';
 import { backupCommand } from '../src/restore/command.ts';
 import { sessionCookie } from '../src/signin/cookies.ts';
 import { createSessionStore } from '../src/signin/store.ts';
-import { contract, recorded } from './contract-records.ts';
+import { recorded } from './contract-records.ts';
 import { MAIN } from './db-helpers.ts';
 import { freePort, start } from './helpers.ts';
 import { setting, until } from './notify-helpers.ts';
@@ -65,21 +67,16 @@ function database(t: Teardown, parts: DatabaseParts = {}, host: HostState = NO_H
 }
 const where = (res: Response): string | null => res.headers.get('location');
 
-test('the page of every role is the recorded one, but for the mark of the form that its script sends', async (t) => {
+test('the page of every role is the recorded one, and its form has the mark for the script that sends it', async (t) => {
     const { ask } = settingsApp(t);
-    const changed = (await contract('changes-settings.mjs')).default
-        .find(({ id }: { id: string }) => id === 'restore-plain-body').answers as Record<string, { fingerprint: { body: string } }>;
     for (const [identity, roles] of Object.entries({ admin: 'Admin', manager: 'Manager', viewer: 'Viewer' })) for (const lang of ['en', 'de']) {
         const page = await (await ask('?tab=database', { roles, lang })).text();
-        const key = `fingerprints|settings-database|${identity}|${lang}`;
+        const key = `settings-database|${identity}|${lang}`;
         const { record } = fingerprintLib.fingerprint(page);
-        assert.equal(record.body, changed[key]?.fingerprint.body ?? recorded('fingerprints', key.slice('fingerprints|'.length)).fingerprint!.body, key);
-        const scripts = identity === 'admin' ? (recorded('fingerprints', `settings-database|admin|${lang}`) as unknown as { fingerprint: { scripts: string } }).fingerprint.scripts : '01ba4719c80b';
-        assert.equal(record.scripts, scripts, key);
+        const want = recorded('fingerprints', key).fingerprint as unknown as { body: string; scripts: string };
+        assert.deepEqual([record.body, record.scripts], [want.body, want.scripts], key);
         assert.equal(page.includes(assets.asset('/js/settings-database.js')), identity === 'admin');
-        if (identity !== 'admin') continue;
-        const without = fingerprintLib.fingerprint(page.replace(` data-max-bytes="${MAX_BACKUP_BYTES}"`, '')).record.body;
-        assert.equal(without, recorded('fingerprints', `settings-database|admin|${lang}`).fingerprint!.body, 'nothing else differs');
+        assert.equal(page.includes(` data-max-bytes="${MAX_BACKUP_BYTES}"`), identity === 'admin');
     }
 });
 
@@ -100,6 +97,25 @@ test('the download: a complete copy with its name and length, and nothing is lef
     assert.deepEqual(s.left(), []);
     // Only for admins
     for (const roles of ['Manager', 'Viewer']) assert.equal(where(await s.ask('?handler=DownloadBackup', { roles })), '/Auth/Login');
+});
+
+// From the .NET app's DatabaseBackupTests (ABackup_HasWhatIsStillInTheWal)
+test('the download has what is still only in the -wal file', async (t) => {
+    const s = database(t);
+    // Open during the download, so nothing moves the row into the file itself
+    const writer = new DatabaseSync(s.file);
+    try {
+        writer.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO Categories (Name, LocationRequired) VALUES ('Only in the wal', 0)");
+        assert.ok(!readFileSync(s.file).includes('Only in the wal'), 'the row is not in the file yet');
+        const bytes = Buffer.from(await (await s.ask('?handler=DownloadBackup')).arrayBuffer());
+        const copy = join(dirname(s.file), 'downloaded.db');
+        writeFileSync(copy, bytes);
+        const db = new DatabaseSync(copy, { readOnly: true });
+        assert.equal(db.prepare("SELECT count(*) AS n FROM Categories WHERE Name = 'Only in the wal'").get()!['n'], 1);
+        db.close();
+    } finally {
+        writer.close();
+    }
 });
 
 test('a download nobody reads to its end: the file is closed; one never read at all does not end the server', async (t) => {
@@ -314,14 +330,14 @@ test('a visitor who leaves after the upload: the restore goes on, no sign-in is 
     assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'restored');
 });
 
-test('after a restore the .NET app reads its time zone again, and stops a tunnel only when the restored switch is off', async (t) => {
+test('after a restore the .NET app reads its time zone again, and stops a tunnel and forgets a newer version only when the restored switch is off', async (t) => {
     const host: HostState = { ...NO_HOST, stopTunnel: () => Promise.resolve(askReload('tunnels')) };
-    for (const [stored, want] of [['true', 'timezone'], ['false', 'timezone, tunnels']] as const) {
+    for (const [stored, want] of [['true', 'timezone'], ['false', 'timezone, updates, tunnels']] as const) {
         const s = database(t, {}, host);
-        setting(s.file, TUNNELS_KEY, stored);
+        for (const key of [TUNNELS_KEY, UPDATES_KEY]) setting(s.file, key, stored);
         const upload = readFileSync(backupOf(s.file));
         // What counts is the restored switch
-        setting(s.file, TUNNELS_KEY, stored === 'true' ? 'false' : 'true');
+        for (const key of [TUNNELS_KEY, UPDATES_KEY]) setting(s.file, key, stored === 'true' ? 'false' : 'true');
         const res = await s.send(upload, { headers: { Cookie: s.cookie() } });
         assert.equal(res.headers.get('X-Internal-Reload'), want);
     }

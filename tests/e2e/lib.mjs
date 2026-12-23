@@ -196,13 +196,12 @@ export async function restoreFile(who, bytes, token) {
   token ??= (await (who.request ? who.request.get(at('/Settings?tab=account')) : fetch(at('/Settings?tab=account'), { headers })).then(r => r.text()))
     .match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/)[1];
   const path = at('/Settings?handler=RestoreBackup');
+  const type = { 'Content-Type': 'application/octet-stream', RequestVerificationToken: token };
   if (who.request) {
-    const r = await who.request.post(path, { maxRedirects: 0, timeout: 150000, multipart: { __RequestVerificationToken: token,
-      backupFile: { name: 'b.db', mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) } } });
+    const r = await who.request.post(path, { maxRedirects: 0, timeout: 150000, headers: type, data: Buffer.from(bytes) });
     return { status: r.status(), location: r.headers().location ?? null, cookies: r.headersArray().filter(h => h.name.toLowerCase() === 'set-cookie').map(h => h.value) };
   }
-  const body = new FormData(); body.set('__RequestVerificationToken', token); body.set('backupFile', new Blob([bytes]), 'b.db');
-  const r = await fetch(path, { method: 'POST', body, headers, redirect: 'manual' });
+  const r = await fetch(path, { method: 'POST', body: bytes, headers: { ...headers, ...type }, redirect: 'manual' });
   return { status: r.status, location: r.headers.get('location'), cookies: r.headers.getSetCookie() };
 }
 

@@ -119,31 +119,4 @@ public class NumberTemplateTests : IAsyncLifetime
 
         Assert.Equal("Ü-3", await Next());
     }
-
-    [Fact]
-    public async Task ARestoredBackup_GoesOnFromTheNumbersGivenSince()
-    {
-        await _db.Use<AppDbContext>(async db => { db.Users.Add(new User { Username = "alex", PasswordHash = "x" }); await db.SaveChangesAsync(); });
-        var x = await Template(NumberKind.Item, "X-1");
-        var z = await Template(NumberKind.Item, "Z-0001");
-        var onlyInBackup = await Template(NumberKind.Item, "B-7");
-        var file = Path.Combine(Path.GetTempPath(), $"numbers-{Guid.NewGuid():N}.db");
-        try
-        {
-            await _db.Use<DatabaseBackup>(b => b.CreateAsync(file));
-            await _db.Use<INumberTemplateService>(n => n.UpdateAsync(x.Id, "X-3"));
-            // Made again under another id, and with lower case letters
-            await _db.Use<INumberTemplateService>(n => n.DeleteAsync(z.Id));
-            await Template(NumberKind.Item, "z-0040");
-            await _db.Use<INumberTemplateService>(n => n.DeleteAsync(onlyInBackup.Id));
-
-            await _db.Use<DatabaseBackup>(b => b.RestoreAsync(file));
-
-            Assert.Equal(["X-3", "Z-0040", "B-7"], (await Templates()).OrderBy(t => t.Id).Select(t => t.Next));
-        }
-        finally
-        {
-            File.Delete(file);
-        }
-    }
 }

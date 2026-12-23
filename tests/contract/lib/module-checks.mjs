@@ -4,7 +4,6 @@
 //
 // A check is one of:
 //   IsEnabledAsync("x")                 IModuleRegistry (handlers, page models, services, views)
-//   IsModuleEnabled("x")                the Settings page's view
 //   map["x"], map.TryGetValue("x"       a value of GetEnabledMapAsync() (only in a file that calls it)
 //   ...ModuleKey]                       the layout's check of the numbers module
 //   numbers.IsOnAsync(), await IsOnAsync() in NumberTemplateService: the numbers module's own switch
@@ -34,7 +33,6 @@ export function checksIn(text, modules) {
         for (const m of text.matchAll(re)) found.push({ module: module ?? m[1], at: m.index });
     };
     add(/IsEnabledAsync\("(\w+)"\)/g);
-    add(/IsModuleEnabled\("(\w+)"\)/g);
     if (text.includes('GetEnabledMapAsync()')) {
         const keys = modules.join('|');
         add(new RegExp(`\\w\\["(${keys})"\\]`, 'g'));

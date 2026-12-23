@@ -22,7 +22,8 @@ public class LocationTests : IAsyncLifetime
     private Task Rename(int id, string name, int? mergeInto = null) => Change((ILocationService l) => l.RenameAsync(id, name, mergeInto, 1, "alex"));
 
     // Items added straight to the table have no location row; the setup of an older database adds them (m0001)
-    private Task AddLocationsInUse() => new FakeDatabaseSetup().SetUpAsync(_db.File, forRestore: false);
+    private Task AddLocationsInUse() => _db.Read(db => db.Database.ExecuteSqlRawAsync(
+        "INSERT INTO Locations (Name) SELECT DISTINCT Location FROM InventoryItems WHERE TRIM(Location) <> '' AND Location NOT IN (SELECT Name FROM Locations) ORDER BY Location"));
     private Task<int> Id(string name) => _db.Read(db => db.Locations.Where(l => l.Name == name).Select(l => l.Id).SingleAsync());
     private async Task<string?> PlaceOf(int item) => (await _db.ItemAsync<InventoryItem>(item)).Location;
 

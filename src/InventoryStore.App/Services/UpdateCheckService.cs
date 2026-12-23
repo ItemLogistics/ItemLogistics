@@ -74,8 +74,6 @@ public class UpdateCheckService : BackgroundService
         }
     }
 
-    public Task CheckNowAsync() => CheckAsync(CancellationToken.None);
-
     /// <summary>Takes the notice about a newer version away, after the check was turned off.</summary>
     public void Forget()
     {

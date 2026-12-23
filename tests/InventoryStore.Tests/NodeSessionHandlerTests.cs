@@ -123,22 +123,6 @@ public class NodeSessionHandlerTests
         }
     }
 
-    // #65 step 10: a restore holds Node's writes back; only a Node that runs and does not confirm it stops the restore
-    [Fact]
-    public async Task HoldingNodesWrites_NeedsTheAnswerOfARunningNode()
-    {
-        var node = Request().RequestServices.GetRequiredService<NodeSessions>();
-        _answer = _ => HttpStatusCode.OK;
-        await node.HoldNodeAsync(true);
-        await node.HoldNodeAsync(false);
-        Assert.Equal([("pause", """{"on":true}"""), ("pause", """{"on":false}""")], _calls.Select(c => (c.Route, c.Body.GetRawText())));
-        _answer = _ => HttpStatusCode.InternalServerError;
-        var refused = await Assert.ThrowsAsync<InventoryStore.Infrastructure.Data.DatabaseSetupException>(() => node.HoldNodeAsync(true));
-        Assert.Equal("Bookings could not be paused, so nothing was changed. Try again.", NodeMigrate.RestoreText(refused));
-        await new NodeSessions(() => null, new HttpMessageInvoker(new FakeNode(this))).HoldNodeAsync(true);
-        Assert.Equal(3, _calls.Count);
-    }
-
     // The header a booking in Node needs (server/src/visitor.ts): the login name, not the display name
     [Fact]
     public async Task TheUserHeader_NamesTheAccountOfTheSignIn()

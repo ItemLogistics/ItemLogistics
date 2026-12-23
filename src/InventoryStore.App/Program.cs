@@ -331,7 +331,7 @@ internal class Program
             InventoryStore.App.Node.NodeForwarding.MapRoutes(endpoints, env.IsDevelopment());
             endpoints.MapRazorPages();
 
-            // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder) ────────
+            // ── Local API for reset-admin-password.sh (no login, but the key file from the data folder); its reset is in Node ──
             endpoints.MapGet("/api/local/status", (HttpContext ctx, LocalApiSecret secret, TunnelService tunnel) =>
             {
                 if (!LocalApiGuard.Allows(ctx, secret)) return Results.Forbid();
@@ -340,33 +340,6 @@ internal class Program
                     networkUrl  = $"http://{InventoryStore.App.Utilities.NetworkUtility.GetLocalIpAddress()}:{InventoryStore.App.Utilities.ProxyOptions.EffectiveHttpPort}",
                     tunnelState = tunnel.State.ToString(),
                     tunnelUrl   = tunnel.PublicUrl,
-                });
-            });
-
-            endpoints.MapPost("/api/local/reset-admin", async (HttpContext ctx, LocalApiSecret secret, IUserAuthService auth) =>
-            {
-                if (!LocalApiGuard.Allows(ctx, secret)) return Results.Forbid();
-                var body = await ctx.Request.ReadFromJsonAsync<ResetAdminRequest>();
-                if (body is null || string.IsNullOrWhiteSpace(body.NewPassword))
-                    return Results.BadRequest("newPassword is required.");
-                if (body.NewPassword.Length < 8)
-                    return Results.BadRequest("Password must be at least 8 characters.");
-                var username = await auth.ResetAdminPasswordAsync(body.NewPassword);
-                return Results.Ok(new { username });
-            });
-
-            // ── Update check API ─────────────────────────────────────────
-            endpoints.MapPost("/api/updates/check", [Authorize] async (UpdateCheckService svc, UpdateInfo info, InternetSwitches switches) =>
-            {
-                if (!await switches.IsOnAsync(InternetSwitches.Updates))
-                    return Results.Json(new { error = T("The update check is turned off.") }, statusCode: StatusCodes.Status403Forbidden);
-                await svc.CheckNowAsync();
-                return Results.Ok(new
-                {
-                    hasUpdate     = info.HasUpdate,
-                    latestVersion = info.LatestVersion,
-                    releaseUrl    = info.ReleaseUrl,
-                    currentVersion= info.CurrentVersion,
                 });
             });
 
@@ -488,7 +461,6 @@ internal class Program
 internal record StartNamedTunnelRequest(string Token, string? PublicUrl);
 internal record StartLocalTunnelRequest(string Subdomain);
 internal record StartServeoRequest(string Subdomain);
-internal record ResetAdminRequest(string NewPassword);
 
 internal static class LocalApiGuard
 {

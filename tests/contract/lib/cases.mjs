@@ -106,7 +106,7 @@ export function loadRoutes() {
 }
 
 // routeIndex(routes): method, path and handler of every route of loadRoutes(), each leading to
-// { id: "METHOD path" as in the list, template, handler }. An alias such as /Settings/Index leads only to the route
+// { id: "METHOD path" as in the list, template, handler }. An alias such as /Inventory/Index leads only to the route
 // without a handler of the same method, and its template is the alias itself.
 export function routeIndex(routes) {
     const index = new Map();

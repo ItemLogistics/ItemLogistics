@@ -4,20 +4,20 @@
 // many rows, the answers without a role, a user or a database, and the page in createApp.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { get } from '../src/db/sqlite.ts';
+import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST, registerSettings, type SettingsTables } from '../src/modules/settings/index.ts';
-import { emptyTab } from '../src/modules/settings/stub.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
 import type { Tab, View } from '../src/modules/settings/types.ts';
 import { html } from '../src/pages/html.ts';
 import { signInParts } from '../src/signin/pages/login.ts';
 import { contract, recorded } from './contract-records.ts';
-import { assets, fingerprintLib, texts } from './pages-helpers.ts';
+import { assets, fingerprintLib, REPOSITORY_WEBROOT, texts } from './pages-helpers.ts';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { FORWARDED, type Forwarded } from '../src/routes/forwarded.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
 
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
@@ -32,7 +32,7 @@ const bodyOf = (area: string, key: string): Digest => (recorded(area, key) as un
 /** The addresses of the page's own tabs in a list, without the sections of the tab "modules" */
 const pageTabs = (tabs: readonly string[]): string[] => tabs.filter((v) => /^\/Settings\?tab=\w+$/.test(v));
 /** Only empty tabs: the page around them is what is compared */
-const EMPTY: SettingsTables = { tabs: TABS.map(({ key, shown }) => ({ key, shown, ...emptyTab })), get: {}, post: {} };
+const EMPTY: SettingsTables = { tabs: TABS.map(({ key, shown }) => ({ key, shown, body: () => html`` })), get: {}, post: {} };
 const only = (tab: Partial<Tab> & Pick<Tab, 'body'>): SettingsTables => ({ tabs: [{ key: 'account', shown: () => true, ...tab }], get: {}, post: {} });
 
 test('the tabs: all of them, each for the roles and modules Index.cshtml showed it to', () => {
@@ -178,20 +178,33 @@ test('403 for Staff and without a sign-in, 503 without a readable user or a data
     assert.equal((await none.request(request('', { headers: { [ROLES_HEADER]: 'Admin' } }))).status, 503);
 });
 
-test('createApp serves the page, with the host it was given, once the route table has it', async (t) => {
+test('createApp serves the page, with the host it was given', async (t) => {
     const { file, request } = settingsApp(t);
     const key = 'settings-test-'.padEnd(43, 'k');
     let asked = 0;
     const host = { ...NO_HOST, get app() { asked++; return NO_HOST.app; } };
-    const status = async (): Promise<number> =>
-        (await createApp(key, texts, () => {}, { db: dbAccess(file), assets, host }).request(request('', { headers: { [KEY_HEADER]: key } }))).status;
-    const table = FORWARDED as Forwarded[];
-    const before = [...table];
-    t.after(() => void table.splice(0, table.length, ...before));
-    table.splice(0, table.length, ...before.filter((r) => r.pattern !== '/Settings'));
-    assert.deepEqual([await status(), asked], [404, 0]);
-    table.push({ method: 'GET', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true });
-    assert.deepEqual([await status(), asked], [200, 1]);
+    const app = createApp(key, texts, () => {}, { db: dbAccess(file), assets, host });
+    assert.equal((await app.request(request('', { headers: { [KEY_HEADER]: key } }))).status, 200);
+    assert.ok(asked > 0);
+});
+
+// From tests/scripts/scripts.test.mjs, which read the Razor views
+test('every script of a tab is a file with a version, none is inline, and every settings-*.js belongs to a tab', async (t) => {
+    const { ask } = settingsApp(t);
+    const files = new Set<string>();
+    for (const roles of Object.values(READERS)) for (const tab of ALL) for (const { key } of tab === 'modules' ? MODULES : [{ key: '' }]) {
+        const query = `?tab=${tab}${key === '' ? '' : `&section=${key}`}`;
+        const page = await (await ask(query, { roles })).text();
+        for (const [, attributes, inline] of page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+            const label = `${query} ${roles}: <script${attributes}>`;
+            if (/ type="application\/json"/.test(attributes!)) continue;
+            const src = attributes!.match(/^ src="(\/[^"?]+)(?:\?v=[^"]+)?"(?: data-\w+="[^"]*")*$/)?.[1];
+            assert.ok(src !== undefined && inline === '', label);
+            if (src.startsWith('/js/')) assert.match(attributes!, /^ src="[^"?]+\?v=[^"]+"/, label);
+            if (src.startsWith('/js/settings-')) files.add(src.slice('/js/'.length));
+        }
+    }
+    assert.deepEqual([...files].sort(), readdirSync(join(REPOSITORY_WEBROOT, 'js')).filter((f) => f.startsWith('settings-')).sort());
 });
 
 test('no file of a tab imports the tables that import it', () => {

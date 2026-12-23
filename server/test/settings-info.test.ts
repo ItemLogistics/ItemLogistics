@@ -12,7 +12,7 @@ import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
 import { waitingReloads } from '../src/lib/reload.ts';
 import { UPDATES_KEY } from '../src/lib/update-check.ts';
-import { contract, recorded } from './contract-records.ts';
+import { recorded } from './contract-records.ts';
 import { setting } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
@@ -23,15 +23,12 @@ const BUTTON = 'id="btn-check-updates"';
 
 test('the page of every role is the recorded one, with the database file that is open', async (t) => {
     const { file, ask } = settingsApp(t, { host: hostUnderDotnet(APP) });
-    const change = (await contract('changes-settings.mjs')).default
-        .find(({ id }: { id: string }) => id === 'info-database-path').answers as Record<string, { fingerprint: { body: string } }>;
     for (const [identity, roles] of Object.entries(READERS)) for (const lang of ['en', 'de']) {
         const page = await (await ask('?tab=info', { roles, lang })).text();
         // As in the contract run, whose file has the name of a development app
         const { record } = fingerprintLib.fingerprint(page.replace(file, `${dirname(file)}/inventory-dev.db`), { dataDir: dirname(file) });
-        const old = recorded('fingerprints', `settings-info|${identity}|${lang}`).fingerprint as unknown as { body: string; scripts: string };
-        const body = change[`fingerprints|settings-info|${identity}|${lang}`]?.fingerprint.body ?? old.body;
-        assert.deepEqual([record.body, record.scripts], [body, old.scripts], `${identity} ${lang}`);
+        const want = recorded('fingerprints', `settings-info|${identity}|${lang}`).fingerprint as unknown as { body: string; scripts: string };
+        assert.deepEqual([record.body, record.scripts], [want.body, want.scripts], `${identity} ${lang}`);
         assert.equal(page.includes(file), identity === 'admin', 'the path is for admins');
         assert.ok(page.includes(assets.asset('/js/settings-info.js')));
     }

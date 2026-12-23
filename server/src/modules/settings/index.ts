@@ -34,7 +34,7 @@ import { NO_FORM, readForm } from '../../signin/logout.ts';
 import { isBusy } from '../../signin/store.ts';
 import { stopWith } from '../../stock/items.ts';
 import { language, roles, user } from '../../visitor.ts';
-import { forbidden, jsonAnswer, SETTINGS_PATH } from './answer.ts';
+import { forbidden, jsonAnswer } from './answer.ts';
 import { GET_HANDLERS, POST_HANDLERS, READERS } from './handlers.ts';
 import { SETTINGS_END, settingsHead, type NavState } from './nav.ts';
 import { DEFAULT_TAB, TABS } from './tabs.ts';
@@ -173,6 +173,6 @@ export function registerSettings(app: Hono, deps: SettingsDeps, { tabs, get, pos
             return name === null ? page(c, deps, deps.db!, tabs, visitor, asked(c)) : answer(c, deps, deps.db!, visitor, name, handlers[name]!);
         };
     };
-    app.get(SETTINGS_PATH, route(get, askedOf));
-    app.post(SETTINGS_PATH, route(post, () => PLAIN));
+    app.get('/Settings', route(get, askedOf));
+    app.post('/Settings', route(post, () => PLAIN));
 }

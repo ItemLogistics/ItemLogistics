@@ -42,16 +42,14 @@ public class StockTransaction : IStockTransaction
         return result;
     }
 
-    // For work that replaces the whole database, or Node's write of a sign-in (#65 step 5): no stock change runs in the
-    // meantime, so stock changes sent back to back cannot keep SQLite's lock from that write past its wait.
+    // For Node's write of a sign-in (#65 step 5): no stock change runs in the meantime,
+    // so stock changes sent back to back cannot keep SQLite's lock from that write past its wait.
     public static async Task<T> PauseAsync<T>(Func<Task<T>> work)
     {
         await Gate.WaitAsync();
         try { return await work(); }
         finally { Gate.Release(); }
     }
-
-    internal static Task PauseAsync(Func<Task> work) => PauseAsync(async () => { await work(); return true; });
 
     private async Task<T> JoinAsync<T>(Func<Task<T>> work)
     {

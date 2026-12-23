@@ -60,4 +60,7 @@ export default withoutCsrf([
     numbers('delete-number-template-none', 'DeleteNumberTemplate', {}, MANAGERS),
     numbers('edit-number-template-missing', 'EditNumberTemplate', { id, next: 'X-0001' }),
     numbers('delete-number-template-missing', 'DeleteNumberTemplate', { id }),
+    // A post that names no handler of the page changes nothing
+    ...['/Settings', '/Settings/Index'].map((path, i) => (
+        { name: `settings-post-plain${i === 0 ? '' : '-alias'}`, method: 'POST', path, form: {}, owner: '/Settings', identities: ['admin'], langs: ['en'] })),
 ]);

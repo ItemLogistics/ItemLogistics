@@ -1,5 +1,5 @@
 // The tabs "General", "Notifications" and "Vendors" of the Settings page (#65 step 11, modules/settings/{general,internet-list,
-// notifications,vendors}.ts) against what the contract test recorded of the .NET app's page: the whole content of each for every
+// notifications,vendors}.ts) against what the contract test recorded of the page: the whole content of each for every
 // role and language, and with the email module off. Then the saved values the forms show, the card of the connections row by
 // row, and the five handlers: the recorded forms again, with their answers and the rows they write, who may use them, odd
 // forms, the protected address, and what the .NET app is told to read again.
@@ -196,6 +196,16 @@ test('SaveGeneral: only an id of the list, exactly as written there; the .NET ap
     const cleared = await post('SaveGeneral', { timeZoneId: '  ' });
     assert.deepEqual([said(cleared), stored(file, 'general.timezone'), cleared.headers.get(RELOAD_HEADER)],
         ["/Settings?tab=general&success=Time zone cleared. Times now follow each viewer's device.", null, 'timezone']);
+});
+
+// Before any other test that switches the update check off, for the same reason
+test('SaveInternet: the .NET app takes its notice about a newer version away once the update check is off', async (t) => {
+    const { file, ask } = settingsApp(t);
+    const post = poster(ask);
+    for (const [form, told] of [[{ updates: 'true' }, false], [{}, true]] as const) {
+        const header = (await post('SaveInternet', form)).headers.get(RELOAD_HEADER) ?? '';
+        assert.deepEqual([stored(file, 'privacy.updates'), header.split(', ').includes('updates')], [String(!told), told]);
+    }
 });
 
 test('without a list of zones the stored one stays chosen, and saving the card keeps it', async (t) => {

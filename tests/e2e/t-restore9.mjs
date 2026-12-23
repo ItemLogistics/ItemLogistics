@@ -11,7 +11,8 @@ s=await open(p11,{locale:'de-DE'}); const errs=[]; s.page.on('pageerror',e=>errs
 await s.page.goto('/Settings?tab=database'); await s.page.setInputFiles('[name=backupFile]',f);
 await Promise.all([s.page.waitForNavigation({timeout:150000}),s.page.click('form[action*="RestoreBackup"] button[type=submit]')]);
 console.log('     message:',(await s.page.locator('.alert:visible').first().innerText().catch(()=>'')).trim());
-const after=counts(live); const diff=Object.keys({...before,...after}).filter(k=>before[k]!==after[k]&&!(before[k]===undefined&&after[k]===0)); // tables that came later are there, empty
+const own=['Sessions','NodeState']; // the server's own: a restore ends every sign-in and makes a new one for its admin
+const after=counts(live); const diff=Object.keys({...before,...after}).filter(k=>!own.includes(k)&&before[k]!==after[k]&&!(before[k]===undefined&&after[k]===0)); // tables that came later are there, empty
 ok(!diff.length,'same rows in every table after the restore',diff.map(k=>`${k} ${before[k]}->${after[k]}`).join(', '));
 for(const u of ['/','/Inventory','/Clients','/Reports','/Terminal','/Settings?tab=database','/Settings?tab=locations']){const r=await s.page.goto(u); ok(r.status()===200&&!s.page.url().includes('Login'),'page works and still signed in',u);}
 ok(!errs.length,'no script errors',errs.join(' | ')); await s.browser.close(); process.exit(bad?1:0);

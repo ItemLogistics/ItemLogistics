@@ -73,7 +73,7 @@ test('write cases: well formed, unique and each on a route of the app', () => {
             assert.ok(c.form === undefined || (isObject(c.form) && Object.values(c.form).every(v => typeof v === 'string')),
                 `${at}: form holds texts`);
             assert.ok(c.files === undefined || typeof c.files === 'function' || (isObject(c.files)
-                && Object.values(c.files).every(f => f.name && f.type && f.content !== undefined)), `${at}: files`);
+                && Object.entries(c.files).every(([field, f]) => (f.name || field === 'body') && f.type && f.content !== undefined)), `${at}: files`);
             assert.ok(c.files === undefined || c.json === undefined, `${at}: files go with a form, not json`);
             assert.ok(c.show === undefined || /^\//.test(c.show), `${at}: show is a path`);
             assert.ok(c.user === undefined || /^p-[a-z0-9-]+$/.test(c.user), `${at}: user`);

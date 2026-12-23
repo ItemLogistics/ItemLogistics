@@ -38,7 +38,7 @@ export interface ConvergeResult {
     readonly indexes: string[];
 }
 
-/** A refusal; its `fields` go into the "refused" line, e.g. a `code` the .NET app shows in the admin's language. */
+/** A refusal; its `fields` go into the "refused" line, e.g. the `code` by which a restore says it in the admin's language (restore/run.ts). */
 export class RefusedError extends Error {
     readonly fields: Readonly<Record<string, string | number>>;
     constructor(message: string, fields: Readonly<Record<string, string | number>> = {}) {

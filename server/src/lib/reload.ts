@@ -2,6 +2,7 @@
 // header X-Internal-Reload of an answer it forwards, and takes it off before the visitor gets the answer.
 //   timezone   the time zone was changed: read it again
 //   tunnels    tunnels were switched off: stop a running one, before the answer goes on
+//   updates    the update check was switched off: take the notice about a newer version away
 //
 // The signal does not hang on one answer. The visitor, or a proxy in front, may have given up a long request (a restore) by the time
 // it ends, and then nobody would see its header. So a value asked for waits here, and every forwarded answer carries it until one
@@ -13,7 +14,7 @@ import type { DbAccess } from './db-access.ts';
 import { switchOn } from './settings.ts';
 
 export const RELOAD_HEADER = 'X-Internal-Reload';
-export type ReloadValue = 'timezone' | 'tunnels';
+export type ReloadValue = 'timezone' | 'tunnels' | 'updates';
 /** The switch of the tunnels on the tab "General" (InternetSwitches.Tunnels) */
 export const TUNNELS_KEY = 'privacy.tunnels';
 

@@ -49,7 +49,7 @@ is 1 on any `FAIL` or error. The checks named `#61` cover restoring a backup whi
 `t-restore-aged` (the other tab's sign-in aged up to past half its lifetime), and `t-renew-late` (renewals checked
 before the restore and answered after it, in another tab and on another device). `t-restore-upload` tests the script of
 Node's restore form (a large file on a slow line, and on a disk that is too small, for which `t-restore-upload.sh` starts the app
-again); it has nothing to do while the page is still .NET's. The checks named `#63` cover a
+again). The checks named `#63` cover a
 sign-out that ends every copy of the sign-in: `t-renew-late` (20 requests of another tab around the sign-out), `t-stale`
 and `t-copied-cookie`.
 

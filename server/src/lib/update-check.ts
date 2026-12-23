@@ -26,8 +26,8 @@ export function registerUpdateCheck(app: Hono, db: DbAccess | null, texts: Texts
     app.post(UPDATE_CHECK_PATH, (c) => {
         const no = refused(c, db, SIGNED_IN);
         if (no !== null) return no;
-        if (!db!.read((d) => switchOn(d, UPDATES_KEY)))
-            return jsonError(c, 403, texts.translator(language(c))('The update check is turned off.'));
+        const t = texts.translator(language(c));
+        if (!db!.read((d) => switchOn(d, UPDATES_KEY))) return jsonError(c, 403, t('The update check is turned off.'));
         return ok(c, { hasUpdate: false, latestVersion: null, releaseUrl: null, currentVersion: info.version });
     });
 }

@@ -27,6 +27,7 @@ export interface Forwarded {
     /**
      * The handler that takes a large file, for these roles ("Admin,Manager"): the .NET app lets its body be up to maxBody
      * bytes and waits 20 minutes for the answer instead of 15 s. For every other request the usual limits stay (#65 step 11).
+     * On a GET it is there for the time: the handler makes a large file, and maxBody is the usual limit.
      */
     readonly upload?: { readonly handler: string; readonly roles: string; readonly maxBody: number };
     /** The module that switches the route off (lib/guard.ts moduleRefused); the .NET app does not read it. */
@@ -187,6 +188,28 @@ export const FORWARDED: readonly Forwarded[] = [
     { method: 'GET', pattern: '/Inventory/Edit', roles: WRITERS, page: true },
     // The import of items from a CSV file (step 10i)
     { method: 'POST', pattern: '/api/inventory/import', roles: WRITERS },
+    // The Settings page (step 11). Node checks the role of each handler (modules/settings/handlers.ts). A restore uploads the whole
+    // database, and the copy for a download can take longer than 15 s; a certificate, the largest of the other forms, stays far
+    // below the usual limit of 30 MB
+    {
+        method: 'GET', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
+        handlers: ['CategoryItemsJson', 'DownloadBackup', 'LocationItemsJson', 'LocationsJson', 'TagItemsJson'],
+        upload: { handler: 'DownloadBackup', roles: ADMIN, maxBody: 30_000_000 },
+    },
+    {
+        method: 'POST', pattern: '/Settings', roles: 'Admin,Manager,Viewer', page: true, aliases: ['/Settings/Index'],
+        handlers: [
+            'AddCategory', 'AddNumberTemplate', 'AddTag', 'AddUser', 'ChangePassword', 'ClearHttpsCert', 'ClearNtfyToken', 'CreateLocation',
+            'DeleteCategory', 'DeleteLocation', 'DeleteNumberTemplate', 'DeleteTag', 'DeleteUser', 'EditCategory', 'EditNumberTemplate',
+            'EditTag', 'EditUser', 'RenameLocation', 'RestoreBackup', 'SaveCostSettings', 'SaveForecastSettings', 'SaveGeneral', 'SaveHttps',
+            'SaveInternet', 'SaveKitsSettings', 'SaveLetsEncrypt', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
+            'SaveTunnelConfig', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem', 'ToggleSuspend',
+        ],
+        upload: { handler: 'RestoreBackup', roles: ADMIN, maxBody: 1_073_741_824 },
+    },
+    { method: 'POST', pattern: '/api/updates/check', roles: SIGNED_IN },
+    // The reset of the admin password on the server itself: open, as the key file of the data folder decides (accounts/local-key.ts)
+    { method: 'POST', pattern: '/api/local/reset-admin', roles: null, page: true },
 ];
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

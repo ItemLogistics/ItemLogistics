@@ -40,8 +40,8 @@
 //   identity    also a user of lib/page-fixtures.mjs (PAGE_USERS), signed in with a new jar right before the case;
 //               anonymous gets a new jar too, which the checks can look at afterwards
 //   form        values may name a row of an earlier case (<case:Table:n>) like path
-//   files       { field: { name, type, content } } sent as a multipart upload with the form, or a function of
-//               { dataDir } that makes them (the backup of the restore)
+//   files       { field: { name, type, content } } sent as a multipart upload with the form (a file named body: as the
+//               plain body), or a function of { dataDir } that makes them (the backup of the restore)
 //   user        the user of lib/page-fixtures.mjs the case is about (the checks sign in as it)
 //   watch       true: a second jar of user is signed in before the request, so the checks can tell whether the write
 //               ended its sign-in
@@ -139,8 +139,9 @@ export const writesArea = area => `writes-${area}`;
 export const NO_WRITE_CASE = {
     'POST /Clients': 'without ?handler=ImportCsv it answers 404 and changes nothing (cases/unsafe-pages-stock.mjs)',
     'POST /Clients/Index': 'the same page',
+    'POST /Settings': 'without a handler of the page it only shows it (cases/unsafe-pages-settings.mjs)',
+    'POST /Settings/Index': 'the same page',
     'POST /api/admin/restart': 'restarts the app (stops it under a service manager)',
-    'POST /api/updates/check': 'asks the update server online',
     'POST /api/tunnel/start-quick': 'starts a tunnel',
     'POST /api/tunnel/start-named': 'starts a tunnel',
     'POST /api/tunnel/start-localtunnel': 'starts a tunnel',

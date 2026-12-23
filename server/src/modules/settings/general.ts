@@ -126,6 +126,7 @@ export const saveInternet: Run = async ({ form, t, deps, write }) => {
         setSwitch(d, UPDATES_KEY, updates, now);
         setSwitch(d, TUNNELS_KEY, tunnels, now);
     });
+    if (!updates) askReload('updates');
     if (!tunnels) await deps.host.stopTunnel();
     return done('general', t('Connections saved.'));
 };

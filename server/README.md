@@ -81,7 +81,8 @@ a value such as `proxy:3128`, which `HttpClient` accepted.
   readable one a booking answers 503. 12 s after `X-Internal-Sent` (monotonic clock, ns) Node books nothing;
   the import of items counts from the end of its upload (`src/lib/upload.ts`).
   The app removes the client's `X-Internal-*` and proxy headers and those of Node's answers (`X-Internal-Reload`, values
-  separated by commas: `timezone`, the app reads its stored zone again; `tunnels`, it stops a running tunnel before the answer goes on).
+  separated by commas: `timezone`, the app reads its stored zone again; `tunnels`, it stops a running tunnel before the answer goes on;
+  `updates`, it takes its notice about a newer version away).
 - **Paths:** the .NET app forwards a request only after one of its routes matched, and sends the path rebuilt from the
   route pattern: its literal parts as written there, each route value encoded once. ASP.NET matches literal parts
   ignoring case and a trailing slash and decodes the path (except `%2F`) first; so `/I18N/de.js`, `/i18n/de.js/` and
@@ -472,27 +473,26 @@ level. Without a Node that can do this, the app does not start, and a restore is
 
 ## One database file
 
-Both servers use the same `inventory.db`. Since step 10a both write the stock tables: Node every booking (the routes in
-`src/modules/stock`, rules in `src/stock`: one item, since 10c scanned lists, since 10e kits and maintenance), the clients
-(`src/modules/clients`, step 10f) and since step 10i all that makes, edits, deletes or converts an item, with the category
-and the quick-add (`item-routes.ts` there) and the CSV import (`src/modules/inventory`); .NET only the public flag, the
-category, the tag and the location of an item in Settings. The numbers from the number templates are given by Node alone,
-in its stock changes. Node reads the stock tables in one read transaction for each answer. The file
+Both servers use the same `inventory.db`. Since step 11 Node alone writes it: every booking and every change of an item
+(the routes in `src/modules/stock`, rules in `src/stock`), the import of items (`src/modules/inventory`), the clients
+(`src/modules/clients`), the settings (`src/modules/settings`) and a restore (`src/restore`). .NET still writes in one
+place: the settings and key pair of a Serveo tunnel (`TunnelService`, until step 12). Node reads the stock tables in one
+read transaction for each answer. The file
 runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
-`StockChange` every booking function takes first; the log rows and messages are in the same transaction. In a restore .NET
-holds all stock changes and every other write through `DbAccess.write` back (`POST /internal/pause`, `src/routes/pause.ts`);
-writers with a connection of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep it so:
+`StockChange` every booking function takes first; the log rows and messages are in the same transaction. A restore
+(`src/restore/run.ts`) holds every write through `DbAccess.write` back while it replaces the file; writers with a connection
+of their own (sign-ins, the notification sender and its clean-up) go on. These checks keep it so:
 
 ```bash
 node --test tests/scripts/stock-writes.test.mjs   # each stock write of Node takes a StockChange, or is listed with its
                                                   # reason (tests/scripts/stock-writes-node-allowed.json)
 node tests/scripts/stock-writes.mjs               # the list of all of them
 node --test tests/shared-db/*.test.mjs            # the same for .NET: in RunAsync, or in stock-writes-allowed.json
-PORT=7191 tests/shared-db/run.sh              # both servers write one item at once, lists and kits too, then a restore under load
+PORT=7191 tests/shared-db/run.sh              # the app and a second process write one item at once, lists and kits too, then a restore under load
 ```
 
 The Node scan reads the SQL in `server/src`: each `INSERT`, `UPDATE`, `REPLACE` or `DELETE` of a stock or computed table.
 
-`run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2 pieces 60 times (`race.mjs`), then Node checks an item out 60 times while .NET saves and Node edits it 30 times each and its category and tag change, through the Settings page and by Node's functions in turn (`race-http.mjs`), and kits go out, come back and are lost while .NET saves their members (`race-kits.mjs`): counters, records and messages must add up, with one row in the activity log for each change of category or tag and the last change in place. Then a backup is restored three times during checkouts: each confirmed one must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.
+`run.sh` starts the app on a fresh database. In 5 rounds the app consumes 1 piece 60 times while 10 connections restock 2 pieces 60 times (`race.mjs`), then the app checks an item out 60 times and edits it 30 times while a second process saves it 30 times and its category and tag change, through the Settings page and by that process in turn (`race-http.mjs`), and kits go out, come back and are lost while the second process saves their members (`race-kits.mjs`): counters, records and messages must add up, with one row in the activity log for each change of category or tag and the last change in place. Then a backup is restored three times during checkouts: each confirmed one must be in `<db>.bak` or the live file. With `UNSAFE=1` one side reads before it locks, and the check must fail.

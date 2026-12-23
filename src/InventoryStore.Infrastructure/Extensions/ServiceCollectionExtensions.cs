@@ -37,9 +37,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserAuthService, AuthenticationService>();
         services.AddScoped<ISettingsService, SettingsService>();
 
-        // Needs an IDatabaseSetup, which the app registers (NodeMigrate)
-        services.AddScoped<DatabaseBackup>();
-
         return services;
     }
 }

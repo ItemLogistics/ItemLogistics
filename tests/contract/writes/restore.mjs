@@ -12,7 +12,7 @@ import { backupOf } from '../lib/page-writes.mjs';
 
 const refused = (name, files, lang = 'en') =>
     ({ name, path: '/Settings?handler=RestoreBackup', owner: '/Settings', identity: P.username.restorer, files, lang });
-const file = content => ({ backupFile: { name: 'inventory_backup.db', type: 'application/octet-stream', content } });
+const file = content => ({ body: { type: 'application/octet-stream', content } });
 const noDatabase = file('This is a text and no database. '.repeat(40));
 
 export default [

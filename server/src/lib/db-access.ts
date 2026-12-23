@@ -10,11 +10,11 @@
 // Reads open the file read-only, so a read never creates a missing file (a write would; stepDbAccess keeps the step-7 routes
 // away from a file that is missing or has no tables at the start).
 //
-// While the .NET app restores a backup, it holds these writes back (POST /internal/pause, routes/pause.ts; #65 step 10, until
-// step 11): a write waits as for a busy lock. A write that got past the check has ended before another request is
-// answered, because nothing is awaited between the check and the COMMIT. So once the pause is answered, none of these
-// writes is under way and none starts, and every one that was answered is in the restore's safety copy. A writer that opens the
-// file itself (signin/store.ts, notify/) is not held back: a stock change must never be one.
+// While a backup is restored (restore/run.ts), these writes are held back: a write waits as for a busy lock. A write that got
+// past the check has ended before anything else runs in this process, because nothing is awaited between the check and the
+// COMMIT. So once holdWrites has returned, none of these writes is under way and none starts, and every one that was answered
+// is in the restore's safety copy. A writer that opens the file itself (signin/store.ts, notify/) is not held back: a stock
+// change must never be one.
 //
 // A write that carries the signal of its request (every stock change, stock/change.ts) is not made for a request the .NET app
 // has given up: its client was told that it failed and may send it again. Node can stand still anywhere, for 15 s or more

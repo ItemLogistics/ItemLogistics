@@ -114,7 +114,7 @@ export const PAGE_CHECKS = {
     },
 };
 
-// backupOf(dataDir, change): a backup of the live database as the restore form uploads it ({ backupFile }), made in
+// backupOf(dataDir, change): a backup of the live database as the page of a restore sends it, the plain body, made in
 // a throwaway file with VACUUM INTO (the database opened read-only, the server keeps running), then changed by
 // change(db) so that the restore has something to bring back. The file is removed again.
 export function backupOf(dataDir, change) {
@@ -134,5 +134,5 @@ export function backupOf(dataDir, change) {
     }
     const content = readFileSync(file);
     rmSync(file, { force: true });
-    return { backupFile: { name: 'inventory_backup.db', type: 'application/octet-stream', content } };
+    return { body: { type: 'application/octet-stream', content } };
 }

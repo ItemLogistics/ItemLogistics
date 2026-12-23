@@ -26,7 +26,6 @@ public sealed class StockDatabase : IAsyncLifetime
         services.AddSingleton<IHostingMode, SelfHosted>();
         services.AddSingleton(Failure);
         services.AddScoped<IActivityLogRepository, BreakableActivityLog>();
-        services.AddSingleton<IDatabaseSetup, FakeDatabaseSetup>();
         _services = services.BuildServiceProvider();
     }
 
@@ -36,7 +35,7 @@ public sealed class StockDatabase : IAsyncLifetime
         await using var connection = new SqliteConnection($"Data Source={File};Pooling=False");
         await connection.OpenAsync();
         FakeDatabaseSetup.Run(connection, "PRAGMA journal_mode = WAL");
-        FakeDatabaseSetup.Apply(connection, onlyMissing: false);
+        FakeDatabaseSetup.Run(connection, FakeDatabaseSetup.CurrentSql);
     }
 
     public async ValueTask DisposeAsync()

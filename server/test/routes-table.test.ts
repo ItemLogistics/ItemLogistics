@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, TEST_PATH } from '../src/app.ts';
+import { BODY_LIMITS } from '../src/front/limits.ts';
 import { FORWARDED, routesJson } from '../src/routes/forwarded.ts';
 import { texts } from './pages-helpers.ts';
 
@@ -75,7 +76,9 @@ test('every route of the app is in the table, but /internal/ and the test route'
 
 test('an upload names a handler of its own page and only roles the entry lets in', () => {
     for (const { method, pattern, roles, handlers, upload } of FORWARDED.filter((r) => r.upload !== undefined)) {
-        assert.ok(method === 'POST' && handlers?.includes(upload!.handler), `${method} ${pattern}: ${upload!.handler}`);
+        assert.ok(handlers?.includes(upload!.handler), `${method} ${pattern}: ${upload!.handler}`);
+        // A GET has it for the time its answer takes, not for a body
+        if (method !== 'POST') assert.equal(upload!.maxBody, BODY_LIMITS.max, `${method} ${pattern}`);
         assert.deepEqual(upload!.roles.split(',').filter((r) => !(roles === '*' ? ROLE_NAMES : (roles ?? '').split(',')).includes(r)), [], pattern);
         assert.ok(Number.isSafeInteger(upload!.maxBody) && upload!.maxBody > 0, pattern);
     }

@@ -32,14 +32,6 @@ public sealed class NodeSessions(Func<NodeTarget?> target, HttpMessageInvoker cl
     public async Task<bool> KeepAsync(HttpContext http, string? stamp) => http.Items[NodeSessionHandler.TokenKey] is not string token
         || stamp is null || await StockTransaction.PauseAsync(() => CallAsync("session/keep", new { token, stamp })) is not null;
 
-    /// <summary>Holds Node's stock changes and its other DbAccess writes back (true) during a restore, or lets them go again (#65 step 10,
-    /// server/src/routes/pause.ts). Without a running Node nothing is booked there, so there is nothing to hold.</summary>
-    public async Task HoldNodeAsync(bool on)
-    {
-        if (target() is not null && await CallAsync("pause", new { on }) is null)
-            throw new DatabaseSetupException($"Node did not confirm that its writes are {(on ? "held" : "released")}", "restore-not-paused");
-    }
-
     private async Task<NodeReply?> CallAsync(string route, object body)
     {
         if (target() is not { } node) return null;
@@ -51,7 +43,7 @@ public sealed class NodeSessions(Func<NodeTarget?> target, HttpMessageInvoker cl
             using var response = await client.SendAsync(request, timeout.Token);
             return response.StatusCode switch
             {
-                HttpStatusCode.OK => new(false, route is "session/keep" or "session/end" or "pause" ? null : await response.Content.ReadFromJsonAsync<SignedIn>(Json, timeout.Token)),
+                HttpStatusCode.OK => new(false, route is "session/keep" or "session/end" ? null : await response.Content.ReadFromJsonAsync<SignedIn>(Json, timeout.Token)),
                 HttpStatusCode.NoContent or HttpStatusCode.Conflict => new(true, null),
                 _ => null,
             };

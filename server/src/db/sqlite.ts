@@ -100,8 +100,8 @@ const isBusy = (error: unknown): boolean =>
 
 /**
  * Runs body in BEGIN IMMEDIATE ... COMMIT, ROLLBACK on an error. BEGIN IMMEDIATE takes the write lock before the first
- * read, so nothing read can change before it is written. While another program holds the lock (the .NET app copies a
- * restore in one transaction) it is tried again, up to `retries` times after the open's busy timeout.
+ * read, so nothing read can change before it is written. While another connection holds the lock (a restore is
+ * copied in one transaction, restore/copy.ts) it is tried again, up to `retries` times after the open's busy timeout.
  */
 export function withImmediate<T>(db: Db, body: () => T, retries = 10): T {
     for (let attempt = 0; ; attempt++) {

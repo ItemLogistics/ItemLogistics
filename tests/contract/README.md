@@ -77,7 +77,7 @@ The coverage gate (`coverage.test.mjs`) fails while a route in `routes.json` or 
 nor an entry with a reason in `skip.json`, when `skip.json` names a route that has a case or does not exist, when a case
 matches no route, and when `expected/` does not hold exactly the keys the cases ask for. A case matches a route by
 method, path template and page handler: `/Settings?handler=AddUser` covers `POST /Settings?handler=AddUser` only, while
-other query parameters such as `?tab=network` do not change the route. An alias such as `/Settings/Index` stands only
+other query parameters such as `?tab=network` do not change the route. An alias such as `/Inventory/Index` stands only
 for the route without a handler (`matchCase` in `lib/cases.mjs`, tested in `match.test.mjs`). The handlers of a page Node
 answers are no routes of the app any more: `loadRoutes()` adds them from `handlers` in `server/forwarded-routes.json`.
 
@@ -190,7 +190,7 @@ below). Where even a refused request is not safe, a case is sent only to the ref
 effect, and says why in `partial`; `node --test tests/contract/coverage.test.mjs` lists these routes:
 
 - only refused identities: `/api/admin/restart` (under a service manager it stops the app), `/api/ntfy/test`,
-  `/api/updates/check`, `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key routes, which act
+  `/api/tunnel/start-quick`, `/api/tunnel/stop` and the two Serveo key routes, which act
   outside the database on any request that gets through. Without the token they go to every signed-in identity,
   the allowed ones too: those get 400 and nothing runs. Phase B sends `/api/ntfy/test` as the admin, with the
   harness's receiver as the ntfy server (`writes/ntfy.mjs`)
@@ -435,7 +435,8 @@ move, which is a plain change of the records), then `tests/contract/run.sh recor
 Some recorded answers are known bugs (#80, #83, #85, #87, #89). The new server (#65) fixes them, so it must not copy
 those answers, and it must not fail the contract for them either.
 `changes.mjs` lists each such change with the answer the new server gives instead (those of the reports are in
-`changes-reports.mjs`, those of the Settings page in `changes-settings.mjs`); `lib/changes.mjs` reads it. The new body of a fingerprinted page is a part file in
+`changes-reports.mjs`); `lib/changes.mjs` reads it. When the route moves, its entries go and `expected/` gets the new
+answers (the Settings page, step 11: 29 entries, 119 records). The new body of a fingerprinted page is a part file in
 `expected/fragments/`, written by hand from the recorded one; `run.sh record` keeps the parts an entry names.
 
 - **Format.** An entry has an `id`, the `issue` that decided it, a one-line `summary`, a `level`, for `must` the `step`
@@ -496,5 +497,4 @@ those answers, and it must not fail the contract for them either.
     the maintenance and the clients answer 400 (`server/test/stock-*-routes.test.ts`, `item-routes.test.ts`,
     `clients-routes.test.ts`).
 
-  Not decided yet: the German off text of the safety data sheets section (`sds-off-text-de` allows any), the
-  unified module-off answers of #85's design note, and whether a sheet whose GHS and CAS views answered 404 is cached (`sds-attach-cid-only`).
+  Not decided yet: #85's unified module-off answers, and whether a sheet without GHS and CAS views is cached (`sds-attach-cid-only`).

@@ -1,8 +1,8 @@
 /* Tag type-ahead widget + shared tag colouring.
  *
  * Tags are auto-coloured from their name (no user picker) so a given tag looks the same
- * everywhere it appears. The palette and hash here MUST stay in sync with the server-side
- * TagColors helper used for Razor-rendered pills.
+ * everywhere it appears. The palette and hash here MUST stay in sync with the
+ * server's (server/src/modules/settings/tags.ts), which draws the pills of the Tags tab.
  */
 (function () {
     var PALETTE = ['#0d6efd', '#198754', '#dc3545', '#ffc107', '#fd7e14', '#6f42c1',
