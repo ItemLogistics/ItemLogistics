@@ -3,7 +3,7 @@
 // - A key is "inv_" and 32 random bytes in base64url without padding (47 characters). Only its SHA-256 (lower-case hex
 //   of the UTF-8 key) is stored, with its first 8 characters as the prefix an admin tells keys apart by. The key is
 //   answered once, by create and rotate.
-// - The management routes (Admin; the .NET app checks the sign-in, the role and the token, then forwards):
+// - The management routes (Admin; the front checks the sign-in, the role and the token):
 //     GET  /api/apikeys                      the keys in Id order, with whether the grace of a rotated key still runs
 //     POST /api/apikeys                      {name}: a new key
 //     POST /api/apikeys/{id:int}/rotate      {graceHours}: a new key; the old one keeps working for 0 to 720 hours

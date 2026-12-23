@@ -4,7 +4,7 @@
 //   GET /api/metadata                          any signed-in visitor
 //   POST /api/metadata/{id:int}/refresh        Admin, Manager
 //   POST /api/metadata/{id:int}/delete         Admin, Manager
-// and the switches and the cache of switches.ts. The .NET app checks the sign-in, the role and the token, then forwards.
+// and the switches and the cache of switches.ts. The front checks the sign-in, the role and the token first.
 // Here: the barcode is bound first (missing: the empty 400 of Production, also with the module off), then the module
 // lookup (on by default; off: 404 without a body), then the route's own checks.
 import type { Context, Hono } from 'hono';
@@ -60,7 +60,7 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
 
     app.post('/api/metadata/:id/refresh', async (c) => {
         const started = o.lookups?.now() ?? 0; // without the lookups: 503 below
-        // The write gets what is left of 12 s (brief 9.4), so the answer comes before the forwarder's 15 s
+        // The write gets what is left of 12 s (brief 9.4), so the visitor gets an answer in that time
         const left = () => writeLeft(o.lookups!, started);
         const stop = stopped(c, WRITERS);
         if (stop !== null) return stop;

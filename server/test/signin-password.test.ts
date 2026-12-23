@@ -1,6 +1,6 @@
 // The password hashes of #65 step 8h (signin/password.ts): the hashes the .NET app made verify here, malformed stored
 // hashes are a wrong password, and the hashes made here are written to tests/fixtures/node-password-hashes.json, which
-// the .NET tests check with the C# hasher from step 8i (written when it is missing, or with RECORD=1; the test fails
+// the .NET tests checked with the C# hasher until step 14 (written when it is missing, or with RECORD=1; the test fails
 // when a hash in it no longer verifies).
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

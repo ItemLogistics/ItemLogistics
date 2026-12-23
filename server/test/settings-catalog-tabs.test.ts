@@ -210,7 +210,7 @@ test('while another program writes: 503, and nothing is changed', async (t) => {
     assert.equal(state(), before);
 });
 
-test('a request the app has given up, sent 12 s ago: 503, and nothing is changed though the database is free', async (t) => {
+test('a request sent on 12 s ago: 503, and nothing is changed though the database is free', async (t) => {
     const s = app(t);
     contractRows(s);
     addItem(s.file, 1, 0);

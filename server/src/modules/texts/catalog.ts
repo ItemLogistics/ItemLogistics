@@ -1,4 +1,4 @@
-// The translations: the same <code>.json files the .NET app embeds (src/InventoryStore.Application/Localization), read
+// The translations: the <code>.json files (src/InventoryStore.Application/Localization), read
 // once at start. English is the key language: its file is optional, and a text without a translation stays English.
 //
 // Where the files are (the first that applies):
@@ -14,7 +14,7 @@ import { ConfigError } from '../../config.ts';
 import { toJson } from '../../lib/dotnet-json.ts';
 import { format, type TextValue } from '../../lib/texts.ts';
 
-// As Texts.Languages in the .NET app: to add a language, add it here, there, its name in pages/layout/nav.ts and its json file.
+// To add a language, add it here, its name in pages/layout/nav.ts and its json file.
 export const LANGUAGES: readonly string[] = ['en', 'de'];
 export const DEFAULT_LANGUAGE = 'en';
 const REPOSITORY_TEXTS = ['..', '..', 'src', 'InventoryStore.Application', 'Localization'];

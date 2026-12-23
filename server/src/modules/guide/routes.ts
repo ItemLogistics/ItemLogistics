@@ -1,6 +1,6 @@
 // GET /guide/index.html and GET /guide/* (#65 step 8f): the user guide's files from memory (files.ts), for any signed-in
-// visitor. The .NET app signs in before it forwards (a plain [Authorize]) and rebuilds the path from the value it
-// matched (NodeHostRules.CanonicalPath): each part between the slashes encoded once. Node decodes each part once and
+// visitor. The front checks the sign-in first (any role) and rebuilds the path from the value it
+// matched (front/match.ts canonicalPath): each part between the slashes encoded once. Node decodes each part once and
 // looks the joined text up in the list, exactly: no case folding, no trailing-slash trim, no normalizing, never a path
 // of the file system. Answers as the .NET app's minimal API did: 404 with no type and no body for any other name, 400
 // the same for no name at all, no caching or framing headers, Range and If-Modified-Since ignored.
@@ -30,7 +30,7 @@ function file(c: Context, guide: Guide, path: string, type: string): Response {
 }
 
 export function registerGuideRoutes(app: Hono, guide: Guide): void {
-    // Registered first: the .NET app's literal route wins over its catch-all in the same way
+    // Registered first: in the front the literal route wins over the catch-all in the same way
     app.get('/guide/index.html', (c) => {
         if (roles(c) === null) return empty(c, 403);
         return file(c, guide, GUIDE_PAGE, 'text/html; charset=utf-8');

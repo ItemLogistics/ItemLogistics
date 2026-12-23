@@ -6,7 +6,7 @@
 // for a person with a ticked role and an address, while mail is set up; else one sentence says why there is nothing. An
 // address that is also one of "More addresses" gets everything (mailRecipients), so it has no switches either.
 // `shown` names what the form listed: the POST changes only what it listed and is still on, so an event switched on
-// meanwhile stays as it is. Stored is what is off (email.off.<id>, notify/mail-options.ts). The .NET app checks the token.
+// meanwhile stays as it is. Stored is what is off (email.off.<id>, notify/mail-options.ts). The front checks the token.
 import type { Context, Hono } from 'hono';
 import { get, int, run, type Db } from '../db/sqlite.ts';
 import { empty } from '../lib/answers.ts';

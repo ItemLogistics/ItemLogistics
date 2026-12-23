@@ -1,7 +1,6 @@
 [
   {
     "module": "sds",
-    "checks": [],
     "node": [
       "modules/inventory/data.ts",
       "modules/sds/routes.ts",
@@ -24,7 +23,6 @@
   },
   {
     "module": "cost",
-    "checks": [],
     "node": [
       "modules/cost/routes.ts",
       "modules/reports/tabs.ts",
@@ -46,7 +44,6 @@
   },
   {
     "module": "forecast",
-    "checks": [],
     "node": [
       "modules/forecast/routes.ts",
       "modules/reports/tabs.ts",
@@ -66,7 +63,6 @@
   },
   {
     "module": "webhooks",
-    "checks": [],
     "node": [
       "modules/settings/internet-list.ts",
       "notify/deliver.ts",
@@ -86,9 +82,6 @@
   },
   {
     "module": "api",
-    "checks": [
-      "InventoryStore.App/Program.cs: ConfigureApp"
-    ],
     "node": [
       "front/api-docs.ts",
       "modules/public-api/check.ts",
@@ -116,7 +109,6 @@
   },
   {
     "module": "kits",
-    "checks": [],
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
@@ -158,7 +150,6 @@
   },
   {
     "module": "jobs",
-    "checks": [],
     "node": [
       "modules/reports/routes.ts",
       "modules/reports/tabs.ts",
@@ -181,7 +172,6 @@
   },
   {
     "module": "numbers",
-    "checks": [],
     "node": [
       "modules/clients/routes.ts",
       "modules/clients/store.ts",
@@ -218,7 +208,6 @@
   },
   {
     "module": "maintenance",
-    "checks": [],
     "node": [
       "modules/reports/tabs.ts",
       "modules/settings/module-sections.ts",
@@ -256,7 +245,6 @@
   },
   {
     "module": "email",
-    "checks": [],
     "node": [
       "modules/settings/internet-list.ts",
       "modules/settings/module-sections.ts",
@@ -288,7 +276,6 @@
   },
   {
     "module": "lookup",
-    "checks": [],
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/inventory/view/page.ts",
@@ -312,14 +299,13 @@
   },
   {
     "module": "reports",
-    "checks": [],
     "node": [
       "modules/labels/routes.ts",
       "modules/reports/routes.ts",
       "modules/settings/locations.ts",
       "modules/settings/module-sections.ts",
       "pages/layout/flags.ts",
-      "routes/forwarded.ts",
+      "routes/table.ts",
       "stock/kit-count.ts"
     ],
     "routes": [

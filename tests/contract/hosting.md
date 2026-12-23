@@ -4,7 +4,7 @@ Part of the [contract test](README.md).
 
 `expected/hosting.json` holds what the server answers before a route's own code runs, or without one (#65 step 12):
 paths, methods, static files, sign-in, token, limits, the headers of a proxy, redirects, HTTPS, the first run, and the
-routes only the hosting answers. It was recorded from the .NET server; the Node front is held to it. `hosting.mjs` has
+routes only the hosting answers. `hosting.mjs` has
 the cases (with `lib/hosting-proxy-cases.mjs` and `lib/hosting-limit-cases.mjs`), `hosting.sh` starts the app,
 `live/hosting.test.mjs` sends the cases as raw bytes (`lib/raw-http.mjs`) and compares, `hosting.test.mjs` is the part
 without a server.
@@ -14,7 +14,6 @@ tests/contract/hosting.sh                                    # all starts, about
 HOSTING_STARTS=plain HOSTING_SKIP=static,tunnel tests/contract/hosting.sh   # one start (or more), without two groups;
                                                              # "static": also what a file or the API page answers elsewhere;
                                                              # "local": the local API and the restart
-APP_FRONT=dotnet tests/contract/hosting.sh                   # the .NET app in front, without changes-hosting.mjs
 tests/contract/hosting.sh record                             # rewrites the records (of HOSTING_STARTS)
 ```
 
@@ -31,12 +30,10 @@ One record per line, `"<start>|<group>/<case>|<identity>": {...}`, in the order 
 | `status` | the status; `null` when the connection closed without an answer. With 500 and above it stands alone |
 | `headers` | every header, names in lower case and sorted, except Date, Transfer-Encoding, Keep-Alive, Content-Length and `Connection: keep-alive` (`close` is kept); the length comes last, only where a static file is asked for. Masked: `<host>` (127.0.0.1 and the port), `<tls-host>`, `<etag>`, `<date>`, `<ver>`, `?v=<v>`, `<size>` and `<size-5>` (counted from the end of the file); `set-cookie` is a sorted list as in the header records |
 | `body` | `""`, `<the file>` or `<the part>` (byte for byte that of `wwwroot`), `<page de: Title>`, `<long>` (over 2,000 characters), JSON or a short text, masked as elsewhere |
-| `closed`, `after` | slow senders: whether the server closed the connection within 2 s after its answer; when that came: `at once`, `about 5 s`, `about 30 s`, `later` |
+| `closed`, `after` | slow senders: whether the server closed the connection within 2 s after its answer (left out where a request is refused before its body is read: there it depends on how fast the rest of the body comes); when that came: `at once`, `about 5 s`, `about 30 s`, `later` |
 | `alpn` | over TLS: the protocol the server picked, or `null` |
 | `user` | the frame: `menu` (the name in the user menu), `name` and `account` (`data-name` and `data-account` of the scan list) |
 | `challenge`, `secure`, `client` | the group `forwarded`, instead of all of the above: where `/Account?a=1` sends a visitor, whether the token cookie is `secure`, and the client's address as the sign-in brake logs it. `page` stands for the last two when the sign-in page is not answered |
 
-**Intended changes** of the front are in `changes-hosting.mjs`, not in `changes.mjs`, and count only with
-`APP_FRONT=node`, the default. An entry (its form is in `lib/hosting-changes.mjs`) either patches the records its `keys` name, or
-names headers the front never sends (`drops`): those are left out of every header list of `expected/`, also in the
-other phases. A record without an entry must stay as it is; `hosting.test.mjs` fails when an entry covers no record.
+An answer that is meant to change is recorded again in the pull request that changes it; the diff of
+`expected/hosting.json` is what a reviewer reads.

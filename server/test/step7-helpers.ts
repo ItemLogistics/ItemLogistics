@@ -1,5 +1,5 @@
 // The app of the step-7 routes (vendors, costs, forecast, lookups) on a test database, called in process with the key and the
-// headers the .NET app forwards, and a clock the tests set.
+// headers the front hands on, and a clock the tests set.
 import { createApp } from '../src/app.ts';
 import { SENT_HEADER } from '../src/visitor.ts';
 import { dbAccess, WRITE_DEADLINE_MS, type DbAccess } from '../src/lib/db-access.ts';
@@ -28,7 +28,7 @@ export interface Call {
     readonly signal?: AbortSignal;
 }
 
-/** X-Internal-Sent of a request the .NET app sent on this many ms ago. */
+/** X-Internal-Sent of a request the front sent on this many ms ago. */
 export const sentAgo = (ms = 0): Record<string, string> => ({ [SENT_HEADER]: String(process.hrtime.bigint() - BigInt(Math.round(ms * 1e6))) });
 
 /** How long the writes of tests wait that are not about the deadline: a busy machine may stand still for the 12 s of the server. */

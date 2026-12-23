@@ -1,4 +1,4 @@
-// The settings of HTTPS and of the tunnels in AppSettings (#65 step 12), as Program.cs reads them. The front reads HTTPS
+// The settings of HTTPS and of the tunnels in AppSettings (#65 step 12). The front reads HTTPS
 // once at the start, and never behind a proxy, which has the certificate itself.
 import { openDb, type Db } from '../db/sqlite.ts';
 import { tryParseInt } from '../lib/dotnet-number.ts';
@@ -6,6 +6,8 @@ import { setting } from '../lib/settings.ts';
 import { errorText } from '../log.ts';
 import type { Log } from '../signin/store.ts';
 
+/** The switch of the tunnels on the tab "General", on until it is switched off */
+export const TUNNELS_KEY = 'privacy.tunnels';
 export const HTTPS_PORT = 443;
 
 export interface HttpsSettings {

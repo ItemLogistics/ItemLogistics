@@ -7,8 +7,7 @@ import { expand, loadCases, refusedBy, withoutCsrf, wrongCsrf } from './lib/case
 import { LAST_AREAS, WRITE_AREAS, loadWrites } from './lib/writes.mjs';
 import { ACTIVITY } from './lib/data-fixtures.mjs';
 import { PASSWORD } from './lib/fixtures.mjs';
-import { FORWARDED } from '../../server/src/routes/forwarded.ts';
-import { HOSTING } from '../../server/src/routes/hosting.ts';
+import { ROUTES } from '../../server/src/routes/table.ts';
 
 test('refusedBy keeps the order of the identities', () => {
     assert.deepEqual(refusedBy(['admin']), ['anonymous', 'manager', 'viewer', 'staff', 'apikey', 'tray']);
@@ -55,24 +54,17 @@ test('wrongCsrf sends the request again with the token of another sign-in, never
 const areas = await loadCases();
 const writes = await loadWrites();
 
-// The Razor file of a page path: Pages/<path>.cshtml or Pages/<path>/Index.cshtml
-function razorFile(path) {
-    const base = new URL('../../src/InventoryStore.App/Pages/', import.meta.url);
-    const page = path.split('?')[0].replace(/^\/|\/$/g, '');
-    return [`${page || 'Index'}.cshtml`, `${page}/Index.cshtml`].map(f => new URL(f, base)).find(existsSync);
-}
-
-// A page Node renders (#65 step 8f on): a page entry of the route tables of server/src/routes, its template
+// A page: a page entry of the route table server/src/routes/table.ts, its template
 // server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9, 10f, 10h and 11) or of the sign-in pages (steps 8h to 8j);
-// it has no frame when the template never calls layout()
+// it has no frame when the template never calls layout(). The entry of /Error does not say page, as the list has no HEAD row for it
 const MODULE_VIEWS = {
     '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts',
     '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts', '/Auth/Setup': 'signin/pages/views.ts',
     '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
     '/Inventory': 'modules/inventory/view/page.ts',
-    '/Settings': 'modules/settings/index.ts',
+    '/Settings': 'modules/settings/index.ts', '/Error': 'pages/error-page.ts',
 };
-const NODE_PAGES = [...FORWARDED, ...HOSTING].filter(r => r.page)
+const NODE_PAGES = ROUTES.filter(r => r.page || r.pattern === '/Error')
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {
     const pattern = NODE_PAGES.find(([p]) => p === path.split('?')[0].replace(/(.)\/$/, '$1').toLowerCase())?.[1];
@@ -81,23 +73,17 @@ function nodePage(path) {
     return { pattern, template: new URL(`../../server/src/${file}`, import.meta.url) };
 }
 
-test('fingerprints: whole for exactly the pages whose Razor file sets Layout = null, or whose Node template has no frame', () => {
+test('fingerprints: whole for exactly the pages whose template has no frame', () => {
     const cases = [...areas.flatMap(a => a.cases), ...writes.flatMap(a => a.cases)].filter(c => c.fingerprint);
     assert.ok(cases.length > 0);
     for (const c of cases) {
         // A lenient case spells its path in a way of its own; its route has the spelling of the page
         const path = c.lenient ? c.route : c.path;
-        const node = nodePage(path);
-        if (node !== undefined) {
-            assert.ok(razorFile(path) === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
-            assert.ok(existsSync(node.template), `${c.name}: no Node template ${node.template.pathname}`);
-            assert.equal(!!c.fingerprint.whole, !/\blayout\(/.test(readFileSync(node.template, 'utf8')), `${c.name}: ${c.path} in Node`);
-            continue;
-        }
-        const file = razorFile(path);
-        assert.ok(file, `${c.name}: no Razor file for ${c.path}`);
-        const noLayout = /\bLayout\s*=\s*null\s*;/.test(readFileSync(file, 'utf8'));
-        assert.equal(!!c.fingerprint.whole, noLayout, `${c.name}: ${c.path} ${noLayout ? 'has no frame, so whole' : 'has the frame, not whole'}`);
+        const page = nodePage(path);
+        assert.ok(page, `${c.name}: ${c.path} is no page of the route table`);
+        assert.ok(existsSync(page.template), `${c.name}: no template ${page.template.pathname}`);
+        const noFrame = !/\blayout\(/.test(readFileSync(page.template, 'utf8'));
+        assert.equal(!!c.fingerprint.whole, noFrame, `${c.name}: ${c.path} ${noFrame ? 'has no frame, so whole' : 'has the frame, not whole'}`);
     }
 });
 

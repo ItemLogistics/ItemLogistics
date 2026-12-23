@@ -1,19 +1,12 @@
 // Node's frame (pages/layout) against every frame the contract test recorded from the .NET app (#65 step 8c): for each
 // recorded page with a frame, the same role, language, module state, cost currency and display zone give the same
 // shell (tests/contract/expected/shells) and the same lifted page values (title, active links, return address, names).
-// The /internal/layout route gives the same frame in its three parts, anonymous and signed in (the roles from the
-// header, the modules and the currency from the database).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
-import { MODULES } from '../src/modules/registry.ts';
 import { html } from '../src/pages/html.ts';
 import { layout, type Active } from '../src/pages/layout/index.ts';
-import { setting } from './notify-helpers.ts';
-import { allOn, assets, context, fingerprintLib, shell, texts, type FingerprintRecord } from './pages-helpers.ts';
-import { signinDb } from './signin-helpers.ts';
+import { allOn, context, fingerprintLib, type FingerprintRecord } from './pages-helpers.ts';
 
 const EXPECTED = new URL('../../tests/contract/expected/', import.meta.url);
 const shells = new Set(readdirSync(new URL('shells/', EXPECTED)).map((f) => f.replace(/\.txt$/, '')));
@@ -148,92 +141,4 @@ test('the scan list of a signed-in frame keeps its bookings under the account as
     assert.ok(page.includes(`data-keep="it-scan-open-${account}"`), page.match(/data-keep="[^"]*"/)?.[0]);
     assert.ok(page.includes(`data-account="${account}"`), page.match(/data-account="[^"]*"/)?.[0]);
     assert.ok(page.includes('data-name="kim doe"'), page.match(/data-name="[^"]*"/)?.[0]);
-});
-
-test('POST /internal/layout gives the same frame in three parts', async () => {
-    const key = 'layout-test-'.padEnd(43, 'k');
-    const lines: string[] = [];
-    const app = createApp(key, texts, (level, msg) => lines.push(`${level} ${msg}`), { assets });
-    const post = (body: unknown, headers: Record<string, string> = {}) => app.request('/internal/layout', {
-        method: 'POST', body: JSON.stringify(body), headers: { [KEY_HEADER]: key, 'Content-Type': 'application/json', ...headers },
-    });
-    // Anonymous: no database needed
-    const anonymous = shell({ user: null, returnUrl: '%2FError' });
-    const res = await post({ shell: anonymous, title: 'Fehler', active: null }, { [CULTURE_HEADER]: 'de' });
-    assert.equal(res.status, 200);
-    const parts = (await res.json()) as { head: string; tail: string; end: string };
-    assert.deepEqual(Object.keys(parts), ['head', 'tail', 'end']);
-    const body = '<p>body</p>', scripts = '<script src="/js/x.js"></script>';
-    const ctx = context({ lang: 'de', user: null, returnUrl: '%2FError' });
-    assert.equal(parts.head + body + parts.tail + scripts + parts.end,
-        layout(ctx, { title: 'Fehler', active: null, body: html`<p>body</p>`, scripts: html`<script src="/js/x.js"></script>` }).toString());
-    assert.ok(parts.head.trimEnd().endsWith('<main class="container-fluid">'));
-    assert.ok(parts.tail.trimStart().startsWith('</main>'));
-    assert.match(parts.tail, /<script src="\/js\/pwa\.js\?v=[^"]+" data-sw="[^"]*"><\/script>\s*$/);
-    assert.equal(parts.end.trim(), '</body>\n</html>');
-    assert.deepEqual(lines, []);
-    // Signed in without the database: 503; a body of another shape: 400; a shell of another version: 500; each logged
-    const signedIn = shell({ user: {} });
-    assert.equal((await post({ shell: signedIn, title: 'X', active: 'Dashboard' }, { [ROLES_HEADER]: 'Admin' })).status, 503);
-    for (const bad of [{ shell: anonymous, title: 'X' }, { shell: anonymous, title: 1, active: null }, { shell: anonymous, title: null, active: 'Home' },
-        { shell: anonymous, title: null, active: null, more: 1 }, [], null])
-        assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
-    assert.equal((await post({ shell: { ...anonymous, v: 2 }, title: null, active: null })).status, 500);
-    assert.deepEqual(lines, ['warn layout: a signed-in frame needs the database', ...Array<string>(6).fill('warn layout: the request cannot be read'),
-        'error layout: the shell context cannot be read']);
-});
-
-test('POST /internal/layout of a signed-in frame: roles from the header, modules and currency from the database', async (t) => {
-    const file = signinDb(t);
-    setting(file, 'module.jobs.enabled', 'true');
-    setting(file, 'module.lookup.enabled', 'false');
-    setting(file, 'module.cost.currency', HOSTILE_CURRENCY['module.cost.currency']!);
-    const key = 'layout-test-'.padEnd(43, 'k');
-    const app = createApp(key, texts, () => {}, { assets, db: dbAccess(file) });
-    const modules = Object.fromEntries(MODULES.map((m) => [m.key, m.key === 'jobs' || m.key === 'reports']));
-    const body = html`<p>body</p>`;
-    for (const [role, lang] of [['Viewer', 'en'], ['Admin', 'de'], ['Staff', 'en']] as const) {
-        const signedIn = shell({ user: { displayName: 'Kim Doe', name: 'kim doe' }, returnUrl: '%2FInventory' });
-        const res = await app.request('/internal/layout', {
-            method: 'POST', body: JSON.stringify({ shell: signedIn, title: 'Inventar', active: 'Inventory' }),
-            headers: { [KEY_HEADER]: key, 'Content-Type': 'application/json', [CULTURE_HEADER]: lang, [ROLES_HEADER]: role },
-        });
-        assert.equal(res.status, 200, role);
-        const parts = (await res.json()) as { head: string; tail: string; end: string };
-        assert.ok(parts.head.trimEnd().endsWith('<main class="flex-grow-1 p-3 p-md-4">'), role);
-        assert.ok(parts.tail.trimStart().startsWith('</main>'), role);
-        // The two token masks are new on every render; the fingerprint masks them, as it masked the .NET recordings
-        const ctx = context({ lang, user: { displayName: 'Kim Doe', name: 'kim doe' }, roles: [role], returnUrl: '%2FInventory', modules,
-            currency: HOSTILE_CURRENCY['module.cost.currency']! });
-        const expected = fingerprintLib.fingerprint(layout(ctx, { title: 'Inventar', active: 'Inventory', body }).toString()).record;
-        assert.deepEqual(fingerprintLib.fingerprint(parts.head + body.toString() + parts.tail + parts.end).record, expected, role);
-        // Another role or module state would be another frame
-        const other = context({ lang, user: { displayName: 'Kim Doe', name: 'kim doe' }, roles: [role === 'Admin' ? 'Viewer' : 'Admin'],
-            returnUrl: '%2FInventory', modules: allOn(), currency: '$' });
-        assert.notEqual(fingerprintLib.fingerprint(layout(other, { title: 'Inventar', active: 'Inventory', body }).toString()).record.shell, expected.shell);
-    }
-});
-
-test('POST /internal/layout refuses a body above its limit before reading it', async () => {
-    const key = 'layout-test-'.padEnd(43, 'k');
-    const app = createApp(key, texts, () => {}, { assets });
-    const headers = { [KEY_HEADER]: key, 'Content-Type': 'application/json' };
-    const valid = JSON.stringify({ shell: shell({ user: null }), title: 'x'.repeat(10), active: null });
-    assert.equal((await app.request('/internal/layout', { method: 'POST', body: valid, headers })).status, 200);
-    // A declared length above the limit: 400, and the body is never pulled
-    let pulled = 0;
-    const endless = () => new ReadableStream<Uint8Array>({ pull(controller) {
-        pulled++;
-        controller.enqueue(new Uint8Array(65_536));
-    } });
-    const declared = new Request('http://localhost/internal/layout', {
-        method: 'POST', body: endless(), duplex: 'half', headers: { ...headers, 'Content-Length': '262145' },
-    } as RequestInit);
-    assert.equal((await app.request(declared)).status, 400);
-    assert.ok(pulled <= 1, `${pulled} chunks pulled`);
-    // Without a length, the reading stops at the limit
-    pulled = 0;
-    const chunked = new Request('http://localhost/internal/layout', { method: 'POST', body: endless(), duplex: 'half', headers } as RequestInit);
-    assert.equal((await app.request(chunked)).status, 400);
-    assert.ok(pulled <= 6, `${pulled} chunks pulled`);
 });

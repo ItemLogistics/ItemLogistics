@@ -1,21 +1,17 @@
-// The route list of tests/contract/routes.json, made from the two route tables (#65 step 13): forwarded.ts and
-// hosting.ts. The file itself is the app's (.forgejo/scripts/dump-routes.sh) as long as .NET is in front; until then
-// compareLists() says what is missing here, so that no route is lost when Node takes over. The rows are those
-// NodeForwarding.MapRoutes makes of an entry: one a pattern and alias, and a HEAD row for each of a GET page. An entry
-// with extra is no row: it is in tests/contract/routes-extra.json.
+// The route list of tests/contract/routes.json, made from the route table (table.ts): of each entry one row a pattern and
+// alias, and a HEAD row for each of a GET page. An entry with extra is no row: it is in tests/contract/routes-extra.json.
 //
-// Used by dump.ts, which must run without node_modules (the package job of the CI): Node's own modules and the tables only.
+// Used by dump.ts, which must run without node_modules (the package job of the CI): Node's own modules and the table only.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { FORWARDED } from './forwarded.ts';
-import { HOSTING, type Hosting } from './hosting.ts';
+import { ROUTES, type RouteEntry } from './table.ts';
 
 /** A row of routes.json; the fields in the order of the file. */
 export interface ContractRow {
     readonly method: string;
     readonly path: string;
     readonly kind: string;
-    /** .NET: the method that answers. Here: the module file under server/src. */
+    /** The module file under server/src that answers */
     readonly handler: string;
     readonly auth: string;
     readonly roles: readonly string[];
@@ -30,14 +26,12 @@ export interface Source {
     readonly text: string;
 }
 
-const HOST_FILE = 'routes/hosting.ts';
-const TABLE_FILE = 'routes/forwarded.ts';
-const NODE_HANDLER = 'Node.NodeForwarding.MapRoutes';
+const TABLE_FILE = 'routes/table.ts';
 
 const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The files that can register a route: all of the folder but the tables in routes/. */
+/** The files that can register a route: all of the folder but routes/. */
 export function readSources(folder: string): Source[] {
     return readdirSync(folder, { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith('.ts'))
@@ -89,13 +83,13 @@ const below = (path: string, folder: string): boolean => {
     return lower === folder || lower.startsWith(`${folder}/`);
 };
 
-/** SessionCsrf.Requires: every unsafe method, but under /api/v1 (an API key) and /api/local (the local key). */
+/** Whether the front asks for a token (front/token.ts): every unsafe method, but under /api/v1 (an API key) and /api/local (the local key). */
 export const needsToken = (method: string, path: string): boolean => !safe(method) && !below(path, '/api/v1') && !below(path, '/api/local');
 
 /** The rows of the entries, sorted as the file is: by path, then method. */
-export function contractRows(sources: readonly Source[], forwarded: readonly Hosting[] = FORWARDED, hosting: readonly Hosting[] = HOSTING): ContractRow[] {
-    const rowsOf = (entry: Hosting, table: string): ContractRow[] => {
-        const handler = registeredIn(sources, entry.method, entry.pattern)[0] ?? table;
+export function contractRows(sources: readonly Source[], table: readonly RouteEntry[] = ROUTES): ContractRow[] {
+    const rowsOf = (entry: RouteEntry): ContractRow[] => {
+        const handler = registeredIn(sources, entry.method, entry.pattern)[0] ?? TABLE_FILE;
         const methods = entry.page === true && entry.method === 'GET' ? ['GET', 'HEAD'] : [entry.method];
         return [entry.pattern, ...entry.aliases ?? []].flatMap((path) => methods.map((method) => ({
             method, path,
@@ -108,48 +102,26 @@ export function contractRows(sources: readonly Source[], forwarded: readonly Hos
             aliases: [],
         })));
     };
-    return [
-        ...forwarded.flatMap((entry) => rowsOf(entry, TABLE_FILE)),
-        ...hosting.filter((entry) => entry.extra !== true).flatMap((entry) => rowsOf(entry, HOST_FILE)),
-    ].sort((a, b) => ordinal(a.path, b.path) || ordinal(a.method, b.method));
+    return table.filter((entry) => entry.extra !== true).flatMap(rowsOf).sort((a, b) => ordinal(a.path, b.path) || ordinal(a.method, b.method));
 }
 
 /** The text of the file: one row a line. */
 export const contractJson = (rows: readonly ContractRow[]): string => `[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`;
 
-export interface Comparison {
-    /** Rows .NET still answers itself: no entry of the tables has them. The hosting's own routes are not among them. */
-    readonly dotnet: string[];
-    /** Rows of the file that Node answers, or that belong to the hosting, and the tables lack. */
-    readonly lost: string[];
-    /** Rows of the tables that the file lacks. */
-    readonly unknown: string[];
-    /** Rows of both that differ in another field than kind and handler, each with the two values. */
-    readonly different: string[];
-}
-
 const name = (r: { readonly method: string; readonly path: string }): string => `${r.method} ${r.path}`;
 
-/** Compares the app's list with the one of the tables, all fields but kind and handler. */
-export function compareLists(file: readonly ContractRow[], tables: readonly ContractRow[], hosting: readonly Hosting[] = HOSTING): Comparison {
-    const own = new Map(tables.map((r) => [name(r), r]));
+/** What differs between the file and the table, one line each; none when they are the same. */
+export function differences(file: readonly ContractRow[], table: readonly ContractRow[]): string[] {
+    const own = new Map(table.map((r) => [name(r), r]));
     const listed = new Set(file.map(name));
-    const host = new Set(hosting.map((r) => `${r.method} ${r.pattern}`));
-    const missing = file.filter((r) => !own.has(name(r)));
-    const ofNode = (r: ContractRow): boolean => r.handler === NODE_HANDLER || host.has(name(r));
-    const fields = ['auth', 'roles', 'antiforgery', 'group', 'aliases'] as const;
-    return {
-        dotnet: missing.filter((r) => !ofNode(r)).map(name),
-        lost: missing.filter(ofNode).map(name),
-        unknown: tables.filter((r) => !listed.has(name(r))).map(name),
-        different: file.flatMap((r) => {
+    return [
+        ...file.filter((r) => !own.has(name(r))).map((r) => `${name(r)}: not in the table`),
+        ...table.filter((r) => !listed.has(name(r))).map((r) => `${name(r)}: not in the file`),
+        ...file.flatMap((r) => {
             const mine = own.get(name(r));
             if (mine === undefined) return [];
-            return fields.filter((f) => JSON.stringify(r[f]) !== JSON.stringify(mine[f]))
-                .map((f) => `${name(r)}: ${f} ${JSON.stringify(r[f])}, in the tables ${JSON.stringify(mine[f])}`);
+            return (Object.keys(mine) as (keyof ContractRow)[]).filter((f) => JSON.stringify(r[f]) !== JSON.stringify(mine[f]))
+                .map((f) => `${name(r)}: ${f} ${JSON.stringify(r[f])}, in the table ${JSON.stringify(mine[f])}`);
         }),
-    };
+    ];
 }
-
-/** Whether the two lists are the same but for kind and handler. */
-export const isEqual = (c: Comparison): boolean => [c.dotnet, c.lost, c.unknown, c.different].every((list) => list.length === 0);

@@ -1,5 +1,5 @@
-// Switching a certificate into the app (docs/offline-updates.md, section 7.2; docs/https-local-ca.md): the .NET app's
-// manual HTTPS mode, reused unchanged, loads <data>/https.pfx with the password https.cert.password at its start. So,
+// Switching a certificate into the app (docs/offline-updates.md, section 7.2; docs/https-local-ca.md): the app's
+// manual HTTPS mode (hosting/settings.ts) loads <data>/https.pfx with the password https.cert.password at its start. So,
 // with the update lock held by the caller and the app's database made by its first start:
 //   1. stop the app;
 //   2. keep the old https.pfx as https.pfx.prev and write the new one, and ca.crt (each under a temporary name made
@@ -119,7 +119,7 @@ async function waitServed(sc: Systemctl, port: number, want: string, timeoutMs: 
     }
 }
 
-/** The proxy mode of a hosted.conf turns the app's own HTTPS off (ProxyOptions.cs): then a switch makes no sense. */
+/** The proxy mode of a hosted.conf turns the app's own HTTPS off (front/config.ts): then a switch makes no sense. */
 async function refuseProxyMode(sc: Systemctl): Promise<void> {
     const words = (await sc('show', '-p', 'Environment', '--value', 'itemlogistics')).stdout.split(/\s+/);
     const on = words.find((w) => /^(INVENTORYSTORE_PROXY_PORT|Proxy__Port)=\d+$/.test(w) || /^(INVENTORYSTORE_PROXY_ENABLED|Proxy__Enabled)=true$/i.test(w));

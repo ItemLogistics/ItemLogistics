@@ -45,7 +45,7 @@ test('mask: antiforgery tokens, API keys, hex, GUIDs', () => cases([
     ['cafe 1234 stays', 'cafe 1234 stays'],
 ]));
 
-// The token and cookies of #65 step 5 (SessionCsrf.cs, server/src/signin): a token as a page carries it is 86
+// The token and cookies of #65 step 5 (server/src/signin): a token as a page carries it is 86
 // characters of base64url, the cookies hold 43
 const MASKED = 'Ab9_-'.repeat(17) + 'z';
 const RAW = 'Q'.repeat(42) + '_';

@@ -54,7 +54,7 @@ export function nodeState(file: string): Record<string, string> {
     }
 }
 
-/** A database file of this release with the three accounts; WAL as the .NET app keeps it. */
+/** A database file of this release with the three accounts; WAL as the server keeps it. */
 export function signinDb(t: { after(fn: () => void): void }, options: { wal?: boolean; sessions?: boolean } = {}): string {
     const file = join(tempFolder(t), 'inventory.db');
     const db = open(file);

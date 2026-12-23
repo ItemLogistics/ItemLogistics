@@ -1,7 +1,7 @@
 // Tests for the browser scripts, run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { load } from './script-page.mjs';
 
@@ -192,48 +192,6 @@ test('labels on A4 stay inside the printable area', () => {
         for (let height = 15; height <= limit.height; height++) {
             const { columns, rows } = a4Grid({ width, height });
             assert.ok(columns >= 1 && rows >= 1 && columns * width <= 194 && rows * height <= 281);
-        }
-});
-
-// The pages without the frame (the offline page, the public page, the Terminal) are all Node's; server/test/pages-scripts.test.ts
-// keeps the order of their scripts and of the frame's, site.js before the first one that changes something. A Razor page
-// without the frame would load scripts nobody checks.
-test('every Razor page that is left has the frame', () => {
-    const pages = new URL('../../src/InventoryStore.App/Pages/', import.meta.url);
-    const views = readdirSync(pages, { recursive: true }).filter(f => f.endsWith('.cshtml'));
-    assert.ok(views.includes('Error.cshtml'), 'the pages are read');
-    assert.deepEqual(views.filter(f => /Layout\s*=\s*null/.test(readFileSync(new URL(f, pages), 'utf8'))), []);
-});
-
-// The pages that move to Node in #65 steps 8 to 11, with every partial they render, keep their scripts in wwwroot/js; the
-// values of the page come in one JSON block (app-config.js reads it). No script waits (defer or async), so the order
-// stays. The offline page keeps its script: it must work from the service worker's cache alone. A page that has moved
-// to Node leaves the list: the frame since step 8d (server/test/pages-scripts.test.ts), the user guide since 8f, the
-// dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
-// forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
-// server/test/signin-setup.test.ts), the Reports page since step 9 (modules/reports/view), the Clients page
-// and the Terminal since step 10f (modules/clients, modules/terminal), the Inventory page since step 10h (modules/inventory/view;
-// server/test/pages-scripts.test.ts), the Settings page since step 11 (modules/settings, server/test/settings-page.test.ts).
-test('the pages that move to Node load their scripts from files', () => {
-    const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Error.cshtml'].map(f => new URL(`Pages/${f}`, app));
-    for (const page of pages) {
-        assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
-        for (const [, name] of readFileSync(page, 'utf8').matchAll(/<partial name="(\w+)"|PartialAsync\("(\w+)"\)/g).map(([, a, b]) => [, a ?? b])) {
-            const own = new URL(`${name}.cshtml`, page);      // beside the page, else shared
-            const partial = existsSync(own) ? own : new URL(`Pages/Shared/${name}.cshtml`, app);
-            assert.ok(existsSync(partial), `${page.pathname}: the partial ${name} is missing`);
-            if (!pages.some(p => p.href === partial.href)) pages.push(partial);
-        }
-    }
-    for (const page of pages)
-        for (const [, attributes, inline] of readFileSync(page, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
-            const file = attributes.match(/\bsrc="~\/js\/([^"]+)"/)?.[1];
-            assert.ok(!/\b(defer|async)\b/.test(attributes), `${page.pathname}: a script waits: ${attributes.trim()}`);
-            if (file) assert.ok(existsSync(new URL(`wwwroot/js/${file}`, app)), `${page.pathname}: ${file} is missing`);
-            else if (!/\bsrc="/.test(attributes))
-                assert.ok(/\btype="application\/json"/.test(attributes) && /^@Html\.Raw\(/.test(inline.trim()),
-                    `${page.pathname}: an inline script: ${inline.trim().slice(0, 60)}`);
         }
 });
 

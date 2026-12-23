@@ -1,4 +1,4 @@
-// The rules of the one database file more than one process works on (#65 step 13, from SharedDatabaseTests.cs): the server,
+// The rules of the one database file more than one process works on (#65 step 13, from the .NET tests SharedDatabaseTests): the server,
 // the updater, the commands (migrate, restore) and whatever program an admin opens it with. A stock change holds the write
 // lock before it reads anything, readers go on meanwhile, and a backup has what is still in the -wal file. The waiting for
 // a lock: stock-records.test.ts and db-sqlite.test.ts; the restore has tests of its own.

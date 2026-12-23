@@ -1,11 +1,10 @@
 # Browser tests on every push (#65 step 1): the tests in tests/e2e/ci.sh, which need no phone, VM or old build, run
-# against the app built from this commit, in Chromium. Since 10 green runs in a row (#65 step 1), a pull request is
-# merged only when this job is green, the same as the CI job. Every app these tests start runs the Node server beside
-# it, from the bundle that ships (tests/e2e/app.sh).
+# against the server built from this commit, in Chromium. Since 10 green runs in a row (#65 step 1), a pull request is
+# merged only when this job is green, the same as the CI job. Every test starts the bundle that ships (tests/e2e/app.sh).
 #
-# The contract test, the Node host tests and the shared database test run in a second job beside it, "Contract and Node
-# host". It has to be green for a merge as well. Each job builds the app itself; their ports do not overlap (7160-7165
-# here, 7153-7155 there).
+# The contract test and the shared database test run in a second job beside it, "Contract and shared database". It has
+# to be green for a merge as well. Each job builds the bundle itself; their ports do not overlap (7160-7165 here, 7153,
+# 7154 and 7156 there).
 
 name: Browser tests
 
@@ -17,20 +16,13 @@ on:
     branches: ['**']
   workflow_dispatch:
 
-env:
-  DOTNET_NOLOGO: "1"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  # app.sh and the tests look for dotnet in ~/.dotnet
-  DOTNET_INSTALL_DIR: /root/.dotnet
-  DOTNET: /root/.dotnet/dotnet
-
 jobs:
   e2e:
     name: Browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
+      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the server in the steps below
       image: node:26.15.0-trixie
       # Shared memory for the Chromiums (the default is 64 MB) and for the data of the test apps (about 400 MB, see "Data in memory");
       # it takes only what is used
@@ -39,23 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: .NET SDK
-        run: sh .forgejo/scripts/dotnet-sdk.sh
-
       - name: Tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl >/dev/null
+          apt-get install -y -qq --no-install-recommends python3 util-linux procps curl >/dev/null
           nproc; free -m | head -2
 
-      # app.sh builds offline, so the packages are restored here first; the build here makes the workers' builds quick
-      - name: Restore and build
-        run: |
-          export HOME=/root
-          dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
-
-      # The Node server's bundle, the file that will ship (#65 step 3), which app.sh starts beside the app by default;
-      # server/.npmrc turns install scripts off
+      # The bundle, the file that ships, which app.sh starts; server/.npmrc turns install scripts off
       - name: Node server bundle
         working-directory: server
         run: |
@@ -70,7 +52,6 @@ jobs:
           npx playwright-core install --with-deps --no-shell chromium
 
       # The databases, logs and screenshots of the test apps go to memory, so that no booking waits for the disk
-      # (the host tests below stay on the disk: nothing can be run from /dev/shm, and they put programs beside the data)
       - name: Data in memory
         run: mkdir /dev/shm/e2e-data && ln -s /dev/shm/e2e-data tests/e2e/.data
 
@@ -97,34 +78,25 @@ jobs:
           retention-days: 7
 
   contract:
-    name: Contract and Node host
+    name: Contract and shared database
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
-      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the Node server in the steps below
+      # The pinned Node (.forgejo/scripts/fetch-node.sh), which also runs the server in the steps below
       image: node:26.15.0-trixie
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: .NET SDK
-        run: sh .forgejo/scripts/dotnet-sdk.sh
 
       # openssl: the test CA of phase L of the contract test (tests/contract/lib/upstream.mjs, #65 step 7c) and the
       # certificate of its direct run (tests/contract/writes/settings-network.mjs, step 11)
       - name: Tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends python3 libicu76 util-linux procps curl openssl >/dev/null
+          apt-get install -y -qq --no-install-recommends python3 util-linux procps curl openssl >/dev/null
           nproc; free -m | head -2
 
-      # app.sh builds offline, so the packages are restored here first
-      - name: Restore and build
-        run: |
-          export HOME=/root
-          dotnet build src/InventoryStore.App -c Debug -r linux-x64 --self-contained false --nologo -v q
-
-      # The Node server's bundle, the file that will ship (#65 step 3); server/.npmrc turns install scripts off
+      # The bundle, the file that ships; server/.npmrc turns install scripts off
       - name: Node server bundle
         working-directory: server
         run: |
@@ -138,38 +110,29 @@ jobs:
 
       # The tests side by side, each with an app and a database of its own; each prints its whole output when all are done.
       # contract, port 7153 (#65): the recorded answers of the routes (tests/contract/expected/) against the server as it
-      #   ships, without .NET in front (#65 step 13), with fetch and no browser. Every record, the ones made from the .NET
-      #   handlers too, must stay the same, and no request is left out.
+      #   ships, with fetch and no browser. Every record must stay the same, and no request is left out.
       # hosting, ports 5051, 80, 443 and 8443 of this container: the last two phases of the contract run, the front door (#65
       #   step 12) and the direct run without a reverse proxy (step 11). They take ports of their own, so they run beside it
-      #   here, one after the other (HOSTING=0 leaves them out there). The direct run still has .NET in front (run-direct.sh).
-      # The .NET app is built once (app.sh build, then APP_BUILT=1): only node-host starts it, as long as going back to it
-      #   is one revert.
-      # node-host, port 7155: the app starts, restarts and stops the Node server, and forwards to it; the moved routes
-      #   answer 503 while Node cannot, and Node gives the answers recorded from the .NET handlers
-      #   (tests/fixtures/moved-routes.json).
+      #   here, one after the other (HOSTING=0 leaves them out there).
       # shared-db, port 7154: many bookings of one item at the same time (#65, step 2): no change
       #   may be lost and nobody may see "database is locked"; with ntfy and a webhook on, every booking's webhook
       #   arrives once, within 10 s (#65 step 6c); sign-ins through Node's sign-in page during the bookings answer 200
       #   within 10 s (step 8h).
-      - name: Contract, Node host and shared database
+      - name: Contract and shared database
         run: |
           export HOME=/root
           out=$(mktemp -d)
           run() { name=$1; shift; "$@" >"$out/$name" 2>&1 && echo 0 >"$out/$name.rc" || echo $? >"$out/$name.rc"; }
-          tests/e2e/app.sh build .
-          export APP_BUILT=1
           run contract env PORT=7153 CHECK_WRITES=1 HOSTING=0 tests/contract/run.sh &
           run hosting sh -c 'rc=0; tests/contract/hosting.sh || rc=1; PORT=7156 tests/contract/run-direct.sh || rc=1; exit $rc' &
-          run node-host env PORT=7155 tests/node-host/run.sh &
           run shared-db env PORT=7154 SIGNINS=10 tests/shared-db/run.sh &
           wait
           bad=0
-          for name in contract hosting node-host shared-db; do
+          for name in contract hosting shared-db; do
             echo "== $name: exit code $(cat "$out/$name.rc")"; cat "$out/$name"
             [ "$(cat "$out/$name.rc")" = 0 ] || bad=1
           done
-          for name in contract hosting node-host shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
+          for name in contract hosting shared-db; do echo "$name: exit code $(cat "$out/$name.rc")"; done
           exit $bad
 
       # Only the app logs: never .data/<port>/, which holds a database and keys. Copied as in the job above

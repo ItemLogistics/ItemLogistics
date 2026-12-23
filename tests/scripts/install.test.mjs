@@ -2,14 +2,14 @@
 // (IL_ROOT), and stand-ins for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname come first in
 // PATH; they log their calls and answer from files in a state folder. What only a real systemd shows (the service
 // user, the unit's sandbox, ports 80/443) is left to the container test of docs/offline-updates.md, section 8.2.
-// Every test runs with both packages, with the .NET app and without it.
+// Every test runs with both packages: that of a release that still had the .NET app and today's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    both, CPUINFO, LIBS, mode, ok, refused, repo, SH, snapshot, unitOf, UPDATER, V1, V2, withSetup,
+    both, LIBS, mode, ok, refused, repo, SH, snapshot, unitOf, UPDATER, V1, V2, withSetup,
 } from './install-helpers.mjs';
 
 both('a fresh install lays out releases, symlinks, unit, drop-in, wrappers and data folders', (t) => {
@@ -276,10 +276,7 @@ both('refusals come before any change', (t) => {
         [() => state('arch', 'aarch64\n'), /for x86-64 \(x86_64\); this computer is aarch64/, () => state('arch', 'x86_64\n')],
         [() => rmSync(t.at('run/systemd'), { recursive: true }), /systemd does not run this computer/,
             () => mkdirSync(t.at('run/systemd/system'), { recursive: true })],
-        [() => state('ldconfig', LIBS.split('\n').filter((l) => !/icu|atomic/.test(l)).join('\n')), t.front === 'dotnet'
-            ? /libraries are missing: libicuuc\.so\.<n> libicui18n\.so\.<n> libatomic\.so\.1\n.*sudo apt install libicu76 libssl3t64 libatomic1\n/s
-            : /libraries are missing: libatomic\.so\.1\n.*Debian 13: +sudo apt install libatomic1\n/s,
-            () => state('ldconfig', LIBS)],
+        [() => state('ldconfig', ''), /libraries are missing: libatomic\.so\.1\n.*sudo apt install libatomic1\n/s, () => state('ldconfig', LIBS)],
         [() => state('ldd-node', "\tlibc.so.6 => /lib/libc.so.6\n\t/lib/libc.so.6: version `GLIBC_2.99' not found (required by node)\n"),
             /libraries are missing:.*GLIBC_2\.99.*\(node\/node\)/, () => rmSync(join(t.state, 'ldd-node'))],
         [() => state('ss', 'LISTEN 0 512 *:5050 *:*\n'), /port 5050 is taken/, () => rmSync(join(t.state, 'ss'))],
@@ -306,13 +303,6 @@ both('refusals come before any change', (t) => {
         [() => writeFileSync(join(app, 'node/node'), '#!/bin/sh\nexit 126\n'), /package's Node .* does not run here.*noexec/s,
             () => writeFileSync(join(app, 'node/node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`)],
     ];
-    if (t.front === 'dotnet') {
-        cases.push([() => writeFileSync(t.at('proc/cpuinfo'), 'flags : fpu sse4_1\n'), /lacks SSE4\.2 or POPCNT/,
-            () => writeFileSync(t.at('proc/cpuinfo'), CPUINFO)],
-        [() => rmSync(join(app, 'InventoryStore.App')), /InventoryStore\.App is missing/,
-            () => writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\n', { mode: 0o644 })],
-        [() => {}, /InventoryStore\.App is not executable/, () => {}]);
-    }
     for (const [before, pattern, after] of cases) {
         before();
         refused(t.run(app, ['--lan', '192.168.10.0/24']), pattern);
@@ -331,10 +321,7 @@ function pathWithout(t, tool) {
     return `${join(t.work, 'bin')}:${tools}`;
 }
 
-test('the package without the .NET app asks for libatomic and systemd-notify only', () => withSetup((t) => {
-    // What .NET needs may be missing: ICU, OpenSSL, the processor's SSE4.2
-    writeFileSync(join(t.state, 'ldconfig'), `${LIBS.split('\n').find((l) => l.includes('atomic'))}\n`);
-    writeFileSync(t.at('proc/cpuinfo'), 'flags : fpu\n');
+test('without systemd-notify it refuses, as the app could not report that it runs', () => withSetup((t) => {
     const app = t.pkg(V1);
     const base = snapshot(t.root);
     refused(t.run(app, ['--no-airgap'], { env: { PATH: pathWithout(t, 'systemd-notify') } }),
@@ -343,15 +330,6 @@ test('the package without the .NET app asks for libatomic and systemd-notify onl
     writeFileSync(join(t.work, 'bin/systemd-notify'), '#!/bin/sh\n', { mode: 0o755 });
     ok(t.run(app, ['--no-airgap']));
 }, 'node'));
-
-test('the package with the .NET app does not ask for systemd-notify, and names curl and iproute2 only', () => withSetup((t) => {
-    const app = t.pkg(V1);
-    const base = snapshot(t.root);
-    refused(t.run(app, ['--no-airgap'], { env: { PATH: pathWithout(t, 'curl') } }), /curl is missing: sudo apt install curl iproute2$/m);
-    assert.equal(snapshot(t.root), base);
-    writeFileSync(join(t.work, 'bin/curl'), '#!/bin/sh\necho Healthy\n', { mode: 0o755 });
-    ok(t.run(app, ['--no-airgap'], { env: { PATH: pathWithout(t, 'systemd-notify') } }));
-}, 'dotnet'));
 
 test('the change from the package with the .NET app and the switch back to it bring the unit along', () => withSetup((t) => {
     const unit = () => readFileSync(t.at('etc/systemd/system/itemlogistics.service'), 'utf8');

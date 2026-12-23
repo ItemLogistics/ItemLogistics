@@ -1,6 +1,6 @@
 // POST /api/local/reset-admin (#65 step 11d, Program.cs before): linux/system/reset-admin-password.sh sets a new password for
 // the first admin, for when it is lost and no mail is set up. No sign-in: the request has to come from this computer and with
-// the key of the data folder (local-key.ts); the .NET app says in the shell context which address it came from. Every other
+// the key of the data folder (local-key.ts); the front says in the shell context which address it came from. Every other
 // request is answered 403 before its body is read.
 //
 // The body is {"newPassword": "..."}, at least 8 characters; 400 with a JSON text without it. Then the hash in a turn of the

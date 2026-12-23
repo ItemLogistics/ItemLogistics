@@ -69,7 +69,7 @@ test('/i18n/<code>.js: the catalog as a script, kept a year; unknown codes 404 w
         assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
         assert.equal(await res.text(), `window.I18N = ${texts.json(code)};`);
     }
-    // The .NET app forwards /I18N/de.js and /i18n/de.js/ as /i18n/de.js, but DE stays DE (codes are exact).
+    // The front hands /I18N/de.js and /i18n/de.js/ to the app as /i18n/de.js, but DE stays DE (codes are exact).
     for (const path of ['/i18n/DE.js', '/i18n/xx.js', '/i18n/de', '/i18n/de.json', '/i18n/de.js.js', '/i18n/a%252Fb.js']) {
         const res = await get(path);
         assert.equal(res.status, 404, path);

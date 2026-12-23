@@ -1,4 +1,4 @@
-// The report of the stock counters at the start (stock/counter-check.ts, #65 step 12g): the cases of StockCounterCheck.cs, and
+// The report of the stock counters at the start (stock/counter-check.ts, #65 step 12g): the cases of .NET's StockCounterCheck, and
 // that it changes nothing and never stops the start.
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';

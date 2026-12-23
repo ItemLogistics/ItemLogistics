@@ -4,9 +4,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addCategory, deleteCategory, editCategory, type CategoryInput } from '../src/stock/categories.ts';
+import { consume } from '../src/stock/consume.ts';
 import { setItemCategory, setItemPublic, setItemTag } from '../src/stock/item-fields.ts';
+import { setItemLocation } from '../src/stock/item-location.ts';
 import { KIT } from '../src/stock/items.ts';
 import { CLIENT_NUMBER } from '../src/stock/numbers.ts';
+import { checkOut } from '../src/stock/records.ts';
 import { addTag, deleteTag, editTag } from '../src/stock/tags.ts';
 import { items, rows } from './item-helpers.ts';
 import { NOW_TEXT, refusal, sql } from './stock-helpers.ts';
@@ -171,6 +174,25 @@ test('the category of an item: the log names both, and nothing else of the item 
     assert.deepEqual(logs(s), [['none', 'Tools'], ['Tools', 'Strict'], ['Strict', 'none']]
         .map(([from, to]) => ['alex', 'CategoryChanged', 'InventoryItem', drill, `'Drill' category changed from '${from}' to '${to}'`]));
     assert.deepEqual(s.messages(), []);
+});
+
+test('an item without a location can leave a category that needs one', async (t) => {
+    const s = items(t), strict = s.category('Strict', true), drill = s.reusable('Drill', 5);
+    sql(s.file, 'UPDATE InventoryItems SET CategoryId = ?, Location = NULL WHERE Id = ?', strict, drill);
+    await s.book((c) => setItemCategory(c, drill, null));
+    assert.deepEqual([s.item(drill)['CategoryId'], s.item(drill)['Location']], [null, null]);
+});
+
+test('single fields set while the item is booked: no booking is undone', async (t) => {
+    const s = items(t), tools = s.category('Tools'), drill = s.reusable('Drill', 100), screws = s.consumable('Screws', 100);
+    await Promise.all(Array.from({ length: 15 }, (_, i) => [
+        s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 1, notes: null })),
+        s.book((c) => setItemLocation(c, drill, `Shelf ${i}`)),
+        s.book((c) => setItemCategory(c, drill, i % 2 === 0 ? tools : null)),
+        s.book((c) => consume(c, { itemId: screws, quantity: 2, notes: null })),
+        s.book((c) => setItemPublic(c, screws, i % 2 === 0)),
+    ]).flat());
+    assert.deepEqual([s.counters(drill).checkedOut, s.counters(screws).quantity, s.differences()], [15, 70, []]);
 });
 
 test('a tag of an item: given once and taken away, the others stay; one that is gone changes nothing', async (t) => {

@@ -1,5 +1,5 @@
-// The routes that moved first (#65 step 3): the translation files, the language switch and the two app manifests, as their
-// .NET handlers answered them (tests/fixtures/moved-routes.json, recorded before they were deleted), in every odd spelling
+// The routes that moved first (#65 step 3): the translation files, the language switch and the two app manifests,
+// compared with tests/fixtures/moved-routes.json, in every odd spelling
 // of the address, with the language of the browser and of the cookie, not signed in, as an admin and as a viewer. The
 // status, the headers a browser acts on and the SHA-256 of the body. The German translation file changes with every text:
 // it is <texts de> when it has the version the pages link (the first 12 hex characters of the SHA-256 of its JSON), as a
@@ -18,8 +18,6 @@ const { BASE_URL: base, DATA_DIR: data } = process.env;
 const RECORDED = new URL('../../fixtures/moved-routes.json', import.meta.url);
 const recorded = JSON.parse(readFileSync(RECORDED, 'utf8'));
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-// The name of the server is recorded (tests/node-host reads the file too) and not compared: only .NET sends it
-const names = list => list.filter(n => n !== 'server');
 
 const jars = {};
 test.before(async () => {
@@ -36,7 +34,7 @@ test.before(async () => {
     for (const who of ['admin', 'viewer']) jars[who] = await signIn(base, USERS[who].username);
 });
 
-test('the translation files, the language switch and the manifests answer as recorded from the .NET handlers', async () => {
+test('the translation files, the language switch and the manifests answer as recorded', async () => {
     const page = await (await fetch(`${base}/Terminal`, { headers: { 'Accept-Language': 'de', Cookie: jars.admin.header } })).text();
     const version = page.match(/src="\/i18n\/de\.js\?v=([0-9a-f]{12})"/)?.[1];
     assert.ok(version, 'the Terminal links the German texts');
@@ -61,7 +59,7 @@ test('the translation files, the language switch and the manifests answer as rec
         return;
     }
     for (const [key, want] of Object.entries(recorded))
-        assert.deepEqual({ ...answers[key], names: names(answers[key].names) }, { ...want, names: names(want.names) }, key);
+        assert.deepEqual(answers[key], want, key);
 });
 
 // A Viewer would lose the Terminal shortcut

@@ -124,7 +124,7 @@ test('a body that comes in pieces: joined when it fits, read to its end when it 
         return { got, read, ended };
     };
     // Too large after the third of eight pieces. A body left unread lets the server close the connection after half a second,
-    // and a slow upload then gets 503 from the .NET app instead of this answer.
+    // and a slow upload then loses this answer.
     const large = Array.from({ length: 8 }, () => new Uint8Array(MAX_BYTES / 2).fill(0x20));
     assert.deepEqual(await post(large), { got: [413, JSON_TYPE, '{"error":"The request is not valid."}'], read: 8, ended: true });
     assert.equal(rows(f.file, 'SELECT 1 FROM ScanRequests').length, 0);
@@ -134,7 +134,7 @@ test('a body that comes in pieces: joined when it fits, read to its end when it 
     assert.equal(f.out(f.drill), 2);
 });
 
-test('a request the .NET app has given up books and discards nothing, also when it was waiting for the lock', async (t) => {
+test('a request sent on too long ago or left by its client books and discards nothing, also when it was waiting for the lock', async (t) => {
     t.after(releaseWrites);
     const f = fixture(t), before = f.everything();
     const body = { requestId: 'gone', rows: [{ itemId: f.drill }], to: 'Anna' };

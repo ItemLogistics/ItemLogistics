@@ -30,7 +30,7 @@ function setUp(t: TestContext, turns = new HashTurns()) {
     let hashed = 0;
     const app = new Hono();
     registerLocalReset(app, longer(dbAccess(file)), { turns, hash: async (p) => { hashed += 1; return `h:${p}`; } }, (...line) => void lines.push(line), () => NOW);
-    /** key null: no header; client: the address the .NET app saw */
+    /** key null: no header; client: the address the front found */
     const reset = async (o: { key?: string | null; client?: string; body?: string; type?: string; sent?: Record<string, string> } = {}) => {
         const headers: Record<string, string> = { [SHELL_HEADER]: encodeShell({ ...shell(), client: o.client ?? '127.0.0.1' }), 'Content-Type': o.type ?? 'application/json', ...(o.sent ?? justSent()) };
         if (o.key !== null) headers[LOCAL_KEY_HEADER] = o.key ?? KEY;

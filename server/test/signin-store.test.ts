@@ -1,15 +1,15 @@
 // The session store (src/signin/store.ts) on a database file of this release: start, check with renewal, keep, end,
-// the bridge for old cookies, the cap, the clean-up, and what another program holding the lock does to it.
+// the cap, the clean-up, and what another program holding the lock does to it.
 import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { BRIDGE_UNTIL_KEY, displayName, MAX_LIVE_PER_USER, newToken, sessionId } from '../src/signin/rules.ts';
-import { createSessionStore, isBusy, LateStart, openSessionStore, scheduleCleanUp, type BridgeInput } from '../src/signin/store.ts';
+import { createSessionStore, isBusy, openSessionStore, scheduleCleanUp } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
 import { timed } from './helpers.ts';
 import { until } from './notify-helpers.ts';
-import { addSession, ALEX, clock, DAY, HOUR, holdLock, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
+import { addSession, ALEX, clock, DAY, HOUR, KIM, nodeState, NOW, open, SAM, sessions, signinDb, write } from './signin-helpers.ts';
 
 const MIN = 60_000;
 
@@ -168,82 +168,9 @@ test('end is idempotent and keeps the first end', (t) => {
     assert.equal(row(file, token)!.EndedAt, NOW);
 });
 
-const ticket = (over: Partial<BridgeInput> = {}): BridgeInput => ({
-    token: 'b'.repeat(43), userId: 1, username: 'alex', stamp: 'S1', persistent: false, issued: NOW - HOUR, expires: NOW + 7 * HOUR, ...over,
-});
-
-test('the bridge swaps an old sign-in for one session, once, and records its first use once', (t) => {
+// A release with .NET, which an update can go back to, refuses every old cookie issued after this moment
+test('the first sign-in, and nothing before it, records from when on no old cookie counts', (t) => {
     const { file, store, time } = setUp(t);
-    const signedIn = store.bridge(ticket());
-    assert.deepEqual({ ...signedIn, csrf: '' }, {
-        sid: sessionId('b'.repeat(43)), userId: 1, username: 'alex', name: 'Alex Admin', role: 'Admin', createdAt: ALEX.createdAt,
-        persistent: false, csrf: '',
-    });
-    assert.deepEqual({ ...row(file, 'b'.repeat(43)) }, {
-        Id: sessionId('b'.repeat(43)), UserId: 1, UserCreatedAt: ALEX.createdAt, Stamp: 'S1', Persistent: 0, CreatedAt: NOW,
-        ExpiresAt: NOW + 7 * HOUR, RenewedAt: NOW - HOUR, EndedAt: null, Bridged: 1,
-    });
-    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
-
-    // Another connection (another tab, a lost answer): the same row, not a second one
-    time.add(MIN);
-    const again = createSessionStore(file, { now: time.now }).bridge(ticket());
-    assert.equal(again!.sid, signedIn!.sid);
-    assert.equal(sessions(file).length, 1);
-
-    // A second old cookie later does not move the first use
-    time.add(HOUR);
-    assert.notEqual(store.bridge(ticket({ token: 'c'.repeat(43), issued: NOW - 2 * HOUR, expires: NOW + 6 * HOUR })), null);
-    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
-
-    // Ended: refused, and never made again
-    store.end(['b'.repeat(43)]);
-    assert.equal(store.bridge(ticket()), null);
-    assert.equal(sessions(file, "Id = '" + sessionId('b'.repeat(43)) + "'").length, 1);
-    // A row of another account is not this one
-    assert.equal(store.bridge(ticket({ token: 'c'.repeat(43), userId: 2, username: 'sam', stamp: null })), null);
-});
-
-test('the bridge renews at once when the old cookie was due, as the old cookie would have been', (t) => {
-    const { file, store } = setUp(t);
-    assert.notEqual(store.bridge(ticket({ issued: NOW - 5 * HOUR, expires: NOW + 3 * HOUR })), null);
-    assert.deepEqual([row(file, 'b'.repeat(43))!.RenewedAt, row(file, 'b'.repeat(43))!.ExpiresAt], [NOW, NOW + 8 * HOUR]);
-    assert.notEqual(store.bridge(ticket({ token: 'd'.repeat(43), persistent: true, issued: NOW - 30 * MIN, expires: NOW + 30 * DAY - 30 * MIN })), null);
-    assert.deepEqual([row(file, 'd'.repeat(43))!.RenewedAt, row(file, 'd'.repeat(43))!.ExpiresAt, row(file, 'd'.repeat(43))!.Persistent],
-        [NOW - 30 * MIN, NOW + 30 * DAY - 30 * MIN, 1]);
-});
-
-test('the bridge refuses another account, another stamp and a ticket beyond its bounds', (t) => {
-    const { file, store, time } = setUp(t);
-    const refused: [string, Partial<BridgeInput>][] = [
-        ['another username', { username: 'Alex' }],
-        ['a missing account', { userId: 99 }],
-        ['a suspended account', { userId: KIM.id, username: 'kim', stamp: 'K1' }],
-        ['another stamp', { stamp: 'S0' }],
-        ['no stamp for an account with one', { stamp: null }],
-        ['an empty stamp for an account with one', { stamp: '' }],
-        ['a far expiry', { expires: NOW - HOUR + 8 * HOUR + MIN + 1 }],
-        ['a session ticket as long as a lasting one', { expires: NOW + 29 * DAY }],
-        ['an issue in the future', { issued: NOW + MIN + 1, expires: NOW + 8 * HOUR }],
-        ['an expired ticket', { issued: NOW - 8 * HOUR, expires: NOW }],
-    ];
-    for (const [why, over] of refused) assert.equal(store.bridge(ticket(over)), null, why);
-    assert.deepEqual(sessions(file), []);
-    assert.deepEqual(nodeState(file), {});
-
-    // An account without stamp: no stamp and the empty one are the same
-    assert.notEqual(store.bridge(ticket({ token: 'n'.repeat(43), userId: 2, username: 'sam', stamp: null })), null);
-    assert.notEqual(store.bridge(ticket({ token: 'm'.repeat(43), userId: 2, username: 'sam', stamp: '' })), null);
-
-    // Issued after the bridge's first use (plus a minute): refused, so the bridge closes itself
-    time.set(NOW + 2 * DAY);
-    assert.equal(store.bridge(ticket({ token: 'o'.repeat(43), persistent: true, issued: NOW + MIN + 1, expires: NOW + 20 * DAY })), null);
-    assert.notEqual(store.bridge(ticket({ token: 'p'.repeat(43), persistent: true, issued: NOW + MIN, expires: NOW + 20 * DAY })), null);
-});
-
-test('the window of the bridge starts at the first sign-in under this release, so a ticket issued later is refused', (t) => {
-    const { file, store, time } = setUp(t);
-    // Nothing signed in or bridged yet (step 5b, while the .NET app still issues old cookies): the window stays open
     assert.equal(store.check(newToken()), null);
     assert.equal(store.keep(newToken(), 'S1'), false);
     assert.equal(store.end([newToken()]), 0);
@@ -256,17 +183,6 @@ test('the window of the bridge starts at the first sign-in under this release, s
     time.set(NOW + DAY);
     assert.notEqual(store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] }), null);
     assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) }, 'a later sign-in does not move it');
-
-    // An old cookie issued before the first sign-in is still swapped; one issued after it is refused
-    time.set(NOW + 2 * DAY);
-    assert.notEqual(store.bridge(ticket({ persistent: true, issued: NOW - HOUR, expires: NOW + 29 * DAY })), null);
-    assert.equal(store.bridge(ticket({ token: 'c'.repeat(43), persistent: true, issued: NOW + 2 * DAY, expires: NOW + 32 * DAY })), null);
-    // A ticket forged with stolen keys a month later, issued "now": refused, and no row is made for it
-    time.set(NOW + 31 * DAY);
-    const forged = ticket({ token: 'f'.repeat(43), persistent: true, issued: NOW + 31 * DAY, expires: NOW + 61 * DAY });
-    assert.equal(store.bridge(forged), null);
-    assert.equal(row(file, 'f'.repeat(43)), undefined);
-    assert.deepEqual(nodeState(file), { [BRIDGE_UNTIL_KEY]: String(NOW) });
 });
 
 test(`the cap ends the least recently renewed of more than ${MAX_LIVE_PER_USER} live sign-ins`, (t) => {
@@ -285,14 +201,9 @@ test(`the cap ends the least recently renewed of more than ${MAX_LIVE_PER_USER} 
     assert.equal(sessions(file, "Id = 'ended'")[0]!.EndedAt, NOW - HOUR);
     assert.equal(sessions(file, "Id = 'expired'")[0]!.EndedAt, null);
     assert.equal(sessions(file, "Id = 'sams'")[0]!.EndedAt, null);
-
-    // A bridged sign-in renewed long ago is never the one its own insert ends
-    assert.notEqual(store.bridge(ticket({ persistent: true, issued: NOW - 20 * DAY, expires: NOW + 10 * DAY })), null);
-    assert.equal(row(file, 'b'.repeat(43))!.EndedAt, null);
-    assert.equal(sessions(file, `UserId = 1 AND EndedAt IS NULL AND ExpiresAt > ${NOW}`).length, MAX_LIVE_PER_USER);
 });
 
-test('deleting an account deletes its sign-ins (foreign keys on, as EF deletes)', (t) => {
+test('deleting an account deletes its sign-ins (foreign keys on)', (t) => {
     const { file, store } = setUp(t);
     store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] });
     const sam = store.start({ userId: 2, username: 'sam', persistent: false, replaces: [] })!;
@@ -363,7 +274,7 @@ test('while another program holds the write lock, a check counts without renewin
     assert.equal(sessions(file, "Id = 'old'").length, 1);
 });
 
-test('while another program holds the write lock, start, end, keep and bridge give up after the 2 s busy timeout and write nothing', async (t) => {
+test('while another program holds the write lock, start, end and keep give up after the 2 s busy timeout and write nothing', async (t) => {
     const { file, store } = setUp(t);
     const token = store.start({ userId: 1, username: 'alex', persistent: false, replaces: [] })!;
     const other = open(file);
@@ -373,7 +284,6 @@ test('while another program holds the write lock, start, end, keep and bridge gi
             ['start', () => store.start({ userId: 1, username: 'alex', persistent: false, replaces: [token] })],
             ['end', () => store.end([token])],
             ['keep', () => store.keep(token, 'S1')],
-            ['bridge', () => store.bridge(ticket({ token: 'k'.repeat(43) }))],
         ];
         for (const [name, write] of writes) {
             const took = await timed(3_000, () => assert.throws(write, (error) => isBusy(error), name));
@@ -384,23 +294,6 @@ test('while another program holds the write lock, start, end, keep and bridge gi
         other.close();
     }
     assert.deepEqual(sessions(file).map((r) => [r.Id, r.EndedAt]), [[sessionId(token), null]]);
-});
-
-// The .NET app waits 3 s for start (NodeSessions.cs): a sign-in that commits later would go unseen, its login push not
-test('a start that got the lock only after its deadline commits nothing and queues no login notice', async (t) => {
-    const { file, store } = setUp(t);
-    const notices = (): number => Number(open(file).prepare('SELECT count(*) AS n FROM Notifications').get()!['n']);
-    // The lock is held 1 s (the busy timeout is 2 s): the start gets it, but after the deadline 200 ms from now
-    const { gone } = await holdLock(file, 1_000);
-    const began = performance.now();
-    assert.throws(() => store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: true }, began + 200),
-        (error) => error instanceof LateStart);
-    assert.ok(performance.now() - began >= 200, `the start gave up after ${performance.now() - began} ms`);
-    await gone;
-    assert.deepEqual([sessions(file).length, notices()], [0, 0]);
-    // Within its deadline the same start commits, with its notice
-    assert.notEqual(store.start({ userId: 1, username: 'alex', persistent: false, replaces: [], login: true }, performance.now() + 60_000), null);
-    assert.deepEqual([sessions(file).length, notices()], [1, 1]);
 });
 
 test('the store opens only a database with the Sessions table, and warns unless it is in WAL mode', (t) => {

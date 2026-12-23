@@ -36,18 +36,17 @@ test('unset or empty: no value; whole milliseconds up to the limit; anything els
     }
 });
 
-test('both commands of the server exit with 2 on a wrong value', async (t) => {
-    for (const name of [NOTIFY, LOOKUP])
-        for (const command of ['serve', 'start']) {
-            // A folder and a port of its own, should it start after all: without them `start` takes those of an installation
-            const data = tempFolder(t);
-            const env = { INVENTORYSTORE_DATA: data, COZART_LOG_DIR: data, INVENTORYSTORE_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' };
-            const server = start(MAIN, { args: [command], env: { ...env, [name]: '0' } });
-            t.after(server.kill);
-            assert.equal((await exitWithin(server, START_MS)).code, 2, `${command} ${name}`);
-            assert.ok(server.stdout().includes(name) || server.stderr().includes(name), `${command} names ${name}`);
-            assert.deepEqual(readdirSync(data), [], `${command} ${name}: nothing was set up`);
-        }
+test('the server exits with 2 on a wrong value', async (t) => {
+    for (const name of [NOTIFY, LOOKUP]) {
+        // A folder and a port of its own, should it start after all: without them it takes those of an installation
+        const data = tempFolder(t);
+        const env = { INVENTORYSTORE_DATA: data, COZART_LOG_DIR: data, INVENTORYSTORE_PROXY_PORT: String(await freePort()), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' };
+        const server = start(MAIN, { args: ['start'], env: { ...env, [name]: '0' } });
+        t.after(server.kill);
+        assert.equal((await exitWithin(server, START_MS)).code, 2, name);
+        assert.ok(server.stdout().includes(name) || server.stderr().includes(name), `it names ${name}`);
+        assert.deepEqual(readdirSync(data), [], `${name}: nothing was set up`);
+    }
 });
 
 test('without the limit a send and its lease keep the pace; with it only the send is set, and the lease follows', () => {

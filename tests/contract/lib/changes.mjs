@@ -1,6 +1,6 @@
 // The intended changes of the contract (changes.mjs): recorded answers that are known bugs, and the answer the new
 // server (#65) gives instead. The runner uses them only with CONTRACT_TARGET=next; by default (CONTRACT_TARGET=today,
-// what CI runs against the C# server) expected/ is the truth and nothing here is loaded. See README.md, "Intended
+// what CI runs) expected/ is the truth and nothing here is loaded. See README.md, "Intended
 // changes".
 //
 // An entry:

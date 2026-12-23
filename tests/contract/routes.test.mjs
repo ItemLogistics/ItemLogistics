@@ -1,5 +1,5 @@
 // Checks the shape of the route lists, run with: node --test tests/contract/*.test.mjs
-// routes.json comes from the app (sh .forgejo/scripts/dump-routes.sh); routes-extra.json is kept by hand.
+// routes.json comes from the server's table and code (sh .forgejo/scripts/dump-routes.sh); routes-extra.json is kept by hand.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ function rows(name) {
 }
 
 const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'ANY'];
-const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0); // code units, like StringComparer.Ordinal
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0); // code units
 
 function sortedAndUnique(name, list) {
     for (let i = 1; i < list.length; i++) {
@@ -65,13 +65,13 @@ test('routes-extra.json: what the dump cannot see, each with the place in the co
         assert.deepEqual(Object.keys(r), ['method', 'path', 'kind', 'source', 'notes'], at);
         assert.ok(methods.includes(r.method) && r.path.startsWith('/'), at);
         assert.ok(['middleware', 'static', 'head', 'unrouted'].includes(r.kind), at);
-        // head: a HEAD a later page entry will map, until the dump writes it (Razor Pages answers HEAD with GET).
+        // head: a HEAD a later page entry will map, until the dump writes it (a page answers HEAD with GET).
         // unrouted: a method no route takes, whose refusal the contract records
         assert.ok((r.kind === 'head') === (r.method === 'HEAD'), `${at}: kind head is for the HEAD rows`);
         assert.ok(!dumped.has(at), `${at} is in routes.json already`);
         assert.ok(r.kind !== 'unrouted' || dumped.has(`GET ${r.path}`), `${at}: unrouted is another method of a page of the app`);
         assert.ok(typeof r.notes === 'string' && r.notes.length > 0, at);
-        const [, file, line] = r.source.match(/^(src\/[^:]+):(\d+)$/) ?? [];
+        const [, file, line] = r.source.match(/^(server\/src\/[^:]+):(\d+)$/) ?? [];
         assert.ok(file && existsSync(new URL(file, root)), `${at}: source ${r.source}`);
         assert.ok(Number(line) <= readFileSync(new URL(file, root), 'utf8').split('\n').length, `${at}: source ${r.source}`);
     }
@@ -82,13 +82,13 @@ test('the handlers of a page Node answers are no rows of the lists: the app does
     const derived = loadRoutes().filter(r => r.derived);
     assert.ok(derived.length > 0);
     for (const r of derived) {
-        assert.ok(!listed.has(`${r.method} ${r.path}`), `${r.method} ${r.path} is derived from server/forwarded-routes.json and listed too`);
+        assert.ok(!listed.has(`${r.method} ${r.path}`), `${r.method} ${r.path} is derived from server/src/routes/table.ts and listed too`);
         assert.ok(listed.has(`${r.method} ${r.path.split('?')[0]}`), `${r.method} ${r.path}: its page is no route`);
     }
 });
 
 // The static gate of the token check (#65 step 5): every unsafe route a sign-in reaches checks the antiforgery token,
-// a page by its filter, every other route by SessionCsrf.CheckApi. A route without it fails here unless it is named in
+// in the front (server/src/front/token.ts). A route without it fails here unless it is named in
 // UNCHECKED, as 'METHOD /path': why. None today. scan/move is not one: its row is checked; only a user without the
 // booking roles (BOOK_LIST_ROLES, server/src/pages/layout/flags.ts) passes without the token, as Node refuses them (409, 403) before anything.
 const UNCHECKED = {};

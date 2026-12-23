@@ -1,13 +1,13 @@
 // Turns for the password hashes of the pages (#65 step 8h). One PBKDF2 takes a thread of the pool for tens of
 // milliseconds, a pool Node shares with DNS, mail and files. Without a bound, one client spreading wrong passwords over
-// many names (never braked, as each name is a new key) would grow the queue until every sign-in ran into the .NET
-// app's 15 s and failed: one client could hold back everybody. So:
+// many names (never braked, as each name is a new key) would grow the queue until every sign-in waited for
+// minutes: one client could hold back everybody. So:
 //   - at most 6 hashes at once (two pool threads stay for the rest);
 //   - waiting tries queue per source: the client's address as the brake counts it, or a known browser (known.ts), so
 //     an account's own browsers never queue behind a shared address;
 //   - a free turn goes to the waiting sources in rotation, so a busy source delays another one by one hash at most;
 //   - a source has at most 64 tries waiting; one beyond that, or one that waited 4 s without a turn, gets NoTurn at
-//     once (the page answers 503 and counts nothing), so every sign-in answers well within the .NET app's 15 s.
+//     once (the page answers 503 and counts nothing), so no sign-in waits long for its answer.
 // A flood from one address slows the tries of that address only; one from many addresses can still slow everybody.
 
 export const MAX_AT_ONCE = 6;

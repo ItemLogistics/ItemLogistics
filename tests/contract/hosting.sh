@@ -6,7 +6,6 @@
 #   HOSTING_SKIP     leaves out these groups of cases, comma-separated (static,tunnel,local; see startCases); "static"
 #                    leaves out every case that a static file or the page of the API answers, in the other groups too,
 #                    "local" those of the local API and of the restart
-#   APP_FRONT=node   the answers are those of the Node front: changes-hosting.mjs counts
 # The app listens on 5051 outside proxy mode (Development), and with HTTPS on 80 and the HTTPS port as well. So
 # everything runs in a network and process namespace of its own (unshare), where these ports are free, nothing gets out,
 # and no service manager is the parent of the app. In a CI container, which has both by itself, it runs as it is.
@@ -16,10 +15,7 @@ E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [HOSTING_STARTS=...] [HOSTING_SKIP=...] hosting.sh [record]" >&2; exit 2 ;; esac
-# The records are what .NET answered, so only it makes them
-export APP_FRONT=${APP_FRONT:-$([ "$mode" = record ] && echo dotnet || echo node)}
 [ "$mode" = test ] || [ -z "${HOSTING_SKIP:-}" ] || { echo "hosting.sh record records whole starts: no HOSTING_SKIP" >&2; exit 2; }
-[ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "hosting.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 if [ -z "${HOSTING_NS:-}" ]; then
   # A name that does not exist is refused: with it nothing would be compared, and the run would pass
   node -e 'import(process.argv[1]).then(m => m.selection(process.env)).catch(e => { console.error(`hosting.sh: ${e.message}`); process.exit(2); })' "$H/hosting.mjs"

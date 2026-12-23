@@ -9,8 +9,8 @@
 //   restore    puts the four settings back from such a "before" object, read as JSON from stdin (a NULL setting is
 //              removed): the way back when the new certificate is not served.
 //
-// The settings are the keys the .NET app reads at its start (LoadHttpsConfig in src/InventoryStore.App/Program.cs) and
-// the Settings page writes; for Kestrel a local-CA certificate is just a manual .pfx. The write runs in one
+// The settings are the keys the server reads at its start (hosting/settings.ts) and
+// the Settings page writes; for the server a local-CA certificate is just a manual .pfx. The write runs in one
 // BEGIN IMMEDIATE transaction, as every write to the shared database does (server/README.md, "One database file").
 // Exit codes: 0 done, 1 refused or failed, 2 wrong use.
 import { lstatSync, readFileSync } from 'node:fs';

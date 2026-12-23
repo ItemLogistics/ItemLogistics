@@ -1,6 +1,6 @@
 // Where Node asks whether a module is on, found by reading server/src (no server, no build). Used by the gate in
 // modules.test.mjs: a file that checks a module is listed under "node" in modules.json, and a route whose handler checks
-// one is listed under "routes", which demands a case with the module off. lib/module-checks.mjs does the same for C#.
+// one is listed under "routes", which demands a case with the module off.
 //
 // A check is, with comments left out and the key in any quotes:
 //   moduleOn(db, 'x'), isOn(db, 'x'), moduleRefused(c, db, 'x')    lib/settings.ts, modules/registry.ts, lib/guard.ts
@@ -135,7 +135,7 @@ export function nodeChecksIn(file, source, read = readCode(source)) {
 
     for (const m of text.matchAll(/['"`]module\.(\w+)\.enabled['"`]/g)) add(m[1], m.index);
     for (const m of text.matchAll(/`module\.\$\{[^`]*`|['"`]module\.['"`]\s*\+/g)) show(m.index, m.index + m[0].length);
-    if (file === 'routes/forwarded.ts') for (const m of text.matchAll(/\bmodule: '(\w+)'/g)) add(m[1], m.index);
+    if (file === 'routes/table.ts') for (const m of text.matchAll(/\bmodule: '(\w+)'/g)) add(m[1], m.index);
     return { checks, unread: unread.sort() };
 }
 

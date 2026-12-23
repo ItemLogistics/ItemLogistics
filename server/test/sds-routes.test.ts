@@ -1,4 +1,4 @@
-// The routes of the safety data sheets in Node (src/modules/sds, #65 step 7g): the roles the .NET app forwards, the
+// The routes of the safety data sheets in Node (src/modules/sds, #65 step 7g): the roles the front hands on, the
 // binding before the module, the module switch, the order of the lookup's checks (a missing item before and after the
 // fetch, the switch, the saved answer before the down state, the dot names), the attach as one transaction (a fault
 // between the delete and the insert loses nothing), the preview, and the item's sheets, the list and the delete, in

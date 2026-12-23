@@ -1,6 +1,6 @@
 // `node server.mjs migrate --db <file> [--for-restore | --wipe]` and `node server.mjs migrate --check --db <file>`: sets up
 // the tables of a database file or brings them up to date (src/db, #65 step 4). --wipe also rebuilds the file at the end
-// (db/wipe.ts), for an admin after a "wipe-skipped" warning, once there is room. The .NET app runs it before it starts
+// (db/wipe.ts), for an admin after a "wipe-skipped" warning, once there is room. The server runs it before it opens a port
 // (and nothing listens before it is done), and on the uploaded copy of a restore before that replaces the data. It runs
 // as the user that owns the data folder, never as root for another user's folder. One JSON line per step on stdout
 // (log.ts), each with "event"; a refusal is {"level":"error","event":"refused","reason":...}.

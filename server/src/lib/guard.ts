@@ -1,7 +1,6 @@
-// The checks every route of #65 step 7 makes before its own: the database is there (main.ts passes none when the file
-// is missing or has no tables, db-access.ts stepDbAccess), and the visitor has a role the route needs. The .NET app checked
-// the sign-in and the role before it forwarded (NodeHostRules.Routes, as [Authorize]); Node checks the role again, as
-// the notification routes do (notify/endpoints.ts).
+// The checks every route of #65 step 7 makes before its own: the database is there (start-parts.ts passes none when the file
+// is missing or has no tables, db-access.ts stepDbAccess), and the visitor has a role the route needs. The front has checked
+// the sign-in and the role of the route before (front/visitor.ts); the routes check the role again.
 import type { Context } from 'hono';
 import { isOn } from '../modules/registry.ts';
 import { roles, sentMsAgo } from '../visitor.ts';
@@ -32,12 +31,12 @@ export function moduleRefused(c: Context, db: DbAccess | null, key: string): Res
 }
 
 /**
- * How long a booking of this request may still be saved: 12 s after the .NET app sent it on, so never after the app gave up
- * (15 s, NodeForwarding) and told the client that it failed. The end of the connection (signal) comes too late to rely on: the
- * app may answer before it closes. Without a readable time nothing is booked.
+ * How long a booking of this request may still be saved: 12 s after the front sent it on, however long the server stood
+ * still since. Later the visitor may have left or sent it again, and a late booking would be a second one. Nothing else ends
+ * such a request: the front waits for the app without a limit, and the end of the connection (signal) can be read too late.
+ * Without a readable time nothing is booked.
  *
- * The app's 15 s begin again with every piece of a body it sends on, so a long upload counts from waitedAt (upload.ts), the
- * last moment at which it was still under way.
+ * A long upload counts from waitedAt (upload.ts), the last moment at which it was still under way.
  */
 export function bookingTime(c: Context, waitedAt: number | null = null): WriteOptions {
     const sent = sentMsAgo(c);

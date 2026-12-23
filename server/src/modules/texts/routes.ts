@@ -2,9 +2,9 @@
 // handlers (its answers are recorded in tests/contract/expected/ and tests/fixtures/moved-routes.json). Open to everyone: the
 // login page needs both.
 //
-// The .NET app forwards only requests that matched its own routes, and rebuilds the path from the route pattern and
-// the route values (NodeHostRules.CanonicalPath): the literal parts as written in the pattern, each value encoded once.
-// So these routes match exactly, and the code arrives as the .NET handler saw it.
+// The front calls the app only for a path that matched the route table, and rebuilds it from the route's pattern and
+// values (front/match.ts canonicalPath): the literal parts as written in the pattern, each value encoded once. So these
+// routes match exactly.
 
 import type { Hono } from 'hono';
 import { queryValue } from '../../lib/aspnet-query.ts';

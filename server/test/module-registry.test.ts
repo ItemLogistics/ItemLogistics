@@ -1,34 +1,8 @@
-// The modules (modules/registry.ts), on their own and against ModuleRegistry.cs, read as text: the same keys in the same order with the
-// same defaults, names, descriptions, icons and Configure buttons. The key of the numbers module is NumberTemplateService.ModuleKey.
+// The modules (modules/registry.ts): the keys in their order, the defaults and the Configure buttons; what a stored switch means.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { enabledMap, isOn, MODULES, type Module } from '../src/modules/registry.ts';
-
-const source = (path: string): string => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
-
-function dotnetModules(): Module[] {
-    const numbersKey = source('InventoryStore.Application/Services/NumberTemplateService.cs').match(/ModuleKey = "([^"]+)"/)?.[1];
-    assert.ok(numbersKey !== undefined);
-    // new ModuleDescriptor("sds", N("name"), N("description"), "icon", HasConfigure: true[, EnabledByDefault: true]),
-    const blocks = source('InventoryStore.App/Modules/ModuleRegistry.cs').split(/new\s+ModuleDescriptor\(/).slice(1);
-    assert.ok(blocks.length > 0, 'no ModuleDescriptor found in ModuleRegistry.cs');
-    return blocks.map((block) => {
-        const first = block.slice(0, block.indexOf(','));
-        const key = first.match(/^"([^"]+)"$/)?.[1] ?? (first === 'NumberTemplateService.ModuleKey' ? numbersKey : undefined);
-        assert.ok(key !== undefined, `a module key that is neither a literal nor NumberTemplateService.ModuleKey: ${first}`);
-        const texts = block.match(/N\("([^"]+)"\),\s*N\("([^"]+)"\),\s*"([^"]+)",\s*HasConfigure:\s*(true|false)/);
-        assert.ok(texts !== null, `${key}: not N("name"), N("description"), "icon", HasConfigure`);
-        return { key, name: texts[1]!, description: texts[2]!, icon: texts[3]!, configure: texts[4] === 'true',
-            enabledByDefault: /EnabledByDefault:\s*true/.test(block) };
-    });
-}
-
-// Goes with the C# (step 14)
-test('the modules, their order, defaults and what the list shows of them are those of ModuleRegistry.cs', () => {
-    assert.deepEqual(MODULES, dotnetModules());
-});
+import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
 
 test('twelve modules, each key once in lower case, with a name, a description and an icon; two are on by default', () => {
     assert.deepEqual(MODULES.map((m) => m.key),
@@ -41,7 +15,7 @@ test('twelve modules, each key once in lower case, with a name, a description an
     assert.deepEqual(MODULES.filter((m) => !m.configure).map((m) => m.key), ['jobs', 'numbers', 'lookup', 'reports']);
 });
 
-test('enabledMap and isOn read module.<key>.enabled as ModuleSwitch.IsOn', () => {
+test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', () => {
     const db = new DatabaseSync(':memory:');
     db.prepare('CREATE TABLE "AppSettings" ("Key" TEXT NOT NULL PRIMARY KEY, "Value" TEXT NULL)').run();
     const set = db.prepare('INSERT OR REPLACE INTO "AppSettings" ("Key", "Value") VALUES (?, ?)');

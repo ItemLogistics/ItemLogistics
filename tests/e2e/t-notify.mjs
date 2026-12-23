@@ -10,7 +10,7 @@
 // open delivery is dropped (restore) and not sent; the Test buttons of
 // ntfy and webhooks show their messages on the Settings page.
 import { open, ok, summary, apiPost, dbFile, until, WAIT_MS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
-import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, readFileSync, rmSync } from 'node:fs';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, file = dbFile(port);
 const WT = readFileSync(H + `.data/wt-${port}`, 'utf8').trim();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -115,32 +115,28 @@ ok(await until(() => hooks('all').length === h + 1), 'resumed: the waiting row i
 // 6. Node killed during a send, and a change committed before its fan-out: once it runs again the row in flight is sent
 // again once its lease ran out (36 s: app.sh), with the same key, and the change that had not been fanned out is sent too
 const hangId = await endpoint('hang', 'item.checkout'); only(hangId); await drained('before part 6');
-// The server in front is the process app.sh started (`start`); behind the .NET app it is that one's child (`serve`)
-const args = p => { try { return readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); } catch { return []; } };
-const main = readFileSync(H + `.data/pid-${port}`, 'utf8').trim(), front = args(main).includes('start');
-const nodes = front ? [main] : readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => args(p).includes('serve') && args(p).includes(file));
-ok(nodes.length === 1, 'the Node server of the app found', JSON.stringify(nodes));
+const server = +readFileSync(H + `.data/pid-${port}`, 'utf8');
+ok(readFileSync(`/proc/${server}/cmdline`, 'utf8').split('\0').includes('start'), 'the server of this test found', String(server));
 // While the send is in flight, so in the receiver's handler as the send arrives, with no wait between: paused
 // as `notify pause` does it, then a second change written as a stock change writes it, so that it
-// is committed and not yet fanned out, then Node is killed
+// is committed and not yet fanned out, then the server is killed. It is started again on the same data, as systemd does it
 const killed = new Promise(resolve => { onHang = () => {
   db("insert into NodeState(Key,Value) values('notify.paused','1') on conflict(Key) do update set Value='1'");
   db("insert into Notifications (Kind, Name, Payload, Source, CreatedAt) values ('event', 'item.checkout', ?, 'node', ?)", JSON.stringify({
     item: { id: tools[7].Id, name: tools[7].Name, sku: null, quantity: 51 }, actor: 'admin', checkedOutBy: 'Finn', quantity: 1 }), Date.now());
   const inFlight = db("select State from NotificationDeliveries where Channel='webhook' and Target=? order by Id", String(hangId)).map(r => r.State).join();
   const unexpanded = db('select max(Id) m from Notifications')[0].m > mark();
-  for (const p of nodes) process.kill(+p, 'SIGKILL');
+  process.kill(server, 'SIGKILL');
   resolve({ inFlight, unexpanded });
 }; });
 holding = true; await checkout(tools[5], 'Finn');
 const { inFlight, unexpanded } = await Promise.race([killed, sleep(WAIT_MS).then(() => ({ inFlight: 'no send within a minute', unexpanded: false }))]);
 ok(inFlight === 'sending' && unexpanded, 'killed while the first row is being sent and the second change is not fanned out', `${inFlight} ${unexpanded}`);
 holding = false; held.splice(0).forEach(s => s.destroy());
-// In front, systemd starts it again, here app.sh; behind the .NET app that one does. Not waited for with execFileSync: the
-// receiver runs in this process
-if (front) await promisify(execFile)(H + 'app.sh', ['start', WT, String(port)], { env: { ...process.env, APP_FRONT: 'node' } });
+// Not waited for with execFileSync: the receiver runs in this process
+await promisify(execFile)(H + 'app.sh', ['start', WT, String(port)]);
 notify('resume');
-ok(await until(() => hooks('hang').length >= 3, 2 * WAIT_MS), 'after Node is back, the row is sent again and the next one too', String(hooks('hang').length));
+ok(await until(() => hooks('hang').length >= 3, 2 * WAIT_MS), 'after the server is back, the row is sent again and the next one too', String(hooks('hang').length));
 const hang = hooks('hang').map(x => ({ key: x.key, item: JSON.parse(x.body).data.item.name }));
 ok(hang.length === 3 && hang[1].key === hang[0].key && hang[2].key !== hang[0].key && hang.map(x => x.item).join() === [5, 5, 7].map(i => tools[i].Name).join(),
   'the first with the same delivery key, then the change committed before the fan-out', JSON.stringify(hang));

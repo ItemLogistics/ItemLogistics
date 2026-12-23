@@ -1,6 +1,6 @@
 // The webhook endpoints of the Settings page in Node (src/notify/endpoints.ts, #65 step 6d): the list, the create with
 // its body binding and address rules, and the delete, answered as the .NET handlers answered them (the records of
-// tests/contract/expected), behind the key and the Admin role the .NET app forwards; a body the client cuts off, and a
+// tests/contract/expected), behind the key and the Admin role the front hands on; a body the client cuts off, and a
 // delete during a send.
 import { serve } from '@hono/node-server';
 import assert from 'node:assert/strict';
@@ -165,7 +165,7 @@ test('create: the body is bound as the minimal API bound WebhookInput (checked a
         'application/json; charset=UTF-8; charset=bogus'])
         assert.equal((await create({ url: 'https://a.test/' }, { type })).status, 200, type);
     assert.deepEqual([isJsonType(undefined), isJsonType(' application/json '), isJsonType('application/json+x')], [false, true, false]);
-    // Without a body (the forwarder sends Content-Length: 0 when Kestrel saw none) the JSON check was skipped: 400, any type
+    // Without a body (the front then sets Content-Length: 0) the type is not looked at: 400, any type
     for (const type of [null, 'text/plain', 'application/json'])
         assert.deepEqual(await answer(await create('', { type, headers: { 'Content-Length': '0' } })), [400, null, ''], `no body, ${type}`);
 
@@ -340,7 +340,7 @@ test('a body the client cuts off is the client\'s doing: logged at debug, not as
     if (!server.listening) await once(server, 'listening');
     const socket = connect((server.address() as AddressInfo).port, '127.0.0.1');
     await once(socket, 'connect');
-    // As the forwarder does when the client hangs up or sends a body too large: the headers, part of the body, then gone
+    // A client that hangs up in the middle of its body: the headers, part of the body, then gone
     socket.write(`POST /api/webhooks HTTP/1.1\r\nHost: node\r\nX-Internal-Key: ${KEY}\r\nX-Internal-Roles: Admin\r\n`
         + 'Content-Type: application/json\r\nContent-Length: 31000000\r\n\r\n{"url":');
     await once(server, 'request');

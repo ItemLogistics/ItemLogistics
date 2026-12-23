@@ -1,8 +1,7 @@
 // The first-run setup page on a fresh database (#65 step 8j), first in run-fresh.sh, whose later files sign in as the
 // admin this one makes:
 //   - a page open to everybody sends to it while there is no account
-//   - its time zones are the list the app wrote to zones.json beside the database, in that order; without .NET in front
-//     (APP_FRONT=node) that of the server itself, server/data/zones.json
+//   - its time zones are those of server/data/zones.json, in that order
 //   - after the setup with a zone, the app's pages carry the zone at once (the JSON block app-config.js reads, APP_TZ),
 //     without a restart, and no internal header reaches the client
 //   - a second setup: 302 to /, no sign-in, nothing changed
@@ -15,8 +14,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { PASSWORD, USERS } from '../lib/fixtures.mjs';
 import { Jar, afToken, send } from '../lib/http.mjs';
 
-const { BASE_URL: base, DATA_DIR: data, APP_FRONT: front } = process.env;
-const ZONES = front === 'node' ? new URL('../../../server/data/zones.json', import.meta.url) : join(data, 'zones.json');
+const { BASE_URL: base, DATA_DIR: data } = process.env;
+const ZONES = new URL('../../../server/data/zones.json', import.meta.url);
 
 const decode = text => text.replace(/&#x([0-9a-f]+);|&#(\d+);/gi, (_, hex, dec) => String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec)))
     .replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');

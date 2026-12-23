@@ -135,7 +135,7 @@ test('POST: the first admin, trimmed, with its System row, the zone, a sign-in, 
     const { app, file, hashes } = setUp(t);
     const res = await app.request(post(account({ 'Input.Username': '  admin  ', 'Input.FirstName': '  Ada ', 'Input.LastName': '   ',
         'Input.Email': ' ada@example.org ', 'Input.TimeZoneId': ' Europe/Berlin ' }), '', '.AspNetCore.Cookies=old; inv_session=gone'));
-    assert.deepEqual([res.status, res.headers.get('location'), res.headers.get('x-internal-reload'), await res.text()], [302, '/', 'timezone', '']);
+    assert.deepEqual([res.status, res.headers.get('location'), await res.text()], [302, '/', '']);
     const cookies = res.headers.getSetCookie();
     assert.equal(cookies.length, 2);
     assert.match(cookies[0]!, /^inv_session=[A-Za-z0-9_-]{43}; path=\/; samesite=lax; httponly$/);
@@ -159,7 +159,7 @@ test('POST: the first admin, trimmed, with its System row, the zone, a sign-in, 
 
     // once there is an account: 302 to / without a sign-in, nothing hashed or written
     const again = await app.request(post(account({ 'Input.Username': 'second', 'Input.TimeZoneId': 'America/New_York' })));
-    assert.deepEqual([again.status, again.headers.get('location'), again.headers.getSetCookie(), again.headers.get('x-internal-reload')], [302, '/', [], null]);
+    assert.deepEqual([again.status, again.headers.get('location'), again.headers.getSetCookie()], [302, '/', []]);
     assert.deepEqual([hashes.length, counts(file)], [1, { users: 1, logs: 1, sessions: 1, zones: 1 }]);
 });
 
@@ -167,12 +167,12 @@ test('POST: a zone outside the list, or any without a list, is not stored and as
     for (const [zone, zones] of [['europe/berlin', ZONES], ['Mars/Olympus', ZONES], ['W. Europe Standard Time', ZONES], ['', ZONES], ['Europe/Berlin', NO_ZONES]] as const) {
         const { app, file } = setUp(t, { hash: async (pw) => `fast:${pw}` }, { zones });
         const res = await app.request(post(account({ 'Input.TimeZoneId': zone })));
-        assert.deepEqual([res.status, res.headers.get('x-internal-reload')], [302, null], zone);
+        assert.equal(res.status, 302, zone);
         assert.deepEqual(counts(file), { users: 1, logs: 1, sessions: 1, zones: 0 }, zone);
     }
     const { app, file } = setUp(t, { hash: async (pw) => `fast:${pw}` });
     write(file, ["INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('general.timezone', 'UTC', '2026-01-01 00:00:00')"]);
-    assert.equal((await app.request(post(account({ 'Input.TimeZoneId': 'America/New_York' })))).headers.get('x-internal-reload'), 'timezone');
+    assert.equal((await app.request(post(account({ 'Input.TimeZoneId': 'America/New_York' })))).status, 302);
     assert.deepEqual(rows(file, "SELECT Value, UpdatedAt FROM AppSettings WHERE Key = 'general.timezone'"), [{ Value: 'America/New_York', UpdatedAt: efDate(new Date(NOW)) }]);
 });
 

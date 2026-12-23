@@ -1,12 +1,8 @@
-// The time zones of the first-run setup page (#65 step 8j): the list the .NET app offers in Settings > General
-// (TimeZones.Options: the ids and English labels of the server's time zone data, west to east), which the app writes
-// to zones.json beside the database at every start of Node and names with serve --zones (NodeServer.cs). Read once,
-// at the start. An id counts only when it is in this list, so the .NET app can always resolve it and Settings shows it
-// selected. Without the file, or with one that cannot be read, the list is empty: the page offers only each viewer's
-// device time zone and stores none, and one warning says so.
-//
-// `start` has no .NET app to ask (#65 step 12g): its list is server/data/zones.json, in the package node/zones.json, which is
-// what the .NET app wrote on 2026-12-23. The zones.json beside the database is left alone.
+// The time zones of the first-run setup page and of Settings > General (#65 steps 8j and 12g): server/data/zones.json, in
+// the package node/zones.json, west to east with English labels, as the server with .NET wrote it on 2026-12-23. Read once, at
+// the start. An id counts only when it is in this list. Without the file, or with one that cannot be read, the list is
+// empty: the page offers only each viewer's device time zone and stores none, and one warning says so. The zones.json
+// that an earlier version left beside the database is not read.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isZone as isKnown } from './zone.ts';
@@ -17,9 +13,9 @@ export interface TimeZone {
 }
 
 export interface TimeZones {
-    /** The file read, null without --zones */
+    /** The file read, null without one */
     readonly file: string | null;
-    /** In the .NET app's order */
+    /** In the order of the file */
     readonly options: readonly TimeZone[];
     /** Whether the id, exactly as written, is in the list */
     has(id: string): boolean;
@@ -38,12 +34,8 @@ export function timeZones(file: string | null, options: readonly TimeZone[]): Ti
 
 export const NO_ZONES: TimeZones = timeZones(null, []);
 
-/** The list of the file `serve --zones` names: [{ "id": ..., "display": ... }, ...]. */
-export function loadTimeZones(file: string | undefined, warn: Warn): TimeZones {
-    if (file === undefined) {
-        warn('no time zone list (serve without --zones): the setup page offers only the device time zone', {});
-        return NO_ZONES;
-    }
+/** The list of the file: [{ "id": ..., "display": ... }, ...]. */
+export function loadTimeZones(file: string, warn: Warn): TimeZones {
     let value: unknown;
     try {
         value = JSON.parse(readFileSync(file, 'utf8'));
@@ -65,7 +57,7 @@ export function zonesFile(serverFolder: string): string {
     return existsSync(shipped) ? shipped : resolve(serverFolder, '..', 'data', 'zones.json');
 }
 
-/** The zones of `start`: those of the list that this Node knows too, as it counts the days of a site in them. */
+/** The zones of the server: those of the list that this Node knows too, as it counts the days of a site in them. */
 export function ownTimeZones(serverFolder: string, warn: Warn): TimeZones {
     const { file, options } = loadTimeZones(zonesFile(serverFolder), warn);
     // Asking for each one alone takes a tenth of a second; this list has all but some older names

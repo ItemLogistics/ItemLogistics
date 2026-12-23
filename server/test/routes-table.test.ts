@@ -1,18 +1,15 @@
-// The route table (routes/forwarded.ts, #65 step 8c): server/forwarded-routes.json, which the .NET app embeds, is the
-// table as `npm run routes` writes it; every entry has its route in the app, matched segment by segment; every route of
-// the app is in the table but Node's own /internal/ routes and the test route; each pattern passes the .NET app's
-// NodeRoute rule, which takes one catch-all, exactly /guide/{**path} (#65 step 8f); roles are only the app's four.
+// The route table (routes/table.ts, #65 step 8c): every entry has its route in the app, matched segment by segment, and every
+// route of the app is in the table, as the front lets nothing else through; the patterns are ones the front can match, with one
+// catch-all of the app, exactly /guide/{**path}; roles are only the app's four. That tests/contract/routes.json is its list:
+// test/routes-contract.test.ts.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createApp, TEST_PATH } from '../src/app.ts';
-import { BODY_LIMITS } from '../src/front/limits.ts';
-import { FORWARDED, routesJson } from '../src/routes/forwarded.ts';
+import { createApp } from '../src/app.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { texts } from './pages-helpers.ts';
 
-const FILE = new URL('../forwarded-routes.json', import.meta.url);
 const ROLE_NAMES = ['Admin', 'Manager', 'Staff', 'Viewer'];
-// NodeHostRules.Parameter
 const PARAMETER = /\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}/g;
 
 // One segment of a pattern: a literal, a whole-segment parameter ({x}, {x:int}), or a parameter with a literal suffix
@@ -20,14 +17,14 @@ const PARAMETER = /\{([A-Za-z_][A-Za-z0-9_]*)(?::int)?\}/g;
 const WHOLE = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}$/;
 const SUFFIXED = /^\{[A-Za-z_][A-Za-z0-9_]*(?::int)?\}[^{}]+$/;
 const PLAIN_PARAMETER = /^:[A-Za-z_][A-Za-z0-9_]*$/;
-// NodeHostRules.GuidePattern: the one catch-all, served by Hono's /guide/* and by nothing else
+// The one catch-all, served by Hono's /guide/* and by nothing else
 const GUIDE_PATTERN = '/guide/{**path}';
 
 /**
  * Whether the Hono route path serves the pattern, segment by segment: a literal by the same literal, a parameter (also
  * one with a literal suffix, which the handler checks, as /i18n/:file does for {code}.js) by a whole-segment Hono
- * parameter without a pattern, so every value the .NET app forwards reaches the handler, which checks it. A Hono
- * parameter with a pattern (:id{[0-9]+}) could answer 404 to a value the .NET app forwards, so it serves nothing; so does
+ * parameter without a pattern, so every value the front lets through reaches the handler, which checks it. A Hono
+ * parameter with a pattern (:id{[0-9]+}) could answer 404 to a value the front lets through, so it serves nothing; so does
  * any other table parameter (a prefix, two in one segment).
  */
 function covers(pattern: string, honoPath: string): boolean {
@@ -40,52 +37,41 @@ function covers(pattern: string, honoPath: string): boolean {
     });
 }
 
+const name = (r: { method: string; pattern: string }): string => `${r.method} ${r.pattern}`;
 const app = createApp('routes-test-'.padEnd(43, 'k'), texts, () => {});
 const appRoutes = app.routes.filter((r) => r.method !== 'ALL').map((r) => ({ method: r.method, path: r.path }));
 const served = (method: string, pattern: string): boolean => appRoutes.some((r) => r.method === method && covers(pattern, r.path));
 
-test('forwarded-routes.json is the table (npm run routes writes it)', () => {
-    assert.equal(readFileSync(FILE, 'utf8'), routesJson(), 'run npm run routes and commit server/forwarded-routes.json');
-    const rows = JSON.parse(readFileSync(FILE, 'utf8')) as { method: string; pattern: string; roles: string | null }[];
-    assert.equal(rows.length, FORWARDED.length);
-    assert.equal(new Set(rows.map((r) => `${r.method} ${r.pattern}`)).size, rows.length, 'an entry twice');
+test('no entry twice', () => {
+    assert.equal(new Set(ROUTES.map(name)).size, ROUTES.length);
 });
 
-test('the handlers, the upload and the module of an entry are written after its aliases, and only where it has them', () => {
-    assert.equal(routesJson([
-        { module: 'reports', handlers: ['ExportCsv', 'ExportLostCsv'], aliases: ['/B/Index'], page: true, method: 'GET', pattern: '/B', roles: 'Admin' },
-        { method: 'GET', pattern: '/A', roles: null, module: 'kits' },
-        { method: 'GET', pattern: '/C', roles: '*' },
-        { method: 'POST', pattern: '/C', roles: '*', module: 'c', upload: { maxBody: 5, roles: 'Admin', handler: 'Take' }, handlers: ['Take'] },
-    ]), '[\n{"method":"GET","pattern":"/A","roles":null,"module":"kits"},\n'
-        + '{"method":"GET","pattern":"/B","roles":"Admin","page":true,"aliases":["/B/Index"],"handlers":["ExportCsv","ExportLostCsv"],"module":"reports"},\n'
-        + '{"method":"GET","pattern":"/C","roles":"*"},\n'
-        + '{"method":"POST","pattern":"/C","roles":"*","handlers":["Take"],"upload":{"handler":"Take","roles":"Admin","maxBody":5},"module":"c"}\n]\n');
+// Middleware: the front answers them itself (front/steps.ts), so the app has none of them
+const EXTRA = ROUTES.filter((r) => r.extra === true);
+
+test('every entry has its route in the app; those with extra are the middleware rows of tests/contract/routes-extra.json instead', () => {
+    assert.deepEqual(ROUTES.filter((r) => served(r.method, r.pattern) === (r.extra === true)).map(name), []);
+    const extra = JSON.parse(readFileSync(new URL('../../tests/contract/routes-extra.json', import.meta.url), 'utf8')) as { method: string; path: string; kind: string }[];
+    assert.deepEqual(EXTRA.map(name).sort(), extra.filter((r) => r.kind === 'middleware').map((r) => `${r.method} ${r.path}`).sort());
 });
 
-test('every entry has its route in the app', () => {
-    assert.deepEqual(FORWARDED.filter((r) => !served(r.method, r.pattern)).map((r) => `${r.method} ${r.pattern}`), []);
-});
-
-test('every route of the app is in the table, but /internal/ and the test route', () => {
-    const outside = appRoutes.filter((r) => !r.path.startsWith('/internal/') && !(r.method === 'GET' && r.path === TEST_PATH)
-        && !FORWARDED.some((f) => f.method === r.method && covers(f.pattern, r.path)));
+test('every route of the app is in the table: there is none that only another program could ask for', () => {
+    const outside = appRoutes.filter((r) => !ROUTES.some((f) => f.method === r.method && covers(f.pattern, r.path)));
     assert.deepEqual(outside.map((r) => `${r.method} ${r.path}`), []);
-    assert.ok(appRoutes.some((r) => r.method === 'POST' && r.path === '/internal/layout'));
+    assert.equal(appRoutes.length, ROUTES.length - EXTRA.length);
 });
 
 test('an upload names a handler of its own page and only roles the entry lets in', () => {
-    for (const { method, pattern, roles, handlers, upload } of FORWARDED.filter((r) => r.upload !== undefined)) {
+    for (const { method, pattern, roles, handlers, upload } of ROUTES.filter((r) => r.upload !== undefined)) {
+        assert.equal(method, 'POST', `${pattern}: only a body has the limits of an upload`);
         assert.ok(handlers?.includes(upload!.handler), `${method} ${pattern}: ${upload!.handler}`);
-        // A GET has it for the time its answer takes, not for a body
-        if (method !== 'POST') assert.equal(upload!.maxBody, BODY_LIMITS.max, `${method} ${pattern}`);
         assert.deepEqual(upload!.roles.split(',').filter((r) => !(roles === '*' ? ROLE_NAMES : (roles ?? '').split(',')).includes(r)), [], pattern);
         assert.ok(Number.isSafeInteger(upload!.maxBody) && upload!.maxBody > 0, pattern);
     }
 });
 
-test('each pattern passes the NodeRoute rule and the roles are the app\'s', () => {
-    for (const { method, pattern, roles } of FORWARDED) {
+test('each pattern is one the front can match and the roles are the app\'s', () => {
+    for (const { method, pattern, roles } of ROUTES.filter((r) => r.extra !== true)) {
         assert.ok(pattern.startsWith('/') && !pattern.toLowerCase().startsWith('/internal'), pattern);
         if (pattern !== GUIDE_PATTERN)
             assert.equal([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
@@ -113,7 +99,7 @@ test('the one catch-all: exactly /guide/{**path}, served by /guide/* only', () =
         ['/Guide/{**path}', '/Guide/*'], ['/a/{**rest}', '/a/*'], [GUIDE_PATTERN, '/guide/:path'], [GUIDE_PATTERN, '/*'],
         ['/guide/{path}', '/guide/*'], ['/guide/index.html', '/guide/*']])
         assert.ok(!covers(pattern!, path!), `${pattern} ${path}`);
-    // The NodeRoute rule refuses every other catch-all
+    // The rule above refuses every other catch-all
     for (const pattern of ['/a/{*rest}', '/a/{**rest}', '/guide/{**rest}', '/guide/x/{**path}', '/{**path}', '/Guide/{**path}'])
         assert.notEqual([...pattern].filter((c) => c === '{' || c === '}').length, 2 * [...pattern.matchAll(PARAMETER)].length, pattern);
 });

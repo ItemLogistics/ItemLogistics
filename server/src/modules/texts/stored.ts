@@ -1,0 +1,22 @@
+// Values the database keeps in English and a page translates where it shows them: t(entry.action), t(row.action), t(name).
+// No call names them, so they are listed here; test/texts-used.test.ts asks for a translation of each. Whoever stores a new
+// one adds it.
+const N = (text: string): string => text;
+
+export const STORED_TEXTS: readonly string[] = [
+    // Item types, roles, units of a maintenance interval, state of a checkout
+    N('Consumable'), N('Reusable'), N('Kit'), N('Admin'), N('Manager'), N('Viewer'), N('Staff'), N('Days'), N('Months'), N('Years'),
+    N('Lost'), N('Written off'), N('Returned'), N('Checked out'),
+    // Actions of the activity log
+    N('CategoryChanged'), N('CheckIn'), N('CheckOut'), N('Consume'), N('Created'), N('Deleted'), N('Found'), N('LocationChanged'),
+    N('LocationCleared'), N('LocationCreated'), N('LocationDeleted'), N('LocationMerged'), N('LocationRenamed'), N('Login'), N('PasswordReset'),
+    N('PasswordResetCompleted'), N('PasswordResetRequested'), N('Restock'), N('System'), N('TypeConverted'), N('Updated'), N('KitCheckIn'),
+    N('KitCheckOut'), N('KitComponentLinked'), N('KitComponentQuantity'), N('KitComponentUnlinked'), N('KitLost'), N('KitReconcile'),
+    N('MaintenanceOut'), N('MaintenanceReturn'), N('MaintenanceSchedule'), N('TagAdded'), N('TagRemoved'), N('Suspended'), N('Unsuspended'),
+    N('WriteOff'),
+    // Actions of the jobs of an item
+    N('Used'), N('Returned unused'),
+    // Signal words and pictogram names of safety data
+    N('Danger'), N('Warning'), N('Explosive'), N('Flammable'), N('Oxidizer'), N('Compressed Gas'), N('Corrosive'), N('Acute Toxic'), N('Irritant'),
+    N('Health Hazard'), N('Environmental Hazard'),
+];

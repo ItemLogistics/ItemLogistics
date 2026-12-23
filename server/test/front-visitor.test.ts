@@ -121,7 +121,7 @@ test('a visitor who is not signed in goes to the sign-in page and back, a script
     for (const path of ['/api/vendors', '/API/vendors', '/%61pi/vendors']) assert.deepEqual(await to({ path }), REFUSED, path);
 });
 
-test('every route of both tables: open to the roles it names, closed to every other and to nobody', async (t) => {
+test('every route of the table: open to the roles it names, closed to every other and to nobody', async (t) => {
     const file = signinDb(t);
     const token = signIn(file);
     const p = parts(file);

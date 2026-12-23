@@ -282,7 +282,7 @@ export async function isJsonNull(c: Context, maxBytes?: number): Promise<boolean
 
 /**
  * The body, or null when it has more than `limit` bytes. It is read to its end either way, the rest without being kept: with
- * a body left unread the server closes the connection after half a second, and the .NET app could be using it again by then.
+ * a body left unread the server closes the connection after half a second, and the client could be using it again by then.
  * onPiece: called for each piece that came.
  */
 export async function bodyUpTo(request: Request, limit: number, onPiece?: () => void): Promise<Uint8Array | null> {
@@ -310,8 +310,8 @@ async function bytesOf(c: Context, maxBytes?: number): Promise<Uint8Array | null
 
 /** The request's body bound to the fields: 400 without a body or for a binding error, 415 for a type that is not JSON, 413 over maxBytes. */
 export async function readBody<F extends Fields>(c: Context, fields: F, maxBytes?: number): Promise<Bound<F> | 400 | 413 | 415> {
-    // A request without a body (Kestrel's CanHaveBody false; the forwarder then sends Content-Length: 0) skipped the
-    // JSON check of the minimal API and failed as a missing body: 400. An empty chunked body did not.
+    // A request without a body (the front then sets Content-Length: 0, front/pipeline.ts) is a missing body whatever its
+    // type: 400, as in .NET. An empty chunked body is not.
     if (/^0+$/.test(c.req.header('Content-Length') ?? '')) return 400;
     const type = c.req.header('Content-Type');
     if (!isJsonType(type)) return 415;
@@ -342,7 +342,7 @@ export interface BodyRoute<F extends Fields> {
     readonly fields: F;
     readonly phase: Phase;
     readonly onError: OnError;
-    /** The most bytes of the body; without it only the .NET app's own limit counts. */
+    /** The most bytes of the body; without it only the front's limit counts. */
     readonly maxBytes?: number;
 }
 

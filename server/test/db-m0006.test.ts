@@ -451,7 +451,7 @@ test('too little room in SQLite\'s temporary folder, where the VACUUM builds its
     assert.ok(owed(file));
 });
 
-test('a rebuild stopped during its VACUUM (the .NET app stops migrate after 10 minutes): later starts still warn', async (t) => {
+test('a rebuild stopped during its VACUUM (a start stops migrate after 10 minutes): later starts still warn', async (t) => {
     const { file, keeper } = step7aDb(t);
     keeper.close();
     assert.equal(migrateIn(file).code, 0);

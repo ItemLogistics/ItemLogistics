@@ -1,5 +1,5 @@
-// The update check (#65 step 11; Services/UpdateCheckService.cs before). No package names a repository
-// (.forgejo/scripts/disable-update-check.sh), so nobody is asked: the answer is the one of an app without a repository.
+// The update check (#65 step 11). No package names a repository
+// (GitHub__Repository, front/config.ts), so nobody is asked: the answer is the one of an app without a repository.
 //   POST /api/updates/check   any signed-in visitor; 403 while the switch "privacy.updates" is off
 // The pages ask the two questions below: the tab "App Info" shows its button, and the tab "General" says under the switch that
 // this version does not use it.

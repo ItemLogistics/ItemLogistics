@@ -144,7 +144,7 @@ test('a test mail that fails says why, without the password; nothing in the log 
     assert.ok(!JSON.stringify(lines).includes(PASSWORD));
 });
 
-test('a server that hangs: the answer comes before the .NET app gives up (15 s)', async (t) => {
+test('a server that hangs: the answer comes within the 12 s of the test mail', async (t) => {
     // The usual limit of a mail is 150 s here, so the 12 s are the test mail's own
     const { file, testMail } = setUp(t, { second: 10 * SECOND });
     const server = await smtpServer(t, { on: { greeting: 'hang' } });

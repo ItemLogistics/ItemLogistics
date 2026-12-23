@@ -151,7 +151,7 @@ class HostingClient {
             record.body = this.body(headers, body, c);
         }
         if (c.shell) record.user = shellUser(body.toString('utf8'));
-        if (c.timed) Object.assign(record, { closed, after: after(ms) });
+        if (c.timed) Object.assign(record, c.timed === 'unread' ? {} : { closed }, { after: after(ms) });
         if (alpn !== undefined) record.alpn = alpn;
         return record;
     }

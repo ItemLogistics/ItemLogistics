@@ -129,7 +129,7 @@ test('the files of an upload lie closed to others in the data folder, and the st
 test('the start of the server does both before it answers', async (t) => {
     const s = stopped(t, NEW_STAMPS);
     transferFolder(s.live);
-    const server = start(MAIN, { args: ['serve', '--db', s.live], env: { ITEMLOGISTICS_NODE_PORT: String(await freePort()) } });
+    const server = start(MAIN, { env: { INVENTORYSTORE_DATA: s.folder, INVENTORYSTORE_PROXY_PORT: String(await freePort()), COZART_LOG_DIR: join(s.folder, 'logs'), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback' } });
     t.after(() => server.kill());
     await server.ready;
     assert.deepEqual(s.copies(), ['inventory.db.bak']);

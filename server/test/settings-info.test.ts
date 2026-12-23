@@ -7,22 +7,23 @@ import { once } from 'node:events';
 import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { isIPv4 } from 'node:net';
-import { hostUnderDotnet } from '../src/hosting/under-dotnet.ts';
+import type { HostState } from '../src/hosting/host-state.ts';
 import type { AppInfo } from '../src/lib/app-info.ts';
 import { localAddress, serverUrl } from '../src/lib/local-address.ts';
-import { waitingReloads } from '../src/lib/reload.ts';
 import { UPDATES_KEY } from '../src/lib/update-check.ts';
 import { recorded } from './contract-records.ts';
+import { NO_HOST } from '../src/modules/settings/index.ts';
 import { setting } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 
 const APP: AppInfo = { version: 'dev', repository: 'someone/app', proxy: { enabled: true, redirectToTls: false }, httpPort: 7190, supervised: false };
+const hostOf = (app: AppInfo): HostState => ({ ...NO_HOST, app });
 const READERS = { admin: 'Admin', manager: 'Manager', viewer: 'Viewer' } as const;
 const BUTTON = 'id="btn-check-updates"';
 
 test('the page of every role is the recorded one, with the database file that is open', async (t) => {
-    const { file, ask } = settingsApp(t, { host: hostUnderDotnet(APP) });
+    const { file, ask } = settingsApp(t, { host: hostOf(APP) });
     for (const [identity, roles] of Object.entries(READERS)) for (const lang of ['en', 'de']) {
         const page = await (await ask('?tab=info', { roles, lang })).text();
         // As in the contract run, whose file has the name of a development app
@@ -36,7 +37,7 @@ test('the page of every role is the recorded one, with the database file that is
 
 test('the button is there with a repository and the switch on; a package has no repository', async (t) => {
     const button = async (repository: string, stored: string | null): Promise<boolean> => {
-        const { file, ask } = settingsApp(t, { host: hostUnderDotnet({ ...APP, repository }) });
+        const { file, ask } = settingsApp(t, { host: hostOf({ ...APP, repository }) });
         if (stored !== null) setting(file, UPDATES_KEY, stored);
         return (await (await ask('?tab=info')).text()).includes(BUTTON);
     };
@@ -44,8 +45,8 @@ test('the button is there with a repository and the switch on; a package has no 
     assert.deepEqual([await button('', null), await button('', 'true'), await button('', 'false')], [false, false, false]);
 });
 
-test('the version and the port of --app; the version is written as text', async (t) => {
-    const { ask } = settingsApp(t, { host: hostUnderDotnet({ ...APP, version: '26.1222.0735-il<b>', httpPort: 8080 }) });
+test('the version and the port of the server; the version is written as text', async (t) => {
+    const { ask } = settingsApp(t, { host: hostOf({ ...APP, version: '26.1222.0735-il<b>', httpPort: 8080 }) });
     const page = await (await ask('?tab=info')).text();
     assert.ok(page.includes('<dd class="col-7">v26.1222.0735-il&lt;b&gt;</dd>'));
     const links = [...page.matchAll(/<a href="(http:[^"]*)" target="_blank">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
@@ -67,13 +68,4 @@ test('the address of this computer: found without sending anything, "localhost" 
     assert.equal(await localAddress('255.255.255.255'), 'localhost');
     const own = await localAddress();
     assert.ok(own === 'localhost' || isIPv4(own), own);
-});
-
-test('under .NET the tunnel is not known here, and stopping it is told with the next answer', async () => {
-    const host = hostUnderDotnet(APP);
-    assert.equal(host.app, APP);
-    assert.deepEqual(host.tunnel(), { state: 'Stopped', url: null, error: null });
-    assert.ok(!waitingReloads().includes('tunnels'));
-    await host.stopTunnel();
-    assert.ok(waitingReloads().includes('tunnels'));
 });

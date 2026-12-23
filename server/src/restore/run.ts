@@ -16,7 +16,7 @@ import { readStamps, sameData, settleSafetyCopy } from './settle.ts';
 import { roomIn, type Room } from './transfer.ts';
 
 export interface Limits {
-    /** For preparing the file, as the .NET app gives migrate */
+    /** For preparing the file, as long as a start gives migrate */
     readonly prepareMs: number;
     readonly copyMs: number;
     /** How long the writes wait at most without a renewal, and how often it is renewed while the copy runs */

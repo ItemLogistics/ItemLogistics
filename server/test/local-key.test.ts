@@ -1,4 +1,4 @@
-// The key of /api/local (accounts/local-key.ts): the cases of LocalApiSecretTests.cs that are about the check. Making
+// The key of /api/local (accounts/local-key.ts): the cases of the .NET tests LocalApiSecretTests that are about the check. Making
 // the file is not part of it.
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';

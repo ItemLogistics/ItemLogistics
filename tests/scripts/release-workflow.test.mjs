@@ -27,8 +27,8 @@ test('release.yml runs on a pushed release tag only, never for a branch, a pull 
     // The signing keys are checked before the build (a real key is committed) and after it (the packed updater trusts
     // exactly that key, no test key).
     const order = ['rev-list --first-parent origin/master', '[ "v${version}" = "$tag" ]',
-        'run: node .forgejo/scripts/check-trusted-keys.mjs\n', 'csharp-lines.sh', 'dotnet test',
-        'node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs', 'npm test',
+        'run: node .forgejo/scripts/check-trusted-keys.mjs\n',
+        'node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs', 'npm test',
         'package-linux.sh release', 'dump-routes.sh --check', "grep -q '^app/deploy/' ../entries.txt",
         "grep -qx 'app/system/install.sh' ../entries.txt", "grep -qx 'app/node/update.mjs' ../entries.txt",
         'tar -xzOf "$name" app/node/update.mjs > ../update.mjs',
@@ -63,7 +63,7 @@ test('package-linux.sh packs the product package before the test instance\'s dep
     assert.match(pack, /^product="itemlogistics-\$version-linux-x64\.tar\.gz"$/m);
     assert.match(pack, /^version=\$\(sh \.forgejo\/scripts\/release-version\.sh "\$sha"\)$/m);
     assert.match(pack, /^printf '%s\\n' "\$version" >"\$rel\/VERSION"$/m);
-    assert.match(pack, /-p:InformationalVersion="\$version"/, 'App Info shows the same version');
+    assert.ok(pack.includes('grep -qF "\\"version\\":\\"$version\\""'), 'the started server says the same version');
     assert.match(pack, /"\$rel\/node\/node" \.forgejo\/scripts\/release-manifest\.mjs/, 'the pinned Node writes the manifest');
     // Reproducible: sorted pax entries without the process id in their names, fixed owner and time, gzip without a time.
     for (const flag of ['--sort=name', '--format=pax', 'exthdr.name=%d/PaxHeaders/%f', 'delete=atime,delete=ctime',
@@ -74,11 +74,11 @@ test('package-linux.sh packs the product package before the test instance\'s dep
     const ci = read('.forgejo/workflows/ci.yml');
     assert.match(ci, /for f in "app-\$\{SHA\}\.tar\.gz" "app-\$\{SHA\}\.tar\.gz\.sha256"; do/);
     assert.match(ci, /^\s+run: sh \.forgejo\/scripts\/package-linux\.sh release$/m);
-    // One package, the default one, and its routes are read from the server's tables (#65 step 13)
+    // One package, the default one, and its routes are read from the server's table (#65 step 13)
     for (const file of [ci, workflow]) {
         assert.equal(file.match(/run: sh \.forgejo\/scripts\/package-linux\.sh release$/gm).length, 1);
-        assert.match(file, /dump-routes\.sh --check --front node "release\//);
-        assert.doesNotMatch(file, /FRONT/, 'the default package');
+        assert.match(file, /dump-routes\.sh --check "release\//);
+        assert.doesNotMatch(file, /dotnet|libicu/i, 'nothing of .NET is needed');
     }
     const deployer = read('.forgejo/deploy/deployer.sh');
     assert.match(deployer, /^\s+tarball="app-\$sha\.tar\.gz"$/m);

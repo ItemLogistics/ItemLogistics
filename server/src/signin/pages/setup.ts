@@ -1,8 +1,8 @@
 // GET and POST /Auth/Setup, the first-run setup page (#65 step 8j; Auth/Setup.cshtml before): the first account, an
-// admin, and the time zone of the app. While there is no account the .NET app sends every page here
-// (FirstRunMiddleware); it checks the POST's antiforgery token before it forwards. 503 without the database.
+// admin, and the time zone of the app. While there is no account the front sends every page here
+// (front/first-run.ts); it checks the POST's antiforgery token first. 503 without the database.
 //
-// GET: once there is an account, 302 to /; else the form, its zones from the list the .NET app wrote (lib/time-zones.ts).
+// GET: once there is an account, 302 to /; else the form, its zones from lib/time-zones.ts.
 //
 // POST, in this order: once there is an account, 302 to /; a form over 64 KB: 413; the form rules of the Razor page's
 // Input (form.ts; the form again); "Passwords do not match."; then
@@ -13,8 +13,7 @@
 //      is written and the answer is 302 to / without a sign-in. With it, in the same transaction: the System row of
 //      the activity log, the time zone when the id is one of the list (exactly as listed; ids the select does not
 //      offer are not stored), and the sign-in (not persistent, no "User Login" push, no known-browser cookie).
-// Then 302 to / with the sign-in's cookie; after a zone was stored the header X-Internal-Reload: timezone tells the
-// .NET app to read it again (AppTimeZone.Reload), so its pages show it at once.
+// Then 302 to / with the sign-in's cookie.
 //
 // The values are stored as the .NET setup page stored them before 8j: trimmed, a blank first name, last name or email
 // as NULL.
@@ -22,7 +21,6 @@ import type { Context, Hono } from 'hono';
 import { efDate, int, run, scalar, type Db } from '../../db/sqlite.ts';
 import { empty } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
-import { RELOAD_HEADER } from '../../lib/reload.ts';
 import { setValue } from '../../lib/settings.ts';
 import type { TimeZones } from '../../lib/time-zones.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
@@ -166,6 +164,6 @@ export function registerSetupPage(app: Hono, deps: PageDeps, sessions: SessionSt
             sessionCookie(token, false, shell.https, sessions.now()),
             ...oldCookieNames(parseCookies(cookieHeader)).slice(0, OLD_COOKIES).map(deletion),
         ]) c.header('Set-Cookie', line, { append: true });
-        return empty(c, 302, account.zone === null ? { Location: '/' } : { Location: '/', [RELOAD_HEADER]: 'timezone' });
+        return empty(c, 302, { Location: '/' });
     });
 }

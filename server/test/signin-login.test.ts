@@ -322,7 +322,7 @@ test('POST: the write waits for the lock at most writeMs, and at most what is le
     assert.ok(lines.some((l) => l.startsWith('warn the database stayed locked')));
     await Promise.all([lock.release(), held.release()]);
     const parts = signInParts(() => {});
-    assert.deepEqual([parts.writeMs, parts.budgetMs], [10_000, 12_000], 'below the forwarder\'s 15 s');
+    assert.deepEqual([parts.writeMs, parts.budgetMs], [10_000, 12_000], 'the times a sign-in may take');
     parts.brakes.stop();
 });
 

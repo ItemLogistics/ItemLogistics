@@ -19,7 +19,7 @@ const quiet = (): void => {};
 const access = (file: string | undefined) => stepDbAccess(file, openSessionStore(file, quiet));
 const addSetting = (d: Db): number => run(d, "INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('a', 'b', '2026-01-01')");
 
-/** The step-7 routes on the database access main.ts builds for `serve --db file`, called as Admin. */
+/** The step-7 routes on the database access `start` builds for this file, called as Admin. */
 async function statuses(file: string): Promise<number[]> {
     const key = newKey();
     const app = createApp(key, repositoryTexts(), quiet, { db: access(file) });

@@ -1,5 +1,4 @@
-// From a method and a raw path to an entry of the route tables, routes/forwarded.ts and routes/hosting.ts (#65 step 12,
-// PR 12b-2). It works on the raw target of the request line: new URL() would tidy it in its own way (it turns \ into /).
+// From a method and a raw path to an entry of the route table, routes/table.ts (#65 step 12, PR 12b-2). It works on the raw target of the request line: new URL() would tidy it in its own way (it turns \ into /).
 //
 // readTarget: path and query of the request line. Dot segments are removed, also the escaped ones, before the match.
 // matcher: which entry answers, as ASP.NET's routing decided it.
@@ -11,11 +10,11 @@
 //   - HEAD is answered by pages, /Error takes every method. The entries with extra were middleware: they come after all
 //     others, answer GET and HEAD, and any other method is an unknown path.
 import { routeInt } from '../lib/answers.ts';
-import type { Hosting } from '../routes/hosting.ts';
+import type { RouteEntry } from '../routes/table.ts';
 
 export type Match =
     /** path: the canonical path for the app, built from the entry's pattern */
-    | { readonly kind: 'route'; readonly entry: Hosting; readonly path: string }
+    | { readonly kind: 'route'; readonly entry: RouteEntry; readonly path: string }
     /** A known path with another method: 405, allow is the Allow header */
     | { readonly kind: 'method'; readonly allow: string }
     | { readonly kind: 'none' };
@@ -101,7 +100,7 @@ type Part = { readonly kind: 'literal'; readonly text: string }
     | { readonly kind: 'rest'; readonly name: string };
 
 interface Route {
-    readonly entry: Hosting;
+    readonly entry: RouteEntry;
     /** null: every method */
     readonly methods: readonly string[] | null;
     readonly parts: readonly Part[];
@@ -126,7 +125,7 @@ function partsOf(pattern: string): Part[] {
 
 const digit = (p: Part): string => (p.kind === 'literal' ? '1' : p.kind === 'rest' ? '5' : p.before + p.after !== '' ? '2' : p.int ? '3' : '4');
 
-const routesOf = (entry: Hosting): Route[] => [entry.pattern, ...entry.aliases ?? []].map((pattern) => {
+const routesOf = (entry: RouteEntry): Route[] => [entry.pattern, ...entry.aliases ?? []].map((pattern) => {
     const parts = partsOf(pattern);
     const head = entry.method === 'GET' && (entry.page === true || entry.extra === true);
     return { entry, parts, rank: parts.map(digit).join(''), methods: pattern === ANY_METHOD ? null : head ? ['GET', 'HEAD'] : [entry.method] };
@@ -195,8 +194,8 @@ function find(routes: readonly Route[], method: string, parts: readonly string[]
     return { kind: 'none' };
 }
 
-/** The matcher of both tables. It refuses a table with a pattern it cannot match, or with two entries for one request. */
-export function matcher(table: readonly Hosting[]): Matcher {
+/** The matcher of the table. It refuses a table with a pattern it cannot match, or with two entries for one request. */
+export function matcher(table: readonly RouteEntry[]): Matcher {
     const routes = table.flatMap(routesOf);
     const seen = new Set<string>();
     for (const { methods, parts } of routes) {

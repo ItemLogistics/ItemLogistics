@@ -58,7 +58,7 @@ export interface MigrateOptions {
     readonly uid?: number;
     readonly statfs?: SpaceProbe;
     readonly keepBackups?: number;
-    /** How long to wait for the write lock of another program; 30 s, as the .NET app waits. */
+    /** How long to wait for the write lock of another program; 30 s. */
     readonly timeoutMs?: number;
     /** `migrate --wipe`: rebuild the file at the end of a start also when no migration asks for it (wipe.ts). */
     readonly wipe?: boolean;

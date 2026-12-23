@@ -1,7 +1,8 @@
 // The bundle that ships (npm run build first), run with the same tests as the sources. It is copied into an empty
 // folder in the shape of the package's app/ folder, so it must not need anything from node_modules: node/server.mjs
 // with the translations in node/texts/, the user guide in node/guide/ as copy.ts writes it for the package
-// (modules/guide), and the pages' scripts and style sheets in wwwroot/ (pages/assets.ts).
+// (modules/guide), the page of the Public API in node/api-docs/, the time zones in node/zones.json, and the pages'
+// scripts and style sheets in wwwroot/ (pages/assets.ts).
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,12 +27,14 @@ for (const file of readdirSync(REPOSITORY_TEXTS).filter((f) => f.endsWith('.json
     copyFileSync(join(REPOSITORY_TEXTS, file), join(node, 'texts', file));
 cpSync(webroot, join(folder, 'wwwroot'), { recursive: true });
 await copyGuide(docs, join(node, 'guide'));
+cpSync(fileURLToPath(new URL('../api-docs', import.meta.url)), join(node, 'api-docs'), { recursive: true });
+copyFileSync(fileURLToPath(new URL('../data/zones.json', import.meta.url)), join(node, 'zones.json'));
 
 serverTests(join(node, 'server.mjs'), join(node, 'texts'));
 
 test('start: the bundle sets up an empty data folder with its own migrate, opens its port and stops', async (t) => {
     const port = await freePort();
-    const running = start(join(node, 'server.mjs'), { key: null, args: ['start'], env: {
+    const running = start(join(node, 'server.mjs'), { env: {
         INVENTORYSTORE_DATA: join(folder, 'data'), INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback',
     } });
     t.after(() => running.kill());

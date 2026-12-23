@@ -15,7 +15,7 @@ const RULES = [
     // antiforgery tokens and protected cookie values of ASP.NET Core
     [/CfDJ8[A-Za-z0-9_-]+/g, '<af>'],
     // since #65 step 5: the sign-in cookie and the token cookie (43 characters of base64url each), and the token as a
-    // page carries it, masked anew on every render (86 characters, SessionCsrf.cs)
+    // page carries it, masked anew on every render (86 characters, server/src/signin/csrf.ts)
     [/\b(inv_session|inv_csrf)=[A-Za-z0-9_-]+/g, '$1=<af>'],
     [/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{86}(?![A-Za-z0-9_-])/g, '<af>'],
     // the dates of HTTP headers, as the Expires of a cookie: "Thu, 01 Jan 2026 14:05:09 GMT"

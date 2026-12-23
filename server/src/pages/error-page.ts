@@ -1,5 +1,6 @@
 // The error page (Error.cshtml) in the frame: what a page route answers with status 500 when its handler fails
-// (#65 step 8c, used by the first Node pages from 8f on). The request id is the one the .NET app logs (shell context).
+// (#65 step 8c, used by the first Node pages from 8f on). The request id is the one the front
+// made (shell context); the log line of the failure has it too (app.ts), so an administrator can find that line.
 import type { Context, Hono } from 'hono';
 import { unescapeDataString } from '../lib/aspnet-query.ts';
 import { escapeDataString } from '../lib/dotnet-case.ts';
@@ -38,13 +39,13 @@ export function errorShell(shell: ShellContext): ShellContext {
 
 /**
  * The headers .NET's exception handler gives every error page (ClearCacheHeaders), signed in or not; it writes them
- * last, over those of SessionCsrf.
+ * last, over those of a page with a token (headers.ts tokenHeaders).
  */
 export const ERROR_CACHE: Readonly<Record<string, string>> = { 'Cache-Control': 'no-cache,no-store', Pragma: 'no-cache', Expires: '-1' };
 
 /**
  * The answer of a failed page: a new response, so nothing the handler set before it failed goes out (as .NET clears the
- * response before its error page). The signed-in frame holds tokens, so it gets X-Frame-Options (SessionCsrf).
+ * response before its error page). The signed-in frame holds tokens, so it gets X-Frame-Options.
  */
 export function errorPage(failed: PageContext): Response {
     const ctx: PageContext = { ...failed, shell: errorShell(failed.shell) };
@@ -71,14 +72,16 @@ const pageRequests = new WeakMap<Request, (c: Context) => PageContext>();
 export const markPage = (c: Context, context: (c: Context) => PageContext): void => void pageRequests.set(c.req.raw, context);
 
 /**
- * The error page for a marked page GET or HEAD, or null (then the empty 500). Hono runs a HEAD through the GET handler
- * but keeps its method, and drops the body itself; .NET runs a HEAD as HEAD /Error, with the same headers. It never throws.
+ * The error page for a marked page GET or HEAD and the request id it shows, or null (then the empty 500). Hono runs a
+ * HEAD through the GET handler but keeps its method, and drops the body itself; .NET ran a HEAD as HEAD /Error, with the
+ * same headers. It never throws.
  */
-export function errorAnswer(c: Context): Response | null {
+export function errorAnswer(c: Context): { readonly page: Response; readonly requestId: string } | null {
     const context = pageRequests.get(c.req.raw);
     if (context === undefined || (c.req.method !== 'GET' && c.req.method !== 'HEAD')) return null;
     try {
-        return errorPage(context(c));
+        const failed = context(c);
+        return { page: errorPage(failed), requestId: failed.shell.trace };
     } catch {
         return null;
     }

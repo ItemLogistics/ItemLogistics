@@ -6,7 +6,7 @@
 //                            with nothing to report; at most once a minute (kept in memory), else 429 {error}
 // On a provider-hosted site (PROFESSIONAL_SERVICES_HOSTED=true) every admin may choose roles, events and the summary, but
 // only the first one the extra addresses: the others could else send through the provider's mail account to anybody. The
-// .NET app checks the sign-in, the role and the token first.
+// front checks the sign-in, the role and the token first.
 import type { Context, Hono } from 'hono';
 import { firstAdmin, isHosted } from '../activity/recent.ts';
 import type { Db } from '../db/sqlite.ts';

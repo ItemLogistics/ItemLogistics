@@ -2,7 +2,7 @@
 // 12): the language, the sign-in and its roles, and the X-Internal-* headers the app reads (../visitor.ts,
 // ../pages/context.ts). The front asks the session store once per request; the app keeps its own check of the roles.
 //
-// The rules are those of the .NET server (NodeSessionHandler, NodeForwarding, NodeShell, its request localization):
+// The rules:
 //   - language: the cookie .AspNetCore.Culture, then the first three entries of Accept-Language, then English; the
 //     Public API always answers in English;
 //   - sign-in: the cookie inv_session when it has the shape of a token; another value counts as no cookie. The old

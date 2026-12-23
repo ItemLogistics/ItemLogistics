@@ -1,6 +1,6 @@
 // The tab "Database" of the Settings page (modules/settings/database.ts, #65 step 11): the page against its record, the
 // download, and the restore as a request: what is refused before anything is read, an upload that is cut off or too large, the
-// new sign-in, two at once, a visitor who leaves, what the .NET app is told. The restore itself is in restore-*.test.ts.
+// new sign-in, two at once, a visitor who leaves, the tunnel. The restore itself is in restore-*.test.ts.
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -13,10 +13,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { serve } from '@hono/node-server';
-import { requestTimes } from '../src/config.ts';
 import type { HostState } from '../src/hosting/host-state.ts';
-import { askReload, TUNNELS_KEY, waitingReloads } from '../src/lib/reload.ts';
-import { UPDATES_KEY } from '../src/lib/update-check.ts';
+import { TUNNELS_KEY } from '../src/hosting/settings.ts';
 import { failed } from '../src/modules/settings/answer.ts';
 import { databaseHandlers, MAX_BACKUP_BYTES, type DatabaseParts } from '../src/modules/settings/database.ts';
 import { NO_HOST } from '../src/modules/settings/index.ts';
@@ -26,8 +24,6 @@ import { backupCommand } from '../src/restore/command.ts';
 import { sessionCookie } from '../src/signin/cookies.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { recorded } from './contract-records.ts';
-import { MAIN } from './db-helpers.ts';
-import { freePort, start } from './helpers.ts';
 import { setting, until } from './notify-helpers.ts';
 import { assets, fingerprintLib } from './pages-helpers.ts';
 import { backupOf, change, intact, value } from './restore-helpers.ts';
@@ -226,7 +222,6 @@ test('the files of an upload that cannot be deleted: the restore is done all the
     assert.deepEqual([res.status, where(res)], [302, RESTORED]);
     assert.match(res.headers.getSetCookie()[0]!, /^inv_session=[^;]/);
     assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
-    assert.ok(waitingReloads().includes('timezone'));
     assert.equal(copy.status, 200);
     assert.deepEqual(s.lines.filter((l) => l['event'] === 'transfer-left').map((l) => l.level), ['warn', 'warn']);
     assert.equal(s.left().length, 2);
@@ -315,38 +310,42 @@ test('two at once: the second is refused at once, and the next one after it is n
     assert.match(where(await s.send(upload))!, /The%20data%20was%20restored/);
 });
 
-test('a visitor who leaves after the upload: the restore goes on, no sign-in is made, the .NET app is told all the same', async (t) => {
+test('a visitor who leaves after the upload: the restore goes on, no sign-in is made, a tunnel is stopped all the same', async (t) => {
     const gone = new AbortController();
     const real = runner(() => {});
+    let stops = 0;
     const s = database(t, { run: (...a) => {
         gone.abort();
         return real(...a);
-    } });
+    } }, { ...NO_HOST, stopTunnel: () => Promise.resolve(void stops++) });
+    setting(s.file, TUNNELS_KEY, 'false');
     const upload = readFileSync(backupOf(s.file, "UPDATE Users SET FirstName = 'Restored' WHERE Id = 1"));
     await s.send(upload, { signal: gone.signal, headers: { Cookie: s.cookie() } });
     assert.equal(value(s.file, 'SELECT FirstName FROM Users WHERE Id = 1'), 'Restored');
     assert.equal(value(s.file, 'SELECT COUNT(*) FROM Sessions WHERE EndedAt IS NULL'), 0);
-    assert.ok(waitingReloads().includes('timezone'));
+    assert.equal(stops, 1);
     assert.equal(s.lines.findLast((l) => l['event'] === 'restore-ended')!['result'], 'restored');
 });
 
-test('after a restore the .NET app reads its time zone again, and stops a tunnel and forgets a newer version only when the restored switch is off', async (t) => {
-    const host: HostState = { ...NO_HOST, stopTunnel: () => Promise.resolve(askReload('tunnels')) };
-    for (const [stored, want] of [['true', 'timezone'], ['false', 'timezone, updates, tunnels']] as const) {
+test('after a restore the tunnel is stopped when the restored switch is off, and only then', async (t) => {
+    let stops = 0;
+    const host: HostState = { ...NO_HOST, stopTunnel: () => Promise.resolve(void stops++) };
+    for (const [stored, want] of [['true', 0], ['false', 1]] as const) {
+        stops = 0;
         const s = database(t, {}, host);
-        for (const key of [TUNNELS_KEY, UPDATES_KEY]) setting(s.file, key, stored);
+        setting(s.file, TUNNELS_KEY, stored);
         const upload = readFileSync(backupOf(s.file));
         // What counts is the restored switch
-        for (const key of [TUNNELS_KEY, UPDATES_KEY]) setting(s.file, key, stored === 'true' ? 'false' : 'true');
-        const res = await s.send(upload, { headers: { Cookie: s.cookie() } });
-        assert.equal(res.headers.get('X-Internal-Reload'), want);
+        setting(s.file, TUNNELS_KEY, stored === 'true' ? 'false' : 'true');
+        await s.send(upload, { headers: { Cookie: s.cookie() } });
+        assert.equal(stops, want, stored);
     }
-    // Refused: nobody is told anything new
+    // Refused: the tunnel stays as it is
+    stops = 0;
     const s = database(t, {}, host);
     setting(s.file, TUNNELS_KEY, 'false');
-    const before = waitingReloads();
     await s.send(Buffer.from('no database'));
-    assert.deepEqual(waitingReloads(), before);
+    assert.equal(stops, 0);
 });
 
 /** Sends the head of a request with a body of 1000 bytes and `chunks` pieces of 100 of it, one every 100 ms; what came back. */
@@ -367,8 +366,8 @@ async function slowly(port: number, head: string, chunks: number): Promise<{ ans
 
 test('a body that takes longer than the limit for a request is cut, one below it is not', async (t) => {
     const s = database(t);
-    const open = async (limit: string): Promise<number> => {
-        const server = serve({ fetch: s.app.fetch, hostname: '127.0.0.1', port: 0, serverOptions: requestTimes({ ITEMLOGISTICS_NODE_REQUEST_MS: limit }) });
+    const open = async (requestTimeout: number): Promise<number> => {
+        const server = serve({ fetch: s.app.fetch, hostname: '127.0.0.1', port: 0, serverOptions: { requestTimeout, connectionsCheckingInterval: 500 } });
         t.after(() => void server.close());
         await until(() => server.address() !== null);
         return (server.address() as AddressInfo).port;
@@ -376,32 +375,15 @@ test('a body that takes longer than the limit for a request is cut, one below it
     const plain = s.request('?handler=RestoreBackup', { method: 'POST' });
     const head = `POST /Settings?handler=RestoreBackup HTTP/1.1\r\nHost: node\r\nContent-Type: application/octet-stream\r\n${[...plain.headers].map(([k, v]) => `${k}: ${v}\r\n`).join('')}`;
     // 1000 bytes within a second: read to the end, and refused for what they are
-    const whole = await slowly(await open('120000'), head, 10);
+    const whole = await slowly(await open(120_000), head, 10);
     assert.match(whole.answer, /302[^]*not%20an%20intact%20backup/);
     // Then nothing more comes after 200 of them
-    const cut = await slowly(await open('3000'), head, 2);
+    const cut = await slowly(await open(3_000), head, 2);
     assert.match(cut.answer, /^HTTP\/1\.1 408 /);
     assert.ok(cut.ms > 2_500 && cut.ms < 120_000, `${cut.ms} ms`); // Node's own limit is 300 s
     await until(() => s.left().length === 0);
     assert.deepEqual(s.left(), []);
     assert.ok(!existsSync(`${s.file}.bak`));
-});
-
-test('the server itself has that limit too: an hour, or what the tests set', async (t) => {
-    assert.deepEqual(requestTimes({}), { requestTimeout: 3_600_000, connectionsCheckingInterval: 30_000 });
-    assert.deepEqual(requestTimes({ ITEMLOGISTICS_NODE_REQUEST_MS: '3000' }), { requestTimeout: 3_000, connectionsCheckingInterval: 500 });
-    for (const wrong of ['99', '3600001', 'x', '-5']) assert.throws(() => requestTimes({ ITEMLOGISTICS_NODE_REQUEST_MS: wrong }), /ITEMLOGISTICS_NODE_REQUEST_MS/);
-    const server = start(MAIN, { env: { ITEMLOGISTICS_NODE_PORT: String(await freePort()), ITEMLOGISTICS_NODE_REQUEST_MS: '600' } });
-    t.after(() => server.kill());
-    const { port } = await server.ready;
-    const socket = connect(port, '127.0.0.1');
-    let answer = '';
-    const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
-    socket.on('data', (text) => (answer += String(text))).on('error', () => {});
-    // A head without an end: Node waits 60 s for it, the whole request must be here in 600 ms
-    socket.write('POST /x HTTP/1.1\r\nHost: node\r\n');
-    await closed;
-    assert.match(answer, /^HTTP\/1\.1 408 /);
 });
 
 test('the file on its way is only as long as the data in use needs it: a change meanwhile is in the .bak', async (t) => {

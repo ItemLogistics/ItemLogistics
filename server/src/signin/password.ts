@@ -1,7 +1,7 @@
-// The password hashes of Users.PasswordHash (#65 step 8h), as PasswordHasher.cs makes and checks them: PBKDF2 with
+// The password hashes of Users.PasswordHash (#65 step 8h): PBKDF2 with
 // SHA-256, 100,000 rounds, a salt of 16 random bytes and a key of 32 bytes, stored as "base64(salt):base64(key)". The
-// .NET app (Settings, the local admin reset) and the release before go on checking the hashes made here, and the other
-// way round, so the format stays exactly this one until a later step adds a marker for more rounds.
+// releases with .NET made the same hashes, which are checked here, and check those made here after a rollback that keeps
+// the data, so the format stays exactly this one until a later step adds a marker for more rounds.
 //
 // The work runs on the thread pool (crypto.pbkdf2), never on the event loop. Every hash of the pages takes a turn first
 // (hash-turns.ts).
@@ -14,7 +14,7 @@ const KEY_BYTES = 32;
 const derive = promisify(pbkdf2);
 
 // Convert.FromBase64String: white space inside is skipped, the rest must be base64 with its padding. Anything else is
-// null (the .NET app throws there; here it is a wrong password).
+// null, which is a wrong password.
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 function fromBase64(text: string): Buffer | null {
     const bare = text.replace(/[ \t\r\n]/g, '');

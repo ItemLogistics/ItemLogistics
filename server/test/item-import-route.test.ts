@@ -1,5 +1,5 @@
 // POST /api/inventory/import (src/modules/inventory/import-route.ts, #65 step 10i): who may import, the form, the sizes, what is
-// answered, that a request the .NET app has given up or a busy database imports nothing, and two imports at the same time.
+// answered, that a request sent on too long ago or left by its client or a busy database imports nothing, and two imports at the same time.
 // The rows themselves: item-import.test.ts.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -76,7 +76,7 @@ test('what is no form, no file, a file refused as a whole and one that is too la
     assert.deepEqual(await f.send(form(FILE + '\n'.repeat(MAX_MB * MB - FILE.length))), result('ok:1 item imported successfully.'), 'exactly 2 MB');
 });
 
-test('a request the .NET app has given up, and a database that stays busy, import nothing', async (t) => {
+test('a request sent on too long ago or left by its client, and a database that stays busy, import nothing', async (t) => {
     const f = fixture(t), before = f.whole();
     const busy = refusal(503, 'The data is in use right now. Try again. Nothing was imported.');
     for (const headers of [sentAgo(12_000), sentAgo(60_000), { [SENT_HEADER]: '' }]) assert.deepEqual(await f.send(form(FILE), { headers }), busy);

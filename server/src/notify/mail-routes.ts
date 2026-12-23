@@ -2,10 +2,11 @@
 //   GET /api/mail/settings    the settings without the password (mail-config.ts mailCard)
 //   POST /api/mail/settings   every field, each time: {success: true}, or 400 {error} and nothing written
 //   POST /api/mail/test       {to}: one test mail with the saved settings, sent at once and never stored; always 200
-//                             {ok, message}. At most 12 s, as the .NET app gives a forwarded request up after 15 s
+//                             {ok, message}. At most 12 s, so that a server that hangs gets an answer too
 // On a provider-hosted site (PROFESSIONAL_SERVICES_HOSTED=true) only the first admin may use them, as the Settings page
 // shows the card only to that one: the others could else send the reset links through a server of their own. While the
-// email module is off, all three answer 404 (#85). The .NET app checks the sign-in, the role and the token first. Saved settings, and a test mail that got through, open the mail server for the queue (mailUp).
+// email module is off, all three answer 404 (#85). The front checks the sign-in, the role and the token first. Saved
+// settings, and a test mail that got through, open the mail server for the queue (mailUp).
 import type { Context, Hono } from 'hono';
 import { mayManageProtected } from '../accounts/protected.ts';
 import { isHosted } from '../activity/recent.ts';

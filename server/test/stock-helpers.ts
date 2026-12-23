@@ -1,6 +1,6 @@
 // The stock functions (src/stock) on a database file of this release: items to book on, a booking as alex, and what it
 // left behind: the counters, the records, the log, the ledger, the messages, and whether counters and records agree
-// (the check the .NET app runs at its start, StockCounterCheck).
+// (the check of the start, src/stock/counter-check.ts).
 import assert from 'node:assert/strict';
 import type { Json } from '../src/lib/dotnet-json.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';

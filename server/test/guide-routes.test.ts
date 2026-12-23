@@ -120,8 +120,8 @@ test('traversal over the wire: never a listed byte under another name, the guide
         if (a.status === 404 && !['/guide/../site.css', '/guide/%2e%2e/site.css', '/guide/%2E%2E/theme.css', '/guide/fonts/../../site.css'].includes(path))
             assert.equal(a.headers['content-length'], '0', path);
     }
-    // A dot segment the URL parser removes, or an escaped letter, leaves a listed name: that file, as the .NET app gives
-    // it (Kestrel removes dot segments and decodes before routing)
+    // A dot segment the URL parser removes, or an escaped letter, leaves a listed name: that file, as the .NET app gave
+    // it (Kestrel removed dot segments and decoded before routing)
     assert.equal((await raw('/guide/fonts/../theme.css')).status, 200);
     assert.equal((await raw('/guide/%69ndex.html')).headers['content-type'], 'text/html; charset=utf-8');
 });

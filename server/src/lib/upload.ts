@@ -21,7 +21,7 @@ const LOOK_MS = 100;
 
 /**
  * bodyUpTo, and the last moment at which the sender still had something to send. That is not the moment the last piece was
- * read: Node may have stood still since it came, for longer than the .NET app waits. So only a turn of the event loop that
+ * read: Node may have stood still since it came, for longer than a booking may wait. So only a turn of the event loop that
  * looked for data and found none counts, with the time from before the look: whatever came later was sent later.
  */
 async function bodyAndWait(request: Request, limit: number): Promise<{ body: Uint8Array | null; waitedAt: number | null }> {

@@ -9,7 +9,7 @@
 import type { IncomingMessage } from 'node:http';
 import { queryValues } from '../lib/aspnet-query.ts';
 import { equalsIgnoreCase } from '../lib/dotnet-case.ts';
-import type { Hosting } from '../routes/hosting.ts';
+import type { RouteEntry } from '../routes/table.ts';
 import { isHost } from './addresses.ts';
 
 /** The request line with its line end */
@@ -113,7 +113,7 @@ export function checkHead(incoming: IncomingMessage): Response | null {
 }
 
 /** The limits of the matched route: those of its upload for its handler (?handler=) and a visitor with its role, else the usual ones. */
-export function bodyLimits(entry: Hosting & { readonly upload?: Upload }, query: string, roles: readonly string[] | null): BodyLimits {
+export function bodyLimits(entry: RouteEntry & { readonly upload?: Upload }, query: string, roles: readonly string[] | null): BodyLimits {
     const { upload } = entry;
     if (upload === undefined || roles === null || !upload.roles.split(',').some((role) => roles.includes(role))) return BODY_LIMITS;
     const handler = queryValues(query, 'handler')[0];

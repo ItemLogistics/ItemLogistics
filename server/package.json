@@ -2,7 +2,7 @@
   "name": "itemlogistics-server",
   "version": "0.0.0",
   "private": true,
-  "description": "The TypeScript server that runs beside the .NET app and takes over one area after another.",
+  "description": "The server of ItemLogistics.",
   "license": "MIT",
   "type": "module",
   "engines": {

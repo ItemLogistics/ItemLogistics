@@ -52,7 +52,7 @@ export function writeSummary(db: Db, data: SummaryData, date: string, people: re
     return people.length;
 }
 
-/** How long "Send summary now" waits for the write lock: with the reading before it, below the forwarder's 15 s. */
+/** How long "Send summary now" waits for the write lock, before it answers 503. */
 const NOW_LOCK_MS = 5_000;
 
 /**

@@ -1,8 +1,8 @@
 // The tab "Network" of the Settings page (#65 step 11), a 1:1 port of Index.cshtml: behind a reverse proxy only how the
 // server is set up, as the proxy has the public address and TLS; else the tunnels (network-tunnel.ts), HTTPS
 // (network-https.ts) and the restart. Tunnels that are switched off (tab "General") are not shown at all.
+import { TUNNELS_KEY } from '../../hosting/settings.ts';
 import { switchOn } from '../../lib/settings.ts';
-import { TUNNELS_KEY } from '../../lib/reload.ts';
 import { html, type Html } from '../../pages/html.ts';
 import { httpsCards } from './network-https.ts';
 import { autostartCard, tunnelCards, tunnelStatus } from './network-tunnel.ts';

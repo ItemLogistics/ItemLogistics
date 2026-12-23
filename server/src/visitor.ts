@@ -1,10 +1,10 @@
-// Who the visitor is, as the .NET app in front tells it. The .NET app removes every X-Internal-* header the client sent
-// and sets these itself on every forwarded request (NodeHostRules, NodeForwarding), until sign-in moves here (#65 step 5).
+// Who the visitor is, as the front tells the app (front/visitor.ts). The front removes every X-Internal-* header the client
+// sent (front/addresses.ts) and sets these itself on every request it passes on.
 
 import type { Context } from 'hono';
 import { DEFAULT_LANGUAGE, LANGUAGES } from './modules/texts/catalog.ts';
 
-// The visitor's language as the .NET app resolved it (cookie, then Accept-Language): en or de.
+// The visitor's language as the front resolved it (cookie, then Accept-Language): en or de.
 export const CULTURE_HEADER = 'X-Internal-Culture';
 // Only for a signed-in visitor: the roles of the sign-in, separated by commas (Admin, Manager, Staff, Viewer). A
 // visitor who is not signed in gets no such header.
@@ -13,10 +13,10 @@ export const ROLES_HEADER = 'X-Internal-Roles';
 // Only for a signed-in visitor: who it is, base64url of the UTF-8 JSON {"id", "username", "account"} (#65 step 10).
 export const USER_HEADER = 'X-Internal-User';
 
-// When the .NET app sent the request on: nanoseconds of the machine's monotonic clock (Stopwatch there, process.hrtime here).
+// When the front sent the request on: nanoseconds of the machine's monotonic clock (process.hrtime).
 export const SENT_HEADER = 'X-Internal-Sent';
 
-/** How long ago the .NET app sent the request on, in ms, however long Node stood still since; null: no readable header. */
+/** How long ago the front sent the request on, in ms, however long the server stood still since; null: no readable header. */
 export function sentMsAgo(c: Context): number | null {
     const header = c.req.header(SENT_HEADER);
     return header !== undefined && /^\d{1,19}$/.test(header) ? Number(process.hrtime.bigint() - BigInt(header)) / 1e6 : null;

@@ -1,5 +1,5 @@
-// t-restore9.mjs <old port> <new port>: backup downloaded from the old version (.NET 9, 470f47b, with demo.sh), restored in the new
-// one (app.sh start <worktree> <new port> fresh)
+// t-restore9.mjs <old port> <new port>: backup downloaded from the old version (.NET 9, 470f47b, started by demo.sh of a checkout of
+// 54ba81c, which needs the .NET SDK), restored in the new one (app.sh start <worktree> <new port> fresh)
 import { open, out } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const [p9,p11]=process.argv.slice(2).map(Number); const f=out(p11)+'restore9.db';
 const live=new URL(`./.data/${p11}/inventory-dev.db`,import.meta.url).pathname; let bad=0; const ok=(c,m,x='')=>{console.log(c?'  ok ':'FAIL ',m,x); if(!c){bad++;process.exitCode=1;}};

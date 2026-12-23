@@ -1,21 +1,17 @@
 #!/bin/bash
 # ci.sh: the browser tests that run without phones, VMs or old builds, handed out one by one to WORKERS workers (default 5)
 # side by side, each on a port of its own from BASE_PORT (default 7150) on. suite.sh gives every test a fresh database and
-# app, so their order does not matter; the long ones come first, so that no worker is left with one at the end. Builds
-# this worktree. Prints the lines of each test once it is done and exits 1 if any test failed or did not run. The output
+# app, so their order does not matter; the long ones come first, so that no worker is left with one at the end. The
+# bundle of server/ must be built. Prints the lines of each test once it is done and exits 1 if any test failed or did not run. The output
 # of a test is in .data/out-<port>/ as with suite.sh.
 # t-network runs its app on 5051, in a network namespace of its own where one can be made (t-network.sh): one such test at a time.
-# Left out: rv-regression-upd and t-restore9, which need builds of older versions, and t-bridge, how the .NET app takes over an old
-# sign-in cookie, which the server without .NET does not do (see README.md).
+# Left out: rv-regression-upd and t-restore9, which need builds of older versions (see README.md).
 H=$(cd "$(dirname "$0")" && pwd); base=${BASE_PORT:-7150} workers=${WORKERS:-5}
 tests=(
   t-n7 t-notify t-mail-notify t-renew-late rv-regression t-client t-clients t-shell t-lookup t-errs t-restore t-restore-signin
   t-old-cookie t-restore-aged t-brake t-roles rv-regression-term rv-regression-age rv-regression-edit rv-regression-restore
   t-restore-session t-restore-upload t-copied-cookie t-currency t-sep t-apikeys t-mail-page t-hist t-jobs t-item-windows t-settings t-label-sizes t-reqloc t-check t-network t-kits t-item-edit t-filter:chromium
 )
-# Built once here; no start of the app builds again, or the workers would wait for each other's builds
-"$H/app.sh" build "$H/../.." || { echo "the build failed"; exit 1; }
-export APP_BUILT=1
 mkdir -p "$H/.data"; rm -f "$H"/.data/ci-*.txt; Q=$(mktemp -d); printf '%s\n' "${tests[@]}" >"$Q/list"
 # The next test of the list, taken by one worker only
 next() { (flock 5; head -n 1 "$Q/list"; sed -i 1d "$Q/list") 5>"$Q/lock"; }

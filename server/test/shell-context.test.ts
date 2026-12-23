@@ -1,4 +1,4 @@
-// The shell context (pages/context.ts): the X-Internal-Shell header decodes to the context the .NET app sent; a
+// The shell context (pages/context.ts): the X-Internal-Shell header decodes to the context the front sent; a
 // missing header, one that is not base64url of UTF-8 JSON, another version or a field of the wrong type is a
 // ShellError, never an empty context.
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import { signinDb, write } from './signin-helpers.ts';
 
 const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64url');
 
-test('a header decodes to the context the .NET app sent', () => {
+test('a header decodes to the context the front sent', () => {
     for (const value of [shell(), shell({ user: { displayName: 'Ünal Ğ', name: 'ünal ğ' }, update: { version: '26.1', url: 'https://example.invalid/r' } })]) {
         assert.deepEqual(decodeShell(encodeShell(value)), value);
         assert.deepEqual(parseShell(JSON.parse(JSON.stringify(value))), value);

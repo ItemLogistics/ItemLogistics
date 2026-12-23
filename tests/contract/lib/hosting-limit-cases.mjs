@@ -32,14 +32,18 @@ const SIZES = [
 ];
 
 // Five bytes a second are too slow after 5 s, 400 are enough (240 are asked for). A head that never ends is given up on.
+// A request refused before its body is read keeps its connection only when the rest of the body comes within half a second,
+// which depends on the moment: such a case is `unread`, and whether its connection was closed is not recorded.
 const slow = { body: 'x'.repeat(400), pace: { bytes: 5, everyMs: 1000 }, timed: true, apart: true, closeWaitMs: 2000 };
 // These the server closes after its answer, so the wait ends with that
 const closes = { closeWaitMs: 30_000 };
+const unread = { ...slow, timed: 'unread' };
 const SLOW = [
-    { ...LOGIN, ...slow, ...closes, name: 'slow-login' }, { ...VENDOR, ...slow, ...closes, name: 'slow-api' }, { ...VENDOR, ...slow, name: 'slow-api-not-signed-in', as: ['anonymous'] },
-    { ...VENDOR, ...slow, name: 'slow-api-no-token', header: undefined },
-    { ...LOGOUT, ...slow, name: 'slow-logout-field', header: undefined }, { ...LOGOUT, ...slow, ...closes, name: 'slow-logout-header' }, { ...V1, ...slow, ...closes, name: 'slow-v1' },
-    { name: 'slow-unknown', method: 'POST', target: '/nope', ...slow },
+    { ...LOGIN, ...slow, ...closes, name: 'slow-login' }, { ...VENDOR, ...slow, ...closes, name: 'slow-api' }, { ...VENDOR, ...unread, name: 'slow-api-not-signed-in', as: ['anonymous'] },
+    { ...VENDOR, ...unread, name: 'slow-api-no-token', header: undefined },
+    { ...LOGOUT, ...unread, name: 'slow-logout-field', header: undefined }, { ...LOGOUT, ...slow, ...closes, name: 'slow-logout-header' },
+    { ...V1, ...unread, name: 'slow-v1', as: ['anonymous'] }, { ...V1, ...slow, ...closes, name: 'slow-v1', as: ['apikey'] },
+    { name: 'slow-unknown', method: 'POST', target: '/nope', ...unread },
     { ...VENDOR, ...slow, name: 'fast-enough-api', body: 'x'.repeat(3200), pace: { bytes: 100, everyMs: 250 } },
     { name: 'slow-head', head: 'GET /nope HTTP/1.1\r\nHost: x\r\n', timed: true, apart: true, ...closes },
     { name: 'slow-first-line', head: 'GET /nope', timed: true, apart: true, ...closes },

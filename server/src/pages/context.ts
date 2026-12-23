@@ -1,12 +1,11 @@
 // What every page template takes (#65 step 8): the language and its texts, the roles, the shell context, the modules
 // and the cost currency, the asset versions.
 //
-// The shell context is what only the .NET app knows, or computes by rules Node does not have yet: the signed-in user's
-// names, account and token claim, the update banner, the service worker's address (it carries .NET's build), the cached
-// time zone and the zone it resolves to, the client's address, scheme and host, the request id, the typed path and the footer's year. The .NET
-// app builds it once per request and sends it as the header X-Internal-Shell on every request to a page route, and as
-// `shell` in the body of POST /internal/layout: base64url of UTF-8 JSON with v: 1. A visitor cannot set it (the .NET
-// app removes every X-Internal-* header a client sends). Missing, undecodable or of another version, a page that needs
+// The shell context is what the front knows of a request (front/visitor.ts): the signed-in user's names, account and token,
+// the service worker's address, the time zone and the zone it resolves to, the client's address, scheme and host, the request
+// id, the typed path and the footer's year. The front builds it once per request and sends it as the header X-Internal-Shell
+// with every request to a page route: base64url of UTF-8 JSON with v: 1. A visitor cannot set it (the front removes every
+// X-Internal-* header a client sends). Missing, undecodable or of another version, a page that needs
 // it answers 500 and never goes on with an empty one.
 import type { Context } from 'hono';
 import type { Texts } from '../modules/texts/catalog.ts';
@@ -35,20 +34,20 @@ export interface ShellContext {
     readonly v: 1;
     /** PathBase + Path as typed */
     readonly path: string;
-    /** The escaped path and query the language links return to (NodeShell.cs), without the messages in the old language */
+    /** The escaped path and query the language links return to, without the messages in the old language */
     readonly returnUrl: string;
     readonly https: boolean;
     readonly host: string;
-    /** The client's address after the forwarded-headers step; "" when the .NET app has none */
+    /** The client's address after the forwarded-headers step; "" when there is none */
     readonly client: string;
-    /** HttpContext.TraceIdentifier */
+    /** The request id (front/visitor.ts): the error page shows it, and the log line of the failure has it */
     readonly trace: string;
     /** DateTime.Now.Year */
     readonly year: number;
-    /** AppTimeZone.Id, .NET's cached display zone */
+    /** The stored display zone */
     readonly tz: string;
     /**
-     * The IANA id of the zone the .NET app's days are counted in: the stored one, else the server's own; "" when it has
+     * The IANA id of the zone the days of the site are counted in: the stored one, else the server's own; "" when it has
      * none (lib/zone.ts zoneOfPage)
      */
     readonly zone: string;
@@ -151,7 +150,7 @@ export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: str
 }
 
 /**
- * The context of a page from the language and roles the .NET app forwarded and the given shell. Signed in, it reads
+ * The context of a page from the language and roles the front sent and the given shell. Signed in, it reads
  * the modules and the currency, so it needs the database: without it, an Error (the route answers 503 first).
  */
 export function buildContext(c: Context, deps: PageDeps, shell: ShellContext): PageContext {

@@ -1,6 +1,6 @@
 // The changes of the clients (src/modules/clients/routes.ts and store.ts, #65 step 10f): the roles, the bodies, one number for
-// one client, numbers from a template, the quick create, the delete, and a database that is busy or a request the .NET app
-// has given up. The cases of ClientNumberTests and NumberTemplateTests of the .NET app are here since they left it.
+// one client, numbers from a template, the quick create, the delete, and a database that is busy or a request whose
+// time is over. The cases of ClientNumberTests and NumberTemplateTests of the .NET app are here since they left it.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -187,7 +187,7 @@ test('a database that stays busy: 503 with a text and nothing saved; any other e
     assert.deepEqual(await busy.send('POST', '', { firstName: 'A' }, { culture: 'de' }), [503, JSON_TYPE, '{"error":"Die Daten werden gerade verwendet. Bitte erneut versuchen."}']);
 });
 
-test('a request the .NET app has given up changes nothing, also when it was waiting for the lock', async (t) => {
+test('a request sent on too long ago or left by its client changes nothing, also when it was waiting for the lock', async (t) => {
     t.after(releaseWrites);
     const f = fixture(t);
     f.client(1, 'C-1', 'Ada', null);

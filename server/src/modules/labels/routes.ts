@@ -1,5 +1,5 @@
 // POST /api/label-sizes (#14): saves the shared label sizes of the Barcode Sheet (sizes.ts), Admin and Manager only. The
-// sign-in, the role and the token are checked before a request gets here (routes/forwarded.ts), the role once more here. The
+// sign-in, the role and the token are checked before a request gets here (routes/table.ts), the role once more here. The
 // page carries the sizes and their revision, so there is no GET. The body:
 //   {"rev": "...", "sizes": [...], "locations": ..., "uncategorized": ..., "categories": {...}}
 // The answers:

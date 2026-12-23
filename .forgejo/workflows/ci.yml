@@ -1,8 +1,4 @@
 # CI for this repository on Forgejo: run the tests, package the Linux app and publish it for the test instance.
-#
-# Forgejo only reads .github/workflows when .forgejo/workflows does not exist, so this file also keeps the
-# upstream workflows (GitHub-only test reporter, Windows installer, GitHub release) from running here.
-# They stay in the tree untouched so that merging from upstream does not conflict.
 
 name: CI
 
@@ -12,10 +8,6 @@ on:
   pull_request:
   # Run by hand on master to publish a commit again.
   workflow_dispatch:
-
-env:
-  DOTNET_NOLOGO: "1"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
   # The TypeScript server in server/ (#65 step 3), on exactly the Node that ships: the image tag and the pin in
@@ -74,22 +66,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # New server features are written in TypeScript, C# only gets fixes (#65): the lines of C# must not grow.
-      - name: C# must not grow
-        run: sh .forgejo/scripts/csharp-lines.sh
-
-      - name: .NET SDK
-        run: sh .forgejo/scripts/dotnet-sdk.sh
-
-      - name: Test
-        run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
-
       # The contract test's own unit tests and its coverage gate need no server; the test itself runs in e2e.yml.
-      # tests/shared-db: every .NET write to a stock table runs in StockTransaction.RunAsync, or is listed with its reason.
-      - name: Test the browser scripts, the route lists, the contract harness and the stock writes
-        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
+      - name: Test the browser scripts, the release scripts and the contract harness
+        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
 
-      # This builds the release for the test instance, without the .NET app (#65 step 13), and starts it. The Node in
+      # This builds the release for the test instance and starts it. The Node in
       # the release, and the Node that builds its server bundle, is the pinned one from fetch-node.sh (SHA256-checked,
       # cached in the runner's tool cache when it has one), not the runner's own Node, which only runs the tests above.
       - name: Package the Linux app
@@ -97,12 +78,12 @@ jobs:
           GIT_SHA: ${{ github.sha }}
         run: sh .forgejo/scripts/package-linux.sh release
 
-      # The route tables of the server must match tests/contract/routes.json: a route that is added, removed or changed is
-      # seen in review (#65). The packed Node reads them, and no port is bound.
+      # The route table of the server must match tests/contract/routes.json: a route that is added, removed or changed is
+      # seen in review (#65). The packed Node reads it, and no port is bound.
       - name: Routes match tests/contract/routes.json
         env:
           SHA: ${{ github.sha }}
-        run: sh .forgejo/scripts/dump-routes.sh --check --front node "release/app-${SHA}.tar.gz"
+        run: sh .forgejo/scripts/dump-routes.sh --check "release/app-${SHA}.tar.gz"
 
       # After all checks on purpose: a green commit means its release is there. .forgejo/deploy polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.

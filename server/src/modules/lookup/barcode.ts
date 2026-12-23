@@ -45,7 +45,7 @@ function insertProduct(db: Db, barcode: string, p: Product, at: Date): Row {
 
 /**
  * The deadline of a lookup request's write: what is left of 12 s (WRITE_DEADLINE_MS, brief 9.4) since started, so the
- * answer comes before the forwarder's 15 s. It runs on the seconds and the clock of the lookups (started is their now()),
+ * visitor gets an answer in that time. It runs on the seconds and the clock of the lookups (started is their now()),
  * as their budget does.
  */
 export const writeLeft = (lookups: Lookups, started: number): { readonly deadlineMs: number } =>

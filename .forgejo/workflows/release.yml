@@ -23,10 +23,6 @@ on:
       # Keep the suffix in step with SUFFIX in .forgejo/scripts/release-version.sh.
       - "v[0-9][0-9].[0-9][0-9][0-9][0-9].[0-9][0-9][0-9][0-9]-il"
 
-env:
-  DOTNET_NOLOGO: "1"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-
 jobs:
   release:
     name: Linux package
@@ -70,28 +66,19 @@ jobs:
       - name: The updater trusts a real signing key
         run: node .forgejo/scripts/check-trusted-keys.mjs
 
-      # The same system packages as the browser tests: the app needs ICU, the smoke starts curl.
+      # The smoke test of the package starts curl.
       - name: System packages
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends libicu76 curl >/dev/null
+          apt-get install -y -qq --no-install-recommends curl >/dev/null
 
       - name: Node is the pinned version
         run: |
           pinned=$(sed -n 's/^NODE_VERSION=//p' .forgejo/scripts/fetch-node.sh)
           [ "$(node --version)" = "v$pinned" ]
 
-      - name: C# must not grow
-        run: sh .forgejo/scripts/csharp-lines.sh
-
-      - name: .NET SDK
-        run: sh .forgejo/scripts/dotnet-sdk.sh
-
-      - name: Test
-        run: dotnet test tests/InventoryStore.Tests/InventoryStore.Tests.csproj --configuration Release
-
-      - name: Test the browser scripts, the route lists, the contract harness, the stock writes and the release scripts
-        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
+      - name: Test the browser scripts, the release scripts and the contract harness
+        run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs
 
       # server/.npmrc sets ignore-scripts: no package runs code while it is installed.
       - name: Test the TypeScript server
@@ -108,7 +95,7 @@ jobs:
         run: sh .forgejo/scripts/package-linux.sh release
 
       - name: Routes match tests/contract/routes.json
-        run: sh .forgejo/scripts/dump-routes.sh --check --front node "release/itemlogistics-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
+        run: sh .forgejo/scripts/dump-routes.sh --check "release/itemlogistics-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
 
       - name: Package, VERSION, manifest and tag agree
         env:

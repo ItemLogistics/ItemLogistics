@@ -1,5 +1,5 @@
-// The OpenAPI document of the Public API (#65 step 7h, 11.6): GET /api/docs/v1/openapi.json. The .NET app forwards it
-// after its docs gate (404 without a body while the api module is off) and still serves the Swagger UI under /api/docs,
+// The OpenAPI document of the Public API (#65 step 7h, 11.6): GET /api/docs/v1/openapi.json. The front
+// answers 404 without a body while the api module is off and serves the Swagger UI under /api/docs (front/api-docs.ts),
 // which reads this document. openapi.json is the document Swashbuckle made for the .NET app, taken once from its answer
 // and edited by hand since: 7h added the 429 RATE_LIMITED answer of each operation and one sentence about it. Change it
 // with the API.

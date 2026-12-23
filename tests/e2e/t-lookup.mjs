@@ -8,8 +8,8 @@
 // view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g;
 // without a network the product modal (a barcode asked nowhere before), the refresh and the safety data lookup say so
 // in both, and a saved sheet is still attached; Clear
-// deletes the saved lookups; a GET to either lookup route answers 405. At the end .NET's log file and its output must
-// not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: the forwarder logs no query string). Nothing
+// deletes the saved lookups; a GET to either lookup route answers 405. At the end the server's log file and its output must
+// not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: no query string is logged). Nothing
 // leaves the machine: the upstream answers on 127.0.0.1 from fixture files.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -159,7 +159,8 @@ up.take();
 
 // A source that hangs: the others answer, the lookup gives up within its budget of 10 s. The fake source measures when
 // Node closes its connection (the budget's own time, 10.5 s at most); the browser's time adds the write, which other
-// workers of ci.sh competing for the CPU can stretch, so it only has to stay below 12 s
+// workers of ci.sh competing for the CPU can stretch, so it only has to stay within the 12 s of the whole request
+// (writeLeft in modules/lookup/barcode.ts)
 await page.goto('/Inventory');
 const hung = await lookUp(HANGS);
 let dropped = await gaveUp(hung);
@@ -349,11 +350,11 @@ ok(errors.length === 0, 'no page errors', errors);
 await de.browser.close();
 await browser.close();
 
-// .NET's log: neither its output nor its log file holds a barcode that was looked up
+// The server's log: neither its output nor its log file holds a barcode that was looked up
 const files = dir => readdirSync(dir).flatMap(f => statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]);
 const logs = [join(H, `.data/log-${port}`), ...files(join(H, `.data/${port}/logs`))];
 const leaked = logs.filter(f => [ISBN, UPC, REFRESH, HANGS, GONE, OFFLINE_UPC, MISS, HANGS_SDS, 'Acetone', 'acetone', 'Xylene', 'Aceton']
   .some(b => readFileSync(f, 'utf8').includes(b)));
-ok(logs.length >= 2 && leaked.length === 0, 'logs: no barcode or chemical name in .NET\'s log', { logs: logs.length, leaked });
+ok(logs.length >= 2 && leaked.length === 0, 'logs: no barcode or chemical name in the server\'s log', { logs: logs.length, leaked });
 rmSync(caDir, { recursive: true, force: true });
 summary();

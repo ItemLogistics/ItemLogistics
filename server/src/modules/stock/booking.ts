@@ -1,5 +1,5 @@
-// A route that books (#65 step 10): what the bookings of items, kits and maintenance have in common. The .NET app checks
-// the sign-in, the role and the token, then forwards. Here, in order:
+// A route that books (#65 step 10): what the bookings of items, kits and maintenance have in common. The front checks
+// the sign-in, the role and the token first (front/visitor.ts, front/token.ts). Here, in order:
 //   1. the database and the role (lib/guard.ts), then whether the module of the route is on: 404 without a body when not;
 //      then who books (visitor.ts): without a readable user 503, nothing is booked
 //   2. the body: one over MAX_BYTES 413 without being parsed; the JSON null 400 empty; one that cannot be read, or has a field of the wrong type, 400 {"error": ...}

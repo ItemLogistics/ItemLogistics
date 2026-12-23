@@ -22,22 +22,14 @@ way in for its test run.
 Which cases are tagged is decided by reading the code, as the checks sit inside the handlers, pages and views. The gate
 `modules.test.mjs` keeps this honest without a server:
 
-- `lib/module-checks.mjs` finds every module check in `src/` (`IsEnabledAsync("x")`, `IsModuleEnabled("x")`, a value
-  of `GetEnabledMapAsync()`, the numbers module's own `IsOnAsync()`) and names its owner: the minimal API route of the
-  nearest `Map...` call before it, else the method it is in, or `view` for a `.cshtml` file. `"checks"` in
-  `modules.json` must list exactly these, so a new check fails the gate until it is listed.
-- `lib/node-module-checks.mjs` does the same for Node: the files under `server/src` that check a module (`moduleOn`,
+- `lib/node-module-checks.mjs` finds the files under `server/src` that check a module (`moduleOn`,
   `isOn`, `moduleRefused`, a value of `enabledMap`, `module` in the route table). `"node"` in `modules.json` must list
   exactly these files. In a file that registers routes the scan also ties each check to its routes, through the helpers
   of that file (`moduleOff`, `whileOn`), and fails until such a route is in `"routes"`, which demands a case. A check
   that asks for a module by a variable, or gives the map another name than `modules`, fails too, unless it is one of the
   known places in `HELPERS`. The header of the file lists the ways to rename the map that the scan sees; a function that
-  takes the map as a parameter with another name and another type than the ones there is not noticed. This half stays when
-  the last C# goes.
-- The route of an owner (a minimal API route, or a page handler such as `OnPostImportCsvAsync` of the inventory page,
-  which is `POST /Inventory?handler=ImportCsv`), and every route in `"routes"`, must have a case tagged with the module
-  or a page in `"pages"` on that route. Of the C# checks `"routes"` has only those the scan cannot tie to a route: helper
-  methods (the number template handlers). Of Node it has every route: the ones the scan asks for, and by hand those whose
+  takes the map as a parameter with another name and another type than the ones there is not noticed.
+- Every route in `"routes"` must have a case tagged with the module or a page in `"pages"` on that route. The list has: the ones the scan asks for, and by hand those whose
   check is in another file than their registration (a view such as the Terminal, the key check of the Public API and its
   documents, a handler of the Reports page). The scan does not tell when such a check is new in a file that is already
   listed under `"node"` for the module: look at the routes that use the file. Listed so far: the webhook Test button and endpoints (step 6), the vendors,

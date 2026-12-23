@@ -2,7 +2,8 @@
 // file csvFile and giveNumbers (true: rows without a SKU get a number of their category's template). It answers {result}:
 // ok:, warn: or error: and the text, which the page shows for ?importResult=. A file refused as a whole is such a result too
 // (import.ts). {error}: 400 for a body that is no form, 413 for a file over the limit, 503 when the database stayed busy or
-// the .NET app has given the request up (guard.ts bookingTime); nothing was imported then.
+// the time for a booking was over (guard.ts bookingTime: 12 s after the front sent the request on, or the client left);
+// nothing was imported then.
 import type { Hono } from 'hono';
 import { empty, jsonError, ok } from '../../lib/answers.ts';
 import { fileText } from '../../lib/csv-read.ts';

@@ -7,7 +7,7 @@
 //   POST /api/v1/consumables/{id:int}/{consume,restock}   {"quantity", "notes"}: the quantity before and after
 //   GET /api/v1/consumables/by-sku/{sku}        the first item of the app's search for the SKU (name order) whose SKU
 //                                               equals it ignoring case; 404 when there is none or it is no consumable
-// The .NET app forwards them without a sign-in. The query is bound first, as the minimal API bound it before its filter
+// The front lets them through without a sign-in. The query is bound first, as the minimal API bound it before its filter
 // (a lowStock that is no bool: 400 without a body), then the key check (check.ts), then the route. A route that fails
 // answers 500 INTERNAL_ERROR in the envelope, as PublicApiFilter's catch did.
 // The order by name: EF read them in SQLite's binary order by Name and Id, then .NET sorted them stably by its culture's

@@ -5,7 +5,7 @@
 //                                      or only shown (a preview, for an item not made yet)
 //   GET /api/sds                       Admin, Manager: every sheet, the newest first, with its item's name
 //   POST /api/sds/{id:int}/delete      Admin, Manager: always {success: true}; also deletes the saved answer of its name
-// The .NET app checks the sign-in, the role and the token, then forwards. Every route needs the module sds (off by
+// The front checks the sign-in, the role and the token first. Every route needs the module sds (off by
 // default; off: 404 without a body). The lookup checks, in this order: itemId bound (missing or no int: the empty 400
 // of Production, also with the module off), the module, the name (blank: 400 "name required"), the item (itemId > 0
 // that does not exist: 404 "Item not found." before going online), PubChem's switch ("This source is switched off."),

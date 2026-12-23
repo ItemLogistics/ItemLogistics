@@ -1,4 +1,4 @@
-// The antiforgery masks of the pages (signin/csrf.ts) against the .NET app's (SessionCsrf.cs): Node unmasks the masks
+// The antiforgery masks of the pages (signin/csrf.ts) against those of the .NET app: Node unmasks the masks
 // .NET wrote (tests/fixtures/csrf-masks.json), and .NET's check, ported here, unmasks Node's. Each mask has 86
 // characters and is new on every render; an anonymous visitor gets the inv_csrf cookie once per request.
 import assert from 'node:assert/strict';

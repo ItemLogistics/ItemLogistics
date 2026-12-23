@@ -1,5 +1,5 @@
 // The routes that change an item (src/modules/stock/item-routes.ts, #65 step 10i): the roles, who books, the bodies, what each
-// answers and refuses, and that a request the .NET app has given up, or a database that stays busy, changes nothing. The
+// answers and refuses, and that a request sent on too long ago or left by its client, or a database that stays busy, changes nothing. The
 // rules themselves: stock-item-write, -delete, -convert and stock-names.test.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -194,7 +194,7 @@ test('a database that stays busy: 503 with the text, nothing changed; any other 
     assert.equal(f.whole(), before);
 });
 
-test('a request the .NET app has given up changes nothing, also when it was waiting for the lock; the same one sent again is made once', async (t) => {
+test('a request sent on too long ago or left by its client changes nothing, also when it was waiting for the lock; the same one sent again is made once', async (t) => {
     t.after(releaseWrites);
     const f = fixture(t);
     const before = f.whole();

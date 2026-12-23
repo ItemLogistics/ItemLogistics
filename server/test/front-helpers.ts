@@ -7,8 +7,7 @@ import { createFront, type FrontParts, type Steps } from '../src/front/pipeline.
 import { requestAddress } from '../src/front/addresses.ts';
 import { openListeners, type Listeners } from '../src/hosting/listen.ts';
 import type { Level } from '../src/log.ts';
-import { FORWARDED } from '../src/routes/forwarded.ts';
-import { HOSTING, type Hosting } from '../src/routes/hosting.ts';
+import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
 import { PATIENT_MS } from './helpers.ts';
 import { texts } from './pages-helpers.ts';
 
@@ -19,7 +18,7 @@ const expression = (pattern: string): RegExp => new RegExp(`^${pattern.split(/(\
     .map((part) => (!part.startsWith('{') ? literal(part) : part.startsWith('{**') ? '.*' : part.includes(':int') ? '-?\\d+' : '[^/]+')).join('')}$`);
 
 /** A simple matcher: a pattern exactly as it is written, the path passed on as it came. */
-export function plainMatcher(table: readonly Hosting[] = [...FORWARDED, ...HOSTING]): Matcher {
+export function plainMatcher(table: readonly RouteEntry[] = ROUTES): Matcher {
     const routes = table.map((entry) => ({ entry, at: expression(entry.pattern) }));
     return (method, path) => {
         const known = routes.filter((r) => r.at.test(path));

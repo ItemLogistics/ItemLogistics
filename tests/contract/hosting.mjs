@@ -18,7 +18,8 @@
 //   file        the file under wwwroot asked for: its bytes and its size are compared, not recorded
 //   on          80 or tls, the ports of an HTTPS start, or plain-on-tls (no TLS to the TLS port)
 //   seen        see seen() in lib/hosting-run.mjs: scheme, host and address the server takes the visitor to have
-//   shell       the names in the frame; timed: how long the answer took and whether the connection was closed
+//   shell       the names in the frame; timed: how long the answer took and, unless it says 'unread', whether the
+//               connection was closed
 //   apart       sent beside the other cases, as it waits
 import { FORWARDED, REDIRECT, SSL } from './lib/hosting-proxy-cases.mjs';
 import { INTERNAL } from './lib/hosting-internal-cases.mjs';
@@ -53,7 +54,7 @@ const PATHS = [
         'api': '/api/vendors', 'api-other-case': '/API/Vendors/', 'api-double': '/api//vendors',
     }).map(([name, target]) => get(name, target, { as: BOTH })),
     get('empty-target', '/', { as: BOTH, head: 'GET  HTTP/1.1\r\nHost: 127.0.0.1:5051\r\n\r\n' }),
-    // {id:int}: a 32-bit number, as .NET reads one
+    // {id:int}: a 32-bit number
     ...Object.entries({
         'id': `${F.vendor}`, 'id-zeros': `000${F.vendor}`, 'id-plus': `+${F.vendor}`, 'id-minus': '-1', 'id-escaped': '%31', 'id-space': `${F.vendor}%20`,
         'id-max': '2147483647',

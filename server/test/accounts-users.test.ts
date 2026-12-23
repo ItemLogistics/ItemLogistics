@@ -1,4 +1,4 @@
-// The rules of the user accounts (accounts/users.ts, #65 step 11d): the cases of SignInStampTests.cs and NewUserRulesTests.cs,
+// The rules of the user accounts (accounts/users.ts, #65 step 11d): the cases of the .NET tests SignInStampTests and NewUserRulesTests,
 // then what they did not have: one active admin always stays, the protected account, the lines of
 // the activity log, and what goes with a deleted account. What the forms make of it is in settings-users.test.ts.
 import assert from 'node:assert/strict';

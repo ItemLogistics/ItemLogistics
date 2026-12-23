@@ -9,7 +9,7 @@ export type TabName = 'stock' | 'checkout' | 'lost' | 'inventory' | 'kits' | 're
 /** The roles that may open the page. */
 export const REPORT_READERS = ['Admin', 'Manager', 'Viewer'] as const;
 
-/** The names of ?handler= on the page (routes/forwarded.ts). */
+/** The names of ?handler= on the page (routes/table.ts). */
 export const HANDLERS = ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'] as const;
 export type Handler = (typeof HANDLERS)[number];
 

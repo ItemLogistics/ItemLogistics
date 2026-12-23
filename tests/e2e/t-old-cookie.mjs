@@ -1,11 +1,11 @@
-// t-old-cookie.mjs <port>: the sign-in cookie of releases before #65 step 5, .AspNetCore.Cookies, with the server without .NET
-// in front (APP_FRONT=node, #65 step 13b). It is no sign-in there: a browser that has only that one gets the sign-in page and
+// t-old-cookie.mjs <port>: the sign-in cookie of releases before #65 step 5, .AspNetCore.Cookies, with a server without .NET
+// (#65 step 13b). It is no sign-in there: a browser that has only that one gets the sign-in page and
 // keeps the cookie, which counts again after a rollback, and no row in Sessions is made. A new sign-in and a sign-out delete
 // it with all its chunks. Real old cookies are tried by the container tests n1-update and n1-keep-data (docs/linux-tests.md).
 import { open, ok, summary, launch, dbFile, session, PASS } from './lib.mjs';
 import { execFileSync } from 'child_process'; import { randomBytes } from 'crypto'; import { readFileSync } from 'fs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, base = `http://localhost:${port}`, file = dbFile(port), OLD = '.AspNetCore.Cookies';
-execFileSync(H + 'app.sh', ['start', readFileSync(H + `.data/wt-${port}`, 'utf8').trim(), String(port)], { env: { ...process.env, APP_FRONT: 'node' } });
+execFileSync(H + 'app.sh', ['start', readFileSync(H + `.data/wt-${port}`, 'utf8').trim(), String(port)]);
 { const s = await open(port); await s.browser.close(); } // the test admin exists
 const rows = () => { const d = new DatabaseSync(file, { readOnly: true, timeout: 20000 }); try { return d.prepare('SELECT count(*) n FROM Sessions').get().n; } finally { d.close(); } };
 const browser = await launch();

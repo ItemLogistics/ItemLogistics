@@ -261,7 +261,7 @@ export async function scanRound(file, baseUrl, admin, n, got) {
     return { ok: problems.length === 0, during };
 }
 
-// The notes of an item's records (those of a scanned list have none), and where its counters differ from its open and lost records (as StockCounterCheck.cs)
+// The notes of an item's records (those of a scanned list have none), and where its counters differ from its open and lost records (as server/src/stock/counter-check.ts)
 function stockOf(file, itemId) {
     const db = open(file);
     try {

@@ -1,6 +1,5 @@
 // Nothing goes online that the card "Connections to the internet" (Settings > General, modules/settings/internet-list.ts) does
-// not show (#65 steps 7f and 11f; InternetConnectionTests.cs before, which still reads the .cs and .cshtml files and has the
-// same two lists):
+// not show (#65 steps 7f and 11f):
 // - every address of another server in the source, in the scripts, styles and pages of wwwroot and in the user guide is
 //   one of CONNECTIONS, which the card shows, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
 // - every file of server/src that can open a connection is named in CALLS with its row of the card, or with why it
@@ -21,8 +20,6 @@ const ROOT = new URL('../..', import.meta.url).pathname;
 const SRC = join(ROOT, 'server/src');
 const WEBROOT = join(ROOT, 'src/InventoryStore.App/wwwroot');
 const DOCS = join(ROOT, 'docs');
-// Until the .NET app goes
-const CSHARP = join(ROOT, 'tests/InventoryStore.Tests/InternetConnectionTests.cs');
 const CARD = readFileSync(join(WEBROOT, 'js/lookup-sources.js'), 'utf8');
 const ADDRESS = /\b(?:https?|wss?):\/\/([a-zA-Z0-9.-]+[a-zA-Z0-9])/g;
 const isLocal = (host: string): boolean => /^[\d.]+$/.test(host);
@@ -125,15 +122,6 @@ function unknownHosts(all: readonly string[]): string[] {
         .map(([file, host]) => `${file}: ${host}`);
     return [...new Set(found)];
 }
-
-test('the two lists are the ones of the C# test, as long as there is one', { skip: !existsSync(CSHARP) }, () => {
-    const source = readFileSync(CSHARP, 'utf8');
-    for (const [name, list] of [['Connections', CONNECTIONS], ['OnlyMentioned', ONLY_MENTIONED]] as const) {
-        const m = source.match(new RegExp(`\\b${name}\\s*=\\s*\\[([^\\]]*)\\];`));
-        assert.ok(m !== null, `${name} not found in InternetConnectionTests.cs`);
-        assert.deepEqual([...m[1]!.replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]+)"/g)].map((q) => q[1]!), list, name);
-    }
-});
 
 test('every host the Node code names is a connection of the card or only mentioned', () => {
     const all = files(SRC);

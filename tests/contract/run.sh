@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # run.sh [record]: the contract test against the app of this worktree, on PORT (default 7190).
-#   1. builds the app and starts it on a fresh database (tests/e2e/app.sh)
+#   1. starts the app on a fresh database (tests/e2e/app.sh; the bundle must be built: cd server && npm run build)
 #   2. creates the first admin through /Auth/Setup (first-admin.mjs), after comparing the first-run page with
 #      expected/first-run.json, or with "record" recording it; a run stops when no admin could be made, and with a
 #      different first-run page unless CONTRACT_TARGET=next
 #   3. stops the app, seeds the database and the local API key (seed-contract.mjs)
 #   4. phase A: starts the app again and compares every case with expected/ (live/contract.test.mjs) and the headers of
-#      lib/headers.mjs (the routes and pages that move to Node, and pages whose frame it writes) with
-#      expected/headers.json, then checks the token of a page (live/headers.test.mjs), one file after the other, so
+#      lib/headers.mjs with expected/headers.json, then checks the token of a page (live/headers.test.mjs), one file after the other, so
 #      that the sign-ins of each come in a fixed order (the dashboard and the activity report show them), or with
 #      "record" rewrites expected/ (record.mjs)
 #   5. phase B: stops the app, adds the rows of the allowed writes (seed-contract.mjs ... writes), copies the data
@@ -24,13 +23,13 @@
 #      Then the fresh run (run-fresh.sh, not with "record"): the app on a fresh database once more, for the first-run setup,
 #      the guide's files, the largest allowed request and the limits of an API key.
 #   7. phase H (#65 step 12): stops the app and runs hosting.sh, the front door records (hosting.mjs), with "record" too;
-#      it starts the app itself, on port 5051, once per setting. expected/hosting.json holds what .NET answered.
+#      it starts the app itself, on port 5051, once per setting.
 #   8. the direct run (#65 step 11, run-direct.sh): stops the app and compares or records the write area settings-network
 #      against an app of its own without the reverse proxy in front, where the network tab of Settings has its forms
 #      Both take ports of their own and share nothing with the phases before; HOSTING=0 leaves them out: CI runs them beside this script.
 # Each start of the app overwrites tests/e2e/.data/log-<port>, so the logs of phases A and B are kept beside it as
 # log-<port>-phase-a, log-<port>-phase-b and log-<port>-phase-l (CI keeps log-* of a failed run).
-# The app runs without a locale (LC_ALL=C.UTF-8), as in CI: .NET sorts the /api/v1 list by the process culture.
+# The app runs without a locale (LC_ALL=C.UTF-8), as in CI.
 # Its time zone is UTC (TZ), as in CI: without a zone in the settings the reports count their days in the process zone.
 # With CHECK_WRITES=1 the database is saved before step 4 and compared after it, before phase B writes (db-writes.mjs):
 # the run fails if a case of phase A changed a row. The app is stopped at the end, also when a step fails or the run is
@@ -39,9 +38,6 @@
 # "Intended changes"), and phase B runs also when phase A failed, so one run shows every intended change; record is
 # refused then, as expected/ holds today's answers only, and so is CONTRACT_STEP without CONTRACT_TARGET=next. When
 # phase A failed, the CHECK_WRITES compare is skipped (a failed case may have stopped halfway) and the run says so.
-# The server without .NET in front answers (APP_FRONT=node, the default since #65 step 13). The run leaves out a
-# case without a route in its tables (lib/front.mjs) and prints how many: 0. It fails when an answer differs.
-# record takes APP_FRONT=dotnet, since expected/ must hold every case; without it a test run asks .NET.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -49,26 +45,15 @@ root=$(cd "$H/../.." && pwd)
 port=${PORT:-7190}
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CONTRACT_TARGET=next] [UPSTREAM_PORT=...] run.sh [record]" >&2; exit 2 ;; esac
-# The records are what .NET answered, so only it makes them
-export APP_FRONT=${APP_FRONT:-$([ "$mode" = record ] && echo dotnet || echo node)}
 target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
-[ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "run.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
 failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
 
-# The three test files of a run with APP_FRONT=node each add a line to it
-export LEFT_OUT_FILE="$E/.data/$port-left-out"
-rm -f "$LEFT_OUT_FILE"
-left_out() {
-  [ -f "$LEFT_OUT_FILE" ] || return 0
-  echo "APP_FRONT=node: $(awk '{ n += $1 } END { print n }' "$LEFT_OUT_FILE") requests left out in all, Node does not answer their routes yet"
-  rm -f "$LEFT_OUT_FILE"
-}
-trap '"$E/app.sh" stop "$port"; left_out;rm -rf "$copy" "$upstream"' EXIT
+trap '"$E/app.sh" stop "$port"; rm -rf "$copy" "$upstream"' EXIT
 trap 'exit 130' INT TERM
 
 "$E/app.sh" start "$root" "$port" fresh
@@ -122,6 +107,6 @@ if [ "$mode" = test ]; then
 fi
 if [ "${HOSTING:-1}" != 0 ]; then
   "$H/hosting.sh" "$mode" || failed=$?
-  PORT=$port APP_FRONT= "$H/run-direct.sh" "$mode" || failed=$?
+  PORT=$port "$H/run-direct.sh" "$mode" || failed=$?
 fi
 exit $failed

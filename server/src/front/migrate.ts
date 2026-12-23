@@ -1,4 +1,4 @@
-// The migrate command as `start` runs it before anything opens the database (#65 step 12, PR 12b-1; NodeMigrate.cs): a
+// The migrate command as `start` runs it before anything opens the database (#65 step 12, PR 12b-1): a
 // process of its own, so that a crash in SQLite is one clear line and the event loop stays free for a signal.
 //   node --disable-sigusr1 <server file> migrate --db <file>
 // Its JSON lines go to this server's log at their level (migrate-cli.ts).

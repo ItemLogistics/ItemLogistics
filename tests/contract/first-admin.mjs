@@ -6,7 +6,7 @@
 // them and, after creating the admin, exits 3 on a difference (the admin exists then, so run.sh can go on with
 // CONTRACT_TARGET=next). A page that cannot be recorded at all (no frame to split, one asset with two ?v=) is such a
 // difference too when comparing; when recording it stops the script before the admin. Without FIRST_RUN it only
-// creates the admin (tests/bench, tests/node-host).
+// creates the admin (tests/bench).
 import { writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { Jar, afToken, send } from './lib/http.mjs';

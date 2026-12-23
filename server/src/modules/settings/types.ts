@@ -25,7 +25,7 @@ export interface SettingsDeps extends PageDeps {
     readonly now: () => number;
 }
 
-/** The signed-in account, as the .NET app names it (visitor.ts), with its roles. */
+/** The signed-in account, as the front names it (visitor.ts), with its roles. */
 export interface Visitor extends Account {
     readonly roles: readonly string[];
 }

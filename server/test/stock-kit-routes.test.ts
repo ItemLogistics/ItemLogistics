@@ -1,5 +1,5 @@
 // The routes of the kits and of the maintenance (src/modules/stock/kit-routes.ts and maintenance-routes.ts, #65 step 10e):
-// the roles, the modules, who books, the bodies, the answers, the refusals, and a request the .NET app has given up. The
+// the roles, the modules, who books, the bodies, the answers, the refusals, and a request sent on too long ago or left by its client. The
 // rules behind them: stock-kit-book, stock-kit-count and stock-maintenance; what every booking has: stock-book-routes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -151,7 +151,7 @@ test('the maintenance: planned, out, back', async (t) => {
     assert.equal(rows(f.file, 'SELECT LastMaintainedDate AS d FROM MaintenanceSchedules')[0]!['d'], null, 'no date is guessed');
 });
 
-test('a request the .NET app has given up books nothing', async (t) => {
+test('a request sent on too long ago or left by its client books nothing', async (t) => {
     const f = fixture(t);
     await f.take();
     const before = f.everything(), itemId = f.drill, kitCheckoutId = 1, member = { kitId: f.kit, componentItemId: f.drill, quantity: 1 };

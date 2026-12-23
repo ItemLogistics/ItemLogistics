@@ -40,7 +40,7 @@ test('the tunnel starts with the server and ends with it, after a signal as afte
         standIn(join(data, 'tools', 'cloudflared'), `echo tunnel >>'${steps}'; echo "$TUNNEL_TOKEN" >'${got}'; sleep 300 &\necho $$ >>'${pids}'; echo $! >>'${pids}'; wait`);
         standIn(join(data, 'bin', 'systemd-notify'), `sleep 1; echo ready >>'${steps}'`);
         const port = await freePort();
-        const running = start(CHILD, { key: null, args: [], env: { INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: data,
+        const running = start(CHILD, { env: { INVENTORYSTORE_DATA: data, INVENTORYSTORE_PROXY_PORT: String(port), ITEMLOGISTICS_NODE_OUTBOUND: 'loopback', COZART_LOG_DIR: data,
             NOTIFY_SOCKET: join(data, 'none'), PATH: `${join(data, 'bin')}:${process.env['PATH']}` } });
         t.after(() => running.kill());
         await running.ready;
