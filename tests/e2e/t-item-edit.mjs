@@ -51,7 +51,8 @@ await convert(); await view.waitFor({ timeout: 10000 }); ok(item().ItemType === 
 await send('/api/inventory/checkout', { itemId: id, quantity: 1, checkedOutBy: 'Sam' }); await convert();
 await alert.filter({ hasText: 'Cannot convert: 1 unit is currently checked out.' }).waitFor({ timeout: 10000 }); ok(item().ItemType === 1, 'one is checked out: not converted, and the window says why');
 await page.goto('/Inventory'); await page.locator(`[onclick="confirmDelete(this)"][data-item-id="${id}"]`).first().evaluate(b => new Promise(done => { document.getElementById('deleteModal').addEventListener('shown.bs.modal', () => done(), { once: true }); confirmDelete(b); }));
-await page.evaluate(() => document.getElementById('deleteForm').requestSubmit()); await page.locator('.alert').filter({ hasText: 'This item cannot be deleted: 1 piece is checked out.' }).waitFor({ timeout: 10000 });
+await page.evaluate(() => document.getElementById('deleteForm').requestSubmit()); const refusal = page.locator('.alert').filter({ hasText: 'This item cannot be deleted: 1 piece is checked out.' }); await refusal.waitFor({ timeout: 10000 });
+await page.waitForTimeout(4500); ok(await refusal.isVisible(), 'the reason stays until it is closed');
 ok(item().CheckedOutCount === 1, 'nor deleted, and the page says why');
 // Twice in the same moment, without a button: sent once. Counted are the requests and the rows
 const sent = []; page.on('request', r => { if (r.method() === 'POST') sent.push(new URL(r.url()).pathname); });
