@@ -7,6 +7,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { dashboardSummary, sumOf } from '../src/modules/dashboard/summary.ts';
 import { checkoutList } from '../src/modules/reports/data/checkout-list.ts';
 import { jobReport, jobUnits, NO_JOB_FILTER, units } from '../src/modules/reports/data/jobs.ts';
+import { NONE } from '../src/modules/labels/sizes.ts';
 import { itemLabels } from '../src/modules/reports/data/labels.ts';
 import { lostReport, writtenOffReport } from '../src/modules/reports/data/lost.ts';
 import { stockReport } from '../src/modules/reports/data/stock.ts';
@@ -44,7 +45,7 @@ test('a sum is exact beyond the int range, in any order', () => {
 test('the stock report and the barcode sheet built on it', async (t) => {
     const report = stockReport(await seeded(t).read((db) => reportItems(db)));
     assert.equal(report.totalQuantity, TWICE);
-    assert.equal(itemLabels(report).labels.length, 2);
+    assert.equal(itemLabels(report, NONE).labels.length, 2);
 });
 
 test('the lost and the written-off pieces', async (t) => {

@@ -203,16 +203,18 @@ test('each request is one read transaction and reads only the tables of its tab'
         },
     };
     const server = app(watched);
-    const tables = async (query: string): Promise<string[]> => {
+    const tables = async (query: string, options?: Ask): Promise<string[]> => {
         [reads, statements] = [0, []];
-        const res = await server.request(request(query));
+        const res = await server.request(request(query, options));
         await res.arrayBuffer();
         assert.deepEqual([res.status, reads], [200, 1], query);
         return [...new Set(statements.flatMap((sql) => [...sql.matchAll(/(?:FROM|JOIN)\s+"(\w+)"/g)].map((m) => m[1]!)))].filter((n) => n !== 'AppSettings').sort();
     };
     for (const tab of MANAGED) assert.deepEqual(await tables(`?tab=${tab}`), [], tab);
     assert.deepEqual(await tables('?tab=activity'), ['ActivityLogs']);
-    assert.deepEqual(await tables('?tab=barcodes&show=locations'), ['Locations']);
+    // The categories are for the window with the label sizes, which a Viewer does not have
+    assert.deepEqual(await tables('?tab=barcodes&show=locations'), ['Categories', 'Locations']);
+    assert.deepEqual(await tables('?tab=barcodes&show=locations', { roles: 'Viewer' }), ['Locations']);
     assert.deepEqual(await tables('?tab=reconcile'), ['InventoryItems', 'KitCheckouts', 'KitConsumableAllocations']);
     for (const tab of ['stock', 'inventory', 'kits', 'expiry', 'barcodes'])
         assert.deepEqual(await tables(`?tab=${tab}`), ['Categories', 'InventoryItems', 'KitComponents'], tab);
@@ -356,4 +358,81 @@ test('the rows: marked, escaped and with the dates of the site\'s zone', async (
     assert.match(await text('?tab=reconcile'), new RegExp(`onclick="openReconcile\\(${back}\\)"`));
     assert.match(await text('?tab=jobs', { lang: 'de' }), /51 Ausleihen, insgesamt \d+ T\. \d+ Std\./);
     assert.match(await text('?tab=barcodes'), /data-sku-val="S-1" data-location="" data-pick="">/);
+});
+
+/** The Barcode Sheet with these label sizes saved: its cards with their sizes, the select, and the block of the window. */
+async function sheet(get: ReturnType<typeof serve>, query = '', options?: Ask) {
+    const page = await (await get(`?tab=barcodes${query}`, options)).text();
+    return {
+        page,
+        cards: [...page.matchAll(/data-sku-val="([^"]*)" data-location="[^"]*" data-pick="[^"]*"( data-size="([^"]*)")?>/g)].map((m) => [m[1], m[3] ?? null]),
+        options: [...(page.match(/<select id="label-format"[\s\S]*?<\/select>/)?.[0] ?? '').matchAll(/<option (.*?)<\/option>/g)].map((m) => m[1]),
+        groups: page.includes('id="label-groups"'),
+        edit: page.includes('id="label-sizes-edit"'),
+        script: /<script src="\/js\/label-sizes\.js\?v=/.test(page),
+        block: JSON.parse(page.match(/<script type="application\/json" id="label-sizes">(.*?)<\/script>/)?.[1] ?? 'null') as unknown,
+    };
+}
+
+test('the Barcode Sheet without shared label sizes (#14): only Admin and Manager get the window, a Viewer nothing new', async (t) => {
+    const seed = reportDb(t);
+    const get = serve(seed);
+    // Without a label there is only the notice
+    const empty = await sheet(get);
+    assert.deepEqual([empty.edit, empty.script, empty.block], [false, false, null]);
+    seed.add('Categories', { Id: 3, Name: 'Tools' });
+    seed.add('InventoryItems', { Name: 'a', SKU: 'S-1', CategoryId: 3 });
+    seed.add('Locations', { Id: 1, Name: 'Shelf' });
+    for (const query of ['', '&show=locations']) {
+        for (const roles of ['Admin', 'Manager']) {
+            const { cards, options, groups, edit, script, block } = await sheet(get, query, { roles });
+            assert.deepEqual([cards.map(([, size]) => size), options, groups, edit, script], [[null], [], false, true, true], roles);
+            assert.deepEqual(block, { rev: '', sizes: [], locations: null, uncategorized: null, categories: {}, categoryList: [{ id: 3, name: 'Tools' }] }, roles);
+        }
+        const { page } = await sheet(get, query, { roles: 'Viewer' });
+        assert.doesNotMatch(page, /label-(?:format|groups|sizes)|data-size/);
+    }
+});
+
+test('the Barcode Sheet with shared label sizes (#14): each label with its own, the select in the language, the window only for Admin and Manager', async (t) => {
+    const seed = reportDb(t);
+    const get = serve(seed);
+    const hostile = `<b>"&'`, escaped = '&lt;b&gt;&quot;&amp;&#39;';
+    for (const [Id, Name] of [[3, hostile], [4, 'Paint'], [5, 'Bolts']] as const) seed.add('Categories', { Id, Name });
+    for (const [Name, CategoryId] of [['a', 3], ['b', 4], ['c', null], ['d', 5]] as const) seed.add('InventoryItems', { Name, SKU: Name, CategoryId });
+    seed.add('Locations', { Id: 1, Name: 'Shelf' });
+    const sizes = [{ name: hostile, width: 62.5, height: 29 }, { name: 'Box', width: 100, height: 60 }];
+    const save = (more: Record<string, unknown>): void => {
+        const Value = JSON.stringify({ sizes, locations: null, uncategorized: null, categories: {}, ...more });
+        seed.run(`DELETE FROM AppSettings WHERE "Key" = 'labels.sizes'`);
+        seed.add('AppSettings', { Key: 'labels.sizes', Value });
+    };
+    save({ locations: 'Box', uncategorized: 'Box', categories: { 3: hostile, 5: 'Box' } });
+
+    for (const roles of ['Admin', 'Manager', 'Viewer']) {
+        const items = await sheet(get, '', { roles });
+        assert.deepEqual(items.cards, [['a', escaped], ['b', null], ['c', 'Box'], ['d', 'Box']], roles);
+        assert.deepEqual(items.options, ['value="">Own size', `value="${escaped}" data-width="62.5" data-height="29">${escaped} (62.5 × 29 mm)`,
+            'value="Box" data-width="100" data-height="60">Box (100 × 60 mm)'], roles);
+        assert.doesNotMatch(items.page, /<b>"/);
+        const editor = roles !== 'Viewer';
+        assert.deepEqual([items.groups, items.edit, items.script, items.block !== null], [true, editor, editor, editor], roles);
+        const places = await sheet(get, '&show=locations', { roles });
+        assert.deepEqual([places.cards, places.options, places.groups, places.block], [[['LOC00001', 'Box']], items.options, true, items.block], roles);
+    }
+    const { block, options } = await sheet(get, '', { lang: 'de' });
+    assert.deepEqual(options.map((o) => o!.split('>')[1]), ['Eigene Größe', `${escaped} (62,5 × 29 mm)`, 'Box (100 × 60 mm)']);
+    const { rev, ...rest } = block as { rev: string };
+    assert.match(rev, /^[0-9a-f]{16}$/);
+    assert.deepEqual(rest, { sizes, locations: 'Box', uncategorized: 'Box', categories: { 3: hostile, 5: 'Box' },
+        categoryList: [{ id: 3, name: hostile }, { id: 5, name: 'Bolts' }, { id: 4, name: 'Paint' }] });
+
+    // Sizes that no label has: the select, but no line of buttons
+    save({ locations: 'Box' });
+    const none = await sheet(get);
+    assert.deepEqual([none.options.length, none.groups, none.cards.every(([, size]) => size === null)], [3, false, true]);
+    // A text edited by hand that cannot be read: the sheet as without sizes, and its revision, so that a save replaces it
+    seed.run(`UPDATE AppSettings SET "Value" = '{broken' WHERE "Key" = 'labels.sizes'`);
+    const broken = await sheet(get);
+    assert.deepEqual([broken.options, broken.groups, (broken.block as { rev: string }).rev.length], [[], false, 16]);
 });

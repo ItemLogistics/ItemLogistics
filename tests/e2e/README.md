@@ -101,6 +101,9 @@ with its minutes (in English and German) and the right password refused too; ano
 a browser that signed in to the account before still sign in; the app log names the wait once, without the account.
 With mail set up for a moment (8i), after 5 reset requests for the account the next gets the forgot page's wait text in
 both languages, while the browser that signed in before still gets the confirmation.
+`t-label-sizes` checks the shared label sizes of the Barcode Sheet (#14): an Admin makes sizes and says which labels use
+which, a Manager changes one while the Admin's window is open, a Viewer only chooses; the buttons with their numbers, the
+search, the remembered choice, the labels of locations, and a sign-in that ended while the window was open.
 
 - `app.sh start <worktree> <port> [fresh]` / `app.sh stop <port>`: build and run one copy of the app. Its data is in
   `.data/<port>`, its log and pid in `.data/log-<port>` and `.data/pid-<port>`. It cannot reach out: `ssh` and

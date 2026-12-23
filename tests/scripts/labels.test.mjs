@@ -1,4 +1,5 @@
-// The labels for a label printer with 300 dpi (#14): bars and squares of whole dots, and the same codes fit as at 203 dpi.
+// The labels for a label printer with 300 dpi (#14): bars and squares of whole dots, and the same codes fit as at 203 dpi;
+// and how many labels belong to each shared size.
 // scripts.test.mjs holds the tests for 203 dpi. Run with: node --test tests/scripts/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ function load() {
     return page;
 }
 
-const { labelLayout } = load();
+const { labelLayout, labelGroups } = load();
 const layout = (code, width, height, kind, dpi) => labelLayout({ name: 'Drill', place: 'A1', code }, { width, height }, kind, dpi);
 const DOT = 25.4 / 300;
 const LONG = 'AB-CDEF-GHIJK-XYZ';
@@ -77,4 +78,14 @@ test('the same codes fit at 203 and at 300 dpi', () => {
     for (const [text, width, height, kind] of grid())
         assert.equal(layout(text, width, height, kind, 300).module > 0, layout(text, width, height, kind, 203).module > 0,
             `${text.length} characters, ${width} x ${height} mm, ${kind}`);
+});
+
+test('labels are counted by size, in the order of the sizes, and the rest has none', () => {
+    const count = (names, ...sizes) => JSON.parse(JSON.stringify(labelGroups(names, sizes.map(size => ({ size })))));
+    assert.deepEqual(count(['Small', 'Shelf', 'Box'], 'Box', 'Small', undefined, 'Box', 'Gone'),
+        { groups: [{ name: 'Small', count: 1 }, { name: 'Box', count: 2 }], rest: 2 });
+    assert.deepEqual(count(['Small'], 'Small', 'Small'), { groups: [{ name: 'Small', count: 2 }], rest: 0 });
+    assert.deepEqual(count(['Small'], undefined, 'small'), { groups: [], rest: 2 });
+    assert.deepEqual(count(['Small']), { groups: [], rest: 0 });
+    assert.deepEqual(count([], undefined), { groups: [], rest: 1 });
 });

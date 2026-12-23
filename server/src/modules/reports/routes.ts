@@ -33,7 +33,7 @@ import { checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv } from './csv.ts
 import { activityReport } from './data/activity.ts';
 import { checkoutList } from './data/checkout-list.ts';
 import { jobReport } from './data/jobs.ts';
-import { itemLabels, locationLabels } from './data/labels.ts';
+import { itemLabels, locationLabels, sheetSizes } from './data/labels.ts';
 import { clientNames } from './data/lookups.ts';
 import { lostReport, writtenOffReport } from './data/lost.ts';
 import { maintenanceReport } from './data/maintenance.ts';
@@ -82,8 +82,9 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
         case 'expiry': return expiryTab(ctx, expiryReport(await reportItems(db), day));
         case 'barcodes': {
             const { locations, pick } = query.labels;
-            return barcodesTab(ctx, locations ? { locations, labels: locationLabels(db, lang, pick), withoutSku: 0 }
-                : { locations, ...itemLabels(stockReport(await reportItems(db))) });
+            const shared = sheetSizes(db, lang, ctx.roles.some((r) => r === 'Admin' || r === 'Manager'));
+            return barcodesTab(ctx, locations ? { locations, shared, labels: locationLabels(db, lang, pick, shared.sizes), withoutSku: 0 }
+                : { locations, shared, ...itemLabels(stockReport(await reportItems(db)), shared.sizes) });
         }
         case 'activity': return activityTab(ctx, query.activity, await activityReport(db, query.activity, { zone, signal }));
         case 'valuation': return valuationTab(ctx);
