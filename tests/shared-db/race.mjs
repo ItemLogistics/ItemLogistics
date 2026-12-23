@@ -69,8 +69,11 @@ if (!isMainThread) {
     Atomics.wait(start, 0, 0);
     const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
     for (let n = 0; n < count; n++) {
-        // Spread over the time the app needs, as requests arrive at a server
-        pause(Math.random() * gap);
+        // Spread over the time the app needs, as requests arrive at a server. The second half waits for the app's first
+        // answer: beside many sign-ins the app needs longer for it than all of these take, and nothing would overlap.
+        const late = n >= count / 2;
+        if (late) Atomics.wait(start, 1, 0, 10_000);
+        pause(Math.random() * (late ? gap / 5 : gap));
         const t0 = performance.now();
         let tries = 0, error = null;
         for (;;) {
@@ -138,20 +141,22 @@ async function nodeWorkers(file, id, workers, count, start) {
         t.on('message', m => m.results && resolve(m.results)); t.once('error', reject);
     }));
 }
-const go = start => {
-    Atomics.store(start, 0, 1);
-    Atomics.notify(start, 0);
+// start: [0] the workers begin, [1] the app has answered its first booking (or none is waited for)
+const set = (start, i) => {
+    Atomics.store(start, i, 1);
+    Atomics.notify(start, i);
 };
 
 // The first admin through the setup page (its form after its token and cookie) while every worker books `bookings`
 // times; false with the reasons printed when it did not answer 302 to / within 10 s or the file holds other than one account
 async function setupDuringBookings(file, baseUrl, id, bookings, workers) {
-    const start = new Int32Array(new SharedArrayBuffer(4));
+    const start = new Int32Array(new SharedArrayBuffer(8));
     const done = await nodeWorkers(file, id, workers, () => bookings, start);
     const page = await fetch(`${baseUrl}/Auth/Setup`);
     const csrf = page.headers.getSetCookie().find(c => c.startsWith('inv_csrf='))?.split(';')[0];
     const token = (await page.text()).match(/name="__RequestVerificationToken" type="hidden" value="([^"]+)"/)?.[1];
-    go(start);
+    set(start, 1);
+    set(start, 0);
     await sleep(100); // the bookings are under way
     const s = performance.now();
     const res = await fetch(`${baseUrl}/Auth/Setup`, {
@@ -275,11 +280,11 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
     const before = state(), mark = lastId(db), seen = got.length;
 
     // The workers open their connections first and wait; then both sides start at the same moment.
-    const start = new Int32Array(new SharedArrayBuffer(4));
+    const start = new Int32Array(new SharedArrayBuffer(8));
     const per = Math.ceil(bookings / workers);
     const done = await nodeWorkers(file, id, workers, w => Math.max(0, Math.min(per, bookings - w * per)), start);
     const t0 = performance.now();
-    go(start);
+    set(start, 0);
     const signedIn = signIns(baseUrl, signinCount);
     const reset = signinCount ? resetOnce(file, baseUrl, n) : null;
     const app = await Promise.all(Array.from({ length: bookings }, async () => {
@@ -290,6 +295,7 @@ async function round(file, baseUrl, id, n, bookings, workers, got, signinCount) 
                 body: JSON.stringify({ quantity: 1, notes: 'race' }),
             });
             const text = await res.text();
+            set(start, 1);
             return { ok: res.status === 200, error: res.status === 200 ? null : `${res.status} ${text.slice(0, 200)}`, ms: performance.now() - s };
         } catch (e) { return { ok: false, error: e.message, ms: performance.now() - s }; }
     }));
