@@ -101,14 +101,14 @@ jobs:
           npm run typecheck
           npm test
 
-      # Builds the release once, starts it twice (Node mode on and off) and packs it; see the script.
+      # Builds the release once, starts it and packs it; see the script.
       - name: Package the Linux app
         env:
           GIT_SHA: ${{ steps.version.outputs.commit }}
         run: sh .forgejo/scripts/package-linux.sh release
 
       - name: Routes match tests/contract/routes.json
-        run: sh .forgejo/scripts/dump-routes.sh --check "release/itemlogistics-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
+        run: sh .forgejo/scripts/dump-routes.sh --check --front node "release/itemlogistics-${{ steps.version.outputs.version }}-linux-x64.tar.gz"
 
       - name: Package, VERSION, manifest and tag agree
         env:

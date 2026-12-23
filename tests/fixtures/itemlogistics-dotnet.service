@@ -1,0 +1,59 @@
+# The ItemLogistics app. install.sh copies it to /etc/systemd/system; site settings go into drop-ins in
+# /etc/systemd/system/itemlogistics.service.d/ (airgap.conf from install.sh, hosted.conf for a reverse proxy), which an
+# update never touches. Layout and rules: docs/offline-updates.md, section 4.1.
+
+[Unit]
+Description=ItemLogistics
+# The resume unit finishes an update that a power cut ended before the app may start; if it fails, the app stays down.
+Requires=itemlogistics-update-resume.service
+After=network.target itemlogistics-update-resume.service
+
+[Service]
+# Readiness comes from the app's systemd integration, after the database is set up.
+Type=notify
+User=itemlogistics
+Group=itemlogistics
+WorkingDirectory=/opt/itemlogistics/current
+ExecStart=/opt/itemlogistics/current/InventoryStore.App
+# "Restart Service" in the app is a clean exit.
+Restart=always
+RestartSec=5
+# The first start after an update upgrades the database before it reports ready.
+TimeoutStartSec=15min
+
+# The data folder: database, sign-in keys, certificates and the log file. Closed to other local accounts.
+StateDirectory=itemlogistics
+StateDirectoryMode=0750
+UMask=0027
+Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# /var/log is read-only under ProtectSystem=strict; the journal gets the same lines.
+Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs
+
+# HTTPS binds ports 80 and 443. In proxy mode (hosted.conf) the app binds only its proxy port.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Hardening. The bundled Node server (node/ in the release) runs under the same rules. The release folders belong to
+# root, so the service cannot change its own program.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+# Not MemoryDenyWriteExecute: the .NET runtime compiles into executable memory.
+
+[Install]
+WantedBy=multi-user.target

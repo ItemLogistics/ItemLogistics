@@ -37,9 +37,9 @@
 # "Intended changes"), and phase B runs also when phase A failed, so one run shows every intended change; record is
 # refused then, as expected/ holds today's answers only, and so is CONTRACT_STEP without CONTRACT_TARGET=next. When
 # phase A failed, the CHECK_WRITES compare is skipped (a failed case may have stopped halfway) and the run says so.
-# With APP_FRONT=node (#65 step 12) app.sh starts the server without .NET in front. The run then asks only the cases
-# whose route Node answers (lib/front.mjs), prints how many requests it left out, and fails when one it asked differs.
-# It records nothing: expected/ must hold every case.
+# The server without .NET in front answers (APP_FRONT=node, the default since #65 step 13). The run leaves out a
+# case without a route in its tables (lib/front.mjs) and prints how many: 0. It fails when an answer differs.
+# record takes APP_FRONT=dotnet, since expected/ must hold every case; without it a test run asks .NET.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
@@ -47,12 +47,13 @@ root=$(cd "$H/../.." && pwd)
 port=${PORT:-7190}
 mode=${1:-test}
 case $mode in test | record) ;; *) echo "usage: [PORT=7190] [CHECK_WRITES=1] [CONTRACT_TARGET=next] [UPSTREAM_PORT=...] run.sh [record]" >&2; exit 2 ;; esac
+# The records are what .NET answered, so only it makes them
+export APP_FRONT=${APP_FRONT:-$([ "$mode" = record ] && echo dotnet || echo node)}
 target=${CONTRACT_TARGET:-today}
 case $target in today) ;; next) [ "$mode" = test ] || { echo "run.sh record records today's server only" >&2; exit 2; } ;;
   *) echo "CONTRACT_TARGET is today (the default) or next" >&2; exit 2 ;; esac
 [ "$mode" = test ] || [ "${APP_FRONT:-}" != node ] || { echo "run.sh record records what .NET answers: no APP_FRONT=node" >&2; exit 2; }
 [ -z "${CONTRACT_STEP:-}" ] || [ "$target" = next ] || { echo "CONTRACT_STEP needs CONTRACT_TARGET=next" >&2; exit 2; }
-[ "${APP_FRONT:-dotnet}" = dotnet ] || [ "$mode" = test ] || { echo "run.sh record needs APP_FRONT=dotnet (the default)" >&2; exit 2; }
 failed=0 phase_a=0
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 copy="$E/.data/$port-phase-l" upstream="$E/.data/$port-upstream" phase_b="$E/.data/$port-phase-b"
@@ -119,6 +120,6 @@ if [ "$mode" = test ]; then
 fi
 if [ "${HOSTING:-1}" != 0 ]; then
   "$H/hosting.sh" "$mode" || failed=$?
-  PORT=$port "$H/run-direct.sh" "$mode" || failed=$?
+  PORT=$port APP_FRONT= "$H/run-direct.sh" "$mode" || failed=$?
 fi
 exit $failed

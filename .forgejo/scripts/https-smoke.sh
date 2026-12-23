@@ -1,8 +1,8 @@
 #!/bin/sh
 # [FRONT=node|dotnet] https-smoke.sh <app folder> <port>: the check of the local CA's .pfx (docs/https-local-ca.md) with a
 # packed app. Its manual HTTPS mode must load the .pfx that server/src/tls writes, without a password, and serve its
-# certificate. FRONT=dotnet (the default) starts InventoryStore.App (Kestrel's listen.UseHttps(path, password) in
-# src/InventoryStore.App/Program.cs), FRONT=node starts node/server.mjs start (server/src/hosting/certificate.ts):
+# certificate. FRONT=dotnet starts InventoryStore.App (Kestrel's listen.UseHttps(path, password) in
+# src/InventoryStore.App/Program.cs), FRONT=node (the default) starts node/server.mjs start (server/src/hosting/certificate.ts):
 #   1. the app starts once on a new data folder, plain HTTP on <port> (proxy mode), to make its database;
 #   2. https-smoke.mjs makes a throwaway CA and server certificate and writes <data>/https.pfx; the package's
 #      server.mjs https use-local turns manual HTTPS on <port> on in the app's own database, as itemlogistics-cert use
@@ -17,7 +17,7 @@ set -eu
 app=$(cd "${1:?usage: https-smoke.sh <app folder> <port>}" && pwd -P)
 port=${2:?usage: https-smoke.sh <app folder> <port>}
 here=$(cd "$(dirname "$0")" && pwd -P)
-front=${FRONT:-dotnet}
+front=${FRONT:-node}
 fail() { echo "[https-smoke] $*" >&2; exit 1; }
 skip() { echo "[https-smoke] skipped: $*" >&2; exit 0; }
 case $front in

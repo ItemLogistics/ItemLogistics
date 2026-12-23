@@ -89,8 +89,7 @@ jobs:
       - name: Test the browser scripts, the route lists, the contract harness and the stock writes
         run: node --test tests/scripts/*.test.mjs tests/contract/*.test.mjs tests/shared-db/*.test.mjs
 
-      # The test project does not reference the web app, so a broken page or endpoint would pass the tests. This builds
-      # the release for the test instance and starts it once, with the Node server beside it. The Node in
+      # This builds the release for the test instance, without the .NET app (#65 step 13), and starts it. The Node in
       # the release, and the Node that builds its server bundle, is the pinned one from fetch-node.sh (SHA256-checked,
       # cached in the runner's tool cache when it has one), not the runner's own Node, which only runs the tests above.
       - name: Package the Linux app
@@ -98,20 +97,12 @@ jobs:
           GIT_SHA: ${{ github.sha }}
         run: sh .forgejo/scripts/package-linux.sh release
 
-      # The packed app lists its own routes, and the list must match tests/contract/routes.json: a route that is added,
-      # removed or changed is seen in review (#65). No port is bound, the data folder is temporary.
+      # The route tables of the server must match tests/contract/routes.json: a route that is added, removed or changed is
+      # seen in review (#65). The packed Node reads them, and no port is bound.
       - name: Routes match tests/contract/routes.json
         env:
           SHA: ${{ github.sha }}
-        run: sh .forgejo/scripts/dump-routes.sh --check "release/app-${SHA}.tar.gz"
-
-      # The package without the .NET app (#65 step 13): Node alone, with its own unit. It is built and started like the
-      # other one, and not published.
-      - name: Package the Linux app without .NET
-        env:
-          GIT_SHA: ${{ github.sha }}
-          FRONT: node
-        run: sh .forgejo/scripts/package-linux.sh release-node
+        run: sh .forgejo/scripts/dump-routes.sh --check --front node "release/app-${SHA}.tar.gz"
 
       # After all checks on purpose: a green commit means its release is there. .forgejo/deploy polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.

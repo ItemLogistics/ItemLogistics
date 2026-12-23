@@ -145,14 +145,17 @@ test('the bundle switches a certificate in (runuser, server.mjs https use-local)
     const ready = join(root, 'app.ready');
     writeFileSync(join(root, 'usr/bin/systemctl'), `#!/bin/sh
 echo "$*" >>'${root}/systemctl.log'
+# Both wait a minute at most, as a busy computer may stand still for seconds. A start whose app has ended fails at once, with the app's error.
 # A process that ended is no longer running, also as a zombie: a container's PID 1 may never reap it (CI).
 running() { [ -f '${pid}' ] && kill -0 "$(cat '${pid}')" 2>/dev/null \
   && ! grep -q '^State:[[:space:]]*Z' "/proc/$(cat '${pid}')/status" 2>/dev/null; }
 case $1 in
-  stop) if running; then kill "$(cat '${pid}')"; n=0; while running; do n=$((n + 1)); [ $n -lt 200 ] || exit 1; sleep 0.05; done; fi
+  stop) if running; then kill "$(cat '${pid}')"; n=0; while running; do n=$((n + 1)); [ $n -lt 1200 ] || exit 1; sleep 0.05; done; fi
     rm -f '${pid}' ;;
-  start) rm -f '${ready}'; '${process.execPath}' '${app}' '${data}' ${port} '${ready}' </dev/null >/dev/null 2>&1 &
-    echo $! >'${pid}'; n=0; until [ -f '${ready}' ]; do n=$((n + 1)); [ $n -lt 100 ] || exit 1; sleep 0.05; done ;;
+  start) rm -f '${ready}'; '${process.execPath}' '${app}' '${data}' ${port} '${ready}' </dev/null >'${root}/app.log' 2>&1 &
+    echo $! >'${pid}'; n=0; until [ -f '${ready}' ]; do n=$((n + 1))
+      running || { grep -m1 '^[A-Za-z]*Error' '${root}/app.log' >&2; exit 1; }
+      [ $n -lt 1200 ] || { echo 'the app did not start within a minute' >&2; exit 1; }; sleep 0.05; done ;;
   is-active) running ;;
   is-failed) exit 1 ;;
   show) case $3 in Environment) echo INVENTORYSTORE_DATA=/var/lib/itemlogistics ;; TimeoutStartUSec) echo 15min ;;

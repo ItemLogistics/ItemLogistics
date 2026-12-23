@@ -14,6 +14,7 @@ set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
+export APP_FRONT=${APP_FRONT:-node}
 port=${PORT:-7190}
 export BASE_URL="http://127.0.0.1:$port" DATA_DIR="$E/.data/$port" LC_ALL=C.UTF-8 TZ=UTC
 trap '"$E/app.sh" stop "$port"' EXIT

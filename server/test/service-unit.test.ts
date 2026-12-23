@@ -1,12 +1,12 @@
-// The unit of the package without the .NET app (linux/system-node/itemlogistics.service, #65 step 13) against the
+// The unit of the package (linux/system/itemlogistics.service, #65 step 13) against the
 // program it starts, which is the Node that runs these tests (the pin of .forgejo/scripts/fetch-node.sh): it takes away
-// every NODE_* variable that this Node reads, and is otherwise the unit of the .NET app.
+// every NODE_* variable that this Node reads, and is otherwise the unit of the last release with the .NET app.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const repo = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const unit = repo('linux/system-node/itemlogistics.service');
+const unit = repo('linux/system/itemlogistics.service');
 /** The settings of a unit without comments, each as "[Section] Name=value" */
 function settings(text: string): string[] {
     let section = '';
@@ -40,7 +40,7 @@ test('the unit takes away every NODE_* variable the pinned Node reads', () => {
 });
 
 test('it differs from the unit of the .NET app only in how the server is started and stopped', () => {
-    const old = settings(repo('linux/system/itemlogistics.service'));
+    const old = settings(repo('tests/fixtures/itemlogistics-dotnet.service'));
     const mine = settings(unit);
     assert.deepEqual(old.filter((line) => !mine.includes(line)), ['[Service] ExecStart=/opt/itemlogistics/current/InventoryStore.App']);
     assert.deepEqual(mine.filter((line) => !old.includes(line) && !line.includes('UnsetEnvironment=')), [

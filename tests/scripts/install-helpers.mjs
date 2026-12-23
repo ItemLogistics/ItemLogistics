@@ -19,10 +19,10 @@ export const SH = process.env.IL_TEST_SH || 'sh';
 export const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '26.1218.1000-il';
 export const V2 = '26.1219.0800-il';
-/** The two packages: .NET in front of Node, and Node alone. */
+/** The two packages: .NET in front of Node, as the releases up to the switch (#65 step 13) were, and Node alone. */
 export const FRONTS = ['dotnet', 'node'];
 /** The file in the repository that is a package's unit of the app. */
-export const unitOf = (front) => repo(`linux/system${front === 'node' ? '-node' : ''}/itemlogistics.service`);
+export const unitOf = (front) => repo(front === 'node' ? 'linux/system/itemlogistics.service' : 'tests/fixtures/itemlogistics-dotnet.service');
 export const CPUINFO = 'flags\t\t: fpu sse4_1 sse4_2 popcnt avx\n';
 export const LIBS = ['libicuuc.so.76', 'libicui18n.so.76', 'libssl.so.3', 'libatomic.so.1']
     .map((lib) => `\t${lib} (libc6,x86-64) => /lib/x86_64-linux-gnu/${lib}`).join('\n');

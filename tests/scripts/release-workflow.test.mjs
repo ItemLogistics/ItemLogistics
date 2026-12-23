@@ -74,11 +74,12 @@ test('package-linux.sh packs the product package before the test instance\'s dep
     const ci = read('.forgejo/workflows/ci.yml');
     assert.match(ci, /for f in "app-\$\{SHA\}\.tar\.gz" "app-\$\{SHA\}\.tar\.gz\.sha256"; do/);
     assert.match(ci, /^\s+run: sh \.forgejo\/scripts\/package-linux\.sh release$/m);
-    // CI also builds the package without the .NET app, in a folder of its own, before anything is published
-    const node = ci.match(/^ {10}FRONT: node\n {8}run: sh \.forgejo\/scripts\/package-linux\.sh (\S+)$/m);
-    assert.equal(node?.[1], 'release-node');
-    assert.ok(node.index > ci.indexOf('package-linux.sh release\n') && node.index < ci.indexOf('- name: Publish for the test instance'));
-    assert.doesNotMatch(workflow, /FRONT/, 'a release is the default package');
+    // One package, the default one, and its routes are read from the server's tables (#65 step 13)
+    for (const file of [ci, workflow]) {
+        assert.equal(file.match(/run: sh \.forgejo\/scripts\/package-linux\.sh release$/gm).length, 1);
+        assert.match(file, /dump-routes\.sh --check --front node "release\//);
+        assert.doesNotMatch(file, /FRONT/, 'the default package');
+    }
     const deployer = read('.forgejo/deploy/deployer.sh');
     assert.match(deployer, /^\s+tarball="app-\$sha\.tar\.gz"$/m);
     assert.match(deployer, /^\s+new="\$RELEASES\/\$1\/deploy\/deployer\.sh"$/m);
