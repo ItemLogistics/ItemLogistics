@@ -53,7 +53,7 @@ each('health failing: rolled back to the old release with identical database byt
     const s = setup();
     s.mark(`migrate-${V2}`, migrated(V2));
     s.mark(`unhealthy-${V2}`);
-    const r = await s.run(['apply', good.path]);
+    const r = await s.run(['apply', good.path], { IL_HEALTH_TIMEOUT: '2' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /the update to 27\.0115\.0930-il failed: \/health\?node=1 on port \d+ was not Healthy within 2 s/);
     assert.equal(s.current(), `releases/${V1}`);
@@ -83,7 +83,8 @@ each('when both versions crash-loop, the updater reports it and exits at once, n
     const began = Date.now();
     const r = await s.run(['apply', good.path]);
     assert.equal(r.status, 1, `${r.stdout}\n${r.stderr}`);
-    assert.ok(Date.now() - began < 15_000, `exited after ${Date.now() - began} ms`);
+    // The start client of the stand-in ends after 90 s, and each version is started once
+    assert.ok(Date.now() - began < 80_000, `exited after ${Date.now() - began} ms`);
     assert.match(r.stderr, /crashes while starting/);
     assert.equal(s.current(), `releases/${V1}`);
     assert.equal(s.status().result, 'failed');
@@ -127,13 +128,13 @@ each('a strict umask, and Ctrl-C and a hangup at the terminal while the app star
     const node = s.at('opt/itemlogistics/updater/node');
     // As at a terminal: the updater leads its process group, and the terminal signals the whole group.
     const child = spawn('/bin/sh', ['-c', 'umask 077; exec "$0" "$@"', join(node, 'node'), join(node, 'update.mjs'), 'apply', good.path],
-        { env: { IL_ROOT: s.root, IL_HEALTH_TIMEOUT: '5' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+        { env: { IL_ROOT: s.root, IL_HEALTH_TIMEOUT: '60' }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     const exited = new Promise((resolve) => child.on('exit', resolve));
-    for (let i = 0; i < 200 && !existsSync(join(s.state, 'starting')); i++) await new Promise((r) => setTimeout(r, 50));
+    for (let i = 0; i < 1200 && child.exitCode === null && !existsSync(join(s.state, 'starting')); i++) await new Promise((r) => setTimeout(r, 50));
     assert.ok(existsSync(join(s.state, 'starting')), `${stdout}\n${stderr}`);
     process.kill(-child.pid, 'SIGINT');
     await new Promise((r) => setTimeout(r, 200));

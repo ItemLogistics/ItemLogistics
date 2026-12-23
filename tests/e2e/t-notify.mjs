@@ -5,12 +5,12 @@
 // lines; a consume below the minimum a low-stock push and two webhooks; a receiver that answers 500 twice gets the
 // third attempt with the same delivery key; a receiver that is down marks its target down, and once it is back the
 // rows arrive in order; `notify pause` holds the sends and `resume` lets them go; Node killed during a send sends the
-// row again after its restart (lease), with the same key, and a change it had not fanned out yet (written into the
+// row again once it runs again (lease), with the same key, and a change it had not fanned out yet (written into the
 // queue as .NET writes it, to stay within the send's timeout); a restored backup's
 // open delivery is dropped (restore) and not sent; the Test buttons of
 // ntfy and webhooks show their messages on the Settings page.
 import { open, ok, summary, apiPost, dbFile } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite'; import http from 'node:http';
-import { execFileSync } from 'node:child_process'; import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process'; import { promisify } from 'node:util'; import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 const port = +process.argv[2], H = new URL('.', import.meta.url).pathname, file = dbFile(port);
 const WT = readFileSync(H + `.data/wt-${port}`, 'utf8').trim();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -112,10 +112,13 @@ ok(hooks('all').length === h, 'paused: nothing is sent', String(hooks('all').len
 ok(notify('resume').paused === false, 'notify resume');
 ok(await until(() => hooks('all').length === h + 1), 'resumed: the waiting row is sent');
 
-// 6. Node killed during a send, and a change committed before its fan-out: after the restart the row in flight is sent
+// 6. Node killed during a send, and a change committed before its fan-out: once it runs again the row in flight is sent
 // again once its lease ran out, with the same key, and the change that had not been fanned out is sent too
 const hangId = await endpoint('hang', 'item.checkout'); only(hangId); await drained('before part 6');
-const nodes = readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => { try { const c = readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); return c.includes('serve') && c.includes(file); } catch { return false; } });
+// The server in front is the process app.sh started (`start`); behind the .NET app it is that one's child (`serve`)
+const args = p => { try { return readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0'); } catch { return []; } };
+const main = readFileSync(H + `.data/pid-${port}`, 'utf8').trim(), front = args(main).includes('start');
+const nodes = front ? [main] : readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => args(p).includes('serve') && args(p).includes(file));
 ok(nodes.length === 1, 'the Node server of the app found', JSON.stringify(nodes));
 // Within the send's timeout (1 s here), so in the receiver's handler as the send arrives, with no wait between: paused
 // as `notify pause` does it, then a second change written as a stock change writes it, so that it
@@ -133,6 +136,9 @@ holding = true; await checkout(tools[5], 'Finn');
 const { inFlight, unexpanded } = await Promise.race([killed, sleep(10000).then(() => ({ inFlight: 'no send within 10 s', unexpanded: false }))]);
 ok(inFlight === 'sending' && unexpanded, 'killed while the first row is being sent and the second change is not fanned out', `${inFlight} ${unexpanded}`);
 holding = false; held.splice(0).forEach(s => s.destroy());
+// In front, systemd starts it again, here app.sh; behind the .NET app that one does. Not waited for with execFileSync: the
+// receiver runs in this process
+if (front) await promisify(execFile)(H + 'app.sh', ['start', WT, String(port)], { env: { ...process.env, APP_FRONT: 'node' } });
 notify('resume');
 ok(await until(() => hooks('hang').length >= 3, 30000), 'after Node is back, the row is sent again and the next one too', String(hooks('hang').length));
 const hang = hooks('hang').map(x => ({ key: x.key, item: JSON.parse(x.body).data.item.name }));

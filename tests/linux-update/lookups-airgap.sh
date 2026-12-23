@@ -56,7 +56,7 @@ no_terms() {
   done
 }
 uv_pool() {
-  pid=$(pgrep -P "$(main_pid)" -f server.mjs | head -n 1)
+  pid=$(node_pid)
   [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qx UV_THREADPOOL_SIZE=8
 }
 lookup_setup() {
@@ -153,6 +153,11 @@ round() {
     (look manager "/api/metadata/$id/refresh" "/tmp/storm/$1-$id.out" >"/tmp/storm/$1-$id.time") &
   done
   book_ok "ctest-h$1" && echo "$1 $(ms_now)" >>/tmp/storm/booked
+  # What needs no name must not wait for the names that hang: /health, a file, a sign-in (its hash runs in a thread)
+  curl -s -o /dev/null -w "%{http_code} %{time_total} health\n" --max-time 30 "$URL/health" >>/tmp/storm/beside
+  curl -s -o /dev/null -w "%{http_code} %{time_total} file\n" --max-time 30 "$URL/js/site.js" >>/tmp/storm/beside
+  s=$(ms_now)
+  if login storm ctest-manager '' >/dev/null; then echo "200 $((($(ms_now) - s) / 1000)).$(printf %03d $((($(ms_now) - s) % 1000))) sign-in"; else echo "0 99 sign-in"; fi >>/tmp/storm/beside
   notify_cli status >"/tmp/storm/status-$1.json" 2>&1
 }
 # Each of the ten rounds left a notify status document that parses, and no target in it is down.
@@ -167,7 +172,8 @@ for f in files:
 s_lookups_dns_hang() {
   printf 'nameserver 127.0.0.1\nnameserver 127.0.0.2\nnameserver 127.0.0.3\n' >/etc/resolv.conf
   systemd-run --quiet --unit il-ctest-dns python3 -c "$DNS_PY"
-  sleep 1
+  # On a busy computer it takes its time; before it listens, a lookup is refused at once
+  for _ in $(seq 100); do ss -Hlun 'sport = :53' | grep -q 0.0.0.0:53 && break; sleep 0.1; done
   timeout 3 getent hosts openlibrary.org >/dev/null 2>&1
   rc=$?
   expect "outside the app: a name lookup still hangs after 3 s (the resolver never answers)" "$rc" 124
@@ -208,6 +214,13 @@ s_lookups_dns_hang() {
   slow=$(sort -k2 -n /tmp/storm/all | tail -n 1 | cut -d' ' -f2)
   check "  ... the slowest within $LIMIT_HANG s ($slow s)" within "$slow" "$LIMIT_HANG"
   expect "  ... each one \"$OFFLINE\"" "$(grep -lF "$OFFLINE" /tmp/storm/*.out | wc -l)" 150
+  expect "/health, a file and a sign-in in each round, all answered" "$(sort /tmp/storm/beside | awk '{ print $1, $3 }' | sort | uniq -c | tr -s ' \n' ' ')" \
+    ' 10 200 file 10 200 health 10 200 sign-in '
+  for what in health file sign-in; do
+    slow=$(awk -v w="$what" '$3 == w && $2 > m { m = $2 } END { print m + 0 }' /tmp/storm/beside)
+    if [ "$what" = sign-in ]; then limit=3; else limit=1; fi
+    check "  ... the slowest $what within $limit s ($slow s)" within "$slow" "$limit"
+  done
   note "answered at once (under 1 s): $(awk '$2 < 1' /tmp/storm/all | wc -l), after the budget: $(awk '$2 >= 9' /tmp/storm/all | wc -l)"
   # The sender during the storm: each round's checkout arrived, within 5 s of its booking
   check "every checkout of the storm arrived as a webhook" wait_for 20 delivered ctest-h1 ctest-h2 ctest-h3 ctest-h4 \
@@ -230,6 +243,28 @@ EOF
   note "lookup-down lines: $(downs "$t"); DNS queries the resolver got: $(cat /root/dns-queries 2>/dev/null || echo 0)"
   note "lookup outcomes: $(outcomes "$t")"
   check "no barcode or chemical name in the journal or $DATA/logs" no_terms "$(sql 'SELECT group_concat(Barcode, " ") FROM ProductMetadata;')"
+  # The stop: threads that wait for a name hold a process back, so it ends itself (a new start: no service is marked down)
+  check "a new start" systemctl restart itemlogistics
+  check "healthy" wait_health 30
+  # Codes without a row of product data: one that has a row is answered from it, without a lookup
+  asked=
+  for b in 4711000000130 4711000000147 4711000000154 4711000000161 4711000000178 9784711000075; do
+    (look admin "/api/barcode-lookup?barcode=$b" "/tmp/storm/stop-$b" >"/tmp/storm/stop-$b.time") &
+    asked="$asked $!"
+  done
+  sleep 2
+  open=0
+  for p in $asked; do ! kill -0 "$p" 2>/dev/null || open=$((open + 1)); done
+  expect "six barcode lookups still wait for their names after 2 s" "$open" 6
+  old=$(main_pid)
+  # SIGKILL from the server itself: only with a lookup open (server/src/front/stop.ts)
+  stop_and_start "while names are looked up" 'success 2 9'
+  # shellcheck disable=SC2086 # process ids
+  wait $asked
+  expect "  ... none of the six was answered" "$(cut -c1-3 /tmp/storm/stop-*.time | sort | uniq -c | tr -s ' \n' ' ')" ' 6 000 '
+  check "  ... the server of before ($old) is gone" sh -c "! kill -0 $old 2>/dev/null"
+  expect "  ... nothing had to be killed by systemd" "$(journalctl -u itemlogistics --no-pager -o cat | grep -cE 'timed out|Killing process' || true)" 0
+  check "  ... healthy again" wait_health 30
 }
 
 # 3. The drop-in with names that resolve: the packets are dropped, so a call ends at the budget, not at once.

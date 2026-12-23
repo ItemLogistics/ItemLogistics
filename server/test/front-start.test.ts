@@ -1,7 +1,7 @@
 // `start` as a process (front/start.ts): from an empty folder to an answered request, the ports and settings that end
 // it, the environment of the programs it starts, and the first thing it does with the database.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -49,6 +49,12 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
     // The app behind the front, with its files
     assert.match(await (await fetch(`http://127.0.0.1:${port}/i18n/de.js`)).text(), /Abbrechen/);
     assert.equal(rows(join(data, 'inventory.db'), 'SELECT count(*) AS n FROM Users')[0]!['n'], 0);
+    // The -wal file stays while the server runs, also when every connection with work has closed, and is gone after the stop
+    const wal = join(data, 'inventory.db-wal');
+    const { ino } = statSync(wal);
+    rows(join(data, 'inventory.db'), 'SELECT count(*) AS n FROM Users');
+    assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);
+    assert.equal(statSync(wal).ino, ino);
     const said = running.lines().filter((l) => l['names'] !== undefined);
     assert.deepEqual(said.map((l) => l['level']), ['warn']);
     // Others may be set around the tests: by the test runner, in a container by the Node image
@@ -63,6 +69,7 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
     assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
     assert.deepEqual(errors(running), []);
     assert.equal(running.lines().at(-1)!['msg'], 'stopped');
+    assert.ok(!existsSync(wal));
 });
 
 test('a port in use ends the start with 1 and one line that names it', async (t) => {

@@ -8,6 +8,8 @@ Description=ItemLogistics
 # The resume unit finishes an update that a power cut ended before the app may start; if it fails, the app stays down.
 Requires=itemlogistics-update-resume.service
 After=network.target itemlogistics-update-resume.service
+# No limit on quick restarts by hand (systemd: 5 in 10 s, then the app stays down); after a crash it waits 5 s anyway.
+StartLimitIntervalSec=0
 
 [Service]
 # The app says that it is ready once the database is set up and its ports are open. Node cannot send that message itself:

@@ -1,7 +1,6 @@
-// pages.mjs <base URL> [<base URL>]: what the frame of a Razor page costs since Node writes it (#65 step 8d: one call
-// to POST /internal/layout per page). On each server it signs c-admin in (made by tests/contract/first-admin.mjs), then
-// loads /Settings, the largest page .NET still renders, BENCH_COUNT times (default 200), one at a time over a kept
-// connection, as a browser does. The servers take turns in rounds of 20, so a busy moment of the machine falls on all of
+// pages.mjs <base URL> [<base URL>]: what a page costs. On each server it signs c-admin in (made by tests/contract/first-admin.mjs),
+// then loads each of BENCH_PAGES (default: /Settings /Inventory /Clients) BENCH_COUNT times (default 200), one at a time
+// over a kept connection, as a browser does. The servers take turns in rounds of 20, so a busy moment of the machine falls on all of
 // them alike; 50 loads of each warm up first and are not counted. Prints p50 and p95 in ms per server and page (nearest rank,
 // the whole answer read). With a second server, the first is the baseline: it prints the difference and exits 1 when a p95 grew by more than BENCH_PAGES_LIMIT_MS
 // (default 10). tests/bench/run.sh starts two builds on the same data and runs this.
@@ -15,7 +14,7 @@ if (bases.length < 1 || bases.length > 2 || !(count >= 20 && count % 20 === 0) |
     console.error('usage: node tests/bench/pages.mjs <base URL> [<base URL>]  (BENCH_COUNT: a multiple of 20)');
     process.exit(2);
 }
-const PAGES = { settings: '/Settings' };
+const PAGES = Object.fromEntries((process.env.BENCH_PAGES ?? '/Settings /Inventory /Clients').split(' ').map(path => [path.slice(1).toLowerCase(), path]));
 const ROUND = 20, WARM = 50;
 
 // One page with the sign-in's cookies; the time until the last byte of the body, in ms.

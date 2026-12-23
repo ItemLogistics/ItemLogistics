@@ -130,7 +130,7 @@ export function pack(version, { minFrom = '26.1218.0014-il', name } = {}) {
 // The stand-in systemctl: logs its calls. start first runs the resume unit's command (as Requires= does; the updater
 // that runs and calls start is made visible in <root>/proc for its lock), then fails for a version marked
 // fail-start-<v>, takes 2 s with slow-start (touching starting first), crash-loops with crash-loop (SubState
-// auto-restart, the start client waits 20 s, as an old systemd's does for a Type=notify unit), else marks the app
+// auto-restart, the start client waits 90 s, as an old systemd's does for a Type=notify unit), else marks the app
 // active, copies <state>/migrate-<v> over the database and points <root>/proc/4242/exe to the program of the installed
 // unit in the current release.
 const SYSTEMCTL = `#!/bin/sh
@@ -149,7 +149,7 @@ case $1 in
     env -i IL_ROOT="$R" "$u/node" "$u/update.mjs" resume >>"$S/resume.log" 2>&1 \\
       || { echo "Dependency failed for itemlogistics.service." >&2; exit 1; }
     [ ! -e "$S/fail-start-$v" ] || { echo "Job for itemlogistics.service failed." >&2; exit 1; }
-    if [ -e "$S/crash-loop" ]; then touch "$S/looping"; exec sleep 20; fi
+    if [ -e "$S/crash-loop" ]; then touch "$S/looping"; exec sleep 90; fi
     if [ -e "$S/slow-start" ]; then touch "$S/starting"; sleep 2; fi
     touch "$S/active"
     if [ -e "$S/migrate-$v" ]; then cp "$S/migrate-$v" "$R/var/lib/itemlogistics/inventory.db"; rm -f "$R/var/lib/itemlogistics/inventory.db-wal"; fi
@@ -166,6 +166,10 @@ case $1 in
   *) exit 1 ;;
 esac
 `;
+
+// How long the updater waits for a healthy app, in seconds: long, for a busy computer. Only a test of an app that does not
+// get healthy waits it out, and gives a short one.
+const HEALTH = '60';
 
 let current;
 const server = createServer((_req, res) => {
@@ -222,17 +226,17 @@ export function setup() {
         run: (args, env = {}) => new Promise((resolve) => {
             const node = at('opt/itemlogistics/updater/node');
             execFile(join(node, 'node'), [join(node, 'update.mjs'), ...args],
-                { env: { IL_ROOT: root, IL_HEALTH_TIMEOUT: '2', ...env }, encoding: 'utf8' },
+                { env: { IL_ROOT: root, IL_HEALTH_TIMEOUT: HEALTH, ...env }, encoding: 'utf8' },
                 (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stdout, stderr }));
         }),
         // Runs it with IL_TEST_PAUSE_AT=<step> and kills it with SIGKILL once it paused there, as a power cut would.
         killAt: (step, args, env = {}) => new Promise((resolve) => {
             const node = at('opt/itemlogistics/updater/node');
             const child = spawn(join(node, 'node'), [join(node, 'update.mjs'), ...args],
-                { env: { IL_ROOT: root, IL_HEALTH_TIMEOUT: '2', IL_TEST_PAUSE_AT: step, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+                { env: { IL_ROOT: root, IL_HEALTH_TIMEOUT: HEALTH, IL_TEST_PAUSE_AT: step, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
             let stdout = '';
             let stderr = '';
-            const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
+            const timer = setTimeout(() => child.kill('SIGKILL'), 180_000);
             child.stdout.on('data', (chunk) => {
                 stdout += chunk;
                 if (stdout.includes(`paused after the step ${step} `)) child.kill('SIGKILL');

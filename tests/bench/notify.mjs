@@ -30,7 +30,9 @@ if (![2, 4].includes(args.length) || !(count >= 20 && count % 20 === 0) || !(bur
     console.error('usage: node tests/bench/notify.mjs <base URL> <data dir> [<base URL> <data dir>]  (BENCH_COUNT: a multiple of 20)');
     process.exit(2);
 }
-const LIMITS = { off: 1, checkout: 1, check: 2, loop: 20 };
+// BENCH_MORE_MS: what each of the three may take more at p95 instead, when the two servers have different fronts (run.sh)
+const MORE = Number(process.env.BENCH_MORE_MS ?? 0);
+const LIMITS = { off: MORE || 1, checkout: MORE || 1, check: MORE || 2, loop: 20 };
 const ROUND = 20, WARM = 20, PARALLEL = 4, sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const efDate = () => new Date().toISOString().replace('T', ' ').replace('Z', '');
 
@@ -142,9 +144,11 @@ if (results.length === 2) {
         if (p95 >= limit) missed = true;
         console.log(`difference  ${kind.padEnd(8)}  p50 ${ms(p50)} ms  p95 ${ms(p95)} ms${p95 >= limit ? `  (limit: less than ${limit} ms)` : ''}`);
     }
-    if (after.loop && after.loop.p99 >= LIMITS.loop) {
+    // With different fronts the baseline's Node counts too: a busy disk holds both up
+    const loop = Math.max(LIMITS.loop, MORE && before.loop ? before.loop.p99 + MORE : 0);
+    if (after.loop && after.loop.p99 >= loop) {
         missed = true;
-        console.log(`event loop p99 ${after.loop.p99} ms (limit: less than ${LIMITS.loop} ms)`);
+        console.log(`event loop p99 ${after.loop.p99} ms (limit: less than ${loop} ms)`);
     }
     process.exit(missed ? 1 : 0);
 }

@@ -16,9 +16,13 @@ set -u
 . /root/ctest/pages.sh
 # Items made and changed by Node (#65 step 10i) over updates and rollbacks.
 . /root/ctest/stock.sh
+# The server as a service of systemd, and the change from the last release with .NET (#65 step 13b).
+. /root/ctest/service.sh
+. /root/ctest/front-switch.sh
 
 # 1. Fresh install with the air-gap drop-in; health; what the service user may write; the sandbox; the air gap.
 s_install() {
+  expect "this computer has no ICU library, which only a release with .NET needs" "$(ldconfig -p | grep -c libicu || true)" 0
   out=$(install_v1 2>&1)
   check "install.sh --lan $LAN exits 0" test $? = 0
   printf '%s\n' "$out" | sed 's/^/     | /' | tail -n 4
@@ -26,8 +30,9 @@ s_install() {
   expect "current points at v1" "$(current)" "releases/$V1"
   expect "updater points at v1" "$(updater)" "releases/$V1"
   pid=$(main_pid)
+  own_libraries "on v1"
   expect "the app runs as itemlogistics" "$(ps -o user= -p "$pid")" itemlogistics
-  check "the program runs from the release" sh -c "readlink /proc/$pid/exe | grep -qx '$OPT/releases/$V1/InventoryStore.App'"
+  check "the program runs from the release" sh -c "readlink /proc/$pid/exe | grep -qx '$OPT/releases/$V1/node/node'"
   check "the service user cannot write /opt/itemlogistics" sh -c "! runuser -u itemlogistics -- touch $OPT/ctest"
   check "the service user cannot write the release" sh -c "! runuser -u itemlogistics -- touch $OPT/releases/$V1/ctest"
   check "the service user cannot change the current link" sh -c "! runuser -u itemlogistics -- ln -sfn /tmp $OPT/current"
@@ -115,7 +120,7 @@ s_apply() {
   check "and the app still runs" health
 }
 
-# 4. A release whose app ends at once (broken appsettings.json): rolled back with identical database bytes.
+# 4. A release whose server ends at once at every start: rolled back with identical database bytes.
 s_broken() {
   check "install v1" install_v1
   check "healthy" wait_health 10
@@ -178,7 +183,7 @@ s_migrate_refuses() {
   expect "the row is there" "$(marker before)" kept
   journal=$(journalctl -u itemlogistics --no-pager -o cat 2>/dev/null)
   has "the journal has migrate's reason" "$journal" 'refused.*ctest: refused on purpose'
-  has "  ... and the refused start" "$journal" 'could not be set up, so the app does not start: ctest: refused on purpose'
+  has "  ... and the refused start" "$journal" 'could not be set up, so the server does not start: ctest: refused on purpose'
   set=$(newest_set "$V1-to-$V2")
   systemctl stop itemlogistics
   expect "database after the rollback = backup set (dump)" "$(dump_hash "$DATA")" "$(dump_hash "$set")"
@@ -349,28 +354,16 @@ s_ca() {
   check "a name outside the constraints is refused" sh -c '! itemlogistics-cert issue --dns www.example.com'
 }
 
-# 9. HTTPS by hand (PH1b's `use` does not exist yet): the issued .pfx in manual mode, port 443 as the service user.
+# 9. HTTPS by hand (PH1b's `use` does not exist yet): the issued .pfx in manual mode, port 443 as the service user
+# (https_by_hand and https_answers in service.sh).
 s_https() {
   check "install v1" install_v1
   check "healthy" wait_health 10
-  itemlogistics-cert init --site ctest --domain ctest.lan >/dev/null 2>&1 \
-    && itemlogistics-cert issue --dns il-ctest.ctest.lan --dns il-ctest --ip "$LAN_IP" >/dev/null 2>&1
-  check "CA and certificate (il-ctest.ctest.lan, il-ctest, $LAN_IP) made" test $? = 0
-  dir=$(ls -1d "$UPD/ca/issued/"* | tail -n 1)
-  mkdir -p /root/export && itemlogistics-cert export-ca /root/export >/dev/null
-  systemctl stop itemlogistics
-  check "https.pfx into the data folder (itemlogistics 0600)" install -o itemlogistics -g itemlogistics -m 0600 "$dir/https.pfx" "$DATA/https.pfx"
-  check "manual HTTPS on port 443, no password" sql "DELETE FROM AppSettings WHERE Key IN ('https.enabled','https.mode','https.port','https.cert.password');
-    INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('https.enabled','true','2026-12-18T00:00:00Z'), ('https.mode','manual','2026-12-18T00:00:00Z'), ('https.port','443','2026-12-18T00:00:00Z');"
-  check "the app starts" systemctl start itemlogistics
+  https_by_hand
   check "healthy on 5050" wait_health 30
-  url=https://il-ctest.ctest.lan/health
-  res="il-ctest.ctest.lan:443:$LAN_IP"
-  n=60
-  until [ "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$res" "$url")" = Healthy ] || [ "$n" -le 0 ]; do n=$((n - 1)); sleep 1; done
-  expect "curl --cacert https://il-ctest.ctest.lan/health (443)" "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$res" "$url")" Healthy
+  https_answers "curl --cacert $HTTPS_URL"
   expect "curl --cacert https://$LAN_IP/health (address SAN)" "$(curl -s --max-time 5 --cacert /root/export/ca.pem "https://$LAN_IP/health")" Healthy
-  check "without the CA curl refuses" sh -c "! curl -s --max-time 5 --resolve '$res' '$url' >/dev/null"
+  check "without the CA curl refuses" sh -c "! curl -s --max-time 5 --resolve '$HTTPS_AT' '$HTTPS_URL' >/dev/null"
   pid=$(main_pid)
   ports=$(ss -Hltnp | grep "pid=$pid," | awk '{print $4}' | tr '\n' ' ')
   note "the app's process listens on: $ports"
@@ -378,14 +371,10 @@ s_https() {
   has "  ... and on 80 (redirect)" "$ports" ':80 '
   expect "as the service user" "$(ps -o user= -p "$pid")" itemlogistics
   has "with only CAP_NET_BIND_SERVICE" "$(grep CapEff "/proc/$pid/status")" '0000000000000400'
-  served=$(openssl s_client -connect "$LAN_IP:443" -servername il-ctest.ctest.lan </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256)
-  expect "the served certificate is the issued one" "$served" "$(openssl x509 -in "$dir/server.crt" -noout -fingerprint -sha256)"
   # The update keeps it: https.pfx is in the backup set and stays in the data folder.
   check "apply v2 with HTTPS on" update apply "$V2_PKG"
   check "healthy on v2" wait_health 30
-  n=30
-  until [ "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$res" "$url")" = Healthy ] || [ "$n" -le 0 ]; do n=$((n - 1)); sleep 1; done
-  expect "after the update HTTPS still answers" "$(curl -s --max-time 5 --cacert /root/export/ca.pem --resolve "$res" "$url")" Healthy
+  https_answers "after the update"
 }
 
 # 10. install.sh --move-old from an install by the README's old steps (/opt/inventorystore, inventorystore.service).
@@ -489,6 +478,12 @@ case ${1:-} in
   pages-airgap) s_pages_airgap ;;
   n1-reset-hosts) s_n1_reset_hosts ;;
   n1-stock) s_n1_stock ;;
+  admin-reset) s_admin_reset ;;
+  service) s_service ;;
+  front-switch) s_front_switch ;;
+  back-by-hand) s_back_by_hand ;;
+  front-switch-cut-a) s_front_switch_cut_a "$2" ;;
+  front-switch-cut-b) s_front_switch_cut_b "$2" ;;
   *) echo "usage: scenarios.sh <scenario>" >&2; exit 2 ;;
 esac
 finish

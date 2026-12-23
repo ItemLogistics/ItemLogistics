@@ -66,6 +66,13 @@ wait_health() {
 current() { readlink "$OPT/current"; }
 updater() { readlink "$OPT/updater"; }
 main_pid() { systemctl show -p MainPID --value itemlogistics; }
+# The Node server: the main process, or in a release with .NET the child of it.
+node_pid() {
+  case $(readlink "/proc/$(main_pid)/exe") in
+    */node/node) main_pid ;;
+    *) pgrep -P "$(main_pid)" -f server.mjs | head -n 1 ;;
+  esac
+}
 state_open() { [ -e "$UPD/state/state.json" ]; }
 
 # SQL on the live database as the service user (WAL mode; the app may run).
@@ -77,12 +84,13 @@ mark() {
 marker() { sql "SELECT Value FROM AppSettings WHERE Key = 'ctest.$1';"; }
 
 # The SHA-256 of the .dump of the database in folder $1 (its inventory.db, -wal, -shm), read from a copy. Without a
-# non-empty inventory.db it names the folder, so two folders without a database never compare equal.
+# non-empty inventory.db it names the folder, so two folders without a database never compare equal. Without the rows of
+# NodeState, where a running server notes its own work (the day of its last summary, say) within seconds of a start.
 dump_hash() {
   [ -s "$1/inventory.db" ] || { echo "no inventory.db in $1"; return 0; }
   rm -rf /tmp/dump && mkdir /tmp/dump
   for f in inventory.db inventory.db-wal inventory.db-shm; do [ ! -f "$1/$f" ] || cp "$1/$f" /tmp/dump/; done
-  sqlite3 /tmp/dump/inventory.db .dump | sha256sum | cut -c1-16
+  sqlite3 /tmp/dump/inventory.db .dump | grep -v '^INSERT INTO NodeState ' | sha256sum | cut -c1-16
 }
 # The SHA-256 of each database file in folder $1 (missing files as "-"; without inventory.db the folder's name).
 db_bytes() {

@@ -136,7 +136,7 @@ s_n1_simple_apis() {
 
   t=$(now_j)
   apply_v2 "N-1 -> N"
-  check "N: the token of the bridged sign-in" api_ready
+  check "N: signed in again, the token from a page" api_ready
   expect "N: the assistant's tables are gone" "$(tables_of_chat)" 0
   expect "N: its settings are gone" "$(ai_settings)" 0
   expect "N: the install id of the usage message is gone (m0005)" "$(sql "SELECT count(*) FROM AppSettings WHERE Key = 'usage.installid';")" 0

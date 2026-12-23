@@ -478,7 +478,8 @@ Both servers use the same `inventory.db`. Since step 11 Node alone writes it: ev
 (`src/modules/clients`), the settings (`src/modules/settings`) and a restore (`src/restore`). .NET still writes in one
 place: the settings and key pair of a Serveo tunnel (`TunnelService`, until step 12). Node reads the stock tables in one
 read transaction for each answer. The file
-runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`). A
+runs in WAL mode (set by `migrate`), and every connection of .NET waits up to 30 s for a lock (`SharedDatabase.cs`).
+`start` holds one idle connection open (`holdOpen`), as .NET's pool does, else each booking takes twice as long. A
 stock change of .NET runs in `StockTransaction.RunAsync`, which starts with `BEGIN IMMEDIATE`: it holds the write lock
 before it reads anything. Node's bookings do the same in `bookStock` (`src/stock/change.ts`), which alone makes the
 `StockChange` every booking function takes first; the log rows and messages are in the same transaction. A restore

@@ -1,8 +1,8 @@
 // sessions.mjs <base URL> [<base URL>]: what a signed-in request costs (#65 step 5c: a call to Node checks the sign-in
 // of every request). On each server it signs c-admin in (made by tests/contract/first-admin.mjs), then sends
 // BENCH_COUNT (default 200) signed-in API calls (GET /api/inventory/status of a seeded SKU) and as many page loads
-// (GET /Settings: a page both builds must render the same way, here .NET, or the difference between two renderings hides
-// what the check costs), one at a time over a kept connection, as a browser does. The servers and the two kinds take
+// (GET /Inventory: a page both builds must render the same way, here Node, or the difference between two renderings hides
+// what the check costs; BENCH_PAGE names another one), one at a time over a kept connection, as a browser does. The servers and the two kinds take
 // turns in rounds of 20, so a busy moment of the machine falls on all of them alike; 50 requests of each kind warm up
 // first and are not counted. Prints p50 and p95 in ms per server and kind (nearest rank, the whole answer read). With a
 // second server, the first is the baseline: it prints the difference and exits 1 when a p95 grew by BENCH_LIMIT_MS
@@ -17,7 +17,7 @@ if (bases.length < 1 || bases.length > 2 || !(count >= 20 && count % 20 === 0) |
     console.error('usage: node tests/bench/sessions.mjs <base URL> [<base URL>]  (BENCH_COUNT: a multiple of 20)');
     process.exit(2);
 }
-const KINDS = { api: `/api/inventory/status?sku=${FIXTURES.sku.ties}`, page: '/Settings' };
+const KINDS = { api: `/api/inventory/status?sku=${FIXTURES.sku.ties}`, page: process.env.BENCH_PAGE ?? '/Inventory' };
 const ROUND = 20, WARM = 50;
 
 // One request with the sign-in's cookies; the time until the last byte of the body, in ms.

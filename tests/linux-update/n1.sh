@@ -1,7 +1,7 @@
 # The scenarios with the release before (N-1, #65 step 5d; docs/linux-tests.md), sourced by scenarios.sh after lib.sh.
 # N-1 is n1/ of packages.sh (N1=1): the tree of the tag in .forgejo/min-from-version, built by its own scripts. Its
-# sign-ins are old .AspNetCore.Cookies made through its own pages; this tree's v2 swaps each once for the session
-# derived from its value (the bridge, server/src/signin/store.ts) and keeps sign-ins in Sessions.
+# sign-ins are old .AspNetCore.Cookies made through its own pages; this tree's v2 does not read them (server/src/front/
+# visitor.ts): everybody signs in once more, and the sign-ins are kept in Sessions.
 # Each browser is a curl cookie jar in /root/jars; the app listens on 127.0.0.1:5050 (the container has no network).
 # shellcheck shell=sh
 
@@ -62,15 +62,11 @@ alone() { curl -s -o /dev/null -w '%{http_code}' -b "inv_session=$1" --max-time 
 cookie() { awk -F '\t' -v n="$2" '$6 == n { print $7 }' "$JARS/$1" 2>/dev/null; }
 cookie_expiry() { awk -F '\t' -v n="$2" '$6 == n { print $5 }' "$JARS/$1" 2>/dev/null; }
 old() { cookie "$1" .AspNetCore.Cookies; }
-# The session token derived from an old cookie value (rules.ts bridgeToken) and the Sessions.Id of a token.
-derived() {
-  printf 'inv_session from %s' "$1" | python3 -c 'import sys, hashlib, base64
-print(base64.urlsafe_b64encode(hashlib.sha256(sys.stdin.buffer.read()).digest()).rstrip(b"=").decode())'
-}
+# The Sessions.Id of a token.
 row_id() { printf '%s' "$1" | sha256sum | cut -c1-64; }
-# The row of the session behind jar $1's inv_session: "live|ended <Bridged> <Persistent>", or "none".
+# The row of the session behind jar $1's inv_session: "live|ended <Persistent>", or "none".
 row_of() {
-  r=$(sql "SELECT CASE WHEN EndedAt IS NULL THEN 'live' ELSE 'ended' END || ' ' || Bridged || ' ' || Persistent
+  r=$(sql "SELECT CASE WHEN EndedAt IS NULL THEN 'live' ELSE 'ended' END || ' ' || Persistent
     FROM Sessions WHERE Id = '$(row_id "$(cookie "$1" inv_session)")';")
   echo "${r:-none}"
 }
@@ -81,7 +77,7 @@ setup_admin() {
   [ "$(get admin /Auth/Setup)" = 200 ] || { echo "GET /Auth/Setup: not 200"; return 1; }
   r=$(post admin /Auth/Setup Input.Username=ctest-admin "Input.Password=$PASS" "Input.ConfirmPassword=$PASS")
   case $r in "302 $URL/") ;; *) echo "POST /Auth/Setup: $r $(head -c 300 /tmp/post.out)"; return 1 ;; esac
-  [ -n "$(old admin)" ] || { echo "no .AspNetCore.Cookies after the setup"; return 1; }
+  [ -n "$(old admin)$(cookie admin inv_session)" ] || { echo "no sign-in after the setup"; return 1; }
 }
 # add_user <name> <role>: an account through the settings page, as the admin of jar admin.
 add_user() {
@@ -101,11 +97,15 @@ delete_user() {
 # the page's script does it: a form POST that answers JSON. The same for N-1 and N.
 login() {
   rm -f "$JARS/$1"
+  login_again "$@"
+}
+# login_again <jar> <user> <true|''>: the same in the browser that has the jar, with the cookies it holds.
+login_again() {
   [ "$(get "$1" /Auth/Login)" = 200 ] || { echo "GET /Auth/Login: not 200"; return 1; }
   r=$(post "$1" /Auth/Login "username=$2" "password=$PASS" "stay=$3" returnUrl=)
   [ "${r%% *}" = 200 ] && grep -q '"redirect"' /tmp/post.out || { echo "POST /Auth/Login: $r $(head -c 300 /tmp/post.out)"; return 1; }
 }
-# sign_out <jar>: the logout form of the layout (N-1: its Logout page; N: forwarded to Node), with the token of a page.
+# sign_out <jar>: the logout form of the layout, with the token of a page.
 sign_out() {
   [ "$(get "$1" /Inventory)" = 200 ] || { echo "GET /Inventory before the sign-out: not 200"; return 1; }
   r=$(post "$1" /Auth/Logout)
@@ -113,18 +113,25 @@ sign_out() {
   case $r in "302 $URL/Auth/Login"*) ;; *) echo "POST /Auth/Logout: $r"; return 1 ;; esac
 }
 # deletes <jar> <cookie>: the sign-out's answer of the jar deletes the cookie.
-deletes() { grep -c "^Set-Cookie: $2=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" "$JARS/$1.logout"; }
-# Every jar of $* gets /Inventory (200) and, under N, holds inv_session = the session derived from its old cookie,
-# which it still holds unchanged; the row is a live bridged one. $1 says when ("after the update").
-bridged() {
-  when=$1
+deletes() { grep -ci "^Set-Cookie: $2=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" "$JARS/$1.logout"; }
+# old_ignored "<when>" <jar>...: a browser with a sign-in of N-1 is sent to the sign-in page by N. Its old cookie stays as
+# it is, for a rollback, and no sign-in is made of it.
+old_ignored() {
+  when=$1 had=$(live)
   shift
   for j in "$@"; do
-    expect "$when: $j is signed in" "$(get "$j" /Inventory)" 200
+    expect "$when: $j, signed in under N-1, must sign in" "$(get "$j" /Inventory)" 302
     same "$when: $j still holds its old cookie" "$(old "$j")" "$(cat "$JARS/$j.old")"
-    same "$when: $j got inv_session, the token derived from its old cookie" "$(cookie "$j" inv_session)" "$(derived "$(cat "$JARS/$j.old")")"
-    expect "$when: $j's session is live and bridged" "$(row_of "$j" | cut -d' ' -f1,2)" 'live 1'
   done
+  expect "$when: no sign-in was made of the old cookies" "$(live)" "$had"
+}
+live() { sql 'SELECT count(*) FROM Sessions WHERE EndedAt IS NULL;'; }
+# signed_in_again "<when>" <jar> <user> <true|''>: that browser signs in, which deletes its old cookie
+signed_in_again() {
+  check "$1: $2 signs in" login_again "$2" "$3" "$4"
+  expect "$1:   ... and is signed in" "$(get "$2" /Inventory)" 200
+  expect "$1:   ... by a live row, persistent with 'Stay signed in'" "$(row_of "$2")" "live $([ "$4" = true ] && echo 1 || echo 0)"
+  expect "$1:   ... its old cookie is deleted" "$(old "$2")" ''
 }
 # The N-1 jars keep a copy of their old cookie value, to compare with later.
 keep_old() { for j in "$@"; do old "$j" >"$JARS/$j.old"; done; }
@@ -135,9 +142,9 @@ apply_v2() {
   check "$1: healthy on v2" wait_health 30
 }
 
-# 1. N-1 -> N -> rollback with data -> N again: the sign-ins made under N-1 stay signed in each time (section 9 of the
-# design: update, updater rollback, forward again). Device G signs out under N; a copy of its jar taken before shows
-# what a data rollback does to a sign-out made under N (N's tombstone goes with N's data).
+# 1. N-1 -> N -> rollback with data -> N again: under N every browser of N-1 signs in once more. One that did not (jar once)
+# still has its old cookie and is signed in after the rollback; one that did signs in again there too. Device G signs in
+# and out under N; a copy of its old cookie (jar Gcopy) opens nothing under N.
 s_n1_update() {
   check "install N-1 ($N1)" install_n1
   check "healthy on N-1" wait_health 30
@@ -155,22 +162,22 @@ s_n1_update() {
 
   apply_v2 "N-1 -> N"
   expect "N: no sign-in in Sessions before the first request" "$(sql 'SELECT count(*) FROM Sessions;')" 0
-  bridged "N" admin stay once G
-  expect "N: the swap kept 'stay' persistent" "$(row_of stay | cut -d' ' -f3)" 1
-  expect "N: and the session cookie not" "$(row_of once | cut -d' ' -f3)" 0
+  old_ignored "N" admin stay once G
+  signed_in_again "N" admin ctest-admin ''
+  signed_in_again "N" stay ctest-alex true
+  cp "$JARS/G" "$JARS/Gcopy"
+  signed_in_again "N" G ctest-alex true
   check "N: a sign-in made under N (jar fresh, no old cookie)" login fresh ctest-alex true
   expect "N: fresh is signed in" "$(get fresh /Inventory)" 200
-  for j in admin stay once; do cookie "$j" inv_session >"$JARS/$j.token"; done
   # The positive control for every 'sent alone' check below: a live session token alone signs in
-  expect "N: a live session token sent alone is signed in" "$(alone "$(cat "$JARS/stay.token")" /Inventory)" 200
-  cp "$JARS/G" "$JARS/Gcopy"
+  expect "N: a live session token sent alone is signed in" "$(alone "$(cookie stay inv_session)" /Inventory)" 200
   g_token=$(cookie G inv_session)
-  check "N: G signs out (its logout form, forwarded to Node)" sign_out G
+  check "N: G signs out (its logout form)" sign_out G
   expect "N: G's session is ended" "$(sql "SELECT count(*) FROM Sessions WHERE Id = '$(row_id "$g_token")' AND EndedAt IS NOT NULL;")" 1
-  expect "N: the sign-out's answer deletes G's inv_session and old cookie" \
+  expect "N: the sign-out's answer deletes inv_session and the old cookie" \
     "$(deletes G inv_session) $(deletes G '\.AspNetCore\.Cookies')" '1 1'
   expect "N: G's session token, sent alone, is out" "$(alone "$g_token" /Inventory)" 302
-  expect "N: the copy of G's jar taken before the sign-out is out" "$(peek Gcopy /Inventory)" 302
+  expect "N: the copy of G's old cookie is out" "$(peek Gcopy /Inventory)" 302
 
   out=$(update rollback --yes 2>&1)
   check "rollback --yes exits 0" test $? = 0
@@ -180,38 +187,28 @@ s_n1_update() {
   check "the main process runs N-1" sh -c "readlink /proc/$(main_pid)/exe | grep -q '/releases/$N1/'"
   expect "N-1's data is back: no Sessions table" "$(sql "SELECT count(*) FROM sqlite_master WHERE name = 'Sessions';")" 0
   check "no carry file (the restored data has no Sessions)" sh -c "! test -e $DATA/.sessions-carry.json"
-  for j in admin stay once; do
-    expect "N-1 again: $j is signed in with its old cookie" "$(get "$j" /Inventory)" 200
-    same "N-1 again: $j's old cookie is unchanged" "$(old "$j")" "$(cat "$JARS/$j.old")"
-  done
-  expect "N-1 again: fresh (signed in under N only) must sign in" "$(get fresh /Inventory)" 302
+  expect "N-1 again: once (not signed in under N) is signed in with its old cookie" "$(get once /Inventory)" 200
+  for j in admin stay fresh; do expect "N-1 again: $j (signed in under N) must sign in" "$(get "$j" /Inventory)" 302; done
+  check "N-1 again: alex signs in (jar stay)" login_again stay ctest-alex true
+  expect "N-1 again: stay is signed in" "$(get stay /Inventory)" 200
+  keep_old once stay
   expect "N-1 again: G (signed out under N) is out" "$(get G /Inventory)" 302
-  gcopy=$(peek Gcopy /Inventory)
-  expect "N-1 again: the copy of G's old cookie counts (N-1 knows no sign-out made under N)" "$gcopy" 200
-  note "recorded: under N-1 the copy of G's old cookie, signed out under N, gives $gcopy (sent as copied, not renewed)"
+  note "recorded: under N-1 the copy of G's old cookie gives $(peek Gcopy /Inventory) (N-1 keeps no list of its sign-ins)"
 
   apply_v2 "N again"
-  bridged "N again" admin stay once
-  for j in admin stay once; do
-    same "N again: $j has the same session token as at the first update" "$(cookie "$j" inv_session)" "$(cat "$JARS/$j.token")"
-  done
-  expect "N again: fresh is still out (its session was in the replaced data)" "$(get fresh /Inventory)" 302
-  expect "N again: three live bridged sessions" "$(sql 'SELECT count(*) FROM Sessions WHERE EndedAt IS NULL AND Bridged = 1;')" 3
+  old_ignored "N again" stay once
+  for j in admin fresh; do expect "N again: $j is out (its session was in the replaced data)" "$(get "$j" /Inventory)" 302; done
   expect "N again: G is out" "$(get G /Inventory)" 302
-  expect "N again: no row of G's session before the copy is sent" "$(sql "SELECT count(*) FROM Sessions WHERE Id = '$(row_id "$g_token")';")" 0
-  gcopy=$(peek Gcopy /Inventory)
-  expect "N again: the copy of G's old cookie is signed in again (the tombstone went with N's data)" "$gcopy" 200
-  g_row=$(sql "SELECT CASE WHEN EndedAt IS NULL THEN 'live' ELSE 'ended' END || ' ' || Bridged FROM Sessions
-    WHERE Id = '$(row_id "$g_token")';")
-  expect "N again: the copy's session is G's old one, bridged again" "$g_row" 'live 1'
-  note "recorded: after forward the copy of G's old cookie gives $gcopy, row '$g_row': the data rollback restored the" \
-    "database from before the update, so N's tombstone of G is gone and the old cookie bridges again to the same" \
-    "token until it expires (the residual of an old-cookie copy, as in N-1 itself)"
+  expect "N again: the copy of G's old cookie is out" "$(peek Gcopy /Inventory)" 302
+  expect "N again: G's session token, sent alone, is out" "$(alone "$g_token" /Inventory)" 302
+  signed_in_again "N again" once ctest-kim ''
+  signed_in_again "N again" stay ctest-alex true
+  expect "N again: two live sessions" "$(live)" 2
 }
 
-# 2. N-1 -> N -> rollback --keep-data (N-1 on N's database) -> N again: sign-outs under N and under N-1 stick, a copy
-# of a cookie signed out under N stays out once N is back (sent as copied: a copy N-1 renewed would bridge again), a
-# user deleted under N-1 takes their sessions along.
+# 2. N-1 -> N -> rollback --keep-data (N-1 on N's database) -> N again: a sign-out under N sticks, also for a copy of its
+# cookies taken before, a user deleted under N-1 takes their sessions along, and the sign-ins N kept end when N-1 has run,
+# since N-1 may have signed one of them out.
 s_n1_keep_data() {
   check "install N-1 ($N1)" install_n1
   check "healthy on N-1" wait_health 30
@@ -227,14 +224,18 @@ s_n1_keep_data() {
   kim=$(sql "SELECT Id FROM Users WHERE Username = 'ctest-kim';")
 
   apply_v2 "N-1 -> N"
-  bridged "N" admin D E K O
+  old_ignored "N" admin D E K O
+  signed_in_again "N" admin ctest-admin ''
+  cp "$JARS/D" "$JARS/Dold"
+  signed_in_again "N" D ctest-alex true
+  signed_in_again "N" E ctest-alex ''
+  signed_in_again "N" K ctest-kim true
   expect "N: kim has one session row" "$(sql "SELECT count(*) FROM Sessions WHERE UserId = $kim;")" 1
   cp "$JARS/D" "$JARS/Dcopy"
-  d_token=$(cookie D inv_session)
-  check "N: D signs out (its logout form, forwarded to Node)" sign_out D
-  d_row="SELECT CASE WHEN EndedAt IS NULL THEN 'live' ELSE 'ended' END || ' ' || Bridged FROM Sessions
-    WHERE Id = '$(row_id "$d_token")';"
-  expect "N: D's session is ended (a tombstone: bridged)" "$(sql "$d_row")" 'ended 1'
+  d_token=$(cookie D inv_session) e_token=$(cookie E inv_session) admin_token=$(cookie admin inv_session)
+  check "N: D signs out (its logout form)" sign_out D
+  d_row="SELECT CASE WHEN EndedAt IS NULL THEN 'live' ELSE 'ended' END FROM Sessions WHERE Id = '$(row_id "$d_token")';"
+  expect "N: D's session is ended" "$(sql "$d_row")" ended
   expect "N: the sign-out's answer deletes inv_session" "$(deletes D inv_session)" 1
   expect "N: and the old cookie" "$(deletes D '\.AspNetCore\.Cookies')" 1
   expect "N: D's session token, sent alone, is out (the row ended)" "$(alone "$d_token" /Inventory)" 302
@@ -249,15 +250,19 @@ s_n1_keep_data() {
   expect "N-1 added InventoryItems.MetadataSource again (the marker)" \
     "$(sql "SELECT count(*) FROM pragma_table_info('InventoryItems') WHERE name = 'MetadataSource';")" 1
   expect "N-1 on N's data: D (signed out under N) is out" "$(get D /Inventory)" 302
-  dcopy=$(peek Dcopy /Inventory)
-  expect "N-1 on N's data: the copy of D's old cookie counts again (N-1 does not read Sessions)" "$dcopy" 200
-  note "recorded: under N-1 the copy of D's old cookie, signed out under N, gives $dcopy (N-1 ignores Sessions)"
-  for j in admin E K O; do expect "N-1 on N's data: $j is signed in" "$(get "$j" /Inventory)" 200; done
+  note "recorded: under N-1 a copy of D's old cookie gives $(peek Dold /Inventory) (N-1 keeps no list of its sign-ins)"
+  expect "N-1 on N's data: O (not signed in under N) is signed in with its old cookie" "$(get O /Inventory)" 200
+  for j in admin E K; do expect "N-1 on N's data: $j (signed in under N) must sign in" "$(get "$j" /Inventory)" 302; done
+  check "N-1: the admin signs in" login_again admin ctest-admin ''
+  check "N-1: alex signs in on device E" login_again E ctest-alex ''
+  check "N-1: kim signs in" login_again K ctest-kim true
+  for j in admin E K; do expect "N-1: $j is signed in" "$(get "$j" /Inventory)" 200; done
+  keep_old admin O
   check "N-1: E signs out (N-1's logout form)" sign_out E
   expect "N-1: E is out" "$(get E /Inventory)" 302
   expect "N-1: its sign-out's answer deletes the old cookie, not inv_session" \
     "$(deletes E '\.AspNetCore\.Cookies') $(deletes E inv_session)" '1 0'
-  expect "N-1: E's jar lost the old cookie, keeps inv_session" "$(old E)|$(cookie E inv_session)" "|$(derived "$(cat "$JARS/E.old")")"
+  expect "N-1: E's jar lost the old cookie, keeps inv_session" "$(old E)|$(cookie E inv_session)" "|$e_token"
   expect "N-1: kim has session rows before the delete" "$(sql "SELECT count(*) FROM Sessions WHERE UserId = $kim;")" 1
   check "N-1: the admin deletes kim through N-1's settings page (no foreign key error)" delete_user "$kim"
   expect "N-1: kim is gone" "$(sql "SELECT count(*) FROM Users WHERE Id = $kim;")" 0
@@ -267,14 +272,18 @@ s_n1_keep_data() {
   apply_v2 "N again"
   has "N again: the migrator cleared the live sign-ins (an older release ran)" \
     "$(journalctl --no-pager -o cat | grep 'sessions-cleared' | tail -n 1)" 'older release ran on this database'
-  expect "N again: D's tombstone is still ended" "$(sql "$d_row")" 'ended 1'
-  expect "N again: the copy of D's old cookie is out (its derived session is an ended tombstone)" "$(peek Dcopy /Inventory)" 302
+  expect "N again: D's session is still ended" "$(sql "$d_row")" ended
+  expect "N again: the copy of D's cookies is out" "$(peek Dcopy /Inventory)" 302
   expect "N again: D's session token from before its sign-out, sent alone, is out" "$(alone "$d_token" /Inventory)" 302
-  expect "N again: E (signed out under N-1) is out" "$(get E /Inventory)" 302
-  expect "N again: E's live row was deleted by the clear" "$(sql "SELECT count(*) FROM Sessions WHERE Id = '$(row_id "$(cookie E inv_session)")';")" 0
+  expect "N again: E (signed out under N-1) is out, with the inv_session it still holds" "$(get E /Inventory)" 302
+  expect "N again: E's live row was deleted by the clear" "$(sql "SELECT count(*) FROM Sessions WHERE Id = '$(row_id "$e_token")';")" 0
   expect "N again: K (account deleted) is out" "$(get K /Inventory)" 302
   expect "N again: kim's rows are gone" "$(sql "SELECT count(*) FROM Sessions WHERE UserId = $kim;")" 0
-  bridged "N again" admin O
-  expect "N again: live sessions are the admin's two" "$(sql 'SELECT count(*) FROM Sessions WHERE EndedAt IS NULL;')" 2
+  expect "N again: the admin's session token of before, sent alone, is out" "$(alone "$admin_token" /Inventory)" 302
+  expect "N again: the copy of D's old cookie is out" "$(peek Dold /Inventory)" 302
+  old_ignored "N again" admin O
+  signed_in_again "N again" admin ctest-admin ''
+  signed_in_again "N again" O ctest-admin true
+  expect "N again: live sessions are the admin's two" "$(live)" 2
   expect "N again: the marker is gone" "$(sql "SELECT count(*) FROM pragma_table_info('InventoryItems') WHERE name = 'MetadataSource';")" 0
 }

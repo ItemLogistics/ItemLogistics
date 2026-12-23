@@ -22,7 +22,7 @@ if (![2, 4].includes(args.length) || !(lists >= 5) || !(posts >= 20) || lists + 
         + 'BENCH_V1_POSTS 20 or more, together at most 500)');
     process.exit(2);
 }
-const ITEMS = 20_000, WARM = 5, LOOP_LIMIT = 20, POST_MARGIN = 3;
+const ITEMS = 20_000, WARM = 5, LOOP_LIMIT = 20, POST_MARGIN = Number(process.env.BENCH_MORE_MS ?? 3);
 const KEY = `inv_${'benchmark'.padEnd(43, 'b')}`;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const stamp = '2026-01-01 00:00:00';

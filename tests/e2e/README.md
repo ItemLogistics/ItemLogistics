@@ -57,8 +57,10 @@ Since #65 step 5 the sign-in is the cookie `inv_session` and a row of the table 
 renewal moves the row's expiry and never writes the cookie ("stay": a cookie of 400 days, 30 days on the server;
 otherwise a browser-session cookie, 8 hours on the server). Every changing request of a signed-in browser carries the
 token of its sign-in (the form field, or the `RequestVerificationToken` header the `fetch` of `site.js` adds), so a page
-rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-bridge` covers the
-old `.AspNetCore.Cookies` sign-ins from before the update, swapped once for a session on their first use.
+rendered before a new sign-in, or before the update, must be reloaded before it changes anything. `t-old-cookie`
+covers the old `.AspNetCore.Cookies` of releases before that step with Node in front: no sign-in, deleted by a new sign-in
+and by a sign-out. `t-bridge` covers how the .NET app takes one over, once, for a session; it runs by name only
+(`suite.sh`), as nothing does that any more once Node is in front.
 `t-errs` checks the token path of real clicks: as Admin, Manager, Viewer and Staff, on a desktop and on a phone (the
 Playwright profile Pixel 7 in Chromium), it signs in, opens every page and settings tab the role can reach, the item
 window and the scan window, then a sample of the changing actions the role may do: the language switch, a check-out
@@ -129,7 +131,7 @@ both languages, while the browser that signed in before still gets the confirmat
   the page's token), `settled(page, { except, text })` (waits until every `fetch` of the page is answered and dealt with, and
   returns what the element `text` shows then; the pages are watched with `open(port, { onContext: watchCalls })`), `until(f)`
   (asks until `f()` is true, at most 20 s), and `ticketforge()`, a small tool that reads, ages and makes the old sign-in
-  cookies from before #65 step 5 with the app's keys, for `t-bridge` and `t-copied-cookie`.
+  cookies from before #65 step 5 with the app's keys, for `t-bridge`.
 - `t-n7.mjs` runs the parts in `n7/` one after the other on one database.
 - `t-apikeys.mjs` makes a Public API key under Settings and uses it on `/api/v1` after each step: shown once, rotated
   with 1 hour of grace (both keys work, and the stored grace ends an hour after the rotation), disabled (403), enabled,
@@ -156,7 +158,7 @@ both languages, while the browser that signed in before still gets the confirmat
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a
   target that is down and later the rows in order, `node server.mjs notify pause|resume`, Node killed during a send
   while a later change waits for its fan-out (written into the queue directly, as the kill has to come within the
-  send's 1 s timeout; both sent after the restart, the first with the same key), a restore
+  send's 1 s timeout; both sent once it runs again, which the .NET app sees to or, with Node in front, the test itself with `app.sh`, the first with the same key), a restore
   that drops the backup's open delivery (`restore`) and sends nothing of it, and the Test buttons of ntfy and webhooks on the Settings page.
 - `t-labels.mjs`, `t-labels2.mjs` and `t-labels-firefox.mjs` print the Barcode Sheet to PDF and read the codes back, the
   last one in Firefox and at 203 and 300 dpi (#14). They need `zbarimg`, `pdfinfo` and `pdftoppm`, and CI installs only

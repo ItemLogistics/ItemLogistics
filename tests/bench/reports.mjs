@@ -12,6 +12,9 @@
 //      ones, as Node gives memory back late); then one whose client goes away and the same again. Every answer within
 //      15 s, and a signed-in request every 250 ms beside them within 200 ms (p99); the memory above idle at most the
 //      sum of what each took alone.
+// With BENCH_MORE_MS (run.sh, two builds with different fronts) Node makes the page on both sides, and only what the front adds
+// counts: p95 at most that many ms, or a tenth, above the baseline's; the event loop and the memory of the baseline's Node
+// count as limits too, where they are above those of 1 and 2.
 // Exits 1 when a limit is missed.
 import { fork } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
@@ -26,6 +29,7 @@ if (args.length !== 4 || !(count >= 5)) {
     console.error('usage: node tests/bench/reports.mjs <base URL> <data dir> <base URL> <data dir>  (BENCH_REPORTS: 5 or more)');
     process.exit(2);
 }
+const MORE = Number(process.env.BENCH_MORE_MS ?? 0);
 const WARM = 2, WIDE_RUNS = 5, MB = 1024 * 1024;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const WIDE = '?tab=activity&from=2020-01-01', BARCODES = '?tab=barcodes', CHECKOUTS_FILE = '?handler=ExportCheckoutsCsv&show=All&from=';
@@ -85,21 +89,22 @@ function seed(dataDir) {
     return found;
 }
 
-// The process a server's answers are made in: the app of the baseline, the Node of the second (beside its own log)
+// The process a server's answers are made in: the app of the baseline, the Node of the second (beside its own log), which is
+// the app itself when Node is in front
 const appPid = dataDir => Number(readFileSync(join(dirname(dataDir), `pid-${basename(dataDir)}`), 'utf8'));
 const stat = pid => {
     const text = existsSync(`/proc/${pid}/stat`) ? readFileSync(`/proc/${pid}/stat`, 'utf8') : '';
     return Number(text.slice(text.lastIndexOf(')') + 2).split(' ')[1] ?? -1);
 };
+const mode = (pid, name) => { try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(name); } catch { return false; } };
 function nodePid(app) {
-    const node = readdirSync('/proc').filter(p => /^\d+$/.test(p)).find(p => {
-        try { return stat(p) === app && readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0').includes('serve'); } catch { return false; }
-    });
+    if (mode(app, 'start')) return app;
+    const node = readdirSync('/proc').filter(p => /^\d+$/.test(p)).find(p => stat(p) === app && mode(p, 'serve'));
     if (!node) throw new Error(`no Node beside the app ${app}`);
     return Number(node);
 }
 const rss = pid => Number(readFileSync(`/proc/${pid}/status`, 'utf8').match(/VmRSS:\s+(\d+)/)[1]) * 1024;
-const wal = s => { const f = join(s.dataDir, 'inventory-dev.db-wal'); return existsSync(f) ? statSync(f).size : 0; };
+const wal = s => statSync(join(s.dataDir, 'inventory-dev.db-wal'), { throwIfNoEntry: false })?.size ?? 0;
 
 const loopOf = s => (existsSync(join(s.loop, 'loop.json')) ? readFileSync(join(s.loop, 'loop.json'), 'utf8') : 'null');
 
@@ -138,7 +143,7 @@ for (const i of [0, 2]) {
     const [base, dataDir] = [args[i], args[i + 1]];
     console.log(`${base}: ${JSON.stringify(seed(dataDir))}`);
     const pid = appPid(dataDir);
-    servers.push({ base, dataDir, pid: i === 0 ? pid : nodePid(pid), loop: join(dataDir, 'loop'), cookie: (await signIn(base, USERS.admin.username)).header });
+    servers.push({ base, dataDir, pid: i === 0 && !MORE ? pid : nodePid(pid), loop: join(dataDir, 'loop'), cookie: (await signIn(base, USERS.admin.username)).header });
 }
 const [before, after] = servers;
 await must(after, '');
@@ -164,12 +169,13 @@ for (const query of [...TARGETS, WIDE]) {
     alone[query] = { ms: b.max, memory: Math.max(0, b.memory - idle) };
     console.log(`${query.padEnd(48)} p95 ${show(a.p95)} -> ${show(b.p95)} ms   ${show(b.bytes / MB, 1)} MB   loop p99 ${show(b.loop.p99, 1)} max ${show(b.loop.max, 1)} ms`
         + `   memory +${show((b.memory - idle) / MB)} MB (baseline ${show(a.memory / MB)} MB in all)   WAL +${show(b.wal / MB)} MB`);
-    limit(b.p95 <= a.p95, `p95 at most the baseline's`);
+    limit(b.p95 <= a.p95 + (MORE && Math.max(MORE, a.p95 / 10)), `p95 at most the baseline's${MORE ? ` and ${MORE} ms or a tenth` : ''}`);
     limit(b.max < (query.includes('handler=') ? 5_000 : 10_000), 'the longest answer');
-    limit(b.loop.p99 < 20, 'event loop p99 under 20 ms');
-    limit(b.loop.max <= 100, 'no event loop delay over 100 ms');
-    if (query === WIDE) limit(b.memory <= a.memory, `Node's memory at most the baseline's`);
-    else limit(b.memory - idle < 300 * MB, 'memory under 300 MB above idle');
+    limit(b.loop.p99 < Math.max(20, MORE && a.loop.p99 + MORE), 'event loop p99 under 20 ms');
+    limit(b.loop.max <= Math.max(100, MORE && a.loop.max * 1.1), 'no event loop delay over 100 ms');
+    const asBefore = MORE > 0 && b.memory <= a.memory * 1.1;
+    if (query === WIDE) limit(asBefore || b.memory <= a.memory, `Node's memory at most the baseline's`);
+    else limit(asBefore || b.memory - idle < 300 * MB, 'memory under 300 MB above idle');
     limit(b.wal < 64 * MB, 'the WAL grows by less than 64 MB');
     if (query === '?tab=activity') limit(b.max < 200 && b.loop.max <= 20, 'the newest activity within 200 ms, no delay over 20 ms');
 }
