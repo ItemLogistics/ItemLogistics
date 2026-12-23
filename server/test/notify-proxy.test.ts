@@ -9,7 +9,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { post } from '../src/lib/outbound/http.ts';
 import { bypassed, bypassList, proxyEnv, useProxy } from '../src/lib/outbound/proxy.ts';
-import { freePort } from './helpers.ts';
+import { freePort, PATIENT_MS, timed } from './helpers.ts';
 import { receiver } from './notify-helpers.ts';
 
 const run = promisify(execFile);
@@ -59,7 +59,7 @@ function use(t: T, env: Record<string, string>): string[][] {
     return lines;
 }
 
-const send = (url: string, timeoutMs = 5_000): ReturnType<typeof post> => post({ url, headers: {}, body: 'x', timeoutMs }, 'any');
+const send = (url: string, timeoutMs = PATIENT_MS): ReturnType<typeof post> => post({ url, headers: {}, body: 'x', timeoutMs }, 'any');
 const failed = (answer: Awaited<ReturnType<typeof post>>): string => ('error' in answer ? answer.error : `status ${answer.status}`);
 
 test('the proxy variables as HttpClient read them: lower case first, no scheme is http, ALL_PROXY for a missing one', () => {
@@ -156,10 +156,8 @@ test('the time limit holds while a proxy is asked for its tunnel: a silent proxy
         const url = await stalled(t, first);
         useProxy({ HTTPS_PROXY: url }, () => {});
         for (const target of ['https://hooks.example.invalid/in', 'https://hooks.example.invalid:6697/in']) {
-            const began = performance.now();
-            assert.equal(failed(await send(target, 300)), 'timeout', `${JSON.stringify(first)} ${target}`);
-            const took = performance.now() - began;
-            assert.ok(took < 5_000, `${took} ms`); // ends at the time limit, with room for a loaded machine
+            const took = await timed(5_000, async () => assert.equal(failed(await send(target, 300)), 'timeout', `${JSON.stringify(first)} ${target}`));
+            assert.ok(took.at(-1)! < 5_000, `${took.join(', ')} ms`); // ends at the time limit, with room for a loaded machine
         }
     }
     useProxy({}, () => {});
@@ -174,7 +172,7 @@ test('the proxy on this Node from the environment: a dead HTTPS_PROXY fails at o
         import { useProxy } from ${JSON.stringify(new URL('../src/lib/outbound/proxy.ts', import.meta.url).href)};
         const lines = [];
         useProxy(process.env, (level, msg, fields) => lines.push([level, fields.event, fields.variable]));
-        const send = (url) => post({ url, headers: {}, body: 'x', timeoutMs: 5000 }, 'any');
+        const send = (url) => post({ url, headers: {}, body: 'x', timeoutMs: ${PATIENT_MS} }, 'any');
         const began = performance.now();
         const external = await send('https://ntfy.example.invalid/topic');
         const took = performance.now() - began;
@@ -185,7 +183,7 @@ test('the proxy on this Node from the environment: a dead HTTPS_PROXY fails at o
     const out = JSON.parse(stdout) as { external: { error?: string }; blockedTls: { error?: string }; took: number; proxied: { status?: number };
         blocked: { status?: number }; local: { status?: number }; lines: unknown[]; env: string[] };
     for (const f of [out.external, out.blockedTls]) assert.ok(f.error !== undefined && ['refused', 'unreachable'].includes(f.error), JSON.stringify(f));
-    assert.ok(out.took < 4_000, `${out.took} ms`); // at once: not the time limit of 5 s
+    assert.ok(out.took < PATIENT_MS / 2, `${out.took} ms`); // at once: not the time limit
     assert.deepEqual([out.proxied.status, out.blocked.status], [202, 203]);
     assert.deepEqual(p.got.map((g) => [g.method, g.path]), [['POST', 'http://hooks.example.invalid/in'], ['POST', 'http://hooks.example.invalid:6000/in']],
         'absolute form: the proxy carried both');

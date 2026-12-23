@@ -6,7 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { ListDiscarded } from '../src/stock/move.ts';
 import { list, row, scans } from './scan-helpers.ts';
-import { NOW } from './step7-helpers.ts';
+import { NOW, patient } from './step7-helpers.ts';
 import { rows } from './stock-helpers.ts';
 import { open } from './signin-helpers.ts';
 
@@ -61,7 +61,7 @@ test('equal lists at the same time wait for the lock and book once, and so does 
     other.prepare('BEGIN IMMEDIATE').run();
     let done = 0;
     const count = <T>(work: Promise<T>): Promise<T> => work.finally(() => done++);
-    const moves = Array.from({ length: 6 }, (_, i) => count(s.move(list([row(drill, 2)], { requestId: 'twice', to: 'Anna' }), i % 2 ? { access: dbAccess(s.file) } : {})));
+    const moves = Array.from({ length: 6 }, (_, i) => count(s.move(list([row(drill, 2)], { requestId: 'twice', to: 'Anna' }), { access: patient(i % 2 ? dbAccess(s.file) : s.access) })));
     await wait(150);
     const early = done;
     other.prepare('COMMIT').run();

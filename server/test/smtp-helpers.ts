@@ -4,6 +4,7 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { createSecureContext, getCACertificates, setDefaultCACertificates, TLSSocket } from 'node:tls';
 import type { LookupFunction } from 'node:net';
+import type { TestContext } from 'node:test';
 import type { MailSettings, SmtpSettings } from '../src/notify/settings.ts';
 import { oid, seq, set, utf8 } from '../src/tls/der.ts';
 import { ipAddress } from '../src/tls/names.ts';
@@ -169,6 +170,17 @@ export async function smtpServer(t: T, options: SmtpOptions = {}): Promise<SmtpS
     });
     t.after(close);
     return Object.assign(state, { port: (server.address() as AddressInfo).port, close, answer: (line: string) => answer(line) });
+}
+
+/** Notes every timer set from now until stop(), so that a test runs a time limit by hand instead of waiting for it; they run as usual. */
+export function noteTimers(t: TestContext): { readonly set: { readonly delay: number; readonly run: () => void }[]; stop(): void } {
+    const real = globalThis.setTimeout;
+    const set: { delay: number; run: () => void }[] = [];
+    const { mock } = t.mock.method(globalThis, 'setTimeout', ((run: () => void, delay = 0) => {
+        set.push({ delay, run });
+        return real(run, delay);
+    }) as typeof setTimeout);
+    return { set, stop: () => mock.restore() };
 }
 
 /** A certificate and its key as PEM for the names, from the CA given (or a new one). */

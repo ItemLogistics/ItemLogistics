@@ -66,7 +66,7 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
     const [files, ready, sender] = ['files loaded', 'ready', 'notify-started'].map((msg) => order.indexOf(msg)) as [number, number, number];
     assert.ok(0 < files && files < ready && ready < sender, order.join(', '));
     running.child.kill('SIGTERM');
-    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+    assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
     assert.deepEqual(errors(running), []);
     assert.equal(running.lines().at(-1)!['msg'], 'stopped');
     assert.ok(!existsSync(wal));
@@ -144,7 +144,7 @@ test('the proxy settings reach the front, and SIGINT ends the server as SIGTERM 
     await running.ready;
     assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/proxy`)).json(), { enabled: true, redirectToTls: true, trusted: ['10.0.0.1', '10.0.0.2'] });
     running.child.kill('SIGINT');
-    assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+    assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
     assert.equal(running.lines().at(-1)!['msg'], 'stopped');
 });
 
@@ -172,7 +172,7 @@ test('a signal while it still starts ends it with 0, and migrate with it', async
         assert.ok(pid !== undefined, running.stdout());
         t.after(() => { if (runs(pid)) process.kill(pid, 'SIGKILL'); });
         running.child.kill(signal);
-        assert.deepEqual(await exitWithin(running, 6_000), { code: 0, signal: null });
+        assert.deepEqual(await exitWithin(running), { code: 0, signal: null });
         await until(() => !runs(pid));
         assert.equal(runs(pid), false, 'migrate still runs');
         assert.ok(!running.stdout().includes('"event":"ready"'), running.stdout());

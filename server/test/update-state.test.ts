@@ -37,7 +37,7 @@ function setup(version = OLD) {
     return {
         l, fake, out, err,
         run: (...argv: string[]) => run(argv, {
-            keys: trust([key, 'test']), root: l.root, systemctl: fake.sc, healthTimeoutMs: 1500,
+            keys: trust([key, 'test']), root: l.root, systemctl: fake.sc,
             io: { out: (line) => out.push(line), err: (line) => err.push(line) }, selftest: async () => true,
         }),
     };

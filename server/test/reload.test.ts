@@ -12,7 +12,7 @@ import { mayManageProtected } from '../src/accounts/protected.ts';
 import { createApp, KEY_HEADER } from '../src/app.ts';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import { askReload, registerReload, RELOAD_HEADER, TUNNELS_KEY, waitingReloads } from '../src/lib/reload.ts';
-import { notifyDb, setting, sql } from './notify-helpers.ts';
+import { notifyDb, setting, sql, until } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
 
 /** A server with the middleware; wait: an answer that is held back until go() */
@@ -65,11 +65,6 @@ async function dropAll(): Promise<void> {
     await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`)).arrayBuffer();
     server.close();
     await until(() => waitingReloads().length === 0);
-}
-
-async function until(done: () => boolean): Promise<void> {
-    for (let i = 0; i < 200 && !done(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.ok(done());
 }
 
 test('nothing asked: no header; asked: the next answer carries it, the one after it not; /internal/ never', async (t) => {

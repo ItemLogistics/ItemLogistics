@@ -6,6 +6,7 @@ import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
 import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
+import { timed } from './helpers.ts';
 import { answer, JSON_TYPE, rows, sentAgo, stepApp, type Call } from './step7-helpers.ts';
 import { stock } from './stock-helpers.ts';
 
@@ -137,9 +138,8 @@ test('a request the .NET app has given up is not booked by any of the seven, als
     }
     // What is left of the 12 s is the time a booking waits
     holdWrites(60_000);
-    const started = performance.now();
-    assert.equal((await f.post('consume', bodies.consume, { headers: sentAgo(11_900) }))[0], 503);
-    assert.ok(performance.now() - started < 5_000);
+    const took = await timed(5_000, async () => assert.equal((await f.post('consume', bodies.consume, { headers: sentAgo(11_900) }))[0], 503));
+    assert.ok(took.at(-1)! < 5_000, `${took.join(', ')} ms`);
     releaseWrites();
     assert.equal(f.everything(), before);
     // The same bodies are booked for a request that is still there

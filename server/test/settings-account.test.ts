@@ -157,9 +157,10 @@ test('a held database and full turns: 503, nothing written, and no try is counte
     assert.deepEqual(hashed, [], 'the current password is not checked without a turn');
     free();
     await busy;
-    const lock = await holdLock(file, 1_500);
+    const lock = await holdLock(file);
+    t.after(lock.release);
     assert.equal((await ask('?handler=ChangePassword', { user: sam, form, headers: sentAgo(11_500) })).status, 503);
-    await lock.gone;
+    await lock.release();
     assert.equal(user()['PasswordHash'], `h:${OLD}`);
     assert.equal(await change(OLD), SAVED);
 });

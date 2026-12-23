@@ -8,7 +8,8 @@ import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { scalar } from '../src/db/sqlite.ts';
 import { consume } from '../src/stock/consume.ts';
-import { rows } from './step7-helpers.ts';
+import { until } from './notify-helpers.ts';
+import { patient, rows } from './step7-helpers.ts';
 import { intact, PLENTY, site, value } from './restore-helpers.ts';
 
 const FILL = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000) INSERT INTO ActivityLogs (Action, Username, Details, Timestamp) SELECT 'Old', 'alex', printf('%.400c', 'x'), '2026-01-01 00:00:00' FROM n;";
@@ -27,7 +28,8 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     const upload = s.backup(`${FILL} UPDATE InventoryItems SET Name = 'From the backup'`);
     const program = spawn(process.execPath, ['--input-type=module', '-e', WRITER, s.live], { stdio: ['pipe', 'pipe', 'inherit'] });
     const wrote = once(program.stdout, 'data');
-    await sleep(300);
+    const others = (): number => Number(value(s.live, "SELECT COUNT(*) FROM ActivityLogs WHERE Action = 'Other'"));
+    await until(() => others() > 0);
 
     let working = true, reads = 0;
     const answered: string[] = [];
@@ -35,7 +37,7 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     const book = async (who: string): Promise<void> => {
         for (let n = 0; working; n++) {
             const note = `${who}-${n}`;
-            await s.book((c) => void consume(c, { itemId: s.screws, quantity: 1, notes: note, jobNumber: null, clientId: null, usedBy: null }));
+            await s.book((c) => void consume(c, { itemId: s.screws, quantity: 1, notes: note, jobNumber: null, clientId: null, usedBy: null }), { access: patient(s.access) });
             answered.push(note);
             await sleep(1);
         }
@@ -57,8 +59,8 @@ test('a row every few milliseconds, readers and bookings: the restore ends, and 
     const kept = new Set<string>();
     // The work goes on between the restores, however slow the computer is
     const goesOn = async (): Promise<void> => {
-        const [bookings, readings] = [answered.length + 8, reads + 20];
-        for (const end = Date.now() + 30_000; (answered.length < bookings || reads < readings) && Date.now() < end;) await sleep(20);
+        const [bookings, readings, written] = [answered.length + 8, reads + 20, others() + 20];
+        await until(() => answered.length >= bookings && reads >= readings && others() >= written, 120_000);
     };
     for (let round = 0; round < 3; round++) {
         assert.equal(await s.restore(s.again(upload)), null, JSON.stringify(s.lines.filter((l) => l.level !== 'info')));

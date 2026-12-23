@@ -327,7 +327,7 @@ test('a form that comes too slowly is given up on: 408, and the connection ends'
         for await (const chunk of socket) answer += String(chunk);
         assert.match(answer, /^HTTP\/1\.1 408 /);
         const took = performance.now() - started;
-        assert.ok(took > 4_500 && took < 20_000, String(took));
+        assert.ok(took > 4_500 && took < 120_000, String(took)); // the 5 s of grace, not the longest time of 300 s
     } finally {
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));

@@ -18,7 +18,7 @@ import { maxLeaseMs } from '../src/notify/rules.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { newKey } from './helpers.ts';
 import {
-    addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine,
+    addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, rows, SECOND, setting, sql, type LogLine, until,
 } from './notify-helpers.ts';
 import { contractRecords, repositoryTexts } from './texts-helpers.ts';
 
@@ -303,20 +303,28 @@ test('a database another program holds: the create waits with the event loop fre
     const lock = new DatabaseSync(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
-    const began = performance.now();
-    let last = began, gap = 0;
-    const beat = setInterval(() => {
-        gap = Math.max(gap, performance.now() - last);
-        last = performance.now();
-    }, 10);
-    // Held for 2.5 s of the create's 12 s: a blocked loop would show a gap of the whole hold (the commit could not run
-    // before the create gave up); a slow machine with one CPU shared by several tests gives a few hundred ms
-    setTimeout(() => lock.prepare('COMMIT').run(), 2_500);
-    const res = await create({ url: 'https://waited.test/' });
-    clearInterval(beat);
-    assert.equal(res.status, 200);
-    assert.ok(performance.now() - began >= 2_400, `the create waited for the lock: ${performance.now() - began} ms`);
-    assert.ok(gap < 1_000, `the event loop stays free while the create waits: longest gap ${gap} ms`);
+    // The lock is held for 2.5 s of the create's 12 s and until 20 beats have come: a create that blocks the loop, or most of
+    // it, gets none or too few in its 12 s and gives up. A machine that stands still for most of them spoils one round only
+    for (let round = 0, done = false; !done; round++) {
+        const began = performance.now();
+        let beats = 0;
+        const beat = setInterval(() => {
+            if (++beats < 20 || performance.now() - began < 2_500) return;
+            clearInterval(beat);
+            lock.prepare('COMMIT').run();
+        }, 10);
+        const { status } = await create({ url: 'https://waited.test/' });
+        const took = performance.now() - began;
+        clearInterval(beat);
+        done = status === 200;
+        assert.ok(done || round < 2, `the create answered ${status} after ${took} ms and ${beats} beats`);
+        if (done) assert.ok(took >= 2_400, `the create waited for the lock: ${took} ms`);
+        else {
+            if (lock.isTransaction) lock.prepare('COMMIT').run();
+            lock.prepare('BEGIN IMMEDIATE').run();
+        }
+    }
+    assert.equal(endpoints(file).length, 1);
     assert.equal(endpoints(file)[0]!['Url'], 'https://waited.test/');
 });
 
@@ -337,7 +345,7 @@ test('a body the client cuts off is the client\'s doing: logged at debug, not as
         + 'Content-Type: application/json\r\nContent-Length: 31000000\r\n\r\n{"url":');
     await once(server, 'request');
     socket.destroy();
-    for (let i = 0; i < 250 && lines.length === 0; i++) await new Promise((r) => setTimeout(r, 20));
+    await until(() => lines.length > 0);
     assert.deepEqual(lines.map((l) => [l.level, l.msg, l['path']]), [['debug', 'request aborted', '/api/webhooks']]);
     assert.equal(endpoints(file).length, 0);
 });

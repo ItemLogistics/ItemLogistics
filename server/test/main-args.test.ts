@@ -62,7 +62,7 @@ test('the server starts with --app, and ends with 2 when it is wrong', async (t)
     t.after(() => running.kill());
     assert.equal((await running.ready).hostname, '127.0.0.1');
     running.child.stdin!.end();
-    assert.equal((await exitWithin(running, 10_000)).code, 0);
+    assert.equal((await exitWithin(running)).code, 0);
     const wrong = spawnSync(process.execPath, [MAIN, 'serve', '--app', '{"version":"1"}'], { encoding: 'utf8', input: '', timeout: 30_000 });
     assert.deepEqual([wrong.status, wrong.stdout], [2, '']);
     assert.match(wrong.stderr, /^usage: .*--app <JSON>/);

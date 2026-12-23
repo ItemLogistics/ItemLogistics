@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
-import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { Brakes } from '../src/signin/brake.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
@@ -16,7 +15,7 @@ import { dummyVerify, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
-import { holdLock, NOW, sessions, signinDb, spellings } from './signin-helpers.ts';
+import { holdLock, notedAccess, NOW, sessions, signinDb, spellings } from './signin-helpers.ts';
 
 const KEY = 'login-test-'.padEnd(43, 'k');
 const headers = JSON.parse(readFileSync(new URL('../../tests/contract/expected/headers.json', import.meta.url), 'utf8')) as
@@ -35,12 +34,13 @@ function setUp(t: { after(fn: () => void): void }, options: Options = {}) {
     const brakes = new Brakes((level, msg) => brakeLines.push(`${level} ${msg}`), { now: () => at, sweepEvery: false });
     const calls = { verify: 0, dummy: 0 };
     const verify = options.verify ?? verifyPassword;
+    const { access, waits } = notedAccess(file);
     const app = createApp(KEY, texts, (level, msg) => lines.push(`${level} ${msg}`), {
-        assets, db: options.db === false ? null : dbAccess(file), sessions: options.db === false ? null : createSessionStore(file), now: () => NOW,
+        assets, db: options.db === false ? null : access, sessions: options.db === false ? null : createSessionStore(file), now: () => NOW,
         signin: { brakes, turns: options.turns ?? new HashTurns(), verify: (stored, pw) => { calls.verify++; return verify(stored, pw); },
             dummy: (pw) => { calls.dummy++; return dummyVerify(pw); }, writeMs: options.writeMs, budgetMs: options.budgetMs },
     });
-    return { file, app, lines, brakeLines, brakes, calls, wait: (ms: number) => (at += ms) };
+    return { file, app, lines, brakeLines, brakes, calls, waits, wait: (ms: number) => (at += ms) };
 }
 
 interface Send { client?: string; cookie?: string; https?: boolean; lang?: string; shell?: boolean; type?: string; signal?: AbortSignal }
@@ -211,12 +211,15 @@ test('POST: a new stamp between the user read and the write counts as a wrong pa
 });
 
 test('POST: the write waits for a lock another program holds for 3 s and still signs in', async (t) => {
-    const { app, file } = setUp(t);
-    const { gone } = await holdLock(file, 3_000);
-    const started = Date.now();
-    assert.equal((await app.request(post(RIGHT))).status, 200);
-    assert.ok(Date.now() - started >= 2_500);
-    await gone;
+    const { app, file } = setUp(t, { writeMs: 120_000, budgetMs: 120_000 });
+    const lock = await holdLock(file);
+    t.after(lock.release);
+    let answered = false;
+    const signedIn = Promise.resolve(app.request(post(RIGHT))).finally(() => (answered = true));
+    await sleep(3_000);
+    assert.equal(answered, false);
+    await lock.release();
+    assert.equal((await signedIn).status, 200);
 });
 
 test('POST: a request the client gave up on still ends: its wrong password is counted, its slot gone', async (t) => {
@@ -302,22 +305,22 @@ test('POST: a 503 for want of a hash turn gives the slot back and counts nothing
 });
 
 test('POST: the write waits for the lock at most writeMs, and at most what is left of the budget; its 503 counts nothing', async (t) => {
-    const { app, file, brakes, lines } = setUp(t, { writeMs: 300 });
-    const { gone } = await holdLock(file, 2_500);
-    let started = performance.now();
+    const { app, file, brakes, lines, waits } = setUp(t, { writeMs: 300 });
+    const lock = await holdLock(file);
+    t.after(lock.release);
     assert.deepEqual(await answer(await app.request(post(RIGHT))), [503, 'Signing in is not possible just now. Try again in a minute.']);
-    assert.ok(performance.now() - started < 1_500, `the write gave up after ${performance.now() - started} ms`);
     const late = setUp(t, { budgetMs: 700, verify: async (stored, pw) => { await sleep(400); return verifyPassword(stored, pw); } });
-    const held = await holdLock(late.file, 2_500);
-    started = performance.now();
+    const held = await holdLock(late.file);
+    t.after(held.release);
     assert.equal((await late.app.request(post(RIGHT))).status, 503);
-    assert.ok(performance.now() - started < 1_500, `the budget ended the wait after ${performance.now() - started} ms`);
+    // The second one: what the 400 ms of the check left of 700
+    for (const had of [waits, late.waits]) assert.ok(had.length === 1 && had[0]! <= 300, `the write had ${had.join()} ms`);
     for (const s of [{ brakes, file }, late]) {
         assert.equal(s.brakes.map('login').size, 0, 'the slot given back, nothing counted');
         assert.equal(sessions(s.file).length, 0);
     }
     assert.ok(lines.some((l) => l.startsWith('warn the database stayed locked')));
-    await Promise.all([gone, held.gone]);
+    await Promise.all([lock.release(), held.release()]);
     const parts = signInParts(() => {});
     assert.deepEqual([parts.writeMs, parts.budgetMs], [10_000, 12_000], 'below the forwarder\'s 15 s');
     parts.brakes.stop();

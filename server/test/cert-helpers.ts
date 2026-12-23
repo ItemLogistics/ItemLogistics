@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { run, type Context } from '../src/update/cli.ts';
 import { layout, type Layout } from '../src/update/paths.ts';
 import type { Result, Systemctl } from '../src/update/service.ts';
+import { PATIENT_MS } from './helpers.ts';
 import { portsToTry } from './ports.ts';
 
 const VERSION = '27.0101.1200-il';
@@ -197,7 +198,7 @@ export async function certServer(dir: string, { database = true } = {}): Promise
         },
         cert: (args, extra) => t.update(['cert', ...args], extra),
         update: (args, extra = {}) => run(args, {
-            keys: [], root, now: NOW, host: HOST, systemctl: t.sc, httpPort, healthTimeoutMs: 3000,
+            keys: [], root, now: NOW, host: HOST, systemctl: t.sc, httpPort, healthTimeoutMs: PATIENT_MS,
             io: { out: (line) => t.out.push(line), err: (line) => t.err.push(line) }, ...extra,
         }),
         close: async () => {

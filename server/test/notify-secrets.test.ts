@@ -79,8 +79,10 @@ test('every log line, LastResult, target state and status line is free of secret
 
     // The Test buttons and the test mail, each failing once
     const lines: LogLine[] = [...h.lines];
-    const app = createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), { notify: { ...h.ctx, log: () => {} }, db: dbAccess(file) });
-    const call = (path: string, body = '') => app.request(path, { method: 'POST', body,
+    const open = (second: number) => createApp(KEY, repositoryTexts(), (level, msg, fields = {}) => void lines.push({ level, msg, ...fields }), { notify: { ...h.ctx, second, log: () => {} }, db: dbAccess(file) });
+    // The test mail does not hang, so it has the time it has in the server
+    const app = open(SCALE), mailApp = open(SECOND);
+    const call = (path: string, body = '') => (path.startsWith('/api/mail/') ? mailApp : app).request(path, { method: 'POST', body,
         headers: { 'X-Internal-Key': KEY, 'X-Internal-Roles': 'Admin', 'X-Internal-Culture': 'en', 'Content-Type': 'application/json' } });
     push.replies = [{ hang: true }];
     mailer.on = { AUTH: `535 5.7.8 ${echo}` };
@@ -90,7 +92,7 @@ test('every log line, LastResult, target state and status line is free of secret
         call('/api/mail/test', JSON.stringify({ to: `${SECRETS.recipient}@example.test` }))]);
     buttons.forEach((res, i) => assert.equal(res.status, 200, paths[i]));
     assert.equal(mail.status, 200);
-    const told = [await mail.text(), await (await app.request('/api/mail/settings', { headers: { 'X-Internal-Key': KEY, 'X-Internal-Roles': 'Admin' } })).text()];
+    const told = [await mail.text(), await (await mailApp.request('/api/mail/settings', { headers: { 'X-Internal-Key': KEY, 'X-Internal-Roles': 'Admin' } })).text()];
     assert.match(told[0]!, /refused the user name or password: 535 5\.7\.8 <password>/);
     assert.match(told[1]!, /"passwordSet":true/);
     for (const text of told) assert.ok(!text.includes(login.password) && !text.includes(base64(login.password)), 'no answer holds the password');

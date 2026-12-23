@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import { int, runScript } from '../src/db/sqlite.ts';
+import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
 import type { SessionRow } from '../src/signin/rules.ts';
 import { CURRENT_SQL, tempFolder } from './db-helpers.ts';
 
@@ -95,13 +96,35 @@ const HOLDER = `const { parentPort, workerData } = require('node:worker_threads'
 const db = new (require('node:sqlite').DatabaseSync)(workerData.file);
 db.prepare('BEGIN IMMEDIATE').run();
 parentPort.postMessage('held');
-Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.ms);
+Atomics.wait(workerData.gate, 0, 0, workerData.ms);
 db.prepare('COMMIT').run();
 db.close();`;
 
-/** Another program's write lock on the file for `ms`; resolves once it is held, with `gone`, which resolves once it ended. */
-export async function holdLock(file: string, ms: number): Promise<{ gone: Promise<void> }> {
-    const worker = new Worker(HOLDER, { eval: true, workerData: { file, ms } });
+/** The access of a file that notes how long each of its writes may wait. */
+export function notedAccess(file: string): { access: DbAccess; waits: (number | undefined)[] } {
+    const waits: (number | undefined)[] = [];
+    const db = dbAccess(file);
+    return { access: { ...db, write: (body, o) => (waits.push(o?.deadlineMs), db.write(body, o)) }, waits };
+}
+
+/** A write lock of another program: `gone` resolves once it ended, and so does release(), which ends it. */
+export interface HeldLock {
+    readonly gone: Promise<void>;
+    release(): Promise<void>;
+}
+/** The longest a lock is held that nobody releases. */
+const LOCK_CAP_MS = 120_000;
+const lockGate = (): Int32Array => new Int32Array(new SharedArrayBuffer(4));
+const releaser = (gate: Int32Array, gone: Promise<void>) => (): Promise<void> => {
+    Atomics.store(gate, 0, 1);
+    Atomics.notify(gate, 0);
+    return gone;
+};
+
+/** Another program's write lock on the file until it is released, or for `ms`; resolves once it is held. */
+export async function holdLock(file: string, ms = LOCK_CAP_MS): Promise<HeldLock> {
+    const gate = lockGate();
+    const worker = new Worker(HOLDER, { eval: true, workerData: { file, ms, gate } });
     const gone = new Promise<void>((resolve, reject) => {
         worker.once('error', reject);
         worker.once('exit', () => resolve());
@@ -110,28 +133,32 @@ export async function holdLock(file: string, ms: number): Promise<{ gone: Promis
         worker.once('message', () => resolve());
         gone.then(() => reject(new Error('the lock holder ended before it held the lock')), reject);
     });
-    return { gone };
+    return { gone, release: releaser(gate, gone) };
 }
 
-// The holder of readyLock: the file is opened at once, the lock taken on the first message.
+// The holder of readyLock: the file is opened at once, the lock taken on the message 'take'; 'end' ends it without.
 const READY_HOLDER = `const { parentPort, workerData } = require('node:worker_threads');
 const db = new (require('node:sqlite').DatabaseSync)(workerData.file);
-parentPort.once('message', () => {
-    db.prepare('BEGIN IMMEDIATE').run();
-    parentPort.postMessage('held');
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.ms);
-    db.prepare('COMMIT').run();
+parentPort.once('message', (message) => {
+    if (message === 'take') {
+        db.prepare('BEGIN IMMEDIATE').run();
+        parentPort.postMessage('held');
+        Atomics.wait(workerData.gate, 0, 0, workerData.ms);
+        db.prepare('COMMIT').run();
+    }
     db.close();
     parentPort.close();
 });
 parentPort.postMessage('open');`;
 
 /**
- * holdLock with the thread started and the file opened beforehand: take() holds the write lock for `ms` within
- * milliseconds, as a thread's start may take longer than a test's window on a busy machine.
+ * holdLock with the thread started and the file opened beforehand: take() holds the write lock within
+ * milliseconds, as a thread's start may take longer than a test's window on a busy machine. release() ends the
+ * thread, also when the lock was never taken.
  */
-export async function readyLock(file: string, ms: number): Promise<{ take(): Promise<{ gone: Promise<void> }> }> {
-    const worker = new Worker(READY_HOLDER, { eval: true, workerData: { file, ms } });
+export async function readyLock(file: string, ms = LOCK_CAP_MS): Promise<{ take(): Promise<HeldLock>; release(): Promise<void> }> {
+    const gate = lockGate();
+    const worker = new Worker(READY_HOLDER, { eval: true, workerData: { file, ms, gate } });
     const gone = new Promise<void>((resolve, reject) => {
         worker.once('error', reject);
         worker.once('exit', () => resolve());
@@ -141,12 +168,17 @@ export async function readyLock(file: string, ms: number): Promise<{ take(): Pro
         gone.then(() => reject(new Error('the lock holder ended early')), reject);
     });
     await next();
+    const release = (): Promise<void> => {
+        worker.postMessage('end');
+        return releaser(gate, gone)();
+    };
     return {
+        release,
         async take() {
             const held = next();
             worker.postMessage('take');
             await held;
-            return { gone };
+            return { gone, release };
         },
     };
 }

@@ -2,9 +2,11 @@
 // most 6 at once, a free turn to the waiting sources in rotation, a known-browser source of its own, and NoTurn for
 // the 65th waiting try of one source and for a try that waited too long.
 import assert from 'node:assert/strict';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { test } from 'node:test';
 import { HashTurns, MAX_AT_ONCE, MAX_WAIT_MS, MAX_WAITING, NoTurn } from '../src/signin/hash-turns.ts';
+
+/** A turn of the event loop, also while the timers stand still. */
+const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 /** A hash the test ends by hand, in the order it started. */
 function gate() {
@@ -17,7 +19,7 @@ function gate() {
     const finish = async (n = 1) => {
         for (let i = 0; i < n; i++) {
             ends.shift()!();
-            await sleep(1);
+            await turn();
         }
     };
     return { started, work, finish };
@@ -33,7 +35,7 @@ test('at most 6 at once; a free turn goes to the waiting sources in rotation', a
     const all: Promise<string>[] = [];
     for (let i = 0; i < 10; i++) all.push(turns.run('flood', g.work(`flood${i}`)));
     for (const s of ['b', 'known:nonce']) for (let i = 0; i < 2; i++) all.push(turns.run(s, g.work(`${s}${i}`)));
-    await sleep(1);
+    await turn();
     assert.equal(g.started.length, 6);
     assert.deepEqual(turns.state, { running: 6, waiting: 8 });
     await g.finish(3);
@@ -46,17 +48,23 @@ test('at most 6 at once; a free turn goes to the waiting sources in rotation', a
     assert.deepEqual(turns.state, { running: 0, waiting: 0 });
 });
 
-test('the 65th waiting try of one source and a try that waited too long get NoTurn; other sources go on', async () => {
+test('the 65th waiting try of one source and a try that waited too long get NoTurn; other sources go on', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const turns = new HashTurns({ waitMs: 200 });
     const g = gate();
     const running = Array.from({ length: 6 }, (_, i) => turns.run('a', g.work(`r${i}`)));
     const waiting = Array.from({ length: 64 }, (_, i) => turns.run('a', g.work(`w${i}`)).catch((e: unknown) => e));
-    await assert.rejects(turns.run('a', g.work('over')), NoTurn);
+    let over: unknown;
+    turns.run('a', g.work('over')).catch((e: unknown) => (over = e));
+    await turn();
+    assert.ok(over instanceof NoTurn, 'refused at once');
+    t.mock.timers.tick(100);
     const other = turns.run('b', g.work('b'));
-    const before = Date.now();
-    const ended = await Promise.all(waiting);
-    assert.ok(ended.every((e) => e instanceof NoTurn));
-    assert.ok(Date.now() - before < 1_000);
+    t.mock.timers.tick(99);
+    assert.deepEqual(turns.state, { running: 6, waiting: 65 });
+    t.mock.timers.tick(1);
+    assert.deepEqual(turns.state, { running: 6, waiting: 1 });
+    assert.ok((await Promise.all(waiting)).every((e) => e instanceof NoTurn));
     await g.finish(1);
     assert.equal(g.started.at(-1), 'b', 'the other source still had its try waiting');
     await g.finish(6);

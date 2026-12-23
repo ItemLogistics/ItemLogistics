@@ -254,10 +254,11 @@ test('a held database and full turns: 503, nothing written, and nothing hashed f
     free();
     await busy;
     assert.equal(hashed, 0);
-    const lock = await holdLock(file, 2_500);
+    const lock = await holdLock(file);
+    t.after(lock.release);
     for (const [handler, form] of [['AddUser', add], ['EditUser', edit(false)], ['ToggleSuspend', { userId: '2', suspend: 'true' }], ['DeleteUser', { userId: '2' }]] as const)
         assert.equal((await ask(`?handler=${handler}`, { form, headers: sentAgo(11_700) })).status, 503, handler);
-    await lock.gone;
+    await lock.release();
     assert.equal(all(), before);
     assert.match(await post('AddUser', add), /success=/, 'free again');
 });

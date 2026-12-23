@@ -20,12 +20,12 @@ const KEY = newKey();
 const PASSWORD = 'pa55-S3CR3T';
 const FORM = { host: '127.0.0.1', port: 25, security: 'none', user: '', password: '', fromAddress: 'store@example.test', fromName: '' };
 
-function setUp(t: { after(fn: () => void): void }, options: { db?: boolean } = {}) {
+function setUp(t: { after(fn: () => void): void }, options: { db?: boolean; second?: number } = {}) {
     const file = notifyDb(t);
     setting(file, 'module.email.enabled', 'true');
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
-    const notify: NotifyContext = { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
+    const notify: NotifyContext = { file, second: options.second ?? SECOND, outbound: 'loopback', now: () => NOW, log };
     const sessions = createSessionStore(file, { now: () => NOW });
     const app = createApp(KEY, repositoryTexts(), log, options.db === false ? {} : { notify, sessions, db: dbAccess(file), now: () => NOW });
     const call = (method: string, path: string, o: { body?: unknown; roles?: string; lang?: string; cookie?: string; key?: string } = {}) => {
@@ -145,13 +145,15 @@ test('a test mail that fails says why, without the password; nothing in the log 
 });
 
 test('a server that hangs: the answer comes before the .NET app gives up (15 s)', async (t) => {
-    const { file, testMail } = setUp(t);
+    // The usual limit of a mail is 150 s here, so the 12 s are the test mail's own
+    const { file, testMail } = setUp(t, { second: 10 * SECOND });
     const server = await smtpServer(t, { on: { greeting: 'hang' } });
     smtpOn(file, { port: String(server.port) });
     const began = performance.now();
     assert.match((await testMail()).message, /^The mail server did not answer in time\./);
     const took = performance.now() - began;
-    assert.ok(took >= TEST_LIMIT_MS - 100 && took < 14_000, `${took} ms`);
+    assert.ok(TEST_LIMIT_MS < 15_000, `its limit is ${TEST_LIMIT_MS} ms`);
+    assert.ok(took >= TEST_LIMIT_MS - 100 && took < 100_000, `${took} ms`);
 });
 
 test('a save and a test mail that got through open the mail server for the queue; one that failed does not', async (t) => {

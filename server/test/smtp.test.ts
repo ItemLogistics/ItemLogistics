@@ -8,15 +8,15 @@ import test, { type TestContext } from 'node:test';
 import { mailFingerprint, mailOutcome, mailReady, sendMail, type MailResult } from '../src/notify/adapters/mail/index.ts';
 import { maskedText, smtpFailure, type SmtpOptions as SendOptions, type Stage } from '../src/notify/adapters/mail/smtp.ts';
 import type { MailSettings } from '../src/notify/settings.ts';
-import { freePort } from './helpers.ts';
-import { addressCertificate, certificate, lookupOf, smtpServer, smtpSettings, trust, type Reaction, type SmtpOptions, type Step } from './smtp-helpers.ts';
+import { PATIENT_MS, reachedBefore } from './helpers.ts';
+import { addressCertificate, certificate, lookupOf, noteTimers, smtpServer, smtpSettings, trust, type Reaction, type SmtpOptions, type Step } from './smtp-helpers.ts';
 
 const MESSAGE = { to: 'anna@example.test', subject: 'S', html: '<p>H</p>', text: 'H' };
 const KEY = 'a'.repeat(32);
 const NAME = 'mail.example.test';
 const LOGIN = { user: 'store', password: 'pa55-S3CR3T' };
 const send = (s: MailSettings, more: Partial<SendOptions> = {}, message = MESSAGE): Promise<MailResult> =>
-    sendMail(s, message, { second: 1_000, outbound: 'loopback', key: KEY, lookup: lookupOf('127.0.0.1'), timeoutMs: 5_000, ...more });
+    sendMail(s, message, { second: 10_000, outbound: 'loopback', key: KEY, lookup: lookupOf('127.0.0.1'), timeoutMs: PATIENT_MS, ...more });
 const SENT: MailResult = { reason: 'sent', status: 250, message: null, code: null };
 
 /** A server with a certificate for NAME that is trusted unless `trusted` is false. */
@@ -153,27 +153,37 @@ test('every answer and every break at a step: its code, reason and what it means
 test('the time limit covers the whole session: before the login is done an outage, later this mail\'s trouble', async (t) => {
     const server = await secured(t, 'starttls');
     const s = smtpSettings({ host: NAME, port: server.port, security: 'starttls', ...LOGIN });
+    // The limit is the one timer set when a send begins. It is run by hand once the server hangs at the step
+    const begin = (more: Partial<SendOptions>) => {
+        const timers = noteTimers(t);
+        const result = send(s, more);
+        timers.stop();
+        assert.equal(timers.set.length, 1);
+        return { result, limit: timers.set[0]! };
+    };
     for (const [step, code] of [['greeting', 'timeout'], ['STARTTLS', 'timeout'], ['AUTH', 'timeout'], ['RCPT', 'stalled'], ['BODY', 'stalled']] as const) {
-        server.on = { [step]: 'hang' };
-        const began = performance.now();
-        const result = await send(s, { timeoutMs: 600 });
-        const took = performance.now() - began;
+        const reached = Promise.withResolvers<void>();
+        server.on = { [step]: () => (reached.resolve(), 'hang') };
+        const { result: ends, limit } = begin({ timeoutMs: 60_000 });
+        assert.equal(limit.delay, 60_000);
+        await reachedBefore(reached.promise, ends);
+        limit.run();
+        const result = await ends;
         assert.deepEqual([result.code, result.reason, result.status], [code, 'timeout', 0], step);
         assert.deepEqual(mailOutcome(result), code === 'timeout' ? DOWN(code) : RETRY(code));
-        assert.ok(took >= 550 && took < 3_000, `${step}: ${took} ms`);
     }
     // STARTTLS chosen on a port that speaks TLS from the start: both sides wait
     const tls = await secured(t, 'tls');
     assert.equal((await send(smtpSettings({ host: NAME, port: tls.port, security: 'starttls', ...LOGIN }), { timeoutMs: 600 })).code, 'timeout');
     // The transport's own limit follows the length of a second; a lookup that never answers counts too
-    const began = performance.now();
-    assert.equal((await send(s, { timeoutMs: undefined, second: 40, lookup: () => {} })).code, 'timeout');
-    assert.ok(performance.now() - began < 3_000);
+    const { result, limit } = begin({ timeoutMs: undefined, second: 40, lookup: () => {} });
+    assert.equal(limit.delay, 600);
+    limit.run();
+    assert.equal((await result).code, 'timeout');
 });
 
 test('no server: an unknown name, a refused port; the next address after a refused one', async (t) => {
-    const port = await freePort();
-    const s = smtpSettings({ host: NAME, port });
+    const s = smtpSettings({ host: NAME, port: 1 });
     const unknown = Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
     const dns = await send(s, { lookup: (_n, _o, done) => done(unknown, '', 0) });
     assert.deepEqual([dns.code, dns.reason, dns.message], ['dns', 'unreachable', 'ENOTFOUND']);
@@ -188,8 +198,8 @@ test('no server: an unknown name, a refused port; the next address after a refus
 const SILENT = `const net = require('node:net');
 const server = net.createServer(() => {});
 server.listen({ host: '127.0.0.7', port: Number(process.argv[1]), backlog: 1 }, () => {
-    process.stdout.write('ready');
-    setTimeout(() => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0), 50);
+    require('node:fs').writeSync(1, 'blocked');
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
 });`;
 
 test('an address that stays silent costs only its share of the time; the next one gets the mail', async (t) => {
@@ -197,16 +207,15 @@ test('an address that stays silent costs only its share of the time; the next on
     const silent = spawn(process.execPath, ['-e', SILENT, String(server.port)], { stdio: ['ignore', 'pipe', 'inherit'] });
     t.after(() => void silent.kill('SIGKILL'));
     await once(silent.stdout, 'data');
-    await new Promise((r) => setTimeout(r, 300));
     const { connect } = await import('node:net');
     const fill = Array.from({ length: 6 }, () => connect(server.port, '127.0.0.7').on('error', () => {}));
     t.after(() => fill.forEach((socket) => socket.destroy()));
     await new Promise((r) => setTimeout(r, 200));
     assert.ok(fill.some((socket) => socket.connecting), 'the backlog is full');
     const began = performance.now();
-    assert.deepEqual(await send(smtpSettings({ host: NAME, port: server.port }), { lookup: lookupOf('127.0.0.7', '127.0.0.3'), timeoutMs: 4_000 }), SENT);
+    assert.deepEqual(await send(smtpSettings({ host: NAME, port: server.port }), { lookup: lookupOf('127.0.0.7', '127.0.0.3') }), SENT);
     const took = performance.now() - began;
-    assert.ok(took >= 900 && took < 3_500, `${took} ms`);
+    assert.ok(took >= 2_900 && took < 40_000, `${took} ms`); // its share is 3 s of the 60
 });
 
 test('a name of /etc/hosts is found with Node\'s own lookup', async (t) => {

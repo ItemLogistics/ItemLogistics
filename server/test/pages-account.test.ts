@@ -7,6 +7,7 @@ import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.
 import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { computing } from './helpers.ts';
 import { mailReady, person } from './mail-helpers.ts';
 import { notifyDb, NOW, rows, setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
@@ -117,10 +118,9 @@ test('a form of full size with thousands of names is answered at once', async (t
     const { call, cookieOf, off } = setUp(t);
     const body = `shown=${','.repeat(32_000)}lost${'&'.repeat(32_000)}`;
     assert.ok(body.length > 64_000 && body.length <= 64 * 1024);
-    const start = performance.now();
+    const took = computing();
     assert.equal((await call('POST', cookieOf(13), { role: 'Staff', form: body })).status, 302);
-    const took = performance.now() - start;
-    assert.ok(took < 3_000, `${took} ms`); // one look per name of the request took 25 s
+    assert.ok(took() < 3_000, `${took()} ms`); // one look per name of the request took 25 s
     assert.deepEqual(off(), { 13: 'lost' });
 });
 

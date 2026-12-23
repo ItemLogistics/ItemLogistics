@@ -10,12 +10,13 @@ import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { problemText } from '../src/modules/settings/database.ts';
+import type { Outcome } from '../src/restore/run.ts';
 import { settleSafetyCopy } from '../src/restore/settle.ts';
 import { fileHash, tempFolder } from './db-helpers.ts';
 import { until } from './notify-helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { damageTable, intact, PLENTY, site, value, type Site } from './restore-helpers.ts';
-import { sql } from './step7-helpers.ts';
+import { patient, sql } from './step7-helpers.ts';
 import { open } from './signin-helpers.ts';
 
 const PARENT = fileURLToPath(new URL('restore-parent.ts', import.meta.url));
@@ -25,10 +26,10 @@ const say = texts.translator('en');
 
 /** The writes of the app go on at once, and no child is left. */
 async function goesOn(s: Site): Promise<void> {
-    const [before, start] = [s.quantity(), performance.now()];
-    await s.consume();
+    const before = s.quantity();
+    // One try: it would fail if the writes were still held back
+    await s.consume({ ...s.access, write: (body, o) => s.access.write(body, { ...o, deadlineMs: 0 }) });
     assert.equal(s.quantity(), before - 1);
-    assert.ok(performance.now() - start < 5_000, 'the writes are not held back any more');
 }
 
 for (const [point, copied] of [['kept', false], ['adjusted', false], ['third', false], ['two-thirds', false], ['copied', true]] as const)
@@ -70,7 +71,12 @@ test('another program holds the lock longer than the limit: stopped, nothing cha
     const other = open(s.live);
     try {
         other.exec('BEGIN IMMEDIATE');
-        const problem = await s.restore(upload, { limits: { copyMs: 2_500 } });
+        // On a slow computer the child has not come as far as the copy when the shortest limit ends
+        let problem: Outcome = null;
+        for (const copyMs of [2_500, 15_000, 60_000]) {
+            problem = await s.restore(s.again(upload), { limits: { copyMs } });
+            if (s.event('restore-kept')) break;
+        }
         assert.equal(problemText(say, problem!), 'The restore took too long and was stopped. Nothing was changed.');
         assert.ok(s.event('restore-kept'), 'it waited at the copy itself');
         assert.ok(s.event('restore-child-limit'));
@@ -265,11 +271,18 @@ test('a copy that takes longer than the writes are held back for: they still wai
     const s = site(t);
     const upload = s.backup("UPDATE InventoryItems SET Name = 'New'"), go = join(s.folder, 'go');
     let booked = false, early: boolean | null = null, booking: Promise<void> | null = null;
+    // Half a minute at a time, so a hold of one minute only lasts when it is renewed, also when the machine stands still for a while
+    const real = performance.now.bind(performance);
+    let skipped = 0;
+    t.mock.method(performance, 'now', () => real() + skipped);
     assert.equal(await s.restore(upload, {
-        env: { RESTORE_STOP: 'kept', RESTORE_GO: go }, limits: { holdMs: 600, renewMs: 100 },
+        env: { RESTORE_STOP: 'kept', RESTORE_GO: go }, limits: { holdMs: 60_000, renewMs: 100 },
         at: async () => {
-            booking = s.consume().then(() => void (booked = true));
-            await sleep(1_500);
+            booking = s.consume(patient(s.access)).then(() => void (booked = true));
+            for (let i = 0; i < 3; i++) {
+                skipped += 30_000;
+                await sleep(300);
+            }
             early = booked;
             writeFileSync(go, '');
         },

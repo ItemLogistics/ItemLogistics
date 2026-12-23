@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { int } from '../src/db/sqlite.ts';
 import { createSender, type NotifyContext, type Sender } from '../src/notify/sender.ts';
+import { PATIENT_MS } from './helpers.ts';
 import { clock, NOW, signinDb } from './signin-helpers.ts';
 
 export { NOW } from './signin-helpers.ts';
@@ -20,9 +21,10 @@ export const notifyDb = (t: { after(fn: () => void): void }, options: { wal?: bo
 // The tests' own connections wait for a lock as the app's do: a server under test writes every few milliseconds.
 const open = (file: string): DatabaseSync => new DatabaseSync(file, { timeout: 5_000 });
 
-/** Waits until done() holds, at most 5 s or ms (a fixed pause is too short on a busy machine). */
-export async function until(done: () => boolean, ms = 5_000): Promise<void> {
-    for (let i = 0; i < ms / 20 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+/** Waits until done() holds, which has to come (a fixed pause is too short on a busy machine); an error when it did not within ms. */
+export async function until(done: () => boolean, ms = PATIENT_MS): Promise<void> {
+    for (const end = performance.now() + ms; !done(); await new Promise((r) => setTimeout(r, 20)))
+        if (performance.now() >= end) throw new Error(`not within ${ms} ms: ${String(done)}`);
 }
 
 export function sql(file: string, statement: string, ...values: Value[]): void {

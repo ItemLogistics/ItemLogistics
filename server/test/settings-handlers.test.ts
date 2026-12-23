@@ -16,6 +16,7 @@ import { FORWARDED } from '../src/routes/forwarded.ts';
 import { HashTurns } from '../src/signin/hash-turns.ts';
 import type { Form } from '../src/signin/logout.ts';
 import { recorded } from './contract-records.ts';
+import { timed } from './helpers.ts';
 import { texts } from './pages-helpers.ts';
 import { rows } from './notify-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
@@ -199,14 +200,14 @@ test('a busy database after something was saved is no 503: the visitor is not to
 
 test('the time of a write is what the request has left when the write begins, not when it came', async (t) => {
     const { ask, file } = settingsApp(t, one(async (r) => {
-        await new Promise((resolve) => setTimeout(resolve, 1_500)); // as a hash that waits for its turn
+        await new Promise((resolve) => setTimeout(resolve, 150)); // as a hash that waits for its turn
         await r.write((db) => setValue(db, 'k', 'v', new Date(r.deps.now())));
         return done('users', 'saved');
     }));
-    // 1 s was left when it came. The database is free, so only the time can stop the write
-    assert.equal((await ask('?handler=Try', { form: {}, headers: sentAgo(11_000) })).status, 503);
+    // 0.1 s was left when it came. The database is free, so only the time can stop the write
+    assert.equal((await ask('?handler=Try', { form: {}, headers: sentAgo(11_900) })).status, 503);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'k'"), []);
-    assert.equal((await ask('?handler=Try', { form: {}, headers: sentAgo(5_000) })).status, 302, 'enough left');
+    assert.equal((await ask('?handler=Try', { form: {} })).status, 302, 'enough left');
 });
 
 test('a database another program holds: 503 in time, nothing written; a request without the app\'s time writes nothing', async (t) => {
@@ -217,16 +218,16 @@ test('a database another program holds: 503 in time, nothing written; a request 
     const lock = new DatabaseSync(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
-    const began = performance.now();
     // Sent 11 s ago, so one of its 12 s is left
-    const res = await ask('?handler=Try', { form: {}, headers: sentAgo(11_000) });
-    const took = performance.now() - began;
-    assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY]);
-    assert.ok(took > 500 && took < 4_000, `${took} ms`);
+    const took = await timed(4_000, async () => {
+        const res = await ask('?handler=Try', { form: {}, headers: sentAgo(11_000) });
+        assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY]);
+    });
+    assert.ok(took.every((ms) => ms > 500) && took.at(-1)! < 4_000, `${took.join(', ')} ms`);
     lock.prepare('COMMIT').run();
     assert.equal((await ask('?handler=Try', { form: {}, headers: { 'X-Internal-Sent': '' } })).status, 503);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'k'"), []);
-    assert.deepEqual(lines.map((l) => [l.level, l['event'], l['handler']]), [['warn', 'settings-busy', 'Try'], ['warn', 'settings-busy', 'Try']]);
+    assert.deepEqual(lines.map((l) => [l.level, l['event'], l['handler']]), [...took, null].map(() => ['warn', 'settings-busy', 'Try']));
     assert.equal((await ask('?handler=Try', { form: {} })).status, 302, 'free again');
 });
 

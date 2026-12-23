@@ -10,7 +10,7 @@ import { run, scalar, type Db } from '../src/db/sqlite.ts';
 import { dbAccess, holdWrites, releaseWrites, stepDbAccess } from '../src/lib/db-access.ts';
 import { isBusy, openSessionStore } from '../src/signin/store.ts';
 import { tempFolder } from './db-helpers.ts';
-import { newKey } from './helpers.ts';
+import { newKey, timed } from './helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, setting } from './step7-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
@@ -87,9 +87,8 @@ test('writes still held at the deadline: a busy error, nothing written', async (
     t.after(releaseWrites);
     const file = signinDb(t);
     holdWrites(60_000);
-    const started = performance.now();
-    await assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 50 }), isBusy);
-    assert.ok(performance.now() - started < 2_000);
+    const took = await timed(2_000, () => assert.rejects(dbAccess(file).write(addSetting, { deadlineMs: 50 }), isBusy));
+    assert.ok(took.at(-1)! < 2_000, `${took.join(', ')} ms`);
     assert.deepEqual(rows(file, "SELECT * FROM AppSettings WHERE Key = 'a'"), []);
 });
 

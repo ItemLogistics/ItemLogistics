@@ -3,6 +3,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
+import { clearTimeout as clearLimit, setTimeout as setLimit } from 'node:timers';
+import { portsToTry } from './ports.ts';
 
 export interface Ready {
     event: 'ready';
@@ -41,6 +43,9 @@ export interface StartOptions {
 // How long a server may take until it is ready or has ended. `start` needs about 1 s of CPU time (two Node starts one after
 // the other, and every migration), but on a machine with many builds side by side it waited over a minute to get it.
 export const START_MS = 180_000;
+// How long a test waits for something that has to come. It proves nothing: it only ends the wait for what never comes, and is
+// long because a busy machine may stand still for seconds.
+export const PATIENT_MS = 60_000;
 
 export const newKey = (): string => randomBytes(32).toString('base64url');
 
@@ -89,7 +94,7 @@ export function start(entry: string, options: StartOptions = {}): Running {
 }
 
 // Resolves with the exit, or rejects when the process is still running after ms.
-export function exitWithin(running: Running, ms: number): Promise<Exit> {
+export function exitWithin(running: Running, ms = START_MS): Promise<Exit> {
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => reject(new Error(`still running after ${ms} ms`)), ms);
         void running.exited.then((e) => {
@@ -99,14 +104,68 @@ export function exitWithin(running: Running, ms: number): Promise<Exit> {
     });
 }
 
-// A port that was free a moment ago.
-export function freePort(): Promise<number> {
-    return new Promise((resolve, reject) => {
-        const probe = createServer();
-        probe.once('error', reject);
-        probe.listen(0, '127.0.0.1', () => {
-            const address = probe.address();
-            probe.close(() => (typeof address === 'object' && address ? resolve(address.port) : reject(new Error('no port'))));
-        });
-    });
+// How long each run took, in ms: up to `tries` of them, ending with the first below `below`. A machine that stands still makes one
+// of them slower; what waits too long by itself does so every time.
+export async function timed(below: number, run: () => unknown, tries = 3): Promise<number[]> {
+    const took: number[] = [];
+    do {
+        const began = performance.now();
+        await run();
+        took.push(performance.now() - began);
+    } while (took.length < tries && took.at(-1)! >= below);
+    return took;
+}
+
+// Runs a whole measurement again when it fails, up to `tries` times, and fails as the last one does. A machine that stands still
+// spoils the one it hits; what is too slow by itself fails every time. For a test in which so much is measured at once that no
+// single wait can be tried again (timed).
+export async function measured(t: { diagnostic(text: string): void }, run: () => Promise<void>, tries = 3): Promise<void> {
+    for (let n = 1; ; n++) {
+        try {
+            return await run();
+        } catch (error) {
+            if (n >= tries) throw error;
+            t.diagnostic(`measured again, as try ${n} failed: ${(error as Error).message}`);
+        }
+    }
+}
+
+// Waits for a step that has to come before `whole` ends; an error when `whole` ends without it, or when neither comes. The
+// timer is the module's own, so a test that watches the global ones (noteTimers) does not see it.
+export async function reachedBefore(step: Promise<unknown>, whole: Promise<unknown>, ms = PATIENT_MS): Promise<void> {
+    let limit: NodeJS.Timeout | undefined;
+    try {
+        await Promise.race([
+            step,
+            whole.then(() => Promise.reject(new Error('it ended without the step'))),
+            new Promise((_, reject) => (limit = setLimit(() => reject(new Error(`the step did not come within ${ms} ms`)), ms))),
+        ]);
+    } finally {
+        clearLimit(limit);
+    }
+}
+
+// How long this thread computes from now on, in ms: what it does itself, not what it waits while the machine stands still.
+export function computing(): () => number {
+    const before = process.threadCpuUsage();
+    return () => {
+        const { user, system } = process.threadCpuUsage(before);
+        return (user + system) / 1000;
+    };
+}
+
+const given = new Set<number>();
+const opens = (port: number): Promise<boolean> => new Promise((resolve) => {
+    const probe = createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+});
+
+// A port that nothing listens on now, never the same one twice. The system does not hand it out for port 0 either (ports.ts), so
+// it is still free when a slow start comes to open it.
+export async function freePort(): Promise<number> {
+    for (const port of portsToTry()) {
+        if (given.has(port) || !await opens(port)) continue;
+        given.add(port);
+        return port;
+    }
+    throw new Error('no free port');
 }

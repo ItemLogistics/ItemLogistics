@@ -9,7 +9,7 @@ import { dbAccess, holdWrites, releaseWrites, type DbAccess } from '../src/lib/d
 import { MAX_MB } from '../src/modules/inventory/import-route.ts';
 import { ROLES_HEADER, SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { items } from './item-helpers.ts';
-import { answer, JSON_TYPE, NOW, sentAgo } from './step7-helpers.ts';
+import { answer, JSON_TYPE, NOW, patient, sentAgo } from './step7-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const KEY = 'item-import-'.padEnd(43, 'k');
@@ -99,7 +99,8 @@ test('an upload that took longer than a booking may wait is imported: the time c
     const slow = (wait: number): ReadableStream<Uint8Array> => new ReadableStream({
         async start(to) {
             to.enqueue(bytes.slice(0, 200));
-            if (wait > 0) await sleep(wait);
+            // In pieces: the server has to look at least once while nothing comes, also after the machine stood still
+            for (let i = 0; i < wait / 40; i++) await sleep(40);
             to.enqueue(bytes.slice(200));
             to.close();
         },
@@ -115,7 +116,9 @@ test('an upload that took longer than a booking may wait is imported: the time c
 test('two imports at the same time that make the same category, location and tag both end well, with different numbers', async (t) => {
     const f = fixture(t);
     const file = (n: number): string => HEADER + Array.from({ length: 1_200 }, (_, i) => `Reusable,item ${n}-${i},1,,,${['Shelf Ä', 'shelf ä'][n]},${['Tools', 'TOOLS'][n]},,,,${['New', 'new'][n]}`).join('\n');
-    const answers = await Promise.all([0, 1].map((n) => f.send(form(file(n)))));
+    // The 12 s of a booking are not what is tested here
+    const send = f.appOn(patient);
+    const answers = await Promise.all([0, 1].map((n) => send(form(file(n)))));
     for (const a of answers) assert.deepEqual(a, result('ok:1200 items imported successfully.'));
     assert.deepEqual([f.names('Categories').length, f.names('Locations').length, f.names('Tags').length], [1, 1, 1]);
     assert.equal(f.names('InventoryItems').length, 2_400);
@@ -123,7 +126,8 @@ test('two imports at the same time that make the same category, location and tag
 
     const g = fixture(t);
     g.insert('Categories', { Name: 'Tools', LocationRequired: 0, NumberTemplateId: g.template('IT-') });
-    await Promise.all([0, 1].map((n) => g.send(form(file(n), { giveNumbers: 'true' }))));
+    const numbered = g.appOn(patient);
+    await Promise.all([0, 1].map((n) => numbered(form(file(n), { giveNumbers: 'true' }))));
     const numbers = Array.from({ length: 2_400 }, (_, i) => String(g.item(i + 1)['SKU']));
     assert.deepEqual([new Set(numbers).size, numbers.at(-1), g.next()], [2_400, 'IT-2400', [2_401]]);
 });
@@ -133,7 +137,7 @@ test('a full file: each statement is prepared once, and every row is there', asy
     f.insert('Categories', { Name: 'Tools', LocationRequired: 0, NumberTemplateId: f.template('GERÄT-', 1, 4) });
     const file = HEADER + Array.from({ length: 5_000 }, (_, i) => `Reusable,item ${i},1,,,Shelf ${i % 9},Tools,,,,tag ${i};all\n`).join('');
     let prepared = 0;
-    const counted = f.appOn((access) => ({ ...access, write: (body, options) => access.write((db) => {
+    const counted = f.appOn((access) => ({ ...access, write: (body, options) => patient(access).write((db) => {
         const { prepare } = db;
         db.prepare = function (sql) { prepared++; return prepare.call(this, sql); };
         try { return body(db); } finally { db.prepare = prepare; }

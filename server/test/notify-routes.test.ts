@@ -100,25 +100,29 @@ test('webhook test: module off 404 without a body; unknown id in the visitor\'s 
 
     // A database another program holds: the status is tried for 2 s, as a sign-in's write waits, with the event loop
     // free between the tries, and is then left out
-    r.replies = [{ status: 200 }];
     sql(file, 'UPDATE WebhookEndpoints SET Url = ?', `${r.base}/hook`);
     const lock = new DatabaseSync(file);
     t.after(() => lock.close());
     lock.prepare('BEGIN IMMEDIATE').run();
-    const began = performance.now();
-    let last = began;
-    let gap = 0;
-    const beat = setInterval(() => {
-        gap = Math.max(gap, performance.now() - last);
-        last = performance.now();
-    }, 10);
-    assert.deepEqual(await json(await call(`/api/webhooks/${id}/test`)), { ok: true, status: 200, error: null });
-    clearInterval(beat);
-    assert.ok(performance.now() - began > 1_500 && performance.now() - began < 5_000, `${performance.now() - began} ms`);
-    // A blocked loop would show a gap of the whole 2 s wait; a slow machine with one CPU shared by several tests gives
-    // a few hundred ms
-    assert.ok(gap < 1_000, `the event loop stays free while the status waits: longest gap ${gap} ms`);
+    // A blocked loop would show a gap of the whole 2 s wait each time; a machine that stands still spoils one round
+    const rounds: { took: number; gap: number }[] = [];
+    const free = (): boolean => rounds.some(({ took, gap }) => took < 5_000 && gap < 1_000);
+    while (rounds.length < 5 && !free()) {
+        const began = performance.now();
+        let last = began, gap = 0;
+        const beat = setInterval(() => {
+            gap = Math.max(gap, performance.now() - last);
+            last = performance.now();
+        }, 10);
+        assert.deepEqual(await json(await call(`/api/webhooks/${id}/test`)), { ok: true, status: 200, error: null });
+        clearInterval(beat);
+        gap = Math.max(gap, performance.now() - last); // the beat has no turn between a blocked loop and the answer
+        const took = performance.now() - began;
+        assert.ok(took > 1_500, `${took} ms`);
+        rounds.push({ took, gap });
+    }
+    assert.ok(free(), `the event loop stays free while the status waits: ${JSON.stringify(rounds)}`);
     lock.prepare('COMMIT').run();
     assert.equal(rows(file, 'SELECT LastStatus FROM WebhookEndpoints')[0]!['LastStatus'], '503', 'left out');
-    assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), ['warn']);
+    assert.deepEqual(lines.filter((l) => l.msg === 'webhook status not written').map((l) => l.level), rounds.map(() => 'warn'));
 });

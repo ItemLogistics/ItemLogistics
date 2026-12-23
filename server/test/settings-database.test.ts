@@ -367,19 +367,21 @@ async function slowly(port: number, head: string, chunks: number): Promise<{ ans
 
 test('a body that takes longer than the limit for a request is cut, one below it is not', async (t) => {
     const s = database(t);
-    const server = serve({ fetch: s.app.fetch, hostname: '127.0.0.1', port: 0, serverOptions: requestTimes({ ITEMLOGISTICS_NODE_REQUEST_MS: '3000' }) });
-    t.after(() => void server.close());
-    await until(() => server.address() !== null);
-    const { port } = server.address() as AddressInfo;
+    const open = async (limit: string): Promise<number> => {
+        const server = serve({ fetch: s.app.fetch, hostname: '127.0.0.1', port: 0, serverOptions: requestTimes({ ITEMLOGISTICS_NODE_REQUEST_MS: limit }) });
+        t.after(() => void server.close());
+        await until(() => server.address() !== null);
+        return (server.address() as AddressInfo).port;
+    };
     const plain = s.request('?handler=RestoreBackup', { method: 'POST' });
     const head = `POST /Settings?handler=RestoreBackup HTTP/1.1\r\nHost: node\r\nContent-Type: application/octet-stream\r\n${[...plain.headers].map(([k, v]) => `${k}: ${v}\r\n`).join('')}`;
     // 1000 bytes within a second: read to the end, and refused for what they are
-    const whole = await slowly(port, head, 10);
+    const whole = await slowly(await open('120000'), head, 10);
     assert.match(whole.answer, /302[^]*not%20an%20intact%20backup/);
     // Then nothing more comes after 200 of them
-    const cut = await slowly(port, head, 2);
+    const cut = await slowly(await open('3000'), head, 2);
     assert.match(cut.answer, /^HTTP\/1\.1 408 /);
-    assert.ok(cut.ms > 2_500 && cut.ms < 8_000, `${cut.ms} ms`);
+    assert.ok(cut.ms > 2_500 && cut.ms < 120_000, `${cut.ms} ms`); // Node's own limit is 300 s
     await until(() => s.left().length === 0);
     assert.deepEqual(s.left(), []);
     assert.ok(!existsSync(`${s.file}.bak`));

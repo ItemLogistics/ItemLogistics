@@ -9,6 +9,7 @@ import { jobNumber, JOB_NUMBER_LENGTH } from '../src/stock/borrower.ts';
 import { checkIn, checkOut, markFound, markLost, splitOff, writeOff } from '../src/stock/records.ts';
 import { isBusy } from '../src/signin/store.ts';
 import { open } from './signin-helpers.ts';
+import { patient } from './step7-helpers.ts';
 import { ALEX, english, NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 
 type Stock = ReturnType<typeof stock>;
@@ -211,7 +212,7 @@ test('a busy lock runs the body again and books once', async (t) => {
     // A lock of another program: the booking waits, and runs when the lock is free
     const other = open(s.file);
     other.prepare('BEGIN IMMEDIATE').run();
-    const waiting = take(s, drill);
+    const waiting = s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 1, notes: null }), { access: patient(s.access) });
     await new Promise((resolve) => setTimeout(resolve, 60));
     assert.equal(s.records().length, 1);
     other.prepare('COMMIT').run();

@@ -11,9 +11,11 @@ import { createSender } from '../src/notify/sender.ts';
 import {
     addEndpoint, deliveries, fact, harness, MINUTE, notify, notifyDb, NOW, ntfyOn, receiver, rows, SECOND, sql, until,
 } from './notify-helpers.ts';
-import { freePort } from './helpers.ts';
+import { freePort, measured, PATIENT_MS } from './helpers.ts';
 
 const HOUR = 60 * MINUTE;
+/** Ten times the usual limits, so that a send lasts through a machine that stands still. */
+const LONG = { second: 10 * SECOND };
 const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** A receiver that answers after `delayMs`, or (held) only when the test answers; it notes the order and the overlap. */
@@ -74,7 +76,7 @@ for (const wal of [true, false]) {
         const r = await tracker(t, { delayMs: 2 });
         addEndpoint(file, `${r.base}/hook`);
         for (let i = 0; i < 20; i++) notify(file, 'event', 'item.checkout', { item: { id: i } });
-        const h = harness(t, file);
+        const h = harness(t, file, LONG);
         await h.run();
         assert.equal(r.started.length, 20);
         assert.equal(r.mostPerPath, 1, 'one send at a time');
@@ -84,8 +86,9 @@ for (const wal of [true, false]) {
     });
 }
 
-// One send a tick would take about 20 s here; the bounds leave a slow machine room and still catch that clearly.
-test('at the installed pace (a tick each second) 20 rows to one webhook are all sent in a few ticks, not one a tick', async (t) => {
+// One send a tick would take about 20 s here; the bounds leave a slow machine room and still catch that clearly. It runs
+// again when a time was missed, as a machine that stands still misses it once.
+test('at the installed pace (a tick each second) 20 rows to one webhook are all sent in a few ticks, not one a tick', (t) => measured(t, async () => {
     const file = notifyDb(t);
     const r = await receiver(t);
     addEndpoint(file, `${r.base}/hook`);
@@ -96,13 +99,14 @@ test('at the installed pace (a tick each second) 20 rows to one webhook are all 
     t.after(() => sender.stop());
     for (let seen = 0; seen < 20 && performance.now() - begun < 10_000; await pause(2)) for (; seen < r.got.length; seen++) at.push(performance.now() - begun);
     await sender.idle();
+    sender.stop();
     assert.equal(r.got.length, 20);
     const spread = at.at(-1)! - at[0]!;
     t.diagnostic(`first send after ${Math.round(at[0]!)} ms (the first tick), the last ${Math.round(spread)} ms later`);
     assert.ok(at.at(-1)! < 8_000, `the last send ${at.at(-1)} ms after the start`);
     assert.ok(spread < 5_000, `20 sends took ${spread} ms`);
     assert.deepEqual(r.got.map((g) => JSON.parse(g.body).data.item.id), Array.from({ length: 20 }, (_, i) => i), 'oldest first');
-});
+}));
 
 for (const [n, each] of [[4, 5], [5, 5], [6, 4]] as const) {
     test(`with ${n} busy targets the 3 places go round: each target that waits gets one before any sends again`, async (t) => {
@@ -112,7 +116,7 @@ for (const [n, each] of [[4, 5], [5, 5], [6, 4]] as const) {
         const ids = [...names].map((name) => addEndpoint(file, `${r.base}/${name}`));
         // a's rows are all older than b's, and so on: oldest first alone would send a's rows before any of the last target
         for (const id of ids) deliveriesFor(file, id, each);
-        const h = harness(t, file);
+        const h = harness(t, file, LONG);
         h.sender.tick();
         await until(() => r.started.length === 3);
         for (let i = 3; i < n * each; i++) {
@@ -136,14 +140,14 @@ test('a slow target holds only its own place: the others go on', async (t) => {
     const quick = addEndpoint(file, `${fast.base}/quick`);
     for (const id of [one, two]) deliveriesFor(file, id, 3);
     deliveriesFor(file, quick, 15);
-    const h = harness(t, file);
+    const h = harness(t, file, LONG);
     h.sender.tick();
     await until(() => fast.got.length === 15);
     assert.deepEqual([fast.got.length, slow.started], [15, ['/one', '/two']]);
     slow.answer('/one');
     await until(() => slow.started.length === 3);
     assert.deepEqual(slow.started, ['/one', '/two', '/one']);
-    for (const end = performance.now() + 5_000; (slow.waiting().length > 0 || slow.started.length < 6) && performance.now() < end; await pause(5))
+    for (const end = performance.now() + PATIENT_MS; (slow.waiting().length > 0 || slow.started.length < 6) && performance.now() < end; await pause(5))
         for (const path of slow.waiting()) slow.answer(path);
     assert.deepEqual([slow.started.length, slow.waiting()], [6, []]);
     await h.sender.idle();
@@ -161,7 +165,7 @@ test('a target that goes down or is paused stops at once; one that answers busy 
     ntfyOn(file, ntfy.base, { on: ['checkin'] });
     for (let i = 0; i < 3; i++) notify(file, 'notice', 'checkin', { item: 'Drill', by: 'Anna' });
     sql(file, "UPDATE NodeState SET Value = '0' WHERE Key = 'notify.expanded-to'");
-    const h = harness(t, file);
+    const h = harness(t, file, LONG);
     await h.run();
     const of = (target: string, channel = 'webhook') => rows(file, 'SELECT State, Attempts, LastResult FROM NotificationDeliveries WHERE Channel = ? AND Target = ? ORDER BY Id', channel, target)
         .map((d) => [d['State'], d['Attempts'], d['LastResult']]);

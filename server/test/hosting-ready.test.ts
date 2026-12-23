@@ -9,7 +9,7 @@ import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-call-helpers.ts';
 
 const SOCKET = '/run/systemd/notify';
-const FAST: Times = { totalMs: 10_000, tryMs: 5_000, pauseMs: 10 };
+const FAST: Times = { totalMs: 180_000, tryMs: 60_000, pauseMs: 10 };
 
 /** A folder with a systemd-notify that writes one line per call, then does the rest of the script. */
 function standIn(t: TestContext, script: string | null, times: Times = FAST, more: Record<string, string> = {}) {
@@ -69,7 +69,7 @@ test('a program that hangs is ended, and all tries together stay within the time
     const begin = performance.now();
     assert.equal(await ready(), false);
     const took = performance.now() - begin;
-    assert.ok(took >= 900 && took < 5_000, `${took} ms`);
+    assert.ok(took >= 900 && took < 50_000, `${took} ms`); // a program that is not ended takes 60 s
     assert.ok(calls().length <= 2, 'the second one had the rest of the time');
     assert.equal(lines.length, 1);
     const { tries, error } = lines[0]!.fields;

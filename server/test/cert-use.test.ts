@@ -85,7 +85,7 @@ test('a certificate that is not served puts the old .pfx, ca.crt and settings ba
     // The app comes up with another certificate than the new one (a wrong password, a cached one, ...).
     s.servePfx = readFileSync(join(s.l.ca, 'issued', serialOf(s), 'https.pfx'));
     assert.equal(await s.cert(['issue', '--dns', 'inventar']), 0);
-    const code = await s.cert(['use', '--port', String(s.httpsPort)]);
+    const code = await s.cert(['use', '--port', String(s.httpsPort)], { healthTimeoutMs: 3000 });
     assert.equal(code, 1);
     const err = s.err.join('\n');
     assert.match(err, /the switch failed: port \d+ serves another certificate/);

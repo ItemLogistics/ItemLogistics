@@ -14,6 +14,7 @@ import { readPkcs12 } from '../src/tls/pkcs12-read.ts';
 import { OID, pkcs12 } from '../src/tls/pkcs12.ts';
 import { pem, signCertificate } from '../src/tls/x509.ts';
 import { tempFolder } from './db-helpers.ts';
+import { computing } from './helpers.ts';
 import { misleadingSalt, pfxForm, type PfxForm } from './pfx-helpers.ts';
 import { issue, makeCa } from './tls-helpers.ts';
 
@@ -87,21 +88,21 @@ test('a key of a kind that the server does not start with is refused; RSA and EC
 });
 
 test('an object identifier without end is refused before the work, wherever it stands', () => {
-    const long = tlv(0x06, Buffer.concat([Buffer.alloc(CERT_MAX_BYTES - 100, 0xff), Buffer.from([1])])), began = performance.now();
+    const long = tlv(0x06, Buffer.concat([Buffer.alloc(CERT_MAX_BYTES - 100, 0xff), Buffer.from([1])])), took = computing();
     const content = (type: Buffer, inside: Buffer): Buffer => seq(type, explicit(0, octets(inside)));
     const first = seq(int(3), content(long, seq())), deeper = seq(int(3), content(oid(OID.data), seq(content(long, seq()))));
     for (const file of [first, deeper]) {
         assert.equal(certificateFit(file, null), 'no certificate');
         assert.throws(() => readPkcs12(file, '', { needsMac: false }), /object identifier too long/);
     }
-    assert.ok(performance.now() - began < 10_000);
+    assert.ok(took() < 10_000);
 });
 
 test('a file that asks for more work than a real one ever does is refused before the work', () => {
     const refused = (file: Buffer, why: RegExp): void => {
-        const began = performance.now();
+        const took = computing();
         assert.equal(certificateFit(file, 'right'), 'no certificate');
-        assert.ok(performance.now() - began < 10_000);
+        assert.ok(took() < 10_000);
         assert.throws(() => readPkcs12(file, 'right', { maxIterations: 2_500_000 }), why);
     };
     refused(form({ macRounds: 0x7fffffff }), /2147483647 is too much work/);
@@ -117,11 +118,11 @@ test('a file that asks for more work than a real one ever does is refused before
 });
 
 test('BER nested without end is refused, and quickly', () => {
-    const began = performance.now();
+    const took = computing();
     for (const bytes of [Buffer.from('3080'.repeat(500_000), 'hex'), Buffer.from('308000'.repeat(300_000), 'hex'), Buffer.from('3080', 'hex'), Buffer.from('30800000', 'hex')]) {
         assert.equal(certificateFit(bytes, 'right'), 'no certificate');
     }
-    assert.ok(performance.now() - began < 10_000);
+    assert.ok(took() < 10_000);
 });
 
 test('files of openssl: the old RC2 encryption fits with its password only; without a key, or for clients only, none does', { skip: hasOpenssl ? false : 'openssl is not installed' }, (t) => {
