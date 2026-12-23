@@ -49,7 +49,7 @@ const CALLS: Readonly<Record<string, readonly string[] | string>> = {
     'notify/routes.ts': ['Notifications', 'Webhooks & Integrations'],
     'notify/sender.ts': ['Notifications', 'Webhooks & Integrations', 'Email Delivery'],
     'notify/send-one.ts': ['Email Delivery'],
-    'notify/mail-routes.ts': ['Email Delivery'],
+    'modules/email/mail-routes.ts': ['Email Delivery'],
     'notify/adapters/mail/index.ts': ['Email Delivery'],
     'notify/adapters/mail/smtp.ts': ['Email Delivery'],
     'signin/pages/forgot.ts': ['Email Delivery'],

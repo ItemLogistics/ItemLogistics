@@ -1,4 +1,4 @@
-// The vendors API in Node (src/modules/vendors, #65 step 7e): the roles the front hands on, the module switch, the
+// The vendors API in Node (src/modules/maintenance/vendors, #65 step 7e): the roles the front hands on, the module switch, the
 // body rules (the JSON null, a broken body, a field of the wrong type), the trims, the update and delete answers, the
 // delete that unlinks the visits, the search and the quick create, as the .NET handlers answered them (the records of
 // tests/contract/expected hold the answers .NET gave).

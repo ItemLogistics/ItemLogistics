@@ -1,21 +1,21 @@
 // The settings of the card "Email notifications" (#13, routes in mail-notify-routes.ts): what the card shows, the check of
-// what it sends, and the save. What the settings mean is in mail-options.ts, their keys are in
+// what it sends, and the save. What the settings mean is in notify/mail-options.ts, their keys are in
 // modules/email/module.ts. No answer names the address of a user:
 // the card only learns how many people of a role have one.
-import { all, get, int, run, type Db } from '../db/sqlite.ts';
-import { MAIL_TARGET, readTargets } from '../db/notify-queue.ts';
-import { setValue } from '../lib/settings.ts';
-import { email } from '../modules/email/module.ts';
-import { isOption, switchText } from '../modules/manifest.ts';
-import type { Translate } from '../modules/texts/catalog.ts';
-import { ROLES } from '../signin/rules.ts';
-import { mailReady } from './adapters/mail/index.ts';
+import { all, get, int, run, type Db } from '../../db/sqlite.ts';
+import { MAIL_TARGET, readTargets } from '../../db/notify-queue.ts';
+import { setValue } from '../../lib/settings.ts';
+import { email } from './module.ts';
+import { isOption, switchText } from '../manifest.ts';
+import type { Translate } from '../texts/catalog.ts';
+import { ROLES } from '../../signin/rules.ts';
+import { mailReady } from '../../notify/adapters/mail/index.ts';
 import { isFullAddress } from './mail-config.ts';
 import { statusText } from './mail-errors.ts';
-import { extraAddresses, mailEvents, MAIL_EVENTS, summaryMode, type MailEvent } from './mail-options.ts';
-import { isMailAddress, mailRoles } from './mail-people.ts';
-import { KEEP_SENT_MS } from './rules.ts';
-import { mailSettings } from './settings.ts';
+import { extraAddresses, mailEvents, MAIL_EVENTS, summaryMode, type MailEvent } from '../../notify/mail-options.ts';
+import { isMailAddress, mailRoles } from '../../notify/mail-people.ts';
+import { KEEP_SENT_MS } from '../../notify/rules.ts';
+import { mailSettings } from '../../notify/settings.ts';
 
 /** The most extra addresses. */
 export const MAX_ADDRESSES = 20;
@@ -31,7 +31,7 @@ export interface NotifyForm extends Readonly<Record<MailEvent, boolean>> {
 
 /**
  * How the mails do: why the mail server is down or paused, else what became of the newest mail that was sent or failed;
- * null before the first one. A failure counts only as long as sent mails are kept (rules.ts): later the clean-up may have
+ * null before the first one. A failure counts only as long as sent mails are kept (notify/rules.ts): later the clean-up may have
  * dropped a newer mail that was sent, and the failure would look like the last one. A sentence made from a fixed code (mail-errors.ts): no address and no words of the server,
  * and for a locked visitor, who may not see the mail server (mail-routes.ts), not its name and port either.
  */

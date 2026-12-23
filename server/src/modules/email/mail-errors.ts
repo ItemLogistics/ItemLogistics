@@ -1,9 +1,9 @@
 // Why a mail did not go out, as a sentence for an admin (#12): after a test mail with the mail server's own words (masked
-// by the adapter, smtp.ts), and for a stored result, which is only the code. Host and port come from the settings; without
-// them (a visitor who may not see the mail server) no sentence that needs them is made.
-import type { Translate } from '../modules/texts/catalog.ts';
-import type { MailResult } from './adapters/mail/index.ts';
-import type { MailSettings } from './settings.ts';
+// by the adapter, notify/adapters/mail/smtp.ts), and for a stored result, which is only the code. Host and port come from
+// the settings; without them (a visitor who may not see the mail server) no sentence that needs them is made.
+import type { Translate } from '../texts/catalog.ts';
+import type { MailResult } from '../../notify/adapters/mail/index.ts';
+import type { MailSettings } from '../../notify/settings.ts';
 
 /** The sentence of a code that needs no words of the server, or null for the four that have them, and for one that names host or port without settings. */
 function sentence(t: Translate, code: string, s: MailSettings | null): string | null {

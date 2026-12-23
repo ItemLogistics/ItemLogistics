@@ -9,9 +9,9 @@ Mail goes over SMTP (`adapters/mail/smtp.ts`: nodemailer's connection and compos
 against the typed name, a chosen STARTTLS is required, "none" has no login, and the proxy variables do not apply. A 4xx
 answer retries the row, a 5xx fails it; a refused login or sender pauses the target; an error before the login is done
 is an outage of the target, one after it uses an attempt (`stalled`). `LastResult` is the code of `smtp.ts`;
-`mail-errors.ts` makes the sentence for the Settings page from it.
+`../modules/email/mail-errors.ts` makes the sentence for the Settings page from it.
 
-The routes of the card "Email Delivery", `/api/mail/settings` and `/api/mail/test` (`mail-routes.ts`), are for an Admin
+The routes of the card "Email Delivery", `/api/mail/settings` and `/api/mail/test` (`../modules/email/mail-routes.ts`), are for an Admin
 (hosted: the first) and 404 while the module is off; no answer holds the password, and another server name needs it
 again. A test mail has 12 s; one that got through, or a save, opens the target.
 
@@ -46,7 +46,8 @@ again. A test mail has 12 s; one that got through, or a save, opens the target.
 The settings are rows of `AppSettings`: `email.roles`, `email.recipients`, `email.notify.<event>`, `email.summary.mode`,
 `email.language`, and `email.off.<user id>` with what a person switched off.
 
-- `/api/mail/notify` (GET, POST) and `POST /api/mail/summary` (`mail-notify-routes.ts`, `mail-notify.ts`) belong to the
+- `/api/mail/notify` (GET, POST) and `POST /api/mail/summary` (`mail-notify-routes.ts` and `mail-notify.ts` in
+  `../modules/email`) belong to the
   card "Email notifications" on the screen of the module, below the mail server: Admin only, never cached, 404 while the
   module is off. The answers count the people of a role with an address and never name one. A save writes everything or
   nothing, and removes the switches of accounts that are gone. Hosted: every admin has the card, but only the first admin

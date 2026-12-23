@@ -1,6 +1,6 @@
 // The unsafe routes of the clients and vendors APIs, sent so that nothing is changed: a body without the name the
 // handler requires, or an id that does not exist (deleting one is a no-op that still answers 200, see ClientRepository
-// and, since #65 step 7e, deleteVendor in server/src/modules/vendors/store.ts). The first case of a route goes to all
+// and, since #65 step 7e, deleteVendor in server/src/modules/maintenance/vendors/store.ts). The first case of a route goes to all
 // seven identities, the further ones only to the roles that are let through. withoutCsrf adds each request once more
 // without the antiforgery token; one client is sent once more with the token of another sign-in (wrongCsrf), which is
 // refused the same way. The vendors API belongs to the maintenance module: the first case of each of its routes is

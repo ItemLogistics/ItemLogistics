@@ -9,7 +9,7 @@
 // lower case only when SQL follows, as "update ${x}" is also English). Its key is "<file> :: <table> :: <keyword>", the
 // table and keyword as stockTables and SQL write them, an UPDATE with its SET columns sorted ("UPDATE(VendorId)"; a column
 // from a variable, or a clause not known to its end, is <dynamic>), so the same file writing another column later is a new
-// key. The bookings of server/src/stock/ need no entry (booked).
+// key. The bookings of server/src/stock/ and of the modules in BOOKING_FOLDERS need no entry (booked).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -122,14 +122,24 @@ function setColumns(code, from, span) {
 // The source files of Node the scan reads: TypeScript and JavaScript in each module flavour (not .d.ts declarations)
 export const NODE_SOURCE = /\.[cm]?[jt]s$/;
 
-// Whether the code at `at` of a file under server/src/stock/ lies in a top-level function whose first parameter is a
+// The folders with bookings, and how a file in them names change.ts: the core, and the modules with stock rules of their own
+const changeOfModule = /'\.\.\/\.\.\/stock\/change\.ts'/;
+export const BOOKING_FOLDERS = {
+    'server/src/stock/': /'(?:\.\/|(?:\.\.\/)+)change\.ts'/,
+    'server/src/modules/kits/': changeOfModule,
+    'server/src/modules/maintenance/': changeOfModule,
+    'server/src/modules/numbers/': changeOfModule,
+};
+
+// Whether the code at `at` of a file in one of them lies in a top-level function whose first parameter is a
 // StockChange of change.ts (#65 step 10a). Only bookStock makes one, inside BEGIN IMMEDIATE, so such a write needs no
 // entry. Read by the layout of the source: the last line before it that starts in the first column (a line that starts
 // with ")" goes on with a signature) must be the function's; anything else counts as not booked.
 const takesChange = /^(?:export\s+)?(?:async\s+)?function\s+\w+\s*(?:<[^()]*>)?\(\s*\w+\s*:\s*StockChange\s*[,)]/;
-const importsChange = /^import\s+(?:type\s+)?\{[^}]*\bStockChange\b(?!\s+as\b)[^}]*\}\s+from\s+'(?:\.\/|(?:\.\.\/)+)change\.ts'/m;
+const importsChange = /^import\s+(?:type\s+)?\{[^}]*\bStockChange\b(?!\s+as\b)[^}]*\}\s+from\s+('[^']+')/m;
 function booked(file, code, at) {
-    if (!file.startsWith('server/src/stock/') || !importsChange.test(code)) return false;
+    const from = Object.entries(BOOKING_FOLDERS).find(([folder]) => file.startsWith(folder))?.[1];
+    if (from === undefined || !from.test(code.match(importsChange)?.[1] ?? '')) return false;
     const start = [...code.slice(0, at).matchAll(/^[^\s)]/gm)].at(-1)?.index;
     return start !== undefined && takesChange.test(code.slice(start, at));
 }

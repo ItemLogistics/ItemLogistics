@@ -1,12 +1,12 @@
-// The routes of the card "Email Delivery" (#12, notify/mail-routes.ts) on a real createApp and database file: who may use
+// The routes of the card "Email Delivery" (#12, modules/email/mail-routes.ts) on a real createApp and database file: who may use
 // them (also on a provider-hosted site), that no answer holds the password, the save, and the test mail with its
 // sentences, its time limit and what it does to the queue.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { TEST_LIMIT_MS } from '../src/notify/mail-routes.ts';
-import { statusText, testText } from '../src/notify/mail-errors.ts';
+import { TEST_LIMIT_MS } from '../src/modules/email/mail-routes.ts';
+import { statusText, testText } from '../src/modules/email/mail-errors.ts';
 import type { MailCode } from '../src/notify/adapters/mail/index.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { createSessionStore } from '../src/signin/store.ts';

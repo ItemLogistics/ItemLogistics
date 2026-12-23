@@ -1,10 +1,10 @@
-// The status of an item and the jobs it was used on (#65 step 10b, stock/status.ts and stock/job-history.ts, with the
+// The status of an item and the jobs it was used on (#65 step 10b, stock/status.ts and modules/jobs/job-history.ts, with the
 // cases of JobHistoryTests of the .NET app): every member in its order, the records and kits that are out in theirs.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb, type Db } from '../src/db/sqlite.ts';
 import { toJson } from '../src/lib/dotnet-json.ts';
-import { jobHistory } from '../src/stock/job-history.ts';
+import { jobHistory } from '../src/modules/jobs/job-history.ts';
 import { itemStatus, type TypeAs } from '../src/stock/status.ts';
 import { signinDb, write } from './signin-helpers.ts';
 import { add, addItem, addPart, addRecord, addTag, AT, CONSUMABLE, KIT, REUSABLE, type Cells } from './stock-read-helpers.ts';

@@ -79,13 +79,12 @@ test('52 routes name their module', () => {
 
 test('every route in a file of a module, and every one that tests/contract knows to change with a module, names it or is in ALWAYS', () => {
     const src = fileURLToPath(new URL('../src/', import.meta.url));
-    // The folders with a manifest, and the files of a module that are elsewhere
+    // The folders with a manifest
     const folders = readdirSync(`${src}modules`).filter((folder) => existsSync(`${src}modules/${folder}/module.ts`)).map((folder) => `modules/${folder}/`);
     assert.equal(folders.length, MODULES.length);
-    const own = [...folders, 'modules/vendors/', 'modules/stock/kit-', 'modules/stock/maintenance-', 'notify/endpoints.ts', 'notify/mail-'];
     const listed = (JSON.parse(readFileSync(new URL('../../tests/contract/modules.json', import.meta.url), 'utf8')) as { module: string; routes: string[] }[])
         .flatMap(({ module, routes }) => routes.map((route) => ({ module, route })));
-    const named = [...contractRows(readSources(src)).filter((r) => own.some((path) => r.handler.startsWith(path))).map((r) => `${r.method} ${r.path}`),
+    const named = [...contractRows(readSources(src)).filter((r) => folders.some((path) => r.handler.startsWith(path))).map((r) => `${r.method} ${r.path}`),
         ...listed.map(({ route }) => route)];
     assert.ok(named.length > 100, String(named.length));
     const match = matcher(ROUTES), used = new Set<string>();

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { reportCounters } from '../src/stock/counter-check.ts';
-import { sendOut, takeBack } from '../src/stock/maintenance.ts';
+import { sendOut, takeBack } from '../src/modules/maintenance/maintenance.ts';
 import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-call-helpers.ts';

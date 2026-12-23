@@ -1,17 +1,17 @@
 // The maintenance of an item (#65 step 10e), with the rules of the .NET app's MaintenanceService: its schedule, and the
 // pieces that are out for it (MaintenanceVisits, counted in OutForMaintenanceCount). "Today" is the day in the site's
 // time zone.
-import { get, int, run, type Db } from '../db/sqlite.ts';
-import { apiDate } from '../lib/answers.ts';
-import { isBlank, trimNet } from '../lib/dotnet-case.ts';
-import type { Json } from '../lib/dotnet-json.ts';
-import { today, zoneOfDb } from '../lib/zone.ts';
-import { Refused, type StockChange } from './change.ts';
-import { dateOnly, intOrNull, textOrNull } from './dto.ts';
-import { availableOf } from './item-row.ts';
-import { int32, REUSABLE } from './items.ts';
-import { DAYS, MONTHS, nextDueDate, YEARS } from './maintenance-due.ts';
-import { atLeastOne, itemOr } from './records.ts';
+import { get, int, run, type Db } from '../../db/sqlite.ts';
+import { apiDate } from '../../lib/answers.ts';
+import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
+import type { Json } from '../../lib/dotnet-json.ts';
+import { today, zoneOfDb } from '../../lib/zone.ts';
+import { Refused, type StockChange } from '../../stock/change.ts';
+import { dateOnly, intOrNull, textOrNull } from '../../stock/dto.ts';
+import { availableOf } from '../../stock/item-row.ts';
+import { int32, REUSABLE } from '../../stock/items.ts';
+import { DAYS, MONTHS, nextDueDate, YEARS } from '../../stock/maintenance-due.ts';
+import { atLeastOne, itemOr } from '../../stock/records.ts';
 
 interface Visit {
     readonly id: number;

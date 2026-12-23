@@ -1,10 +1,10 @@
-// The bookings of a kit (src/stock/kit-book.ts, #65 step 10e): its members, and the whole kit out, back and lost, with what
+// The bookings of a kit (src/modules/kits/kit-book.ts, #65 step 10e): its members, and the whole kit out, back and lost, with what
 // each leaves in the counters, the records, the ledger, the log and the messages; what a refusal leaves behind: nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { all } from '../src/db/sqlite.ts';
 import { RECORD_COLUMNS, recordRow } from '../src/stock/dto.ts';
-import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember, type CheckOutKit } from '../src/stock/kit-book.ts';
+import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember, type CheckOutKit } from '../src/modules/kits/kit-book.ts';
 import { checkIn, splitOff } from '../src/stock/records.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
 

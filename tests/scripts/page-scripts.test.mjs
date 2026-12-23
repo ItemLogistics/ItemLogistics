@@ -44,7 +44,7 @@ test('every script of a page is a file with its version or a library, and none w
 
 test('a script a Settings tab names is a file with its version or a library', () => {
     const problems = [];
-    for (const { file, text } of sources.filter(s => s.file.startsWith('modules/settings/')))
+    for (const { file, text } of sources.filter(s => s.file.startsWith('modules/settings/') || s.file.endsWith('/tab.ts')))
         for (const [, path] of text.matchAll(/'(\/(?:js|lib)\/[^']+\.js)'/g)) {
             if (!existsSync(new URL(`.${path}`, WWWROOT))) problems.push(`${file}: no ${path} in wwwroot`);
             if (path.startsWith('/js/') && !linked.includes(path)) problems.push(`${file}: ${path} is not in ASSETS (pages/assets.ts)`);

@@ -1,4 +1,4 @@
-// The routes of the card "Email notifications" (#13, notify/mail-notify-routes.ts) on a real createApp and database file:
+// The routes of the card "Email notifications" (#13, modules/email/mail-notify-routes.ts) on a real createApp and database file:
 // who may use them, what is saved and refused, that no answer or log line holds the address of a user, the extra
 // addresses on a provider-hosted site, "Send summary now" once a minute, and the line about the last mail.
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { createApp } from '../src/app.ts';
 import { MAIL_TARGET, writeTargets } from '../src/db/notify-queue.ts';
 import { openDb } from '../src/db/sqlite.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { statusText } from '../src/notify/mail-errors.ts';
+import { statusText } from '../src/modules/email/mail-errors.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { cleaned, cleanUpRun } from '../src/notify/retention.ts';
 import { mailSettings } from '../src/notify/settings.ts';

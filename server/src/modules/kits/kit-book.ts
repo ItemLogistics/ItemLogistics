@@ -3,18 +3,18 @@
 //
 // A kit has no stock of its own. A checkout takes the reusable members as records of their own (CheckoutRecords, with the
 // KitCheckoutId) and uses the consumable ones up (StockMovements), and notes in KitConsumableAllocations what went out,
-// so that the rest can come back. The records of the members can also be booked one by one (records.ts); one that is
+// so that the rest can come back. The records of the members can also be booked one by one (stock/records.ts); one that is
 // closed already is left alone here.
-import { all, get, int, run, type Row } from '../db/sqlite.ts';
-import type { Json } from '../lib/dotnet-json.ts';
-import { findBorrower, jobNumber, jobSuffix, type Borrower } from './borrower.ts';
-import { Refused, type StockChange } from './change.ts';
-import { addMovement, INT_MAX, setQuantity } from './consume.ts';
-import { RECORD_COLUMNS, recordRow } from './dto.ts';
-import { availableOf, itemById, type KitPart, type StockItem } from './item-row.ts';
-import { CONSUMABLE, isLowStock, KIT, REUSABLE } from './items.ts';
+import { all, get, int, run, type Row } from '../../db/sqlite.ts';
+import type { Json } from '../../lib/dotnet-json.ts';
+import { findBorrower, jobNumber, jobSuffix, type Borrower } from '../../stock/borrower.ts';
+import { Refused, type StockChange } from '../../stock/change.ts';
+import { addMovement, INT_MAX, setQuantity } from '../../stock/consume.ts';
+import { RECORD_COLUMNS, recordRow } from '../../stock/dto.ts';
+import { availableOf, itemById, type KitPart, type StockItem } from '../../stock/item-row.ts';
+import { CONSUMABLE, isLowStock, KIT, REUSABLE } from '../../stock/items.ts';
 import { count, kitLabel, kitOutOr, setsKitsAside, uncounted, type KitOut, type Usage } from './kit-count.ts';
-import { atLeastOne, insertRecord, setCheckedOut, setCounters } from './records.ts';
+import { atLeastOne, insertRecord, setCheckedOut, setCounters } from '../../stock/records.ts';
 
 // ---- the members of a kit ----
 

@@ -1,5 +1,5 @@
 // What writes the mails of #13 as deliveries: the plan (mail-plan.ts, on its timer) and "Send summary now" of the card
-// "Email notifications" (mail-notify-routes.ts). Each function runs on the caller's connection, those that write inside
+// "Email notifications" (modules/email/mail-notify-routes.ts). Each function runs on the caller's connection, those that write inside
 // the caller's BEGIN IMMEDIATE; the sender (sender.ts) then sends, retries, expires and drops the rows.
 import { enqueue, newKey } from '../db/notify-queue.ts';
 import { int, run, type Db } from '../db/sqlite.ts';

@@ -1,5 +1,5 @@
 // The tab "Number Templates" of the Settings page (#65 step 11; _NumberTemplates.cshtml before), while the module "numbers" is
-// on: the list, the windows that add and edit a template, and their handlers. The rules are in stock/number-templates.ts,
+// on: the list, the windows that add and edit a template, and their handlers. The rules are in number-templates.ts,
 // the script is wwwroot/js/settings-numbers.js.
 import { all, type Db } from '../../db/sqlite.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
@@ -8,11 +8,11 @@ import type { PageContext } from '../../pages/context.ts';
 import { html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
-import { addTemplate, deleteTemplate, editTemplate, MAXIMUM_LENGTH } from '../../stock/number-templates.ts';
+import { addTemplate, deleteTemplate, editTemplate, MAXIMUM_LENGTH } from './number-templates.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
-import { number, textOrNull } from './answer.ts';
-import { bookForm } from './booking.ts';
-import type { Request, Run, TabContent } from './types.ts';
+import { number, textOrNull } from '../settings/answer.ts';
+import { bookForm } from '../settings/booking.ts';
+import type { Request, Run, TabContent } from '../settings/types.ts';
 
 const TAB = 'numbers';
 /** The kinds as the form names them, by their values */

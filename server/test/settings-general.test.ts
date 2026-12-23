@@ -1,5 +1,5 @@
 // The tabs "General", "Notifications" and "Vendors" of the Settings page (#65 step 11, modules/settings/{general,internet-list,
-// notifications,vendors}.ts) against what the contract test recorded of the page: the whole content of each for every
+// notifications}.ts and modules/maintenance/vendors/tab.ts) against what the contract test recorded of the page: the whole content of each for every
 // role and language, and with the email module off. Then the saved values the forms show, the card of the connections row by
 // row, and the five handlers: the recorded forms again, with their answers and the rows they write, who may use them, odd
 // forms and the protected address.

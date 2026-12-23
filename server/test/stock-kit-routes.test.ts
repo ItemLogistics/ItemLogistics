@@ -1,4 +1,4 @@
-// The routes of the kits and of the maintenance (src/modules/stock/kit-routes.ts and maintenance-routes.ts, #65 step 10e):
+// The routes of the kits and of the maintenance (src/modules/kits/kit-routes.ts and maintenance/maintenance-routes.ts, #65 step 10e):
 // the roles, the modules, who books, the bodies, the answers, the refusals, and a request sent on too long ago or left by its client. The
 // rules behind them: stock-kit-book, stock-kit-count and stock-maintenance; what every booking has: stock-book-routes.
 import assert from 'node:assert/strict';

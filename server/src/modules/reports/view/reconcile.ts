@@ -1,6 +1,6 @@
 // Reports > Kit Reconciliation (#65 step 9), a 1:1 port of its part of Index.cshtml: the kits that came back without a
 // count of their consumables, and the window reports-reconcile.js counts them in. The button is for Admin and Manager,
-// who may count (modules/stock/kit-routes.ts).
+// who may count (modules/kits/kit-routes.ts).
 import { isInRole, type PageContext } from '../../../pages/context.ts';
 import { html, num, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';

@@ -1,9 +1,9 @@
-// The count of the consumables of a kit (src/stock/kit-count.ts, #65 step 10e): what was not used comes back, once and only
+// The count of the consumables of a kit (src/modules/kits/kit-count.ts, #65 step 10e): what was not used comes back, once and only
 // for a kit that came back; and when a kit that comes back without a count is set aside for one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkInKit, checkOutKit, markKitLost } from '../src/stock/kit-book.ts';
-import { countRequest, reconcileKit, setsKitsAside, type Usage } from '../src/stock/kit-count.ts';
+import { checkInKit, checkOutKit, markKitLost } from '../src/modules/kits/kit-book.ts';
+import { countRequest, reconcileKit, setsKitsAside, type Usage } from '../src/modules/kits/kit-count.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';
 import { ALEX, NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';

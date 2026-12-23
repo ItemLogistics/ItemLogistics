@@ -1,6 +1,6 @@
 // Mail (#65 step 6, #12): what a mail and its result are, whether mail is set up, one send through the mail server of the
 // settings (smtp.ts), and what the result means for the queue. Used by the test mail of the Settings page
-// (mail-routes.ts, never stored), by the sign-in and forgot pages (#65 steps 8h and 8i; the sends through send-one.ts)
+// (modules/email/mail-routes.ts, never stored), by the sign-in and forgot pages (#65 steps 8h and 8i; the sends through send-one.ts)
 // and by the queue (deliver.ts, for #13).
 import { fingerprint, type Outcome } from '../../rules.ts';
 import type { MailSettings } from '../../settings.ts';

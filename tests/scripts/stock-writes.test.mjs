@@ -1,11 +1,11 @@
-// Every Node write to a stock table is a booking (a function of server/src/stock/ with a StockChange) or listed with its
+// Every Node write to a stock table is a booking (a function with a StockChange, in server/src/stock/ or in a module of BOOKING_FOLDERS) or listed with its
 // reason in stock-writes-node-allowed.json (#65 steps 7e and 10a). Run with: node --test tests/scripts/stock-writes.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { blankTsComments, findNodeStockWrites } from './stock-writes.mjs';
+import { BOOKING_FOLDERS, blankTsComments, findNodeStockWrites } from './stock-writes.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 const nodeAllowed = JSON.parse(readFileSync(new URL('stock-writes-node-allowed.json', import.meta.url), 'utf8'));
@@ -14,7 +14,8 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
     const found = findNodeStockWrites(root);
     for (const w of found) t.diagnostic(`${w.booked ? 'booked' : 'node'}: ${w.file}:${w.line} ${w.key}`);
     assert.deepEqual(found.filter(w => !w.booked && !(w.key in nodeAllowed)).map(w => `${w.file}:${w.line} ${w.key}`), [],
-        'A new write of Node to a stock table. Make it a function of server/src/stock/ that takes a StockChange first, or add '
+        'A new write of Node to a stock table. Let its function take a StockChange first, in a file directly in one of '
+        + `${Object.keys(BOOKING_FOLDERS).join(', ')} (a booking of one of these modules stays in its module), or add `
         + 'the key to tests/scripts/stock-writes-node-allowed.json with the reason why it cannot break another change.');
     for (const [key, reason] of Object.entries(nodeAllowed)) {
         assert.ok(reason.length > 20, `${key}: give the reason`);
@@ -23,17 +24,20 @@ test('every Node write to a stock table is allowed, with a reason, and the list 
     // Writes the scan must find, so a broken scan cannot pass by finding nothing
     for (const key of ['server/src/db/migrations/m0001-tables.ts :: InventoryItems :: UPDATE(Location)',
         'server/src/db/migrations/m0001-tables.ts :: Locations :: INSERT', 'server/src/db/migrations/m0001-tables.ts :: CheckoutRecords :: DELETE',
-        'server/src/modules/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
+        'server/src/modules/maintenance/vendors/store.ts :: MaintenanceVisits :: UPDATE(VendorId)',
         'server/src/modules/lookup/explorer.ts :: InventoryItems :: UPDATE(IsMetadataMatched,SelectedMetadataId)'])
         assert.ok(found.some(w => w.key === key), key);
-    for (const key of ['records.ts :: CheckoutRecords :: INSERT', 'records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
-        'consume.ts :: StockMovements :: INSERT', 'item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
-        'scan-requests.ts :: ScanRequests :: INSERT', 'kit-book.ts :: KitConsumableAllocations :: INSERT', 'maintenance.ts :: MaintenanceVisits :: INSERT'])
-        assert.ok(found.some(w => w.booked && w.key === `server/src/stock/${key}`), key);
+    for (const key of ['stock/records.ts :: CheckoutRecords :: INSERT', 'stock/records.ts :: InventoryItems :: UPDATE(CheckedOutCount,UpdatedAt)',
+        'stock/consume.ts :: StockMovements :: INSERT', 'stock/item-location.ts :: InventoryItems :: UPDATE(Location,UpdatedAt)',
+        'stock/scan-requests.ts :: ScanRequests :: INSERT', 'modules/kits/kit-book.ts :: KitConsumableAllocations :: INSERT',
+        'modules/kits/kit-count.ts :: KitConsumableAllocations :: UPDATE(ReconciledAt,UsedQuantity)',
+        'modules/maintenance/maintenance.ts :: MaintenanceVisits :: INSERT', 'modules/numbers/number-templates.ts :: NumberTemplates :: INSERT'])
+        assert.ok(found.some(w => w.booked && w.key === `server/src/${key}`), key);
 });
 
-test('a write in server/src/stock/ needs no entry when its function takes a StockChange first, and nowhere else', () => {
+test('a write in server/src/stock/ or a module with bookings needs no entry when its function takes a StockChange first, and nowhere else', () => {
     const write = "    run(change.db, 'DELETE FROM StockMovements');\n}\n", type = "import type { StockChange } from './change.ts';\n";
+    const ofModule = "import type { StockChange } from '../../stock/change.ts';\n";
     const cases = {
         'stock/a.ts': [type + `export function a(change: StockChange, id: number): void {\n${write}`, true],
         'stock/b.ts': [type + `function b(\n    change: StockChange,\n    id: number,\n): void {\n${write}`, true],
@@ -45,6 +49,12 @@ test('a write in server/src/stock/ needs no entry when its function takes a Stoc
         'stock/i.ts': [type + `// function i(change: StockChange)\nfunction i(change: Db): void {\n${write}`, false],
         // One key, booked in one place and not in the other: the one that is not
         'stock/j.ts': [type + `function j(change: StockChange): void {\n${write}function k(change: Db): void {\n${write}`, false],
+        'modules/kits/a.ts': [ofModule + `export function a(change: StockChange): void {\n${write}`, true],
+        'modules/maintenance/a.ts': [ofModule + `function a(change: StockChange): void {\n${write}`, true],
+        'modules/numbers/a.ts': [ofModule + `function a(change: StockChange): void {\n${write}`, true],
+        'modules/kits/b.ts': [ofModule + `export function b(db: Db): void {\n${write}`, false],
+        'modules/kits/c.ts': [type + `export function c(change: StockChange): void {\n${write}`, false],
+        'modules/cost/a.ts': [ofModule + `export function a(change: StockChange): void {\n${write}`, false],
         'other/a.ts': ["import type { StockChange } from '../stock/change.ts';\n" + `function a(change: StockChange): void {\n${write}`, false],
     };
     const dir = mkdtempSync(join(tmpdir(), 'stock-writes-node-'));

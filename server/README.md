@@ -32,19 +32,20 @@ properties), and imports name the `.ts` file.
 | `app.ts` | the app behind the front: registers the routes of the modules |
 | `modules/` | one folder per area: its routes, pages and reads |
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
-| `stock/` | the rules of the bookings, the items, kits, maintenance and numbers; every write of the stock |
+| `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `notify/` | pushes, webhooks and mail |
+| `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
 | `tls/`, `update/` | the local certificate authority; the updater |
 
 `src/modules`: `texts` (translations, language switch), `app-manifest`, `dashboard`, `inventory` (the Inventory page, the import of
-items), `stock` (the routes of the bookings, kits, maintenance and items), `clients`, `terminal`, `public-view`, `reports`,
-`labels` (the label sizes), `settings`, `vendors`, `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
+items), `stock` (the routes of the bookings and items), `clients`, `terminal`, `public-view`, `reports`,
+`labels` (the label sizes), `settings`, `kits`, `maintenance` (with the vendors), `numbers` (the number templates), `jobs`, `email` (the mail
+server and who gets mails), `webhooks` (their endpoints), `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
 `public-api` and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
 of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
-hand is its `panel.ts`. The rules the APIs share, the online lookups and
+hand is its `panel.ts`, and a tab of its own on that page its `tab.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
 
 Many answers have the exact form of the .NET app that this server replaced, so that nothing that reads them had to change. The
@@ -236,7 +237,7 @@ and opens the target when it gets through. The status of a webhook test is tried
 
 **Mail** (#12, #13: server, mails about events, summary, routes): [`src/notify/README.md`](src/notify/README.md).
 
-**The webhook endpoints** of the Settings page (`src/notify/endpoints.ts`, Admin): `GET /api/webhooks` gives
+**The webhook endpoints** of the Settings page (`src/modules/webhooks/endpoints.ts`, Admin): `GET /api/webhooks` gives
 `[{id, url, events, enabled, lastStatus, lastSentAt, signed}]` by id, never the secret. `POST /api/webhooks` adds one; an address
 that is not an absolute http or https address answers 400 `{error}` in the visitor's language
 (`src/notify/webhook-url.ts`). `POST /api/webhooks/{id}/delete` deletes the row, its open deliveries (dropped as

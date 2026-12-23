@@ -1,10 +1,10 @@
 // The routes of the notifications (#65 step 6), behind the internal key like every route of app.ts (the webhook endpoints
-// of the Settings page are in endpoints.ts):
+// of the Settings page are in modules/webhooks/endpoints.ts):
 //   - POST /api/ntfy/test and POST /api/webhooks/{id}/test, the Test buttons of the Settings page. Node answers them as
 //     the .NET handlers did (Program.cs before step 6c). The front passes them on and checks
 //     the sign-in, the Admin role and the CSRF token first, and Node checks the role again (403). Test sends are
 //     synchronous, never queued, and ignore a target's pause or back-off; one that gets through opens the target again.
-// The test mail and the mail settings are in mail-routes.ts (#12).
+// The test mail and the mail settings are in modules/email/mail-routes.ts (#12).
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
 import { newKey, targetUp } from '../db/notify-queue.ts';

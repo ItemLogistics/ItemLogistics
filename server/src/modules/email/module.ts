@@ -9,7 +9,7 @@ export const email = {
     key: 'email', name: N('Email Delivery'), icon: 'bi-envelope', enabledByDefault: false,
     description: N('Sends emails through your own mail server or your provider\'s: password reset links, notifications and the summary.'),
     own: {
-        // The mail server (notify/mail-config.ts). A default is what the card proposes: whether mail is set up depends on what is stored
+        // The mail server (mail-config.ts). A default is what the card proposes: whether mail is set up depends on what is stored
         host: { type: 'text', key: 'module.email.smtpHost', label: N('Server'), default: '', max: 253 },
         port: { type: 'number', key: 'module.email.smtpPort', label: N('Port'), default: 587, min: 1, max: 65_535 },
         security: {

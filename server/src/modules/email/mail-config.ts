@@ -3,16 +3,16 @@
 // empty password field keeps it. It is kept only for the server it was entered for: with another server name it has to be
 // entered again, so nobody can have a stored password sent to a server of their choice.
 import { isIP } from 'node:net';
-import { run, type Db } from '../db/sqlite.ts';
-import { trimNet } from '../lib/dotnet-case.ts';
-import { setValue } from '../lib/settings.ts';
-import { email } from '../modules/email/module.ts';
-import { isOption } from '../modules/manifest.ts';
-import type { Translate } from '../modules/texts/catalog.ts';
-import { mailUp } from '../db/notify-queue.ts';
-import { isMailAddress } from './mail-people.ts';
-import { isBlank } from './render.ts';
-import { mailSettings, type MailSettings } from './settings.ts';
+import { run, type Db } from '../../db/sqlite.ts';
+import { trimNet } from '../../lib/dotnet-case.ts';
+import { setValue } from '../../lib/settings.ts';
+import { email } from './module.ts';
+import { isOption } from '../manifest.ts';
+import type { Translate } from '../texts/catalog.ts';
+import { mailUp } from '../../db/notify-queue.ts';
+import { isMailAddress } from '../../notify/mail-people.ts';
+import { isBlank } from '../../notify/render.ts';
+import { mailSettings, type MailSettings } from '../../notify/settings.ts';
 
 /** What the card sends, every field each time. */
 export interface MailForm {

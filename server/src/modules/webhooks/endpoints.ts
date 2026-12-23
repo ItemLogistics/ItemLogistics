@@ -8,24 +8,24 @@
 //   - A create binds its body as the minimal API bound WebhookInput(Url, Events, Secret): a request without a body 400,
 //     a content type that is not JSON 415, a body that does not bind 400, all empty; the body read in the charset of the
 //     content type as .NET read it (one .NET does not have fails, 500). An address that cannot be saved 400 {error} in the
-//     visitor's language (webhook-url.ts); else the row is inserted as EF inserted it and the answer is {success, id}.
+//     visitor's language (notify/webhook-url.ts); else the row is inserted as EF inserted it and the answer is {success, id}.
 //   - A delete: the row is deleted, its open deliveries are dropped (endpoint-gone) and its target state goes, in one
 //     transaction; {success: true}, also for an id that does not exist. A delivery being sent right then is left to the
 //     sender, which writes how that send went but no target state for the gone endpoint.
 // Without the queue tables (no --db) every route answers 503.
 import type { Context, Hono } from 'hono';
-import { dropTarget, targetUp } from '../db/notify-queue.ts';
-import { all, efDate, int, type Db } from '../db/sqlite.ts';
-import { apiDate, empty, ok, routeInt } from '../lib/answers.ts';
-import { dbAccess } from '../lib/db-access.ts';
-import { bindBody } from '../lib/json-body.ts';
-import type { Texts } from '../modules/texts/catalog.ts';
-import type { Log } from '../signin/store.ts';
-import { language, roles } from '../visitor.ts';
-import { isBlank, trimNet } from './render.ts';
-import { maxLeaseMs } from './rules.ts';
-import type { NotifyContext } from './sender.ts';
-import { urlRefusal } from './webhook-url.ts';
+import { dropTarget, targetUp } from '../../db/notify-queue.ts';
+import { all, efDate, int, type Db } from '../../db/sqlite.ts';
+import { apiDate, empty, ok, routeInt } from '../../lib/answers.ts';
+import { dbAccess } from '../../lib/db-access.ts';
+import { bindBody } from '../../lib/json-body.ts';
+import type { Texts } from '../texts/catalog.ts';
+import type { Log } from '../../signin/store.ts';
+import { language, roles } from '../../visitor.ts';
+import { isBlank, trimNet } from '../../notify/render.ts';
+import { maxLeaseMs } from '../../notify/rules.ts';
+import type { NotifyContext } from '../../notify/sender.ts';
+import { urlRefusal } from '../../notify/webhook-url.ts';
 
 /** WebhookInput(Url, Events, Secret): three strings, each null when missing, bound by lib/json-body.ts. */
 const WEBHOOK_INPUT = { url: 'string?', events: 'string?', secret: 'string?' } as const;

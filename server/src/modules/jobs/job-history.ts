@@ -1,12 +1,12 @@
 // Every job one item was used on (#65 step 10b, JobHistory.cs): the checkouts of a reusable item and the stock movements
 // of a consumable that carry a job number, newest first. Entries of the same time keep their order: the checkouts first,
 // each list as its query gives it.
-import { all, int, type Db } from '../db/sqlite.ts';
-import { apiDate } from '../lib/answers.ts';
-import type { Json } from '../lib/dotnet-json.ts';
-import { moment } from '../lib/ef-date.ts';
-import { RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from './dto.ts';
-import { int32 } from './items.ts';
+import { all, int, type Db } from '../../db/sqlite.ts';
+import { apiDate } from '../../lib/answers.ts';
+import type { Json } from '../../lib/dotnet-json.ts';
+import { moment } from '../../lib/ef-date.ts';
+import { RECORD_COLUMNS, recordRow, textOrNull, type RecordRow } from '../../stock/dto.ts';
+import { int32 } from '../../stock/items.ts';
 
 /** Where a checkout stands, as the key of its text. */
 export const standing = (r: RecordRow): string =>
