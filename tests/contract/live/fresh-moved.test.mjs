@@ -51,7 +51,8 @@ test('the translation files, the language switch and the manifests answer as rec
             status: res.status, contentType: res.headers.get('content-type'), length: texts ? '<texts>' : res.headers.get('content-length'),
             cacheControl: res.headers.get('cache-control'), vary: res.headers.get('vary'), location: res.headers.get('location'),
             setCookie: res.headers.getSetCookie(), body: texts ? 'window.I18N = <texts de>;' : sha256(bytes),
-            names: [...res.headers.keys()].filter(n => !['date', 'connection', 'keep-alive'].includes(n)).sort(),
+            // Not the two on every answer (front/pipeline.ts), which came after the recording
+            names: [...res.headers.keys()].filter(n => !['date', 'connection', 'keep-alive', 'x-content-type-options', 'referrer-policy'].includes(n)).sort(),
         };
     }
     if (process.env.RECORD_MOVED) {

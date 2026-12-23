@@ -33,8 +33,8 @@ const FILES = {
     'lib/fontawesome/webfonts/fa-regular-400.woff2': 'lib/fontawesome/webfonts/fa-regular-400.woff2',
     'lib/fontawesome/webfonts/fa-solid-900.woff2': 'lib/fontawesome/webfonts/fa-solid-900.woff2',
 };
-// Headers that only frame the answer, and the name of the server, which only .NET sent
-const FRAMING = new Set(['date', 'connection', 'keep-alive', 'server']);
+// Headers that only frame the answer, the name of the server, which only .NET sent, and the two on every answer (front/pipeline.ts)
+const FRAMING = new Set(['date', 'connection', 'keep-alive', 'server', 'x-content-type-options', 'referrer-policy']);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const source = path => readFileSync(join(root, 'docs', path));
 

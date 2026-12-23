@@ -18,6 +18,7 @@ import type { SignInParts } from '../src/signin/pages/login.ts';
 import { createFirst } from '../src/signin/pages/setup.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { ownHeaders } from './contract-records.ts';
 import { rows, type LogLine } from './notify-helpers.ts';
 import { assets, fingerprintLib, shell, texts, type FingerprintRecord } from './pages-helpers.ts';
 import { holdLock, NOW, open, signinDb, write } from './signin-helpers.ts';
@@ -72,7 +73,7 @@ test('GET: the page as recorded in en and de, its zones from the list; once ther
         const page = await res.text();
         assert.deepEqual(fingerprintLib.fingerprint(page, { dropOptions: 'setup-timezone' }).record, firstRun[`setup|anonymous|${lang}`]!.fingerprint, lang);
         if (lang === 'en') {
-            assert.deepEqual([...res.headers.keys()].sort(), firstRun['setup-headers|anonymous|en']!.names.filter((n) => n !== 'server'));
+            assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(firstRun['setup-headers|anonymous|en']!.names));
             assert.equal(res.headers.get('cache-control'), 'no-cache, no-store');
             const options = [...page.matchAll(/<option value="([^"]*)">([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
             assert.deepEqual(options, [['', 'Use each viewer&#39;s device time zone'], ['America/New_York', '(UTC-05:00) Eastern Time (New York)'],

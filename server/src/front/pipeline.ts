@@ -111,6 +111,18 @@ function appHeaders(call: FrontCall, parts: FrontParts, steps: Steps): Headers {
     return headers;
 }
 
+/**
+ * A browser takes the type as it is named, and another site does not learn from which page someone came. nosniff goes only
+ * with a type: an answer without one, such as an empty 404, would be saved as a file instead of the browser's error page.
+ */
+export const SAFE_HEADERS = [['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'same-origin']] as const;
+
+export function withSafeHeaders(answer: Response): Response {
+    for (const [name, value] of SAFE_HEADERS)
+        if (name !== 'X-Content-Type-Options' || answer.headers.has('Content-Type')) answer.headers.set(name, value);
+    return answer;
+}
+
 function withoutInternalHeaders(answer: Response): Response {
     for (const name of [...answer.headers.keys()]) if (isInternal(name)) answer.headers.delete(name);
     return answer;
@@ -171,12 +183,12 @@ async function answer(request: Request, env: HttpBindings, parts: FrontParts, st
 export function createFront(parts: FrontParts, steps: Steps): Front {
     return async (request, env) => {
         try {
-            return await answer(request, env, parts, steps);
+            return withSafeHeaders(await answer(request, env, parts, steps));
         } catch (error) {
             const fields = { method: request.method, path: (env.incoming.url ?? '').split('?', 1)[0]!, error: errorText(error) };
             if (request.signal.aborted) parts.log('debug', 'request aborted in the front', fields);
             else parts.log('error', 'request failed in the front', fields);
-            return new Response(null, { status: 500 });
+            return withSafeHeaders(new Response(null, { status: 500 }));
         }
     };
 }

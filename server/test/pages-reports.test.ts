@@ -12,6 +12,7 @@ import { TABS } from '../src/modules/reports/tabs.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { stopWith } from '../src/stock/items.ts';
 import { turn } from '../src/lib/event-loop.ts';
+import { ownHeaders } from './contract-records.ts';
 import { assets, shell, texts, type ShellOptions } from './pages-helpers.ts';
 import { KIT, reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -93,7 +94,7 @@ test('the page has the recorded headers, its length, and HEAD has the same witho
     const res = await get('');
     const recorded = headers['reports|admin|en']!;
     const names = [...res.headers.keys()].filter((n) => n !== 'content-length').sort();
-    assert.deepEqual(names, recorded.names.filter((n) => n !== 'server'));
+    assert.deepEqual(names, ownHeaders(recorded.names));
     assert.deepEqual([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-frame-options')],
         ['text/html; charset=utf-8', recorded.cacheControl, 'SAMEORIGIN']);
     assert.equal(Number(res.headers.get('content-length')), Buffer.byteLength(await res.text()));
@@ -120,7 +121,7 @@ test('the files: name, type and headers; the day of the site\'s zone', async (t)
         assert.deepEqual([res.status, res.headers.get('content-type'), res.headers.get('content-disposition')],
             [200, 'text/csv', `attachment; filename=${name}; filename*=UTF-8''${name}`], query);
         assert.deepEqual([...res.headers.keys()].filter((n) => n !== 'content-length').sort(),
-            headers['reports-export-checkouts|admin|de']!.names.filter((n) => n !== 'server'), query);
+            ownHeaders(headers['reports-export-checkouts|admin|de']!.names), query);
         assert.deepEqual([bytes.subarray(0, 3).toString('hex'), Number(res.headers.get('content-length'))], ['efbbbf', bytes.length], query);
     }
     for (const [handler, name] of [['ExportLostCsv', 'lost'], ['ExportCsv', 'inventory']]) {

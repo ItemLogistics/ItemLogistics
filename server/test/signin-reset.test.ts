@@ -16,6 +16,7 @@ import type { SignInParts } from '../src/signin/pages/login.ts';
 import { hashPassword, verifyPassword } from '../src/signin/password.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { issueToken, TOKEN_LIFETIME_MS } from '../src/signin/reset-tokens.ts';
+import { ownHeaders } from './contract-records.ts';
 import { rows, sql, type LogLine } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { holdLock, notedAccess, NOW, signinDb } from './signin-helpers.ts';
@@ -60,13 +61,13 @@ test('GET: without a code the invalid state, as recorded; with one the form, the
     for (const query of ['', '?token=', '?token=%20%09', '?Token=&token=x']) {
         const res = await app.request(get(query));
         assert.equal(res.status, 200, query);
-        assert.deepEqual([...res.headers.keys()].sort(), headers['reset-password|anonymous|en']!.names.filter((n) => n !== 'server'), query);
+        assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(headers['reset-password|anonymous|en']!.names), query);
         const page = await res.text();
         assert.ok(page.includes(`<div class="alert alert-danger">${INVALID}</div>`), query);
         assert.match(page, /<a href="\/Auth\/ForgotPassword">Request a new link<\/a>/);
     }
     const res = await app.request(get('?token=a%22b&token=second'));
-    assert.deepEqual([...res.headers.keys()].sort(), headers['reset-password-token|anonymous|en']!.names.filter((n) => n !== 'server'));
+    assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(headers['reset-password-token|anonymous|en']!.names));
     assert.equal(res.headers.get('cache-control'), headers['reset-password-token|anonymous|en']!.cacheControl);
     const page = await res.text();
     assert.match(page, /<title>Reset Password - Inventory Store<\/title>/);

@@ -14,6 +14,7 @@ import type { Assets } from '../src/pages/assets.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { offlinePage } from '../src/pages/offline.ts';
 import { userGuidePage } from '../src/pages/user-guide.ts';
+import { ownHeaders } from './contract-records.ts';
 import { allOn, assets, context, fingerprintLib, shell, texts, type FingerprintRecord } from './pages-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -59,7 +60,7 @@ test('GET /UserGuide: the page in the frame with the token\'s headers, as record
     assert.equal(res.status, 200);
     const recorded = headers['user-guide|viewer|de']!;
     // The server header, where the record has one, was .NET's
-    assert.deepEqual([...res.headers.keys()].sort(), recorded.names.filter((n) => n !== 'server'));
+    assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(recorded.names));
     assert.deepEqual([res.headers.get('cache-control'), res.headers.get('pragma'), res.headers.get('x-frame-options'), res.headers.get('content-type')],
         [recorded.cacheControl, 'no-cache', 'SAMEORIGIN', 'text/html; charset=utf-8']);
     const page = await res.text();
@@ -115,7 +116,7 @@ test('GET /Offline: the same page for everyone, without context, database or hea
         assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8');
         assert.equal(await res.text(), page);
     }
-    assert.deepEqual(headers['offline|anonymous|en']!.names, ['content-type']);
+    assert.deepEqual(ownHeaders(headers['offline|anonymous|en']!.names), ['content-type']);
     const head = await app.request(new Request('http://node/Offline', { method: 'HEAD', headers: { [KEY_HEADER]: KEY } }));
     assert.equal(head.status, 200);
 });

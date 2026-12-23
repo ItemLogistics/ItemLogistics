@@ -12,6 +12,7 @@ import { dbAccess } from '../src/lib/db-access.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { groupByCategory, publicPage, stamp, type PublicItem } from '../src/modules/public-view/view.ts';
 import { CONSUMABLE, KIT, REUSABLE, type ItemType } from '../src/stock/items.ts';
+import { ownHeaders } from './contract-records.ts';
 import { assets, context, fingerprintLib, shell, texts } from './pages-helpers.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
@@ -120,7 +121,7 @@ test('GET /Public: switched on only by "true", the public items by name, a kit a
     const page = async (values: Parameters<typeof request>[0] = {}) => {
         const res = await app.request(request(values));
         assert.equal(res.status, 200);
-        assert.deepEqual([...res.headers.keys()].sort(), headers['public-view|anonymous|en']!.names.filter((n) => n !== 'server'));
+        assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(headers['public-view|anonymous|en']!.names));
         assert.deepEqual([res.headers.get('x-frame-options'), res.headers.get('content-security-policy')], ['ALLOWALL', 'frame-ancestors *']);
         return res.text();
     };

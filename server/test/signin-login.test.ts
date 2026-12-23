@@ -13,6 +13,7 @@ import { HashTurns } from '../src/signin/hash-turns.ts';
 import { signInParts, type SignInParts } from '../src/signin/pages/login.ts';
 import { dummyVerify, verifyPassword } from '../src/signin/password.ts';
 import { createSessionStore } from '../src/signin/store.ts';
+import { ownHeaders } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { assets, shell, texts } from './pages-helpers.ts';
 import { holdLock, notedAccess, NOW, sessions, signinDb, spellings } from './signin-helpers.ts';
@@ -69,7 +70,7 @@ test('GET: the page as recorded, with the forgot link only while the email modul
     const res = await app.request(get('?success=%3Cb%3EDone%3C%2Fb%3E&returnUrl=%2FReports'));
     assert.equal(res.status, 200);
     const recorded = headers['login-page|anonymous|en']!;
-    assert.deepEqual([...res.headers.keys()].sort(), recorded.names.filter((n) => n !== 'server'));
+    assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(recorded.names));
     assert.deepEqual([res.headers.get('cache-control'), res.headers.get('content-type')], [recorded.cacheControl, 'text/html; charset=utf-8']);
     assert.match(res.headers.get('set-cookie')!, /^inv_csrf=[A-Za-z0-9_-]{43}; path=\/; samesite=lax; httponly$/);
     const page = await res.text();
