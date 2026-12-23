@@ -16,25 +16,24 @@ import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setValue } from '../../lib/settings.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
-import { isOn, MODULES, type Module } from '../registry.ts';
+import { cost } from '../cost/module.ts';
+import { forecast } from '../forecast/module.ts';
+import { kits } from '../kits/module.ts';
+import { hasScreen, switchText, type Module } from '../manifest.ts';
+import { isOn, MODULES } from '../registry.ts';
 import { done, failed, flag, forbidden, number, textOrNull } from './answer.ts';
 import { apiSection } from './module-api.ts';
-import { costSection, DEFAULT_WINDOW_DAYS, emailSection, forecastSection, kitsSection, maintenanceSection, sdsSection } from './module-sections.ts';
+import { costSection, emailSection, forecastSection, kitsSection, maintenanceSection, sdsSection } from './module-sections.ts';
 import { webhooksSection } from './module-webhooks.ts';
-import type { Run, Script, TabContent, View } from './types.ts';
+import type { Run, TabContent, View } from './types.ts';
 
 const SECTIONS: ReadonlyMap<string, (v: View) => Html> = new Map([
     ['sds', sdsSection], ['cost', costSection], ['maintenance', maintenanceSection], ['forecast', forecastSection],
     ['kits', kitsSection], ['email', emailSection], ['webhooks', webhooksSection], ['api', apiSection],
 ]);
-/** The script of a section, loaded while its module is on. The email section names its own in its markup. */
-const SCRIPTS: ReadonlyMap<string, Script> = new Map([
-    ['sds', '/js/settings-modules.js'], ['cost', '/js/settings-modules.js'], ['forecast', '/js/settings-modules.js'],
-    ['webhooks', '/js/settings-webhooks.js'], ['api', '/js/settings-apikeys.js'],
-]);
 
 function configureLink({ ctx: { texts: { t } } }: View, module: Module, on: boolean): Html {
-    if (!module.configure) return html``;
+    if (!hasScreen(module)) return html``;
     return on ? html`
                                         <a href="/Settings?tab=modules&amp;section=${module.key}" class="btn btn-sm btn-outline-secondary" title="${t('Configure')}" aria-label="${t('Configure {0}', t(module.name))}">
                                             <i class="bi bi-gear"></i>
@@ -85,10 +84,8 @@ function moduleList(v: View): Html {
 
 export const modulesTab: TabContent = {
     body: (v) => (v.section === null ? moduleList(v) : SECTIONS.get(v.section)?.(v) ?? html``),
-    scripts: ({ section, ctx }) => {
-        const script = section === null || ctx.modules[section] !== true ? undefined : SCRIPTS.get(section);
-        return script === undefined ? [] : [script];
-    },
+    // Those of the section, while its module is on
+    scripts: ({ section, ctx }) => (section === null || ctx.modules[section] !== true ? [] : MODULES.find((m) => m.key === section)?.scripts ?? []),
 };
 
 /** ModuleSwitch.ToStored: off is NULL, or "false" for a module that is on by default. */
@@ -104,18 +101,20 @@ export const toggleModule: Run = async ({ db, visitor, form, t, deps, write }) =
     return done('modules', on ? t('{0} module enabled.', t(module.name)) : t('{0} module disabled.', t(module.name)));
 };
 
+const currencyOf = cost.form.currency, windowDays = forecast.form.windowDays;
+
 /** The form of a module's section: 404 while the module is off. */
 const whileOn = (on: (db: Db) => boolean, save: Run): Run => (r) => (on(r.db) ? save(r) : empty(r.c, 404));
 
 export const saveCostSettings = whileOn((db) => isOn(db, 'cost'), async ({ form, t, deps, write }) => {
-    const currency = trimNet(textOrNull(form, 'currency') ?? '$');
-    await write((d) => setValue(d, 'module.cost.currency', currency, new Date(deps.now())));
+    const currency = trimNet(textOrNull(form, 'currency') ?? currencyOf.default);
+    await write((d) => setValue(d, currencyOf.key, currency, new Date(deps.now())));
     return done('modules', t('Currency saved.'), 'cost');
 });
 
 export const saveForecastSettings = whileOn((db) => isOn(db, 'forecast'), async ({ form, t, deps, write }) => {
     const days = number(form, 'windowDays') ?? 0;
-    await write((d) => setValue(d, 'module.forecast.windowdays', String(days > 0 ? days : DEFAULT_WINDOW_DAYS), new Date(deps.now())));
+    await write((d) => setValue(d, windowDays.key, String(days >= windowDays.min ? days : windowDays.default), new Date(deps.now())));
     return done('modules', t('Forecast window saved.'), 'forecast');
 });
 
@@ -124,8 +123,8 @@ export const saveKitsSettings = whileOn((db) => isOn(db, 'kits'), async ({ form,
     const mode = textOrNull(form, 'mode') === 'remain' ? 'remain' : 'used';
     await write((d) => {
         const now = new Date(deps.now());
-        setValue(d, 'module.kits.reconcile', reconcile ? 'true' : null, now);
-        setValue(d, 'module.kits.reconcile.mode', mode, now);
+        setValue(d, kits.form.reconcileEnabled.key, switchText(kits.form.reconcileEnabled, reconcile), now);
+        setValue(d, kits.form.mode.key, mode, now);
     });
     return done('modules', t('Kit settings saved.'), 'kits');
 });

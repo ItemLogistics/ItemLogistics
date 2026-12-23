@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { hasScreen } from '../src/modules/manifest.ts';
 import { enabledMap, isOn, MODULES } from '../src/modules/registry.ts';
 
 test('twelve modules, each key once in lower case, with a name, a description and an icon; two are on by default', () => {
@@ -12,7 +13,7 @@ test('twelve modules, each key once in lower case, with a name, a description an
         assert.match(m.icon, /^bi-[a-z0-9-]+$/, m.key);
     }
     assert.deepEqual(MODULES.filter((m) => m.enabledByDefault).map((m) => m.key), ['lookup', 'reports']);
-    assert.deepEqual(MODULES.filter((m) => !m.configure).map((m) => m.key), ['jobs', 'numbers', 'lookup', 'reports']);
+    assert.deepEqual(MODULES.filter((m) => !hasScreen(m)).map((m) => m.key), ['jobs', 'numbers', 'lookup', 'reports']);
 });
 
 test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" count', () => {

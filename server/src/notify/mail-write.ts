@@ -4,7 +4,8 @@
 import { enqueue, newKey } from '../db/notify-queue.ts';
 import { int, run, type Db } from '../db/sqlite.ts';
 import type { DbAccess } from '../lib/db-access.ts';
-import { moduleOn, setting } from '../lib/settings.ts';
+import { setting } from '../lib/settings.ts';
+import { isOn } from '../modules/registry.ts';
 import type { Texts } from '../modules/texts/catalog.ts';
 import { PUBLIC_BASE_URL_KEY } from '../signin/reset-mail.ts';
 import { isBlank } from '../signin/rules.ts';
@@ -19,7 +20,7 @@ const INSERT = `INSERT OR IGNORE INTO NotificationDeliveries (NotificationId, Ke
     NextAt, NotAfter, CreatedAt) VALUES (?, ?, 'mail', ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`;
 
 /** Whether a mail can go out at all: the module on, the mail server set up. */
-export const canSend = (db: Db): boolean => moduleOn(db, 'email') && mailReady(mailSettings(db));
+export const canSend = (db: Db): boolean => isOn(db, 'email') && mailReady(mailSettings(db));
 export const zoneOf = (db: Db): string | null => setting(db, 'general.timezone')?.trim() ?? null;
 
 /** The end of a mail to a user: the link to the personal switches needs a public base URL. */
@@ -63,7 +64,7 @@ export async function summaryNow(access: DbAccess, texts: Texts, now: number, se
     const read = await access.readPaged(async (db) => {
         if (summaryPeople(db).length === 0) return null;
         const { date } = localTime(now, zoneOf(db));
-        return { date, data: await summaryData(db, date, moduleOn(db, 'maintenance')) };
+        return { date, data: await summaryData(db, date, isOn(db, 'maintenance')) };
     });
     if (read === null) return null;
     return access.write((db) => {

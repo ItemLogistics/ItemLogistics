@@ -18,7 +18,6 @@ import { empty } from '../../lib/answers.ts';
 import { csvDownload } from '../../lib/csv.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { moduleRefused, refused } from '../../lib/guard.ts';
-import { setting } from '../../lib/settings.ts';
 import { today, zoneOfPage } from '../../lib/zone.ts';
 import { pageContext, requestShell, type PageContext, type PageDeps } from '../../pages/context.ts';
 import { markPage } from '../../pages/error-page.ts';
@@ -29,6 +28,8 @@ import { holderIn, inCheckByItem, type Holder } from '../../stock/check-places.t
 import { itemTags, reportItems, stopWith } from '../../stock/items.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { language, roles } from '../../visitor.ts';
+import { kits } from '../kits/module.ts';
+import { read } from '../manifest.ts';
 import { enabledMap, isOn } from '../registry.ts';
 import { checkoutsCsv, fileName, inventoryCsv, jobsCsv, lostCsv } from './csv.ts';
 import { activityReport } from './data/activity.ts';
@@ -96,7 +97,7 @@ async function content(db: Db, ctx: PageContext, query: ReportQuery, { now, zone
 }
 
 const gatesOf = (db: Db, c: Context): Gates =>
-    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: setting(db, 'module.kits.reconcile') === 'true' });
+    ({ roles: roles(c) ?? [], modules: enabledMap(db), reconcile: read(db, kits.form.reconcileEnabled) });
 
 async function page(c: Context, deps: PageDeps, access: DbAccess, now: number): Promise<Response> {
     markPage(c, (failed) => pageContext(failed, deps));

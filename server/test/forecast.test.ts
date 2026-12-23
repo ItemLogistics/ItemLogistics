@@ -1,10 +1,10 @@
-// GET /api/forecast in Node (src/modules/forecast, #65 step 7e): the window setting as int.TryParse reads it, the
+// GET /api/forecast in Node (src/modules/forecast, #65 step 7e; how the window is read: module-settings.test.ts): the
 // consumes since the cutoff, consumables only, the order, the doubles as .NET writes them, and the two dates clamped
 // where .NET threw (#65 decision 32); the roles and the module switch.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { efDate } from '../src/db/sqlite.ts';
-import { MAX_MS, MIN_MS, windowDays } from '../src/modules/forecast/routes.ts';
+import { MAX_MS, MIN_MS } from '../src/modules/forecast/routes.ts';
 import { addItem, answer, DAY, JSON_TYPE, NOW, setting, sql, stepApp, stepDb } from './step7-helpers.ts';
 
 const consume = (file: string, item: number, quantity: number, at: number, type = 'Consume') =>
@@ -21,12 +21,6 @@ test('the roles, the module switch, no database', async (t) => {
     assert.equal((await stepApp(null).call('/api/forecast')).status, 503);
     setting(file, 'module.forecast.enabled', 'True');
     assert.deepEqual(await answer(await call('/api/forecast')), [404, null, '']);
-});
-
-test('the window: an int above 0, white space allowed, else 30 days', () => {
-    for (const [stored, days] of [[null, 30], ['7', 7], [' 7 ', 7], ['+7', 7], ['0', 30], ['-3', 30], ['7.5', 30], ['seven', 30], ['', 30],
-        ['2147483647', 2147483647], ['2147483648', 30]] as const)
-        assert.equal(windowDays(stored), days, String(stored));
 });
 
 test('the consumes since the cutoff (inclusive) of consumables, by days left, ties in id order', async (t) => {

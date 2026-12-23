@@ -1,8 +1,10 @@
 // The settings the sender reads (#65 step 6), from the shared database on the caller's connection, each time: the
 // Settings page writes them (AppSettings; the mail settings through mail-config.ts), and Node caches nothing, so a
-// change counts at the next fan-out or send. The module switches are read by lib/settings.ts moduleOn.
+// change counts at the next fan-out or send. The keys of the mail settings are in modules/email/module.ts.
 import { get, int, all, type Db } from '../db/sqlite.ts';
 import { setting } from '../lib/settings.ts';
+import { email } from '../modules/email/module.ts';
+import { read, readStored } from '../modules/manifest.ts';
 import { isBlank, type NoticeSwitches } from './render.ts';
 
 export interface NtfySettings {
@@ -51,17 +53,6 @@ export function endpoint(db: Db, id: number): Endpoint | undefined {
     return row === undefined ? undefined : endpointOf(row);
 }
 
-/** The keys of the email module: the sender and the mail server (#12). */
-export const MAIL_KEYS = {
-    fromAddress: 'module.email.fromAddress',
-    fromName: 'module.email.fromName',
-    smtpHost: 'module.email.smtpHost',
-    smtpPort: 'module.email.smtpPort',
-    smtpSecurity: 'module.email.smtpSecurity',
-    smtpUser: 'module.email.smtpUser',
-    smtpPassword: 'module.email.smtpPassword',
-} as const;
-
 /** The mail server, an own one or a provider's. */
 export interface SmtpSettings {
     readonly host: string | null;
@@ -79,18 +70,18 @@ export interface MailSettings {
     readonly smtp: SmtpSettings;
 }
 
+/** The sender and the mail server (#12) as they are stored: a missing value stays missing, as the mail is not set up then. */
 export function mailSettings(db: Db): MailSettings {
-    const value = (key: string): string | null => setting(db, key) ?? null;
-    const port = value(MAIL_KEYS.smtpPort);
+    const own = email.own, port = readStored(db, own.port);
     return {
-        fromAddress: value(MAIL_KEYS.fromAddress),
-        fromName: value(MAIL_KEYS.fromName),
+        fromAddress: readStored(db, own.fromAddress),
+        fromName: readStored(db, own.fromName),
         smtp: {
-            host: value(MAIL_KEYS.smtpHost),
+            host: readStored(db, own.host),
             port: port !== null && /^[0-9]{1,5}$/.test(port) ? Number(port) : null,
-            security: value(MAIL_KEYS.smtpSecurity),
-            user: value(MAIL_KEYS.smtpUser),
-            password: value(MAIL_KEYS.smtpPassword),
+            security: readStored(db, own.security),
+            user: readStored(db, own.user),
+            password: read(db, own.password),
         },
     };
 }

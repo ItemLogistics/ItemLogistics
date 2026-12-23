@@ -9,9 +9,10 @@
 // it answers 500 and never goes on with an empty one.
 import type { Context } from 'hono';
 import type { Texts } from '../modules/texts/catalog.ts';
+import { cost } from '../modules/cost/module.ts';
+import { read } from '../modules/manifest.ts';
 import { enabledMap, type ModuleMap } from '../modules/registry.ts';
 import type { DbAccess } from '../lib/db-access.ts';
-import { setting } from '../lib/settings.ts';
 import { language, roles as visitorRoles } from '../visitor.ts';
 import type { Assets } from './assets.ts';
 import { pageTexts, type PageTexts } from './texts.ts';
@@ -135,7 +136,7 @@ export interface PageContext {
     readonly shell: ShellContext;
     /** Every module and whether it is on; empty for a visitor who is not signed in, as the layout reads it */
     readonly modules: ModuleMap;
-    /** module.cost.currency, "$" when it is not set; the frame tells it to signed-in visitors only */
+    /** The currency of the cost module, "$" when it is not set; the frame tells it to signed-in visitors only */
     readonly currency: string;
     readonly assets: Assets;
 }
@@ -146,7 +147,7 @@ export const isInRole = (ctx: PageContext, role: string): boolean => ctx.roles.i
 
 /** The modules and the currency a signed-in visitor's frame shows, read on one connection. */
 export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: string } {
-    return db.read((d) => ({ modules: enabledMap(d), currency: setting(d, 'module.cost.currency') ?? '$' }));
+    return db.read((d) => ({ modules: enabledMap(d), currency: read(d, cost.form.currency) }));
 }
 
 /**
@@ -156,7 +157,7 @@ export function frameSettings(db: DbAccess): { modules: ModuleMap; currency: str
 export function buildContext(c: Context, deps: PageDeps, shell: ShellContext): PageContext {
     const signed = shell.user !== null;
     if (signed && deps.db === null) throw new Error('a signed-in page needs the database');
-    const { modules, currency } = signed && deps.db !== null ? frameSettings(deps.db) : { modules: {}, currency: '$' };
+    const { modules, currency } = signed && deps.db !== null ? frameSettings(deps.db) : { modules: {}, currency: cost.form.currency.default };
     return makeContext(deps, { lang: language(c), roles: signed ? visitorRoles(c) ?? [] : [], shell, modules, currency });
 }
 
