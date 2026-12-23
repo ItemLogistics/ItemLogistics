@@ -1,6 +1,7 @@
 // The import of items from a CSV file (#65 step 10i; ImportFromCsvAsync of the .NET app's InventoryService). The first line is
 // the header and is not read; the columns go by their place:
 //   Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags
+// Commas or semicolons separate them (lib/item-csv.ts); no column needs a decimal comma, both quantities are whole numbers.
 // A row with a problem is left out and named with its line. The rest is saved in one stock change, or nothing is: an error
 // nobody expected in row 700 must not leave 699 items that a second try would make twice.
 //
@@ -13,7 +14,7 @@ import { parseDateInput } from '../../lib/date-input.ts';
 import { equalsIgnoreCase, isBlank, trimNet, upperOrdinal } from '../../lib/dotnet-case.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { turn } from '../../lib/event-loop.ts';
-import { BadQuote, itemCsvRecords, type ItemCsvRecord } from '../../lib/item-csv.ts';
+import { BadQuote, itemCsvForm, itemCsvRecords, type ItemCsvRecord, type Separator } from '../../lib/item-csv.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
 import { checkNew, insertNew, type NewItem } from '../../stock/item-write.ts';
 import { CONSUMABLE, REUSABLE } from '../../stock/items.ts';
@@ -61,12 +62,24 @@ function short(text: string, max: number): string {
 // The export puts an apostrophe before a cell a spreadsheet would run, or that would read like one with it (reports/csv.ts)
 const cellText = (cell: string): string => trimNet(cell.replace(/^'(?='*[=+\-@\t\r\n＝＋－＠])/, ''));
 
+const isType = (text: string): boolean => ['Consumable', 'Reusable', 'Kit'].some((type) => equalsIgnoreCase(type, trimNet(text.replaceAll('"', ''))));
+
 /** Whether a cell holds rows: a mark was left out, and one further down closed the cell. Every good row begins with its type. */
-const swallowed = (cell: string): boolean => /[\r\n]/.test(cell) && cell.split(/\r\n|\r|\n/).slice(1).some((line) => {
-    const comma = line.indexOf(',');
-    const first = trimNet(line.slice(0, Math.max(comma, 0)).replaceAll('"', ''));
-    return ['Consumable', 'Reusable', 'Kit'].some((type) => equalsIgnoreCase(type, first));
-});
+const swallowed = (cell: string, separator: Separator): boolean => /[\r\n]/.test(cell) && cell.split(/\r\n|\r|\n/).slice(1).some((line) =>
+    line.includes(separator) && isType(line.slice(0, line.indexOf(separator))));
+
+/**
+ * The same for the first cell of the header. A mark missing there hides the separators from itemCsvForm, which then may take
+ * the wrong one: either counts if it stands in the cell's first line, or if the header has no other cell. With one in the
+ * first line, a last line that is only a type counts too: the mark that closed the cell stood right behind the type.
+ * A good header with a comma or a semicolon in the first line of this cell and a type below looks the same and is refused
+ * too: better that than a row lost without a word.
+ */
+function swallowedByHeader([cell = '', ...others]: readonly string[]): boolean {
+    const [first = '', ...below] = cell.split(/\r\n|\r|\n/);
+    return ([',', ';'] as const).some((separator) => (others.length === 0 || first.includes(separator)) && swallowed(cell, separator))
+        || (/[,;]/.test(first) && isType(below.at(-1) ?? ''));
+}
 
 /** The row of a record, or what is wrong with it. */
 function rowOf({ line }: ItemCsvRecord, cells: readonly string[], t: Translate): Row | string {
@@ -97,8 +110,10 @@ export async function readImport(text: string, t: Translate): Promise<ImportFile
     const rows: Row[] = [], errors: RowError[] = [], skus = new Set<string>();
     let records = 0, filled = 0, tags = 0;
     try {
-        for (const record of itemCsvRecords(text)) {
-            if (record.cells.some(swallowed)) throw new BadQuote(record.line);
+        const form = itemCsvForm(text);
+        for (const record of itemCsvRecords(text, form)) {
+            if (record.cells.some((cell) => swallowed(cell, form.separator)) || (records === 0 && swallowedByHeader(record.cells)))
+                throw new BadQuote(record.line);
             if (++records % ROWS_PER_TURN === 0) await turn();
             if (records === 1 || record.cells.length === 0) continue;
             if (++filled > MAX_ROWS) throw new Refused(t('The file has more than {0} rows. Split it into several files.', MAX_ROWS));

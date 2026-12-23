@@ -2,7 +2,7 @@
 // every cell and the line each record starts on.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BadQuote, itemCsvRecords } from '../src/lib/item-csv.ts';
+import { BadQuote, itemCsvForm, itemCsvRecords } from '../src/lib/item-csv.ts';
 
 const read = (text: string): [number, ...string[]][] => [...itemCsvRecords(text)].map(({ line, cells }) => [line, ...cells]);
 const badLine = (text: string): number => {
@@ -18,7 +18,7 @@ const badLine = (text: string): number => {
 test('commas part the cells, and CRLF, LF and CR the records', () => {
     assert.deepEqual(read('Type,Name\r\nConsumable,Bolt,5\nReusable,Säge,1\rConsumable,Nut,2'),
         [[1, 'Type', 'Name'], [2, 'Consumable', 'Bolt', '5'], [3, 'Reusable', 'Säge', '1'], [4, 'Consumable', 'Nut', '2']]);
-    assert.deepEqual(read('a;b\tc'), [[1, 'a;b\tc']], 'a comma only');
+    assert.deepEqual(read('a\tb|c'), [[1, 'a\tb|c']], 'no other sign does');
     assert.deepEqual(read(''), []);
     assert.deepEqual(read('a,b\r\n'), [[1, 'a', 'b']], 'the last line end starts no record');
 });
@@ -43,6 +43,33 @@ test('in a quoted cell commas, line ends and doubled marks belong to the cell', 
     assert.deepEqual(read('"a, b","say ""hi""","""x"""\n"","""",c'), [[1, 'a, b', 'say "hi"', '"x"'], [2, '', '"', 'c']]);
     assert.deepEqual(read('x,"one\r\ntwo\nthree\rfour",y\r\nz,"5""\n6" ,\nlast,1'),
         [[1, 'x', 'one\r\ntwo\nthree\rfour', 'y'], [5, 'z', '5"\n6'], [7, 'last', '1']], 'the lines inside count');
+});
+
+test('the header line decides between comma and semicolon: more semicolons outside quotes, else the comma', () => {
+    const separators = (...headers: string[]): string => headers.map((h) => itemCsvForm(h).separator).join('');
+    assert.equal(separators('a;b', 'a;b;c,d', 'a;b\r\n1,2,3,4', 'a;b\r1,2,3', '"a,b,c";d', '"a ""x"", y, z";b', 'a;"b,\r\n,c";d', ';'), ';;;;;;;;');
+    assert.equal(separators('a,b', 'a,b,c;d', 'a;b,c', 'a', '', '\na;b', '"a;b;c",d', '"a;b"', 'a,"b;\n;c"\nd;e;f'), ',,,,,,,,,');
+    // A mark inside a cell is an ordinary character here too, and one never closed ends the count
+    assert.equal(separators('Size 27";b\n",,,', 'a;b;"c,,,'), ';;');
+    assert.equal(separators('Size 27",b\n";;;', 'a,b,"c;;;'), ',,');
+});
+
+test('in a file with semicolons a comma is text, and every other rule is the same', () => {
+    assert.deepEqual(read('Type;Name;Quantity\r\nConsumable;Bolt, long;5\r\n\r\nReusable;"a;b ""c"", d";"1\n2" ;\rx;27";;'),
+        [[1, 'Type', 'Name', 'Quantity'], [2, 'Consumable', 'Bolt, long', '5'], [3], [4, 'Reusable', 'a;b "c", d', '1\n2'], [6, 'x', '27"', '']]);
+    assert.deepEqual(read('a,b\nc;d,"e;f"'), [[1, 'a', 'b'], [2, 'c;d', 'e;f']], 'and a semicolon in the other');
+    assert.equal(badLine('a;b\n"c",d;e'), 2);
+    assert.equal(badLine('a,b\n"c";d,e'), 2);
+    assert.equal(badLine('"a";b\nc;"d'), 2);
+});
+
+test('a first line sep= is no record, but a line of the file; the header still decides', () => {
+    const rest = [[2, 'a', 'b, c'], [3, 'd', 'e']];
+    for (const first of ['sep=;', 'SEP=;', '"sep=;"', '"sep=;";;;;', 'sep=;;;;', 'sep=; ', 'sep=,', 'sep=,;;;'])
+        for (const end of ['\n', '\r', '\r\n']) assert.deepEqual(read(`${first}${end}a;"b, c"${end}d;e`), rest, JSON.stringify(first + end));
+    assert.deepEqual(read('sep=;\na,b;c,d\n'), [[2, 'a', 'b;c', 'd']]);
+    assert.deepEqual(read('sep=;'), []);
+    assert.deepEqual(read('sep=x,b\nsep=;\n'), [[1, 'sep=x', 'b'], [2, 'sep=;']], 'only as the whole first line');
 });
 
 test('a quotation mark that does not open the cell is an ordinary character: no row behind it is lost', () => {
