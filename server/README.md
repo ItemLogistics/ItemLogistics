@@ -115,6 +115,7 @@ curl -H "X-Internal-Key: $KEY" http://127.0.0.1:<port>/internal/health     # ok
 
 Without .NET (#65 step 12): `node --disable-sigusr1 --use-system-ca --openssl-legacy-provider server.mjs start`, with the settings of
 `docs/operation.md` in the environment; it runs `migrate` itself. Exit codes and order: `src/front/start.ts`; in the tests: `APP_FRONT=node` (`tests/e2e/app.sh`).
+The tunnels (`src/hosting/tunnel`) run there only: `cloudflared` and `ssh` as programs of their own, localtunnel in the server itself; their name lookups go one at a time through `src/lib/outbound/names.ts`, which has the sum of the threads.
 
 ## Sign-in (`src/signin`, #65 step 5)
 

@@ -107,13 +107,9 @@ export async function loadPfx(file: string, password: string | null): Promise<Ce
     }
 }
 
-/** What the server serves HTTPS with, or null for none; each reason why it is off although it is switched on is one line. */
-export async function httpsAtStart({ enabled, mode, port, certPassword }: HttpsSettings, dataDir: string, log: Log): Promise<TlsConfig & Certificate | null> {
+/** What the server serves HTTPS with from the certificate file, or null for none; each reason why it is off although it is switched on is one line. */
+export async function httpsAtStart({ enabled, port, certPassword }: HttpsSettings, dataDir: string, log: Log): Promise<TlsConfig & Certificate | null> {
     if (!enabled) return null;
-    if (mode === 'letsencrypt') {
-        log('warn', "Let's Encrypt is not available in this version: HTTPS is off, it needs a certificate file");
-        return null;
-    }
     const file = join(dataDir, CERT_FILE);
     try {
         const loaded = await loadPfx(file, certPassword);

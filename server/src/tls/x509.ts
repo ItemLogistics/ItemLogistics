@@ -5,7 +5,7 @@ import { createHash, createPublicKey, randomBytes, sign, type KeyObject } from '
 import { bits, bool, child, children, explicit, implicit, int, octets, oid, oidText, read, seq, set, time, utf8, type Node } from './der.ts';
 import { dnsName, dnsPermitted, inRange, ipText, NameRefused, PRIVATE_RANGES, rangeText, type IpRange } from './names.ts';
 
-const OID = {
+export const OID = {
     ecdsaWithSHA256: '1.2.840.10045.4.3.2',
     commonName: '2.5.4.3',
     subjectKeyIdentifier: '2.5.29.14',
@@ -27,8 +27,8 @@ export const CA_YEARS = 10;
 export const SERVER_DAYS = { min: 30, max: 825, default: 397 } as const;
 
 const signatureAlgorithm = (): Buffer => seq(oid(OID.ecdsaWithSHA256));
-const commonName = (cn: string): Buffer => seq(set(seq(oid(OID.commonName), utf8(cn))));
-const extension = (id: string, critical: boolean, value: Buffer): Buffer =>
+export const commonName = (cn: string): Buffer => seq(set(seq(oid(OID.commonName), utf8(cn))));
+export const extension = (id: string, critical: boolean, value: Buffer): Buffer =>
     seq(oid(id), ...(critical ? [bool(true)] : []), octets(value));
 
 /** Whole seconds: certificate times carry no fractions. */
@@ -41,7 +41,7 @@ function checkP256(key: KeyObject): void {
 }
 
 /** The SubjectPublicKeyInfo of a P-256 key (either half), as node:crypto encodes it. */
-function spki(key: KeyObject): Buffer {
+export function spki(key: KeyObject): Buffer {
     checkP256(key);
     return (key.type === 'public' ? key : createPublicKey(key)).export({ type: 'spki', format: 'der' });
 }
@@ -59,7 +59,8 @@ export function newSerial(): Buffer {
     return serial;
 }
 
-interface Fields {
+/** The fields of a certificate; the two validity times are cut to whole seconds. */
+export interface Fields {
     readonly serial: Buffer;
     readonly issuer: Buffer;
     readonly subject: Buffer;
@@ -69,7 +70,7 @@ interface Fields {
     readonly extensions: readonly Buffer[];
 }
 
-const tbs = (o: Fields): Buffer =>
+export const tbs = (o: Fields): Buffer =>
     seq(explicit(0, int(2)), int(o.serial), signatureAlgorithm(), o.issuer, seq(time(o.notBefore), time(o.notAfter)),
         o.subject, o.spki, explicit(3, seq(...o.extensions)));
 

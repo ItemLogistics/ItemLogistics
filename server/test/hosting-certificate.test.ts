@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import { hostOf } from '../src/front/start.ts';
+import type { HostState } from '../src/hosting/host-state.ts';
 import { certificateOf, httpsAtStart, issuerNotice, loadPfx } from '../src/hosting/certificate.ts';
 import { HTTPS_OFF, type HttpsSettings } from '../src/hosting/settings.ts';
 import type { Log } from '../src/signin/store.ts';
@@ -61,9 +62,12 @@ test('a file with the certificate of the server alone: served, with one warning 
     assert.equal(https.missingIssuer, caName);
     assert.deepEqual(lines, [{ level: 'warn', msg: 'the certificate file lacks the certificate of its issuer: some devices will refuse the connection', file, issuer: caName }]);
     // What the pages get of it
-    const app = { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false };
-    assert.equal(hostOf(app, https).missingIssuer, caName);
-    assert.equal(hostOf(app, null).missingIssuer, null);
+    const tunnels: HostState = {
+        app: { version: 'dev', repository: '', proxy: { enabled: false, redirectToTls: false }, httpPort: 5050, supervised: false },
+        tunnel: () => ({ state: 'Stopped', url: null, error: null }), stopTunnel: async () => {},
+    };
+    assert.equal(hostOf(tunnels, https).missingIssuer, caName);
+    assert.equal(hostOf(tunnels, null).missingIssuer, null);
     assert.match(issuerNotice(texts.translator('de'), caName), new RegExp(`Zertifikat des Ausstellers ${caName} nicht`));
 });
 
@@ -129,7 +133,7 @@ test('a file that cannot be loaded turns HTTPS off with one line that names file
     assert.deepEqual(levels, ['error']);
 });
 
-test('no HTTPS: switched off, without a file, and with certificates that would have to be ordered', async (t) => {
+test('no HTTPS: switched off, and without a file', async (t) => {
     const said = async (content: Buffer | null, own: Partial<HttpsSettings>): Promise<string[]> => {
         const { https, lines } = await atStart(t, content, own);
         assert.equal(https, null);
@@ -137,8 +141,6 @@ test('no HTTPS: switched off, without a file, and with certificates that would h
     };
     assert.deepEqual(await said(whole, { enabled: false }), []);
     assert.deepEqual(await said(null, {}), ['warn there is no certificate file: HTTPS is off']);
-    assert.deepEqual(await said(whole, { mode: 'letsencrypt', domain: 'stock.example', letsencrypt: { email: null, tos: true } }),
-        ["warn Let's Encrypt is not available in this version: HTTPS is off, it needs a certificate file"]);
 });
 
 test('files of older programs: 3DES and RC2, also without an integrity check, load with the flag of the unit', async (t) => {

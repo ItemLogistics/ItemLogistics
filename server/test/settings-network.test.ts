@@ -117,16 +117,6 @@ test('the restart button is there only where something starts the server again; 
     for (const roles of ['Manager', 'Viewer']) assert.ok(!/settings-network\.js|qrcode/.test(await page({ roles })), roles);
 });
 
-test('a server that cannot order certificates says so in place of the form, and saves none of it', async (t) => {
-    const { page, post, file } = network(t, { host: host({}, { letsEncrypt: false }), values: LETS });
-    const html = await page({ lang: 'de' }), text = "Let's Encrypt ist in dieser Version nicht verfügbar. HTTPS braucht eine Zertifikatsdatei.";
-    assert.ok(linesOf(html).includes(JSON.stringify(text)));
-    assert.ok(!html.includes('handler=SaveLetsEncrypt') && html.includes('handler=SaveHttps') && !html.includes('>Aktiv<'));
-    const before = saved(file);
-    assert.deepEqual(said(await post('SaveLetsEncrypt', { leDomain: 'a.example', leEmail: 'a@b.example', leAcceptTos: 'true', leEnabled: 'true' }, { lang: 'de' })), ['error', text]);
-    assert.deepEqual(saved(file), before);
-});
-
 test('the served certificate file lacks its issuer: the tab names it, as long as a file is there', async (t) => {
     const notice = 'Die Zertifikatsdatei enthält das Zertifikat des Ausstellers &lt;Zwischenstelle&gt; nicht.';
     const lacking = host({}, { missingIssuer: '<Zwischenstelle>' });

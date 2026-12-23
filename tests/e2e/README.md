@@ -97,6 +97,7 @@ do none of it.
 app that `suite.sh` started and starts it again on the same data with `NOPROXY=1`, in a network namespace of its own (see
 below; where none can be made, as in the CI's container, on port 5051 of the machine, and it fails when something listens
 there). With a stand-in for `cloudflared` it starts and stops a tunnel by the buttons, checks the address and the QR code,
+checks what the page says when a new SSH key cannot be made,
 uploads and removes a certificate, and restarts the service (`SUPERVISED=1` of `app.sh`: the app believes that systemd
 started it, and the test starts it again).
 `t-brake` checks the sign-in brake (#65 step 8h) on two accounts of its own: 5 wrong passwords, then the wait text

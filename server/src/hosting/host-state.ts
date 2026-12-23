@@ -21,13 +21,11 @@ export interface TunnelControl {
 
 export interface HostState {
     readonly app: AppInfo;
-    /** false: this server cannot order certificates (yet), so the network tab does not offer Let's Encrypt (#65 step 12). */
-    readonly letsEncrypt?: boolean;
     /** The issuer whose certificate is missing in the served file (certificate.ts issuerNotice); null or left out: none */
     readonly missingIssuer?: string | null;
     /** How the tunnel stands, its error in English */
     tunnel(): TunnelStatus;
     stopTunnel(): Promise<void>;
-    /** Missing under .NET, whose own the tunnels are, and as long as this server has none: every start is refused then */
+    /** Missing under .NET, whose own the tunnels are */
     readonly tunnels?: TunnelControl;
 }
