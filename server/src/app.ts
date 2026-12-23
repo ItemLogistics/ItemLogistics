@@ -67,6 +67,7 @@ import type { NotifyContext } from './notify/sender.ts';
 import type { HostState } from './hosting/host-state.ts';
 import { registerLocalStatus } from './hosting/local-status.ts';
 import { registerRestart } from './hosting/restart.ts';
+import { registerTunnelRoutes } from './hosting/tunnel/routes.ts';
 import type { DbAccess } from './lib/db-access.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerReload } from './lib/reload.ts';
@@ -201,6 +202,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         registerErrorPage(app, pages);
         registerRestart(app, host.app.supervised, log);
         registerLocalStatus(app, db, host);
+        registerTunnelRoutes(app, db, texts, host, log);
     }
 
     // What reached Node: the language, the names (never the values) of the internal and proxy headers, and the options

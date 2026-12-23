@@ -5,14 +5,9 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { loadRoutes, matchCase, routeIndex, splitTarget } from './cases.mjs';
 
-// What the front itself answers but does not yet, so it would only show as differences: the PR that builds it takes its
-// line out. The static files are in neither table.
-export const NOT_BUILT = [
-    /^(GET|POST) \/api\/tunnel\//, // the tunnels
-];
-
-// inTables(tables): whether a route of loadRoutes is in one of the tables. The entry of a page takes HEAD, its aliases
-// and every handler too; another method on a path of the tables is refused by the front (kind unrouted).
+// inTables(tables): whether a route of loadRoutes is in one of the tables, or a static file, which is in neither. The
+// entry of a page takes HEAD, its aliases and every handler too; another method on a path of the tables is refused by the
+// front (kind unrouted).
 export function inTables(tables) {
     const known = new Set(tables.flatMap(r => [r.pattern, ...(r.aliases ?? [])].flatMap(p =>
         [`${r.method} ${p}`, ...(r.page ? [`HEAD ${p}`] : [])])));
@@ -31,7 +26,7 @@ export async function caseFilter(env = process.env, tables = null) {
         ...(await import('../../../server/src/routes/hosting.ts')).HOSTING];
     const routes = loadRoutes();
     const index = routeIndex(routes);
-    const answered = new Set(routes.filter(inTables(read)).map(r => `${r.method} ${r.path}`).filter(id => !NOT_BUILT.some(p => p.test(id))));
+    const answered = new Set(routes.filter(inTables(read)).map(r => `${r.method} ${r.path}`));
     const filter = {
         left: 0,
         asks(c) {
