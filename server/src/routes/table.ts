@@ -157,7 +157,7 @@ export const ROUTES: readonly RouteEntry[] = [
     { method: 'GET', pattern: '/api/clients/{id:int}/history', roles: SIGNED_IN },
     { method: 'GET', pattern: '/api/clients/{id:int}/history.csv', roles: SIGNED_IN },
     // The clients: their changes, the page with its CSV import, and the Terminal (step 10f). The import is for Admin and
-    // Manager; Node refuses the others, as the page did
+    // Manager; its handler refuses the others with 403 and the reason (#83)
     { method: 'POST', pattern: '/api/clients', roles: WRITERS },
     { method: 'PUT', pattern: '/api/clients/{id:int}', roles: WRITERS },
     { method: 'DELETE', pattern: '/api/clients/{id:int}', roles: WRITERS },

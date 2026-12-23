@@ -92,6 +92,20 @@ test('a file with the byte order mark of UTF-8 or UTF-16 is read', async (t) => 
     assert.deepEqual(f.all('Name'), [['Säge'], ['Säge'], ['Säge']]);
 });
 
+test('a file without a mark that is no UTF-8 is read as Windows-1252; one that is no text at all imports nothing', async (t) => {
+    const f = fixture(t);
+    const excel = Buffer.from(`${HEADER.replaceAll(',', ';')}Consumable;S\xe4ge, gro\xdf \x80 5;1;;;Regal \xd6\r\n`, 'latin1');
+    assert.equal(await f.load(excel), 'ok:1 item imported successfully.');
+    assert.equal(await f.load(`${HEADER}Consumable,Säge € ł,1\n`), 'ok:1 item imported successfully.');
+    assert.deepEqual(f.all('Name, Location'), [['Säge, groß € 5', 'Regal Ö'], ['Säge € ł', null]]);
+    const before = f.whole();
+    // UTF-16 without its mark, and the start of a workbook
+    const nul = Buffer.from(`${HEADER}Consumable,Säge,1\nReusable,Nut,1\n`, 'utf16le');
+    const zip = Buffer.concat([Buffer.from('PK\x03\x04\x14\0\x06\0\n\x08\0,\0!\0\xe4\n', 'latin1'), Buffer.alloc(300, '\0\xff,\n\x01', 'latin1')]);
+    for (const bytes of [nul, nul.swap16(), zip]) assert.match(await f.load(bytes), /^warn:0 imported, [1-9]\d* failed\. Row 2: /);
+    assert.equal(f.whole(), before);
+});
+
 // As Excel with German settings saves it: byte order mark, CRLF, cells filled up to the last column, a line feed inside a cell
 const german = (...lines: string[]): string => ['\uFEFF' + HEADER.trim().replaceAll(',', ';'), ...lines, ''].join('\r\n');
 

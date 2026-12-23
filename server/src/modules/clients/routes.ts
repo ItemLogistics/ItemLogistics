@@ -6,7 +6,8 @@
 //   DELETE /api/clients/{id:int}      Admin, Manager          200 without a body, also when there is no such client
 //   POST /api/clients/quick-create    Admin, Manager, Staff   {name}: the client of that name, or a new one
 //   GET /Clients (alias /Clients/Index)   every signed-in visitor   the page; ?q= searches, ?open= opens a client's window
-//   POST /Clients?handler=ImportCsv   Admin, Manager          the CSV import, answered with a redirect to the page
+//   POST /Clients?handler=ImportCsv   Admin, Manager          the CSV import, answered with a redirect to the page;
+//                                                              another role gets 403 {"error": ...} (#83)
 // The front checks the sign-in, the role and the token first. A body that cannot be read, or has a field of the
 // wrong type, answers 400 {"error": ...} (#80, was a 500), and so does a rule that says no. A database busy or held back to
 // the end answers 503, nothing saved; so does a request sent on too long ago (guard.ts bookingTime), as a repeated one
@@ -156,16 +157,16 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         if (pageHandler(c, ['ImportCsv']) === null) return empty(c, 404);
-        // As the .NET page refused another role: to the sign-in page
-        if (refused(c, db, WRITERS) !== null) return empty(c, 302, { Location: '/Auth/Login' });
         const { t, tn } = { t: texts.translator(language(c)), tn: texts.plural(language(c)) };
+        if (refused(c, db, WRITERS) !== null) return jsonError(c, 403, t('You do not have permission to do that.'));
         const back = (messages: { imported?: string; problem?: string }): Response => {
             const query = Object.entries(messages).map(([name, message]) => `${name}=${urlEncode(shortened(message))}`).join('&');
             return empty(c, 302, { Location: `${PAGE}?${query}` });
         };
-        const form = await uploaded(c);
-        if (form === null) return back({ problem: t('Choose a CSV file no larger than 2 MB.') });
-        const records = csvRecords(fileText(form.file));
+        const form = await uploaded(c), text = form === null ? '' : fileText(form.file);
+        // A NUL is in no text: the file is a workbook, say, or UTF-16 without its mark. Its names would be saved with NULs in them
+        if (form === null || text.includes('\0')) return back({ problem: t('Choose a CSV file no larger than 2 MB.') });
+        const records = csvRecords(text);
         const result = await save(c, (change) => importClients(change, records, form.templateId), (_, problem) => back({ problem }));
         if (result instanceof Response) return result;
         const { imported, skipped, errors } = result;
