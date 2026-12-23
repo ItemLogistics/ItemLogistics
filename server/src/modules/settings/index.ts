@@ -6,10 +6,11 @@
 // first tab, as Razor did (which left out the links of numbers and vendors there). A tab the visitor does not get, or that does
 // not exist, is the page with nothing in its place.
 //
-// A handler, in this order: its own roles; the form (over 64 KB: 413; not for body: 'raw'); run. Its writes go through
-// r.write, one transaction each, which waits no longer than the request may still take (lib/guard.ts bookingTime, counted when the
-// write begins). No turn for a hash or no lock in time: 503 with the text of the sign-in pages, nothing written. Once something
-// was saved, no error is answered that way: it is a failure like any other (500), and the log says that the change is saved.
+// A handler, in this order: its own roles; its module (off: an empty 404, lib/module-guard.ts); the form (over 64 KB: 413; not
+// for body: 'raw'); run. Its writes go through r.write, one transaction each, which waits no longer than the request may still
+// take (lib/guard.ts bookingTime, counted when the write begins). No turn for a hash or no lock in time: 503 with the text of
+// the sign-in pages, nothing written. Once something was saved, no error is answered that way: it is a failure like any other
+// (500), and the log says that the change is saved.
 //
 // The page reads in one read transaction, only what its tab shows, and is rendered after it (pages/html.ts renderParts).
 import type { Context, Hono } from 'hono';
@@ -19,6 +20,7 @@ import { empty } from '../../lib/answers.ts';
 import { queryValues } from '../../lib/aspnet-query.ts';
 import { READ_TIMEOUT_MS, type DbAccess } from '../../lib/db-access.ts';
 import { bookingTime, refused } from '../../lib/guard.ts';
+import { moduleRefused } from '../../lib/module-guard.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { errorText } from '../../log.ts';
 import { ASSETS, type AssetPath } from '../../pages/assets.ts';
@@ -107,10 +109,24 @@ const refusal = (c: Context, deps: SettingsDeps, handler: Handler): Response => 
 
 async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor: Visitor, name: string, handler: Handler): Promise<Response> {
     if (!visitor.roles.some((role) => handler.roles.includes(role))) return refusal(c, deps, handler);
-    const form = c.req.method !== 'POST' || handler.body === 'raw' ? NO_FORM : await readForm(c);
-    if (form === null) return empty(c, 413);
     const lang = language(c);
     const t = deps.texts.translator(lang);
+    /** The 503 for no turn or no lock in time; any other error is thrown on. */
+    const busy = (error: unknown): Response => {
+        if (!(error instanceof NoTurn) && !isBusy(error)) throw error;
+        deps.log('warn', 'a change of the settings was not made in time: 503, nothing was written', { event: 'settings-busy', handler: name, error: errorText(error) });
+        return c.body(t('Signing in is not possible just now. Try again in a minute.'), 503, { 'Content-Type': 'text/plain; charset=utf-8' });
+    };
+    if (handler.module !== undefined) {
+        try {
+            const off = moduleRefused(c, access, handler.module);
+            if (off !== null) return off;
+        } catch (error) {
+            return busy(error);
+        }
+    }
+    const form = c.req.method !== 'POST' || handler.body === 'raw' ? NO_FORM : await readForm(c);
+    if (form === null) return empty(c, 413);
     // Opened when the handler first reads: a restore works also while the file cannot be read
     let db: Db | null = null;
     // Whether anything was saved, also by a function that takes deps.db (stock/change.ts bookStock)
@@ -138,9 +154,7 @@ async function answer(c: Context, deps: SettingsDeps, access: DbAccess, visitor:
             deps.log('error', 'a change of the settings is saved, but what came after it failed', { event: 'settings-after-save', handler: name, error: errorText(error) });
             throw error;
         }
-        if (!(error instanceof NoTurn) && !isBusy(error)) throw error;
-        deps.log('warn', 'a change of the settings was not made in time: 503, nothing was written', { event: 'settings-busy', handler: name, error: errorText(error) });
-        return c.body(t('Signing in is not possible just now. Try again in a minute.'), 503, { 'Content-Type': 'text/plain; charset=utf-8' });
+        return busy(error);
     } finally {
         (db as Db | null)?.close();
     }

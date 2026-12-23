@@ -1,9 +1,10 @@
-// lib/guard.ts moduleRefused (#65 step 9): a route of a module that is off answers an empty 404.
+// lib/module-guard.ts moduleRefused (#65 steps 9 and 15c): what a route or a handler of a module that is off answers. The guard
+// in front of the routes: module-off.test.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Hono } from 'hono';
 import { dbAccess, type DbAccess } from '../src/lib/db-access.ts';
-import { moduleRefused } from '../src/lib/guard.ts';
+import { moduleRefused } from '../src/lib/module-guard.ts';
 import { MODULES } from '../src/modules/registry.ts';
 import { reportDb } from './report-helpers.ts';
 
@@ -24,13 +25,14 @@ test('a module without a stored switch counts as the registry says', async (t) =
     assert.ok(MODULES.some((m) => m.enabledByDefault) && MODULES.some((m) => !m.enabledByDefault));
 });
 
-test('a stored switch decides: off is an empty 404 without a type, on goes on', async (t) => {
+test('a stored switch decides: off is an empty 404 without a type that no cache keeps, on goes on', async (t) => {
     const seed = reportDb(t);
     const db = dbAccess(seed.file);
     for (const { key } of MODULES) seed.add('AppSettings', { Key: `module.${key}.enabled`, Value: 'false' });
     for (const { key } of MODULES) {
         const response = await ask(db, key);
-        assert.deepEqual([response.status, await response.text(), response.headers.get('Content-Type'), response.headers.get('Content-Length')], [404, '', null, '0'], key);
+        assert.deepEqual([response.status, await response.text(), response.headers.get('Content-Type'), response.headers.get('Content-Length'), response.headers.get('Cache-Control')],
+            [404, '', null, '0', 'no-store'], key);
     }
     seed.run("UPDATE AppSettings SET Value = 'true'");
     for (const { key } of MODULES) assert.equal(await (await ask(db, key)).text(), 'on', key);

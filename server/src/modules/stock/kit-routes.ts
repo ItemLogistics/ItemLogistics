@@ -12,14 +12,15 @@
 //   GET  /api/inventory/kit/reconcile/meta/{id:int}   Admin, Manager, Staff: whether to count, and what
 //   GET  /api/inventory/kit/reconcile/pending         Admin, Manager: the kits that wait for their count
 //   POST /api/inventory/kit/reconcile                 Admin, Manager   {kitCheckoutId, usage}
-// While the module kits is off they answer 404 without a body, before the body is read. Not the check-in: a kit that is
-// still out can always come back. The two reads of the count are then empty, also while kits are not counted.
+// While the module kits is off they answer 404 without a body, before the body is read (lib/module-guard.ts); the last one
+// also while kits are not counted. Not the check-in: a kit that is still out can always come back.
+// The two reads of the count are then empty, also while kits are not counted.
 import type { Hono } from 'hono';
 import { run, type Db } from '../../db/sqlite.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
-import { moduleRefused, refused, SIGNED_IN } from '../../lib/guard.ts';
+import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Log } from '../../signin/store.ts';
 import { Refused } from '../../stock/change.ts';
 import { availableOf, itemById } from '../../stock/item-row.ts';
@@ -29,7 +30,6 @@ import { countRequest, countsKits, pendingJson, reconcileKit, type Usage } from 
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { kitLines } from '../../stock/status.ts';
 import { language } from '../../visitor.ts';
-import { isOn } from '../registry.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
 
@@ -43,20 +43,19 @@ const COUNT = { kitCheckoutId: 'int', usage: USAGE } as const;
 const OUT = { kitCheckoutId: 'int' } as const;
 
 const given = (usage: readonly (Usage | null)[]): Usage[] => usage.filter((u) => u !== null);
-const kitsOn = (db: Db): boolean => isOn(db, 'kits');
 
 export function registerKitRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
     const route = bookingRoutes(app, db, texts, now, log);
-    route('/api/inventory/kit/link', WRITERS, MEMBER_QUANTITY, linkMember, kitsOn);
-    route('/api/inventory/kit/unlink', WRITERS, MEMBER, unlinkMember, kitsOn);
-    route('/api/inventory/kit/quantity', WRITERS, MEMBER_QUANTITY, setMemberQuantity, kitsOn);
+    route('/api/inventory/kit/link', WRITERS, MEMBER_QUANTITY, linkMember);
+    route('/api/inventory/kit/unlink', WRITERS, MEMBER, unlinkMember);
+    route('/api/inventory/kit/quantity', WRITERS, MEMBER_QUANTITY, setMemberQuantity);
     route('/api/inventory/kit/checkout', STAFF, CHECKOUT, (change, input) => {
         if (isBlank(input.checkedOutBy)) throw new Refused(change.t('Enter a borrower name first.'));
         return checkOutKit(change, input);
-    }, kitsOn);
+    });
     route('/api/inventory/kit/checkin', STAFF, COUNT, (change, { kitCheckoutId, usage }) => checkInKit(change, kitCheckoutId, usage === null ? null : given(usage)));
     route('/api/inventory/kit/reconcile', WRITERS, COUNT, (change, { kitCheckoutId, usage }) => reconcileKit(change, kitCheckoutId, given(usage ?? [])), countsKits);
-    route('/api/inventory/kit/lost', WRITERS, OUT, (change, input) => markKitLost(change, input.kitCheckoutId), kitsOn);
+    route('/api/inventory/kit/lost', WRITERS, OUT, (change, input) => markKitLost(change, input.kitCheckoutId));
 
     // One read transaction, so that the parts of an answer fit together
     const read = <T>(body: (d: Db) => T): T => db!.read((d) => {
@@ -69,7 +68,7 @@ export function registerKitRoutes(app: Hono, db: DbAccess | null, texts: Texts, 
     });
 
     app.get('/api/inventory/kit/:id/components', (c) => {
-        const stop = refused(c, db, SIGNED_IN) ?? moduleRefused(c, db, 'kits');
+        const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const id = routeInt(c.req.param('id'));
         if (id === null) return empty(c, 404);

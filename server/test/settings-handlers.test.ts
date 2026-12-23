@@ -230,6 +230,26 @@ test('a database another program holds: 503 in time, nothing written; a request 
     assert.equal((await ask('?handler=Try', { form: {} })).status, 302, 'free again');
 });
 
+test('a database that cannot be read when the module of a handler is checked: the same 503, nothing written', async (t) => {
+    const { ask, file, lines } = settingsApp(t);
+    const before = rows(file, 'SELECT * FROM AppSettings ORDER BY Key');
+    const names = Object.entries(POST_HANDLERS).filter(([, handler]) => handler.module !== undefined).map(([name]) => name);
+    assert.equal(names.length, 6);
+    // In WAL a writer does not stop a reader, a lock of the whole file does
+    const lock = new DatabaseSync(file);
+    try {
+        lock.exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE');
+        for (const name of [names[0]!, 'SaveCostSettings']) {
+            const res = await ask(`?handler=${name}`, { form: { currency: 'X' } });
+            assert.deepEqual([res.status, res.headers.get('content-type'), await res.text()], [503, 'text/plain; charset=utf-8', BUSY], name);
+        }
+    } finally {
+        lock.close();
+    }
+    assert.deepEqual(lines.map((l) => [l.level, l['event'], l['handler']]), [['warn', 'settings-busy', names[0]], ['warn', 'settings-busy', 'SaveCostSettings']]);
+    assert.deepEqual(rows(file, 'SELECT * FROM AppSettings ORDER BY Key'), before);
+});
+
 test('no turn for a password hash: 503 with the text in the visitor\'s language, nothing written', async (t) => {
     const turns = new HashTurns({ atOnce: 1, perSource: 0 });
     let free = (): void => {};

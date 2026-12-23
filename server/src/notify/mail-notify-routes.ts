@@ -1,5 +1,5 @@
 // The routes of the card "Email notifications" (#13, Settings > Notifications, wwwroot/js/notifications.js), all Admin,
-// never cached, and 404 while the email module is off, as those of "Email Delivery" (mail-routes.ts):
+// never cached, and 404 while the email module is off, as those of "Email Delivery" (mail-routes.ts, lib/module-guard.ts):
 //   GET /api/mail/notify     who gets mails about what, and how the last one did (mail-notify.ts notifyCard)
 //   POST /api/mail/notify    every setting, each time: {success: true}, or {error} and nothing written
 //   POST /api/mail/summary   queues the summary now, with the saved settings, for everybody who would get it: {sent}, 0
@@ -13,7 +13,6 @@ import type { Db } from '../db/sqlite.ts';
 import { empty, jsonError, ok } from '../lib/answers.ts';
 import { refused } from '../lib/guard.ts';
 import { bindBody } from '../lib/json-body.ts';
-import { moduleOn } from '../lib/settings.ts';
 import { sessionUser } from '../signin/logout.ts';
 import { language } from '../visitor.ts';
 import { mailReady } from './adapters/mail/index.ts';
@@ -27,17 +26,17 @@ const TEXT = { type: 'string', required: true } as const;
 const SWITCH = { type: 'bool', required: true } as const;
 const FORM = {
     fields: { roles: TEXT, recipients: TEXT, checkout: SWITCH, checkin: SWITCH, lost: SWITCH, lowstock: SWITCH, login: SWITCH, summary: TEXT },
-    phase: 'binding', onError: 'json',
+    onError: 'json',
 } as const;
 /** "Send summary now" works once in this time. */
 export const SUMMARY_EVERY_MS = 60_000;
 
 export function registerMailNotifyRoutes(app: Hono, o: MailRouteOptions): void {
     const { db, notify, sessions, texts, now } = o;
-    /** null to go on; else 503 without the database, 403 for another role, 404 while the module is off. */
+    /** null to go on; else 503 without the database, 403 for another role. */
     const stopped = (c: Context): Response | null => {
         c.header('Cache-Control', 'no-store');
-        return refused(c, db, ['Admin']) ?? (db!.read((d) => moduleOn(d, 'email')) ? null : empty(c, 404));
+        return refused(c, db, ['Admin']);
     };
     /** Whether the visitor may not change the extra addresses: on a hosted site, everybody but the first admin. */
     const lockedFor = (c: Context): ((d: Db) => boolean) => {
@@ -57,7 +56,7 @@ export function registerMailNotifyRoutes(app: Hono, o: MailRouteOptions): void {
         const stop = stopped(c);
         if (stop !== null) return stop;
         const lang = language(c), t = texts.translator(lang);
-        const form = await bindBody(c, FORM, t, () => null);
+        const form = await bindBody(c, FORM, t);
         if (form instanceof Response) return form;
         const locked = lockedFor(c);
         const refusal = await db!.write((d) => saveNotify(d, form as NotifyForm, locked(d), lang, t, now()));

@@ -26,7 +26,9 @@ each as one whole page (`fingerprints.mjs`, `whole: true`).
    frame), sets `tokenHeaders` when the page carries the sign-in's token, and answers with `pageResponse`. A file for download
    or a form that posts back is a handler of the page (`?handler=`).
 3. **The entry** in `src/routes/table.ts` with `page: true`, then `npm run routes`. The front checks the sign-in and the role
-   before the page is called; the handler checks the role again.
+   before the page is called; the handler checks the role again. With `module: '…'` the page or route is a 404 while that
+   module is off (`src/lib/module-guard.ts`); a handler of the Settings page names its module in
+   `src/modules/settings/handlers.ts`.
 4. **The tests:** cases for the contract test ([tests/contract/README.md](../../tests/contract/README.md), "Page
    fingerprints"): the frame, the inside of `<main>` and the page scripts, per role, language and module state, and the HEAD
    answer. `test/pages-lint.test.ts` holds every template to its rules (quoted attributes, no value in an `on*` handler or a

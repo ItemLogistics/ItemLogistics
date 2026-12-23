@@ -1,5 +1,5 @@
 // The routes of the safety data sheets in Node (src/modules/sds, #65 step 7g): the roles the front hands on, the
-// binding before the module, the module switch, the order of the lookup's checks (a missing item before and after the
+// module switch before the binding, the order of the lookup's checks (a missing item before and after the
 // fetch, the switch, the saved answer before the down state, the dot names), the attach as one transaction (a fault
 // between the delete and the insert loses nothing), the preview, and the item's sheets, the list and the delete, in
 // English and German, as the .NET handlers answered them (tests/contract/expected) with the changes of brief 10.
@@ -39,12 +39,12 @@ test('every route needs the key and one of its roles; without a database 503, th
     assert.equal((await offline.call('/api/sds')).status, 200);
 });
 
-test('itemId is bound before the module: missing or no int, the empty 400; then the module, the name, the item', async (t) => {
+test('the module first; then itemId: missing or no int, the empty 400; then the name, the item', async (t) => {
     const app = await sdsApp(t);
     for (const on of ['true', 'false']) {
         app.setting('module.sds.enabled', on);
         for (const query of ['?name=Acetone', '?itemId=abc&name=Acetone', '?itemId=&name=x', '?itemId=1.0&name=x', '?itemId=1&itemId=2&name=x'])
-            assert.deepEqual(await answer(await app.call(`/api/sds/lookup${query}`, { method: 'POST', type: null })), [400, null, ''], `${query} ${on}`);
+            assert.deepEqual(await answer(await app.call(`/api/sds/lookup${query}`, { method: 'POST', type: null })), [on === 'true' ? 400 : 404, null, ''], `${query} ${on}`);
         assert.deepEqual(await answer(await app.call('/api/sds/lookup?itemId=1', { method: 'POST', type: null })),
             on === 'true' ? [400, JSON_TYPE, '{"error":"name required"}'] : [404, null, ''], `no name ${on}`);
     }

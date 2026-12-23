@@ -87,6 +87,11 @@ test('a provider-hosted site: only the first admin, known by the session and not
         for (const other of [second, undefined, 'inv_session=x']) assert.equal((await call(method, path, { body, cookie: other })).status, 403, `${path} ${other}`);
         assert.equal((await call(method, path, { body, cookie: first, roles: 'Manager' })).status, 403);
     }
+    // While the module is off, no admin gets further, as with every module; the module list shows them the switch anyway
+    setting(file, 'module.email.enabled', 'false');
+    for (const [method, path, body] of ROUTES) for (const cookie of [first, second])
+        assert.equal((await call(method, path, { body, cookie })).status, 404, path);
+    setting(file, 'module.email.enabled', 'true');
     delete process.env['PROFESSIONAL_SERVICES_HOSTED'];
     assert.equal((await call('GET', '/api/mail/settings', { cookie: second })).status, 200);
 });

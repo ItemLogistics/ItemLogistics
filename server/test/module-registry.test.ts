@@ -31,4 +31,9 @@ test('enabledMap and isOn read module.<key>.enabled: only "true" and "false" cou
     assert.equal(enabledMap(db)['sds'], false);
     assert.equal(isOn(db, 'JOBS'), true);
     assert.equal(isOn(db, 'unknown'), false);
+    // A module that is off by default is on only with "true", one that is on by default is off only with "false"
+    for (const { key, enabledByDefault } of MODULES) for (const [value, on] of [['true', true], ['false', false], ['True', enabledByDefault], ['', enabledByDefault], [null, enabledByDefault]] as const) {
+        set.run(`module.${key}.enabled`, value);
+        assert.deepEqual([isOn(db, key), enabledMap(db)[key]], [on, on], `${key} ${JSON.stringify(value)}`);
+    }
 });

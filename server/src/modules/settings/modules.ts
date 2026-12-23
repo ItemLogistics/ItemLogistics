@@ -8,10 +8,8 @@
 //   SaveCostSettings       currency: trimmed, "$" when it is empty; shown as entered, always as text
 //   SaveForecastSettings   windowDays: 30 when it is no number above 0
 //   SaveKitsSettings       reconcileEnabled ("true" or NULL), mode ("remain", else "used")
-// The last three answer 404 while their module is off (#85), before anything of the form counts.
+// The last three belong to their module (handlers.ts): while it is off, they answer 404 (#85), before the form is read.
 import { mayManageProtected } from '../../accounts/protected.ts';
-import type { Db } from '../../db/sqlite.ts';
-import { empty } from '../../lib/answers.ts';
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setValue } from '../../lib/settings.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
@@ -20,7 +18,7 @@ import { cost } from '../cost/module.ts';
 import { forecast } from '../forecast/module.ts';
 import { kits } from '../kits/module.ts';
 import { hasScreen, switchText, type Module } from '../manifest.ts';
-import { isOn, MODULES } from '../registry.ts';
+import { MODULES } from '../registry.ts';
 import { done, failed, flag, forbidden, number, textOrNull } from './answer.ts';
 import { apiSection } from './module-api.ts';
 import { costSection, emailSection, forecastSection, kitsSection, maintenanceSection, sdsSection } from './module-sections.ts';
@@ -103,22 +101,19 @@ export const toggleModule: Run = async ({ db, visitor, form, t, deps, write }) =
 
 const currencyOf = cost.form.currency, windowDays = forecast.form.windowDays;
 
-/** The form of a module's section: 404 while the module is off. */
-const whileOn = (on: (db: Db) => boolean, save: Run): Run => (r) => (on(r.db) ? save(r) : empty(r.c, 404));
-
-export const saveCostSettings = whileOn((db) => isOn(db, 'cost'), async ({ form, t, deps, write }) => {
+export const saveCostSettings: Run = async ({ form, t, deps, write }) => {
     const currency = trimNet(textOrNull(form, 'currency') ?? currencyOf.default);
     await write((d) => setValue(d, currencyOf.key, currency, new Date(deps.now())));
     return done('modules', t('Currency saved.'), 'cost');
-});
+};
 
-export const saveForecastSettings = whileOn((db) => isOn(db, 'forecast'), async ({ form, t, deps, write }) => {
+export const saveForecastSettings: Run = async ({ form, t, deps, write }) => {
     const days = number(form, 'windowDays') ?? 0;
     await write((d) => setValue(d, windowDays.key, String(days >= windowDays.min ? days : windowDays.default), new Date(deps.now())));
     return done('modules', t('Forecast window saved.'), 'forecast');
-});
+};
 
-export const saveKitsSettings = whileOn((db) => isOn(db, 'kits'), async ({ form, t, deps, write }) => {
+export const saveKitsSettings: Run = async ({ form, t, deps, write }) => {
     const reconcile = flag(form, 'reconcileEnabled') === true;
     const mode = textOrNull(form, 'mode') === 'remain' ? 'remain' : 'used';
     await write((d) => {
@@ -127,4 +122,4 @@ export const saveKitsSettings = whileOn((db) => isOn(db, 'kits'), async ({ form,
         setValue(d, kits.form.mode.key, mode, now);
     });
     return done('modules', t('Kit settings saved.'), 'kits');
-});
+};

@@ -2,8 +2,8 @@
 // name and the refresh of stored product data. app.sh sends the server's HTTP to a dead proxy, so every source fails and
 // the records show what the server writes then. With sources that answer, phase L records the same routes
 // (writes/lookups-online.mjs). Since #65 step 7c each in German too, on rows of its own, a sheet for an item that does
-// not exist, and the minimal API's 400 for a missing or unreadable query value, with the module on and off (the 400
-// comes first). Those are statusOnly: in Development the 400 is a stack trace as text/plain. Since #65 step 7f the
+// not exist, and the minimal API's 400 for a missing or unreadable query value, with the module on, and the 404
+// of the module that is off, which comes first. Those are statusOnly. Since #65 step 7f the
 // switches of the lookup services (all four on, as they are by default, so no later case finds a service off; a broken,
 // an empty or a partial body writes nothing) and the Clear of the saved lookups, on the row the write fixtures add.
 // Since #65 step 11 also the update check with its switch off, which is refused.

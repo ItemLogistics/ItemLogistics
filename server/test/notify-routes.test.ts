@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createApp } from '../src/app.ts';
 import { routeInt } from '../src/lib/answers.ts';
+import { dbAccess } from '../src/lib/db-access.ts';
 import type { NotifyContext } from '../src/notify/sender.ts';
 import { freePort, newKey } from './helpers.ts';
 import { addEndpoint, fact, notifyDb, NOW, receiver, rows, SECOND, setting, sql, type LogLine } from './notify-helpers.ts';
@@ -17,7 +18,7 @@ function app(t: { after(fn: () => void): void }, file: string | null) {
     const lines: LogLine[] = [];
     const log = (level: string, msg: string, fields = {}) => void lines.push({ level, msg, ...fields });
     const ctx: NotifyContext | null = file === null ? null : { file, second: SECOND, outbound: 'loopback', now: () => NOW, log };
-    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx });
+    const hono = createApp(KEY, repositoryTexts(), log, { notify: ctx, db: file === null ? null : dbAccess(file) });
     const call = (path: string, options: { roles?: string; culture?: string; body?: string; key?: string | null } = {}) => {
         const headers: Record<string, string> = { 'X-Internal-Roles': options.roles ?? 'Admin', 'X-Internal-Culture': options.culture ?? 'en' };
         if (options.key !== null) headers['X-Internal-Key'] = options.key ?? KEY;

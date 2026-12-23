@@ -41,8 +41,8 @@ async function server(t: Parameters<typeof serveFront>[0] & Parameters<typeof si
     return { file, app, port, cookie, open };
 }
 const NAMES = ['cache-control', 'content-length', 'content-type', 'pragma', 'x-frame-options'];
-const plain = async (answer: Response, what: string): Promise<void> => assert.deepEqual(
-    [answer.status, await answer.text(), ...NAMES.map((n) => answer.headers.get(n))], [404, '', null, '0', null, null, null], what);
+const plain = async (answer: Response, what: string, cache: string | null = null): Promise<void> => assert.deepEqual(
+    [answer.status, await answer.text(), ...NAMES.map((n) => answer.headers.get(n))], [404, '', cache, '0', null, null, null], what);
 const isPage = async (answer: Response, what: string): Promise<string> => {
     const text = await answer.text();
     assert.deepEqual([answer.status, text.includes('id="page-not-found"'), text.includes('id="app-wrapper"')], [404, true, true], what);
@@ -131,8 +131,8 @@ test('the page of a module that is off says so, with a link to the modules for a
         }
         const german = await isPage(await open('/Reports', { 'Accept-Language': 'de' }), role);
         assert.ok(german.includes('Das Modul „Berichte“ ist deaktiviert.'));
-        for (const name of ['ExportCsv', 'exportjobscsv', 'ExportLostCsv']) await plain(await open(`/Reports?handler=${name}`), name);
-        await plain(await open('/Reports', { Accept: '*/*' }), role);
+        for (const name of ['ExportCsv', 'exportjobscsv', 'ExportLostCsv']) await plain(await open(`/Reports?handler=${name}`), name, 'no-store');
+        await plain(await open('/Reports', { Accept: '*/*' }), role, 'no-store');
         assert.equal((await open('/Reports', {}, 'HEAD')).headers.get('x-frame-options'), 'SAMEORIGIN');
         // Another address says nothing about the module
         assert.ok(!(await isPage(await open('/Reports/Nope'), role)).includes('module is disabled'));

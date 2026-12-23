@@ -1,5 +1,5 @@
 // The API keys in Node (src/modules/public-api/keys.ts, #65 step 7h): the key format, its hash and prefix, the
-// management routes with .NET's binding answers (Production: 415 and 400 without a body, before the module check), the
+// management routes with .NET's binding answers (Production: 415 and 400 without a body, after the module check), the
 // texts, the grace of a rotation and its edges, and the list, as ApiKeyEndpoints and ApiKeyRepository answered (the
 // records of tests/contract/expected hold the answers .NET gave).
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { hashKey, newKey } from '../src/modules/public-api/keys.ts';
 import { addKey, keyRow, rows, stepApp, stepDb, STAMP } from './public-api-helpers.ts';
-import { answer, JSON_TYPE, NOW } from './step7-helpers.ts';
+import { answer, JSON_TYPE, NOW, setting } from './step7-helpers.ts';
 
 const HOUR = 3_600_000;
 const efText = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace('Z', '').replace(/\.?0+$/, '');
@@ -45,16 +45,19 @@ test('every route: Admin only, the key of the .NET app, 503 without a database',
     }
 });
 
-test('the body is bound before the module check: 415 or 400 without a body, then 404 with the module off', async (t) => {
+test('module off: 404 without a body, whatever is sent; module on: 415 or 400 without a body for one that does not bind', async (t) => {
     const file = stepDb(t, 'api', false);
     const { call } = stepApp(file);
-    for (const [, path, body] of ROUTES.filter(([m, p]) => m === 'POST' && !p.endsWith('delete'))) {
-        assert.deepEqual(await answer(await call(path, { method: 'POST', body, type: 'text/plain' })), [415, null, ''], path);
-        assert.deepEqual(await answer(await call(path, { method: 'POST', body: '' })), [400, null, ''], `${path} no body`);
-        assert.deepEqual(await answer(await call(path, { method: 'POST', body: 'null' })), [400, null, ''], `${path} null`);
-        assert.deepEqual(await answer(await call(path, { method: 'POST', body: '{' })), [400, null, ''], `${path} broken`);
-        assert.deepEqual(await answer(await call(path, { method: 'POST', body })), [404, null, ''], `${path} module off`);
+    for (const on of [false, true]) {
+        setting(file, 'module.api.enabled', String(on));
+        const status = (bound: number): [number, null, string] => [on ? bound : 404, null, ''];
+        for (const [, path, body] of ROUTES.filter(([m, p]) => m === 'POST' && !p.endsWith('delete'))) {
+            assert.deepEqual(await answer(await call(path, { method: 'POST', body, type: 'text/plain' })), status(415), path);
+            for (const bad of ['', 'null', '{']) assert.deepEqual(await answer(await call(path, { method: 'POST', body: bad })), status(400), `${path} "${bad}"`);
+            if (!on) assert.deepEqual(await answer(await call(path, { method: 'POST', body })), [404, null, ''], path);
+        }
     }
+    setting(file, 'module.api.enabled', 'false');
     assert.deepEqual(await answer(await call('/api/apikeys', {})), [404, null, '']);
     assert.deepEqual(await answer(await call('/api/apikeys/1/delete', { method: 'POST' })), [404, null, '']);
     assert.deepEqual(rows(file, 'SELECT * FROM ApiKeys'), []);

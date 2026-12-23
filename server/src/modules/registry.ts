@@ -2,7 +2,7 @@
 // public API's in public-api/), and whether a module is on. The frame of every page tells its scripts which are on
 // (window.modules) and shows a few fields only when one is.
 import type { Db } from '../db/sqlite.ts';
-import { moduleOn } from '../lib/settings.ts';
+import { setting } from '../lib/settings.ts';
 import { cost } from './cost/module.ts';
 import { email } from './email/module.ts';
 import { forecast } from './forecast/module.ts';
@@ -19,15 +19,24 @@ import { webhooks } from './webhooks/module.ts';
 
 export const MODULES: readonly Module[] = [sds, cost, forecast, webhooks, api, kits, jobs, numbers, maintenance, email, lookup, reports];
 
+/** A module that is off by default is on only with "true", one that is on by default is off only with "false". */
+function switched(db: Db, { key, enabledByDefault }: Module): boolean {
+    const stored = setting(db, `module.${key}.enabled`);
+    return enabledByDefault ? stored !== 'false' : stored === 'true';
+}
+
 /** Every module and whether it is on, in the registry's order (GetEnabledMapAsync): one read of AppSettings each. */
 export type ModuleMap = Readonly<Record<string, boolean>>;
 
 export function enabledMap(db: Db): ModuleMap {
-    return Object.fromEntries(MODULES.map((m) => [m.key, moduleOn(db, m.key, m.enabledByDefault)]));
+    return Object.fromEntries(MODULES.map((m) => [m.key, switched(db, m)]));
 }
 
-/** IsEnabledAsync: an unknown key is off. Keys are compared ignoring case, as the registry does. */
+/**
+ * Whether a module is on: how a service or a page asks. An unknown key is off; keys are compared ignoring case. The routes
+ * and handlers that belong to a module do not ask: lib/module-guard.ts does it before them.
+ */
 export function isOn(db: Db, key: string): boolean {
     const module = MODULES.find((m) => m.key === key.toLowerCase());
-    return module !== undefined && moduleOn(db, module.key, module.enabledByDefault);
+    return module !== undefined && switched(db, module);
 }

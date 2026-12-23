@@ -66,7 +66,7 @@ export function registerScanRoutes(app: Hono, db: DbAccess | null, texts: Texts,
         const t = texts.translator(language(c));
         const visitor = visitorOr(c, t);
         if (visitor instanceof Response) return visitor;
-        const list = await bindBody(c, { fields: LIST, phase: 'handler', onError: 'json', maxBytes: MAX_BYTES }, t, () => null);
+        const list = await bindBody(c, { fields: LIST, onError: 'json', maxBytes: MAX_BYTES }, t);
         if (list instanceof Response) return list;
         try {
             checkList(t, list); // before the write lock is asked for

@@ -1,6 +1,6 @@
 // GET /api/forecast (#65 step 7e), Admin and Manager, answered as the .NET handler answered it (Program.cs before 7e;
 // the answers are recorded in tests/contract/expected/writes-reads.json with every number as written):
-// - With the module off: 404 without a body.
+// - With the module off: 404 without a body (lib/module-guard.ts).
 // - The window: the setting windowDays (module.ts), 30 days without a whole number above 0. The cutoff is
 //   now minus the window, compared as EF's text with StockMovements.Timestamp, ChangeType exactly 'Consume'.
 // - Consumables only (ItemType 0), in Id order; used = the sum of their consumes since the cutoff (a checked int: a sum
@@ -12,12 +12,11 @@
 // Kit-return restocks are still not subtracted (as before).
 import type { Hono } from 'hono';
 import { all, efDate, type Db } from '../../db/sqlite.ts';
-import { empty, ok } from '../../lib/answers.ts';
+import { ok } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { dotnetDouble } from '../../lib/dotnet-number.ts';
 import { JsonNumber, type Json } from '../../lib/dotnet-json.ts';
 import { refused } from '../../lib/guard.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import { read } from '../manifest.ts';
 import { forecast as module } from './module.ts';
 
@@ -64,7 +63,6 @@ export function registerForecastRoutes(app: Hono, db: DbAccess | null, now: () =
         const stop = refused(c, db, ['Admin', 'Manager']);
         if (stop !== null) return stop;
         const at = now();
-        const answer = db!.read((d) => (moduleOn(d, 'forecast') ? forecast(d, at) : null));
-        return answer === null ? empty(c, 404) : ok(c, answer);
+        return ok(c, db!.read((d) => forecast(d, at)));
     });
 }

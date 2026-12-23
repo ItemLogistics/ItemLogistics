@@ -79,7 +79,7 @@ export function registerClientRoutes(app: Hono, deps: PageDeps, texts: Texts, no
     const json = (c: Context) => (status: 400 | 503, message: string): Response => jsonError(c, status, message);
     /** The body; null for the JSON null. */
     const read = async <F extends Fields>(c: Context, fields: F) =>
-        (await isJsonNull(c) ? null : bindBody(c, { fields, phase: 'handler', onError: 'json' }, texts.translator(language(c)), () => null));
+        (await isJsonNull(c) ? null : bindBody(c, { fields, onError: 'json' }, texts.translator(language(c))));
     /** The body of a new or changed client: a day that is none cannot be read, and a first name is needed. */
     const readClient = async <F extends typeof CLIENT>(c: Context, fields: F) => {
         const t = texts.translator(language(c));

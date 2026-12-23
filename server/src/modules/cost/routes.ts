@@ -4,14 +4,14 @@
 //                                     (the item itself is not looked at)
 //   POST /api/cost/item/{itemId:int}  Admin, Manager: saves the cost
 //   GET /api/cost/valuation           Admin, Manager: valuation.ts, read in pages of 1,000 rows (#65 18.5)
-// With the module off each answers 404 without a body. The POST binds its body as the minimal API bound
-// CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths), before the module check, as before; a body
-// that does not bind answers 400 {"error": "The request is not valid."} (#80, was 400 or 415 without a JSON body).
+// With the module off each answers 404 without a body, before its body is read (lib/module-guard.ts). The POST binds its
+// body as the minimal API bound CostInput(decimal UnitCost, string? PurchaseDate, int? UsefulLifeMonths); a body that does
+// not bind answers 400 {"error": "The request is not valid."} (#80, was 400 or 415 without a JSON body).
 // Then a negative unit cost 400 "Unit cost cannot be negative."; the purchase date as parseDateInput reads it (a text
 // it cannot read is no date); then, in one BEGIN IMMEDIATE, the item must exist (else 404 "Item not found.", #65
 // decision 31: EF failed on the foreign key, a 500, and Node has foreign keys off) and the row is inserted, or the
 // columns that changed are written, with UpdatedAt, as EF wrote them. The unit cost is stored as EF stores a decimal.
-import type { Context, Hono } from 'hono';
+import type { Hono } from 'hono';
 import { all, efDate, get, int, type Db, type Row } from '../../db/sqlite.ts';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -20,7 +20,6 @@ import { Decimal } from '../../lib/decimal.ts';
 import { JsonNumber } from '../../lib/dotnet-json.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import { bindBody } from '../../lib/json-body.ts';
-import { moduleOn } from '../../lib/settings.ts';
 import { read } from '../manifest.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
@@ -72,15 +71,11 @@ function saveCost(db: Db, itemId: number, unitCost: Decimal, purchaseDate: strin
 }
 
 export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number): void {
-    const moduleOff = (c: Context): Response | null => (db!.read((d) => moduleOn(d, 'cost')) ? null : empty(c, 404));
-
     app.get('/api/cost/item/:itemId', (c) => {
         const stop = refused(c, db, SIGNED_IN);
         if (stop !== null) return stop;
         const itemId = routeInt(c.req.param('itemId'));
         if (itemId === null) return empty(c, 404);
-        const off = moduleOff(c);
-        if (off !== null) return off;
         const row = db!.read((d) => costRow(d, itemId));
         if (row === undefined) return empty(c, 200);
         const cost = costOf(row);
@@ -96,7 +91,7 @@ export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts,
         const itemId = routeInt(c.req.param('itemId'));
         if (itemId === null) return empty(c, 404);
         const t = texts.translator(language(c));
-        const input = await bindBody(c, { fields: COST_INPUT, phase: 'binding', onError: 'json' }, t, () => moduleOff(c));
+        const input = await bindBody(c, { fields: COST_INPUT, onError: 'json' }, t);
         if (input instanceof Response) return input;
         if (input.unitCost.compare(Decimal.fromInt(0)) < 0) return jsonError(c, 400, t('Unit cost cannot be negative.'));
         const purchaseDate = parseDateInput(input.purchaseDate);
@@ -105,7 +100,7 @@ export function registerCostRoutes(app: Hono, db: DbAccess | null, texts: Texts,
     });
 
     app.get('/api/cost/valuation', async (c) => {
-        const stop = refused(c, db, MANAGERS) ?? moduleOff(c);
+        const stop = refused(c, db, MANAGERS);
         if (stop !== null) return stop;
         const t = texts.translator(language(c));
         const today = new Date(now());

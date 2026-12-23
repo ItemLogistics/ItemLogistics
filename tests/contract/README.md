@@ -48,7 +48,7 @@ and as the `RequestVerificationToken` header (`csrf: false` leaves both out).
 Since step 5c of #65 every unsafe request of a sign-in needs the token, which is bound to that sign-in
 (a page carries it masked anew on every render, 86 characters). The front checks it for every route in one place
 (`server/src/front/token.ts`): after the sign-in (401)
-and the role (403), before the handler, its module check and its body. A request without the token (`-no-csrf`), or with
+and the role (403), before the check of the route's module, its body and the handler. A request without the token (`-no-csrf`), or with
 the token of another sign-in (`-wrong-csrf`, `wrongCsrf` in `lib/cases.mjs`), is answered 400 with an empty body and no
 content type, also while the route's module is off. Exempt are `/api/v1` (API key), `/api/local` (local secret) and
 `/api/scan/move` for a user who may not book, whom Node refuses first (403). Without a sign-in the token is
@@ -204,7 +204,8 @@ reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
   get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the three module settings (`SaveCostSettings`,
-  `SaveForecastSettings`, `SaveKitsSettings`) and `SavePublicViewSetting`
+  `SaveForecastSettings`, `SaveKitsSettings`; Admin sends these with the token too, but only while their module is off:
+  a 404, nothing saved) and `SavePublicViewSetting`
 - stopped before the effect: `RestoreBackup` (no file), the HTTPS forms (the proxy lock)
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie, so
   that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing written),
@@ -475,7 +476,6 @@ the reports, step 9, were the last, so the list is empty). The new body of a fin
   before fail. From step 3 on, the new server runs the contract with `CONTRACT_TARGET=next` and `CONTRACT_STEP` set to
   the step it has reached.
 - **Open.** Decided, but without a record here: a body that cannot be read (#80), apart from move, checkout, quick-add, the
-  cost route and the vendors, and the forms of the modules while their module is off (#85). `server/test` has both
-  (`stock-*-routes`, `item-routes`, `clients-routes`, `settings-modules`).
+  cost route and the vendors. `server/test` has it (`stock-*-routes`, `item-routes`, `clients-routes`).
 
-  Not decided yet: #85's unified module-off answers, and whether a sheet without GHS and CAS views is cached (`sds-attach-cid-only`).
+  Not decided yet: whether a sheet without GHS and CAS views is cached (`sds-attach-cid-only`).

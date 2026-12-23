@@ -63,10 +63,9 @@ test('a module that is off: 404 without a body, before the database is asked for
     const file = stepDb(t, 'kits', false);
     addItem(file, 1, KIT);
     const { call } = stepApp(file);
-    for (const path of ['/api/inventory/kit/status/1', '/api/jobs/item/1', '/api/number-templates', '/api/number-templates?kind=Item'])
+    for (const path of ['/api/inventory/kit/status/1', '/api/jobs/item/1', '/api/number-templates', '/api/number-templates?kind=Item', '/api/number-templates?kind=x'])
         assert.deepEqual(await answer(await call(path)), EMPTY(404), path);
     assert.equal((await call('/api/inventory/status/1')).status, 200, 'the plain status is no part of the module');
-    assert.deepEqual(await answer(await call('/api/number-templates?kind=x')), EMPTY(400), 'a kind that is none is refused first');
 });
 
 test('blank and missing texts', async (t) => {

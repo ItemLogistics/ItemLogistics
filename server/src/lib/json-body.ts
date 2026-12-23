@@ -14,10 +14,8 @@
 // - { type: 'list', of: fields } (#65 step 10, List<Record>?): a JSON array whose members bind as a body does; a null
 //   member stays null, null or a missing field is null, any other value is a binding error.
 // - Not .NET's: a field marked required that is missing or null is a binding error (only for new routes).
-// Each route says when the body is bound and how a binding error is answered:
-// - phase 'binding': a typed handler parameter, bound before the handler's module check; 'handler': ReadFromJsonAsync
-//   in the handler, after it.
-// - onError 'aspnet': 415 or 400 without a body, as .NET answers in Production; 'json': 400 {"error": ...} (#80).
+// Each route says how a binding error is answered, onError: 'aspnet' is 415 or 400 without a body, as .NET answered in
+// Production; 'json' is 400 {"error": ...} (#80). While the module of a route is off, no body is bound (module-guard.ts).
 // - maxBytes: a larger body is not parsed, on the one thread that answers every request, but answered 413 (not .NET's).
 import type { Context } from 'hono';
 import type { Translate } from '../modules/texts/catalog.ts';
@@ -25,7 +23,6 @@ import { empty, jsonError } from './answers.ts';
 import { Decimal, parseDecimal } from './decimal.ts';
 import { equalsIgnoreCase } from './dotnet-case.ts';
 
-export type Phase = 'binding' | 'handler';
 export type OnError = 'aspnet' | 'json';
 export type FieldType = 'string' | 'string?' | 'int' | 'int?' | 'long' | 'bool' | 'bool?' | 'decimal' | 'decimal?';
 type Value<T extends FieldType> = T extends 'int' | 'long' ? number : T extends 'bool' ? boolean : T extends 'decimal' ? Decimal
@@ -324,32 +321,15 @@ export function bindingError(c: Context, onError: OnError, status: 400 | 413 | 4
     return onError === 'aspnet' ? empty(c, status) : jsonError(c, status === 413 ? 413 : 400, t('The request is not valid.'));
 }
 
-/** A check of the handler, such as the module's: its answer, or null to go on. */
-export type Check = () => Response | null | Promise<Response | null>;
-
-/** Runs the binding and the handler's check in the order of the phase; the first answer that stops the request wins. */
-export async function inPhase<T>(phase: Phase, bind: () => Promise<T | Response> | T | Response, check: Check): Promise<T | Response> {
-    if (phase === 'handler') {
-        const stop = await check();
-        if (stop !== null) return stop;
-    }
-    const bound = await bind();
-    if (bound instanceof Response || phase === 'handler') return bound;
-    return (await check()) ?? bound;
-}
-
 export interface BodyRoute<F extends Fields> {
     readonly fields: F;
-    readonly phase: Phase;
     readonly onError: OnError;
     /** The most bytes of the body; without it only the front's limit counts. */
     readonly maxBytes?: number;
 }
 
-/** The body of a route bound in its phase around the check (the module's), each error answered by its onError. */
-export function bindBody<F extends Fields>(c: Context, route: BodyRoute<F>, t: Translate, check: Check): Promise<Bound<F> | Response> {
-    return inPhase(route.phase, async () => {
-        const bound = await readBody(c, route.fields, route.maxBytes);
-        return typeof bound === 'number' ? bindingError(c, route.onError, bound, t) : bound;
-    }, check);
+/** The body of a route, each error answered by its onError. */
+export async function bindBody<F extends Fields>(c: Context, route: BodyRoute<F>, t: Translate): Promise<Bound<F> | Response> {
+    const bound = await readBody(c, route.fields, route.maxBytes);
+    return typeof bound === 'number' ? bindingError(c, route.onError, bound, t) : bound;
 }

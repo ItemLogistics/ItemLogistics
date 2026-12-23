@@ -43,6 +43,7 @@ import type { HostState } from './hosting/host-state.ts';
 import { registerLocalStatus } from './hosting/local-status.ts';
 import { registerRestart } from './hosting/restart.ts';
 import type { DbAccess } from './lib/db-access.ts';
+import { moduleGuard } from './lib/module-guard.ts';
 import type { Lookups } from './lib/outbound/get.ts';
 import { registerUpdateCheck } from './lib/update-check.ts';
 import type { Texts } from './modules/texts/catalog.ts';
@@ -106,13 +107,15 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
         }
         await next();
     });
+    const db = options.db ?? null;
+    // Every route of a module, before it runs
+    app.use('*', moduleGuard(db));
 
     registerTextRoutes(app, texts);
     registerManifestRoutes(app, texts);
     registerLogout(app, sessions, log);
     registerNotifyRoutes(app, notify, texts, log);
     registerEndpointRoutes(app, notify, texts, log);
-    const db = options.db ?? null;
     const now = options.now ?? Date.now;
     const mail = { db, notify, sessions, texts, log, now };
     registerMailRoutes(app, mail);

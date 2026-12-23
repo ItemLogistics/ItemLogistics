@@ -2,7 +2,6 @@
 // on: the list, the windows that add and edit a template, and their handlers. The rules are in stock/number-templates.ts,
 // the script is wwwroot/js/settings-numbers.js.
 import { all, type Db } from '../../db/sqlite.ts';
-import { empty } from '../../lib/answers.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { tryParseEnum } from '../../lib/dotnet-enum.ts';
 import type { PageContext } from '../../pages/context.ts';
@@ -10,7 +9,7 @@ import { html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
 import { Refused, type StockChange } from '../../stock/change.ts';
 import { addTemplate, deleteTemplate, editTemplate, MAXIMUM_LENGTH } from '../../stock/number-templates.ts';
-import { CLIENT_NUMBER, freeNumbers, isOn, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
+import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { number, textOrNull } from './answer.ts';
 import { bookForm } from './booking.ts';
 import type { Request, Run, TabContent } from './types.ts';
@@ -160,9 +159,7 @@ export const numbersTab: TabContent = {
     scripts: ['/js/settings-numbers.js'],
 };
 
-/** Each of the three: 404 while the module is off, before anything of the form counts. */
-const change = (body: (r: Request, change: StockChange) => string): Run => (r) =>
-    (isOn(r.db) ? bookForm(r, TAB, (c) => body(r, c)) : empty(r.c, 404));
+const change = (body: (r: Request, change: StockChange) => string): Run => (r) => bookForm(r, TAB, (c) => body(r, c));
 
 /** The kind the form names, in any case or as its number; without one the first, which the form has ticked. */
 function kindOf(r: Request): number {

@@ -1,4 +1,4 @@
-// The parts of module-matrix.test.ts (#65 step 15a, #49): which module switches a route off, a value for every parameter of a
+// The parts of module-matrix.test.ts (#65 step 15a, #49): which module a handler belongs to, a value for every parameter of a
 // GET route, a database in which every module has something to show, and a reader for the addresses a page leads to.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +7,8 @@ import { decodeOnce, matcher } from '../src/front/match.ts';
 import type { ModuleMap } from '../src/modules/registry.ts';
 import { TABS as REPORT_TABS } from '../src/modules/reports/tabs.ts';
 import { hashKey } from '../src/modules/public-api/keys.ts';
-import { ROUTES, type RouteEntry } from '../src/routes/table.ts';
+import { GET_HANDLERS, POST_HANDLERS } from '../src/modules/settings/handlers.ts';
+import { ROUTES } from '../src/routes/table.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { setting, sql } from './notify-helpers.ts';
 import { REPOSITORY_WEBROOT } from './pages-helpers.ts';
@@ -18,28 +19,10 @@ const DAY = 86_400_000;
 /** The clock of the run: 2026-12-22 12:00 UTC. */
 export const NOW = Date.UTC(2026, 11, 22, 12);
 
-// The routes a module switches off as a whole. The entries that name their module in the table do not need a line here.
-const OWNED: readonly (readonly [string, RegExp])[] = [
-    ['sds', /^\/api\/sds(\/|$)/], ['cost', /^\/api\/cost\//], ['forecast', /^\/api\/forecast$/], ['webhooks', /^\/api\/webhooks(\/|$)/],
-    ['api', /^\/api\/apikeys(\/|$)/], ['kits', /^\/api\/inventory\/kit\//], ['jobs', /^\/api\/jobs\//], ['numbers', /^\/api\/number-templates$/],
-    ['maintenance', /^\/api\/(inventory\/maintenance|vendors)(\/|$)/], ['email', /^\/api\/mail\//], ['lookup', /^\/api\/(barcode-lookup$|metadata(\/|$))/],
-];
-/** Routes of a module that answer while it is off, and why. */
-export const ALWAYS: Readonly<Record<string, string>> = {
-    'POST /api/inventory/kit/checkin': 'a kit that is out must come back',
-    'GET /api/inventory/kit/reconcile/meta/{kitCheckoutId:int}': 'the check-in window asks it first: "off"',
-    'GET /api/inventory/kit/reconcile/pending': 'the check-in window asks it first: an empty list',
-};
-/** The module that switches the route off, null: none does. */
-export function moduleOf({ method, pattern, module }: Pick<RouteEntry, 'method' | 'pattern' | 'module'>): string | null {
-    if (module !== undefined) return module;
-    return `${method} ${pattern}` in ALWAYS ? null : OWNED.find(([, at]) => at.test(pattern))?.[0] ?? null;
-}
-
 /** The module of a handler of a page; those of the Reports page are off with it too. */
 export const HANDLER_MODULES: Readonly<Record<string, string>> = {
-    ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
-    SaveCostSettings: 'cost', SaveForecastSettings: 'forecast', SaveKitsSettings: 'kits',
+    ExportJobsCsv: 'jobs',
+    ...Object.fromEntries(Object.entries({ ...GET_HANDLERS, ...POST_HANDLERS }).flatMap(([name, { module }]) => (module === undefined ? [] : [[name, module]]))),
 };
 /** The tabs of the Settings page that come with a module. */
 const SETTINGS_TABS: Readonly<Record<string, string>> = { numbers: 'numbers', vendors: 'maintenance' };
@@ -150,5 +133,5 @@ export function deadEnd({ method, target }: Address, page: string, modules: Modu
         if (wanted === undefined) return `no report ${tab}`;
         if (!wanted.shown({ roles: ['Admin'], modules, reconcile: true })) return `the report ${tab} is off`;
     }
-    return off(moduleOf(entry)) ?? off(HANDLER_MODULES[handler ?? '']) ?? (entry.pattern === '/Settings' ? off(SETTINGS_TABS[tab ?? '']) ?? off(url.searchParams.get('section')) : null);
+    return off(entry.module) ?? off(HANDLER_MODULES[handler ?? '']) ?? (entry.pattern === '/Settings' ? off(SETTINGS_TABS[tab ?? '']) ?? off(url.searchParams.get('section')) : null);
 }
