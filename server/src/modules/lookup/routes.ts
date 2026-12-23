@@ -4,9 +4,10 @@
 //   GET /api/metadata                          any signed-in visitor
 //   POST /api/metadata/{id:int}/refresh        Admin, Manager
 //   POST /api/metadata/{id:int}/delete         Admin, Manager
-// and the switches and the cache of switches.ts. The front checks the sign-in, the role and the token first.
-// While the module lookup is off, the four answer 404 without a body, before anything of the request is read
-// (lib/module-guard.ts). Here: the barcode is bound first (missing: an empty 400), then the route's own checks.
+//   POST /api/lookup/cache/clear               Admin: every saved lookup deleted (cache.ts), {success: true, removed}
+// The front checks the sign-in, the role and the token first. While the module lookup is off, all answer 404 without a body,
+// before anything of the request is read (lib/module-guard.ts). The switches of the services are the form of the module
+// (switches.ts). Here: the barcode is bound first (missing: an empty 400), then the route's own checks.
 import type { Context, Hono } from 'hono';
 import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
@@ -17,11 +18,12 @@ import { bindRouteQuery } from '../../lib/query.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language } from '../../visitor.ts';
 import { askAgain, barcodeJson, createBarcodeLookup, writeLeft } from './barcode.ts';
-import type { CacheLog } from './cache.ts';
+import { clearCache, type CacheLog } from './cache.ts';
 import { deleteMetadata, listMetadata, metadataById, saveRefreshMiss, updateMetadata } from './explorer.ts';
 import { ANSWERED, serviceOf } from './sources.ts';
-import { registerSwitchRoutes, serviceOn } from './switches.ts';
+import { serviceOn } from './switches.ts';
 
+const ADMIN = ['Admin'];
 const WRITERS = ['Admin', 'Manager'];
 const BARCODE = { fields: { barcode: 'string' }, onError: 'aspnet' } as const;
 
@@ -98,5 +100,5 @@ export function registerLookupRoutes(app: Hono, o: LookupOptions): void {
         return ok(c, { success: true, unlinked });
     });
 
-    registerSwitchRoutes(app, db, texts, now);
+    app.post('/api/lookup/cache/clear', async (c) => refused(c, db, ADMIN) ?? ok(c, { success: true, removed: await db!.write(clearCache) }));
 }

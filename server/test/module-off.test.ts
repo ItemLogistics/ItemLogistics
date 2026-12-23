@@ -29,7 +29,6 @@ const PARTS = 'a page of the app that shows or hides the parts of a module';
 const OWN_CHECK = 'checks the key first, then the module: a JSON 404 (modules/public-api/check.ts)';
 const DOCS = 'a step of the front with its own check (front/api-docs.ts)';
 const FORGOT = 'needs mail that is set up, not only the module: back to the sign-in page';
-const SERVICES = 'the switches of the services, which may be off before the module goes on; the clear only deletes';
 /** The routes about a module that answer while it is off, and why. */
 const ALWAYS: Readonly<Record<string, string>> = {
     'POST /api/inventory/kit/checkin': 'a kit that is out must come back',
@@ -40,7 +39,6 @@ const ALWAYS: Readonly<Record<string, string>> = {
     'POST /Settings': 'its handlers: each has its module in modules/settings/handlers.ts, and SaveModule checks the one its form names (module-screen.test.ts)',
     'GET /Auth/Login': 'shows the link to the forgotten password only with mail',
     'GET /Auth/ForgotPassword': FORGOT, 'POST /Auth/ForgotPassword': FORGOT,
-    'GET /api/lookup/sources': SERVICES, 'POST /api/lookup/sources': SERVICES, 'POST /api/lookup/cache/clear': SERVICES,
     'GET /api/docs': DOCS, 'GET /api/docs/{**file}': DOCS,
     'GET /api/docs/v1/openapi.json': 'answered by that step while the module is off, before it gets to the app',
     ...Object.fromEntries(ROUTES.filter((r) => r.pattern.startsWith('/api/v1/')).map((r) => [name(r), OWN_CHECK])),
@@ -72,10 +70,10 @@ const queries = (r: RouteEntry): string[] => ['', '?handler=Nope', '?kind=nope&i
 /** The answer of the guard; a route's own 404 is without no-store. */
 const isGone = ({ res, text }: { res: Response; text: string }): boolean => res.status === 404 && text === '' && res.headers.get('cache-control') === 'no-store';
 
-test('50 routes name their module', () => {
+test('52 routes name their module', () => {
     assert.deepEqual(GATED.filter((r) => !MODULES.some((m) => m.key === r.module)), []);
     assert.deepEqual(Object.fromEntries(MODULES.map(({ key }) => [key, GATED.filter((r) => r.module === key).length])),
-        { sds: 4, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 4, reports: 1, labels: 1 });
+        { sds: 5, cost: 3, forecast: 1, webhooks: 4, api: 5, kits: 8, jobs: 1, numbers: 1, maintenance: 11, email: 6, lookup: 5, reports: 1, labels: 1 });
     assert.deepEqual(GATED.filter((r) => r.roles === null).map(name), [], 'each needs a sign-in, so nobody else learns whether the module is on');
 });
 

@@ -17,6 +17,7 @@ const ROUTES: [string, 'GET' | 'POST', string[]][] = [
     ['/api/sds/lookup?itemId=0&name=Acetone', 'POST', ['Admin', 'Manager']],
     ['/api/sds', 'GET', ['Admin', 'Manager']],
     ['/api/sds/1/delete', 'POST', ['Admin', 'Manager']],
+    ['/api/sds/cache/clear', 'POST', ['Admin']],
 ];
 const NOT_FOUND = { en: '{"error":"Item not found."}', de: '{"error":"Artikel nicht gefunden."}' };
 const KEYS = ['id', 'inventoryItemId', 'source', 'chemicalName', 'cid', 'casNumber', 'signalWord', 'pictograms', 'hazardStatements',

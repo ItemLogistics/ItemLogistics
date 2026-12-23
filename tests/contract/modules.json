@@ -3,7 +3,6 @@
     "module": "sds",
     "node": [
       "modules/inventory/data.ts",
-      "modules/settings/internet-list.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -11,6 +10,8 @@
       "GET /api/sds/item/{itemId:int}",
       "POST /api/sds/lookup",
       "POST /api/sds/{id:int}/delete",
+      "POST /api/sds/cache/clear",
+      "POST /Settings?handler=SaveModule",
       "GET /Inventory"
     ],
     "pages": [
@@ -61,7 +62,6 @@
   {
     "module": "webhooks",
     "node": [
-      "modules/settings/internet-list.ts",
       "notify/deliver.ts",
       "routes/table.ts"
     ],
@@ -239,7 +239,6 @@
   {
     "module": "email",
     "node": [
-      "modules/settings/internet-list.ts",
       "modules/settings/notifications.ts",
       "notify/deliver.ts",
       "notify/mail-write.ts",
@@ -270,7 +269,6 @@
     "node": [
       "modules/inventory/view/add-window.ts",
       "modules/inventory/view/page.ts",
-      "modules/settings/internet-list.ts",
       "pages/layout/flags.ts",
       "routes/table.ts"
     ],
@@ -279,13 +277,17 @@
       "POST /api/barcode-lookup",
       "POST /api/metadata/{id:int}/delete",
       "POST /api/metadata/{id:int}/refresh",
+      "POST /api/lookup/cache/clear",
+      "POST /Settings?handler=SaveModule",
       "GET /Inventory"
     ],
     "pages": [
       "pages/dashboard",
       "pages/inventory",
       "fingerprints/inventory",
-      "fingerprints/error"
+      "fingerprints/error",
+      "settings/settings-modules",
+      "settings/settings-modules-lookup"
     ]
   },
   {

@@ -1,33 +1,32 @@
 // Nothing goes online that the card "Connections to the internet" (Settings > General, modules/settings/internet-list.ts) does
-// not show (#65 steps 7f and 11f):
+// not show (#65 steps 7f, 11f and 15e). It gets the rows of the modules from their manifests:
 // - every address of another server in the source, in the scripts, styles and pages of wwwroot and in the user guide is
-//   one of CONNECTIONS, which the card shows, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
+//   one of CONNECTIONS, those of the manifests and of the rows written in the card, or of ONLY_MENTIONED: a host needs a dot, digits and dots alone are local;
 // - every file of server/src that can open a connection is named in CALLS with its row of the card, or with why it
 //   needs none. Whoever adds one adds it there and, if it leaves this computer, to the card. A file is found by what it
 //   imports (Node's network modules, node:child_process, as a program can go online too, and the senders of SENDERS)
 //   and by fetch and its like. One that is only handed a ready sender is not: the file that makes it is;
 // - the hosts and redirect domains of the online lookups are no literals (get.ts builds the URLs), so they are checked
-//   on their own: each host is a connection, and the card names each redirect domain (wwwroot/js/lookup-sources.js);
+//   on their own: each host is one of a manifest, whose switch names it and the redirect domain (module-manifest.test.ts);
 // - no page, script or style loads anything from another server.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { SERVICES } from '../src/lib/outbound/get.ts';
+import { MODULES } from '../src/modules/registry.ts';
 import { settingsApp } from './settings-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
 const SRC = join(ROOT, 'server/src');
 const WEBROOT = join(ROOT, 'server/wwwroot');
 const DOCS = join(ROOT, 'docs');
-const CARD = readFileSync(join(WEBROOT, 'js/lookup-sources.js'), 'utf8');
 const ADDRESS = /\b(?:https?|wss?):\/\/([a-zA-Z0-9.-]+[a-zA-Z0-9])/g;
 const isLocal = (host: string): boolean => /^[\d.]+$/.test(host);
 
 /** Shown in the card. */
 const CONNECTIONS = [
-    'openlibrary.org', 'api.upcitemdb.com', 'world.openfoodfacts.org', // Online Product Lookup
-    'pubchem.ncbi.nlm.nih.gov', // Safety Data Sheets
+    ...MODULES.flatMap((module) => (module.connections ?? []).flatMap(({ hosts }) => hosts)),
     'ntfy.sh', // Notifications
     'maps.google.com', // Map links
     'api.github.com', // Update check
@@ -129,7 +128,7 @@ test('so is every host the scripts, styles and pages of wwwroot name', () => {
 
 test('every file that can open a connection belongs to a row of the card, or CALLS says why not', async (t) => {
     const found = files(SRC).map((file) => relative(SRC, file)).filter((file) => opens(readFileSync(join(SRC, file), 'utf8'), file));
-    assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS and to modules/settings/internet-list.ts');
+    assert.deepEqual(found.filter((file) => !Object.hasOwn(CALLS, file)), [], 'add it to CALLS, and to the manifest of its module or modules/settings/internet-list.ts');
     assert.deepEqual(Object.keys(CALLS).filter((file) => existsSync(join(SRC, file)) && !found.includes(file)), [], 'opens none any more');
     // The rows; the switches: map links in the browser, the update check
     const page = await (await settingsApp(t).ask('?tab=general')).text();
@@ -153,13 +152,13 @@ test('a call is found however it is written, a check of an address is none', () 
         "app.fetch(request)", '// fetch(url) goes out', ' * fetch(url)', "import { createServer } from 'node:http';"]) assert.ok(!opens(source), source);
 });
 
-test('the hosts of the lookups are connections of the card, and the card names every redirect domain', () => {
+test('the hosts of the lookups are connections of a module, and its switches name every redirect domain', () => {
+    const hints = MODULES.flatMap((module) => Object.values(module.form ?? {}).map(({ hint }) => hint ?? ''));
     for (const [service, { origin, domain }] of Object.entries(SERVICES)) {
         const host = new URL(origin).hostname;
         assert.ok(CONNECTIONS.includes(host), `${service}: ${host} is not in Connections`);
         assert.ok(host === domain || host.endsWith(`.${domain}`), `${service}: ${host} is outside ${domain}`);
-        assert.ok(CARD.includes(`'${host}'`), `${service}: the card does not name ${host}`);
-        assert.ok(CARD.includes(`'*.${domain}'`), `${service}: the card does not name *.${domain}`);
+        assert.ok(hints.includes(`${host}, *.${domain}`), `${service}: no switch names ${host} and *.${domain}`);
     }
 });
 

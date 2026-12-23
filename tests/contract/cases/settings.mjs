@@ -5,7 +5,7 @@ import { FIXTURES as F } from '../lib/fixtures.mjs';
 
 const TABS = ['general', 'users', 'network', 'publicview', 'database', 'notifications', 'modules', 'categories', 'tags',
     'locations', 'numbers', 'vendors', 'info'];
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup'];
 
 const MANAGERS = ['admin', 'manager'], READERS = ['admin', 'manager', 'viewer'];
 

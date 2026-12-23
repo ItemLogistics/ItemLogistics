@@ -12,7 +12,7 @@ import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers', 'lookup'];
 const LANGS = ['en', 'de'] as const;
 const section = (name: string): string => `?tab=modules&section=${name}`;
 
@@ -83,7 +83,7 @@ test('with its module off the list has no button to a section, and the section s
 
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
-    const scripts: Record<string, string[]> = { sds: ['/js/settings-sds.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
+    const scripts: Record<string, string[]> = { sds: ['/js/settings-lookups.js', '/js/settings-sds.js'], lookup: ['/js/settings-lookups.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
         webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js'], maintenance: [], kits: [], numbers: [] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
@@ -103,7 +103,7 @@ test('each section loads its own script; an unknown or differently spelled secti
     }
 });
 
-test('the values the sections show: the currency text exactly as entered, the days, the two kit settings', async (t) => {
+test('the values the sections show: the currency text exactly as entered, the days, the two kit settings, the lookup services', async (t) => {
     const { file, ask } = settingsApp(t);
     const text = '<b>"CHF"</b> & \'x\'';
     setting(file, 'module.cost.currency', text);
@@ -121,6 +121,20 @@ test('the values the sections show: the currency text exactly as entered, the da
         const page = await (await ask(section('kits'))).text();
         assert.deepEqual([...page.matchAll(/id="(kits-[a-zA-Z-]+)"[^>]*? checked/g)].map((m) => m[1]), checked, `${reconcile} ${mode}`);
     }
+    // A service is on unless its switch says "false"; with the last one off the screen says that the module may go too
+    const on = async (name: string): Promise<unknown[]> => {
+        const page = await (await ask(section(name))).text();
+        return [[...page.matchAll(/id="(?:lookup|sds)-([a-z]+)" name="\1"[^>]*? checked/g)].map((m) => m[1]), page.includes('id="lookup-all-off"')];
+    };
+    const services = ['openlibrary', 'upcitemdb', 'openfoodfacts'], left = [...services];
+    assert.deepEqual([await on('lookup'), await on('sds')], [[services, false], [['pubchem'], false]]);
+    for (const service of services) {
+        setting(file, `privacy.lookup.${service}`, 'false');
+        left.shift();
+        assert.deepEqual([await on('lookup'), await on('sds')], [[left, left.length === 0], [['pubchem'], false]], service);
+    }
+    setting(file, 'privacy.lookup.pubchem', 'false');
+    assert.deepEqual(await on('sds'), [[], false]);
 });
 
 test('the forms carry the token; the events of a new endpoint are all chosen', async (t) => {
@@ -128,7 +142,7 @@ test('the forms carry the token; the events of a new endpoint are all chosen', a
     const tokens = (page: string, action: string): number =>
         [...page.matchAll(new RegExp(`action="/Settings\\?handler=${action}">[\\s\\S]*?name="__RequestVerificationToken" type="hidden" value="([\\w-]{86})"></form>`, 'g'))].length;
     assert.equal(tokens(await (await ask('?tab=modules')).text(), 'ToggleModule'), MODULES.length);
-    for (const name of ['cost', 'forecast', 'kits']) assert.equal(tokens(await (await ask(section(name))).text(), 'SaveModule'), 1, name);
+    for (const name of ['sds', 'cost', 'forecast', 'kits', 'lookup']) assert.equal(tokens(await (await ask(section(name))).text(), 'SaveModule'), 1, name);
     const chosen = [...(await (await ask(section('webhooks'))).text()).matchAll(/class="form-check-input wh-event" type="checkbox" value="([a-z.]+)" id="wh-ev-\1" checked/g)];
     assert.deepEqual(chosen.map((m) => m[1]), [...EVENTS]);
 });

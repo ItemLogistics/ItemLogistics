@@ -1,0 +1,4 @@
+<script src="/js/settings-lookups.js?v=<v>">
+</script>
+<script src="/js/settings-sds.js?v=<v>">
+</script>

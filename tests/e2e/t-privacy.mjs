@@ -44,7 +44,7 @@ for(const name of ['chromium','firefox']){
  await page.goto('/Inventory'); await page.evaluate(id=>openEditModal(id),sdsItem); await page.click('#edit-tab-safety-btn'); await page.locator('#edit-sds-result',{hasText:'Ctest Ethanol'}).waitFor({timeout:10000});
    await page.fill('#edit-sds-name','Ctestanol'); ans=page.waitForResponse(r=>r.url().includes('/api/sds/lookup'),{timeout:20000}); await page.click('#edit-sds-lookup-btn'); said.push((await ans).status());
    await page.locator('#edit-sds-lookup-btn:not([disabled])').waitFor({timeout:15000}); await page.waitForTimeout(400); const sheet=await page.innerText('#edit-sds-result');
- await page.goto('/Settings?tab=general'); await page.locator('#lookup-source-pubchem').waitFor({timeout:10000}); await page.waitForTimeout(400);
+ await page.goto('/Settings?tab=modules&section=sds'); await page.locator('#sds-pubchem').waitFor({timeout:10000}); await page.goto('/Settings?tab=general',{waitUntil:'networkidle'});
  ok(said.join()==='200,200,200'&&sheet.includes('Ctest Ethanol')&&sheet.includes('64-17-5'),name+': lookup, Refresh and the safety data lookup answered, the stored sheet shown',said.join()+' '+sheet.slice(0,80));
  const others=outside.filter(u=>!u.startsWith('https://pictures.example.invalid/')), pics=outside.length-others.length;
  ok(pics>0,name+': the stored product picture was asked from its server ('+pics+')'); ok(!others.length,name+': lookup pages: no request to another server but the stored picture\'s',[...new Set(others)].slice(0,6).join('\n'));

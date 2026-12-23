@@ -11,8 +11,8 @@ its file.
 | vendors (`maintenance` module) | `GET /api/vendors`, `/search?q=`, `/{id}`; `POST`, `PUT`, `DELETE`; `POST /api/vendors/quick-create` | `src/modules/vendors` |
 | cost | `GET`/`POST /api/cost/item/{itemId}`, `GET /api/cost/valuation` | `src/modules/cost` |
 | forecast | `GET /api/forecast` | `src/modules/forecast` |
-| lookup | `POST /api/barcode-lookup?barcode=`, `GET /api/metadata`, `POST /api/metadata/{id}/refresh`, `/delete`; the switches `GET`/`POST /api/lookup/sources` and `POST /api/lookup/cache/clear` (Admin) | `src/modules/lookup`, `src/lib/outbound` |
-| sds | `GET /api/sds/item/{itemId}`, `POST /api/sds/lookup?itemId=&name=`, `GET /api/sds`, `POST /api/sds/{id}/delete` | `src/modules/sds` |
+| lookup | `POST /api/barcode-lookup?barcode=`, `GET /api/metadata`, `POST /api/metadata/{id}/refresh`, `/delete`; `POST /api/lookup/cache/clear` (Admin) | `src/modules/lookup`, `src/lib/outbound` |
+| sds | `GET /api/sds/item/{itemId}`, `POST /api/sds/lookup?itemId=&name=`, `GET /api/sds`, `POST /api/sds/{id}/delete`; `POST /api/sds/cache/clear` (Admin) | `src/modules/sds` |
 | api | `GET`/`POST /api/apikeys`, `POST /api/apikeys/{id}/{rotate,enabled,delete}`; `GET /api/v1/consumables`, `/{id}`, `/by-sku/{sku}`; `POST /api/v1/consumables/{id}/{consume,restock}`; `GET /api/docs/v1/openapi.json` | `src/modules/public-api` |
 
 ## Rules they share
@@ -30,7 +30,7 @@ its file.
 
 ## Going out: the lookups (`src/lib/outbound/get.ts`)
 
-- Four services, each with its own switch on the card "Connections to the internet" (`privacy.lookup.<service>`, on
+- Four services, each with its own switch on the screen of its module (Settings > Modules, `privacy.lookup.<service>`, on
   unless `"false"`): Open Library, UPC Item DB and Open Food Facts for barcodes (module `lookup`, on by default),
   PubChem for safety data sheets (module `sds`, off by default). A switched-off service is never asked.
 - Each request has one budget of 10 s, shared by its calls; at most 3 calls are in flight in the process, a 4th waits
@@ -57,8 +57,8 @@ The container tests of `docs/linux-tests.md` run the air-gap drop-in with the lo
 | a resolver that knows the names (the drop-in drops the packets) | The first calls end at the 10 s budget (`timeout`); every lookup answers within 10.5 s until each service is down after its second timeout (about 80 s of back-to-back lookups), then within 1 s | `lookups-airgap-named` |
 | a resolver that never answers | Every lookup within 10.5 s, also with 15 refreshes every 6 s for a minute; the webhooks to `localhost` arrive within 1 s of their booking meanwhile. With that many calls at once most end as `budget` (waiting for a slot, or in flight under 5 s), which never counts, so few services are marked down and a lookup keeps taking up to 10 s; one lookup at a time times out (`timeout`) and marks a service down after two | `lookups-dns-hang` |
 
-The drop-in drops the packets, so a call is not refused but waits. So on a server without internet: switch the four lookup services off, or
-both the `lookup` and the `sds` module (`docs/updating.md`).
+The drop-in drops the packets, so a call is not refused but waits. So on a server without internet: switch both the `lookup` and the `sds` module off,
+or the four lookup services (`docs/updating.md`).
 
 ## API keys and the Public API
 

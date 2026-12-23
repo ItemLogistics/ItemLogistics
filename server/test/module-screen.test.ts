@@ -34,7 +34,7 @@ test('each module with panel: true has a hand-written part, and no other', () =>
 
 test('a form: no field is called "key", no text holds markup, and it is on the screen with the key of its module', async (t) => {
     const { ask } = settingsApp(t);
-    assert.deepEqual(FORMS.map((m) => m.key), ['cost', 'forecast', 'kits']);
+    assert.deepEqual(FORMS.map((m) => m.key), ['sds', 'cost', 'forecast', 'kits', 'lookup']);
     for (const module of MODULES.filter(hasScreen)) {
         const page = await (await ask(`?tab=modules&section=${module.key}`)).text(), form = module.form ?? {};
         assert.equal(page.includes(`action="/Settings?handler=SaveModule">\n                <input type="hidden" name="key" value="${module.key}" />`), module.form !== undefined, module.key);
@@ -68,6 +68,14 @@ test('what each form stores: the values at the limits, trimmed; an empty text is
         [{ reconcileEnabled: 'TRUE', mode: 'used' }, 'true', 'used'], [{ reconcileEnabled: 'false', mode: 'remain' }, null, 'remain']] as [Form, string | null, string][]) {
         assert.equal(await save({ key: 'kits', ...form }), saved('kits'));
         assert.deepEqual([stored(file, 'module.kits.reconcile'), stored(file, 'module.kits.reconcile.mode')], [reconcile, mode], JSON.stringify(form));
+    }
+    // The lookup services: stored as "true" or "false", as before they were here; the other module's are left alone
+    const services = (): unknown[] => ['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'].map((service) => stored(file, `privacy.lookup.${service}`));
+    for (const [form, want] of [[{ key: 'lookup', openlibrary: 'true', openfoodfacts: 'true' }, ['true', 'false', 'true', undefined]],
+        [{ key: 'lookup' }, ['false', 'false', 'false', undefined]], [{ key: 'sds' }, ['false', 'false', 'false', 'false']],
+        [{ key: 'sds', pubchem: 'true', openlibrary: 'true' }, ['false', 'false', 'false', 'true']]] as [Form, unknown[]][]) {
+        assert.equal(await save(form), saved(form['key']!));
+        assert.deepEqual(services(), want, JSON.stringify(form));
     }
     // The key in any case, as ToggleModule
     assert.equal(await save({ key: 'FORECAST', windowDays: '12' }), saved('forecast'));
@@ -108,7 +116,7 @@ test('a write that fails takes the whole form back: all rows are saved in one tr
 test('an unknown module, and one without a form: the message of ToggleModule, nothing is saved', async (t) => {
     const { file, save } = savesIn(t);
     const before = everything(file);
-    for (const form of [{}, { key: '' }, { key: 'nope' }, { key: ' cost', currency: '€' }, { key: '__proto__' }, { key: 'email', host: 'x', password: 'y' }, { key: 'sds', pubchem: 'false' }] as Form[])
+    for (const form of [{}, { key: '' }, { key: 'nope' }, { key: ' cost', currency: '€' }, { key: '__proto__' }, { key: 'email', host: 'x', password: 'y' }] as Form[])
         assert.equal(await save(form), to({ error: 'Unknown module.' }), JSON.stringify(form));
     assert.deepEqual(everything(file), before);
 });

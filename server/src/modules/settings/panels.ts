@@ -5,6 +5,7 @@ import type { Html } from '../../pages/html.ts';
 import { costPanel } from '../cost/panel.ts';
 import { emailPanel } from '../email/panel.ts';
 import { forecastPanel } from '../forecast/panel.ts';
+import { lookupPanel } from '../lookup/panel.ts';
 import { maintenancePanel } from '../maintenance/panel.ts';
 import { apiPanel } from '../public-api/panel.ts';
 import { sdsPanel } from '../sds/panel.ts';
@@ -13,5 +14,5 @@ import type { View } from './types.ts';
 
 export const PANELS: ReadonlyMap<string, (v: View) => Html> = new Map([
     ['sds', sdsPanel], ['cost', costPanel], ['forecast', forecastPanel], ['webhooks', webhooksPanel], ['api', apiPanel],
-    ['maintenance', maintenancePanel], ['email', emailPanel],
+    ['maintenance', maintenancePanel], ['email', emailPanel], ['lookup', lookupPanel],
 ]);

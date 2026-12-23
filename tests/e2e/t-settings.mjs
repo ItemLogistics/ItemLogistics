@@ -32,7 +32,7 @@ for (const [where, file] of Object.entries({
   account: '', general: '', notifications: '', users: 'settings-users', categories: 'settings-catalog', tags: 'settings-catalog',
   locations: 'settings-catalog,settings-locations', numbers: 'settings-numbers', network: 'settings-network', publicview: 'settings-public-view',
   database: 'settings-database', info: 'settings-info', vendors: 'settings-vendors', modules: '',
-  'modules&section=sds': 'settings-sds', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
+  'modules&section=sds': 'settings-lookups,settings-sds', 'modules&section=lookup': 'settings-lookups', 'modules&section=cost': 'settings-cost', 'modules&section=forecast': 'settings-forecast',
   'modules&section=kits': '', 'modules&section=maintenance': '', 'modules&section=numbers': '',
   'modules&section=webhooks': 'settings-webhooks', 'modules&section=api': 'settings-apikeys',
 })) {
@@ -196,7 +196,7 @@ for (const [section, link, to] of [['numbers', 'Manage Number Templates', '/Sett
 // On a phone. #content-wrapper is what scrolls in this layout: the document keeps its width, however wide the page is
 await page.setViewportSize({ width: 390, height: 844 });
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
-for (const section of ['', 'sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email']) {
+for (const section of ['', 'sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'numbers', 'maintenance', 'email', 'lookup']) {
   await go(section === '' ? 'modules' : `modules&section=${section}`); await page.waitForLoadState('networkidle');
   const wide = await page.evaluate(() => Math.max(...[document.documentElement, document.getElementById('content-wrapper')].map(e => e.scrollWidth - e.clientWidth)));
   ok(wide <= 0 && await page.locator('.alert-warning a[href="/Settings?tab=modules"]').count() === 0, `${section || 'the list'}: no sideways scrolling at 390 px`, `${wide} px`);

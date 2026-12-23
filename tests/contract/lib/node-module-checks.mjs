@@ -32,7 +32,8 @@ export const HELPERS = {
     'modules/reports/tabs.ts': { takes: ['withModule', 'managed'], unread: ['modules[key]', 'modules[key]'] },
     // The module of the handler that was asked for, from handlers.ts
     'modules/settings/index.ts': { takes: [], unread: ['moduleRefused(c, access, handler.module)'] },
-    'modules/settings/internet-list.ts': { takes: ['on'], unread: ['modules[module]'] },
+    // The module of each connection, from its manifest
+    'modules/settings/internet-list.ts': { takes: [], unread: ['modules[module.key]', 'modules[module.key]'] },
     // The module of the screen, one a link needs, and for SaveModule the one its form names
     'modules/settings/module-screen.ts': { takes: [], unread: ['moduleRefused(c, deps.db, module.key)', 'modules[module.key]', 'modules[needs]'] },
     'modules/settings/modules.ts': { takes: [], unread: ['`module.${module.key}.enabled`', 'modules[module.key]', 'modules[section]'] },

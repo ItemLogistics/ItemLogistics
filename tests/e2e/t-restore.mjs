@@ -107,7 +107,7 @@ try {
     if (await signedOut()) { why = 'signed out before restore ' + (i + 1); break; }
     const before = (await context.cookies()).find(c => c.name === 'inv_session')?.value;
     await restore(b); rounds++; token = await tokenOfPage();
-    const late = await context.request.get('/api/lookup/sources', { headers: { Cookie: 'inv_session=' + before }, maxRedirects: 0 });
+    const late = await context.request.get('/api/inventory/form-data', { headers: { Cookie: 'inv_session=' + before }, maxRedirects: 0 });
     tally(cookieCodes)('late ' + late.status());
     await page.waitForTimeout(1500); // the requests of the loops that left with the old cookie come back
     if (await signedOut()) why = 'signed out after restore ' + (i + 1);

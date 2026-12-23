@@ -740,8 +740,9 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       </ul>
 
       <h3 id="product-lookup-off">Turning online lookup off</h3>
-      <p>Product lookup is on by default. An Admin can switch it off under <strong>Settings → Modules → Online Product Lookup</strong>. The lookup buttons, the Metadata button, product pictures, and <strong>Product Details</strong> then disappear, the server no longer contacts the three databases, and browsers no longer load their pictures. To stop only some of the databases, switch them off one by one under <a href="#internet">Connections to the Internet</a>; the buttons then stay.</p>
+      <p>Product lookup is on by default. An Admin can switch it off under <strong>Settings → Modules → Online Product Lookup</strong>. The lookup buttons, the Metadata button, product pictures, and <strong>Product Details</strong> then disappear, the server no longer contacts the three databases, and browsers no longer load their pictures. To stop only some of the databases, click <strong>Configure</strong> there and switch them off one by one; the buttons then stay.</p>
       <p>Nothing is deleted, and names already copied into items stay. Switch it back on and the pictures and links are back. <a href="#safety-data-sheets">Safety Data Sheets</a> has its own switch.</p>
+      <p><strong>Clear saved lookups</strong> on the same screen deletes the answers the server keeps for a while ("not found" for a day, safety data for 30 days), so the next lookup asks the databases again. The screen of Safety Data Sheets has the same button; each clears the answers of both.</p>
     </section>
 
     <section id="modules">
@@ -785,7 +786,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>Once an item has safety data attached, the standard hazard pictograms (the red diamond symbols) appear next to its name in the inventory list and on the scan screen. The item's detail panel and the scan card also show a <strong>Safety</strong> section with the signal word and pictograms, plus a <strong>View SDS Info</strong> button (visible to everyone, including Viewers) that opens the full hazard summary and a link to the PubChem record.</p>
 
       <h3>The metadata table</h3>
-      <p>To see everything on file, go to <strong>Settings → Modules → Safety Data Sheets</strong> and click <strong>Configure</strong>. The table lists each item that has safety data, along with its chemical name, CAS number, signal word, and hazards. Click the <strong>trash</strong> button on a row to remove that item's safety data.</p>
+      <p>To see everything on file, go to <strong>Settings → Modules → Safety Data Sheets</strong> and click <strong>Configure</strong>. The table lists each item that has safety data, along with its chemical name, CAS number, signal word, and hazards. Click the <strong>trash</strong> button on a row to remove that item's safety data. The switch <strong>PubChem</strong> on the same screen stops new lookups; the data on file stays.</p>
     </section>
 
     <section id="cost-valuation">
@@ -1368,9 +1369,13 @@ sudo systemctl restart itemlogistics</code></pre>
       <ul>
         <li><strong>Map links</strong> open a client's address in Google Maps. When off, the address is plain text.</li>
         <li><strong>Update check</strong> is not used when the app was installed from the package: it never looks for new versions by itself.</li>
-        <li><strong>Lookup services</strong>: one switch each for Open Library, UPC Item DB, Open Food Facts (<a href="#product-lookup">product lookup</a>) and PubChem (<a href="#safety-data-sheets">Safety Data Sheets</a>). The server never contacts a service that is off. <strong>Clear saved lookups</strong> deletes the answers the server keeps for a while (safety data for 30 days, "not found" for a day). On a server without internet, switch all four off: otherwise a lookup can take up to 10 seconds before it gives up.</li>
       </ul>
-      <p>The other functions are modules or need an account of their own. The list shows which of them are on and links to the page where you can change that.</p>
+      <p>The other functions are modules or need an account of their own. The list shows which of them are on; click a name to get to the page where you can change that.</p>
+      <p>The <strong>lookup services</strong> are switched at their module under <strong>Settings → Modules</strong>: Open Library, UPC Item DB and Open Food Facts at <a href="#product-lookup-off">Online Product Lookup</a>, PubChem at <a href="#safety-data-sheets">Safety Data Sheets</a>. The server never contacts a service that is off.</p>
+      <div class="callout">
+        <i class="fa-solid fa-circle-info"></i>
+        <strong>On a server without internet</strong>, turn off the module Online Product Lookup and leave Safety Data Sheets off. Otherwise a lookup can take up to 10 seconds before it gives up.
+      </div>
     </section>
 
     <section id="updates">

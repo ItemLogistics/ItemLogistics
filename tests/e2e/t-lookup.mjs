@@ -3,13 +3,13 @@
 // CA, app.sh APP_HTTPS_PROXY and APP_CA_FILE): the product modal finds a book, and of three lookups in a row it keeps
 // the third's answer when the first two answer or fail last; a source that hangs is given up within
 // the budget (closed by 10.5 s), a barcode source and PubChem each; the explorer refreshes a row from its own source only and deletes a linked row;
-// the switches of the card "Connections to the internet" (Settings > General) turn a source off, which the card's rows
-// and the refresh then say, in English and German (with PubChem off the safety data lookup asks nobody and the Edit
-// view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g;
+// the switches on the screens of the two modules (Settings > Modules) turn a source off, which the rows of the card
+// "Connections to the internet" (Settings > General) and the refresh then say, in English and German (with PubChem off the
+// safety data lookup asks nobody and the Edit view keeps the item's sheet); the Edit view attaches a safety data sheet from PubChem, answered by Node since 7g;
 // without a network the product modal (a barcode asked nowhere before), the refresh and the safety data lookup say so
 // in both, and a saved sheet is still attached; Clear
-// deletes the saved lookups; a GET to either lookup route answers 405. At the end the server's log file and its output must
-// not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: no query string is logged). Nothing
+// deletes the saved lookups, on the screen of either module while the other one is off; a GET to either lookup route
+// answers 405. At the end the server's log file and its output must not hold a looked-up barcode or chemical name (6.3 of the step 7 brief: no query string is logged). Nothing
 // leaves the machine: the upstream answers on 127.0.0.1 from fixture files.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -193,41 +193,45 @@ const [item] = db('SELECT SelectedMetadataId, IsMetadataMatched FROM InventoryIt
 ok(item.SelectedMetadataId === null && item.IsMetadataMatched === 0, 'delete: the item is unlinked', item);
 ok(db('SELECT 1 FROM ProductMetadata WHERE Id = ?', goneId).length === 0, 'delete: the row is gone');
 
-// The card: four switches, each with its host and redirect domain; the rows' badges follow them (the sds module on
-// for its row and for the PubChem check)
+// The switches: a form on the screen of each module, each service with its host and redirect domain; the rows of the card
+// "Connections to the internet" follow them and lead there (the sds module on for its row and for the PubChem check)
 const sds = db("SELECT Value FROM AppSettings WHERE Key = 'module.sds.enabled'")[0]?.Value ?? null;
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.sds.enabled', 'true', '2026-01-01 00:00:00')");
-// An error message of an earlier form post still in the address: Save shows its own message instead
-const OLD_ERROR = 'Please choose a valid time zone.';
-await page.goto(`/Settings?tab=general&error=${encodeURIComponent(OLD_ERROR)}`);
-const sw = name => page.locator(`#lookup-source-${name}`);
-const badges = () => Promise.all(['Online Product Lookup', 'Product pictures', 'Safety Data Sheets'].map(name =>
-  page.locator('.card', { has: page.locator('.card-header', { hasText: 'Connections to the internet' }) })
-    .locator('li', { hasText: name }).locator('.badge').innerText())).then(b => b.join(','));
-const save = async () => {
-  await Promise.all([page.waitForNavigation(), page.click('#lookup-sources-save')]);
-  await sw('upcitemdb').waitFor();
+const BARCODE = ['openlibrary', 'upcitemdb', 'openfoodfacts'];
+const screen = module => page.goto(`/Settings?tab=modules&section=${module}`);
+const sw = name => page.locator(`#${name === 'pubchem' ? 'sds' : 'lookup'}-${name}`);
+const checked = names => Promise.all(names.map(name => sw(name).isChecked())).then(c => c.join());
+const save = () => Promise.all([page.waitForNavigation(), page.click('form[action$="handler=SaveModule"] button[type=submit]')]);
+const said = () => page.locator('.alert-dismissible').allInnerTexts().then(all => all.map(x => x.trim()).join('|'));
+const card = page.locator('.card', { has: page.locator('.card-header', { hasText: 'Connections to the internet' }) });
+const badges = async () => {
+  await page.goto('/Settings?tab=general');
+  const rows = await card.locator('li').evaluateAll(all => all.map(li => [li.querySelector('span span').textContent, li.querySelector('.badge').textContent]));
+  return ['Open Library', 'UPC Item DB', 'Open Food Facts', 'picture servers', 'PubChem'].map(s => rows.find(([servers]) => servers === s)?.[1]).join();
 };
+ok(await badges() === 'On,On,On,On,On', 'card: every service and the pictures on', await badges());
+await card.locator('li', { hasText: 'UPC Item DB' }).locator('a').click();
 await sw('upcitemdb').waitFor();
-const card = await page.locator('#lookup-sources').innerText();
-ok(['openlibrary.org', 'api.upcitemdb.com', 'world.openfoodfacts.org', 'pubchem.ncbi.nlm.nih.gov', '*.ncbi.nlm.nih.gov']
-  .every(h => card.includes(h)), 'card: the hosts are named');
-ok((await Promise.all(['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem'].map(s => sw(s).isChecked()))).every(Boolean),
-  'card: every service is on by default');
-ok(await badges() === 'On,On,On', 'card: lookup, pictures and safety data rows on', await badges());
-for (const s of ['openlibrary', 'upcitemdb', 'openfoodfacts', 'pubchem']) await sw(s).uncheck();
-ok(await page.locator('#lookup-sources-all-off:not(.d-none)').count() === 1, 'card: all barcode services off is noted');
+ok(page.url().endsWith('/Settings?tab=modules&section=lookup'), 'card: the name leads to the screen of the module', page.url());
+const hosts1 = await page.locator('main').innerText();
+ok(['openlibrary.org', 'api.upcitemdb.com', '*.upcitemdb.com', 'world.openfoodfacts.org'].every(h => hosts1.includes(h)), 'switches: the hosts are named');
+ok(await checked(BARCODE) === 'true,true,true' && await page.locator('#lookup-all-off').count() === 0, 'switches: every barcode service is on by default');
+await screen('sds');
+const hosts2 = await page.locator('main').innerText();
+ok(await checked(['pubchem']) === 'true' && ['pubchem.ncbi.nlm.nih.gov', '*.ncbi.nlm.nih.gov'].every(h => hosts2.includes(h)), 'switches: PubChem is on, its hosts are named');
+await sw('pubchem').uncheck(); await save();
+ok(await said() === 'Settings saved.' && await checked(['pubchem']) === 'false', 'switches: PubChem is saved as off', await said());
+await screen('lookup');
+for (const s of BARCODE) await sw(s).uncheck();
 await save();
-const banners = await page.locator('.alert-dismissible').allInnerTexts();
-ok(banners.length === 1 && banners[0].includes('Lookup services saved.') && !banners.join().includes(OLD_ERROR),
-  'card: Save confirms itself, the earlier error is gone', banners);
-ok(await badges() === 'Off,On,Off', 'card: every service off, the lookup and safety data rows say Off, stored pictures still load',
-  await badges());
+ok(await said() === 'Settings saved.' && await checked(BARCODE) === 'false,false,false' && await page.locator('#lookup-all-off').isVisible(),
+  'switches: the barcode services are saved as off, which is noted', await said());
+ok(await badges() === 'Off,Off,Off,On,Off', 'card: every service off, stored pictures still load', await badges());
 // PubChem off: the safety data lookup asks nobody
 up.take();
 const sheet = await page.evaluate(() => fetch('/api/sds/lookup?itemId=0&name=Acetone', { method: 'POST' }).then(r => r.json()));
 ok(JSON.stringify(sheet) === '{"success":false,"error":"This source is switched off.","suggestions":[]}' && hosts() === '',
-  'card: PubChem off, the safety data lookup asks nobody', sheet);
+  'PubChem off: the safety data lookup asks nobody', sheet);
 // ... and the item's Edit view keeps the sheet it has and gives no hint about the chemical name
 db("INSERT INTO SafetyDataSheets (InventoryItemId, Source, ChemicalName, FetchedAt) VALUES (?, 'pubchem', 'Stored Acetone', "
   + "'2026-01-01 00:00:00')", itemId);
@@ -239,16 +243,15 @@ await page.click('#edit-sds-lookup-btn');
 await page.locator('#edit-sds-status', { hasText: 'This source is switched off.' }).waitFor();
 const editSds = { status: await page.innerText('#edit-sds-status'), sheets: await page.innerText('#edit-sds-result') };
 ok(!editSds.status.includes('Try a chemical name') && editSds.sheets.includes('Stored Acetone') && hosts() === '',
-  'card: PubChem off, the Edit view keeps the attached sheet', editSds);
+  'PubChem off: the Edit view keeps the attached sheet', editSds);
 db('DELETE FROM SafetyDataSheets WHERE InventoryItemId = ? AND ChemicalName = ?', itemId, 'Stored Acetone');
-await page.goto('/Settings?tab=general');
-await sw('upcitemdb').waitFor();
-for (const s of ['openlibrary', 'openfoodfacts', 'pubchem']) await sw(s).check();
-await save();
-ok(!await sw('upcitemdb').isChecked() && await sw('openlibrary').isChecked(), 'card: saved and shown after the reload');
-ok(await badges() === 'On,On,On', 'card: one barcode service and PubChem on, the rows say On again', await badges());
-ok(db("SELECT Value FROM AppSettings WHERE Key = 'privacy.lookup.upcitemdb'")[0]?.Value === 'false', 'card: the switch is stored');
-await page.locator('#lookup-sources').screenshot({ path: shots + 'lookup-card.png' });
+await screen('sds'); await sw('pubchem').check(); await save();
+await screen('lookup'); await sw('openlibrary').check(); await sw('openfoodfacts').check(); await save();
+ok(await checked(BARCODE) === 'true,false,true' && await page.locator('#lookup-all-off').count() === 0, 'switches: two are on again');
+await page.screenshot({ path: shots + 'lookup-screen.png', fullPage: true });
+ok(db("SELECT Value FROM AppSettings WHERE Key = 'privacy.lookup.upcitemdb'")[0]?.Value === 'false', 'switches: the switch is stored');
+ok(await badges() === 'On,Off,On,On,On', 'card: the rows follow each service', await badges());
+await card.screenshot({ path: shots + 'lookup-card.png' });
 
 // The safety data sheet in the item's Edit view: the name to PubChem, then GHS and CAS; attached and saved for later
 let sdsCall; // the last one, as ask gives it
@@ -293,10 +296,9 @@ for (const [p, text, lang] of [[page, 'This source is switched off.', 'en'], [de
 }
 
 // Without a network (the upstream gone): the refresh says so, in English and German
-await page.goto('/Settings?tab=general');
-await sw('upcitemdb').waitFor();
+await screen('lookup');
 await sw('upcitemdb').check();
-await Promise.all([page.waitForNavigation(), page.click('#lookup-sources-save')]);
+await save();
 await up.close();
 // The product modal: both barcode sources are refused at once (the proxy is gone), so it says so and shows no empty state
 for (const [p, text, lang] of [[page, 'Lookup failed: no connection.', 'en'], [de.page, 'Suche fehlgeschlagen: keine Verbindung.', 'de']]) {
@@ -328,18 +330,33 @@ ok(db('SELECT ChemicalName FROM SafetyDataSheets WHERE InventoryItemId = ?', ite
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('privacy.lookup.pubchem', 'false', '2026-01-01 00:00:00')");
 ok(await sdsLookup(de.page, 'Aceton', 'Diese Quelle ist ausgeschaltet.'), 'off: the safety data lookup says so (de)');
 db("UPDATE AppSettings SET Value = 'true' WHERE Key = 'privacy.lookup.pubchem'");
+
+// Clear: what the lookups saved (the misses of the sources and the PubChem sheet) is deleted and counted, on the screen of
+// either module, also while the other one is off
+const clear = async module => {
+  await screen(module);
+  await page.click('#saved-lookups-clear');
+  return page.locator('#saved-lookups-alert.alert-success').innerText({ timeout: 10000 }).then(x => x.trim(), e => e.message.split('\n')[0]);
+};
+const setModule = (module, on) => db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES (?, ?, '2026-01-01 00:00:00')", `module.${module}.enabled`, String(on));
+const left = () => db('SELECT COUNT(*) AS n FROM LookupCache')[0].n;
+const saved = left();
+ok(saved >= 3, 'clear: the misses and the sheet were saved', saved);
+setModule('sds', false);
+const cleared = await clear('lookup');
+ok(cleared === `Saved lookups cleared: ${saved}.` && left() === 0, 'clear: the count is shown, nothing is left', cleared);
+db("INSERT INTO LookupCache VALUES ('pubchem', 'left', 1, 'miss', NULL, '2026-01-01 00:00:00', '2099-01-01 00:00:00')");
+setModule('sds', true); setModule('lookup', false);
+const refusal = await page.evaluate(() => apiSend('/api/lookup/cache/clear', {}).then(r => r.status, String));
+ok(left() === 1, 'clear: refused through the module that is off', refusal);
+const clearedSds = await clear('sds');
+ok(clearedSds === 'Saved lookups cleared: 1.' && left() === 0, 'clear: with the lookup module off, on the screen of the safety data sheets', clearedSds);
+await page.goto('/Settings?tab=general');
+await card.locator('li', { hasText: 'Open Library' }).locator('a').click(); await page.waitForURL('**/Settings?tab=modules');
+ok(await page.locator('form input[name=key][value=lookup]').count() === 1, 'card: the name of a module that is off leads to the list of the modules');
+db("DELETE FROM AppSettings WHERE Key = 'module.lookup.enabled'");
 db(sds === null ? "DELETE FROM AppSettings WHERE Key = 'module.sds.enabled'"
   : "UPDATE AppSettings SET Value = ? WHERE Key = 'module.sds.enabled'", ...(sds === null ? [] : [sds]));
-
-// Clear: what the lookups saved (the misses of the sources and the PubChem sheet) is deleted and counted
-const saved = db('SELECT COUNT(*) AS n FROM LookupCache')[0].n;
-ok(saved >= 3, 'clear: the misses and the sheet were saved', saved);
-await page.goto('/Settings?tab=general');
-await page.locator('#lookup-sources-clear').click();
-const cleared = await page.locator('#lookup-sources-alert.alert-success').waitFor().then(() => true, () => false);
-ok(cleared && (await page.textContent('#lookup-sources-alert')).includes(`Saved lookups cleared: ${saved}.`), 'clear: the count is shown',
-  await page.textContent('#lookup-sources-alert'));
-ok(db('SELECT COUNT(*) AS n FROM LookupCache')[0].n === 0, 'clear: nothing is left');
 
 // A page from before the move to POST gets 405
 for (const path of [`/api/barcode-lookup?barcode=${UPC}`, '/api/sds/lookup?itemId=1&name=Acetone']) {

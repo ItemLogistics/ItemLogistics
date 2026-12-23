@@ -137,59 +137,67 @@
 "Modules"
 </a>
 </div>
-<div class="card" style="max-width: 1080px;">
-<div class="card-header d-flex align-items-center justify-content-between">
-<span class="fw-semibold">
-<i class="bi bi-eyedropper me-2">
+<div class="card mb-3" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+<i class="bi bi-search me-2">
 </i>
-"Safety Data Sheets — Metadata"
-</span>
-<button class="btn btn-sm btn-outline-secondary" onclick="loadSdsTable()" title="Reload list" type="button">
-<i class="bi bi-arrow-repeat">
-</i>
-</button>
+"Online Product Lookup"
 </div>
 <div class="card-body">
 <p class="text-muted small">
-"Safety data attached to inventory items. Deleting a row removes the SDS info from that item."
+"Look up barcodes in public product databases and show product pictures from them."
 </p>
-<div class="alert alert-danger d-none" id="sds-table-error">
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="lookup">
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-openlibrary-hint" checked="" class="form-check-input" id="lookup-openlibrary" name="openlibrary" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-openlibrary">
+"Open Library"
+</label>
+<div class="form-text" id="lookup-openlibrary-hint">
+"openlibrary.org, *.openlibrary.org"
 </div>
-<div class="text-center text-muted py-4 d-none" id="sds-table-empty">
-"No safety data sheets yet. Attach one from an item's edit panel."
 </div>
-<div class="table-responsive">
-<table class="table table-sm align-middle">
-<thead>
-<tr>
-<th>
-"Item"
-</th>
-<th>
-"Chemical"
-</th>
-<th>
-"CAS"
-</th>
-<th>
-"Signal"
-</th>
-<th>
-"Hazards"
-</th>
-<th>
-"Source"
-</th>
-<th class="text-end">
-"Fetched"
-</th>
-<th>
-</th>
-</tr>
-</thead>
-<tbody id="sds-table-tbody">
-</tbody>
-</table>
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-upcitemdb-hint" checked="" class="form-check-input" id="lookup-upcitemdb" name="upcitemdb" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-upcitemdb">
+"UPC Item DB"
+</label>
+<div class="form-text" id="lookup-upcitemdb-hint">
+"api.upcitemdb.com, *.upcitemdb.com"
+</div>
+</div>
+<div class="form-check form-switch mb-3">
+<input aria-describedby="lookup-openfoodfacts-hint" checked="" class="form-check-input" id="lookup-openfoodfacts" name="openfoodfacts" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="lookup-openfoodfacts">
+"Open Food Facts"
+</label>
+<div class="form-text" id="lookup-openfoodfacts-hint">
+"world.openfoodfacts.org, *.openfoodfacts.org"
+</div>
+</div>
+<button class="btn btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+<p class="text-muted small" style="max-width: 720px;">
+"Each service gets the barcode that is looked up. The server never contacts a service that is off; product pictures saved earlier still load in the browser while the module is on."
+</p>
+<div class="card mt-3" style="max-width: 720px;">
+<div class="card-header fw-semibold">
+"Saved lookups"
+</div>
+<div class="card-body">
+<p class="text-muted small">
+"The server keeps the answers of the lookup services for a while: one day when a service found nothing, 30 days for the safety data from PubChem. Clearing deletes the answers of all services, and the next lookup asks them again. Stored product data and safety data sheets stay."
+</p>
+<button class="btn btn-outline-secondary" id="saved-lookups-clear" onclick="clearSavedLookups('lookup')" type="button">
+"Clear saved lookups"
+</button>
+<div class="d-none" id="saved-lookups-alert" role="status">
 </div>
 </div>
 </div>
