@@ -6,6 +6,7 @@ import { moveItem, setItemLocation } from '../src/stock/item-location.ts';
 import { checkIn, checkOut } from '../src/stock/records.ts';
 import { scans } from './scan-helpers.ts';
 import { NOW_TEXT, refusal, rows, sql } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 const names = (file: string): unknown[] => rows(file, 'SELECT Name FROM Locations ORDER BY Id').map((r) => r['Name']);
 
@@ -72,4 +73,12 @@ test('an item without the place its category asks for can still be checked out a
     assert.equal(s.out(drill), 1);
     await s.book((c) => checkIn(c, record.id, null));
     assert.deepEqual([s.out(drill), s.place(drill), s.differences()], [0, null, []]);
+});
+
+test('a move of the item leaves the pieces with their own shelf, but for those that are there already', async (t) => {
+    const s = scans(t);
+    const drill = s.drill('Drill', 5), b = s.shelf('Shelf B'), c = s.shelf('Shelf C');
+    for (const [serial, shelf] of [['1', b], ['2', c], ['3', null]] as const) addUnit(s.file, drill, serial, { LocationId: shelf });
+    await s.book((ch) => moveItem(ch, drill, b));
+    assert.deepEqual([s.place(drill), rows(s.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId'])], ['Shelf B', [null, c, null]]);
 });

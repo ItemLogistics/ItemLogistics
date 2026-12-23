@@ -13,6 +13,7 @@ import { CHECK_LOG, isMarked, marksOf } from './check-places.ts';
 import { RECORD_COLUMNS, recordRow, type RecordRow } from './dto.ts';
 import { availableOf, itemById, type StockItem } from './item-row.ts';
 import { int32, REUSABLE } from './items.ts';
+import { hasPiece, pieceCounts } from './units.ts';
 
 /** A record as a booking left it, and its item with the counters from before. */
 export interface Booked {
@@ -178,6 +179,10 @@ export function writeOff(change: StockChange, recordId: number, notes: string | 
     const old = openRecord(change, recordId);
     if (!old.isLost) throw new Refused(change.t('This item is not marked lost.'));
     const item = reusableOf(change, old);
+    // Else more pieces would have a serial number than there are (#10)
+    const pieces = pieceCounts(change.db, item);
+    if (pieces !== null && item.quantity - old.quantity < pieces.active && !hasPiece(change.db, old.id))
+        throw new Refused(change.t('This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.'));
     const record = { ...old, isLost: false, writtenOffAt: change.at, writtenOffBy: change.actor.username, notes: notes ?? old.notes };
     run(change.db, 'UPDATE "CheckoutRecords" SET "IsLost" = 0, "WrittenOffAt" = ?, "WrittenOffBy" = ?, "Notes" = ? WHERE "Id" = ?',
         record.writtenOffAt, record.writtenOffBy, record.notes, int(record.id));

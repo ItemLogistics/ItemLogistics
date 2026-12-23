@@ -16,10 +16,11 @@ document.getElementById('addLocationModal').addEventListener('shown.bs.modal', f
 });
 
 function confirmDeleteLocation(data) {
-    var items = +data.count;
+    var items = +data.count, pieces = +(data.pieces || 0);
     return confirm((items
         ? tn(items, 'Delete location \'{1}\'? {0} item will have no location.', 'Delete location \'{1}\'? {0} items will have no location.', data.name)
-        : t('Delete location \'{0}\'?', data.name)) + ' ' + t('Its printed label stops working.'));
+        : t('Delete location \'{0}\'?', data.name)) + (pieces ? ' ' + tn(pieces, '{0} single piece loses its own shelf and is then where its item is.',
+        '{0} single pieces lose their own shelf and are then where their item is.') : '') + ' ' + t('Its printed label stops working.'));
 }
 
 function openRenameLocationModal(data) {
@@ -69,7 +70,7 @@ async function mgrLoad() {
         var res = await fetch('/Settings?handler=LocationItemsJson&location=' + encodeURIComponent(name));
         var data = await res.json();
         if (name !== _mgrLocation) return;    // another location was opened meanwhile
-        renderMgrAtList(data.atLocation);
+        renderMgrAtList(data.atLocation, data.pieces || []);
         renderMgrOthers(data.others);
         document.getElementById('mgr-loading').classList.add('d-none');
         document.getElementById('mgr-content').classList.remove('d-none');
@@ -81,9 +82,10 @@ async function mgrLoad() {
     }
 }
 
-function renderMgrAtList(items) {
+// pieces: single ones with a serial number that have their own shelf here, only to look at
+function renderMgrAtList(items, pieces) {
     var el = document.getElementById('mgr-at-list');
-    if (!items.length) {
+    if (!items.length && !pieces.length) {
         el.innerHTML = '<p class="text-muted small">' + t('No items at this location.') + '</p>';
         return;
     }
@@ -93,6 +95,10 @@ function renderMgrAtList(items) {
             (i.sku ? '<span class="text-muted small ms-2">' + escHtml(i.sku) + '</span>' : '') + '</div>' +
             '<button class="btn btn-sm btn-outline-danger" onclick="mgrRemoveItem(' + i.id + ')">' + t('Remove') + '</button>' +
             '</div>';
+    }).join('') + (pieces.length ? '<p class="text-muted small mt-3 mb-1">' +
+        tn(pieces.length, '{0} piece with a serial number', '{0} pieces with a serial number') + '</p>' : '') + pieces.map(function (p) {
+        return '<div class="border rounded px-3 py-2 mb-1"><span class="fw-semibold">' + escHtml(p.name) + '</span>' +
+            '<span class="text-muted small ms-2">S/N ' + escHtml(p.serialNumber) + '</span></div>';
     }).join('');
 }
 

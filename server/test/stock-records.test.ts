@@ -11,6 +11,7 @@ import { isBusy } from '../src/signin/store.ts';
 import { open } from './signin-helpers.ts';
 import { patient } from './step7-helpers.ts';
 import { ALEX, english, NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 type Stock = ReturnType<typeof stock>;
 const take = (s: Stock, itemId: number, quantity = 1, more: { job?: string; notes?: string; by?: string; client?: number } = {}) =>
@@ -27,7 +28,7 @@ test('checkOut: the record, the counter, the log and the messages', async (t) =>
     const { record } = await take(s, drill, 2, { job: ' J-7 ', notes: 'with case' });
     assert.deepEqual(s.records(), [{
         Id: record.id, InventoryItemId: drill, CheckedOutBy: 'Sam', Quantity: 2, CheckedOutAt: NOW_TEXT, CheckedInAt: null, IsLost: 0,
-        Notes: 'with case', ClientId: null, JobNumber: 'J-7', WrittenOffAt: null, WrittenOffBy: null, KitCheckoutId: null,
+        Notes: 'with case', ClientId: null, JobNumber: 'J-7', WrittenOffAt: null, WrittenOffBy: null, KitCheckoutId: null, UnitId: null,
     }]);
     assert.deepEqual(s.counters(drill), { quantity: 5, checkedOut: 2, lost: 0 });
     assert.equal(s.item(drill)['UpdatedAt'], NOW_TEXT);
@@ -269,4 +270,32 @@ test('bookStock hands the change its own time and language', async (t) => {
     const s = stock(t);
     const seen = await bookStock(s.access, ALEX, english, () => Date.UTC(2026, 0, 2, 3, 4, 5, 60), (c) => [c.at, c.now.getTime(), c.t('Only {0}', 5)], { request: null });
     assert.deepEqual(seen, ['2026-01-02 03:04:05.06', Date.UTC(2026, 0, 2, 3, 4, 5, 60), 'Only 5']);
+});
+
+test('writeOff: without a serial number only while enough pieces are left for those that have one', async (t) => {
+    const s = stock(t);
+    const drill = s.reusable('Drill', 4);
+    const unit = addUnit(s.file, drill, 'A');
+    addUnit(s.file, drill, 'B');
+    const removed = addUnit(s.file, drill, 'C', { RetiredAt: NOW_TEXT });
+    const two = await lose(s, drill, 2), one = await lose(s, drill);
+    const why = 'This cannot be written off without a serial number: more pieces would have one than are left. Say first which piece was lost.';
+    await s.book((c) => writeOff(c, two, null));
+    assert.equal(s.counters(drill).quantity, 2);
+    const before = s.everything();
+    assert.equal(await refusal(s.book((c) => writeOff(c, one, null))), why);
+    assert.equal(s.everything(), before);
+    // A removed number says nothing about which piece was lost
+    sql(s.file, 'UPDATE CheckoutRecords SET UnitId = ? WHERE Id = ?', removed, one);
+    assert.equal(await refusal(s.book((c) => writeOff(c, one, null))), why);
+    assert.equal(s.counters(drill).quantity, 2);
+    // Its piece is known: that one goes, so the others keep their numbers
+    sql(s.file, 'UPDATE CheckoutRecords SET UnitId = ? WHERE Id = ?', unit, one);
+    await s.book((c) => writeOff(c, one, null));
+    assert.deepEqual([s.counters(drill), s.differences()], [{ quantity: 1, checkedOut: 0, lost: 0 }, []]);
+    // Without any piece nothing is refused, also when the quantity is wrong
+    const saw = s.reusable('Saw', 2), lost = await lose(s, saw, 2);
+    sql(s.file, 'UPDATE InventoryItems SET Quantity = 1 WHERE Id = ?', saw);
+    await s.book((c) => writeOff(c, lost, null));
+    assert.equal(s.counters(saw).quantity, 0);
 });

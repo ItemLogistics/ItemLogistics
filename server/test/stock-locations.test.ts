@@ -6,6 +6,7 @@ import { openDb } from '../src/db/sqlite.ts';
 import { createLocation, deleteLocation, locationRows, renameLocation } from '../src/stock/locations.ts';
 import { KIT } from '../src/stock/items.ts';
 import { NOW_TEXT, refusal, rows, sql, stock } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 function places(t: TestContext) {
     const s = stock(t);
@@ -25,16 +26,18 @@ function places(t: TestContext) {
             sql(s.file, 'INSERT INTO Categories (Id, Name, LocationRequired) VALUES (?, ?, ?)', key, name, required ? 1 : 0),
         create: (name: string | null) => s.book((c) => createLocation(c, name)),
         rename: (key: number, name: string | null, mergeInto: number | null = null) => s.book((c) => renameLocation(c, key, name, mergeInto)),
-        remove: (key: number, items: number) => s.book((c) => deleteLocation(c, key, items)),
+        remove: (key: number, items: number, pieces?: number) => s.book((c) => deleteLocation(c, key, items, pieces)),
+        /** The own shelves of the numbered pieces */
+        shelves: (): unknown[] => rows(s.file, 'SELECT LocationId FROM ItemUnits ORDER BY Id').map((r) => r['LocationId']),
         list: (lang = 'en'): string => {
             const db = openDb(s.file, { readOnly: true });
             try {
-                return locationRows(db, lang).map((l) => `${l.name} ${l.items}`).join(', ');
+                return locationRows(db, lang).map((l) => `${l.name} ${l.items}${l.pieces === 0 ? '' : ` +${l.pieces}`}`).join(', ');
             } finally {
                 db.close();
             }
         },
-        all: (): string => JSON.stringify(rows(s.file, 'SELECT * FROM Locations ORDER BY Id')) + s.everything(),
+        all: (): string => JSON.stringify([rows(s.file, 'SELECT * FROM Locations ORDER BY Id'), rows(s.file, 'SELECT * FROM ItemUnits ORDER BY Id')]) + s.everything(),
     };
 }
 
@@ -169,4 +172,47 @@ test('the list: by name in the order of the language, whatever the case, with th
     s.at('Saw', 'BIN');
     s.at('Case', 'bin', { type: KIT });
     assert.equal(s.list('de'), 'Äste 0, bin 2, Regal 1 0, Zelt 0');
+});
+
+test('pieces with their own shelf: counted, kept by a rename, taken along when two are put together', async (t) => {
+    const s = places(t);
+    for (const name of ['Shelf A', 'Shelf B', 'Shelf C']) await s.create(name);
+    const [a, b, c] = ['Shelf A', 'Shelf B', 'Shelf C'].map(s.id) as [number, number, number];
+    const drill = s.at('Drill', 'Shelf B'), saw = s.at('Saw', 'Shelf A'), pump = s.at('Pump', null);
+    addUnit(s.file, drill, 'D1', { LocationId: a });
+    addUnit(s.file, saw, 'S1', { LocationId: b });
+    addUnit(s.file, pump, 'P1', { LocationId: a });
+    addUnit(s.file, pump, 'P2', { LocationId: b });
+    addUnit(s.file, pump, 'P3', { LocationId: c });
+    addUnit(s.file, pump, 'P4');
+    // Removed ones, and those of an item that is gone, do not count
+    addUnit(s.file, pump, 'P5', { RetiredAt: NOW_TEXT });
+    addUnit(s.file, 999, 'X', { LocationId: c });
+    assert.equal(s.list(), 'Shelf A 1 +2, Shelf B 1 +2, Shelf C 0 +1');
+    await s.rename(a, 'Rack');
+    assert.deepEqual([s.shelves(), s.list()], [[a, b, a, b, c, null, null, c], 'Rack 1 +2, Shelf B 1 +2, Shelf C 0 +1']);
+    await s.rename(b, 'Rack', a);
+    assert.deepEqual([s.shelves(), s.list()], [[null, null, a, a, c, null, null, c], 'Rack 2 +2, Shelf C 0 +1'], 'a piece at the place of its item has none of its own');
+});
+
+test('a location is deleted only with the number of pieces the form showed; they are where their item is then', async (t) => {
+    const s = places(t);
+    await s.create('Shelf A');
+    await s.create('Shelf B');
+    const a = s.id('Shelf A'), b = s.id('Shelf B'), drill = s.at('Drill', 'Shelf B');
+    addUnit(s.file, drill, 'D1', { LocationId: a });
+    addUnit(s.file, drill, 'D2', { LocationId: a });
+    // A removed one that still has the shelf: neither the list nor the check counts it, and it loses the shelf too
+    addUnit(s.file, drill, 'D3', { LocationId: a, RetiredAt: NOW_TEXT });
+    assert.equal(s.list(), 'Shelf A 0 +2, Shelf B 1');
+    const before = s.all(), why = "Location 'Shelf A' was not removed. The number of its items has changed in the meantime.";
+    for (const [items, pieces] of [[0, undefined], [0, 1], [0, 3], [2, 0], [1, 2]] as const) assert.equal(await refusal(s.remove(a, items, pieces)), why);
+    assert.equal(s.all(), before);
+    await s.remove(a, 0, 2);
+    assert.deepEqual([s.shelves(), s.item(drill)['Location'], rows(s.file, 'PRAGMA foreign_key_check')], [[null, null, null], 'Shelf B', []]);
+    // The place of the item goes, the own shelf of the piece stays
+    await s.create('Shelf C');
+    sql(s.file, 'UPDATE ItemUnits SET LocationId = ? WHERE SerialNumber = ?', s.id('Shelf C'), 'D1');
+    await s.remove(b, 1);
+    assert.deepEqual([s.shelves(), s.item(drill)['Location']], [[s.id('Shelf C'), null, null], null]);
 });

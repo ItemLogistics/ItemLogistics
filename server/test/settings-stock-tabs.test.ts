@@ -10,6 +10,7 @@ import { shell } from './pages-helpers.ts';
 import { rows, sql } from './stock-helpers.ts';
 import { settingsApp, type Ask, type SettingsOptions } from './settings-helpers.ts';
 import { addItem, sentAgo } from './step7-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 const HOSTILE = `<img src=x onerror=alert(1)>"'&`;
 const ESCAPED = '&lt;img src=x onerror=alert(1)&gt;&quot;&#39;&amp;';
@@ -123,6 +124,31 @@ test('locations: the window of a place, and an item that is put there', async (t
         atLocation: [entry(none, 'None')], others: [{ ...entry(able, 'Able', 'S-1'), location: 'Shelf A' }, { ...entry(zebra, 'zebra'), location: 'Shelf A' }],
     }]);
     assert.deepEqual(await s.json('?handler=LocationsJson', { roles: 'Viewer' }), [200, ['Shelf A']]);
+});
+
+test('locations: pieces with their own shelf, in the list, the window and the answer of the form; nothing of them without', async (t) => {
+    const s = app(t);
+    sql(s.file, "INSERT INTO Locations (Id, Name) VALUES (7, 'Shelf A'), (8, 'Shelf B')");
+    const drill = addItem(s.file, 'Drill', { quantity: 3, type: 1 });
+    const plain = await s.text('?tab=locations');
+    assert.ok(!plain.includes('data-pieces') && !plain.includes('name="pieces"') && !plain.includes('serial number'));
+    assert.ok(!('pieces' in ((await s.json('?handler=LocationItemsJson&location=Shelf%20A'))[1] as object)));
+    addUnit(s.file, drill, HOSTILE, { LocationId: 7 });
+    const page = await s.text('?tab=locations');
+    assert.match(page, /<td class="text-end text-muted">0\s*<div class="small">1 piece with a serial number<\/div><\/td>/);
+    assert.match(page, /data-name="Shelf A" data-count="0" data-pieces="1"/);
+    assert.equal(count(page, 'data-pieces='), 1);
+    assert.equal(count(page, '<input type="hidden" name="pieces" value="1">'), 1);
+    addUnit(s.file, drill, 'B', { LocationId: 7 });
+    assert.match(await s.text('?tab=locations', { lang: 'de' }), /<div class="small">2 Stück mit Seriennummer<\/div>/);
+    assert.deepEqual(((await s.json('?handler=LocationItemsJson&location=Shelf%20A'))[1] as { pieces: unknown }).pieces,
+        [{ itemId: drill, name: 'Drill', serialNumber: HOSTILE }, { itemId: drill, name: 'Drill', serialNumber: 'B' }]);
+    for (const query of ['&location=Shelf%20B', '&location=shelf%20a', '&location=gone', ''])
+        assert.ok(!('pieces' in ((await s.json(`?handler=LocationItemsJson${query}`))[1] as object)), query);
+    for (const pieces of ['', '1'])
+        assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', pieces }), ['302', 'tab=locations', "error=Location 'Shelf A' was not removed. The number of its items has changed in the meantime."]);
+    assert.deepEqual(await s.post('DeleteLocation', { id: '7', items: '0', pieces: '2' }), ['302', 'tab=locations', 'success=Location deleted.']);
+    assert.deepEqual(s.all('ItemUnits').map((r) => r['LocationId']), [null, null]);
 });
 
 test('the lists are in the order of the language, only what is at a location in that of the database', async (t) => {

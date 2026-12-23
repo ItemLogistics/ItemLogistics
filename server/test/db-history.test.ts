@@ -74,12 +74,14 @@ for (const name of [...HISTORY, 'empty']) {
         try {
             assert.equal(shapeOf(db), currentShape());
             // m0003 adds the empty tables of the sign-ins; m0004 the empty tables of the notifications and their mark;
-            // m0007 the empty table of the saved lookups; m0009 the empty tables of the check places
-            const got = digest(db);
+            // m0007 the empty table of the saved lookups; m0009 the empty tables of the check places;
+            // m0011 the empty table of the numbered pieces and a column of the checkouts, empty too
+            const got = digest(db, { ignoreColumns: ['CheckoutRecords.UnitId'] });
             assert.deepEqual(got.tables, {
                 ...want.tables, Sessions: EMPTY, NodeState: MARK_ONLY, Notifications: EMPTY, NotificationDeliveries: EMPTY, LookupCache: EMPTY,
-                CheckPlaces: EMPTY, CheckRecords: EMPTY,
+                CheckPlaces: EMPTY, CheckRecords: EMPTY, ItemUnits: EMPTY,
             });
+            assert.equal(db.prepare('SELECT count(UnitId) AS n FROM CheckoutRecords').get()?.n, 0);
             assert.deepEqual(got.sequences, want.sequences);
             assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
             assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);

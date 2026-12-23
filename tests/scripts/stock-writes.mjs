@@ -16,7 +16,7 @@ import { join, relative } from 'node:path';
 // The stock group of #65 ("Data"): the tables a booking writes together.
 export const stockTables = ['InventoryItems', 'CheckoutRecords', 'KitCheckouts', 'KitConsumableAllocations',
     'MaintenanceVisits', 'StockMovements', 'NumberTemplates', 'ScanRequests', 'Locations', 'Clients',
-    'CheckPlaces', 'CheckRecords'];
+    'CheckPlaces', 'CheckRecords', 'ItemUnits'];
 
 const lineOf = (code, at) => code.slice(0, at).split('\n').length;
 

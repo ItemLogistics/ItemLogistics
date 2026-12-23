@@ -2,6 +2,8 @@
 // name counts once whatever its case, a rename takes the items along, a name that is in use puts two locations together
 // (only when the form names the other one), and a location goes only with the number of items the form showed. An item
 // holds the name of its place, not its Id; the Id is what the printed label carries (location-label.ts).
+// A numbered piece (#10) can have a shelf of its own, by the Id of the location: a rename leaves it, putting two together and
+// deleting take it along (unit-write.ts).
 // A location can be a check place (#9): no item has its usual place there, and it stays while something is in check at it.
 import { all, get, int, run, type Db } from '../db/sqlite.ts';
 import { cultureCompareIgnoreCase, sortBy } from '../lib/collate.ts';
@@ -10,11 +12,15 @@ import { Refused, type StockChange } from './change.ts';
 import { CHECK_LOG, checkPlaces, isCheckPlace, storedHolder } from './check-places.ts';
 import { flag } from './dto.ts';
 import { moveItem, placeOr, refuseCheckPlace, type Place } from './item-location.ts';
-import { int32, KIT } from './items.ts';
+import { byNameThenId, int32, KIT } from './items.ts';
+import { clearShelf, movePieces } from './unit-write.ts';
+import { piecesAt, piecesByLocation, type PieceThere } from './units.ts';
 
 export interface LocationRow extends Place {
     /** How many items have it as their usual place */
     readonly items: number;
+    /** How many numbered pieces have it as their own shelf */
+    readonly pieces: number;
     /** A check place */
     readonly check: boolean;
 }
@@ -27,12 +33,18 @@ const itemsAt = (db: Db, name: string): { readonly id: number; readonly name: st
 const places = (db: Db): Place[] =>
     all(db, 'SELECT "Id", "Name" FROM "Locations" ORDER BY "Id"').map((r) => ({ id: int32(r['Id'], 'Id'), name: String(r['Name']) }));
 
+/** The pieces with their own shelf at a location, named exactly. */
+export function piecesAtPlace(db: Db, name: string): PieceThere[] {
+    const row = get(db, 'SELECT "Id" FROM "Locations" WHERE "Name" = ?', name);
+    return row === undefined ? [] : piecesAt(db, int32(row['Id'], 'Id'));
+}
+
 /** Every location with the number of its items, by name in the order of the language. */
 export function locationRows(db: Db, lang: string): LocationRow[] {
     const counts = new Map(all(db, `SELECT "Location", count(*) AS "Items" FROM "InventoryItems" WHERE "Location" <> '' GROUP BY "Location"`)
         .map((r) => [String(r['Location']), int32(r['Items'], 'Items')]));
-    const byName = cultureCompareIgnoreCase(lang), check = checkPlaces(db);
-    return sortBy(places(db).map((p) => ({ ...p, items: counts.get(p.name) ?? 0, check: check.has(p.id) })), (a, b) => byName(a.name, b.name));
+    const byName = cultureCompareIgnoreCase(lang), check = checkPlaces(db), pieces = piecesByLocation(db);
+    return sortBy(places(db).map((p) => ({ ...p, items: counts.get(p.name) ?? 0, pieces: pieces.get(p.id) ?? 0, check: check.has(p.id) })), (a, b) => byName(a.name, b.name));
 }
 
 /** The location with this name: the one written so, else the first that differs only in upper and lower case. */
@@ -59,6 +71,7 @@ function moveItems(change: StockChange, from: string, to: string | null): void {
 
 // Foreign keys are off on Node's connections: what the database would do is done here
 function removeLocation(change: StockChange, id: number): void {
+    clearShelf(change, id);
     run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = NULL WHERE "LocationId" = ?', int(id));
     run(change.db, 'DELETE FROM "CheckPlaces" WHERE "LocationId" = ?', int(id));
     run(change.db, 'DELETE FROM "Locations" WHERE "Id" = ?', int(id));
@@ -77,10 +90,10 @@ function renameHolder(change: StockChange, id: number, name: string): void {
     run(change.db, `UPDATE "CheckoutRecords" SET "CheckedOutBy" = ? WHERE "Id" IN (SELECT "Id" FROM ${HELD})`, storedHolder(name), int(id));
 }
 
-/** What may not be put together: pieces in check would lose their check place, or items get one as their usual place. */
+/** What may not be put together: pieces in check would lose their check place, or items or pieces get one as their usual place. */
 function joinPlaces(change: StockChange, from: Place, target: Place): void {
     if (!isCheckPlace(change.db, target.id)) return refuseWhileHeld(change, from);
-    if (itemsAt(change.db, from.name).length > 0) refuseCheckPlace(change, target.name);
+    if (itemsAt(change.db, from.name).length > 0 || piecesAt(change.db, from.id).length > 0) refuseCheckPlace(change, target.name);
     renameHolder(change, from.id, target.name);
     run(change.db, 'UPDATE "CheckRecords" SET "LocationId" = ? WHERE "LocationId" = ?', int(target.id), int(from.id));
 }
@@ -112,6 +125,7 @@ export function renameLocation(change: StockChange, id: number, entered: string 
         renameHolder(change, id, name);
         log(change, 'LocationRenamed', `Location '${from}' renamed to '${name}'`);
     } else {
+        movePieces(change, id, target.id);
         removeLocation(change, id);
         log(change, 'LocationMerged', `Location '${from}' merged into '${target.name}'`);
     }
@@ -119,8 +133,11 @@ export function renameLocation(change: StockChange, id: number, entered: string 
 
 const NAMED = 5;
 
-/** Deletes a location; its items have none then. expectedItems: how many the form said it has. */
-export function deleteLocation(change: StockChange, id: number, expectedItems: number): void {
+/**
+ * Deletes a location; its items have none then, and the pieces with their own shelf there are where their item is.
+ * expectedItems, expectedPieces: how many the form said it has.
+ */
+export function deleteLocation(change: StockChange, id: number, expectedItems: number, expectedPieces = 0): void {
     const { db, t } = change;
     const { name } = placeOr(change, id);
     refuseWhileHeld(change, { id, name });
@@ -133,7 +150,7 @@ export function deleteLocation(change: StockChange, id: number, expectedItems: n
     if (need.length > NAMED)
         throw new Refused(t("Location '{0}' was not removed. These items need one: {1} and {2} more.", name, need.slice(0, NAMED).join(', '), need.length - NAMED));
     if (need.length > 0) throw new Refused(t("Location '{0}' was not removed. These items need one: {1}.", name, need.join(', ')));
-    if (items.length !== expectedItems)
+    if (items.length !== expectedItems || piecesAt(db, id).length !== expectedPieces)
         throw new Refused(t("Location '{0}' was not removed. The number of its items has changed in the meantime.", name));
     moveItems(change, name, null);
     removeLocation(change, id);
@@ -154,9 +171,17 @@ export class ItemsThere extends Refused {
     }
 }
 
+/** The items and those of the pieces, each once, by name. */
+function eachOnce(items: ItemsThere['items'], pieces: readonly PieceThere[]): ItemsThere['items'] {
+    const each = new Map(items.map((i) => [i.id, i]));
+    for (const { itemId, name } of pieces) if (!each.has(itemId)) each.set(itemId, { id: itemId, name });
+    return [...each.values()].sort(byNameThenId);
+}
+
 /**
- * Makes a location a check place, or an ordinary one again; its name is the answer. The items that have their usual place there
- * get another one in the same step (moveTo, the Id of a location that is no check place), else they are named in the refusal.
+ * Makes a location a check place, or an ordinary one again; its name is the answer. The items that have their usual place there,
+ * and the pieces with their own shelf there, get another one in the same step (moveTo, the Id of a location that is no check
+ * place), else their items are named in the refusal, each once.
  */
 export function setCheckPlace(change: StockChange, id: number, on: boolean, moveTo: number | null): string {
     const { db, t } = change, place = placeOr(change, id), { name } = place;
@@ -167,11 +192,14 @@ export function setCheckPlace(change: StockChange, id: number, on: boolean, move
         log(change, CHECK_LOG.placeOff, `Location '${name}' is no longer a check place`);
         return name;
     }
-    const items = itemsAt(db, name);
-    if (items.length > 0) {
+    const items = itemsAt(db, name), pieces = piecesAt(db, id);
+    if (items.length + pieces.length > 0) {
         if (moveTo === null || moveTo === id)
-            throw new ItemsThere(t("These items have their usual place at '{0}'. Choose a new place for them.", name), items);
-        for (const item of items) moveItem(change, item.id, moveTo);
+            throw new ItemsThere(t("These items have their usual place at '{0}'. Choose a new place for them.", name), eachOnce(items, pieces));
+        const to = placeOr(change, moveTo);
+        if (isCheckPlace(db, to.id)) refuseCheckPlace(change, to.name);
+        for (const item of items) moveItem(change, item.id, to.id);
+        movePieces(change, id, to.id);
     }
     run(db, 'INSERT INTO "CheckPlaces" ("LocationId") VALUES (?)', int(id));
     log(change, CHECK_LOG.placeOn, `Location '${name}' is now a check place`);

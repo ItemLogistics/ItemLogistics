@@ -7,6 +7,7 @@ import { isCheckPlace } from './check-places.ts';
 import { itemById } from './item-row.ts';
 import { int32, KIT, type ItemType } from './items.ts';
 import type { Names } from './names.ts';
+import { tidyPlaces } from './unit-write.ts';
 
 export interface Place {
     readonly id: number;
@@ -72,6 +73,7 @@ export function setItemLocation(change: StockChange, itemId: number, location: s
         : findLocation(change, location!) ?? addLocation(change, location!);
     if (place === old) return;
     run(change.db, 'UPDATE "InventoryItems" SET "Location" = ?, "UpdatedAt" = ? WHERE "Id" = ?', place, change.at, int(item.id));
+    tidyPlaces(change, item.id);
     change.log('LocationChanged', item.id, `'${item.name}' location changed from '${old ?? 'none'}' to '${place ?? 'none'}'`);
 }
 

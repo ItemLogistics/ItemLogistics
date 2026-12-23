@@ -10,6 +10,7 @@ import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { tempFolder } from './db-helpers.ts';
 import type { LogLine } from './front-call-helpers.ts';
 import { sql, stock } from './stock-helpers.ts';
+import { addUnit } from './stock-read-helpers.ts';
 
 function report(file: string): LogLine[] {
     const lines: LogLine[] = [];
@@ -87,4 +88,18 @@ test('a file that cannot be read is one warning, and the start goes on', (t) => 
         assert.deepEqual(lines.map(({ level, msg }) => [level, msg]), [['warn', 'Stock counters could not be compared with the records.']], name);
         assert.ok(String(lines[0]!.fields['error']).length > 5);
     }
+});
+
+test('more serial numbers than pieces: one warning, after those of the counters; removed ones and other items do not count', async (t) => {
+    const s = stock(t);
+    const drill = s.reusable('Drill', 2), screws = s.consumable('Screws', 0), gone = s.reusable('Gone', 0), below = s.reusable('Below', -1);
+    for (const serial of ['A', 'B']) addUnit(s.file, drill, serial);
+    addUnit(s.file, drill, 'C', { RetiredAt: '2026-01-05 00:00:00' });
+    for (const item of [screws, gone]) addUnit(s.file, item, 'A');
+    await s.gone(gone);
+    assert.deepEqual([sentences(s.file), Number(s.item(below)['Quantity'])], [[], -1]);
+    sql(s.file, 'UPDATE InventoryItems SET Quantity = 1, LostCount = 1 WHERE Id = ?', drill);
+    const before = s.everything();
+    assert.deepEqual(sentences(s.file), [`Item ${drill} 'Drill': counter says 1 lost, records say 0.`, `Item ${drill} 'Drill': quantity is 1, pieces with a serial number are 2.`]);
+    assert.equal(s.everything(), before);
 });
