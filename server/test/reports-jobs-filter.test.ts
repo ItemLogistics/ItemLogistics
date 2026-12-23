@@ -38,7 +38,7 @@ function jobs(t: { after(fn: () => void): void }): Jobs {
     use('J-2', 20);
     use('J-3', 30);
     const report = (filter: Partial<JobFilter> = {}): Promise<JobSummary[]> =>
-        seed.read((db) => jobReport(db, { ...NO_JOB_FILTER, ...filter }, { lang: 'en', now: MONDAY + 3 * DAY }));
+        seed.read((db) => jobReport(db, { ...NO_JOB_FILTER, ...filter }, { lang: 'en', now: MONDAY + 3 * DAY, deleted: 'Deleted item' }));
     return {
         ...seed, use, report,
         lines: async (filter) => (await report(filter)).flatMap((job) => [

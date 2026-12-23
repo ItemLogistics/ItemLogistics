@@ -7,7 +7,7 @@ import { html, join, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { cultureCompare, sortBy } from '../../../lib/collate.ts';
 import type { Days } from '../query.ts';
-import { pager, PAGERS } from './pagers.ts';
+import { pager, PAGERS, zoneNote } from './pagers.ts';
 
 function resultText(ctx: PageContext, { from, to }: Days, results: number): string {
     const { texts } = ctx;
@@ -25,6 +25,7 @@ export function* activityTab(ctx: PageContext, days: Days, entries: readonly Log
     const byText = cultureCompare(ctx.lang);
     const actions = sortBy(actionText, ([, a], [, b]) => byText(a, b));
     const chosen = days.from !== null || days.to !== null;
+    yield zoneNote(ctx);
     yield html`
     <form method="get" class="card card-body py-2 mb-3 no-print">
         <input type="hidden" name="tab" value="activity" />

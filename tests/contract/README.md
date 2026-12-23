@@ -434,9 +434,9 @@ move, which is a plain change of the records), then `tests/contract/run.sh recor
 
 Some recorded answers are known bugs (#80, #83, #85, #87, #89). The new server (#65) fixes them, so it must not copy
 those answers, and it must not fail the contract for them either.
-`changes.mjs` lists each such change with the answer the new server gives instead (those of the reports are in
-`changes-reports.mjs`); `lib/changes.mjs` reads it. When the route moves, its entries go and `expected/` gets the new
-answers (the Settings page, step 11: 29 entries, 119 records). The new body of a fingerprinted page is a part file in
+`changes.mjs` lists each such change with the answer the new server gives instead; `lib/changes.mjs` reads it. When the
+route moves, its entries go and `expected/` gets the new answers (the Settings page, step 11: 29 entries, 119 records;
+the reports, step 9, were the last, so the list is empty). The new body of a fingerprinted page is a part file in
 `expected/fragments/`, written by hand from the recorded one; `run.sh record` keeps the parts an entry names.
 
 - **Format.** An entry has an `id`, the `issue` that decided it, a one-line `summary`, a `level`, for `must` the `step`

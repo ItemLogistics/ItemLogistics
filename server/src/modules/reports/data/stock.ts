@@ -4,8 +4,8 @@ import { ascending, cultureCompare, sortBy } from '../../../lib/collate.ts';
 import { sortInTurns } from '../../../lib/event-loop.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { isLowStock, KIT, REUSABLE, type ItemType, type ReportItem, type ReportItems } from '../../../stock/items.ts';
-import { membersByKit, shortfalls, type Shortfall } from '../../../stock/kits.ts';
-import { checkedSum } from '../../dashboard/summary.ts';
+import { membersByKit, shortfalls, withoutQuantity, type Shortfall } from '../../../stock/kits.ts';
+import { sumOf } from '../../dashboard/summary.ts';
 
 /** ItemType.ToString, the untranslated text. */
 export type TypeName = 'Consumable' | 'Reusable' | 'Kit';
@@ -21,7 +21,6 @@ export interface StockReport {
     /** By Name (its characters' order) and then Id */
     readonly rows: readonly StockRow[];
     readonly totalItems: number;
-    /** A sum outside an int fails, as in .NET */
     readonly totalQuantity: number;
     readonly lowStockCount: number;
 }
@@ -32,7 +31,7 @@ export function stockReport(stock: ReportItems): StockReport {
         return { item, available, low: isLowStock(item, available) };
     });
     return {
-        rows, totalItems: rows.length, totalQuantity: checkedSum(rows.map((r) => r.item.quantity)),
+        rows, totalItems: rows.length, totalQuantity: sumOf(rows.map((r) => r.item.quantity)),
         lowStockCount: rows.filter((r) => r.low).length,
     };
 }
@@ -50,16 +49,21 @@ export interface IncompleteKit {
     /** 0: the kit has no items yet */
     readonly memberCount: number;
     readonly shortfalls: readonly Shortfall[];
+    /** The items whose quantity per kit is 0 or less, which only a database changed by hand holds */
+    readonly withoutQuantity: readonly ReportItem[];
 }
 
-/** The kits that cannot be put together even once, by name in the language. */
+/**
+ * The kits that cannot be put together even once, by name in the language. A member with a stock below zero gives a
+ * count below zero, which is shown as it is.
+ */
 export function incompleteKits(stock: ReportItems, lang: string): IncompleteKit[] {
     const members = membersByKit(stock, lang);
     const byText = cultureCompare(lang);
-    const kits = stock.items.filter((i) => i.type === KIT).map((kit) => ({ kit, buildable: stock.available.of(kit) })).filter((k) => k.buildable === 0);
+    const kits = stock.items.filter((i) => i.type === KIT).map((kit) => ({ kit, buildable: stock.available.of(kit) })).filter((k) => k.buildable <= 0);
     return sortBy(kits, (a, b) => byText(a.kit.name, b.kit.name)).map(({ kit, buildable }) => {
         const own = members.get(kit.id) ?? [];
-        return { kit, buildable, memberCount: own.length, shortfalls: shortfalls(stock, own) };
+        return { kit, buildable, memberCount: own.length, shortfalls: shortfalls(stock, own), withoutQuantity: withoutQuantity(stock, own) };
     });
 }
 

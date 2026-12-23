@@ -4,9 +4,6 @@
 // changes"). An entry is added or changed only in a reviewed pull request that names its issue and, for a change a
 // user can see, the decision. Only answers that are decided go in here: a text or a status nobody has decided yet
 // stays out, or is at most a 'may' entry that pins only what is decided.
-import reports from './changes-reports.mjs';
-
-export default [
-    // Step 9: reports (changes-reports.mjs)
-    ...reports,
-];
+//
+// None is open: the last ones, the fixes of the reports (step 9), are in expected/.
+export default [];

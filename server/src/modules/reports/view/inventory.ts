@@ -4,7 +4,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
 import type { ReportItem } from '../../../stock/items.ts';
 import { typeName } from '../data/stock.ts';
-import { pager, PAGERS, placeOptions, typeText } from './pagers.ts';
+import { kitOption, pager, PAGERS, placeOptions, typeText } from './pagers.ts';
 
 export interface CountRow {
     readonly item: ReportItem;
@@ -31,7 +31,7 @@ function row(ctx: PageContext, { item, available }: CountRow): Html {
 }
 
 export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[]): Generator<Html> {
-    const { t } = ctx.texts;
+    const { t, tn } = ctx.texts;
     const places = placeOptions(ctx, rows.map((r) => r.item.location));
     yield html`
     <p class="text-muted small no-print">${t('Print this page and walk the warehouse to confirm quantities.')}</p>
@@ -45,7 +45,7 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[]): Gene
             <select id="f-inv-type" aria-label="${t('Type')}" class="form-select form-select-sm w-100">
                 <option value="">${t('All Types')}</option>
                 <option value="Reusable">${t('Reusable')}</option>
-                <option value="Consumable">${t('Consumable')}</option>
+                <option value="Consumable">${t('Consumable')}</option>${kitOption(ctx, rows.values().map((r) => r.item))}
             </select>
         </div>${places.length === 0 ? '' : html`
         <div class="col-6 col-sm-auto">
@@ -82,5 +82,5 @@ export function* inventoryTab(ctx: PageContext, rows: readonly CountRow[]): Gene
             </table>
         </div>${pager(ctx, PAGERS.inventory)}
     </div>
-    <p class="text-muted small mt-3 no-print" id="f-inv-count-bottom">${t('Total: {0} items', rows.length)}</p>`;
+    <p class="text-muted small mt-3 no-print" id="f-inv-count-bottom">${tn(rows.length, 'Total: {0} item', 'Total: {0} items')}</p>`;
 }

@@ -1,6 +1,7 @@
 // The Jobs report (#65 step 9) as JobReportService built it: for each job number, any case (the first spelling is
 // shown), the consumables used, less what came back unused, and the reusables with each of their checkouts; the job
-// with the last activity first. The texts of the filter are searched for anywhere, ignoring case.
+// with the last activity first. What all came back is not listed, nor a job of which nothing else is left to show. The
+// texts of the filter are searched for anywhere, ignoring case.
 import type { Db } from '../../../db/sqlite.ts';
 import { ascending, cultureCompare, descending, sortBy } from '../../../lib/collate.ts';
 import { containsIgnoreCase, upperOrdinal } from '../../../lib/dotnet-case.ts';
@@ -9,7 +10,7 @@ import { efTicks, msToTicks } from '../../../lib/zone.ts';
 import { jobCheckouts, standing, timeOut, type CheckoutRecord, type Standing } from '../../../stock/checkouts.ts';
 import { kitCheckouts, type KitCheckout } from '../../../stock/kits.ts';
 import { jobMovements, usedPieces, type StockMovement } from '../../../stock/movements.ts';
-import { checkedSum } from '../../dashboard/summary.ts';
+import { sumOf } from '../../dashboard/summary.ts';
 import type { JobLines } from '../query.ts';
 import { clientNames, itemNames } from './lookups.ts';
 
@@ -53,10 +54,10 @@ export interface JobSummary {
     readonly reusables: readonly JobReusable[];
 }
 
-/** The pieces of an item that were lost or written off for the job; as every sum of the reports within an int. */
+/** The pieces of an item that were lost or written off for the job. */
 export const units = (item: JobReusable, state: 'Lost' | 'Written off'): number =>
-    checkedSum(item.checkouts.filter((c) => c.standing === state).map((c) => c.quantity));
-export const jobUnits = (job: JobSummary, state: 'Lost' | 'Written off'): number => checkedSum(job.reusables.map((r) => units(r, state)));
+    sumOf(item.checkouts.filter((c) => c.standing === state).map((c) => c.quantity));
+export const jobUnits = (job: JobSummary, state: 'Lost' | 'Written off'): number => sumOf(job.reusables.map((r) => units(r, state)));
 /** The time all checkouts of an item took together, in ticks. */
 export const totalTimeOut = (item: JobReusable): bigint => item.checkouts.reduce((sum, c) => sum + c.duration, 0n);
 
@@ -64,6 +65,8 @@ export interface JobOptions {
     readonly lang: string;
     /** The clock, ms since 1970 */
     readonly now: number;
+    /** The request's text for an item whose row is gone; the filter finds it too */
+    readonly deleted: string;
 }
 
 /** Rows by a key, in the order the keys come first (ToLookup, GroupBy). */
@@ -102,7 +105,7 @@ const isShown = (c: CheckoutRecord, show: JobLines): boolean => {
         || (show === 'Lost' && state === 'Lost') || (show === 'WrittenOff' && state === 'Written off');
 };
 
-export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOptions): Promise<JobSummary[]> {
+export async function jobReport(db: Db, filter: JobFilter, { lang, now, deleted }: JobOptions): Promise<JobSummary[]> {
     const checkouts = await byJob(await jobCheckouts(db));
     const movements = await byJob(await jobMovements(db));
     const kits = await byJob([...(await kitCheckouts(db)).values()].filter((k) => k.jobNumber !== null));
@@ -110,7 +113,7 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOpt
     const byText = cultureCompare(lang);
     const nowTicks = msToTicks(now);
 
-    const nameOf = (itemId: number): string => items.get(itemId)?.name ?? 'Deleted item';
+    const nameOf = (itemId: number): string => items.get(itemId)?.name ?? deleted;
     const clientOf = (clientId: number | null): string | null => (clientId === null ? null : clients.get(clientId)?.name ?? null);
     const isItem = (itemId: number): boolean => matches(filter.item, nameOf(itemId)) || matches(filter.item, items.get(itemId)?.sku ?? null);
     const isClient = (who: string | null, clientId: number | null): boolean => {
@@ -121,10 +124,10 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOpt
 
     const consumables = (rows: readonly StockMovement[]): JobConsumable[] => {
         const client = (m: StockMovement): string | null => (m.clientId === null ? null : clientOf(m.clientId) ?? m.usedBy);
-        const used = [...groupBy(rows, (m) => JSON.stringify([m.itemId, m.clientId, client(m)])).values()].map((group) => ({
-            itemName: nameOf(group[0]!.itemId), quantityUsed: checkedSum(group.map(usedPieces)), client: client(group[0]!),
-        }));
-        return sortBy(used, (a, b) => byText(a.itemName, b.itemName), (a, b) => byText(a.client, b.client));
+        const lines = [...groupBy(rows, (m) => JSON.stringify([m.itemId, m.clientId, client(m)])).values()].map((group) => ({
+            itemName: nameOf(group[0]!.itemId), quantityUsed: sumOf(group.map(usedPieces)), client: client(group[0]!),
+        })).filter(({ quantityUsed }) => quantityUsed > 0);
+        return sortBy(lines, (a, b) => byText(a.itemName, b.itemName), (a, b) => byText(a.client, b.client));
     };
     const reusables = (rows: readonly CheckoutRecord[]): JobReusable[] => {
         const taken = [...groupBy(rows, (c) => c.itemId)].map(([itemId, group]) => ({
@@ -158,12 +161,13 @@ export async function jobReport(db: Db, filter: JobFilter, { lang, now }: JobOpt
         const isWholeJob = filter.client === null || (takers.length > 0 && takers.every((yes) => yes));
         const shownMovements = filter.show === 'All' || filter.show === 'Used'
             ? moved.filter((m) => isItem(m.itemId) && (isWholeJob || isUsedByClient(m))) : [];
-        if (shownCheckouts.length === 0 && shownMovements.length === 0) continue;
+        const used = consumables(shownMovements);
+        if (shownCheckouts.length === 0 && used.length === 0) continue;
 
         const times = [...out.map((c) => c.checkedInAt ?? c.checkedOutAt), ...moved.map((m) => m.timestamp)].map((at) => ({ at, ticks: efTicks(at) }));
         const last = times.reduce((a, b) => (b.ticks > a.ticks ? b : a));
         jobs.push({
-            job: { jobNumber, lastActivityAt: last.at, consumables: consumables(shownMovements), reusables: reusables(shownCheckouts) }, last: last.ticks,
+            job: { jobNumber, lastActivityAt: last.at, consumables: used, reusables: reusables(shownCheckouts) }, last: last.ticks,
         });
     }
     return sortBy(jobs, (a, b) => descending(a.last, b.last)).map(({ job }) => job);

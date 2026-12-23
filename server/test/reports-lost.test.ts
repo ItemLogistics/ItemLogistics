@@ -32,7 +32,7 @@ test('the row of a written-off piece says who had it and who wrote it off, and i
     assert.equal(rows.length, 1);
     assert.deepEqual([rows[0]!.itemName, rows[0]!.lastCheckedOutBy, rows[0]!.jobNumber, rows[0]!.notes, rows[0]!.writtenOffBy],
         ['Drill', 'Sam', 'J-7', 'fell into the river', 'kim']);
-    const jobs = await seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang: 'en', now: Date.UTC(2026, 3, 2) }));
+    const jobs = await seed.read((db) => jobReport(db, NO_JOB_FILTER, { lang: 'en', now: Date.UTC(2026, 3, 2), deleted: 'Deleted item' }));
     assert.deepEqual(jobs.map((j) => [jobUnits(j, 'Lost'), jobUnits(j, 'Written off')]), [[0, 1]]);
 });
 

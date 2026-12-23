@@ -17,7 +17,7 @@ test('returning two of five leaves three out: the job and the client\'s history 
     seed.add('CheckoutRecords', { ...shared, Quantity: 3 });
     seed.add('CheckoutRecords', { ...shared, Quantity: 2, CheckedInAt: '2026-03-02 10:00:00' });
 
-    const jobs = await seed.read((db) => jobReport(db, { ...NO_JOB_FILTER, jobNumber: 'J-100' }, { lang: 'en', now: NOW }));
+    const jobs = await seed.read((db) => jobReport(db, { ...NO_JOB_FILTER, jobNumber: 'J-100' }, { lang: 'en', now: NOW, deleted: 'Deleted item' }));
     assert.equal(jobs.length, 1);
     assert.equal(jobs[0]!.reusables.length, 1);
     const lines = jobs[0]!.reusables[0]!.checkouts;

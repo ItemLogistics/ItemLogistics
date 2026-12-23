@@ -5,7 +5,7 @@ import type { PageContext } from '../../../pages/context.ts';
 import { html, type Html } from '../../../pages/html.ts';
 import { daysBetween } from '../../../lib/zone.ts';
 import { typeName, type StockReport, type StockRow } from '../data/stock.ts';
-import { pager, PAGERS, typeText } from './pagers.ts';
+import { kitOption, pager, PAGERS, typeText } from './pagers.ts';
 
 /** An expiry up to so many days ahead is marked. */
 const SOON_DAYS = 30;
@@ -56,7 +56,7 @@ export function* stockTab(ctx: PageContext, report: StockReport, today: string):
             <select id="f-stock-type" aria-label="${t('Type')}" class="form-select form-select-sm w-100">
                 <option value="">${t('All Types')}</option>
                 <option value="Reusable">${t('Reusable')}</option>
-                <option value="Consumable">${t('Consumable')}</option>
+                <option value="Consumable">${t('Consumable')}</option>${kitOption(ctx, report.rows.values().map((r) => r.item))}
             </select>
         </div>
         <div class="col-6 col-sm-auto d-flex align-items-center">

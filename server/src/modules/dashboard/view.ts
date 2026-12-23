@@ -7,6 +7,7 @@ import { html, join, num, type Html } from '../../pages/html.ts';
 import { frameFlags } from '../../pages/layout/flags.ts';
 import { layout } from '../../pages/layout/index.ts';
 import { utcTime } from '../../pages/utc-time.ts';
+import { REPORT_READERS } from '../reports/tabs.ts';
 import type { DashboardSummary } from './summary.ts';
 
 const OVERDUE_DAYS = 7;
@@ -57,8 +58,8 @@ const location = (value: string | null): Html | string =>
     value === null || value === '' ? '' : html`
                                             <div class="text-muted" style="font-size:0.75rem">${value}</div>`;
 
-/** The links to the reports are there while the Reports module is on. */
-const reports = (ctx: PageContext): boolean => frameFlags(ctx).reportsOn;
+/** The links to the reports are there while the Reports module is on, for the roles that may open them. */
+const reports = (ctx: PageContext): boolean => frameFlags(ctx).reportsOn && REPORT_READERS.some((role) => isInRole(ctx, role));
 
 function counts(ctx: PageContext, s: DashboardSummary): Html {
     const { t } = ctx.texts;

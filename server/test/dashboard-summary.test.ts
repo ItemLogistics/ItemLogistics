@@ -2,14 +2,14 @@
 // ReportService.GetDashboardSummaryAsync and the entities on a test database: what is available of each item type
 // (kits with negative and missing members, a per-kit quantity of 0, a kit inside a kit), low stock, the order of each
 // list with equal keys, the open checkouts' days and names (a gone item, a blank last name), the lost ones' order, the
-// newest 10 activity rows without the first admin's on a provider-hosted site, a sum beyond the int range, and dates and
-// ints EF did not write, read as EF reads them.
+// newest 10 activity rows without the first admin's on a provider-hosted site, and dates and ints EF did not write, read
+// as EF reads them. Sums beyond the int range are in sums.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isHosted } from '../src/activity/recent.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { moment } from '../src/lib/ef-date.ts';
-import { checkedSum, dashboardSummary, displayName } from '../src/modules/dashboard/summary.ts';
+import { dashboardSummary, displayName } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -78,7 +78,7 @@ test('available: reusable at least 0 (int arithmetic), consumable as it is, kits
         [1, 0, -3, 7, 1, 0, -1, 0, 1, 0, 0, 0, 2_147_483_647, 0, 0, -2_147_483_648, 0]);
 });
 
-test('the parts: the time of a column to 100 ns, the checked sum, the client\'s name, the hosted switch, the binary order', () => {
+test('the parts: the time of a column to 100 ns, the client\'s name, the hosted switch, the binary order', () => {
     assert.deepEqual(moment('2025-11-30 21:07:00.1234567'), { key: '2025-11-30 21:07:00.1234567', ms: Date.UTC(2025, 10, 30, 21, 7, 0, 123) });
     assert.deepEqual(moment('2025-11-30T21:07:00Z'), { key: '2025-11-30 21:07:00.0000000', ms: Date.UTC(2025, 10, 30, 21, 7) });
     assert.equal(moment('0001-01-01 00:00:00').key, '0001-01-01 00:00:00.0000000');
@@ -97,9 +97,6 @@ test('the parts: the time of a column to 100 ns, the checked sum, the client\'s 
     assert.deepEqual([12.0000001, -2.9, '7 pcs', '', 'x', 5n].map((v) => int32(v, 'Quantity')), [12, -2, 7, 0, 0, 5]);
     assert.throws(() => int32(2 ** 31, 'Quantity'), RangeError);
     assert.throws(() => int32(null, 'Quantity'), RangeError);
-    assert.equal(checkedSum([2_147_483_647, -1, 1]), 2_147_483_647);
-    assert.throws(() => checkedSum([2_147_483_647, 1]), /overflow/);
-    assert.throws(() => checkedSum([-2_147_483_648, -1]), /overflow/);
     assert.equal(displayName('Ada', '   '), 'Ada');
     assert.equal(displayName('Ada', null), 'Ada');
     assert.equal(displayName('Ada', '​'), 'Ada ​');
@@ -168,43 +165,19 @@ test('the lost checkouts: newest first by their return time, else their checkout
     ]);
 });
 
-test('the activity: the newest 10, on a provider-hosted site without the first admin\'s rows, so fewer can show', async (t) => {
+test('the activity: the newest 10, on a provider-hosted site the newest 10 that are not the first admin\'s', async (t) => {
     const file = signinDb(t);
-    for (let i = 0; i < 12; i++)
+    for (let i = 0; i < 18; i++)
         sql(file, 'INSERT INTO ActivityLogs (UserId, Username, Action, Details, Timestamp) VALUES (?, ?, ?, ?, ?)',
-            i % 3 === 0 ? 1 : i % 3 === 1 ? 2 : null, `u${i}`, 'Login', i === 11 ? null : `d${i}`, efText(NOW - (12 - i) * 60_000));
+            i % 3 === 0 ? 1 : i % 3 === 1 ? 2 : null, `u${i}`, 'Login', i === 17 ? null : `d${i}`, efText(NOW - (18 - i) * 60_000));
     const all = await summary(file);
-    assert.deepEqual(all.activity.map((r) => r.username), ['u11', 'u10', 'u9', 'u8', 'u7', 'u6', 'u5', 'u4', 'u3', 'u2']);
-    assert.deepEqual([all.activity[0]!.details, all.activity[1]!.details], [null, 'd10']);
+    assert.deepEqual(all.activity.map((r) => r.username), ['u17', 'u16', 'u15', 'u14', 'u13', 'u12', 'u11', 'u10', 'u9', 'u8']);
+    assert.deepEqual([all.activity[0]!.details, all.activity[1]!.details], [null, 'd16']);
     const hosted = await summary(file, true);
-    // Alex (Id 1) is the first admin: u9, u6, u3 go, and nothing older comes in their place
-    assert.deepEqual(hosted.activity.map((r) => r.username), ['u11', 'u10', 'u8', 'u7', 'u5', 'u4', 'u2']);
+    // Alex (Id 1) is the first admin: u15, u12, u9 and u6 go and older rows come in their place; u17, u14 ... have no user and stay
+    assert.deepEqual(hosted.activity.map((r) => r.username), ['u17', 'u16', 'u14', 'u13', 'u11', 'u10', 'u8', 'u7', 'u5', 'u4']);
     sql(file, 'UPDATE Users SET Role = 1 WHERE Id = 1');
-    assert.equal((await summary(file, true)).activity.length, 10);
-});
-
-test('a sum beyond the int range fails, as the checked Sum of .NET', async (t) => {
-    const file = signinDb(t);
-    addItem(file, 'A', { quantity: 2_147_483_647 });
-    addItem(file, 'B', { quantity: 1 });
-    await assert.rejects(summary(file), /overflow/);
-    sql(file, 'UPDATE InventoryItems SET Quantity = 0 WHERE Name = ?', 'B');
-    const drill = addItem(file, 'C', { type: REUSABLE, quantity: 0 });
-    checkout(file, drill, '2025-01-01 00:00:00', { quantity: 2_147_483_647 });
-    checkout(file, drill, '2025-01-02 00:00:00', { quantity: 2_147_483_647 });
-    await assert.rejects(summary(file), /overflow/);
-});
-
-test('the items are summed by Name and then Id, as .NET summed them, so the running sum fails as it did there', async (t) => {
-    const file = signinDb(t);
-    // Id order would give 2147483647 - 1 + 1; Name order (A, B, C) goes past the int range first
-    addItem(file, 'A', { quantity: 2_147_483_647 });
-    addItem(file, 'C', { quantity: -1 });
-    addItem(file, 'B', { quantity: 1 });
-    await assert.rejects(summary(file), /overflow/);
-    // and the mirror: Id order would fail (A, then C), Name order (A, B, C) stays in the range
-    sql(file, 'UPDATE InventoryItems SET Quantity = CASE Name WHEN \'C\' THEN 1 ELSE -1 END WHERE Name IN (\'B\', \'C\')');
-    assert.equal((await summary(file)).totalQuantity, 2_147_483_647);
+    assert.deepEqual((await summary(file, true)).activity, all.activity);
 });
 
 test('every item is read, also past the first page of 1,000', async (t) => {

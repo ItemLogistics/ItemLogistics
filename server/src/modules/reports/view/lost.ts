@@ -6,12 +6,12 @@ import { attrs, html, type Html } from '../../../pages/html.ts';
 import { utcTime } from '../../../pages/utc-time.ts';
 import { isBlank } from '../../../lib/dotnet-case.ts';
 import type { Days } from '../query.ts';
-import { pager, PAGERS, periodText } from './pagers.ts';
+import { pager, PAGERS, periodText, zoneNote } from './pagers.ts';
 
 function writtenOffHead(ctx: PageContext, days: Days, total: number): Html {
     const { t, tn } = ctx.texts;
     const period = periodText(ctx.texts, days);
-    return html`
+    return html`${zoneNote(ctx)}
 <form method="get" class="card card-body py-2 mb-3 no-print">
     <input type="hidden" name="tab" value="lost" />
     <input type="hidden" name="show" value="writtenoff" />
@@ -43,7 +43,9 @@ function lostHead(ctx: PageContext, total: number): Html {
     <i class="bi bi-check-circle me-1"></i> <strong>${t('No lost items recorded.')}</strong>
 </div>` : html`
 <div class="alert alert-danger mb-4">
-    <i class="bi bi-x-circle me-1"></i> ${THtml('<strong>{0} items</strong> marked as lost.', total)}
+    <i class="bi bi-x-circle me-1"></i> ${total === 1
+    ? THtml('<strong>{0} piece</strong> marked as lost.', total)
+    : THtml('<strong>{0} pieces</strong> marked as lost.', total)}
 </div>`;
 }
 

@@ -43,16 +43,6 @@ test('a day the app did not write is read, of an item and of a maintenance plan'
     assert.throws(() => dayColumn('soon'), RangeError);
 });
 
-test('the total of Stock Levels fails outside an int, in the order of the rows, as in .NET', async (t) => {
-    const seed = reportDb(t);
-    seed.add('InventoryItems', { Name: 'a', Quantity: 2_147_483_647 });
-    seed.add('InventoryItems', { Name: 'c', Quantity: 1 });
-    const over = await items(seed);
-    assert.throws(() => stockReport(over), RangeError);
-    seed.add('InventoryItems', { Name: 'b', Quantity: -1 });
-    assert.equal(stockReport(await items(seed)).totalQuantity, 2_147_483_647);
-});
-
 for (const lang of LANGUAGES)
     test(`Take Inventory goes by location and name in the language, without a location first (${lang})`, async (t) => {
         const seed = reportDb(t);
@@ -87,7 +77,23 @@ for (const lang of LANGUAGES)
         assert.deepEqual(kits.map((k) => [k.kit.name, k.buildable, k.memberCount]), [['Äste', 0, 1], ['empty', 0, 0], ['Zubehör', 0, 5]]);
         assert.deepEqual(kits[2]!.shortfalls.map((s) => [s.item.name, s.perKit, s.available, s.short]), [['Äpfel', 5, 2, 3], ['apple', 5, 2, 3], ['Drill', 1, 0, 1]]);
         assert.deepEqual(kits[1]!.shortfalls, []);
+        assert.ok(kits.every((k) => k.withoutQuantity.length === 0));
     });
+
+// The app writes neither: a quantity per kit is at least 1, and a stock never falls below 0
+test('Incomplete Kits names a member without a quantity per kit, and has a kit that comes out below zero', async (t) => {
+    const seed = reportDb(t);
+    for (const [Id, Name, Quantity] of [[1, 'fuel', -3], [2, 'spare', 2], [3, 'rope', 1]] as const) seed.add('InventoryItems', { Id, Name, Quantity });
+    for (const [Id, Name] of [[10, 'minus'], [11, 'zero']] as const) seed.add('InventoryItems', { Id, Name, ItemType: KIT });
+    const member = (KitItemId: number, ComponentItemId: number, Quantity: number): number => seed.add('KitComponents', { KitItemId, ComponentItemId, Quantity });
+    member(10, 1, 1);
+    member(11, 2, 0);
+    member(11, 1, -1);
+    member(11, 3, 4);
+    const kits = incompleteKits(await items(seed), 'en');
+    assert.deepEqual(kits.map((k) => [k.kit.name, k.buildable, k.shortfalls.map((s) => [s.item.name, s.short]), k.withoutQuantity.map((i) => i.name)]),
+        [['minus', -3, [['fuel', 4]], []], ['zero', 0, [['rope', 3]], ['fuel', 'spare']]]);
+});
 
 test('Reconciliation lists the kits that came back uncounted, the last first, with what is still open', async (t) => {
     const seed = reportDb(t);
