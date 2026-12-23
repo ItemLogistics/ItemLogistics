@@ -120,6 +120,86 @@
         var at = field.hasAttribute('data-key-at') ? +field.getAttribute('data-key-at') : -Infinity;
         return now - at < GAP ? field.getAttribute('data-key-before') : null;
     };
+
+    // A field that takes the scans typed into it itself ("Where to", the job number of scan-list.js): it gets back what it
+    // had and the code goes to on.scan. A scan as above: at least three keys less than GAP apart, then Enter.
+    // on.state(): what the field has now; on.back(state): puts it back. on.typed(): optional, the field was changed; what it
+    // gives back is undone for the keys of a scan (#8).
+    // on.scan(code, early, decided): early: the keys typed at the end of the field less than SAME before the scan ('' for
+    // none). They may be its first keys, which a scanner sent slowly, or typed by hand just before it. The field keeps
+    // them until decided(n) says that the last n of them belong to the code (#68). decided gives back on.left(): true if the
+    // field, left while this was open (undecided), still has what was typed over or emptied by hand.
+    window.scanKeys.field = function (field, on) {
+        // keys: the last ones, { key, at, first (GAP or more after the key before), state, after: the text with it, undo },
+        // those before the last first one no older than SAME before it. begun: when the first key was typed that no pause of SAME came after.
+        var keys = [], begun = 0, deciding = 0;
+        function start() { var i = keys.length - 1; while (i > 0 && !keys[i].first) i--; return i; }
+        function text(some) { return some.map(function (k) { return k.key; }).join(''); }
+        function undo(some) { some.slice().reverse().forEach(function (k) { k.undo.splice(0).reverse().forEach(function (u) { u(); }); }); }
+        // Typed at the end of what the field had, also over a selection that went to its end (Tab selects the whole text)
+        function atEnd(k) { return !!k.after && k.after === k.state.value.slice(0, k.after.length - 1) + k.key; }
+        // The keys just before the scan, each typed at the end, with nothing else changed between them
+        function before(from) {
+            var i = from;
+            while (i > 0 && atEnd(keys[i - 1]) && keys[i].state.value === keys[i - 1].after) i--;
+            return keys.slice(i, from);
+        }
+        // All keys typed since the last pause may still be those of a scan whose Enter comes
+        function open(now) {
+            if (!keys.length) return false;
+            var from = start(), quiet = now - keys[keys.length - 1].at;
+            var coming = quiet < (keys.length - from >= LEAST ? SAME : GAP);
+            return begun > (coming ? keys[from].at : now) - SAME;
+        }
+        field.addEventListener('input', function () {
+            var back = on.typed && on.typed(), last = keys[keys.length - 1];
+            if (!last) return;
+            if (last.after === undefined) last.after = field.value;
+            if (back) last.undo.push(back);
+        });
+        if (on.scan) field.setAttribute('data-own-scans', '');
+        if (on.scan) field.addEventListener('keydown', function (e) {
+            var last = keys[keys.length - 1], fast = !!last && e.timeStamp - last.at < GAP;
+            if (e.key === 'Enter') {
+                var from = start(), scan = keys.slice(from), early = fast && scan.length >= LEAST ? before(from) : null;
+                keys = [];
+                if (!early) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                on.back(scan[0].state);
+                undo(scan);
+                deciding += early.length ? 1 : 0;
+                field.blur();
+                if (!early.length) { on.scan(text(scan), ''); return; }
+                var said = false;
+                on.scan(text(scan), text(early), function (n) {
+                    if (said) return false;
+                    said = true;
+                    deciding--;
+                    var own = n ? early.slice(-n) : [];
+                    // Not over what came into the field meanwhile
+                    if (n && field.value === scan[0].state.value) on.back(own[0].state);
+                    undo(own);
+                    return !undecided() && !!on.left && on.left();
+                });
+                return;
+            }
+            // Corrected by hand: what was typed before is no scan
+            if (e.key === 'Backspace' || e.key === 'Delete') { keys = []; return; }
+            if (!e.key || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+            if (!last || e.timeStamp - last.at >= SAME) begun = e.timeStamp;
+            if (!fast) keys = keys.filter(function (k) { return e.timeStamp - k.at < SAME; });
+            keys.push({ key: e.key, at: e.timeStamp, first: !fast, state: on.state(), undo: [] });
+        });
+        // The Enter of a scan has come, but not yet the answer which of the early keys belong to it
+        function undecided() { return deciding > 0; }
+        // A promise for when the keys typed last are those of a scan that was taken, or typed by hand for certain
+        function ended() {
+            return !undecided() && !open(performance.now()) ? Promise.resolve()
+                : new Promise(function (resolve) { setTimeout(resolve, 20); }).then(ended);
+        }
+        return { undecided: undecided, ended: ended };
+    };
     window.scanKeys.reader = reader;
     window.scanKeys.kind = kind;
 }());

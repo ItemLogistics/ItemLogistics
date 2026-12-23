@@ -338,7 +338,7 @@ test('the camera: the maker\'s code beside a known label gets a quiet line, no s
     await settled();
     assert.deepEqual([played, scans.waiting()], [['ok'], 1], 'held, and waited for when the window closes');
     await scans.settled();
-    assert.deepEqual([played, alertBox.textContent, scans.waiting(), alerts.at(-1)[1]], [['ok', 'bad'], EAN + QUIET + 'XX-1: No item found.', 0, 'danger']);
+    assert.deepEqual([played, alertBox.textContent, scans.waiting(), alerts.at(-1)[1]], [['ok', 'bad'], EAN + QUIET + 'XX-1: No item found.', 0, 'info']);
 });
 
 test('the camera: a list booked before the maker\'s code\'s moment is over keeps its message; no quiet line comes after it (#68)', async () => {
@@ -475,8 +475,8 @@ test('the camera: the codes still in the picture when a label counts are those o
 
 test('the camera: the format of a code as zbar names it, as BarcodeDetector does', () => {
     const { zbarFormat } = load(['barcode-scanner.js']).BarcodeScanner;
-    assert.deepEqual(['ZBAR_EAN13', 'ZBAR_UPCE', 'ZBAR_ISBN13', 'ZBAR_CODE128', 'ZBAR_QRCODE', 'ZBAR_CODE39'].map(zbarFormat),
-        ['ean_13', 'upc_e', 'ean_13', 'code_128', 'qr_code', 'code39']);
+    assert.deepEqual(['ZBAR_EAN13', 'ZBAR_UPCE', 'ZBAR_ISBN13', 'ZBAR_CODE128', 'ZBAR_QRCODE', 'ZBAR_CODE39', 'ZBAR_I25', 'ZBAR_DATABAR', 'ZBAR_DATABAR_EXP'].map(zbarFormat),
+        ['ean_13', 'upc_e', 'ean_13', 'code_128', 'qr_code', 'code39', 'itf', 'databar', 'databar_exp']);
 });
 
 test('the search field: emptied when a code typed into it is in the list, and when the switch is used', async () => {

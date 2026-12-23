@@ -39,20 +39,20 @@ export async function signInAgain(page){ const p=await page.context().newPage();
 const cdps=new WeakMap(), lastKey=new WeakMap();
 const keyOf=c=>/[a-z]/i.test(c)?{code:'Key'+c.toUpperCase(),vk:c.toUpperCase().charCodeAt(0)}:/[0-9]/.test(c)?{code:'Digit'+c,vk:c.charCodeAt(0)}:c==='-'?{code:'Minus',vk:189}:c==='.'?{code:'Period',vk:190}:c===' '?{code:'Space',vk:32}:c==='/'?{code:'Slash',vk:191}:null;
 export async function scanKeys(page,code,gap=4){
-  if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page));
   await page.waitForTimeout(Math.max(0,(lastKey.get(page)??0)+250-Date.now()));
-  const cdp=cdps.get(page); const t0=Date.now()/1000; let i=0; const sent=[];
-  const at=()=>t0+(i++)*gap/1000;
-  for(const c of code){
-    const k=keyOf(c); if(!k) throw new Error('scanKeys: no key for '+JSON.stringify(c));
-    const base={key:c,code:k.code,windowsVirtualKeyCode:k.vk,nativeVirtualKeyCode:k.vk};
-    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text:c,unmodifiedText:c,...base,timestamp:at()}));
-    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...base,timestamp:at()}));
+  const t0=Date.now(); await sendKeys(page,[...code,'Enter'].map((key,i)=>[key,t0+2*i*gap]),gap);
+}
+// sendKeys(page, [[key, its time in ms (Date.now())], ...], held): the keys at their times, each held down for `held` ms
+export async function sendKeys(page,keys,held=4){
+  if(!cdps.has(page)) cdps.set(page,await page.context().newCDPSession(page));
+  const cdp=cdps.get(page), sent=[];
+  for(const [c,at] of keys){
+    const k=c==='Enter'?{code:'Enter',vk:13}:keyOf(c); if(!k) throw new Error('scanKeys: no key for '+JSON.stringify(c));
+    const base={key:c,code:k.code,windowsVirtualKeyCode:k.vk,nativeVirtualKeyCode:k.vk}, text=c==='Enter'?'\r':c;
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text,unmodifiedText:text,...base,timestamp:at/1000}));
+    sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...base,timestamp:(at+held)/1000}));
   }
-  const enter={key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13};
-  sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyDown',text:'\r',unmodifiedText:'\r',...enter,timestamp:at()}));
-  sent.push(cdp.send('Input.dispatchKeyEvent',{type:'keyUp',...enter,timestamp:at()}));
-  await Promise.all(sent); lastKey.set(page,Math.max(Date.now(),at()*1000));
+  await Promise.all(sent); lastKey.set(page,Math.max(Date.now(),keys.at(-1)[1]+2*held));
 }
 // hold(page, what, then): requests to `what` wait in the browser until go(), then go on (or whatever `then` does with them).
 // come: the first one is there (or a minute is over, and the checks after it fail). off(): later ones are not held.
