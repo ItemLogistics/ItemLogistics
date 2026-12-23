@@ -51,8 +51,9 @@ test('from an empty folder: sets up the database, opens the port on IPv4 and IPv
     assert.equal(rows(join(data, 'inventory.db'), 'SELECT count(*) AS n FROM Users')[0]!['n'], 0);
     const said = running.lines().filter((l) => l['names'] !== undefined);
     assert.deepEqual(said.map((l) => l['level']), ['warn']);
-    // The test runner has names of its own
-    assert.deepEqual(String(said[0]!['names']).split(', ').filter((n) => !n.startsWith('NODE_TEST_')), ['NODE_EXTRA', 'NODE_NO_WARNINGS']);
+    // Others may be set around the tests: by the test runner, in a container by the Node image
+    const names = String(said[0]!['names']).split(', ');
+    assert.ok(['NODE_EXTRA', 'NODE_NO_WARNINGS'].every((n) => names.includes(n)), names.join());
     assert.ok(!running.stdout().includes('a-secret'));
     const order = running.lines().map((l) => String(l['msg']));
     assert.equal(order[0], 'starting');
