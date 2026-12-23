@@ -20,11 +20,12 @@
 (function () {
     'use strict';
 
-    // Retail/inventory formats we care about. Names match the BarcodeDetector spec.
-    var FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'qr_code'];
+    // Retail/inventory formats we care about, and those of serial number stickers (Code 39, Data Matrix). Names match the
+    // BarcodeDetector spec. zbar reads all of them but Data Matrix, which needs a browser that knows it.
+    var FORMATS = ['upc_a', 'upc_e', 'ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'data_matrix'];
     // zbar names the formats its own way (ZBAR_EAN13); the others as BarcodeDetector does. ISBN is an EAN-13. DataBar has
     // no name there: databar, databar_exp.
-    var ZBAR = { I25: 'itf', EAN13: 'ean_13', ISBN13: 'ean_13', ISBN10: 'ean_13', EAN8: 'ean_8', UPCA: 'upc_a', UPCE: 'upc_e', CODE128: 'code_128', QRCODE: 'qr_code' };
+    var ZBAR = { I25: 'itf', EAN13: 'ean_13', ISBN13: 'ean_13', ISBN10: 'ean_13', EAN8: 'ean_8', UPCA: 'upc_a', UPCE: 'upc_e', CODE128: 'code_128', CODE39: 'code_39', QRCODE: 'qr_code' };
     function zbarFormat(type) { var name = String(type || '').replace(/^ZBAR_/, ''); return ZBAR[name] || name.toLowerCase(); }
     // A single camera picture can be misread, and the wrong number can even have a valid check digit. A code counts
     // once it was read this often, each time from a new picture. Not in a row: with two codes on a label, the

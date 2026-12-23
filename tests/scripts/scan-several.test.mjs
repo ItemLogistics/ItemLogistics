@@ -476,7 +476,7 @@ test('the camera: the codes still in the picture when a label counts are those o
 test('the camera: the format of a code as zbar names it, as BarcodeDetector does', () => {
     const { zbarFormat } = load(['barcode-scanner.js']).BarcodeScanner;
     assert.deepEqual(['ZBAR_EAN13', 'ZBAR_UPCE', 'ZBAR_ISBN13', 'ZBAR_CODE128', 'ZBAR_QRCODE', 'ZBAR_CODE39', 'ZBAR_I25', 'ZBAR_DATABAR', 'ZBAR_DATABAR_EXP'].map(zbarFormat),
-        ['ean_13', 'upc_e', 'ean_13', 'code_128', 'qr_code', 'code39', 'itf', 'databar', 'databar_exp']);
+        ['ean_13', 'upc_e', 'ean_13', 'code_128', 'qr_code', 'code_39', 'itf', 'databar', 'databar_exp']);
 });
 
 test('the search field: emptied when a code typed into it is in the list, and when the switch is used', async () => {
