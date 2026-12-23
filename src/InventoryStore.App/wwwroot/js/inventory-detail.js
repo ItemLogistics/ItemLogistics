@@ -752,23 +752,16 @@ async function openEditModal(id) {
     _editModal.show();
 
     try {
-        const res = await fetch(`/Inventory?handler=EditItemData&id=${id}`);
-        const data = await res.json();
+        const data = await apiGet('/api/inventory/form-data?item=' + id);
         if (opening !== _editOpening) return;
-        if (data.success) {
-            populateEditForm(data);
-            setEditReady(true);
-            document.getElementById('edit-loading').classList.add('d-none');
-            document.getElementById('edit-form').classList.remove('d-none');
-        } else {
-            showEditAlert(data.error || t('Failed to load item.'), 'danger');
-            document.getElementById('edit-loading').classList.add('d-none');
-        }
-    } catch {
+        populateEditForm(data);
+        setEditReady(true);
+        document.getElementById('edit-form').classList.remove('d-none');
+    } catch (msg) {
         if (opening !== _editOpening) return;
-        showEditAlert(t('Network error loading item.'), 'danger');
-        document.getElementById('edit-loading').classList.add('d-none');
+        showEditAlert(typeof msg === 'string' ? msg : t('Failed to load item.'), 'danger');
     }
+    document.getElementById('edit-loading').classList.add('d-none');
 }
 
 function populateEditForm(data) {

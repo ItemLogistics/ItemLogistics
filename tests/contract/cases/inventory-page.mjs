@@ -1,5 +1,5 @@
 // The Inventory page asked in odd ways, its alias and the old edit address (#65 step 10h), recorded from .NET before the
-// page moves. What the list shows is in cases/pages.mjs and in the write area inventory-data; the plain page of every role
+// page moved. What the list shows is in cases/pages.mjs and in the write area inventory-data; the plain page of every role
 // is in cases/fingerprints.mjs.
 import { FIXTURES as F } from '../lib/fixtures.mjs';
 

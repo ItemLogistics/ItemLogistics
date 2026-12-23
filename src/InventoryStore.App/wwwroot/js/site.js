@@ -252,7 +252,7 @@ window.compareSortKeys = function (a, b, ascending) {
 };
 
 // Maps a GHS pictogram name (e.g. "Flammable") to its bundled symbol path. Keep in sync with
-// the server-side GhsPictograms helper.
+// server/src/modules/inventory/pictograms.ts, which draws the list.
 window.ghsPictogramImg = function (name) {
     if (!name) return null;
     var n = String(name).toLowerCase();

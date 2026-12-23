@@ -12,7 +12,7 @@ import { nextDueDate } from './maintenance-due.ts';
 /** How itemType is written: its number, or its name as the item window reads it. */
 export type TypeAs = 'number' | 'name';
 const TYPE_NAMES = ['Consumable', 'Reusable', 'Kit'] as const;
-const typeJson = (type: ItemType, as: TypeAs): Json => (as === 'name' ? TYPE_NAMES[type] : type);
+export const typeJson = (type: ItemType, as: TypeAs): Json => (as === 'name' ? TYPE_NAMES[type] : type);
 
 /** The item's checkout records that match, as JSON, in the given order; equal times as SQLite gives them. */
 const records = (db: Db, item: StockItem, where: string, order: string): Json[] =>

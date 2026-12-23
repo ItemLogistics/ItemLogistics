@@ -44,7 +44,7 @@ rev() { git -C "$1" rev-parse --short HEAD 2>/dev/null || echo "no git"; }
 echo "baseline: $baseline ($(rev "$baseline")) on $a; this: $root ($(rev "$root")$(git -C "$root" status --porcelain 2>/dev/null | grep -q . && echo ", changed")) on $b"
 failed=0
 node "$H/sessions.mjs" "http://127.0.0.1:$a" "http://127.0.0.1:$b" || failed=1
-# before valuation.mjs and v1.mjs add their 20,000 items, so the pages measure the frame, not a long item list
+# before valuation.mjs and v1.mjs add their 20,000 items, so the page measures the frame, not a long item list
 node "$H/pages.mjs" "http://127.0.0.1:$a" "http://127.0.0.1:$b" || failed=1
 node "$H/notify.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1
 node "$H/valuation.mjs" "http://127.0.0.1:$a" "$data/$a" "http://127.0.0.1:$b" "$data/$b" || failed=1

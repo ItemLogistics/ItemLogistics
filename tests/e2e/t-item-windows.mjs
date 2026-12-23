@@ -4,6 +4,7 @@
 // stays open; it cannot be closed while a request runs, and says so when no answer came; a file that is too large is not
 // sent, a double click sends once, and a file and a delete that work lead to the list with its message. If loading that list is
 // stopped, the window is free again and leads to the result; a sign-in that ends while the import runs does not hide it.
+// Last the edit window: an item that could not be loaded cannot be saved with the fields of the one edited before.
 import { open, ok, summary, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
 const db = (sql, ...a) => { const d = new DatabaseSync(new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname, { timeout: 20000 });
@@ -117,6 +118,23 @@ for (const way of ['cancelled', 'saved']) {
   const row = await page.locator(`.inventory-row[data-item-id="${item.id}"]`).innerText();
   ok(stock() === before + 1 && row.split(/\s+/).includes(String(before + 1)), `edit after a booking: the list shows the new stock (${way})`, row.replace(/\s+/g, ' '));
 }
+
+// Edit an item and cancel, then edit another one that does not load: its fields stay as they are, whatever is pressed
+const [one, two] = db('select Id id, Name name from InventoryItems where ItemType=0 order by Id limit 2');
+const saveBtn = page.locator('#edit-save-btn'), form = page.locator('#edit-form'), editUrl = id => new RegExp('form-data\\?item=' + id + '$');
+const edit = id => page.evaluate(id => { openEditModal(id); }, id), whole = id => JSON.stringify(db('select * from InventoryItems where Id=?', id));
+const cancel = async () => { await page.locator('#editItemModal .modal-footer [data-bs-dismiss]').click(); await page.locator('#editItemModal').waitFor({ state: 'hidden' }); };
+await page.goto('/Inventory'); await edit(one.id); await form.waitFor(); await page.waitForTimeout(500);
+ok(await saveBtn.isEnabled() && await page.locator('#edit-name').inputValue() === one.name, 'edit: the item is loaded and can be saved'); await cancel();
+const before = whole(two.id); posts = 0;
+await page.route(editUrl(two.id), route => route.abort('connectionreset')); await edit(two.id);
+await page.locator('#edit-alert').filter({ hasText: 'No connection to the server.' }).waitFor({ timeout: 10000 }); await page.waitForTimeout(500);
+await page.unroute(editUrl(two.id)); await saveBtn.click({ force: true }).catch(() => {}); await page.waitForTimeout(500);
+ok(await saveBtn.isDisabled() && !await form.isVisible() && posts === 0 && whole(two.id) === before, 'edit: an item that did not load cannot be saved', `${posts} sent`);
+await cancel(); await edit(two.id); await form.waitFor(); await page.waitForTimeout(500);
+ok(await page.locator('#edit-name').inputValue() === two.name, 'edit: opened again, the window has the right item');
+await Promise.all([page.waitForResponse(/\/api\/inventory\/edit$/), saveBtn.click()]); await page.locator('#editItemModal').waitFor({ state: 'hidden' });
+ok(db('select Name name from InventoryItems where Id=?', two.id)[0].name === two.name, 'edit: and saves it');
 
 ok(errors.length === 0, 'no script error in the windows', errors.join(' | '));
 await browser.close(); summary();

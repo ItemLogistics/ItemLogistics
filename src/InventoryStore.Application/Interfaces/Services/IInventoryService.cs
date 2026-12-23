@@ -5,7 +5,6 @@ namespace InventoryStore.Application.Interfaces.Services;
 public interface IInventoryService
 {
     Task<IEnumerable<InventoryItemDto>> GetAllItemsAsync();
-    Task<IEnumerable<InventoryItemDto>> SearchItemsAsync(string query);
     Task<InventoryItemDto?> GetItemAsync(int id);
     Task<InventoryItemDto> CreateItemAsync(CreateInventoryItemDto dto, int userId, string username);
     Task SetItemPublicAsync(int id, bool isPublic);

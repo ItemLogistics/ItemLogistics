@@ -22,7 +22,7 @@
 // since step 9 the Reports page (modules/reports), which its module switches off, and what a client had
 // (modules/clients/history.ts); since 10f the other routes and the page of the clients (modules/clients/routes.ts) and
 // the Terminal (modules/terminal); since 10e the kits (modules/stock/kit-routes.ts) and the maintenance
-// (modules/stock/maintenance-routes.ts).
+// (modules/stock/maintenance-routes.ts); since 10h the Inventory page (modules/inventory).
 // The Settings page of step 11 (modules/settings), the update check (lib/update-check.ts) and the reset of the admin
 // password on the server (accounts/local-reset.ts) are served once routes/forwarded.ts has their entries; what a save changes that
 // the .NET app keeps in memory goes back in a header of the answers (lib/reload.ts).
@@ -45,6 +45,7 @@ import { registerOpenApiRoute } from './modules/public-api/openapi.ts';
 import { registerV1Routes } from './modules/public-api/v1.ts';
 import { registerPublicViewPage } from './modules/public-view/routes.ts';
 import { CacheLog } from './modules/lookup/cache.ts';
+import { registerInventoryRoutes } from './modules/inventory/routes.ts';
 import { registerLookupRoutes } from './modules/lookup/routes.ts';
 import { registerReportsRoutes } from './modules/reports/routes.ts';
 import { registerSdsRoutes } from './modules/sds/routes.ts';
@@ -183,6 +184,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerReportsRoutes(app, pages, now);
     registerClientRoutes(app, pages, texts, now, log);
     registerTerminalPage(app, pages);
+    registerInventoryRoutes(app, pages, now);
     // One brake, one set of hash turns for the four pages
     const signin = signInParts(log, options.signin);
     registerLoginPage(app, pages, sessions, log, signin, now);

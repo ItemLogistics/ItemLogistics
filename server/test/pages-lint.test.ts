@@ -171,7 +171,8 @@ const problems = (check: (template: string) => string[]): string[] =>
 test('the templates are read, and each address and handler in them is read as an attribute', () => {
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
     assert.deepEqual(views.map((v) => v.file).filter((file) => !file.startsWith('modules/settings/')).sort(), [
-        'modules/clients/view.ts', 'modules/dashboard/view.ts', 'modules/public-view/view.ts',
+        'modules/clients/view.ts', 'modules/dashboard/view.ts',
+        ...['add-window', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/public-view/view.ts',
         ...['activity', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'money', 'page', 'pagers',
             'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/terminal/view.ts']);
     assert.ok(['index', 'nav', 'users-view'].every((name) => views.some((v) => v.file === `modules/settings/${name}.ts`)));

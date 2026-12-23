@@ -38,10 +38,6 @@ public static class Texts
     /// <summary>Marks a text that is kept in a variable and translated later with T(variable).</summary>
     public static string N(string text) => text;
 
-    public static string ShortDate(DateOnly date) => date.ToString(T("MMM d, yyyy"), CultureInfo.CurrentCulture);
-
-    public static string DayMonth(DateOnly date) => date.ToString(T("MMM d"), CultureInfo.CurrentCulture);
-
     /// <summary>The translations of one language; empty for English.</summary>
     public static IReadOnlyDictionary<string, string> Catalog(string code) => _catalogs.GetOrAdd(code, static c =>
     {

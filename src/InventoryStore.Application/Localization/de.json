@@ -709,7 +709,6 @@
   "Name, phone or customer number…": "Name, Telefon oder Kundennummer…",
   "need {0}, {1} available": "{0} benötigt, {1} verfügbar",
   "Network": "Netzwerk",
-  "Network error loading item.": "Netzwerkfehler beim Laden des Artikels.",
   "Network error.": "Netzwerkfehler.",
   "Network settings are disabled when in a hosted environment.": "In einer gehosteten Umgebung sind die Netzwerkeinstellungen deaktiviert.",
   "Network settings are disabled when in a hosted environment. The reverse proxy owns the public address and TLS.": "In einer gehosteten Umgebung sind die Netzwerkeinstellungen deaktiviert. Öffentliche Adresse und TLS verwaltet der Reverse-Proxy.",

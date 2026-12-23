@@ -6,7 +6,7 @@
 //   method      default GET
 //   path        the URL sent, with seeded ids filled in (a query is allowed)
 //   route       the path template in routes.json it covers, when it differs from path (e.g. /api/items/{id:int}); a
-//               page handler stays part of it (/Inventory?handler=EditItemData), see matchCase
+//               page handler stays part of it (/Settings?handler=CategoryItemsJson), see matchCase
 //   identities  default all seven (see identities.mjs)
 //   langs       default ['de', 'en']; /api/v1 is English only
 //   form, json  the body; owner, csrf, tokenOf: see identities.mjs (tokenOf: the -wrong-csrf cases of wrongCsrf)

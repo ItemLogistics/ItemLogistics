@@ -10,7 +10,7 @@ namespace InventoryStore.App.Services;
 /// id so the layout can hand it to the client — it performs no time conversion itself.
 /// When empty, the browser falls back to each viewer's own device time zone.
 /// </summary>
-public class AppTimeZone : IAppTimeZone
+public class AppTimeZone
 {
     public const string SettingKey = "general.timezone";
 
@@ -55,7 +55,4 @@ public class AppTimeZone : IAppTimeZone
 
     /// <summary>Current wall-clock time in the configured zone (server-local when unset).</summary>
     public DateTime Now() => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone);
-
-    /// <summary>Today's calendar date in the configured zone (server-local when unset).</summary>
-    public DateOnly Today() => DateOnly.FromDateTime(Now());
 }

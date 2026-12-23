@@ -66,6 +66,55 @@ test('a signed-out request fails with a message, whichever way the server answer
     }
 });
 
+// The edit window. fetch answers with what ask(id) gives for the item: [status, body], a promise of it, or an error it throws.
+function editWindow(ask) {
+    const page = load(['site.js', 'inventory-detail.js']);
+    const elements = {}, filled = [];
+    page.document.getElementById = id => elements[id] ??= {
+        value: 'x', disabled: false, hidden: new Set(['edit-form', 'edit-alert'].includes(id) ? ['d-none'] : []), links: [],
+        get classList() { return { add: name => this.hidden.add(name), remove: name => this.hidden.delete(name), toggle() {} }; },
+        set className(names) { this.hidden = new Set(names.split(' ')); }, appendChild(link) { this.links.push(link.href); },
+        addEventListener() {}, removeEventListener() {}, scrollIntoView() {},
+    };
+    page.document.createElement = () => ({}); page.bootstrap = { Modal: class { show() {} } }; page.navigator = { onLine: true };
+    page.populateEditForm = data => { if (!data.item) throw new TypeError('no item'); filled.push(data.item.name); };
+    page.fetch = async url => {
+        const id = +url.match(/^\/api\/inventory\/form-data\?item=(\d+)$/)[1];
+        const [status, body] = await ask(id); return new Response(JSON.stringify(body), { status });
+    };
+    const shown = id => !page.document.getElementById(id).hidden.has('d-none');
+    const now = () => ({ loading: shown('edit-loading'), form: shown('edit-form'), save: !elements['edit-save-btn'].disabled,
+        message: shown('edit-alert') ? elements['edit-alert'].textContent : null });
+    return { page, now, filled, links: () => elements['edit-alert'].links };
+}
+const editable = { loading: false, form: true, save: true, message: null }, loading = { loading: true, form: false, save: false, message: null };
+
+test('an item that cannot be loaded leaves the edit window with the reason, without the form and without Save', async () => {
+    let answer = [200, { item: { name: 'A' } }];
+    const { page, now, filled, links } = editWindow(() => { if (answer instanceof Error) throw answer; return answer; });
+    const failed = async (next, message) => {
+        answer = [200, { item: { name: 'A' } }]; await page.openEditModal(1); assert.deepEqual(now(), editable);
+        answer = next; const opened = page.openEditModal(2);
+        assert.deepEqual(now(), loading, 'the item before cannot be saved while the next one loads');
+        await opened; assert.deepEqual(now(), { ...loading, loading: false, message });
+    };
+    await failed([404, { error: 'Item not found.' }], 'Item not found.');
+    await failed([401, {}], 'You have been signed out. Nothing was saved.');
+    assert.equal(links().length, 1, 'with the way to the sign-in page'); assert.match(links()[0], /^\/Auth\/Login\?ReturnUrl=/);
+    await failed(new TypeError('no answer'), 'No connection to the server.');
+    await failed([200, {}], 'Failed to load item.');
+    assert.deepEqual(new Set(filled), new Set(['A']));
+});
+
+test('an answer that comes after the edit window was opened for another item changes nothing in it', async () => {
+    for (const late of [[200, { item: { name: 'A' } }], [404, { error: 'Item not found.' }]]) {
+        const answers = {}, { page, now, filled } = editWindow(id => new Promise(done => { answers[id] = done; }));
+        const first = page.openEditModal(1), second = page.openEditModal(2);
+        answers[1](late); await first; assert.deepEqual([now(), filled], [loading, []]);
+        answers[2]([200, { item: { name: 'B' } }]); await second; assert.deepEqual([now(), filled], [editable, ['B']]);
+    }
+});
+
 // Sends the form of a window of /Inventory, the import's or, with another `use`, that one's; the server gives `answer`, or
 // none at all (null)
 const importing = { send: (page, form, alert) => page.sendItemForm(form, 'ImportCsv', alert), to: '/Inventory?handler=ImportCsv' };
@@ -174,7 +223,7 @@ test('the edit window saves only the item whose data it shows', async () => {
     page.showToast = (text, type) => notes.push([text, type]);
     page.showEditAlert = text => alerts.push(text);
     page.fetch = (url, options) => new Promise((answer, fail) => {
-        if (!options) loads[url.split('id=')[1]] = { answer: item => answer(new Response(JSON.stringify({ success: true, item }))), fail };
+        if (!options?.body) loads[url.split('item=')[1]] = { answer: item => answer(new Response(JSON.stringify({ item }))), fail };
         else { sent.push(JSON.parse(options.body).id); saves.push((status, body) => answer(new Response(JSON.stringify(body), { status }))); }
     });
     page.navigator = { onLine: true };
@@ -377,7 +426,7 @@ test('the Settings page has no inline script', () => {
 test('every Razor page that is left has the frame', () => {
     const pages = new URL('../../src/InventoryStore.App/Pages/', import.meta.url);
     const views = readdirSync(pages, { recursive: true }).filter(f => f.endsWith('.cshtml'));
-    assert.ok(views.includes('Inventory/Index.cshtml'), 'the pages are read');
+    assert.ok(views.includes('Settings/Index.cshtml'), 'the pages are read');
     assert.deepEqual(views.filter(f => /Layout\s*=\s*null/.test(readFileSync(new URL(f, pages), 'utf8'))), []);
 });
 
@@ -388,11 +437,11 @@ test('every Razor page that is left has the frame', () => {
 // dashboard and the public page since 8g, the sign-in page since 8h (it loads login.js, signin/pages/views.ts), the
 // forgot and reset pages since 8i, the first-run setup page since 8j (setup-zone.js after its list, signin/pages/views.ts,
 // server/test/signin-setup.test.ts), the Reports page since step 9 (modules/reports/view), the Clients page
-// and the Terminal since step 10f (modules/clients, modules/terminal; server/test/pages-scripts.test.ts).
+// and the Terminal since step 10f (modules/clients, modules/terminal), the Inventory page since step 10h (modules/inventory/view;
+// server/test/pages-scripts.test.ts).
 test('the pages that move to Node load their scripts from files', () => {
     const app = new URL('../../src/InventoryStore.App/', import.meta.url);
-    const pages = ['Error.cshtml', 'Inventory/Index.cshtml']
-        .map(f => new URL(`Pages/${f}`, app));
+    const pages = ['Error.cshtml'].map(f => new URL(`Pages/${f}`, app));
     for (const page of pages) {
         assert.ok(existsSync(page), `${page.pathname} is missing: a page that has moved to Node leaves the list`);
         for (const [, name] of readFileSync(page, 'utf8').matchAll(/<partial name="(\w+)"|PartialAsync\("(\w+)"\)/g).map(([, a, b]) => [, a ?? b])) {

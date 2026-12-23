@@ -1,13 +1,13 @@
-// The lists of items the scan window, the Terminal and the forms ask for (#65 step 10b, read only): the search
-// (InventoryRepository.SearchAsync), the reusable items and what a scanned code stands for (ScanService). Items come
-// in SQLite's binary order of their names, then by Id, as EF read them.
+// The lists of items the scan window, the Terminal and the forms ask for (#65 step 10b, read only): the search,
+// the reusable items and what a scanned code stands for (ScanService). Items come in SQLite's binary order of their
+// names, then by Id, as EF read them.
 import { all, get, int, type Db, type Row } from '../db/sqlite.ts';
 import { equalsIgnoreCase, toLowerNet, trimNet } from '../lib/dotnet-case.ts';
 import type { Json } from '../lib/dotnet-json.ts';
 import { clientByNumber } from './borrower.ts';
 import { textOrNull } from './dto.ts';
 import { byCulture } from './item-row.ts';
-import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, REUSABLE, stockItem, type StockItem } from './items.ts';
+import { Availability, int32, isLowStock, ITEM_COLUMNS, KIT, pagedRows, REUSABLE, stockItem, type StockItem } from './items.ts';
 import { labelledId, locationLabel } from './location-label.ts';
 
 interface ListedItem extends StockItem {
@@ -51,13 +51,16 @@ function itemRows(db: Db, items: readonly ListedItem[]): Json[] {
     }));
 }
 
-const has = (column: string): string => `instr(lower(${column}), ?1) > 0`;
-/** Name, SKU, location, description, category or a tag holds the query. SQLite lowers only A to Z in the columns. */
-const MATCHES = `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
+/** Name, SKU, location, description, category or a tag holds the query (the parameter). SQLite lowers only A to Z in the columns. */
+function matches(query: '?1' | '?2'): string {
+    const has = (column: string): string => `instr(lower(${column}), ${query}) > 0`;
+    return `(${has('"i"."Name"')} OR ("i"."SKU" IS NOT NULL AND ${has('"i"."SKU"')})
     OR ("i"."Location" IS NOT NULL AND ${has('"i"."Location"')}) OR ("i"."Description" IS NOT NULL AND ${has('"i"."Description"')})
     OR ("c"."Id" IS NOT NULL AND ${has('"c"."Name"')})
     OR EXISTS (SELECT 1 FROM "InventoryItemTags" AS "it" INNER JOIN "Tags" AS "t" ON "it"."TagId" = "t"."Id"
         WHERE "i"."Id" = "it"."InventoryItemId" AND ${has('"t"."Name"')}))`;
+}
+const MATCHES = matches('?1');
 
 /**
  * The query as string.ToLower() gave it here, in the visitor's language (de or en), not in the invariant culture:
@@ -67,6 +70,14 @@ const lowered = (query: string): string => toLowerNet(query.replaceAll('\u0130',
 
 /** The items the query finds. */
 export const searchItems = (db: Db, query: string): Json[] => itemRows(db, listed(db, MATCHES, lowered(query)));
+
+/** The Ids of the items the query finds, for the Inventory page: 1,000 items are looked at in one go (pagedRows). */
+export async function matchingIds(db: Db, query: string): Promise<Set<number>> {
+    const found = new Set<number>();
+    await pagedRows(db, `SELECT "i"."Id", ${matches('?2')} AS "Found" FROM ${FROM} WHERE "i"."Id" > ?1 ORDER BY "i"."Id" LIMIT ?3`,
+        (r) => void (Number(r['Found']) === 1 && found.add(int32(r['Id'], 'Id'))), lowered(query));
+    return found;
+}
 
 /** The Id of the first item the search for this SKU finds whose SKU equals it ignoring case; null without one. */
 export function idBySku(db: Db, sku: string): number | null {

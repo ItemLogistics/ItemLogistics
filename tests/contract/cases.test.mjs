@@ -63,20 +63,23 @@ function razorFile(path) {
 }
 
 // A page Node renders (#65 step 8f on): a page entry of the route tables of server/src/routes, its template
-// server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9 and 10f) or of the sign-in pages (steps 8h to 8j);
+// server/src/pages/<kebab-case name>.ts, or the view of its module (steps 8g, 9, 10f and 10h) or of the sign-in pages (steps 8h to 8j);
 // it has no frame when the template never calls layout()
 const MODULE_VIEWS = {
     '/': 'modules/dashboard/view.ts', '/Public': 'modules/public-view/view.ts', '/Auth/Login': 'signin/pages/views.ts',
     '/Auth/ForgotPassword': 'signin/pages/views.ts', '/Auth/ResetPassword': 'signin/pages/views.ts', '/Auth/Setup': 'signin/pages/views.ts',
     '/Reports': 'modules/reports/view/page.ts', '/Clients': 'modules/clients/view.ts', '/Terminal': 'modules/terminal/view.ts',
+    '/Inventory': 'modules/inventory/view/page.ts',
 };
+// Its import still goes to .NET, so the Razor file stays, without any markup
+const POST_ONLY = new Set(['/Inventory']);
 const NODE_PAGES = [...FORWARDED, ...HOSTING].filter(r => r.page)
     .flatMap(r => [r.pattern, ...(r.aliases ?? [])].map(p => [p.toLowerCase(), r.pattern]));
 function nodePage(path) {
     const pattern = NODE_PAGES.find(([p]) => p === path.split('?')[0].replace(/(.)\/$/, '$1').toLowerCase())?.[1];
     if (pattern === undefined) return undefined;
     const file = MODULE_VIEWS[pattern] ?? `pages/${pattern.slice(1).replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}.ts`;
-    return new URL(`../../server/src/${file}`, import.meta.url);
+    return { pattern, template: new URL(`../../server/src/${file}`, import.meta.url) };
 }
 
 test('fingerprints: whole for exactly the pages whose Razor file sets Layout = null, or whose Node template has no frame', () => {
@@ -87,9 +90,11 @@ test('fingerprints: whole for exactly the pages whose Razor file sets Layout = n
         const path = c.lenient ? c.route : c.path;
         const node = nodePage(path);
         if (node !== undefined) {
-            assert.ok(razorFile(path) === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
-            assert.ok(existsSync(node), `${c.name}: no Node template ${node.pathname}`);
-            assert.equal(!!c.fingerprint.whole, !/\blayout\(/.test(readFileSync(node, 'utf8')), `${c.name}: ${c.path} in Node`);
+            const left = razorFile(path);
+            if (left !== undefined && POST_ONLY.has(node.pattern)) assert.match(readFileSync(left, 'utf8'), /^@page\n@model [\w.]+\n$/, `${c.path}: markup left in its Razor file`);
+            else assert.ok(left === undefined, `${c.name}: ${c.path} is a Node page and still has its Razor file`);
+            assert.ok(existsSync(node.template), `${c.name}: no Node template ${node.template.pathname}`);
+            assert.equal(!!c.fingerprint.whole, !/\blayout\(/.test(readFileSync(node.template, 'utf8')), `${c.name}: ${c.path} in Node`);
             continue;
         }
         const file = razorFile(path);

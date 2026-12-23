@@ -15,7 +15,7 @@ test('splitTarget keeps only the handler of the query', () => {
 });
 
 test('a handler case maps to its handler route', () => {
-    assert.deepEqual(match({ path: '/Inventory?handler=EditItemData&id=3' }), { route: 'GET /Inventory?handler=EditItemData' });
+    assert.deepEqual(match({ path: '/Settings?handler=CategoryItemsJson&id=3' }), { route: 'GET /Settings?handler=CategoryItemsJson' });
     assert.deepEqual(match({ method: 'POST', path: '/Settings?tab=users&handler=AddUser' }),
         { route: 'POST /Settings?handler=AddUser' });
 });
@@ -26,21 +26,21 @@ test('a page case with another query parameter maps to the page route', () => {
 });
 
 test('a handler case does not cover the page without a handler', () => {
-    assert.notDeepEqual(match({ path: '/Inventory?handler=EditItemData' }), { route: 'GET /Inventory' });
-    assert.match(match({ path: '/Inventory?handler=EditItemData', route: '/Inventory' }).error, /handler EditItemData/);
-    assert.match(match({ path: '/Inventory', route: '/Inventory?handler=EditItemData' }).error, /handler \(none\)/);
+    assert.notDeepEqual(match({ path: '/Settings?handler=CategoryItemsJson' }), { route: 'GET /Settings' });
+    assert.match(match({ path: '/Settings?handler=CategoryItemsJson', route: '/Settings' }).error, /handler CategoryItemsJson/);
+    assert.match(match({ path: '/Settings', route: '/Settings?handler=CategoryItemsJson' }).error, /handler \(none\)/);
 });
 
 test('an unknown handler, a wrong method or a wrong spelling fails', () => {
     assert.match(match({ path: '/Inventory?handler=NoSuchHandler' }).error, /not in routes\.json/);
-    assert.match(match({ method: 'POST', path: '/Inventory?handler=EditItemData' }).error, /not in routes\.json/);
-    assert.match(match({ path: '/Inventory?handler=edititemdata' }).error, /not in routes\.json/);
+    assert.match(match({ method: 'POST', path: '/Settings?handler=CategoryItemsJson' }).error, /not in routes\.json/);
+    assert.match(match({ path: '/Settings?handler=categoryitemsjson' }).error, /not in routes\.json/);
 });
 
 test('an alias leads only to the route without a handler, and the path is checked against the alias', () => {
     assert.deepEqual(match({ path: '/Settings/Index' }), { route: 'GET /Settings' });
     assert.deepEqual(match({ path: '/Settings/Index?tab=users' }), { route: 'GET /Settings' });
-    assert.match(match({ path: '/Inventory/Index?handler=EditItemData' }).error, /not in routes\.json/);
+    assert.match(match({ path: '/Settings/Index?handler=CategoryItemsJson' }).error, /not in routes\.json/);
     assert.match(match({ method: 'POST', path: '/Settings/Index' }).error, /not in routes\.json/);
     assert.match(match({ path: '/Settings', route: '/Settings/Index' }).error, /does not fit \/Settings\/Index/);
     assert.match(match({ path: '/Settings/Index', route: '/Settings' }).error, /does not fit \/Settings$/);

@@ -2,11 +2,11 @@
   {
     "module": "sds",
     "checks": [
-      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
     "node": [
+      "modules/inventory/data.ts",
       "modules/sds/routes.ts",
       "modules/settings/internet-list.ts",
       "modules/settings/module-sections.ts"
@@ -15,7 +15,8 @@
       "GET /api/sds",
       "GET /api/sds/item/{itemId:int}",
       "POST /api/sds/lookup",
-      "POST /api/sds/{id:int}/delete"
+      "POST /api/sds/{id:int}/delete",
+      "GET /Inventory"
     ],
     "pages": [
       "pages/inventory",
@@ -125,10 +126,10 @@
   {
     "module": "kits",
     "checks": [
-      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/Index.cshtml: view"
     ],
     "node": [
+      "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
       "modules/settings/module-sections.ts",
       "modules/stock/item-routes.ts",
@@ -150,7 +151,8 @@
       "POST /api/inventory/kit/quantity",
       "POST /api/inventory/kit/reconcile",
       "POST /api/inventory/kit/unlink",
-      "GET /Terminal"
+      "GET /Terminal",
+      "GET /Inventory"
     ],
     "pages": [
       "pages/inventory",
@@ -189,7 +191,6 @@
   {
     "module": "numbers",
     "checks": [
-      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: ChangeNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: LoadNumberTemplatesAsync",
       "InventoryStore.App/Pages/Settings/NumberTemplates.cs: SetCategoryTemplateAsync",
@@ -198,6 +199,7 @@
     "node": [
       "modules/clients/routes.ts",
       "modules/clients/store.ts",
+      "modules/inventory/data.ts",
       "modules/settings/categories.ts",
       "modules/settings/nav.ts",
       "modules/settings/numbers.ts",
@@ -214,7 +216,8 @@
       "POST /Settings?handler=AddNumberTemplate",
       "POST /Settings?handler=DeleteNumberTemplate",
       "POST /Settings?handler=EditNumberTemplate",
-      "GET /Clients"
+      "GET /Clients",
+      "GET /Inventory"
     ],
     "pages": [
       "pages/clients",
@@ -306,10 +309,11 @@
   {
     "module": "lookup",
     "checks": [
-      "InventoryStore.App/Pages/Inventory/Index.cshtml.cs: OnGetAsync",
       "InventoryStore.App/Pages/Settings/InternetConnections.cs: LoadAsync"
     ],
     "node": [
+      "modules/inventory/view/add-window.ts",
+      "modules/inventory/view/page.ts",
       "modules/lookup/routes.ts",
       "modules/settings/internet-list.ts",
       "pages/layout/flags.ts"
@@ -318,7 +322,8 @@
       "GET /api/metadata",
       "POST /api/barcode-lookup",
       "POST /api/metadata/{id:int}/delete",
-      "POST /api/metadata/{id:int}/refresh"
+      "POST /api/metadata/{id:int}/refresh",
+      "GET /Inventory"
     ],
     "pages": [
       "pages/dashboard",

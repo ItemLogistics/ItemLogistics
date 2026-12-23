@@ -3,8 +3,8 @@
 "Inventory"
 </h1>
 </div>
-<div class="alert alert-success alert-dismissible fade show">
-"<b>bold</b>"
+<div class="alert alert-warning alert-dismissible fade show">
+"2 imported, 1 failed. Row 4: too few columns."
 <button class="btn-close" data-bs-dismiss="alert" type="button">
 </button>
 </div>
@@ -72,8 +72,5 @@
 </i>
 <p class="mt-2">
 "No items found."
-<a href="#" onclick="openAddItemModal();return false;">
-"Add your first item."
-</a>
 </p>
 </div>

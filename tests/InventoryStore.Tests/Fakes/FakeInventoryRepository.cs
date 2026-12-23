@@ -24,7 +24,6 @@ public class FakeInventoryRepository : IInventoryRepository
     }
 
     public Task<IEnumerable<InventoryItem>> GetAllAsync() => Task.FromResult<IEnumerable<InventoryItem>>(Items);
-    public Task<IEnumerable<InventoryItem>> SearchAsync(string query) => throw new NotSupportedException();
     public Task<IEnumerable<(string Location, int Count)>> GetAllLocationsAsync() => throw new NotSupportedException();
     public Task SetTagsAsync(int itemId, IEnumerable<int> tagIds) => throw new NotSupportedException();
 }
