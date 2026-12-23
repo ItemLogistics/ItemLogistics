@@ -1,5 +1,5 @@
 // The card "Email notifications" (Settings > Modules > Email Delivery, admins only; #13), below the mail server. The server
-// is notify/mail-notify-routes.ts (site.js adds the token). The card says who gets mails about what; the server makes every
+// is ../mail-notify-routes.ts (site.js adds the token). The card says who gets mails about what; the server makes every
 // check again and says what is wrong. "Send summary now" uses the saved settings. Without a mail server it only says so, and
 // draws the form once one is saved above it (mail-settings.js, the event mail-server-changed).
 (function () {

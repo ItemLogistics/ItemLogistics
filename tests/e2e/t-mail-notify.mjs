@@ -1,4 +1,4 @@
-// t-mail-notify.mjs <port>: the card "Email notifications" (Settings > Modules > Email Delivery, #13, wwwroot/js/mail-notify.js)
+// t-mail-notify.mjs <port>: the card "Email notifications" (Settings > Modules > Email Delivery, #13, /js/mail-notify.js)
 // and My Account, with a mail server of its own (relay.mjs): the way from Settings > Notifications to the module, on or off,
 // the card before a mail server is saved above it and right after, a wrong address named, a role ticked and saved, the
 // summary once a minute, and the mails about two checkouts and a lost item once the collecting time is over (a minute, here

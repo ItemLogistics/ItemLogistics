@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +79,36 @@ test('package-linux.sh takes everything but Node from the repository, and nothin
     const taken = spawnSync('sh', ['-c', foreign], { encoding: 'utf8',
         env: { PATH: process.env.PATH, NODE_VERSION: '26.15.0', NODE_AUTH_TOKEN: 'a b', MY_NODE_X: '1', NODES: '1' } });
     assert.deepEqual(taken.stdout.trim().split('\n').sort(), ['-u NODE_AUTH_TOKEN', '-u NODE_VERSION']);
+});
+
+test('package-linux.sh puts the scripts of the modules into wwwroot/js, and stops at a second one of a name and at a link', () => {
+    const lines = readFileSync(repo('.forgejo/scripts/package-linux.sh'), 'utf8').split('\n');
+    const from = lines.indexOf('cp -R server/wwwroot "$rel/wwwroot"'), part = lines.slice(from, lines.indexOf('done', from) + 1).join('\n');
+    const work = mkdtempSync(join(tmpdir(), 'package-scripts-'));
+    const file = (name, text = '') => { mkdirSync(join(work, name, '..'), { recursive: true }); writeFileSync(join(work, name), text); };
+    const build = () => {
+        rmSync(join(work, 'app'), { recursive: true, force: true });
+        mkdirSync(join(work, 'app'));
+        const { status, stderr } = spawnSync('sh', ['-c', `set -eu; rel=app; fail() { echo "$*" >&2; exit 1; }\n${part}`], { cwd: work, encoding: 'utf8' });
+        return [status, stderr.trim()];
+    };
+    try {
+        file('server/wwwroot/js/site.js');
+        file('server/src/modules/a/js/a.js', 'a');
+        file('server/src/modules/a/routes.ts');
+        assert.deepEqual(build(), [0, '']);
+        assert.deepEqual(readdirSync(join(work, 'app/wwwroot'), { recursive: true }).sort(), ['js', 'js/a.js', 'js/site.js']);
+        assert.equal(readFileSync(join(work, 'app/wwwroot/js/a.js'), 'utf8'), 'a');
+        for (const second of ['server/src/modules/b/js/a.js', 'server/src/modules/b/js/site.js']) {
+            file(second);
+            assert.deepEqual(build(), [1, `two scripts have the name ${second.split('/').at(-1)}: ${second} is the second`]);
+            rmSync(join(work, second));
+        }
+        symlinkSync('../../a/js/a.js', join(work, 'server/src/modules/b/js/link.js'));
+        assert.deepEqual(build(), [1, 'links in the folders of the modules: server/src/modules/b/js/link.js']);
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
 });
 
 // What the package scripts put into app/, with the start script under the program's name: the path and whether it can be run.

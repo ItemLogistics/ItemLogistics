@@ -282,7 +282,8 @@ The texts are read once at the start; English is the key language and has no fil
 A missing `de.json`, a file that is not one JSON object of texts, or an integer-like key (JavaScript would move it to
 the front and change the order) stops the start with exit code 2. The log line `files loaded` names the folder of
 the translations (`texts`) and the one of the pages' scripts and style sheets (`webroot`; `src/pages/assets.ts`:
-`ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file), and how many static files, files of the API page and of the
+`ITEMLOGISTICS_NODE_WEBROOT`, else `../wwwroot` from the server file; in the repository also the scripts of the modules,
+`src/pages/module-scripts.ts`), and how many static files, files of the API page and of the
 guide, and time zones it found. `test/texts-used.test.ts` compares the texts in the code with the translations.
 
 `/i18n/<code>.js` is the catalog as `window.I18N = <JSON>;`. The pages link it as `/i18n/de.js?v=<version>` and let browsers keep

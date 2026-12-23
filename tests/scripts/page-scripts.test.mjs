@@ -1,4 +1,4 @@
-// The scripts of the pages, read from their templates (#65 step 13). Every page keeps its scripts in wwwroot/js, linked with their version, or in wwwroot/lib; its values come
+// The scripts of the pages, read from their templates (#65 step 13). Every page keeps its scripts in wwwroot/js or in the folder of its module, linked with their version, or in wwwroot/lib; its values come
 // in one JSON block (jsonData). No script waits (defer or async), so the order stays; server/test/pages-scripts.test.ts
 // checks the order on the pages themselves. Only the offline page has a script of its own in the page: it must work from the
 // service worker's cache alone.
@@ -6,10 +6,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ASSETS } from '../../server/src/pages/assets.ts';
+import { webPath } from './script-page.mjs';
 import { blankTsComments } from './stock-writes.mjs';
 
 const SRC = new URL('../../server/src/', import.meta.url);
-const WWWROOT = new URL('../../server/wwwroot/', import.meta.url);
+const exists = address => existsSync(webPath(address.slice(1)));
 const sources = readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.ts')).sort()
     .map(file => ({ file, text: blankTsComments(readFileSync(new URL(file, SRC), 'utf8')) }));
 
@@ -34,7 +35,7 @@ test('every script of a page is a file with its version or a library, and none w
             const library = attributes.match(/^ src="(\/lib\/[\w./-]+\.js)"$/)?.[1];
             const texts = /^ src="\/i18n\/\$\{ctx\.lang\}\.js\?v=\$\{ctx\.textsVersion\}"$/.test(attributes);
             if (own === undefined && library === undefined && !texts) problems.push(`${at} is neither a file with its version nor a library`);
-            else if (!texts && !existsSync(new URL(`.${own ?? library}`, WWWROOT))) problems.push(`${at}: no such file in wwwroot`);
+            else if (!texts && !exists(own ?? library)) problems.push(`${at}: no such file`);
             if (own !== undefined && !linked.includes(own)) problems.push(`${at} is not in ASSETS (pages/assets.ts)`);
         }
     assert.ok(count > 40, `${count} script tags read`);
@@ -42,18 +43,20 @@ test('every script of a page is a file with its version or a library, and none w
     for (const [file, tag] of Object.entries(HELPERS)) assert.ok(sources.find(s => s.file === file).text.includes(tag), `${file} no longer writes ${tag}`);
 });
 
-test('a script a Settings tab names is a file with its version or a library', () => {
+test('a script a Settings tab or a module names is a file with its version or a library', () => {
     const problems = [];
-    for (const { file, text } of sources.filter(s => s.file.startsWith('modules/settings/') || s.file.endsWith('/tab.ts')))
+    for (const { file, text } of sources.filter(s => s.file.startsWith('modules/')))
         for (const [, path] of text.matchAll(/'(\/(?:js|lib)\/[^']+\.js)'/g)) {
-            if (!existsSync(new URL(`.${path}`, WWWROOT))) problems.push(`${file}: no ${path} in wwwroot`);
+            if (!exists(path)) problems.push(`${file}: no ${path}`);
             if (path.startsWith('/js/') && !linked.includes(path)) problems.push(`${file}: ${path} is not in ASSETS (pages/assets.ts)`);
         }
     assert.deepEqual(problems, []);
 });
 
-test('ASSETS lists every script of wwwroot/js, and a page loads each of them', () => {
-    const own = readdirSync(new URL('js/', WWWROOT)).filter(f => f.endsWith('.js')).map(f => `/js/${f}`).sort();
+test('ASSETS lists every script of wwwroot/js and of the modules, and a page loads each of them', () => {
+    const shared = readdirSync(new URL('../../server/wwwroot/js/', import.meta.url)), ofModules = readdirSync(new URL('modules/', SRC), { recursive: true }).filter(f => /^[^/]+\/js\//.test(f));
+    assert.ok(ofModules.includes('reports/js/reports.js'));
+    const own = [...shared, ...ofModules].filter(f => f.endsWith('.js')).map(f => `/js/${f.split('/').at(-1)}`).sort();
     assert.deepEqual([...linked].sort(), own);
     const named = new Set(sources.filter(s => s.file !== 'pages/assets.ts').flatMap(s => [...s.text.matchAll(/'(\/js\/[a-z0-9-]+\.js)'/g)].map(m => m[1])));
     assert.deepEqual(own.filter(path => !named.has(path)), [], 'scripts no page loads');

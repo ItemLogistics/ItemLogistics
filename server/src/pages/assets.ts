@@ -6,11 +6,13 @@
 // The folder, the first that applies:
 // 1. ITEMLOGISTICS_NODE_WEBROOT: a folder, absolute or relative to the folder of the server file.
 // 2. ../wwwroot from the server file: app/node/server.mjs beside app/wwwroot in the package, and server/wwwroot in the
-//    repository, for src/main.ts and dist/server.mjs.
+//    repository, for src/main.ts and dist/server.mjs. There the scripts of the modules come from their own folders
+//    (module-scripts.ts).
 // Without the folder or a file the link has no version (as asp-append-version without the file) and one warn line says so.
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
+import { moduleScripts, webFile } from './module-scripts.ts';
 
 /** Every file the pages link with a version. A page that links another adds it here. */
 export const ASSETS = [
@@ -46,14 +48,14 @@ export interface Assets {
 type Warn = (msg: string, fields: Readonly<Record<string, string>>) => void;
 
 export function loadAssets(folder: string, warn: Warn): Assets {
-    const known = new Set<string>(ASSETS);
+    const known = new Set<string>(ASSETS), scripts = moduleScripts(folder);
     const cache = new Map<string, { size: number; mtimeMs: number; version: string }>();
     const missing = new Set<string>();
     return {
         folder,
         asset(path) {
             if (!known.has(path)) throw new RangeError(`not a known asset: ${path}`);
-            const file = join(folder, ...path.split('/'));
+            const file = webFile(folder, scripts, path.slice(1));
             let stat;
             try {
                 stat = statSync(file);

@@ -3,5 +3,5 @@
 {"method":"POST","path":"/Reports","kind":"unrouted","source":"server/src/front/pipeline.ts:162","notes":"No route takes it: the page is mapped for GET and HEAD only, so it answers 405, or 400 without a valid token. Kept for its negative cases."},
 {"method":"GET","path":"/api/docs","kind":"middleware","source":"server/src/front/api-docs.ts:68","notes":"Swagger UI, redirects to /api/docs/index.html. 404 while the api module is off."},
 {"method":"GET","path":"/api/docs/{**file}","kind":"middleware","source":"server/src/front/api-docs.ts:68","notes":"Swagger UI: index.html and its scripts and styles; the document it shows, v1/openapi.json, is a route (routes.json). 404 while the api module is off."},
-{"method":"GET","path":"/{**file}","kind":"static","source":"server/src/front/static.ts:176","notes":"Static files from server/wwwroot, no sign-in needed."}
+{"method":"GET","path":"/{**file}","kind":"static","source":"server/src/front/static.ts:186","notes":"Static files from server/wwwroot and the scripts of the modules from server/src/modules/<key>/js, no sign-in needed."}
 ]

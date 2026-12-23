@@ -7,7 +7,8 @@ How the repository is laid out, and how to build, run and test the server. How t
 
 ```
 server/src/          the server: TypeScript, run by Node without a build step
-server/wwwroot/      scripts, style sheets, pictures and libraries of the pages
+server/wwwroot/      scripts, style sheets, pictures and libraries of the pages; the scripts of one module are in
+                     server/src/modules/<key>/js
 server/texts/        translations; the English texts are in the code
 server/api-docs/     Swagger UI for the documentation of the Public API
 server/data/         the time zones a site can choose
@@ -41,7 +42,7 @@ INVENTORYSTORE_DATA="$HOME/.local/share/inventorystore-dev" ASPNETCORE_ENVIRONME
 
 The app is then at `http://localhost:5051`, and the first page creates the admin. The database is `inventory-dev.db` in the
 data folder. Ctrl-C ends the app. After a change of the server start it again; scripts and style sheets in
-`server/wwwroot` are read again when they change.
+`server/wwwroot` and in the folders of the modules are read again when they change.
 
 The bundle is the file that ships. This builds it and runs it in place of the sources:
 

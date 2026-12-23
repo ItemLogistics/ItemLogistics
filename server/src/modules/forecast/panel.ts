@@ -1,5 +1,5 @@
 // The hand-written part of the module's screen in the settings: the forecast of each item, filled by
-// wwwroot/js/settings-forecast.js from /api/forecast.
+// js/settings-forecast.js from /api/forecast.
 import { html, type Html } from '../../pages/html.ts';
 import type { View } from '../settings/types.ts';
 

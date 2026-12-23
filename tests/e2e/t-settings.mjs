@@ -1,4 +1,4 @@
-// t-settings.mjs <port>: the scripts of the Settings page (wwwroot/js/settings-*.js, #65 step 11). Every tab and module
+// t-settings.mjs <port>: the scripts of the Settings page (/js/settings-*.js, #65 step 11). Every tab and module
 // section opens without a script error and loads only its own file; then what the buttons do whose values come in data
 // attributes: edit and suspend a user, also with the box of the edit window, the own password with its brake, edit a category and a tag and put items into them, edit a number template,
 // the windows of the locations, the public view's switch, a vendor added, edited and deleted, a webhook endpoint, the tables of three modules, and

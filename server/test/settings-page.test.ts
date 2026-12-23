@@ -4,7 +4,6 @@
 // many rows, the answers without a role, a user or a database, and the page in createApp.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import { Hono } from 'hono';
 import { get } from '../src/db/sqlite.ts';
@@ -12,10 +11,11 @@ import { MODULES } from '../src/modules/registry.ts';
 import { NO_HOST, registerSettings, type SettingsTables } from '../src/modules/settings/index.ts';
 import { TABS } from '../src/modules/settings/tabs.ts';
 import type { Tab, View } from '../src/modules/settings/types.ts';
+import { ASSETS } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
 import { signInParts } from '../src/signin/pages/login.ts';
 import { contract, recorded } from './contract-records.ts';
-import { assets, fingerprintLib, REPOSITORY_WEBROOT, texts } from './pages-helpers.ts';
+import { assets, fingerprintLib, texts } from './pages-helpers.ts';
 import { createApp, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
@@ -204,7 +204,7 @@ test('every script of a tab is a file with a version, none is inline, and every 
             if (src.startsWith('/js/settings-')) files.add(src.slice('/js/'.length));
         }
     }
-    assert.deepEqual([...files].sort(), readdirSync(join(REPOSITORY_WEBROOT, 'js')).filter((f) => f.startsWith('settings-')).sort());
+    assert.deepEqual([...files].sort(), ASSETS.filter((a) => a.startsWith('/js/settings-')).map((a) => a.slice('/js/'.length)).sort());
 });
 
 test('no file of a tab imports the tables that import it', () => {

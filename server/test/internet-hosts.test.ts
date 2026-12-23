@@ -103,8 +103,8 @@ function files(dir: string, endings: readonly string[] = ['.ts'], skip: readonly
     return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? (skip.includes(e.name) ? [] : files(join(dir, e.name), endings, skip)) : endings.some((x) => e.name.endsWith(x)) ? [join(dir, e.name)] : []);
 }
-// lib/ of wwwroot holds the libraries as they came
-const ownWeb = (): string[] => files(WEBROOT, ['.js', '.css', '.html'], ['lib']);
+// lib/ of wwwroot holds the libraries as they came; the scripts of one module are in its folder
+const ownWeb = (): string[] => [...files(WEBROOT, ['.js', '.css', '.html'], ['lib']), ...files(SRC, ['.js'])];
 
 /** The addresses in the files that neither list knows, "file: host" */
 function unknownHosts(all: readonly string[]): string[] {
@@ -120,9 +120,9 @@ test('every host the Node code names is a connection of the card or only mention
     assert.deepEqual(unknownHosts(all), []);
 });
 
-test('so is every host the scripts, styles and pages of wwwroot name', () => {
+test('so is every host the scripts, styles and pages of wwwroot and of the modules name', () => {
     const all = ownWeb();
-    assert.ok(all.some((f) => f.endsWith('/js/site.js')) && !all.some((f) => f.includes('/lib/')), 'the own files are read, not the libraries');
+    assert.ok(all.some((f) => f.endsWith('/js/site.js')) && all.some((f) => f.endsWith('/reports/js/reports.js')) && !all.some((f) => f.includes('/lib/')), 'the own files are read, not the libraries');
     assert.deepEqual(unknownHosts(all), []);
 });
 
@@ -171,7 +171,7 @@ test('the pages link no script, style sheet or page on the internet', () => {
     assert.deepEqual(found, []);
 });
 
-test('no page of the server and no script, style or page of wwwroot loads anything from another server', () => {
+test('no page of the server and no script, style or page of wwwroot or of a module loads anything from another server', () => {
     const pages = files(SRC).filter((file) => !file.startsWith(join(SRC, 'lib/outbound/')));
     assert.deepEqual([...pages, ...ownWeb()].flatMap((file) => [...readFileSync(file, 'utf8').matchAll(LOADING)].map((m) => `${relative(ROOT, file)}: ${m[0]}`)), []);
 });

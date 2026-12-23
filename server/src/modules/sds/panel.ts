@@ -1,5 +1,5 @@
 // The hand-written part of the module's screen in the settings: what PubChem gets, the table of all sheets,
-// filled by wwwroot/js/settings-sds.js from /api/sds, and the card that deletes the saved lookups.
+// filled by js/settings-sds.js from /api/sds, and the card that deletes the saved lookups.
 import { html, type Html } from '../../pages/html.ts';
 import { savedLookupsCard } from '../lookup/panel.ts';
 import type { View } from '../settings/types.ts';
