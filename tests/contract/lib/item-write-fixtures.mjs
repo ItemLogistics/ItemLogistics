@@ -89,7 +89,7 @@ export function setUpItemWrites({ dataDir }) {
         for (const name of ['noTags', 'tagCase']) add('InventoryItemTags', { InventoryItemId: I[name], TagId: E.tag.old });
 
         // Deleted with a row in every table that hangs on an item
-        item(I.everything, 'E Everything', REUSABLE, 6, { SKU: 'E-ALL', CheckedOutCount: 1, LostCount: 1, OutForMaintenanceCount: 1 });
+        item(I.everything, 'E Everything', REUSABLE, 6, { SKU: 'E-ALL', LostCount: 1, OutForMaintenanceCount: 1 });
         add('InventoryItemTags', { InventoryItemId: I.everything, TagId: E.tag.deleted });
         item(I.memberKit, 'E Member Kit', KIT, 1);
         item(I.usedInKit, 'E Used In Kit', CONSUMABLE, 18);
@@ -97,7 +97,7 @@ export function setUpItemWrites({ dataDir }) {
         hang('KitComponents', { KitItemId: I.memberKit, ComponentItemId: I.usedInKit, Quantity: 2 });
         const record = (Id, InventoryItemId, more = {}) => add('CheckoutRecords',
             { Id, InventoryItemId, CheckedOutBy: 'Bob Builder', Quantity: 1, CheckedOutAt: T, IsLost: 0, ...more });
-        record(E.record.open, I.everything, { JobNumber: 'J-900' });
+        record(E.record.open, I.everything, { CheckedInAt: T2, JobNumber: 'J-900' });
         record(E.record.closed, I.everything, { CheckedInAt: T2 });
         record(E.record.lost, I.everything, { CheckedInAt: T2, IsLost: 1 });
         hang('ItemCosts', { InventoryItemId: I.everything, UnitCost: '12.50', UpdatedAt: T });

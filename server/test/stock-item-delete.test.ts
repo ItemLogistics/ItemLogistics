@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deleteItem, ITEM_TABLES } from '../src/stock/item-delete.ts';
 import { KIT } from '../src/stock/items.ts';
-import { checkOut, markLost } from '../src/stock/records.ts';
+import { checkIn, checkOut, markLost } from '../src/stock/records.ts';
 import { CONSUMABLE, items, rows } from './item-helpers.ts';
 import { refusal, sql } from './stock-helpers.ts';
 import { AT, addItem, addPart, addRecord, addTag, type Cells } from './stock-read-helpers.ts';
@@ -101,13 +101,20 @@ test('a kit that is out is refused; back or lost it goes, and the records and co
     s.sound();
 });
 
-test('an item that is out goes with its records; what another kit took of a deleted consumable stays with that checkout', async (t) => {
+test('an item is refused while pieces are out and goes with its records after that; what another kit took of a deleted consumable stays with that checkout', async (t) => {
     const s = items(t);
     const drill = s.reusable('Drill', 5), box = s.consumable('Box', 3);
     addItem(s.file, 50, KIT);
     addPart(s.file, 50, box, 1);
     s.insert('KitConsumableAllocations', { KitCheckoutId: kitCheckout(s, 50, { CheckedInAt: null }), ConsumableItemId: box, AllocatedQuantity: 1, UsedQuantity: 0 });
     await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 2, notes: null }));
+    const before = s.whole();
+    assert.equal(await refusal(s.book((c) => deleteItem(c, drill))), 'This item cannot be deleted: 2 pieces are checked out. Check them in first.');
+    assert.equal(s.whole(), before);
+    await s.book((c) => checkIn(c, Number(s.records()[0]!['Id']), null));
+    await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 1, notes: null }));
+    assert.equal(await refusal(s.book((c) => deleteItem(c, drill))), 'This item cannot be deleted: 1 piece is checked out. Check it in first.');
+    await s.book((c) => checkIn(c, Number(s.records()[1]!['Id']), null));
     await s.book((c) => { deleteItem(c, drill); deleteItem(c, box); });
     assert.deepEqual([s.records(), rows(s.file, 'SELECT * FROM KitComponents'), rows(s.file, 'SELECT ConsumableItemId AS n FROM KitConsumableAllocations').map((r) => r['n'])], [[], [], [box]]);
     s.sound();

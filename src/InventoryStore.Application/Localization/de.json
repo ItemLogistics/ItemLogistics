@@ -1265,6 +1265,8 @@
   "This is a protected system account and cannot be suspended.": "Dieses Systemkonto ist geschützt und kann nicht gesperrt werden.",
   "This is a test email from your Inventory Store instance. If you received this, email delivery is working.": "Dies ist eine Test-E-Mail von Inventory Store. Wenn sie ankommt, funktioniert der E-Mail-Versand.",
   "This is the last active admin account. Make another account an admin first.": "Das ist das letzte aktive Admin-Konto. Zuerst ein anderes Konto zum Admin machen.",
+  "This item cannot be deleted: {0} piece is checked out. Check it in first.": "Der Artikel kann nicht gelöscht werden: {0} Stück ist ausgeliehen und muss vorher zurückgegeben werden.",
+  "This item cannot be deleted: {0} pieces are checked out. Check them in first.": "Der Artikel kann nicht gelöscht werden: {0} Stück sind ausgeliehen und müssen vorher zurückgegeben werden.",
   "This item is already checked in.": "Dieser Artikel ist bereits zurückgegeben.",
   "This item is already marked lost.": "Dieser Artikel ist bereits als verloren gemeldet.",
   "This item is already out for maintenance.": "Dieser Artikel ist bereits in Wartung.",
