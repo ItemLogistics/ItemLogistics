@@ -1,0 +1,79 @@
+# The ItemLogistics app. install.sh copies it to /etc/systemd/system; site settings go into drop-ins in
+# /etc/systemd/system/itemlogistics.service.d/ (airgap.conf from install.sh, hosted.conf for a reverse proxy), which an
+# update never touches. Layout and rules: docs/offline-updates.md, section 4.1. This is the unit of the package without
+# the .NET app (package-linux.sh with FRONT=node); the other package carries linux/system/itemlogistics.service.
+
+[Unit]
+Description=ItemLogistics
+# The resume unit finishes an update that a power cut ended before the app may start; if it fails, the app stays down.
+Requires=itemlogistics-update-resume.service
+After=network.target itemlogistics-update-resume.service
+
+[Service]
+# The app says that it is ready once the database is set up and its ports are open. Node cannot send that message itself:
+# it starts systemd-notify, so the message comes from a child, which systemd takes only with NotifyAccess=all.
+Type=notify
+NotifyAccess=all
+User=itemlogistics
+Group=itemlogistics
+WorkingDirectory=/opt/itemlogistics/current
+# No debugger by signal; the CAs installed on this computer count too; .pfx files of older programs (RC2) can be read.
+ExecStart=/opt/itemlogistics/current/node/node --disable-sigusr1 --use-system-ca --openssl-legacy-provider /opt/itemlogistics/current/node/server.mjs start
+# "Restart Service" in the app is a clean exit.
+Restart=always
+RestartSec=5
+# A name lookup that hangs keeps a process from ending. When all else is closed the app then ends itself with SIGKILL,
+# which is a stop like any other.
+SuccessExitStatus=SIGKILL
+# The first start after an update upgrades the database before it reports ready.
+TimeoutStartSec=15min
+
+# The data folder: database, sign-in keys, certificates and the log file. Closed to other local accounts.
+StateDirectory=itemlogistics
+StateDirectoryMode=0750
+UMask=0027
+Environment=INVENTORYSTORE_DATA=/var/lib/itemlogistics
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# /var/log is read-only under ProtectSystem=strict; the journal gets the same lines.
+Environment=COZART_LOG_DIR=/var/lib/itemlogistics/logs
+# Threads for password hashes, files and name lookups; lookups take at most half of them. Read before Node starts.
+Environment=UV_THREADPOOL_SIZE=8
+# Every NODE_* variable the packed Node reads, wherever it was set: none may change how the app runs. systemd takes no
+# patterns here; server/test/service-unit.test.ts compares the list with the program.
+UnsetEnvironment=NODE_BENCH_CONTEXT NODE_BENCH_FILE_RUN_ID NODE_BENCH_RUN_ID NODE_CHANNEL_FD
+UnsetEnvironment=NODE_CHANNEL_SERIALIZATION_MODE NODE_CLUSTER_SCHED_POLICY NODE_COMPILE_CACHE
+UnsetEnvironment=NODE_COMPILE_CACHE_PORTABLE NODE_COMPILE_CACHE_READONLY NODE_DEBUG NODE_DEBUG_NATIVE
+UnsetEnvironment=NODE_DISABLE_COLORS NODE_DISABLE_COMPILE_CACHE NODE_EXTRA_CA_CERTS NODE_ICU_DATA
+UnsetEnvironment=NODE_INSPECT_RESUME_ON_START NODE_NO_READLINE NODE_NO_WARNINGS NODE_OPTIONS NODE_PATH
+UnsetEnvironment=NODE_PENDING_DEPRECATION NODE_PENDING_PIPE_INSTANCES NODE_PRESERVE_SYMLINKS
+UnsetEnvironment=NODE_PRESERVE_SYMLINKS_MAIN NODE_REDIRECT_WARNINGS NODE_REPL_EXTERNAL_MODULE NODE_REPL_HISTORY
+UnsetEnvironment=NODE_REPL_HISTORY_SIZE NODE_REPL_MODE NODE_SKIP_PLATFORM_CHECK NODE_TEST_CONTEXT NODE_TEST_WORKER_ID
+UnsetEnvironment=NODE_TLS_REJECT_UNAUTHORIZED NODE_UNIQUE_ID NODE_USE_ENV_PROXY NODE_USE_SYSTEM_CA NODE_V8_COVERAGE
+
+# HTTPS binds ports 80 and 443. In proxy mode (hosted.conf) the app binds only its proxy port.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Hardening. The programs the app starts run under the same rules. The release folders belong to root, so the service
+# cannot change its own program.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+# Not MemoryDenyWriteExecute: Node compiles JavaScript into executable memory.
+
+[Install]
+WantedBy=multi-user.target

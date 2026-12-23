@@ -15,6 +15,7 @@ publish/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+release-node/
 x64/
 x86/
 [Ww][Ii][Nn]32/

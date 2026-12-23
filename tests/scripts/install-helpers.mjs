@@ -1,6 +1,8 @@
 // Helpers of the install.sh tests (install.test.mjs, install-https.test.mjs): a temporary root (IL_ROOT), stand-ins
 // for systemctl, useradd, chown, ldconfig, ldd, ip, ss, curl, id and uname first in PATH that log their calls and
-// answer from files in a state folder, and an unpacked package with the real linux/system folder.
+// answer from files in a state folder, and an unpacked package with the real linux/system folder, with the .NET app or
+// without it (package-linux.sh, FRONT).
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -17,6 +19,10 @@ export const SH = process.env.IL_TEST_SH || 'sh';
 export const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '26.1218.1000-il';
 export const V2 = '26.1219.0800-il';
+/** The two packages: .NET in front of Node, and Node alone. */
+export const FRONTS = ['dotnet', 'node'];
+/** The file in the repository that is a package's unit of the app. */
+export const unitOf = (front) => repo(`linux/system${front === 'node' ? '-node' : ''}/itemlogistics.service`);
 export const CPUINFO = 'flags\t\t: fpu sse4_1 sse4_2 popcnt avx\n';
 export const LIBS = ['libicuuc.so.76', 'libicui18n.so.76', 'libssl.so.3', 'libatomic.so.1']
     .map((lib) => `\t${lib} (libc6,x86-64) => /lib/x86_64-linux-gnu/${lib}`).join('\n');
@@ -30,6 +36,7 @@ const STUBS = {
     ldconfig: 'cat "$STATE/ldconfig"',
     ldd: 'f="$STATE/ldd-${1##*/}"; if [ -f "$f" ]; then cat "$f"; else echo "	linux-vdso.so.1 (0x00007ffc)"; fi',
     ip: 'cat "$STATE/ip"',
+    'systemd-notify': 'exit 0',
     ss: 'cat "$STATE/ss" 2>/dev/null || true',
     // Healthy unless the release that current points at is marked broken; the port is logged.
     curl: `for a; do url=$a; done; echo "url $url" >>"$STATE/calls"
@@ -71,21 +78,28 @@ function stubs(dir) {
     }
 }
 
-// Writes an unpacked package (app/ with a stand-in program, Node and the real system/ folder) and returns app/.
-export function makePackage(work, version, commit = 'a'.repeat(40)) {
+// Writes an unpacked package (app/ with a stand-in program, Node and the real system/ folder) and returns app/. With
+// front = node there is no appsettings.json, the program is the real start script, and the unit is that of Node.
+export function makePackage(work, version, commit = 'a'.repeat(40), front = 'dotnet') {
     const app = join(work, `pkg-${version}-${commit.slice(0, 4)}`, 'app');
     mkdirSync(join(app, 'node'), { recursive: true });
-    writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\necho app\n', { mode: 0o755 });
+    if (front === 'node') {
+        cpSync(repo('linux/start/InventoryStore.App'), join(app, 'InventoryStore.App'));
+    } else {
+        writeFileSync(join(app, 'InventoryStore.App'), '#!/bin/sh\necho app\n', { mode: 0o755 });
+        writeFileSync(join(app, 'appsettings.json'), '{}\n');
+    }
     writeFileSync(join(app, 'node', 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 });
     writeFileSync(join(app, 'node', 'server.mjs'), '');
     writeFileSync(join(app, 'node', 'update.mjs'), UPDATER);
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${commit}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
+    cpSync(unitOf(front), join(app, 'system/itemlogistics.service'));
     return app;
 }
 
-export function setup() {
+export function setup(front = 'dotnet') {
     const work = mkdtempSync(join(tmpdir(), 'il-install-'));
     const root = join(work, 'root');
     const state = join(work, 'state');
@@ -100,9 +114,9 @@ export function setup() {
     stubs(join(work, 'bin'));
     const env = { PATH: `${join(work, 'bin')}:/usr/bin:/bin`, IL_ROOT: root, IL_HEALTH_TRIES: '2', STATE: state };
     const t = {
-        work, root, state,
+        work, root, state, front,
         at: (path) => join(root, path),
-        pkg: (version, commit) => makePackage(work, version, commit),
+        pkg: (version, commit, form = front) => makePackage(work, version, commit, form),
         calls: () => (existsSync(join(state, 'calls')) ? readFileSync(join(state, 'calls'), 'utf8') : ''),
         clearCalls: () => rmSync(join(state, 'calls'), { force: true }),
         run: (app, args = [], options = {}) => spawnSync(SH,
@@ -113,14 +127,19 @@ export function setup() {
     return t;
 }
 
-export function withSetup(fn) {
-    const t = setup();
+export function withSetup(fn, front) {
+    const t = setup(front);
     try {
         fn(t);
     } finally {
         rmSync(t.work, { recursive: true, force: true });
     }
 }
+
+/** A test that runs once with each of the two packages. */
+export const both = (name, fn) => {
+    for (const front of FRONTS) test(`${name} (${front})`, () => withSetup(fn, front));
+};
 
 // Every path below the root with its type, mode, link target or content hash.
 export function snapshot(root) {

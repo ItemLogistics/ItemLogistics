@@ -6,7 +6,7 @@
 // unit Requires= it) and starts a pretend app; this module answers /health?node=1 on a port from 7550 to 7599. Where
 // server/ has no node_modules (CI's script job), the updater's sources run instead of the bundle, with the test key as
 // the global the bundle would carry. What only a real systemd shows is left to the container tests (section 8.2).
-import { after } from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assetName, manifestText } from '../../server/src/update/rules.ts';
+import { unitOf } from './install-helpers.mjs';
 
 const repo = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 export const V1 = '27.0101.1200-il';
@@ -71,20 +72,35 @@ if (bundled) {
 const nodeArgs = bundled ? [] : ['--import', pathToFileURL(preload).href];
 const nodeWrapper = `#!/bin/sh\nexec '${process.execPath}'${nodeArgs.map((a) => ` '${a}'`).join('')} "$@"\n`;
 
+// The packages of the installed version and of every other one: with the .NET app, or without it (package-linux.sh, FRONT)
+let fronts = ['dotnet', 'dotnet'];
+const frontOf = (version) => fronts[version === V1 ? 0 : 1];
+/** A test that runs with each pair of packages there is: fn gets the package of V2. */
+export const each = (name, fn) => {
+    for (const pair of [['dotnet', 'dotnet'], ['dotnet', 'node'], ['node', 'node']]) {
+        test(`${name} (${pair.join(' to ')})`, () => {
+            fronts = pair;
+            return fn(pack(V2));
+        });
+    }
+};
+
 /** The unpacked package of a version: a pretend app, the Node wrapper, the updater and the real system/ folder. */
 export function tree(version) {
-    const app = join(work, `tree-${version}`, 'app');
+    const front = frontOf(version);
+    const app = join(work, `tree-${version}-${front}`, 'app');
     if (existsSync(app)) return app;
     mkdirSync(join(app, 'node'), { recursive: true });
     writeFileSync(join(app, 'InventoryStore.App'), `#!/bin/sh\necho ${version}\n`, { mode: 0o755 });
+    if (front === 'dotnet') writeFileSync(join(app, 'appsettings.json'), '{}\n');
     writeFileSync(join(app, 'node/node'), nodeWrapper, { mode: 0o755 });
     writeFileSync(join(app, 'node/server.mjs'), '');
     cpSync(updater, join(app, 'node/update.mjs'));
     writeFileSync(join(app, 'VERSION'), `${version}\n`);
     writeFileSync(join(app, 'COMMIT'), `${createHash('sha1').update(version).digest('hex')}\n`);
     cpSync(repo('linux/system'), join(app, 'system'), { recursive: true });
-    for (const unit of ['itemlogistics.service', 'itemlogistics-update-resume.service']) {
-        writeFileSync(join(app, 'system', unit), `${readFileSync(repo(`linux/system/${unit}`), 'utf8')}# ${version}\n`);
+    for (const [unit, file] of [['itemlogistics.service', unitOf(front)], ['itemlogistics-update-resume.service', repo('linux/system/itemlogistics-update-resume.service')]]) {
+        writeFileSync(join(app, 'system', unit), `${readFileSync(file, 'utf8')}# ${version}\n`);
     }
     for (const f of ['install.sh', 'itemlogistics-update', 'itemlogistics-cert']) chmodSync(join(app, 'system', f), 0o755);
     return app;
@@ -93,9 +109,10 @@ export function tree(version) {
 /** Packs a version as package-linux.sh does and signs its manifest with the test key: { path, sig }. */
 export function pack(version, { minFrom = '26.1218.0014-il', name } = {}) {
     const app = tree(version);
-    const out = join(work, `pkg-${version}-${minFrom}`);
+    const out = join(work, `pkg-${version}-${frontOf(version)}-${minFrom}`);
     mkdirSync(out, { recursive: true });
     const path = join(out, name ?? assetName(version));
+    if (existsSync(`${path}.sig.json`)) return { path, sig: `${path}.sig.json` };
     const packed = spawnSync('sh', ['-c', 'tar -C "$1" --sort=name --format=pax --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime --mtime=@1700000000 --owner=0 --group=0 --numeric-owner -cf - app | gzip -n > "$2"', 'sh', join(app, '..'), path], { encoding: 'utf8' });
     assert.equal(packed.status, 0, packed.stderr);
     const bytes = readFileSync(path);
@@ -114,7 +131,8 @@ export function pack(version, { minFrom = '26.1218.0014-il', name } = {}) {
 // that runs and calls start is made visible in <root>/proc for its lock), then fails for a version marked
 // fail-start-<v>, takes 2 s with slow-start (touching starting first), crash-loops with crash-loop (SubState
 // auto-restart, the start client waits 20 s, as an old systemd's does for a Type=notify unit), else marks the app
-// active, copies <state>/migrate-<v> over the database and points <root>/proc/4242/exe into the current release.
+// active, copies <state>/migrate-<v> over the database and points <root>/proc/4242/exe to the program of the installed
+// unit in the current release.
 const SYSTEMCTL = `#!/bin/sh
 PATH=/usr/bin:/bin
 R=@ROOT@; S=@STATE@
@@ -135,7 +153,8 @@ case $1 in
     if [ -e "$S/slow-start" ]; then touch "$S/starting"; sleep 2; fi
     touch "$S/active"
     if [ -e "$S/migrate-$v" ]; then cp "$S/migrate-$v" "$R/var/lib/itemlogistics/inventory.db"; rm -f "$R/var/lib/itemlogistics/inventory.db-wal"; fi
-    mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/InventoryStore.App" "$R/proc/4242/exe" ;;
+    p=$(sed -n 's#^ExecStart=/opt/itemlogistics/current/\\([^ ]*\\).*#\\1#p' "$R/etc/systemd/system/itemlogistics.service")
+    mkdir -p "$R/proc/4242"; ln -sfn "$R/opt/itemlogistics/releases/$v/$p" "$R/proc/4242/exe" ;;
   show)
     case $3 in
       Environment) echo "INVENTORYSTORE_DATA=/var/lib/itemlogistics INVENTORYSTORE_PROXY_PORT=$(cat "$S/port")" ;;
