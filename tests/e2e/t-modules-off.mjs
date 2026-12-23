@@ -5,11 +5,12 @@
 // fail, no window may show a message instead of its content (the windows catch their own errors), and none may ask for an
 // address that is not there: a route of a module that is off answers 404. The Reports page is off as well (404).
 // The same tour with every module on comes first and has to meet an address of each of them, so that it is known to reach
-// their scripts. Not of reports: its scripts are on its own page only, which is not there while it is off.
+// their scripts. Not of reports and labels: their scripts are on the Reports page only, which is not there while reports is
+// off. So labels is switched off alone as well: the Barcode Sheet and every link to it are gone, the other reports stay.
 // A control of a module that is off must not be there either: found by the function in its onclick, onchange or oninput, not
 // when a script binds it with addEventListener. With kits off a kit that is out can still come back, and its edit window saves
 // the rest of the kit; both are done at the end.
-// A module missing from the settings is off or on as its default, so all twelve are written, and put back at the end.
+// A module missing from the settings is off or on as its default, so all thirteen are written, and put back at the end.
 import { open, ok, summary, dbFile, settled, until, watchCalls } from './lib.mjs';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -18,7 +19,7 @@ const db = (sql, ...args) => {
   const d = new DatabaseSync(dbFile(port), { timeout: 20000 });
   try { return d.prepare(sql).all(...args); } finally { d.close(); }
 };
-const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports'];
+const MODULES = ['sds', 'cost', 'forecast', 'webhooks', 'api', 'kits', 'jobs', 'numbers', 'maintenance', 'email', 'lookup', 'reports', 'labels'];
 const KEYS = [...MODULES.map(m => `module.${m}.enabled`), 'module.kits.reconcile'];
 const before = KEYS.map(k => [k, db('select Value from AppSettings where Key=?', k)[0]]);
 const set = (key, value) => db("insert or replace into AppSettings(Key,Value,UpdatedAt) values(?,?,'2026-01-01 00:00:00')", key, value);
@@ -166,6 +167,21 @@ try {
   const refused = list(asked.filter(r => r.status >= 400)); ok(refused.length === 0, 'all off: none of it is refused', refused.join(' | '));
   ok((await page.request.get('/Reports')).status() === 404, 'all off: the Reports page is not there');
   await go('/'); ok(await page.locator('a[href^="/Reports"]').count() === 0, 'all off: no link leads to it');
+
+  // Only labels off, then on again; an address of the sheet that was kept opens the first report
+  const sheet = '/Reports?tab=barcodes&show=locations';
+  for (const m of MODULES) set(`module.${m}.enabled`, String(m !== 'labels'));
+  errors = [];
+  for (const there of [false, true]) {
+    const name = there ? 'labels on again' : 'labels off';
+    if (there) set('module.labels.enabled', 'true');
+    await go('/Settings?tab=locations');
+    ok(await page.locator('#locs-tbody tr').count() > 0 && (await page.locator('#locs-tbody a[href*="tab=barcodes"] .bi-printer').count() > 0) === there, `${name}: the printer icon of the locations`);
+    await go(sheet);
+    ok(await page.locator('#stock-tbody').count() === (there ? 0 : 1) && await page.locator('#label-paper').count() === (there ? 1 : 0), `${name}: the address of the sheet`);
+    ok(await page.locator('a[href*="tab=barcodes"], option[value*="tab=barcodes"]').count() > 0 === there && await page.locator('.page-sidenav a[href="/Reports?tab=expiry"]').count() === 1, `${name}: the reports in the navigation`);
+  }
+  ok(errors.length === 0, 'labels off and on: no script error', errors.join(' | '));
 } finally {
   for (const [key, row] of before) row ? set(key, row.Value) : db('delete from AppSettings where Key=?', key);
 }

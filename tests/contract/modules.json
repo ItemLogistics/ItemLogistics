@@ -291,6 +291,7 @@
   {
     "module": "reports",
     "node": [
+      "modules/labels/routes.ts",
       "modules/settings/locations.ts",
       "pages/layout/flags.ts",
       "routes/table.ts",
@@ -332,7 +333,28 @@
       "reports-odd/head-exportlostcsv",
       "settings/settings-locations",
       "settings/settings-modules",
-      "settings/settings-modules-maintenance"
+      "settings/settings-modules-maintenance",
+      "unsafe-modules/label-sizes-bad-body",
+      "unsafe-modules/label-sizes-bad-body-no-csrf"
+    ]
+  },
+  {
+    "module": "labels",
+    "node": [
+      "modules/reports/tabs.ts",
+      "modules/settings/locations.ts",
+      "routes/table.ts"
+    ],
+    "routes": [
+      "GET /Reports",
+      "POST /api/label-sizes"
+    ],
+    "pages": [
+      "reports/reports",
+      "reports/reports-barcodes",
+      "reports/reports-barcodes-locations",
+      "settings/settings-locations",
+      "settings/settings-modules"
     ]
   }
 ]

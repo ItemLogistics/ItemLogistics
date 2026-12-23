@@ -33,7 +33,7 @@ function row(ctx: PageContext, raw: Uint8Array | null, { id, name, items, check 
                                         data-name="${name}" onclick="openManageLocationModal(this.dataset.name)"
                                         title="${t('Manage items')}">
                                     <i class="bi bi-list-ul"></i>
-                                </button>${ctx.modules['reports'] !== true ? '' : html`
+                                </button>${ctx.modules['reports'] !== true || ctx.modules['labels'] !== true ? '' : html`
                                 <a class="btn btn-sm btn-outline-secondary me-1" href="/Reports?tab=barcodes&amp;show=locations&amp;pick=${id}"
                                    title="${t('Print label')}" aria-label="${t('Print label')}">
                                     <i class="bi bi-printer"></i>

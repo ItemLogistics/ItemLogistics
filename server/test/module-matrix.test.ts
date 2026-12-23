@@ -1,4 +1,4 @@
-// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 26
+// The modules in every combination that matters (#65 step 15a, #49): all on, all off, each alone off and each alone on, 28
 // states. In each of them every page, every tab of Reports and Settings, every file and every other GET route is asked for, as
 // Admin and Viewer, with all on and all off as all four roles, and the open ones without a sign-in:
 //   - nothing fails (500) and nothing is logged as an error;
@@ -181,6 +181,23 @@ test('every page, tab and GET route with all modules on, all off, each alone off
     assert.deepEqual([...new Set(problems)], []);
     t.diagnostic(JSON.stringify(seen));
     assert.ok(seen.answers > 4_000 && seen.pages > 1_500 && seen.addresses > 50_000, JSON.stringify(seen));
+});
+
+test('the Barcode Sheet and the links to it are there only while labels and reports are both on', async (t) => {
+    const { turn, ask } = await matrix(t);
+    const [sheet, reports, locations] = ['/Reports?tab=barcodes', '/Reports', '/Settings?tab=locations'].map((target) => ASKED.find((a) => a.target === target)!);
+    for (const now of [ALL_ON, ...STATES]) {
+        turn(now);
+        const page = now.modules['reports'] === true, on = page && now.modules['labels'] === true;
+        for (const role of ['Admin', 'Manager', 'Viewer'] as const) {
+            const at = `${now.name}, ${role}`, res = await ask(sheet!, role), body = await res.text();
+            // Without the module the tab asked for by its address is the first one, as for every other tab
+            assert.deepEqual([res.status, body.includes('id="label-paper"'), body.includes('id="stock-tbody"')], [page ? 200 : 404, on, page && !on], at);
+            assert.equal((await (await ask(reports!, role)).text()).includes('?tab=barcodes'), on, `${at}: the entry of the navigation`);
+            // A viewer has no such tab
+            assert.equal((await (await ask(locations!, role)).text()).includes('?tab=barcodes'), on && role !== 'Viewer', `${at}: the printer icon`);
+        }
+    }
 });
 
 test('the reader of a page finds a dead link, form, handler, tab, section and script', () => {

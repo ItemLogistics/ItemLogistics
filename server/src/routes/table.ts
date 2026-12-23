@@ -123,7 +123,7 @@ export const ROUTES: readonly RouteEntry[] = [
         handlers: ['ExportCheckoutsCsv', 'ExportCsv', 'ExportJobsCsv', 'ExportLostCsv'],
     },
     // The shared label sizes of its Barcode Sheet (#14)
-    { method: 'POST', pattern: '/api/label-sizes', roles: WRITERS, module: 'reports' },
+    { method: 'POST', pattern: '/api/label-sizes', roles: WRITERS, module: 'labels' },
     // The sign-in page with its brake (step 8h); the front checks the POST's token first
     { method: 'GET', pattern: '/Auth/Login', roles: null, page: true },
     { method: 'POST', pattern: '/Auth/Login', roles: null, page: true },

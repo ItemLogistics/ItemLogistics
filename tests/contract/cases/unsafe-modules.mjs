@@ -68,6 +68,6 @@ export default withoutCsrf([
     },
     { name: 'apikey-delete-missing', module: 'api', method: 'POST', path: `/api/apikeys/${missing}/delete`, route: '/api/apikeys/{id:int}/delete' },
 
-    // The shared label sizes of the Barcode Sheet (#14)
-    { name: 'label-sizes-bad-body', module: 'reports', method: 'POST', path: '/api/label-sizes', json: {} },
+    // The shared label sizes of the Barcode Sheet (#14); modules.json lists it for reports too
+    { name: 'label-sizes-bad-body', module: 'labels', method: 'POST', path: '/api/label-sizes', json: {} },
 ]);
