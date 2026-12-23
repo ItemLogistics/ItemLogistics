@@ -14,7 +14,7 @@ import type { AssetPath } from '../pages/assets.ts';
 interface Base {
     /** The whole key in AppSettings */
     readonly key: string;
-    /** Label and hint in English; the page shows them through t(), or THtml() where they hold markup */
+    /** Label and hint in English, without markup; the page shows them through t() */
     readonly label: string;
     readonly hint?: string;
 }
@@ -64,6 +64,8 @@ export interface Connection {
 export interface Link {
     readonly label: string;
     readonly href: string;
+    /** Its class of the Bootstrap icons */
+    readonly icon: string;
     /** The key of another module that has to be on */
     readonly needs?: string;
 }
@@ -77,11 +79,11 @@ export interface Module {
     readonly icon: string;
     /** Whether it is on before anybody switched it */
     readonly enabledByDefault: boolean;
-    /** The settings of the form on its screen, by the name of the field */
+    /** The settings of the form on its screen (settings/module-screen.ts), by the name of the field; "key" is taken */
     readonly form?: Readonly<Record<string, FormSetting>>;
     /** The settings that a hand-written part or another page edits */
     readonly own?: Readonly<Record<string, Setting>>;
-    /** Whether its screen has a hand-written part */
+    /** Whether its screen has a hand-written part (settings/panels.ts) */
     readonly panel?: true;
     readonly links?: readonly Link[];
     /** The scripts of its screen, loaded while it is on */

@@ -133,10 +133,9 @@ async function matrix(t: { after(fn: () => void): void }) {
 
 const isPage = (res: Response): boolean => (res.headers.get('content-type') ?? '').startsWith('text/html');
 
-test('seven handlers belong to a module (the routes: module-off.test.ts)', () => {
+test('four handlers belong to a module (the routes: module-off.test.ts)', () => {
     assert.deepEqual(HANDLER_MODULES, {
         ExportJobsCsv: 'jobs', AddNumberTemplate: 'numbers', EditNumberTemplate: 'numbers', DeleteNumberTemplate: 'numbers',
-        SaveCostSettings: 'cost', SaveForecastSettings: 'forecast', SaveKitsSettings: 'kits',
     });
     const handlers = ROUTES.flatMap((r) => r.handlers ?? []);
     assert.deepEqual(Object.keys(HANDLER_MODULES).filter((name) => !handlers.includes(name)), []);

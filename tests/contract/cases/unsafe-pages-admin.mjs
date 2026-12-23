@@ -31,13 +31,17 @@ export default withoutCsrf([
 
     post('toggle-module-unknown', 'ToggleModule', { key: 'nope', enabled: 'false' }),
     post('toggle-module-none', 'ToggleModule', {}, { identities: ADMIN }),
-    refusalOnly('save-cost-settings', 'SaveCostSettings', { currency: '' }, 'saves the currency on any form (C7)'),
-    refusalOnly('save-forecast-settings', 'SaveForecastSettings', { windowDays: '0' }, 'saves the window on any form (C7)'),
-    refusalOnly('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false' }, 'saves the settings on any form (C7)'),
-    // While its module is off each is a 404 also for Admin, so nothing is saved
-    post('save-cost-settings-off', 'SaveCostSettings', { currency: 'X' }, { module: 'cost', offOnly: true, identities: ADMIN }),
-    post('save-forecast-settings-off', 'SaveForecastSettings', { windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
-    post('save-kits-settings-off', 'SaveKitsSettings', { reconcileEnabled: 'true' }, { module: 'kits', offOnly: true, identities: ADMIN }),
+    // The settings of a module: a value outside the limits, an unknown module, one without a form
+    post('save-module-forecast-wrong', 'SaveModule', { key: 'forecast', windowDays: '0' }),
+    post('save-module-cost-long', 'SaveModule', { key: 'cost', currency: '<b>CHF</b>' }, { identities: ADMIN }),
+    post('save-module-kits-wrong', 'SaveModule', { key: 'kits', reconcileEnabled: 'false', mode: 'other' }, { identities: ADMIN }),
+    post('save-module-none', 'SaveModule', {}, { identities: ADMIN }),
+    post('save-module-unknown', 'SaveModule', { key: 'nope' }, { identities: ADMIN }),
+    post('save-module-no-form', 'SaveModule', { key: 'email', host: 'mail.example.test' }, { identities: ADMIN }),
+    // While the module is off a form that is right is a 404 also for Admin, so nothing is saved
+    post('save-module-cost-off', 'SaveModule', { key: 'cost', currency: 'X' }, { module: 'cost', offOnly: true, identities: ADMIN }),
+    post('save-module-forecast-off', 'SaveModule', { key: 'forecast', windowDays: '45' }, { module: 'forecast', offOnly: true, identities: ADMIN }),
+    post('save-module-kits-off', 'SaveModule', { key: 'kits', reconcileEnabled: 'true', mode: 'used' }, { module: 'kits', offOnly: true, identities: ADMIN }),
 
     // No file: refused before the database is touched.
     post('restore-backup-empty', 'RestoreBackup', {}, { partial: 'a backup file replaces the whole database (C7)' }),

@@ -22,9 +22,9 @@ export const ASSETS = [
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
     '/js/scan-feedback.js', '/js/scan-keys.js', '/js/scan-list-core.js', '/js/scan-list.js', '/js/scan-several.js',
     '/js/scanner.js',
-    '/js/settings-apikeys.js', '/js/settings-catalog.js', '/js/settings-database.js', '/js/settings-info.js', '/js/settings-locations.js',
-    '/js/settings-modules.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
-    '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
+    '/js/settings-apikeys.js', '/js/settings-catalog.js', '/js/settings-cost.js', '/js/settings-database.js', '/js/settings-forecast.js',
+    '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
+    '/js/settings-sds.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
 ] as const;
 

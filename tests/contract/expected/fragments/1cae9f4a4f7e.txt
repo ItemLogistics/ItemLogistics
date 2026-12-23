@@ -1,50 +1,50 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
 <h1 class="h3 mb-0">
-"Settings"
+"Einstellungen"
 </h1>
 </div>
 <select class="form-select page-sidenav-select" onchange="location.href=this.value">
 <option value="/Settings?tab=account">
-"Change Password"
+"Passwort ändern"
 </option>
 <option value="/Settings?tab=general">
-"General"
+"Allgemein"
 </option>
 <option value="/Settings?tab=users">
-"Users"
+"Benutzer"
 </option>
 <option value="/Settings?tab=network">
-"Network"
+"Netzwerk"
 </option>
 <option value="/Settings?tab=publicview">
-"Public View"
+"Öffentliche Ansicht"
 </option>
 <option value="/Settings?tab=database">
-"Database"
+"Datenbank"
 </option>
 <option value="/Settings?tab=notifications">
-"Notifications"
+"Benachrichtigungen"
 </option>
 <option selected="selected" value="/Settings?tab=modules">
-"Modules"
+"Module"
 </option>
 <option value="/Settings?tab=categories">
-"Categories"
+"Kategorien"
 </option>
 <option value="/Settings?tab=tags">
-"Tags"
+"Schlagwörter"
 </option>
 <option value="/Settings?tab=locations">
-"Locations"
+"Lagerorte"
 </option>
 <option value="/Settings?tab=numbers">
-"Number Templates"
+"Nummernvorlagen"
 </option>
 <option value="/Settings?tab=vendors">
-"Vendors"
+"Dienstleister"
 </option>
 <option value="/Settings?tab=info">
-"App Info"
+"App-Info"
 </option>
 </select>
 <div class="page-layout">
@@ -52,81 +52,81 @@
 <a class="nav-link" href="/Settings?tab=account">
 <i class="bi bi-person">
 </i>
-"Change Password"
+"Passwort ändern"
 </a>
 <div class="page-sidenav-section">
-"ADMIN"
+"Administration"
 </div>
 <a class="nav-link" href="/Settings?tab=general">
 <i class="bi bi-sliders">
 </i>
-"General"
+"Allgemein"
 </a>
 <a class="nav-link" href="/Settings?tab=users">
 <i class="bi bi-people">
 </i>
-"Users"
+"Benutzer"
 </a>
 <a class="nav-link" href="/Settings?tab=network">
 <i class="bi bi-diagram-3">
 </i>
-"Network"
+"Netzwerk"
 </a>
 <a class="nav-link" href="/Settings?tab=publicview">
 <i class="bi bi-eye">
 </i>
-"Public View"
+"Öffentliche Ansicht"
 </a>
 <a class="nav-link" href="/Settings?tab=database">
 <i class="bi bi-database">
 </i>
-"Database"
+"Datenbank"
 </a>
 <a class="nav-link" href="/Settings?tab=notifications">
 <i class="bi bi-bell">
 </i>
-"Notifications"
+"Benachrichtigungen"
 </a>
 <a class="nav-link active" href="/Settings?tab=modules">
 <i class="bi bi-puzzle">
 </i>
-"Modules"
+"Module"
 </a>
 <div class="page-sidenav-section">
-"Inventory"
+"Inventar"
 </div>
 <a class="nav-link" href="/Settings?tab=categories">
 <i class="bi bi-tags">
 </i>
-"Categories"
+"Kategorien"
 </a>
 <a class="nav-link" href="/Settings?tab=tags">
 <i class="bi bi-tag">
 </i>
-"Tags"
+"Schlagwörter"
 </a>
 <a class="nav-link" href="/Settings?tab=locations">
 <i class="bi bi-geo-alt">
 </i>
-"Locations"
+"Lagerorte"
 </a>
 <a class="nav-link" href="/Settings?tab=numbers">
 <i class="bi bi-123">
 </i>
-"Number Templates"
+"Nummernvorlagen"
 </a>
 <a class="nav-link" href="/Settings?tab=vendors">
 <i class="bi bi-truck">
 </i>
-"Vendors"
+"Dienstleister"
 </a>
 <div class="page-sidenav-section">
-"About"
+"Über"
 </div>
 <a class="nav-link" href="/Settings?tab=info">
 <i class="bi bi-info-circle">
 </i>
-"App Info"
+"App-Info"
 </a>
 </nav>
 <div class="page-content">
@@ -134,33 +134,33 @@
 <a class="text-decoration-none small" href="/Settings?tab=modules">
 <i class="bi bi-arrow-left me-1">
 </i>
-"Modules"
+"Module"
 </a>
 </div>
 <div class="card mb-3" style="max-width: 720px;">
 <div class="card-header fw-semibold">
 <i class="bi bi-graph-down-arrow me-2">
 </i>
-"Consumption Forecasting"
+"Verbrauchsprognose"
 </div>
 <div class="card-body">
-<form action="/Settings?handler=SaveForecastSettings" class="row g-2 align-items-end" method="post">
-<div class="col-auto">
-<label class="form-label small mb-1">
-"Usage window (days)"
+<p class="text-muted small">
+"Aus dem bisherigen Verbrauch berechnen, wann Verbrauchsartikel voraussichtlich leer sind."
+</p>
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="forecast">
+<div class="mb-3">
+<label class="form-label" for="forecast-windowDays">
+"Zeitraum (Tage)"
 </label>
-<input class="form-control" min="1" name="windowDays" style="width:120px" type="number" value="30">
+<input aria-describedby="forecast-windowDays-hint" class="form-control" id="forecast-windowDays" max="2147483647" min="1" name="windowDays" required="" style="max-width: 240px;" type="number" value="30">
+<div class="form-text" id="forecast-windowDays-hint">
+"Die Prognose beruht auf dem durchschnittlichen Tagesverbrauch in diesem Zeitraum."
 </div>
-<div class="col-auto">
+</div>
 <button class="btn btn-primary" type="submit">
-"Save"
+"Speichern"
 </button>
-</div>
-<div class="col-12">
-<span class="form-text">
-"Run-out dates are projected from average daily use over this many recent days."
-</span>
-</div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
 </div>
@@ -168,9 +168,9 @@
 <div class="card" style="max-width: 1080px;">
 <div class="card-header d-flex align-items-center justify-content-between">
 <span class="fw-semibold">
-"Forecast"
+"Prognose"
 </span>
-<button class="btn btn-sm btn-outline-secondary" onclick="loadForecast()" title="Reload" type="button">
+<button class="btn btn-sm btn-outline-secondary" onclick="loadForecast()" title="Neu laden" type="button">
 <i class="bi bi-arrow-repeat">
 </i>
 </button>
@@ -179,26 +179,26 @@
 <div class="alert alert-danger d-none" id="fc-error">
 </div>
 <div class="text-center text-muted py-3 d-none" id="fc-empty">
-"No consumption recorded yet in this window."
+"In diesem Zeitraum wurde noch nichts verbraucht."
 </div>
 <div class="table-responsive">
 <table class="table table-sm align-middle">
 <thead>
 <tr>
 <th>
-"Item"
+"Artikel"
 </th>
 <th class="text-end">
-"In Stock"
+"Auf Lager"
 </th>
 <th class="text-end">
-"Avg/Day"
+"Ø/Tag"
 </th>
 <th class="text-end">
-"Days Left"
+"Tage übrig"
 </th>
 <th>
-"Projected Run-out"
+"Voraussichtlich leer am"
 </th>
 </tr>
 </thead>

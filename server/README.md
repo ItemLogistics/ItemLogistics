@@ -42,7 +42,9 @@ properties), and imports name the `.ts` file.
 `src/modules`: `texts` (translations, language switch), `app-manifest`, `dashboard`, `inventory` (the Inventory page, the import of
 items), `stock` (the routes of the bookings, kits, maintenance and items), `clients`, `terminal`, `public-view`, `reports`,
 `labels` (the label sizes), `settings`, `vendors`, `cost`, `forecast`, `lookup` (product data), `sds` (safety data sheets),
-`public-api` and `guide`. `registry.ts` lists the modules an admin can switch. The rules the APIs share, the online lookups and
+`public-api` and `guide`. `registry.ts` lists the modules an admin can switch. The `module.ts`
+of each names its settings, from which `settings/module-screen.ts` makes its screen under Settings > Modules; the part written by
+hand is its `panel.ts`. The rules the APIs share, the online lookups and
 a benchmark: [docs/simple-apis.md](docs/simple-apis.md).
 
 Many answers have the exact form of the .NET app that this server replaced, so that nothing that reads them had to change. The

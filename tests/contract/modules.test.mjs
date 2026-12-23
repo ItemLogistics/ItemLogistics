@@ -152,7 +152,7 @@ test('a route of Node whose handler checks a module, or that has one in the rout
         for (const path of [r.pattern, ...r.aliases ?? []])
             if (!listed.get(r.module)?.includes(`${r.method} ${path}`)) problems.push(`${r.module}: ${r.method} ${path} has the module in the route table, list it in "routes"`);
     const handlers = [...read('../../server/src/modules/settings/handlers.ts').matchAll(/^    (\w+): \{ .*\bmodule: '(\w+)' \},$/gm)];
-    assert.equal(handlers.length, 6, 'the handlers of the Settings page that belong to a module');
+    assert.equal(handlers.length, 3, 'the handlers of the Settings page that belong to a module');
     for (const [, handler, key] of handlers)
         if (!listed.get(key)?.includes(`POST /Settings?handler=${handler}`)) problems.push(`${key}: ${handler} of the Settings page has the module, list it in "routes"`);
     assert.deepEqual(problems, []);

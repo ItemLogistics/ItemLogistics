@@ -37,6 +37,7 @@ const ALWAYS: Readonly<Record<string, string>> = {
     'GET /api/inventory/kit/reconcile/pending': 'the check-in window asks it first: an empty list',
     'POST /api/inventory/create': 'a route of the items: only a new item of the type Kit is refused, with a text',
     'GET /Inventory': PARTS, 'GET /Clients': PARTS, 'GET /Terminal': PARTS, 'GET /Settings': PARTS,
+    'POST /Settings': 'its handlers: each has its module in modules/settings/handlers.ts, and SaveModule checks the one its form names (module-screen.test.ts)',
     'GET /Auth/Login': 'shows the link to the forgotten password only with mail',
     'GET /Auth/ForgotPassword': FORGOT, 'POST /Auth/ForgotPassword': FORGOT,
     'GET /api/lookup/sources': SERVICES, 'POST /api/lookup/sources': SERVICES, 'POST /api/lookup/cache/clear': SERVICES,

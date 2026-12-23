@@ -1,11 +1,13 @@
 // Every ?handler= of the Settings page (#65 step 11): who may use it, the function that answers, and the module it belongs to,
-// without which it is not there. The page itself is no handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
+// without which it is not there. SaveModule belongs to the module its form names and checks it itself (module-screen.ts). The
+// page itself is no handler (index.ts). The names are compared ignoring case (pages/handlers.ts).
 import { changePassword } from './account.ts';
 import { addCategory, categoryItemsJson, deleteCategory, editCategory, setItemCategory } from './categories.ts';
 import { downloadBackup, restoreBackup } from './database.ts';
 import { saveGeneral, saveInternet, savePublicBaseUrl } from './general.ts';
 import { createLocation, deleteLocation, locationItemsJson, locationsJson, renameLocation, setCheckPlace, setItemLocation } from './locations.ts';
-import { saveCostSettings, saveForecastSettings, saveKitsSettings, toggleModule } from './modules.ts';
+import { saveModule } from './module-screen.ts';
+import { toggleModule } from './modules.ts';
 import { clearHttpsCert, saveHttps, saveLetsEncrypt } from './network-https.ts';
 import { clearNtfyToken, saveNotifications } from './notifications.ts';
 import { addNumberTemplate, deleteNumberTemplate, editNumberTemplate } from './numbers.ts';
@@ -47,13 +49,11 @@ export const POST_HANDLERS: Readonly<Record<string, Handler>> = {
     EditUser: { roles: ADMIN, run: editUser },
     RenameLocation: { roles: WRITERS, run: renameLocation },
     RestoreBackup: { roles: ADMIN, run: restoreBackup, body: 'raw' },
-    SaveCostSettings: { roles: ADMIN, run: saveCostSettings, module: 'cost' },
-    SaveForecastSettings: { roles: ADMIN, run: saveForecastSettings, module: 'forecast' },
     SaveGeneral: { roles: ADMIN, run: saveGeneral },
     SaveHttps: { roles: ADMIN, run: saveHttps, body: 'raw' },
     SaveInternet: { roles: ADMIN, run: saveInternet },
-    SaveKitsSettings: { roles: ADMIN, run: saveKitsSettings, module: 'kits' },
     SaveLetsEncrypt: { roles: ADMIN, run: saveLetsEncrypt },
+    SaveModule: { roles: ADMIN, run: saveModule },
     SaveNotifications: { roles: ADMIN, run: saveNotifications },
     SavePublicBaseUrl: { roles: ADMIN, run: savePublicBaseUrl },
     SavePublicViewSetting: { roles: ADMIN, run: savePublicViewSetting },

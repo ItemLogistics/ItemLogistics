@@ -52,17 +52,17 @@ export default [
     post('save-notifications-de', 'SaveNotifications', { ntfyServer: '', ntfyTopic: '' },
         { lang: 'de', after: 'save-notifications-en', cleanup: true }),
     ...pair('toggle-module', 'ToggleModule', { key: 'forecast', enabled: 'false' }, { key: 'forecast', enabled: 'true' }),
-    ...pair('save-cost-settings', 'SaveCostSettings', { currency: ' € ' }, { currency: '$' }),
-    ...pair('save-forecast-settings', 'SaveForecastSettings', { windowDays: '45' }, { windowDays: '30' }),
-    ...pair('save-kits-settings', 'SaveKitsSettings', { reconcileEnabled: 'false', mode: 'remain' }, { reconcileEnabled: 'true', mode: 'used' }),
+    // The form of each module that has one; what it refuses is in cases/unsafe-pages-admin.mjs
+    ...pair('save-module-cost', 'SaveModule', { key: 'cost', currency: ' € ' }, { key: 'cost', currency: '$' }),
+    ...pair('save-module-forecast', 'SaveModule', { key: 'forecast', windowDays: '45' }, { key: 'forecast', windowDays: '30' }),
+    ...pair('save-module-kits', 'SaveModule', { key: 'kits', reconcileEnabled: 'false', mode: 'remain' }, { key: 'kits', reconcileEnabled: 'true', mode: 'used' }),
     // No field at all: each saves all the same; the German case puts the values of the seed back where they changed
     ...pair('save-general-none', 'SaveGeneral', {}, { timeZoneId: 'Europe/Berlin' }),
     post('save-public-base-url-none', 'SavePublicBaseUrl', {}),
     ...pair('save-internet-none', 'SaveInternet', {}, { maps: 'true', updates: 'true' }),
     post('save-notifications-none', 'SaveNotifications', {}),
-    post('save-cost-settings-none', 'SaveCostSettings', {}),
-    post('save-forecast-settings-none', 'SaveForecastSettings', {}),
-    ...pair('save-kits-settings-none', 'SaveKitsSettings', {}, { reconcileEnabled: 'true', mode: 'used' }),
+    // Without its field the currency is the default
+    post('save-module-cost-none', 'SaveModule', { key: 'cost' }),
     // Before the mail server is set up, so that no mail is on its way while they are read
     notify('mail-notify-save', mails),
     { name: 'mail-notify-saved', method: 'GET', path: '/api/mail/notify', after: 'mail-notify-save' },

@@ -400,6 +400,10 @@
 </div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
+<a aria-label="Nummernvorlagen einrichten" class="btn btn-sm btn-outline-secondary" href="/Settings?tab=modules&section=numbers" title="Einrichten">
+<i class="bi bi-gear">
+</i>
+</a>
 </div>
 </div>
 </div>

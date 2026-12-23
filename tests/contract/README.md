@@ -203,9 +203,7 @@ stop at its lock. Partial here (the allowed writes of these routes are in phase 
 reason in `NO_WRITE_CASE`):
 
 - only refused identities, and every signed-in role without the token (`noCsrfAs`), as they save whatever form they
-  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken`, the three module settings (`SaveCostSettings`,
-  `SaveForecastSettings`, `SaveKitsSettings`; Admin sends these with the token too, but only while their module is off:
-  a 404, nothing saved) and `SavePublicViewSetting`
+  get: `SaveInternet`, `SaveNotifications`, `ClearNtfyToken` and `SavePublicViewSetting`
 - stopped before the effect: `RestoreBackup` (no file), the HTTPS forms (the proxy lock)
 - the sign-in pages: `/Auth/Login`, `/Auth/ResetPassword` and `/Auth/Logout` only as the identities without a cookie, so
   that no shared sign-in is touched, with a user that does not exist or a wrong password (no lockout, nothing written),

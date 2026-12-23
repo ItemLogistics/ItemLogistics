@@ -139,73 +139,50 @@
 </div>
 <div class="card mb-3" style="max-width: 720px;">
 <div class="card-header fw-semibold">
-<i class="bi bi-cash-coin me-2">
+<i class="bi bi-box-seam me-2">
 </i>
-"Kosten & Bewertung"
+"Kits & Sets"
 </div>
 <div class="card-body">
-<form action="/Settings?handler=SaveCostSettings" class="row g-2 align-items-end" method="post">
-<div class="col-auto">
-<label class="form-label small mb-1">
-"Währungssymbol"
+<p class="text-muted small">
+"Artikel zu Kits zusammenfassen und gemeinsam ausleihen, verbrauchen oder auffüllen."
+</p>
+<form action="/Settings?handler=SaveModule" method="post">
+<input name="key" type="hidden" value="kits">
+<div class="form-check form-switch mb-3">
+<input aria-describedby="kits-reconcileEnabled-hint" checked="" class="form-check-input" id="kits-reconcileEnabled" name="reconcileEnabled" role="switch" type="checkbox" value="true">
+<label class="form-check-label" for="kits-reconcileEnabled">
+"Verbrauchsartikel bei der Rückgabe abgleichen"
 </label>
-<input class="form-control" maxlength="8" name="currency" style="width:120px" type="text" value="$">
+<div class="form-text" id="kits-reconcileEnabled-hint">
+"Bei der Rückgabe eines Kits wird gefragt, wie viele Verbrauchsartikel verbraucht wurden. Der unverbrauchte Rest kommt zurück in den Bestand. Ein Kit lässt sich auch ohne Zählen zurückgeben. Es steht dann in den Berichten unter „Abgleich“ und kann später gezählt werden."
 </div>
-<div class="col-auto">
+</div>
+<div aria-describedby="kits-mode-hint" aria-labelledby="kits-mode-label" class="mb-3" role="radiogroup">
+<div class="form-label" id="kits-mode-label">
+"Bei der Rückgabe wird gezählt:"
+</div>
+<div class="form-check">
+<input checked="" class="form-check-input" id="kits-mode-used" name="mode" type="radio" value="used">
+<label class="form-check-label" for="kits-mode-used">
+"Verbraucht: was verbraucht wurde"
+</label>
+</div>
+<div class="form-check">
+<input class="form-check-input" id="kits-mode-remain" name="mode" type="radio" value="remain">
+<label class="form-check-label" for="kits-mode-remain">
+"Übrig: was unverbraucht zurückkam"
+</label>
+</div>
+<div class="form-text" id="kits-mode-hint">
+"Beim späteren Abgleich wird immer gezählt, was übrig ist."
+</div>
+</div>
 <button class="btn btn-primary" type="submit">
 "Speichern"
 </button>
-</div>
 <input name="__RequestVerificationToken" type="hidden" value="<af>">
 </form>
-</div>
-</div>
-<div class="card" style="max-width: 1080px;">
-<div class="card-header d-flex align-items-center justify-content-between">
-<span class="fw-semibold">
-"Bewertung im Überblick"
-</span>
-<button class="btn btn-sm btn-outline-secondary" onclick="loadValuation()" title="Neu laden" type="button">
-<i class="bi bi-arrow-repeat">
-</i>
-</button>
-</div>
-<div class="card-body">
-<div class="alert alert-danger d-none" id="val-error">
-</div>
-<div class="row g-3 mb-3" id="val-summary">
-</div>
-<div class="text-center text-muted py-3 d-none" id="val-empty">
-"Noch keine Preise erfasst. Der Stückpreis wird beim Bearbeiten eines Artikels eingetragen."
-</div>
-<div class="table-responsive">
-<table class="table table-sm align-middle">
-<thead>
-<tr>
-<th>
-"Artikel"
-</th>
-<th>
-"Kategorie"
-</th>
-<th class="text-end">
-"Menge"
-</th>
-<th class="text-end">
-"Stückpreis"
-</th>
-<th class="text-end">
-"Wert"
-</th>
-<th class="text-end">
-"Buchwert"
-</th>
-</tr>
-</thead>
-<tbody id="val-tbody">
-</tbody>
-</table>
-</div>
 </div>
 </div>
 </div>

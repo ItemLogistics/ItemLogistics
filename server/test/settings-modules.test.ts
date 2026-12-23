@@ -1,18 +1,18 @@
-// The tab "Modules" of the Settings page (#65 step 11, modules/settings/{modules,module-sections,module-webhooks,module-api}.ts)
+// The tab "Modules" of the Settings page (#65 step 11, modules/settings/{modules,module-screen}.ts and modules/<key>/panel.ts)
 // against what the contract test recorded of the page: the list and every section, with the modules on and off,
 // in both languages. Then the script of each section, what the sections show of the saved values, who may switch the email
-// module, and the four handlers: their answers as recorded, the rows they write, and an odd form.
+// module, and ToggleModule: its answers as recorded, the rows it writes, and an odd form. SaveModule: module-screen.test.ts.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { MODULES } from '../src/modules/registry.ts';
-import { EVENTS } from '../src/modules/settings/module-webhooks.ts';
+import { EVENTS } from '../src/modules/webhooks/panel.ts';
 import { contract, recorded, recordedPage } from './contract-records.ts';
 import { rows, setting, sql } from './notify-helpers.ts';
 import { fingerprintLib } from './pages-helpers.ts';
 import { settingsApp } from './settings-helpers.ts';
 import { ALEX } from './signin-helpers.ts';
 
-const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api'];
+const SECTIONS = ['sds', 'cost', 'maintenance', 'forecast', 'kits', 'email', 'webhooks', 'api', 'numbers'];
 const LANGS = ['en', 'de'] as const;
 const section = (name: string): string => `?tab=modules&section=${name}`;
 
@@ -83,9 +83,8 @@ test('with its module off the list has no button to a section, and the section s
 
 test('each section loads its own script; an unknown or differently spelled section shows nothing', async (t) => {
     const { ask } = settingsApp(t);
-    const table = '/js/settings-modules.js';
-    const scripts: Record<string, string[]> = { sds: [table], cost: [table], forecast: [table], webhooks: ['/js/settings-webhooks.js'],
-        api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js'], maintenance: [], kits: [] };
+    const scripts: Record<string, string[]> = { sds: ['/js/settings-sds.js'], cost: ['/js/settings-cost.js'], forecast: ['/js/settings-forecast.js'],
+        webhooks: ['/js/settings-webhooks.js'], api: ['/js/settings-apikeys.js'], email: ['/js/mail-settings.js'], maintenance: [], kits: [], numbers: [] };
     for (const name of SECTIONS) assert.deepEqual(ownScripts(await (await ask(section(name))).text()), scripts[name], name);
     assert.deepEqual(ownScripts(await (await ask('?tab=modules')).text()), []);
     const nothing = contentOf(await (await ask(section('nothing'))).text());
@@ -115,12 +114,12 @@ test('the values the sections show: the currency text exactly as entered, the da
         setting(file, 'module.forecast.windowdays', value);
         assert.match(await (await ask(section('forecast'))).text(), new RegExp(`name="windowDays" value="${days}"`), String(value));
     }
-    for (const [reconcile, mode, checked] of [['true', 'remain', ['kits-reconcile', 'kits-mode-remain']], [null, null, ['kits-mode-used']],
+    for (const [reconcile, mode, checked] of [['true', 'remain', ['kits-reconcileEnabled', 'kits-mode-remain']], [null, null, ['kits-mode-used']],
         ['false', 'other', ['kits-mode-used']]] as const) {
         setting(file, 'module.kits.reconcile', reconcile);
         setting(file, 'module.kits.reconcile.mode', mode);
         const page = await (await ask(section('kits'))).text();
-        assert.deepEqual([...page.matchAll(/id="(kits-[a-z-]+)"[^>]*? checked/g)].map((m) => m[1]), checked, `${reconcile} ${mode}`);
+        assert.deepEqual([...page.matchAll(/id="(kits-[a-zA-Z-]+)"[^>]*? checked/g)].map((m) => m[1]), checked, `${reconcile} ${mode}`);
     }
 });
 
@@ -129,8 +128,7 @@ test('the forms carry the token; the events of a new endpoint are all chosen', a
     const tokens = (page: string, action: string): number =>
         [...page.matchAll(new RegExp(`action="/Settings\\?handler=${action}">[\\s\\S]*?name="__RequestVerificationToken" type="hidden" value="([\\w-]{86})"></form>`, 'g'))].length;
     assert.equal(tokens(await (await ask('?tab=modules')).text(), 'ToggleModule'), MODULES.length);
-    for (const [name, action] of [['cost', 'SaveCostSettings'], ['forecast', 'SaveForecastSettings'], ['kits', 'SaveKitsSettings']] as const)
-        assert.equal(tokens(await (await ask(section(name))).text(), action), 1, name);
+    for (const name of ['cost', 'forecast', 'kits']) assert.equal(tokens(await (await ask(section(name))).text(), 'SaveModule'), 1, name);
     const chosen = [...(await (await ask(section('webhooks'))).text()).matchAll(/class="form-check-input wh-event" type="checkbox" value="([a-z.]+)" id="wh-ev-\1" checked/g)];
     assert.deepEqual(chosen.map((m) => m[1]), [...EVENTS]);
 });
@@ -181,36 +179,4 @@ test('the email module and its card: for the account that may change the mail se
     assert.match(await toggle('sds', second), /success=/);
     assert.match(await toggle('EMAIL', first), /success=/);
     assert.equal(stored(file, 'module.email.enabled'), null);
-});
-
-test('the three forms of the sections: the recorded answers, and what they store', async (t) => {
-    const { file, ask } = settingsApp(t);
-    const save = async (handler: string, form: Record<string, string>, lang: 'en' | 'de' = 'en') => (await ask(`?handler=${handler}`, { form, lang })).headers.get('location');
-    for (const [handler, id] of [['SaveCostSettings', 'save-cost-settings'], ['SaveForecastSettings', 'save-forecast-settings'], ['SaveKitsSettings', 'save-kits-settings']] as const)
-        for (const lang of LANGS) assert.equal(await save(handler, {}, lang), (recorded('writes-page-config', `${id}-${lang}|admin|${lang}`) as unknown as { location: string }).location);
-    for (const [currency, value] of [[' € ', '€'], ['', '$'], [' \u00a0', '$'], ['<b>CHF</b>', '<b>CHF</b>'], [' a b ', 'a b']] as const) {
-        await save('SaveCostSettings', { currency });
-        assert.equal(stored(file, 'module.cost.currency'), value, JSON.stringify(currency));
-    }
-    for (const [windowDays, value] of [['45', '45'], [' 007 ', '7'], ['1', '1'], ['0', '30'], ['-1', '30'], ['x', '30'], ['', '30'], ['1.5', '30'], ['2147483648', '30']] as const) {
-        await save('SaveForecastSettings', { windowDays });
-        assert.equal(stored(file, 'module.forecast.windowdays'), value, windowDays);
-    }
-    for (const [form, reconcile, mode] of [[{ reconcileEnabled: 'true', mode: 'remain' }, 'true', 'remain'], [{ mode: 'used' }, null, 'used'],
-        [{ reconcileEnabled: 'false', mode: 'Remain' }, null, 'used'], [{ reconcileEnabled: 'TRUE' }, 'true', 'used'], [{}, null, 'used']] as [Record<string, string>, string | null, string][]) {
-        await save('SaveKitsSettings', form);
-        assert.deepEqual([stored(file, 'module.kits.reconcile'), stored(file, 'module.kits.reconcile.mode')], [reconcile, mode], JSON.stringify(form));
-    }
-});
-
-test('the form of a module that is off: 404 before the form is read, and nothing is stored (#85)', async (t) => {
-    const { file, ask } = settingsApp(t, { off: ['cost', 'forecast', 'kits'] });
-    for (const [handler, form, keys] of [['SaveCostSettings', { currency: '€' }, ['module.cost.currency']], ['SaveForecastSettings', { windowDays: '45' }, ['module.forecast.windowdays']],
-        ['SaveKitsSettings', { reconcileEnabled: 'true', mode: 'remain' }, ['module.kits.reconcile', 'module.kits.reconcile.mode']]] as [string, Record<string, string>, string[]][]) {
-        const before = keys.map((key) => stored(file, key)), answer = await ask(`?handler=${handler}`, { form });
-        assert.deepEqual([answer.status, await answer.text(), keys.map((key) => stored(file, key))], [404, '', before], handler);
-        // With the module on, a form of this size is a 413
-        const large = await ask(`?handler=${handler}`, { form: { ...form, more: 'x'.repeat(70_000) } });
-        assert.deepEqual([large.status, large.headers.get('cache-control')], [404, 'no-store'], handler);
-    }
 });

@@ -1,0 +1,2 @@
+<script src="/js/settings-forecast.js?v=<v>">
+</script>

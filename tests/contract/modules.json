@@ -4,7 +4,6 @@
     "node": [
       "modules/inventory/data.ts",
       "modules/settings/internet-list.ts",
-      "modules/settings/module-sections.ts",
       "routes/table.ts"
     ],
     "routes": [
@@ -25,15 +24,13 @@
     "module": "cost",
     "node": [
       "modules/reports/tabs.ts",
-      "modules/settings/handlers.ts",
-      "modules/settings/module-sections.ts",
       "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",
       "GET /api/cost/item/{itemId:int}",
       "GET /api/cost/valuation",
-      "POST /Settings?handler=SaveCostSettings",
+      "POST /Settings?handler=SaveModule",
       "POST /api/cost/item/{itemId:int}"
     ],
     "pages": [
@@ -47,14 +44,12 @@
     "module": "forecast",
     "node": [
       "modules/reports/tabs.ts",
-      "modules/settings/handlers.ts",
-      "modules/settings/module-sections.ts",
       "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",
       "GET /api/forecast",
-      "POST /Settings?handler=SaveForecastSettings"
+      "POST /Settings?handler=SaveModule"
     ],
     "pages": [
       "reports/reports",
@@ -114,8 +109,6 @@
       "modules/inventory/view/add-window.ts",
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
-      "modules/settings/handlers.ts",
-      "modules/settings/module-sections.ts",
       "modules/stock/item-routes.ts",
       "routes/table.ts",
       "stock/kit-count.ts"
@@ -128,7 +121,7 @@
       "GET /api/inventory/kit/reconcile/pending",
       "GET /api/inventory/kit/status/{id:int}",
       "GET /api/inventory/kit/{id:int}/components",
-      "POST /Settings?handler=SaveKitsSettings",
+      "POST /Settings?handler=SaveModule",
       "POST /api/inventory/create",
       "POST /api/inventory/kit/checkin",
       "POST /api/inventory/kit/checkout",
@@ -203,6 +196,7 @@
       "smoke/settings",
       "settings/settings-numbers",
       "settings/settings-modules",
+      "settings/settings-modules-numbers",
       "fingerprints/error",
       "fingerprints/clients"
     ]
@@ -211,7 +205,6 @@
     "module": "maintenance",
     "node": [
       "modules/reports/tabs.ts",
-      "modules/settings/module-sections.ts",
       "modules/settings/nav.ts",
       "modules/settings/tabs.ts",
       "notify/mail-plan.ts",
@@ -247,7 +240,6 @@
     "module": "email",
     "node": [
       "modules/settings/internet-list.ts",
-      "modules/settings/module-sections.ts",
       "modules/settings/notifications.ts",
       "notify/deliver.ts",
       "notify/mail-write.ts",
@@ -300,7 +292,6 @@
     "module": "reports",
     "node": [
       "modules/settings/locations.ts",
-      "modules/settings/module-sections.ts",
       "pages/layout/flags.ts",
       "routes/table.ts",
       "stock/kit-count.ts"

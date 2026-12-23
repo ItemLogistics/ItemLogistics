@@ -1,13 +1,12 @@
-// The section "Public API" of the tab "Modules" of the Settings page (#65 step 11), a 1:1 port of its part of Index.cshtml: the
-// way to the documentation, a new key, the place where a new key is shown once, and the table of the keys, which
-// wwwroot/js/settings-apikeys.js fills from /api/apikeys. No key is ever in this markup.
+// The hand-written part of the module's screen in the settings: the way to the documentation, a new key, the place where a new
+// key is shown once, and the table of the keys, which wwwroot/js/settings-apikeys.js fills from /api/apikeys. No key is ever in
+// this markup.
 import { html, type Html } from '../../pages/html.ts';
-import { section } from './module-sections.ts';
-import type { View } from './types.ts';
+import type { View } from '../settings/types.ts';
 
-export function apiSection(v: View): Html {
+export function apiPanel(v: View): Html {
     const { t, THtml } = v.ctx.texts;
-    return section(v, 'api', t('Public API'), () => html`
+    return html`
     <div class="card mb-3" style="max-width: 820px;">
         <div class="card-header fw-semibold"><i class="bi bi-key me-2"></i>${t('Public API')}</div>
         <div class="card-body small">
@@ -59,5 +58,5 @@ export function apiSection(v: View): Html {
                 </table>
             </div>
         </div>
-    </div>`);
+    </div>`;
 }

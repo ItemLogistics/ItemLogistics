@@ -208,8 +208,8 @@ export const ROUTES: readonly RouteEntry[] = [
         handlers: [
             'AddCategory', 'AddNumberTemplate', 'AddTag', 'AddUser', 'ChangePassword', 'ClearHttpsCert', 'ClearNtfyToken', 'CreateLocation',
             'DeleteCategory', 'DeleteLocation', 'DeleteNumberTemplate', 'DeleteTag', 'DeleteUser', 'EditCategory', 'EditNumberTemplate',
-            'EditTag', 'EditUser', 'RenameLocation', 'RestoreBackup', 'SaveCostSettings', 'SaveForecastSettings', 'SaveGeneral', 'SaveHttps',
-            'SaveInternet', 'SaveKitsSettings', 'SaveLetsEncrypt', 'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
+            'EditTag', 'EditUser', 'RenameLocation', 'RestoreBackup', 'SaveGeneral', 'SaveHttps', 'SaveInternet', 'SaveLetsEncrypt', 'SaveModule',
+            'SaveNotifications', 'SavePublicBaseUrl', 'SavePublicViewSetting',
             'SetCheckPlace', 'SetItemCategory', 'SetItemLocation', 'SetItemTag', 'ToggleModule', 'TogglePublicItem',
             'ToggleSuspend',
         ],
