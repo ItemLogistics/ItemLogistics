@@ -8,12 +8,15 @@
 //   SaveCostSettings       currency: trimmed, "$" when it is empty; shown as entered, always as text
 //   SaveForecastSettings   windowDays: 30 when it is no number above 0
 //   SaveKitsSettings       reconcileEnabled ("true" or NULL), mode ("remain", else "used")
+// The last three answer 404 while their module is off (#85), before anything of the form counts.
 import { mayManageProtected } from '../../accounts/protected.ts';
+import type { Db } from '../../db/sqlite.ts';
+import { empty } from '../../lib/answers.ts';
 import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
 import { setValue } from '../../lib/settings.ts';
 import { attrs, html, join, type Html } from '../../pages/html.ts';
 import { tokenField } from '../../pages/layout/nav.ts';
-import { MODULES, type Module } from '../registry.ts';
+import { isOn, MODULES, type Module } from '../registry.ts';
 import { done, failed, flag, forbidden, number, textOrNull } from './answer.ts';
 import { apiSection } from './module-api.ts';
 import { costSection, DEFAULT_WINDOW_DAYS, emailSection, forecastSection, kitsSection, maintenanceSection, sdsSection } from './module-sections.ts';
@@ -101,19 +104,22 @@ export const toggleModule: Run = async ({ db, visitor, form, t, deps, write }) =
     return done('modules', on ? t('{0} module enabled.', t(module.name)) : t('{0} module disabled.', t(module.name)));
 };
 
-export const saveCostSettings: Run = async ({ form, t, deps, write }) => {
+/** The form of a module's section: 404 while the module is off. */
+const whileOn = (on: (db: Db) => boolean, save: Run): Run => (r) => (on(r.db) ? save(r) : empty(r.c, 404));
+
+export const saveCostSettings = whileOn((db) => isOn(db, 'cost'), async ({ form, t, deps, write }) => {
     const currency = trimNet(textOrNull(form, 'currency') ?? '$');
     await write((d) => setValue(d, 'module.cost.currency', currency, new Date(deps.now())));
     return done('modules', t('Currency saved.'), 'cost');
-};
+});
 
-export const saveForecastSettings: Run = async ({ form, t, deps, write }) => {
+export const saveForecastSettings = whileOn((db) => isOn(db, 'forecast'), async ({ form, t, deps, write }) => {
     const days = number(form, 'windowDays') ?? 0;
     await write((d) => setValue(d, 'module.forecast.windowdays', String(days > 0 ? days : DEFAULT_WINDOW_DAYS), new Date(deps.now())));
     return done('modules', t('Forecast window saved.'), 'forecast');
-};
+});
 
-export const saveKitsSettings: Run = async ({ form, t, deps, write }) => {
+export const saveKitsSettings = whileOn((db) => isOn(db, 'kits'), async ({ form, t, deps, write }) => {
     const reconcile = flag(form, 'reconcileEnabled') === true;
     const mode = textOrNull(form, 'mode') === 'remain' ? 'remain' : 'used';
     await write((d) => {
@@ -122,4 +128,4 @@ export const saveKitsSettings: Run = async ({ form, t, deps, write }) => {
         setValue(d, 'module.kits.reconcile.mode', mode, now);
     });
     return done('modules', t('Kit settings saved.'), 'kits');
-};
+});

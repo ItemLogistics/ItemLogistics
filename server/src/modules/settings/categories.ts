@@ -252,7 +252,7 @@ const input = ({ form }: Request): categories.CategoryInput => ({
 
 export const addCategory: Run = (r) => bookForm(r, TAB, (change) => {
     categories.addCategory(change, input(r));
-    return r.t("Category '{0}' created.", textOrNull(r.form, 'name')!);
+    return r.t("Category '{0}' created.", trimNet(textOrNull(r.form, 'name')!));
 });
 
 export const editCategory: Run = (r) => bookForm(r, TAB, (change) => {

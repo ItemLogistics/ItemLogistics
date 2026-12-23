@@ -28,7 +28,8 @@
     "node": [
       "modules/cost/routes.ts",
       "modules/reports/tabs.ts",
-      "modules/settings/module-sections.ts"
+      "modules/settings/module-sections.ts",
+      "modules/settings/modules.ts"
     ],
     "routes": [
       "GET /Reports",
@@ -49,7 +50,8 @@
     "node": [
       "modules/forecast/routes.ts",
       "modules/reports/tabs.ts",
-      "modules/settings/module-sections.ts"
+      "modules/settings/module-sections.ts",
+      "modules/settings/modules.ts"
     ],
     "routes": [
       "GET /Reports",
@@ -120,6 +122,7 @@
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
       "modules/settings/module-sections.ts",
+      "modules/settings/modules.ts",
       "modules/stock/item-routes.ts",
       "modules/stock/kit-routes.ts",
       "modules/stock/read-routes.ts",
