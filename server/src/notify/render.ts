@@ -50,9 +50,9 @@ export const envelope = (name: string, createdAt: number, payloadText: string): 
     `{"event":${jsonString(name, 'default')},"timestamp":"${stjTimestamp(createdAt)}","data":${payloadText}}`;
 
 /** The body of the webhook test (WebhookService.SendTestAsync before 6c). */
-export const TEST_DATA = '{"message":"Test delivery from Inventory Store."}';
+export const TEST_DATA = '{"message":"Test delivery from ItemLogistics."}';
 /** The ntfy test push (NtfyService.SendTestAsync before 6c). */
-export const TEST_PUSH: Push = { title: 'Test Notification', body: 'This is a test notification from Inventory Store.', tags: 'bell', priority: 'default' };
+export const TEST_PUSH: Push = { title: 'Test Notification', body: 'This is a test notification from ItemLogistics.', tags: 'bell', priority: 'default' };
 
 // A C# string in an interpolation: null is ''. Anything else is not what a producer writes.
 function text(record: Record<string, unknown>, name: string): string {

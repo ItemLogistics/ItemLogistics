@@ -134,7 +134,7 @@ export function httpsCards(v: View): Html {
                         <div class="accordion-body">
                             <h6 class="mb-2"><i class="bi bi-magic me-1"></i>${t("Automatic certificate (Let's Encrypt)")}</h6>
                             <p class="text-muted small mb-3">
-                                ${t("Inventory Store can obtain and automatically renew a free certificate from Let's Encrypt.")}
+                                ${t("ItemLogistics can obtain and automatically renew a free certificate from Let's Encrypt.")}
                                 ${THtml("Your domain's DNS must point to this server, and ports <strong>80</strong> and <strong>443</strong> must be reachable from the internet.")}
                                 ${t('Changes take effect after restarting the service.')}
                             </p>${letsEncryptForm(v)}
@@ -143,7 +143,7 @@ export function httpsCards(v: View): Html {
 
                             <h6 class="mb-2"><i class="bi bi-upload me-1"></i>${t('Or upload your own certificate')}</h6>
                             <p class="text-muted small mb-3">
-                                ${t('Serve Inventory Store over HTTPS on your own domain using a certificate you provide.')}
+                                ${t('Serve ItemLogistics over HTTPS on your own domain using a certificate you provide.')}
                                 ${THtml('Supply a <strong>.pfx</strong> file (certificate + private key bundled together).')}
                                 ${t('Changes take effect after restarting the service.')}
                             </p>${certificateForm(v, uploaded)}${uploaded ? '' : html`

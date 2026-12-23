@@ -70,7 +70,7 @@ test('GET: without a code the invalid state, as recorded; with one the form, the
     assert.deepEqual([...res.headers.keys()].sort(), ownHeaders(headers['reset-password-token|anonymous|en']!.names));
     assert.equal(res.headers.get('cache-control'), headers['reset-password-token|anonymous|en']!.cacheControl);
     const page = await res.text();
-    assert.match(page, /<title>Reset Password - Inventory Store<\/title>/);
+    assert.match(page, /<title>Reset Password - ItemLogistics<\/title>/);
     assert.match(page, /id="Input_Token" name="Input.Token" value="a&quot;b" \/>/);
     assert.equal((await setUp(t, {}, { db: false }).app.request(get('?token=x'))).status, 503);
 });

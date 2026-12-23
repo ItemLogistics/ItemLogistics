@@ -2,6 +2,7 @@
 // Reports and Settings are not for Staff, and Reports is there only while its module is on; the Terminal is for Admin
 // and Manager only.
 import { LANGUAGES } from '../../modules/texts/catalog.ts';
+import { APP_NAME, mark } from '../brand.ts';
 import { html, join, type Html } from '../html.ts';
 import { isInRole, type PageContext } from '../context.ts';
 import { FIELD_NAME, mask } from '../../signin/csrf.ts';
@@ -37,8 +38,8 @@ export function nav(ctx: PageContext, active: string | null, raw: Uint8Array | n
     <div id="app-wrapper">
         <header id="topnav">
             <a href="/" class="topnav-brand">
-                <i class="bi bi-box-seam"></i>
-                <span>Inventory Store</span>
+                ${mark(28)}
+                <span>${APP_NAME}</span>
             </a>
             <div id="topnav-links">
                 <a href="/" class="topnav-link ${activeClass(active, 'Dashboard')}">

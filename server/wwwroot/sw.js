@@ -1,5 +1,5 @@
 /*
- * Service worker for Inventory Store: makes the app and the Terminal installable, and shows our own page
+ * Service worker for ItemLogistics: makes the app and the Terminal installable, and shows our own page
  * while the server cannot be reached.
  *
  * It stores one thing only: the offline page, which carries everything it needs. Pages, scripts and answers

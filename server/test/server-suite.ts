@@ -7,10 +7,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { exitWithin, freePort, newKey, PATIENT_MS, start, type Running } from './helpers.ts';
 import { addEndpoint, deliveries, notify, receiver, until } from './notify-helpers.ts';
-import { ASSETS } from '../src/pages/assets.ts';
+import { STATIC_TYPES } from '../src/front/static.ts';
+import { ASSETS, MANIFEST_ICONS } from '../src/pages/assets.ts';
 import { encodeShell } from '../src/pages/context.ts';
 import { shell } from './pages-helpers.ts';
 import { addSession, DAY, sessions, signinDb } from './signin-helpers.ts';
@@ -85,13 +86,14 @@ export function serverTests(entry: string, texts: string): void {
         assert.match(await (await fetch(`${base}/`)).text(), /<form[^]*\/js\/pwa\.js\?v=[\w-]{43}"/);
     });
 
-    test('every script and style sheet the pages link is served', async (t) => {
+    test('every script, style sheet and icon the pages and manifests link is served', async (t) => {
         const { server, base } = await run(t);
         await server.ready;
         for (const path of ASSETS) {
             const res = await fetch(base + path);
-            assert.deepEqual([res.status, res.headers.get('content-type')], [200, path.endsWith('.js') ? 'text/javascript' : 'text/css'], path);
-            assert.equal(createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('base64url'), recordedAssets[path], path);
+            assert.deepEqual([res.status, res.headers.get('content-type')], [200, STATIC_TYPES[extname(path)]], path);
+            const version = createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('base64url');
+            if (!(MANIFEST_ICONS as readonly string[]).includes(path)) assert.equal(version, recordedAssets[path], path);
         }
     });
 

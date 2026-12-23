@@ -168,7 +168,7 @@ test('GET /Public: 503 without the database, 500 without a shell context, the er
     assert.deepEqual([(await app.request(request({ shell: null }))).status, lines.length], [500, 1]);
     const res = await app.request(request({ lang: 'de' }));
     assert.deepEqual([res.status, res.headers.get('content-type')], [500, 'text/html; charset=utf-8']);
-    assert.match(await res.text(), /<title>Fehler - Inventory Store<\/title>/);
+    assert.match(await res.text(), /<title>Fehler - ItemLogistics<\/title>/);
     const head = await app.request(request({ method: 'HEAD' }));
     assert.deepEqual([head.status, await head.text()], [500, '']);
     assert.deepEqual(lines, Array<string>(3).fill('error request failed'));

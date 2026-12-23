@@ -96,7 +96,7 @@ test('GET: the form with its antiforgery field, the token cookie and headers', a
     assert.deepEqual(['cache-control', 'x-frame-options'].map((h) => res.headers.get(h)), ['no-cache, no-store', 'SAMEORIGIN']);
     assert.match(res.headers.get('set-cookie')!, /^inv_csrf=[A-Za-z0-9_-]{43}; path=\/; samesite=lax; httponly$/);
     const page = await res.text();
-    assert.match(page, /<title>Forgot Password - Inventory Store<\/title>/);
+    assert.match(page, /<title>Forgot Password - ItemLogistics<\/title>/);
     assert.match(page, /name="Input\.UsernameOrEmail" value="" \/>/);
     assert.match(page, /<input name="__RequestVerificationToken" type="hidden" value="[A-Za-z0-9_-]{86}"><\/form>/);
 });

@@ -1,6 +1,6 @@
 # Browser tests
 
-End-to-end tests in real browsers (Playwright, Chromium and Firefox) against a running Inventory Store with demo data.
+End-to-end tests in real browsers (Playwright, Chromium and Firefox) against a running ItemLogistics with demo data.
 Linux only. Needs Node 26 (CI uses the pinned 26.15.0), Python 3, and the Playwright browsers in `~/.cache/ms-playwright`
 (chromium-1228, firefox-1532; `npx playwright-core@1.61.0 install chromium firefox` fetches them). Elsewhere,
 the browsers are looked for where `PLAYWRIGHT_BROWSERS_PATH` points, as Playwright does.

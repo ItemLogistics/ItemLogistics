@@ -1,4 +1,4 @@
-"""Fills an empty Inventory Store database with demo data. Usage: seed.py <inventory.db>. The app must be stopped."""
+"""Fills an empty ItemLogistics database with demo data. Usage: seed.py <inventory.db>. The app must be stopped."""
 import random, sqlite3, sys
 from datetime import datetime, timedelta, timezone
 

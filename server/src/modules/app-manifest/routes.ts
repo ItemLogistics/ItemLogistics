@@ -5,6 +5,7 @@
 
 import type { Context, Hono } from 'hono';
 import { toJson, type Json } from '../../lib/dotnet-json.ts';
+import type { Assets } from '../../pages/assets.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { language, roles } from '../../visitor.ts';
 import { CONTENT_TYPE, mainManifest, terminalAllowed, terminalManifest } from './manifest.ts';
@@ -18,13 +19,13 @@ function answer(c: Context, manifest: Json): Response {
     });
 }
 
-export function registerManifestRoutes(app: Hono, texts: Texts): void {
+export function registerManifestRoutes(app: Hono, texts: Texts, assets: Pick<Assets, 'asset'>): void {
     app.get('/manifest.webmanifest', (c) => {
         const lang = language(c);
-        return answer(c, mainManifest(texts.translator(lang), lang, terminalAllowed(roles(c))));
+        return answer(c, mainManifest(texts.translator(lang), lang, terminalAllowed(roles(c)), assets));
     });
     app.get('/terminal.webmanifest', (c) => {
         const lang = language(c);
-        return answer(c, terminalManifest(texts.translator(lang), lang));
+        return answer(c, terminalManifest(texts.translator(lang), lang, assets));
     });
 }

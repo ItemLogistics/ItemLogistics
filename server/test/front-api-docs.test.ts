@@ -70,8 +70,8 @@ test('the folder has the listed files and the licence, and they ask no other ser
     const page = text('index.html'), start = text('index.js');
     const linked = [...page.matchAll(/(?:src|href)="([^"]*)"/g)].map((m) => m[1]!.replace(/^\.\//, ''));
     assert.deepEqual(linked.sort(), Object.keys(DOCS_FILES).filter((name) => name !== 'index.html').sort());
-    assert.match(page, /<title>Inventory Store API<\/title>/);
-    assert.match(start, /"url":"v1\/openapi\.json","name":"Inventory Store API v1"/);
+    assert.match(page, /<title>ItemLogistics API<\/title>/);
+    assert.match(start, /"url":"v1\/openapi\.json","name":"ItemLogistics API v1"/);
     assert.match(start, /configObject\.validatorUrl = null;/, 'no badge from the validator of swagger.io');
     assert.doesNotMatch(text('swagger-ui.css') + text('index.css'), /@import|url\((?!["']?data:)/);
     assert.ok(text('swagger-ui-bundle.js').includes(UI_VERSION));

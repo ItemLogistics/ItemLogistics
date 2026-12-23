@@ -93,7 +93,7 @@ const qrDrawn = page => page.evaluate(() => {
   }
   await page.goto('/Terminal');
   const tm = await manifest();
-  check(tm.name === 'Inventar-Terminal' && tm.id === '/Terminal' && tm.start_url === '/Terminal', 'Terminal keeps its own manifest, in German', JSON.stringify([tm.name, tm.id]));
+  check(tm.name === 'ItemLogistics-Terminal' && tm.id === '/Terminal' && tm.start_url === '/Terminal', 'Terminal keeps its own manifest, in German', JSON.stringify([tm.name, tm.id]));
 
   // Downloads in a page the service worker controls.
   await page.goto('/Reports?tab=stock');

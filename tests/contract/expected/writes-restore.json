@@ -1,7 +1,7 @@
 {
 "restore-empty-file|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=No%20file%20selected.","body":""},"db":{}},
-"restore-no-database|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=This%20file%20is%20not%20an%20intact%20backup%20of%20Inventory%20Store.%20Nothing%20was%20changed.","body":""},"db":{}},
-"restore-no-database-de|p-restorer|de": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=Diese%20Datei%20ist%20keine%20unbesch%C3%A4digte%20Sicherung%20von%20Inventory%20Store.%20Es%20wurde%20nichts%20ge%C3%A4ndert.","body":""},"db":{}},
-"restore-no-users|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=This%20file%20is%20not%20an%20intact%20backup%20of%20Inventory%20Store.%20Nothing%20was%20changed.","body":""},"db":{}},
+"restore-no-database|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=This%20file%20is%20not%20an%20intact%20backup%20of%20ItemLogistics.%20Nothing%20was%20changed.","body":""},"db":{}},
+"restore-no-database-de|p-restorer|de": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=Diese%20Datei%20ist%20keine%20unbesch%C3%A4digte%20Sicherung%20von%20ItemLogistics.%20Es%20wurde%20nichts%20ge%C3%A4ndert.","body":""},"db":{}},
+"restore-no-users|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&error=This%20file%20is%20not%20an%20intact%20backup%20of%20ItemLogistics.%20Nothing%20was%20changed.","body":""},"db":{}},
 "restore-backup|p-restorer|en": {"answer":{"status":302,"type":"","location":"/Settings?tab=database&success=Database%20restored%20successfully.%20A%20backup%20of%20the%20previous%20database%20was%20saved%20alongside%20it.","body":""},"db":{"InventoryItems":{"changed":[{"Id":86,"Quantity":[5,99]}]}},"checks":{"ownSessionKept":true,"otherSessionEnded":true,"everyStampChanged":true}}
 }

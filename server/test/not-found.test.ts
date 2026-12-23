@@ -53,15 +53,15 @@ test('an address without a page: the page in the frame, in the visitor\'s langua
     const { open } = await server(t);
     const known = await open('/Account');
     await known.text();
-    for (const [lang, title, text, link] of [['en', 'Page not found', 'There is no page at this address.', 'Go to Dashboard'],
-        ['de', 'Seite nicht gefunden', 'Unter dieser Adresse gibt es keine Seite.', 'Zur Übersicht']] as const) {
+    for (const [lang, title, text, link, cat] of [['en', 'Page not found', 'There is no page at this address.', 'Go to Dashboard', 'Nothing here but the cat.'],
+        ['de', 'Seite nicht gefunden', 'Unter dieser Adresse gibt es keine Seite.', 'Zur Übersicht', 'Hier ist nur die Katze.']] as const) {
         const answer = await open('/no/such?a=1', { 'Accept-Language': lang });
         assert.deepEqual(['cache-control', 'pragma', 'x-frame-options', 'content-type'].map((n) => answer.headers.get(n)),
             ['no-cache, no-store', 'no-cache', 'SAMEORIGIN', 'text/html; charset=utf-8']);
         assert.deepEqual([...answer.headers.keys()].sort(), [...known.headers.keys()].sort(), 'the headers of every page');
         const page = await isPage(answer, lang);
-        assert.ok(page.includes(`<html lang="${lang}"`) && page.includes(`<title>${title} - Inventory Store</title>`));
-        for (const part of [`<h1 class="mt-3">${title}</h1>`, text, `<a href="/" class="btn btn-primary mt-2">${link}</a>`]) assert.ok(page.includes(part), part);
+        assert.ok(page.includes(`<html lang="${lang}"`) && page.includes(`<title>${title} - ItemLogistics</title>`));
+        for (const part of [`<h1 class="mt-3">${title}</h1>`, text, `<p class="text-muted">${cat}</p>`, '<svg class="brand-mark" width="112"', `<a href="/" class="btn btn-primary mt-2">${link}</a>`]) assert.ok(page.includes(part), part);
         assert.ok(!page.includes('href="/Settings?tab=modules"'));
         // The language links come back to the address
         assert.ok(page.includes(`href="/language/${lang === 'en' ? 'de' : 'en'}?returnUrl=%2Fno%2Fsuch%3Fa%3D1"`));
@@ -125,7 +125,7 @@ test('the page of a module that is off says so, with a link to the modules for a
         setting(file, 'module.reports.enabled', 'false');
         for (const path of ['/Reports', '/reports/index?tab=activity', '/Reports?handler=Nope']) {
             const page = await isPage(await open(path), `${role} ${path}`);
-            assert.ok(page.includes('The Reports module is disabled.') && !page.includes('There is no page at this address.'));
+            assert.ok(page.includes('The Reports module is disabled.') && !page.includes('There is no page at this address.') && !page.includes('the cat'));
             assert.equal(page.includes('An administrator can enable the module.'), role !== 'Admin');
             assert.equal(page.includes('<a href="/Settings?tab=modules" class="btn'), role === 'Admin');
         }

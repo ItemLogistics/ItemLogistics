@@ -1,7 +1,8 @@
 // t-shell.mjs <port>: the frame of the pages (the layout) as Admin, Manager, Viewer and Staff, and for a visitor who is
 // not signed in (#65 step 8). Per role: every page the role reaches opens without a script error or a console error;
 // the language switch from a page of the frame, a Razor page and the user guide that Node renders (#65 step 8f), comes
-// back to the same address; the guide's frame shows its #phone-app part, every request it makes under /guide/ answers
+// back to the same address; the page has the app's name, the mark and icons that answer;
+// the guide's frame shows its #phone-app part, every request it makes under /guide/ answers
 // 200 (none fails without an answer), and no request leaves the app's address (Node serves the guide's files since 8f);
 // the theme from the toggle is kept over a reload; the install window opens from the user menu; the scan window and the
 // item window open from the dashboard, and the scan window opens by itself on /?scan=1 (the app's scan shortcut); there
@@ -96,6 +97,14 @@ async function signedIn(role, name) {
       ...(name === 'Staff' ? [] : ['/Reports', '/Settings']), ...(name === 'Viewer' ? [] : ['/Terminal'])];
     const wrong = await tour(page, w, urls);
     ok(!wrong.length, `${name}: every page opens`, wrong.join(' | '));
+    // The name and the mark, and the icons of the tab and of the home screen by their versioned addresses
+    await page.goto('/');
+    const brand = await page.evaluate(async () => ({ title: document.title, bar: document.querySelector('.topnav-brand').innerText.trim(),
+      mark: document.querySelector('.topnav-brand svg').getBoundingClientRect().width,
+      icons: await Promise.all([...document.querySelectorAll('link[rel~=icon], link[rel=apple-touch-icon]')].map(async l => {
+        const r = await fetch(l.href); return `${r.status} ${r.headers.get('content-type')} ${l.getAttribute('href').replace(/=.+/, '')}`; })) }));
+    ok(brand.title.endsWith('ItemLogistics') && brand.bar === 'ItemLogistics' && brand.mark === 28 && brand.icons.length === 3
+      && brand.icons.every(i => /^200 image\/\S+ \/\S+\?v$/.test(i)), `${name}: the name, the mark and the icons`, brand);
 
     w.at = 'page values'; await page.goto('/Inventory');
     const values = await pageValues(page), zone = storedZone(), modules = storedModules();
@@ -203,9 +212,10 @@ async function toggleReports(page, on) {
 async function notFound(page, w) {
   w.refused = 404;     // the browser logs each page that answers 404
   const seen = async url => { w.at = url; const answer = await page.goto(url); return { status: answer.status(), menu: await page.locator('#topnav a[href="/Inventory"]').count() > 0,
-    text: await page.innerText('#page-not-found'), title: await page.title(), modules: await page.locator('#page-not-found a[href="/Settings?tab=modules"]').count() }; };
+    text: await page.innerText('#page-not-found'), title: await page.title(), cat: await page.locator('#page-not-found .brand-mark').count(), modules: await page.locator('#page-not-found a[href="/Settings?tab=modules"]').count() }; };
   const none = await seen('/gibt/es/nicht?a=1');
-  ok(none.status === 404 && none.menu && none.title.startsWith('Seite nicht gefunden') && none.text.includes('Unter dieser Adresse gibt es keine Seite.') && !none.modules,
+  ok(none.status === 404 && none.menu && none.title.startsWith('Seite nicht gefunden') && none.title.endsWith('ItemLogistics')
+    && none.text.includes('Unter dieser Adresse gibt es keine Seite.') && none.text.includes('Hier ist nur die Katze.') && none.cat === 1 && !none.modules,
     'not found: a page of our own with the menu, in German', none);
   await page.screenshot({ path: `${out(port)}not-found.png` });
   const en = await switchLanguage(page, 'en'), title = await page.title(), de = await switchLanguage(page, 'de');
@@ -215,7 +225,7 @@ async function notFound(page, w) {
   await page.waitForFunction(() => navigator.serviceWorker.controller); await page.reload();
   ok(await page.locator('#page-not-found').count() === 1, 'not found: the same page through the service worker');
   const off = await seen('/Reports?tab=activity');
-  ok(off.status === 404 && off.menu && off.text.includes('Das Modul „Berichte“ ist deaktiviert.') && off.modules === 1, 'reports off: its page says that the module is off', off);
+  ok(off.status === 404 && off.menu && off.text.includes('Das Modul „Berichte“ ist deaktiviert.') && !off.text.includes('Katze') && off.modules === 1, 'reports off: its page says that the module is off', off);
   await page.screenshot({ path: `${out(port)}module-off.png` });
   await Promise.all([page.waitForNavigation(), page.click('#page-not-found a[href="/Settings?tab=modules"]')]);
   ok(await page.locator('form[action="/Settings?handler=ToggleModule"]').count() > 0, 'reports off: the link leads to the modules');

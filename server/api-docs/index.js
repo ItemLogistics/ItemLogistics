@@ -30,7 +30,7 @@ function parseFunction(str) {
 window.onload = function () {
     // The serialized JSON is emitted as a JavaScript object literal rather than being spliced into a
     // quoted string, so it cannot terminate a string literal regardless of how it was encoded.
-    var configObject = {"urls":[{"url":"v1/openapi.json","name":"Inventory Store API v1"}],"deepLinking":false,"persistAuthorization":false,"displayOperationId":false,"defaultModelsExpandDepth":1,"defaultModelExpandDepth":1,"defaultModelRendering":"example","displayRequestDuration":false,"docExpansion":"list","showExtensions":false,"showCommonExtensions":false,"supportedSubmitMethods":["get","put","post","delete","options","head","patch","trace","query"],"tryItOutEnabled":false};
+    var configObject = {"urls":[{"url":"v1/openapi.json","name":"ItemLogistics API v1"}],"deepLinking":false,"persistAuthorization":false,"displayOperationId":false,"defaultModelsExpandDepth":1,"defaultModelExpandDepth":1,"defaultModelRendering":"example","displayRequestDuration":false,"docExpansion":"list","showExtensions":false,"showCommonExtensions":false,"supportedSubmitMethods":["get","put","post","delete","options","head","patch","trace","query"],"tryItOutEnabled":false};
     var oauthConfigObject = {"scopeSeparator":" ","scopes":[],"useBasicAuthenticationWithAccessCodeGrant":false,"usePkceWithAuthorizationCodeGrant":false};
 
     // Workaround for https://github.com/swagger-api/swagger-ui/issues/5945

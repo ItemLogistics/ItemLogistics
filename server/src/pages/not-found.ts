@@ -4,6 +4,7 @@
 import type { Hono } from 'hono';
 import { SIGNED_IN, refused } from '../lib/guard.ts';
 import { MODULES } from '../modules/registry.ts';
+import { mark } from './brand.ts';
 import { isInRole, pageContext, type PageContext, type PageDeps } from './context.ts';
 import { tokenHeaders } from './headers.ts';
 import { html, pageResponse, type Html } from './html.ts';
@@ -21,10 +22,11 @@ export function notFoundPage(ctx: PageContext, key: string | null): Html {
     const admin = isInRole(ctx, 'Admin');
     const body = html`
 <div class="text-center py-5" id="page-not-found">
-    <i class="bi bi-signpost-split display-1 text-muted"></i>
+    ${mark(112)}
     <h1 class="mt-3">${t('Page not found')}</h1>
     <p class="text-muted">${module === undefined ? t('There is no page at this address.') : t('The {0} module is disabled.', t(module.name))}${
-    module !== undefined && !admin ? html` ${t('An administrator can enable the module.')}` : ''}</p>
+    module !== undefined && !admin ? html` ${t('An administrator can enable the module.')}` : ''}</p>${module === undefined ? html`
+    <p class="text-muted">${t('Nothing here but the cat.')}</p>` : ''}
     <a href="/" class="btn btn-primary mt-2">${t('Go to Dashboard')}</a>${module !== undefined && admin ? html`
     <a href="/Settings?tab=modules" class="btn btn-outline-secondary mt-2">${t('Settings → Modules')}</a>` : ''}
 </div>

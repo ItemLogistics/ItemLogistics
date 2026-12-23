@@ -54,7 +54,7 @@ const row = (ctx: PageContext, item: ShownItem): Html => html`
                                         </td>
                                         <td class="fw-semibold">${item.name}</td>
                                         <td>
-                                            <span class="badge ${item.type === REUSABLE ? 'bg-primary' : 'bg-success'} bg-opacity-75">
+                                            <span class="badge ${item.type === REUSABLE ? 'bg-primary' : 'bg-success bg-opacity-75'}">
                                                 ${typeName(ctx, item.type)}
                                             </span>
                                         </td>

@@ -1,0 +1,363 @@
+<div class="d-flex justify-content-between align-items-center mb-4">
+<h1 class="h3 mb-0">
+"Settings"
+</h1>
+</div>
+<select class="form-select page-sidenav-select" onchange="location.href=this.value">
+<option value="/Settings?tab=account">
+"Change Password"
+</option>
+<option value="/Settings?tab=general">
+"General"
+</option>
+<option value="/Settings?tab=users">
+"Users"
+</option>
+<option value="/Settings?tab=network">
+"Network"
+</option>
+<option selected="selected" value="/Settings?tab=publicview">
+"Public View"
+</option>
+<option value="/Settings?tab=database">
+"Database"
+</option>
+<option value="/Settings?tab=notifications">
+"Notifications"
+</option>
+<option value="/Settings?tab=modules">
+"Modules"
+</option>
+<option value="/Settings?tab=categories">
+"Categories"
+</option>
+<option value="/Settings?tab=tags">
+"Tags"
+</option>
+<option value="/Settings?tab=locations">
+"Locations"
+</option>
+<option value="/Settings?tab=numbers">
+"Number Templates"
+</option>
+<option value="/Settings?tab=vendors">
+"Vendors"
+</option>
+<option value="/Settings?tab=info">
+"App Info"
+</option>
+</select>
+<div class="page-layout">
+<nav class="page-sidenav">
+<a class="nav-link" href="/Settings?tab=account">
+<i class="bi bi-person">
+</i>
+"Change Password"
+</a>
+<div class="page-sidenav-section">
+"ADMIN"
+</div>
+<a class="nav-link" href="/Settings?tab=general">
+<i class="bi bi-sliders">
+</i>
+"General"
+</a>
+<a class="nav-link" href="/Settings?tab=users">
+<i class="bi bi-people">
+</i>
+"Users"
+</a>
+<a class="nav-link" href="/Settings?tab=network">
+<i class="bi bi-diagram-3">
+</i>
+"Network"
+</a>
+<a class="nav-link active" href="/Settings?tab=publicview">
+<i class="bi bi-eye">
+</i>
+"Public View"
+</a>
+<a class="nav-link" href="/Settings?tab=database">
+<i class="bi bi-database">
+</i>
+"Database"
+</a>
+<a class="nav-link" href="/Settings?tab=notifications">
+<i class="bi bi-bell">
+</i>
+"Notifications"
+</a>
+<a class="nav-link" href="/Settings?tab=modules">
+<i class="bi bi-puzzle">
+</i>
+"Modules"
+</a>
+<div class="page-sidenav-section">
+"Inventory"
+</div>
+<a class="nav-link" href="/Settings?tab=categories">
+<i class="bi bi-tags">
+</i>
+"Categories"
+</a>
+<a class="nav-link" href="/Settings?tab=tags">
+<i class="bi bi-tag">
+</i>
+"Tags"
+</a>
+<a class="nav-link" href="/Settings?tab=locations">
+<i class="bi bi-geo-alt">
+</i>
+"Locations"
+</a>
+<a class="nav-link" href="/Settings?tab=numbers">
+<i class="bi bi-123">
+</i>
+"Number Templates"
+</a>
+<a class="nav-link" href="/Settings?tab=vendors">
+<i class="bi bi-truck">
+</i>
+"Vendors"
+</a>
+<div class="page-sidenav-section">
+"About"
+</div>
+<a class="nav-link" href="/Settings?tab=info">
+<i class="bi bi-info-circle">
+</i>
+"App Info"
+</a>
+</nav>
+<div class="page-content">
+<div class="row g-4">
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold d-flex align-items-center justify-content-between">
+<span>
+<i class="bi bi-eye me-2">
+</i>
+"Public View"
+</span>
+<span class="badge bg-success">
+"Enabled"
+</span>
+</div>
+<div class="card-body">
+<p class="text-muted small mb-3">
+"When enabled, a public read-only page at"
+<code>
+"/public"
+</code>
+"shows items you mark below. Embed it anywhere with an"
+<code>
+"<iframe>"
+</code>
+"— no login required."
+</p>
+<form action="/Settings?handler=SavePublicViewSetting" class="d-flex align-items-center gap-3 mb-0" method="post">
+<div class="form-check form-switch mb-0">
+<input checked="" class="form-check-input" id="publicViewEnabled" name="enabled" role="switch" type="checkbox" value="true">
+<label class="form-check-label fw-semibold" for="publicViewEnabled">
+"Enable public view"
+</label>
+</div>
+<button class="btn btn-sm btn-primary" type="submit">
+"Save"
+</button>
+<input name="__RequestVerificationToken" type="hidden" value="<af>">
+</form>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold">
+<i class="bi bi-code-slash me-2">
+</i>
+"Embed Code"
+</div>
+<div class="card-body">
+<p class="text-muted small mb-2">
+"Copy this tag into any web page. For access from outside, use the public address of the server."
+</p>
+<div class="input-group input-group-sm mb-2">
+<input class="form-control font-monospace small" id="embed-code" readonly="" type="text" value="<iframe src=\"http://<host>/public\" width=\"100%\" height=\"600\" frameborder=\"0\" style=\"border:none;border-radius:8px;\"></iframe>">
+<button class="btn btn-outline-secondary" onclick="copyEmbedCode(this)" title="Copy" type="button">
+<i class="bi bi-clipboard">
+</i>
+</button>
+</div>
+<div class="form-text">
+<i class="bi bi-link-45deg me-1">
+</i>
+"Direct link:"
+<a href="http://<host>/public" target="_blank">
+"http://<host>/public"
+</a>
+</div>
+</div>
+</div>
+</div>
+<div class="col-12">
+<div class="card">
+<div class="card-header fw-semibold d-flex align-items-center justify-content-between">
+<span>
+<i class="bi bi-boxes me-2">
+</i>
+"Visible Items"
+</span>
+<span class="text-muted small">
+"1 of 4 shown"
+</span>
+</div>
+<div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+<thead class="table-light">
+<tr>
+<th style="width:48px">
+"Show"
+</th>
+<th>
+"Name"
+</th>
+<th>
+"Type"
+</th>
+<th>
+"Category"
+</th>
+<th>
+"Qty"
+</th>
+</tr>
+</thead>
+<tbody id="pubview-tbody">
+<tr>
+<td>
+<div class="form-check form-switch mb-0">
+<input class="form-check-input public-item-toggle" data-item-id="3" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Cable Tester"
+</td>
+<td>
+<span class="badge bg-primary">
+"Reusable"
+</span>
+</td>
+<td>
+<span class="badge rounded-pill" style="background:#dc3545;font-weight:500">
+"Tools"
+</span>
+</td>
+<td>
+"1"
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch mb-0">
+<input checked="" class="form-check-input public-item-toggle" data-item-id="1" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Cable Ties 200 mm"
+</td>
+<td>
+<span class="badge bg-success bg-opacity-75">
+"Consumable"
+</span>
+</td>
+<td>
+<span class="badge rounded-pill" style="background:#20c997;font-weight:500">
+"Cables"
+</span>
+</td>
+<td>
+"900"
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch mb-0">
+<input class="form-check-input public-item-toggle" data-item-id="2" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Label Tape 12 mm"
+</td>
+<td>
+<span class="badge bg-success bg-opacity-75">
+"Consumable"
+</span>
+</td>
+<td>
+<span class="badge rounded-pill" style="background:#dc3545;font-weight:500">
+"Tools"
+</span>
+</td>
+<td>
+"3"
+</td>
+</tr>
+<tr>
+<td>
+<div class="form-check form-switch mb-0">
+<input class="form-check-input public-item-toggle" data-item-id="4" role="switch" title="Toggle public visibility" type="checkbox">
+</div>
+</td>
+<td class="fw-semibold">
+"Network Kit"
+</td>
+<td>
+<span class="badge bg-success bg-opacity-75">
+"Kit"
+</span>
+</td>
+<td>
+<span class="badge rounded-pill" style="background:#dc3545;font-weight:500">
+"Tools"
+</span>
+</td>
+<td>
+"1"
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="d-flex align-items-center justify-content-between px-3 py-2 border-top small text-muted" id="pubview-pg-bar">
+<span id="pubview-pg-range">
+</span>
+<div class="d-flex align-items-center gap-1">
+<select class="form-select form-select-sm py-0" onchange="pgSz('pubview-pg',this.value)" style="width:auto">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="pubview-pg-prev" onclick="pgGo('pubview-pg',-1)">
+"‹"
+</button>
+<span class="px-1" id="pubview-pg-lbl">
+</span>
+<button class="btn btn-sm btn-outline-secondary py-0 px-2" id="pubview-pg-next" onclick="pgGo('pubview-pg',1)">
+"›"
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>

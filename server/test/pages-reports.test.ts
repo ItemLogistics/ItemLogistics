@@ -43,7 +43,7 @@ const enable = (seed: Seed, ...keys: string[]): void => {
         ON CONFLICT ("Key") DO UPDATE SET "Value" = 'true'`);
 };
 const allModules = (seed: Seed): void => enable(seed, ...GATED.map((m) => `module.${m}.enabled`), 'module.kits.reconcile');
-const titleOf = (page: string): string => page.match(/<title>(.*?) - Inventory Store<\/title>/)?.[1] ?? '';
+const titleOf = (page: string): string => page.match(/<title>(.*?) - ItemLogistics<\/title>/)?.[1] ?? '';
 const activeOf = (page: string): string[] => [...page.matchAll(/<a href="\/Reports\?tab=(\w+)" class="nav-link active">/g)].map((m) => m[1]!);
 
 const TITLES: Readonly<Record<string, string>> = {

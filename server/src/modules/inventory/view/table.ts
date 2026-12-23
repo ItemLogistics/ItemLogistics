@@ -2,6 +2,7 @@
 // that inventory-list.js pages it with, and what is said without any item. The rows come one by one, so that a long list
 // is rendered in parts (pages/html.ts renderParts).
 import { daysBetween } from '../../../lib/zone.ts';
+import { mark } from '../../../pages/brand.ts';
 import type { PageContext } from '../../../pages/context.ts';
 import { dayMonth, shortDate } from '../../../pages/dates.ts';
 import { html, join, type Html } from '../../../pages/html.ts';
@@ -76,7 +77,17 @@ export interface Shown {
     readonly today: string;
 }
 
-/** Without any item; who may add one gets the link that opens the window. */
+/** There is no item at all yet; who may add one gets the button that opens the window. */
+export const emptyInventory = ({ t }: PageTexts, canWrite: boolean): Html => html`
+<div class="text-center py-5 text-muted" id="inventory-empty">
+    ${mark(84)}
+    <p class="mt-3">${t('No items yet. The cat is waiting.')}</p>${canWrite ? html`
+    <button type="button" class="btn btn-primary" onclick="openAddItemModal()">
+        <i class="bi bi-plus-lg me-1"></i> ${t('Add Item')}
+    </button>` : ''}
+</div>`;
+
+/** The search or the category has no item; who may add one gets the link that opens the window. */
 export const noItems = ({ t }: PageTexts, canWrite: boolean): Html => html`
 <div class="text-center py-5 text-muted">
     <i class="bi bi-inbox display-4"></i>

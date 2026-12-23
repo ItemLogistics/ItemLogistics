@@ -3,10 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>User Guide | Inventory Store</title>
-  <meta name="description" content="Complete user guide for Inventory Store - item management, checkout tracking, client history, push notifications via ntfy, categories, expiry dates, CSV import/export, remote access, public view, dark mode, database backup/restore, and more." />
+  <title>User Guide | ItemLogistics</title>
+  <meta name="description" content="Complete user guide for ItemLogistics - item management, checkout tracking, client history, push notifications via ntfy, categories, expiry dates, CSV import/export, remote access, public view, dark mode, database backup/restore, and more." />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://inventorystore.app/user-guide.html" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preload" href="fonts/Manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -15,8 +14,8 @@
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --blue:   #2563eb;
-      --blue-d: #1d4ed8;
+      --blue:   #0f5561;
+      --blue-d: #0b4550;
       --dark:   #0f172a;
       --gray:   #64748b;
       --light:  #f8fafc;
@@ -29,12 +28,6 @@
 
     
     
-    .it-badge {
-      width: 32px; height: 32px; border-radius: 8px;
-      background: var(--blue); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: .85rem; letter-spacing: -.5px; flex-shrink: 0;
-    }
     
     
     
@@ -69,7 +62,7 @@
       display: block; padding: .28rem .5rem; border-radius: 6px;
       color: var(--gray); font-size: .85rem; font-weight: 500;
     }
-    .sidebar-nav a:hover { color: var(--blue); background: #eff6ff; text-decoration: none; }
+    .sidebar-nav a:hover { color: var(--blue); background: #e9f0f1; text-decoration: none; }
     .sidebar-nav .section-label {
       font-size: .7rem; font-weight: 700; font-style: bold; text-transform: uppercase;
       letter-spacing: .08em; color: #22282e; margin: .8rem 0 .25rem .5rem;
@@ -102,9 +95,9 @@
     th, td { padding: .6rem .9rem; border: 1px solid var(--border); }
 
     .callout {
-      border-left: 4px solid var(--blue); background: #eff6ff;
+      border-left: 4px solid var(--blue); background: #e9f0f1;
       border-radius: 0 8px 8px 0; padding: .9rem 1.1rem; margin: 1rem 0;
-      font-size: .92rem; color: #1e3a5f;
+      font-size: .92rem; color: #0b4550;
     }
     .callout.warn { border-color: #d97706; background: #fffbeb; color: #78350f; }
     .callout i { margin-right: .4rem; }
@@ -144,7 +137,7 @@
     /* TOC active link highlight */
     .sidebar-nav a.toc-active {
       color: var(--blue);
-      background: #eff6ff;
+      background: #e9f0f1;
       font-weight: 600;
     }
   </style>
@@ -154,16 +147,10 @@
 
 <header class="site-header">
   <div class="container nav">
-    <a class="brand" href="index.html"><span class="it-badge">IS</span> <span>Inventory Store</span></a>
+    <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="36" height="36"> <span>ItemLogistics</span></a>
     <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
     <nav class="nav-links" id="navLinks">
-      <a href="index.html#features">Features</a>
-      <a href="index.html#how-it-works">How it works</a>
-      <a href="services.html">Pricing</a>
-      <a href="user-guide.html">User Guide</a>
-      <a href="release-notes.html">Release Notes</a>
-      <a href="https://github.com/JTCozart/inventory-store">GitHub</a>
-      <a class="nav-cta" href="https://github.com/JTCozart/inventory-store/releases/latest">Download</a>
+      <a href="index.html">User Guide</a>
     </nav>
   </div>
 </header>
@@ -239,15 +226,15 @@
 
     <div class="content-hero">
       <h1>User Guide</h1>
-      <p>Everything you need to know about using Inventory Store day to day.</p>
+      <p>Everything you need to know about using ItemLogistics day to day.</p>
     </div>
 
     <section id="installation">
       <h2><i class="fa-solid fa-download"></i> Installation</h2>
-      <p>Inventory Store runs on a Linux server. Everybody uses it in a browser, on a computer, a phone or a tablet; there is nothing to install on those.</p>
+      <p>ItemLogistics runs on a Linux server. Everybody uses it in a browser, on a computer, a phone or a tablet; there is nothing to install on those.</p>
 
       <h3>Install on an air-gapped server</h3>
-      <p>Inventory Store runs quietly in the background as a service on one Debian or Ubuntu server with systemd, and you reach it from your browser. The server needs the internet only for its first setup; after that, everything works in the closed network.</p>
+      <p>ItemLogistics runs quietly in the background as a service on one Debian or Ubuntu server with systemd, and you reach it from your browser. The server needs the internet only for its first setup; after that, everything works in the closed network.</p>
       <ol>
         <li>While the server still has internet, install the packages it needs. They are the same on Debian 12 and 13 and on Ubuntu 24.04:</li>
       </ol>
@@ -294,7 +281,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="phone-app">
       <h2><i class="fa-solid fa-mobile-screen"></i> Use it as an app on the phone or tablet</h2>
-      <p>Inventory Store can be installed on iPhones, iPads and Android phones and tablets, without an app store. The installed app opens with its own icon and without the address bar of the browser. It is the same Inventory Store: everything stays on your server.</p>
+      <p>ItemLogistics can be installed on iPhones, iPads and Android phones and tablets, without an app store. The installed app opens with its own icon and without the address bar of the browser. It is the same ItemLogistics: everything stays on your server.</p>
 
       <h3>HTTPS is needed</h3>
       <p>Phones and tablets install apps and open the camera only from a secure address that starts with <code>https://</code>. A plain <code>http://</code> address in the local network works in the browser, but cannot be installed, and <strong>Install as app</strong> says so. Two ways give the app an https address:</p>
@@ -304,20 +291,20 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       </ul>
 
       <h3>Install it</h3>
-      <p>Open Inventory Store on the phone or tablet, sign in, then open the user menu (the person icon at the top right) and choose <strong>Install as app</strong>.</p>
+      <p>Open ItemLogistics on the phone or tablet, sign in, then open the user menu (the person icon at the top right) and choose <strong>Install as app</strong>.</p>
       <ul>
         <li><strong>Android</strong> (Chrome, also Edge and Samsung Internet): the phone asks right away. Tap <strong>Install</strong>. The app appears on the home screen.</li>
         <li><strong>iPhone and iPad</strong> (Safari): a short dialog shows the two steps. Tap <strong>Share</strong> (on newer iPhones it is in the <strong>⋯</strong> menu of Safari), choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-        <li><strong>On a computer</strong>: the dialog shows a QR code of the page. Scan it with the camera of the phone to open Inventory Store there, then install it on the phone. Chrome and Edge can also install it on the computer.</li>
+        <li><strong>On a computer</strong>: the dialog shows a QR code of the page. Scan it with the camera of the phone to open ItemLogistics there, then install it on the phone. Chrome and Edge can also install it on the computer.</li>
       </ul>
       <p>In the installed app the entry is not shown. On Android phones with Google Play, a long press on the icon offers <strong>Scan</strong>, <strong>Terminal</strong> and <strong>Inventory</strong> (Terminal only for users who may use it). The <a href="#terminal">Terminal</a> can be installed as an app of its own for a tablet at the counter: open it, then use <strong>Add to Home Screen</strong> or <strong>Install app</strong> from the menu of the browser.</p>
-      <p>The name and the shortcuts of the app follow the language chosen in Inventory Store. The phone takes a new language over when it checks the app again, which can take a day.</p>
+      <p>The name and the shortcuts of the app follow the language chosen in ItemLogistics. The phone takes a new language over when it checks the app again, which can take a day.</p>
       <p>To stay signed in after closing the app, tick <strong>Stay signed in on this device</strong> when signing in (see <a href="#first-login">First Login</a>).</p>
 
       <h3>Without a network</h3>
       <p>When the server cannot be reached, the app shows its own page <strong>No connection</strong>. It continues by itself as soon as the connection is back.</p>
       <p><strong>Nothing is booked offline.</strong> A checkout, return or other booking that cannot be sent says so, and what was typed stays on the screen: send it again when the connection is back. If the connection breaks while a booking is on its way, the app cannot know whether the server saved it. It then says <strong>No answer from the server</strong> and, where it can, shows the item as it is now: check it before sending again. Bookings are never kept to be sent later, because two people could otherwise take the same item and the stock would be wrong.</p>
-      <p>After an update of Inventory Store the app uses the new version the next time a page is opened. There is nothing to clear by hand.</p>
+      <p>After an update of ItemLogistics the app uses the new version the next time a page is opened. There is nothing to clear by hand.</p>
 
       <h3>Supported versions</h3>
       <p>Supported is every version that still gets security updates from Apple or Google. As of December 2026:</p>
@@ -330,7 +317,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <ul>
         <li>The browser is Safari on iPhone and iPad, and the current Chrome on Android. Samsung Internet and Edge should work too, because they use the same technology.</li>
         <li>Older devices are not locked out. Chrome still runs on Android 10 and newer, so the app will probably work there, but it is not tested.</li>
-        <li>When Apple or Google drop a version, Inventory Store drops it too.</li>
+        <li>When Apple or Google drop a version, ItemLogistics drops it too.</li>
       </ul>
     </section>
 
@@ -707,7 +694,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="product-lookup">
       <h2><i class="fa-solid fa-magnifying-glass"></i> Product Lookup &amp; Metadata</h2>
-      <p>Instead of typing product details by hand, Inventory Store can look up a barcode against free public product databases and fill the information in for you.</p>
+      <p>Instead of typing product details by hand, ItemLogistics can look up a barcode against free public product databases and fill the information in for you.</p>
 
       <h3>Sources</h3>
       <table>
@@ -863,7 +850,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="webhooks">
       <h2><i class="fa-solid fa-share-nodes"></i> Webhooks &amp; Integrations</h2>
-      <p>The optional <strong>Webhooks &amp; Integrations</strong> module sends a small message to a web address (URL) of your choice whenever something happens in your inventory. Use it to connect Inventory Store to tools like Slack, Zapier, or Make, or to your own scripts. Turn it on under <strong>Settings → Modules → Webhooks &amp; Integrations</strong>.</p>
+      <p>The optional <strong>Webhooks &amp; Integrations</strong> module sends a small message to a web address (URL) of your choice whenever something happens in your inventory. Use it to connect ItemLogistics to tools like Slack, Zapier, or Make, or to your own scripts. Turn it on under <strong>Settings → Modules → Webhooks &amp; Integrations</strong>.</p>
 
       <h3>Adding an endpoint</h3>
       <ol>
@@ -1103,10 +1090,10 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
 
     <section id="custom-https">
       <h2><i class="fa-solid fa-lock"></i> HTTPS / TLS</h2>
-      <p>If you own a domain, you can run Inventory Store over a secure <code>https://</code> address on port 443. This is the right choice when the server is reachable from the internet on a fixed address. There are two ways to do it: let the app get a free certificate for you automatically, or upload one you already have.</p> <p><strong>On a server without internet</strong> (installed with <code>install.sh</code>), Let's Encrypt cannot work; the server's own local certificate authority (CA) gives it an <code>https://</code> address instead. A first <code>install.sh</code> offers to set it up; later run <code>sudo itemlogistics-cert init</code>, then <code>issue</code> and <code>use</code>. The certificate renews itself at night when it is due. Each phone, tablet and computer needs the CA certificate once: <code>sudo itemlogistics-cert export-ca &lt;folder on a USB stick&gt;</code>. A company certificate goes in with <code>itemlogistics-cert import</code>. Details, also on moving a server: <code>docs/https-local-ca.md</code> (in German: <code>docs/https-local-ca.de.md</code>).</p>
+      <p>If you own a domain, you can run ItemLogistics over a secure <code>https://</code> address on port 443. This is the right choice when the server is reachable from the internet on a fixed address. There are two ways to do it: let the app get a free certificate for you automatically, or upload one you already have.</p> <p><strong>On a server without internet</strong> (installed with <code>install.sh</code>), Let's Encrypt cannot work; the server's own local certificate authority (CA) gives it an <code>https://</code> address instead. A first <code>install.sh</code> offers to set it up; later run <code>sudo itemlogistics-cert init</code>, then <code>issue</code> and <code>use</code>. The certificate renews itself at night when it is due. Each phone, tablet and computer needs the CA certificate once: <code>sudo itemlogistics-cert export-ca &lt;folder on a USB stick&gt;</code>. A company certificate goes in with <code>itemlogistics-cert import</code>. Details, also on moving a server: <code>docs/https-local-ca.md</code> (in German: <code>docs/https-local-ca.de.md</code>).</p>
 
       <h3>Automatic certificate (Let's Encrypt)</h3>
-      <p>This is the easiest option. Inventory Store will fetch a free certificate from Let's Encrypt, turn on HTTPS, and renew the certificate on its own before it ever runs out, all in the background.</p>
+      <p>This is the easiest option. ItemLogistics will fetch a free certificate from Let's Encrypt, turn on HTTPS, and renew the certificate on its own before it ever runs out, all in the background.</p>
       <p><strong>What you need first:</strong></p>
       <ul>
         <li>A domain name whose DNS points at this server's address</li>
@@ -1151,7 +1138,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
         <li>Click <strong>Save</strong></li>
         <li>Restart the service - the app will stop and start back up with HTTPS on</li>
       </ol>
-      <p>After restart, Inventory Store will be available at both <code>http://&lt;your-server-ip&gt;:5050</code> (HTTP in your network) and <code>https://yourdomain.com</code> (HTTPS on your chosen port).</p>
+      <p>After restart, ItemLogistics will be available at both <code>http://&lt;your-server-ip&gt;:5050</code> (HTTP in your network) and <code>https://yourdomain.com</code> (HTTPS on your chosen port).</p>
 
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -1165,7 +1152,7 @@ sudo itemlogistics-update rollback --yes  # back to the previous version and its
       <p>Upload a new .pfx file and click <strong>Save</strong>, then <strong>Restart Service</strong>. The old certificate is replaced immediately.</p>
 
       <h3>Running behind a reverse proxy</h3>
-      <p>If something already sits in front of your server handling web addresses and secure connections - a reverse proxy, a load balancer, or a hosting provider - Inventory Store can run behind it instead of managing its own certificate. Give it a single port to listen on and it will stay out of the way of everything else on the machine.</p>
+      <p>If something already sits in front of your server handling web addresses and secure connections - a reverse proxy, a load balancer, or a hosting provider - ItemLogistics can run behind it instead of managing its own certificate. Give it a single port to listen on and it will stay out of the way of everything else on the machine.</p>
       <p>Add the settings to the service. Create <code>/etc/systemd/system/itemlogistics.service.d/hosted.conf</code> (a ready-made <code>hosted.conf.sample</code> ships with the app):</p>
       <pre><code>[Service]
 Environment=Proxy__Port=8080
@@ -1213,7 +1200,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
         <li>Items grouped by category, sorted alphabetically</li>
         <li>A colored availability pill: <span class="badge-demo badge-green">X available</span> / <span class="badge-demo badge-yellow">X available</span> (low stock) / <span class="badge-demo badge-red">0 available</span></li>
         <li>Item location (if set)</li>
-        <li>A small type indicator dot (blue = Reusable, green = Consumable)</li>
+        <li>A small type indicator dot (petrol = Reusable, green = Consumable)</li>
       </ul>
       <p>Visitors cannot log in, check out items, or modify anything from the public page.</p>
 
@@ -1228,7 +1215,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
 
     <section id="notifications">
       <h2><i class="fa-solid fa-bell"></i> Notifications</h2>
-      <p>Inventory Store can tell you when something important happens - an item is checked out, stock runs low, or someone logs in: as a push notification on your phone, or as an email (see <a href="#email-notifications">Email notifications</a> below).</p>
+      <p>ItemLogistics can tell you when something important happens - an item is checked out, stock runs low, or someone logs in: as a push notification on your phone, or as an email (see <a href="#email-notifications">Email notifications</a> below).</p>
       <p>Push notifications are sent through <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a>, a free and open-source service.</p>
       <p>Go to <strong>Settings → Notifications</strong> (Admin only) to set up push notifications.</p>
 
@@ -1237,7 +1224,7 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <ol>
         <li>Install the <strong>ntfy app</strong> on your phone (available for iOS and Android - search "ntfy" in your app store)</li>
         <li>In the app, subscribe to a topic of your choosing (e.g. <code>my-inventory-alerts</code>). Use a name that others are unlikely to guess to keep your alerts private</li>
-        <li>In Inventory Store, go to <strong>Settings → Notifications</strong> and enter the same topic name</li>
+        <li>In ItemLogistics, go to <strong>Settings → Notifications</strong> and enter the same topic name</li>
       </ol>
       <div class="callout">
         <i class="fa-solid fa-circle-info"></i>
@@ -1303,18 +1290,18 @@ Environment=Proxy__RedirectToTls=false</code></pre>
       <p>If email hasn't been set up yet, ask an Admin to reset your password for you from <strong>Settings → Users</strong> instead.</p>
 
       <h3>Setting up email (Admin)</h3>
-      <p>Inventory Store sends these emails through a mail server (SMTP): one in your own network, or your email provider's. Go to <strong>Settings → Modules → Email Delivery → Configure</strong> and fill in:</p>
+      <p>ItemLogistics sends these emails through a mail server (SMTP): one in your own network, or your email provider's. Go to <strong>Settings → Modules → Email Delivery → Configure</strong> and fill in:</p>
       <table>
         <tr><th>Field</th><th>Notes</th></tr>
         <tr><td><strong>Server</strong></td><td>The name of the mail server without a port, for example <code>mail.example.com</code>. It must be the name in the server's certificate.</td></tr>
         <tr><td><strong>Encryption</strong> &amp; <strong>Port</strong></td><td><strong>STARTTLS</strong> usually uses port 587, <strong>TLS</strong> port 465. Most providers offer both. <strong>None</strong> is only for a relay in your own network that needs no login (often port 25).</td></tr>
         <tr><td><strong>User name</strong> &amp; <strong>Password</strong></td><td>The login of the mail account, often its full email address. Some providers need an app password made for this. Leave the user name empty for a server without a login.</td></tr>
         <tr><td><strong>From address</strong></td><td>The sender. Most mail servers accept only an address that belongs to the account.</td></tr>
-        <tr><td><strong>From name</strong></td><td>The name recipients see, e.g. "Inventory Store"</td></tr>
+        <tr><td><strong>From name</strong></td><td>The name recipients see, e.g. "ItemLogistics"</td></tr>
       </table>
       <p>Click <strong>Save</strong>, then send a test email with the card below the form. If it fails, the card says why, for example a refused login, a wrong port or a certificate that is not trusted. The last card on the page, <a href="#email-notifications">Email notifications</a>, sets who gets emails about what happens in the inventory.</p>
       <p>The password is stored as plain text in the database and is part of every backup, so use an account that can only send. The page never shows a saved password: an empty field keeps it. When the server name changes, the password must be entered again.</p>
-      <p><strong>A mail server with a certificate of your own authority:</strong> the certificate is always checked. To trust your own certificate authority, copy its certificate (PEM format, the file name ending in <code>.crt</code>) to <code>/usr/local/share/ca-certificates/</code> on the server that runs Inventory Store, then run:</p>
+      <p><strong>A mail server with a certificate of your own authority:</strong> the certificate is always checked. To trust your own certificate authority, copy its certificate (PEM format, the file name ending in <code>.crt</code>) to <code>/usr/local/share/ca-certificates/</code> on the server that runs ItemLogistics, then run:</p>
       <pre><code>sudo update-ca-certificates
 sudo systemctl restart itemlogistics</code></pre>
       <p>Without DNS in your network, a line with the mail server's address and name in <code>/etc/hosts</code> is enough. If the app was installed with <code>--lan</code>, the mail server must be in one of the address ranges given there. The connection to the mail server does not use an HTTP proxy.</p>
@@ -1327,7 +1314,7 @@ sudo systemctl restart itemlogistics</code></pre>
 
     <section id="dark-mode">
       <h2><i class="fa-solid fa-moon"></i> Dark Mode</h2>
-      <p>Inventory Store includes a built-in dark theme. Click the <strong>moon icon</strong> in the top navigation bar to switch to dark mode. Click the <strong>sun icon</strong> to return to light mode.</p>
+      <p>ItemLogistics includes a built-in dark theme. Click the <strong>moon icon</strong> in the top navigation bar to switch to dark mode. Click the <strong>sun icon</strong> to return to light mode.</p>
       <p>If your operating system is set to dark mode and you have not chosen a preference in the app, the app (including the login page) will automatically follow your system setting.</p>
       <p>Your preference is remembered per device and persists across sessions. Changing the theme on one device does not affect other devices or other users.</p>
       <div class="callout">
@@ -1356,7 +1343,7 @@ sudo systemctl restart itemlogistics</code></pre>
         <li>Click <strong>Choose File</strong> under <em>Restore from Backup</em> and select a <code>.db</code> file previously downloaded from this page.</li>
         <li>Click <strong>Restore Database</strong> and confirm the prompt.</li>
       </ol>
-      <p>The app automatically saves a copy of your current data before overwriting, giving you a safety net if the restore needs to be undone. Others can keep working, but whatever they change during the restore is lost too. A file that is damaged or does not come from Inventory Store is refused, and nothing is changed. A backup from an older version is updated automatically. Accounts and passwords also come from the backup, so everybody else signs in again, with the password from the backup. You stay signed in if your account is in the backup.</p>
+      <p>The app automatically saves a copy of your current data before overwriting, giving you a safety net if the restore needs to be undone. Others can keep working, but whatever they change during the restore is lost too. A file that is damaged or does not come from ItemLogistics is refused, and nothing is changed. A backup from an older version is updated automatically. Accounts and passwords also come from the backup, so everybody else signs in again, with the password from the backup. You stay signed in if your account is in the backup.</p>
       <div class="callout warn">
         <i class="fa-solid fa-triangle-exclamation"></i>
         <strong>Restore replaces all current data.</strong> Every item, user, checkout record, and setting is overwritten with the contents of the backup file. Only the HTTPS settings of this server stay, because its certificate is not in the backup. Always download a fresh backup immediately before restoring so you have a copy of the current state.
@@ -1380,7 +1367,7 @@ sudo systemctl restart itemlogistics</code></pre>
 
     <section id="updates">
       <h2><i class="fa-solid fa-arrow-up-circle"></i> Updates</h2>
-      <p><strong>Settings → App Info</strong> shows the installed version. Inventory Store does not look for new versions by itself, so ask the person who looks after your server for the newest package from time to time.</p>
+      <p><strong>Settings → App Info</strong> shows the installed version. ItemLogistics does not look for new versions by itself, so ask the person who looks after your server for the newest package from time to time.</p>
       <p>To update, copy the new package and its <code>.sig.json</code> file to the server and run <code>sudo itemlogistics-update apply &lt;package&gt;</code>, as in <a href="#installation">Upgrading</a>. It restarts the service and waits for it: the restart can take up to 15 minutes while a large database is upgraded. If the new version does not start properly, the old one comes back with its database.</p>
     </section>
 
@@ -1442,23 +1429,19 @@ sudo systemctl restart itemlogistics</code></pre>
   <div class="container">
     <div class="footer-cta">
       <h2>Always know who has what.</h2>
-      <a class="btn btn-primary" href="https://github.com/JTCozart/inventory-store/releases/latest">Download Inventory Store</a>
     </div>
 
     <div class="footer-grid">
       <div class="footer-brand">
-        <a class="brand" href="index.html"><span class="it-badge">IS</span> <span>Inventory Store</span></a>
+        <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="36" height="36"> <span>ItemLogistics</span></a>
         <p>Self-hosted inventory management for small teams: check equipment in and out, track supplies, and log everything. MIT licensed.</p>
         <a href="https://www.aihonestybadge.com" target="_blank" rel="noopener"><img src="https://www.aihonestybadge.com/badges/ai-assisted.svg" alt="AI Assisted Badge" style="max-width:170px;margin-top:8px" /></a>
       </div>
 
-      <nav class="footer-col" aria-label="Inventory Store">
-        <h3>Inventory Store</h3>
+      <nav class="footer-col" aria-label="The original project">
+        <h3>The original project</h3>
         <ul>
-          <li><a href="services.html">Services and pricing</a></li>
-          <li><a href="user-guide.html">User Guide</a></li>
-          <li><a href="https://github.com/JTCozart/inventory-store/releases">Releases</a></li>
-          <li><a href="https://github.com/JTCozart/inventory-store/issues">Issues</a></li>
+          <li><a href="https://github.com/JTCozart/inventory-store">Inventory Store</a></li>
           <li><a href="https://github.com/JTCozart/inventory-store/blob/master/NOTICES.md">Notices</a></li>
           <li><a href="https://linktr.ee/jtczrt">Linktree</a></li>
         </ul>

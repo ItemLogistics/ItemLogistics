@@ -1,6 +1,7 @@
 // The frame after the page's body (_Layout.cshtml from </main>): the footer of a signed-in visitor, then for everybody
 // the toasts, what the scripts read (app-config) and the frame's scripts, then for a signed-in visitor the second token,
 // the windows every page opens and their scripts, up to scanner.js. The page's own Scripts part follows it.
+import { APP_NAME } from '../brand.ts';
 import { html, jsonData, type Html } from '../html.ts';
 import type { PageContext } from '../context.ts';
 import { mask } from '../../signin/csrf.ts';
@@ -15,7 +16,7 @@ import { frameFlags, type FrameFlags } from './flags.ts';
 function footer(ctx: PageContext): Html {
     return html`</main>
             <footer class="py-2 px-4 text-muted small border-top">
-                Inventory Store &copy; ${ctx.shell.year}
+                ${APP_NAME} &copy; ${ctx.shell.year}
             </footer>
         </div>
     </div>

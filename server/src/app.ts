@@ -112,7 +112,8 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     app.use('*', moduleGuard(db));
 
     registerTextRoutes(app, texts);
-    registerManifestRoutes(app, texts);
+    const assets = options.assets ?? NO_VERSIONS;
+    registerManifestRoutes(app, texts, assets);
     registerLogout(app, sessions, log);
     registerNotifyRoutes(app, notify, texts, log);
     registerEndpointRoutes(app, notify, texts, log);
@@ -142,7 +143,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerKeyRoutes(app, db, texts, now);
     registerV1Routes(app, db, keys, log, now);
     registerOpenApiRoute(app);
-    const pages = { texts, assets: options.assets ?? NO_VERSIONS, db };
+    const pages = { texts, assets, db };
     registerUserGuidePage(app, pages);
     registerAccountPage(app, pages, sessions, now);
     registerDashboardPage(app, pages, now);
