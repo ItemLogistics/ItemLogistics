@@ -87,13 +87,13 @@ jobs:
 
       # After all checks on purpose: a green commit means its release is there. .forgejo/deploy polls for it.
       # RELEASE_TOKEN needs write access to packages; without it the test instance stays on its version.
-      # PACKAGE is the generic package of the test instance; it keeps the repository's old name for now (#100).
+      # PACKAGE is the generic package of the test instance; .forgejo/deploy/deployer.sh fetches it by the same name.
       - name: Publish for the test instance
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           SHA: ${{ github.sha }}
-          PACKAGE: inventory-store-plus
+          PACKAGE: itemlogistics
         run: |
           if [ -z "$RELEASE_TOKEN" ]; then
             echo "::warning::RELEASE_TOKEN is not set, release not published"
@@ -124,7 +124,7 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           SHA: ${{ github.sha }}
-          PACKAGE: inventory-store-plus
+          PACKAGE: itemlogistics
           KEEP: "10"
         run: |
           FORGEJO_API="${GITHUB_SERVER_URL}/api/v1" OWNER="${GITHUB_REPOSITORY%%/*}" \

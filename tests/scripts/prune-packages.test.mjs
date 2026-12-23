@@ -9,7 +9,7 @@ import { choose, MIN_AGE_MS, prune } from '../../.forgejo/scripts/prune-packages
 
 const script = fileURLToPath(new URL('../../.forgejo/scripts/prune-packages.mjs', import.meta.url));
 const TOKEN = 'tok-SECRET-4711';
-const PKG = 'inventory-store-plus';
+const PKG = 'itemlogistics';
 const HOUR = 60 * 60 * 1000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

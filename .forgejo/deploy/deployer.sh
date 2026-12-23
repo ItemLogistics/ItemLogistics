@@ -33,10 +33,9 @@ SYSTEMCTL="${SYSTEMCTL:-sudo -n /usr/bin/systemctl}"
 SELF="${SELF:-$BASE/deployer/deployer.sh}"
 
 API="https://${FORGEJO_HOST}/api/v1/repos/${FORGEJO_OWNER}/${REPO_NAME}"
-PACKAGES="https://${FORGEJO_HOST}/api/packages/${FORGEJO_OWNER}/generic"
-# CI is about to publish the package as $PACKAGE; a commit that has none there still has it as $OLD_PACKAGE (#65).
-PACKAGE=itemlogistics
-OLD_PACKAGE=inventory-store-plus
+# The generic package ci.yml publishes for each green commit. Only a new release is downloaded: going back uses the
+# previous one in $RELEASES.
+PACKAGES="https://${FORGEJO_HOST}/api/packages/${FORGEJO_OWNER}/generic/itemlogistics"
 RELEASES="$BASE/releases"
 CURRENT="$BASE/current"
 STATE="$BASE/state"
@@ -89,13 +88,6 @@ start_release() {
   healthy "$1" || { log "no answer from $(health_url "$1") after ${HEALTH_TIMEOUT} s"; return 1; }
 }
 
-# Downloads file $2 of package $1 for $sha into $tmp and prints the HTTP status (000 without an answer).
-download() {
-  curl -fsS --max-time 300 -H "@$hdr" -o "$tmp/$2" -w '%{http_code}' "$PACKAGES/$1/$sha/$2"
-}
-
-download_failed() { log "download of $1 failed: HTTP $2 (CI green but no package? check RELEASE_TOKEN in the repository)"; }
-
 fetch() {
   sha=$1
   dir="$RELEASES/$sha"
@@ -104,16 +96,10 @@ fetch() {
   rm -rf "$tmp"
   mkdir -p "$tmp"
   tarball="app-$sha.tar.gz"
-  package=$PACKAGE
-  code=$(download "$package" "$tarball") || {
-    # Only a 404 says that the package is not there; after any other error the next run tries again.
-    [ "$code" = 404 ] || { download_failed "$tarball" "$code"; return 1; }
-    log "no package ${PACKAGE} for ${sha}, taking ${OLD_PACKAGE}"
-    package=$OLD_PACKAGE
-    code=$(download "$package" "$tarball") || { download_failed "$tarball" "$code"; return 1; }
-  }
-  # Always from the same package as the release itself.
-  code=$(download "$package" "$tarball.sha256") || { download_failed "$tarball.sha256" "$code"; return 1; }
+  for f in "$tarball" "$tarball.sha256"; do
+    curl -fsS --max-time 300 -H "@$hdr" -o "$tmp/$f" "$PACKAGES/$sha/$f" \
+      || { log "download of ${f} failed (CI green but no package? check RELEASE_TOKEN in the repository)"; return 1; }
+  done
   (cd "$tmp" && sha256sum -c --quiet "$tarball.sha256") || { log "checksum of ${tarball} is wrong"; return 1; }
   tar -xzf "$tmp/$tarball" -C "$tmp" || { log "${tarball} could not be unpacked"; return 1; }
   [ "$(cat "$tmp/app/COMMIT" 2>/dev/null)" = "$sha" ] \
