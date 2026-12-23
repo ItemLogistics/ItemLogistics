@@ -1,11 +1,11 @@
 // The number templates themselves (#65 step 11, Settings > Number Templates), with the rules of the .NET app's
 // NumberTemplateService and NumberTemplateText. A template is written as its next number: the digits at the end count,
-// leading zeros stay, so K-0099 is followed by K-0100. The numbers it gives are in numbers.ts.
-import { get, int, run } from '../db/sqlite.ts';
-import { equalsIgnoreCase, trimNet } from '../lib/dotnet-case.ts';
-import type { Translate } from '../modules/texts/catalog.ts';
-import { Refused, type StockChange } from './change.ts';
-import { formatNumber, numberTemplates } from './numbers.ts';
+// leading zeros stay, so K-0099 is followed by K-0100. The numbers it gives are in stock/numbers.ts.
+import { get, int, run } from '../../db/sqlite.ts';
+import { equalsIgnoreCase, trimNet } from '../../lib/dotnet-case.ts';
+import type { Translate } from '../texts/catalog.ts';
+import { Refused, type StockChange } from '../../stock/change.ts';
+import { formatNumber, numberTemplates } from '../../stock/numbers.ts';
 
 export const MAXIMUM_LENGTH = 40;
 const MAXIMUM_DIGITS = 15;
@@ -41,7 +41,7 @@ function known(change: StockChange, id: number): void {
         throw new Refused(change.t('This number template no longer exists.'));
 }
 
-/** Adds a template for clients or items (numbers.ts CLIENT_NUMBER, ITEM_NUMBER); its first number. */
+/** Adds a template for clients or items (stock/numbers.ts CLIENT_NUMBER, ITEM_NUMBER); its first number. */
 export function addTemplate(change: StockChange, kind: number, entered: string | null): string {
     const { prefix, next, digits } = checked(change, entered, null);
     const id = Number(change.db.prepare('INSERT INTO "NumberTemplates" ("Kind", "Prefix", "NextNumber", "Digits") VALUES (?, ?, ?, ?)')

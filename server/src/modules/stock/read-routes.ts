@@ -20,7 +20,7 @@ import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
 import type { Json } from '../../lib/dotnet-json.ts';
 import { tryParseInt } from '../../lib/dotnet-number.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
-import { jobHistory } from '../../stock/job-history.ts';
+import { jobHistory } from '../jobs/job-history.ts';
 import { idBySku, reusableItems, scanned, searchItems } from '../../stock/list.ts';
 import { CLIENT_NUMBER, freeNumbers, ITEM_NUMBER, numberTemplates } from '../../stock/numbers.ts';
 import { itemStatus } from '../../stock/status.ts';

@@ -8,7 +8,7 @@ its file.
 
 | Module | Routes | Files |
 |---|---|---|
-| vendors (`maintenance` module) | `GET /api/vendors`, `/search?q=`, `/{id}`; `POST`, `PUT`, `DELETE`; `POST /api/vendors/quick-create` | `src/modules/vendors` |
+| vendors (`maintenance` module) | `GET /api/vendors`, `/search?q=`, `/{id}`; `POST`, `PUT`, `DELETE`; `POST /api/vendors/quick-create` | `src/modules/maintenance/vendors` |
 | cost | `GET`/`POST /api/cost/item/{itemId}`, `GET /api/cost/valuation` | `src/modules/cost` |
 | forecast | `GET /api/forecast` | `src/modules/forecast` |
 | lookup | `POST /api/barcode-lookup?barcode=`, `GET /api/metadata`, `POST /api/metadata/{id}/refresh`, `/delete`; `POST /api/lookup/cache/clear` (Admin) | `src/modules/lookup`, `src/lib/outbound` |

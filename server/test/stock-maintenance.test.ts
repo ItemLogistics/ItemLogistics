@@ -1,8 +1,8 @@
-// The maintenance of an item (src/stock/maintenance.ts, #65 step 10e): the schedule, pieces out and back, "today" in the
+// The maintenance of an item (src/modules/maintenance/maintenance.ts, #65 step 10e): the schedule, pieces out and back, "today" in the
 // site's time zone, and what a refusal leaves behind: nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { maintenanceStatus, saveSchedule, sendOut, takeBack, type Schedule, type SendOut } from '../src/stock/maintenance.ts';
+import { maintenanceStatus, saveSchedule, sendOut, takeBack, type Schedule, type SendOut } from '../src/modules/maintenance/maintenance.ts';
 import { checkOut } from '../src/stock/records.ts';
 import { add } from './stock-read-helpers.ts';
 import { NOW, setting } from './step7-helpers.ts';

@@ -6,7 +6,7 @@
 //   POST /api/inventory/maintenance/out               Admin, Manager, Staff   {itemId, quantity, vendorId, notes}
 //   POST /api/inventory/maintenance/return            Admin, Manager, Staff   {itemId, notes}
 // While the module maintenance is off they answer 404 without a body, before the body is read (lib/module-guard.ts).
-// booking.ts has the rest.
+// modules/stock/booking.ts has the rest.
 import type { Hono } from 'hono';
 import { run } from '../../db/sqlite.ts';
 import { empty, ok, routeInt } from '../../lib/answers.ts';
@@ -14,9 +14,9 @@ import { parseDateInput } from '../../lib/date-input.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { refused, SIGNED_IN } from '../../lib/guard.ts';
 import type { Log } from '../../signin/store.ts';
-import { maintenanceStatus, saveSchedule, sendOut, takeBack } from '../../stock/maintenance.ts';
+import { maintenanceStatus, saveSchedule, sendOut, takeBack } from './maintenance.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
+import { bookingRoutes, STAFF, WRITERS } from '../stock/booking.ts';
 
 const SCHEDULE = { itemId: 'int', lastMaintainedDate: 'string?', intervalValue: 'int', intervalUnit: 'int', notes: 'string?' } as const;
 const OUT = { itemId: 'int', quantity: { type: 'int', default: 1 }, vendorId: 'int?', notes: 'string?' } as const;

@@ -1,18 +1,18 @@
 // The count of the consumables of a kit that came back (#65 step 10e), with the rules of the .NET app's KitService. What
 // went out with a kit counts as used (KitConsumableAllocations.UsedQuantity); a count puts the rest back into the stock.
 // It is made with the check-in, or later for a kit that was checked in without one (KitCheckouts.NeedsReconciliation).
-import { all, get, int, run, type Db } from '../db/sqlite.ts';
-import { apiDate } from '../lib/answers.ts';
-import type { Json } from '../lib/dotnet-json.ts';
-import { kits } from '../modules/kits/module.ts';
-import { read, readStored } from '../modules/manifest.ts';
-import { isOn } from '../modules/registry.ts';
-import { Refused, type StockChange } from './change.ts';
-import { addMovement, INT_MAX, setQuantity } from './consume.ts';
-import { flag, intOrNull, textOrNull } from './dto.ts';
-import { itemById } from './item-row.ts';
-import { int32, KIT } from './items.ts';
-import type { PendingReconciliation } from './kits.ts';
+import { all, get, int, run, type Db } from '../../db/sqlite.ts';
+import { apiDate } from '../../lib/answers.ts';
+import type { Json } from '../../lib/dotnet-json.ts';
+import { kits } from './module.ts';
+import { read, readStored } from '../manifest.ts';
+import { isOn } from '../registry.ts';
+import { Refused, type StockChange } from '../../stock/change.ts';
+import { addMovement, INT_MAX, setQuantity } from '../../stock/consume.ts';
+import { flag, intOrNull, textOrNull } from '../../stock/dto.ts';
+import { itemById } from '../../stock/item-row.ts';
+import { int32, KIT } from '../../stock/items.ts';
+import type { PendingReconciliation } from '../../stock/kits.ts';
 
 /** A row of KitCheckouts, the parts a booking needs. The times are the stored texts. */
 export interface KitOut {

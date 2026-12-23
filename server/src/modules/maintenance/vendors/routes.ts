@@ -11,14 +11,14 @@
 //   - Update of a vendor that does not exist: 404 without a body; delete always 200 without a body.
 //   - Quick create reuses a vendor of the same name in another letter case (store.ts), else creates one.
 import type { Context, Hono } from 'hono';
-import { empty, jsonError, ok, routeInt } from '../../lib/answers.ts';
-import type { DbAccess } from '../../lib/db-access.ts';
-import { isBlank, trimNet } from '../../lib/dotnet-case.ts';
-import { refused, SIGNED_IN } from '../../lib/guard.ts';
-import { bindBody, isJsonNull, type Fields } from '../../lib/json-body.ts';
-import { queryValue } from '../../lib/aspnet-query.ts';
-import type { Texts } from '../texts/catalog.ts';
-import { language } from '../../visitor.ts';
+import { empty, jsonError, ok, routeInt } from '../../../lib/answers.ts';
+import type { DbAccess } from '../../../lib/db-access.ts';
+import { isBlank, trimNet } from '../../../lib/dotnet-case.ts';
+import { refused, SIGNED_IN } from '../../../lib/guard.ts';
+import { bindBody, isJsonNull, type Fields } from '../../../lib/json-body.ts';
+import { queryValue } from '../../../lib/aspnet-query.ts';
+import type { Texts } from '../../texts/catalog.ts';
+import { language } from '../../../visitor.ts';
 import {
     deleteVendor, insertVendor, listVendors, searchVendors, updateVendor, vendorById, vendorByName, vendorJson, type VendorFields,
 } from './store.ts';

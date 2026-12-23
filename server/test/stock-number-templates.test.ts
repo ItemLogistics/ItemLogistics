@@ -1,9 +1,9 @@
-// The number templates (src/stock/number-templates.ts, #65 step 11): what the typed next number means, one prefix for one template,
+// The number templates (src/modules/numbers/number-templates.ts, #65 step 11): what the typed next number means, one prefix for one template,
 // and that a deleted one leaves no category behind that names it. The numbers they give: stock-numbers.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { openDb } from '../src/db/sqlite.ts';
-import { addTemplate, deleteTemplate, editTemplate, parseTemplate } from '../src/stock/number-templates.ts';
+import { addTemplate, deleteTemplate, editTemplate, parseTemplate } from '../src/modules/numbers/number-templates.ts';
 import { CLIENT_NUMBER, ITEM_NUMBER } from '../src/stock/numbers.ts';
 import { english, refusal, rows, sql, stock } from './stock-helpers.ts';
 

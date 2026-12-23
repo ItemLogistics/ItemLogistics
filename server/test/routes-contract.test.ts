@@ -34,7 +34,7 @@ test('each route is registered in one file, which is its handler', () => {
     for (const { method, pattern } of ROUTES.filter((r) => r.extra !== true))
         assert.equal(registeredIn(sources, method, pattern).length, 1, `${method} ${pattern}: write the path in the file that registers it, as contract-list.ts reads it`);
     const handler = (method: string, path: string): string => rows.find((r) => r.method === method && r.path === path)!.handler;
-    assert.equal(handler('GET', '/api/vendors/{id:int}'), 'modules/vendors/routes.ts');
+    assert.equal(handler('GET', '/api/vendors/{id:int}'), 'modules/maintenance/vendors/routes.ts');
     assert.equal(handler('POST', '/Auth/Login'), 'signin/pages/login.ts');
     assert.equal(handler('POST', '/api/inventory/checkout'), 'modules/stock/book-routes.ts');
     assert.equal(handler('GET', '/guide/{**path}'), 'modules/guide/routes.ts');

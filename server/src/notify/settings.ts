@@ -1,5 +1,5 @@
 // The settings the sender reads (#65 step 6), from the shared database on the caller's connection, each time: the
-// Settings page writes them (AppSettings; the mail settings through mail-config.ts), and Node caches nothing, so a
+// Settings page writes them (AppSettings; the mail settings through modules/email/mail-config.ts), and Node caches nothing, so a
 // change counts at the next fan-out or send. The keys of the mail settings are in modules/email/module.ts.
 import { get, int, all, type Db } from '../db/sqlite.ts';
 import { setting } from '../lib/settings.ts';

@@ -1,9 +1,9 @@
 // The tab "Vendors" of the Settings page (#65 step 11), a 1:1 port of its part of Index.cshtml: the empty table and the two windows,
 // which wwwroot/js/settings-vendors.js fills and saves through /api/vendors (modules/maintenance). It is there while the
-// maintenance module is on (tabs.ts) and has no handler of its own.
-import { html, type Html } from '../../pages/html.ts';
-import type { PageTexts } from '../../pages/texts.ts';
-import type { TabContent } from './types.ts';
+// maintenance module is on (modules/settings/tabs.ts) and has no handler of its own.
+import { html, type Html } from '../../../pages/html.ts';
+import type { PageTexts } from '../../../pages/texts.ts';
+import type { TabContent } from '../../settings/types.ts';
 
 const editWindow = ({ t }: PageTexts): Html => html`
     <div class="modal fade" id="vendorEditModal" tabindex="-1">

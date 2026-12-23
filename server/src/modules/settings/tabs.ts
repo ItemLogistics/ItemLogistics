@@ -9,13 +9,13 @@ import { locationsTab } from './locations.ts';
 import { modulesTab } from './modules.ts';
 import { networkTab } from './network.ts';
 import { notificationsTab } from './notifications.ts';
-import { numbersTab } from './numbers.ts';
+import { numbersTab } from '../numbers/tab.ts';
 import { publicViewTab } from './public-view.ts';
 import { isAdmin, isWriter } from './roles.ts';
 import { tagsTab } from './tags.ts';
 import type { Tab, Visitor } from './types.ts';
 import { usersTab } from './users.ts';
-import { vendorsTab } from './vendors.ts';
+import { vendorsTab } from '../maintenance/vendors/tab.ts';
 
 const everybody = (): boolean => true;
 const writersWith = (module: string) => (v: Visitor, modules: ModuleMap): boolean => isWriter(v) && modules[module] === true;

@@ -1,6 +1,6 @@
 // The rules every page template keeps (#65 step 8, brief 5.6), read from the source of server/src/pages and of the
 // modules' views (modules/*/view.ts, since step 8g; every file of modules/*/view/, since step 9; every file of
-// modules/settings/, since step 11), and raw() from all of server/src:
+// modules/settings/, since step 11, and the tabs of that page in the folders of the modules, tab.ts), and raw() from all of server/src:
 // 1. raw( only in pages/html.ts, so every piece of markup that is not escaped comes from its helpers.
 // 2. Every attribute value that holds a ${...} is quoted.
 // 3. No ${ inside an on* handler but num(...).
@@ -29,7 +29,7 @@ const views = readdirSync(MODULES, { withFileTypes: true }).filter((e) => e.isDi
     // A tab of the Settings page has its markup and its handlers in one file
     if (e.name === 'settings') return files(join(MODULES, e.name));
     const [file, folder] = [join(MODULES, e.name, 'view.ts'), join(MODULES, e.name, 'view')];
-    return [...(existsSync(file) ? [file] : []), ...(existsSync(folder) ? files(folder) : [])];
+    return [...(existsSync(file) ? [file] : []), ...(existsSync(folder) ? files(folder) : []), ...files(join(MODULES, e.name)).filter((f) => f.endsWith('/tab.ts'))];
 }).map((file) => ({ file: relative(SRC, file), text: readFileSync(file, 'utf8') }));
 const pages = [...read(PAGES), ...views, ...read(join(SRC, 'signin', 'pages'))];
 
@@ -172,7 +172,8 @@ test('the templates are read, and each address and handler in them is read as an
     assert.ok(pages.some((p) => p.file === 'pages/layout/nav.ts'));
     assert.deepEqual(views.map((v) => v.file).filter((file) => !file.startsWith('modules/settings/')).sort(), [
         'modules/clients/view.ts', 'modules/dashboard/view.ts',
-        ...['add-window', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/public-view/view.ts',
+        ...['add-window', 'page', 'table', 'windows'].map((name) => `modules/inventory/view/${name}.ts`), 'modules/maintenance/vendors/tab.ts',
+        'modules/numbers/tab.ts', 'modules/public-view/view.ts',
         ...['activity', 'barcodes', 'checkouts', 'expiry', 'inventory', 'jobs', 'kits', 'lost', 'maintenance', 'money', 'page', 'pagers',
             'reconcile', 'stock'].map((name) => `modules/reports/view/${name}.ts`), 'modules/terminal/view.ts']);
     assert.ok(['index', 'nav', 'users-view'].every((name) => views.some((v) => v.file === `modules/settings/${name}.ts`)));

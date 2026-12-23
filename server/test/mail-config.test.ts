@@ -1,9 +1,9 @@
-// The mail settings (#12, notify/mail-config.ts): what the card reads, the checks of a form, and which rows a save writes
+// The mail settings (#12, modules/email/mail-config.ts): what the card reads, the checks of a form, and which rows a save writes
 // and deletes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb, withImmediate } from '../src/db/sqlite.ts';
-import { mailCard, saveMail, type MailForm } from '../src/notify/mail-config.ts';
+import { mailCard, saveMail, type MailForm } from '../src/modules/email/mail-config.ts';
 import { mailReady } from '../src/notify/adapters/mail/index.ts';
 import { mailSettings } from '../src/notify/settings.ts';
 import { notifyDb, NOW, rows, setting } from './notify-helpers.ts';

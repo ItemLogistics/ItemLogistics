@@ -8,19 +8,19 @@
 // only the first one the extra addresses: the others could else send through the provider's mail account to anybody. The
 // front checks the sign-in, the role and the token first.
 import type { Context, Hono } from 'hono';
-import { firstAdmin, isHosted } from '../activity/recent.ts';
-import type { Db } from '../db/sqlite.ts';
-import { empty, jsonError, ok } from '../lib/answers.ts';
-import { refused } from '../lib/guard.ts';
-import { bindBody } from '../lib/json-body.ts';
-import { sessionUser } from '../signin/logout.ts';
-import { language } from '../visitor.ts';
-import { mailReady } from './adapters/mail/index.ts';
+import { firstAdmin, isHosted } from '../../activity/recent.ts';
+import type { Db } from '../../db/sqlite.ts';
+import { empty, jsonError, ok } from '../../lib/answers.ts';
+import { refused } from '../../lib/guard.ts';
+import { bindBody } from '../../lib/json-body.ts';
+import { sessionUser } from '../../signin/logout.ts';
+import { language } from '../../visitor.ts';
+import { mailReady } from '../../notify/adapters/mail/index.ts';
 import { notifyCard, saveNotify, type NotifyForm } from './mail-notify.ts';
 import type { MailRouteOptions } from './mail-routes.ts';
-import { summaryNow } from './mail-write.ts';
-import { since } from './rules.ts';
-import { mailSettings } from './settings.ts';
+import { summaryNow } from '../../notify/mail-write.ts';
+import { since } from '../../notify/rules.ts';
+import { mailSettings } from '../../notify/settings.ts';
 
 const TEXT = { type: 'string', required: true } as const;
 const SWITCH = { type: 'bool', required: true } as const;

@@ -1,4 +1,4 @@
-// The tabs "Number Templates", "Public View" and "Locations" of the Settings page (modules/settings/{numbers,public-view,locations},
+// The tabs "Number Templates", "Public View" and "Locations" of the Settings page (modules/numbers/tab.ts, modules/settings/{public-view,locations},
 // #65 step 11): what each shows, that a text of the database is only text there, and the answers of their handlers in both
 // languages. The pages as the .NET app wrote them: tests/contract. The rules: stock-locations, stock-number-templates.
 import assert from 'node:assert/strict';

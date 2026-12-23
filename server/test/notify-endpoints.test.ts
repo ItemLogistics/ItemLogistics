@@ -1,4 +1,4 @@
-// The webhook endpoints of the Settings page in Node (src/notify/endpoints.ts, #65 step 6d): the list, the create with
+// The webhook endpoints of the Settings page in Node (src/modules/webhooks/endpoints.ts, #65 step 6d): the list, the create with
 // its body binding and address rules, and the delete, answered as the .NET handlers answered them (the records of
 // tests/contract/expected), behind the key and the Admin role the front hands on; a body the client cuts off, and a
 // delete during a send.

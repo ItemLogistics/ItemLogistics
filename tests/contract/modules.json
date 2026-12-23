@@ -107,11 +107,11 @@
     "module": "kits",
     "node": [
       "modules/inventory/view/add-window.ts",
+      "modules/kits/kit-count.ts",
       "modules/reports/tabs.ts",
       "modules/reports/view/pagers.ts",
       "modules/stock/item-routes.ts",
-      "routes/table.ts",
-      "stock/kit-count.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /Inventory",
@@ -293,11 +293,11 @@
   {
     "module": "reports",
     "node": [
+      "modules/kits/kit-count.ts",
       "modules/labels/routes.ts",
       "modules/settings/locations.ts",
       "pages/layout/flags.ts",
-      "routes/table.ts",
-      "stock/kit-count.ts"
+      "routes/table.ts"
     ],
     "routes": [
       "GET /Reports",

@@ -11,10 +11,10 @@
 // but Node's connections have foreign keys off (db/sqlite.ts), so it is written here, in the same BEGIN IMMEDIATE. That
 // makes Node a second writer of MaintenanceVisits, a table of the stock group, for this one column: the exception of
 // #65 decision 30, listed in tests/scripts/stock-writes-node-allowed.json. No counter is touched.
-import { all, efDate, get, int, type Db, type Row } from '../../db/sqlite.ts';
-import { apiDate } from '../../lib/answers.ts';
-import type { Json } from '../../lib/dotnet-json.ts';
-import { toLowerNet } from '../../lib/dotnet-case.ts';
+import { all, efDate, get, int, type Db, type Row } from '../../../db/sqlite.ts';
+import { apiDate } from '../../../lib/answers.ts';
+import type { Json } from '../../../lib/dotnet-json.ts';
+import { toLowerNet } from '../../../lib/dotnet-case.ts';
 
 const COLUMNS = '"v"."Id", "v"."Address", "v"."CreatedAt", "v"."Email", "v"."Name", "v"."Notes", "v"."Phone", "v"."UpdatedAt"';
 

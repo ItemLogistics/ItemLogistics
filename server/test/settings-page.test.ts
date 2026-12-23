@@ -208,7 +208,9 @@ test('every script of a tab is a file with a version, none is inline, and every 
 });
 
 test('no file of a tab imports the tables that import it', () => {
-    const folder = new URL('../src/modules/settings/', import.meta.url);
-    const importers = readdirSync(folder).filter((name) => /from '\.\/(tabs|handlers|index)\.ts'/.test(readFileSync(new URL(name, folder), 'utf8')));
-    assert.deepEqual(importers, ['index.ts']);
+    const folder = new URL('../src/modules/', import.meta.url);
+    const files = readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts'));
+    const tables = files.filter((name) => (name.startsWith('settings/') ? /from '\.\/(tabs|handlers|index)\.ts'/ : /from '[./]+\/settings\/(tabs|handlers|index)\.ts'/)
+        .test(readFileSync(new URL(name, folder), 'utf8')));
+    assert.deepEqual(tables, ['settings/index.ts']);
 });

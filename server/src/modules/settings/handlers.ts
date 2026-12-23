@@ -10,7 +10,7 @@ import { saveModule } from './module-screen.ts';
 import { toggleModule } from './modules.ts';
 import { clearHttpsCert, saveHttps, saveLetsEncrypt } from './network-https.ts';
 import { clearNtfyToken, saveNotifications } from './notifications.ts';
-import { addNumberTemplate, deleteNumberTemplate, editNumberTemplate } from './numbers.ts';
+import { addNumberTemplate, deleteNumberTemplate, editNumberTemplate } from '../numbers/tab.ts';
 import { savePublicViewSetting, togglePublicItem } from './public-view.ts';
 import { addTag, deleteTag, editTag, setItemTag, tagItemsJson } from './tags.ts';
 import type { Handler } from './types.ts';

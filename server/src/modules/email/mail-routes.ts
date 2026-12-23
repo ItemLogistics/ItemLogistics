@@ -8,25 +8,25 @@
 // email module is off, all three answer every admin 404 (#85, lib/module-guard.ts). The front checks the sign-in, the role and
 // the token first. Saved settings, and a test mail that got through, open the mail server for the queue (mailUp).
 import type { Context, Hono } from 'hono';
-import { mayManageProtected } from '../accounts/protected.ts';
-import { isHosted } from '../activity/recent.ts';
-import { mailUp } from '../db/notify-queue.ts';
-import { empty, jsonError, ok } from '../lib/answers.ts';
-import type { DbAccess } from '../lib/db-access.ts';
-import { trimNet } from '../lib/dotnet-case.ts';
-import { refused } from '../lib/guard.ts';
-import { bindBody } from '../lib/json-body.ts';
-import { stripHtml } from '../lib/net-html.ts';
-import { errorText } from '../log.ts';
-import type { Texts } from '../modules/texts/catalog.ts';
-import { sessionUser } from '../signin/logout.ts';
-import { isBusy, type Log, type SessionStore } from '../signin/store.ts';
-import { language } from '../visitor.ts';
+import { mayManageProtected } from '../../accounts/protected.ts';
+import { isHosted } from '../../activity/recent.ts';
+import { mailUp } from '../../db/notify-queue.ts';
+import { empty, jsonError, ok } from '../../lib/answers.ts';
+import type { DbAccess } from '../../lib/db-access.ts';
+import { trimNet } from '../../lib/dotnet-case.ts';
+import { refused } from '../../lib/guard.ts';
+import { bindBody } from '../../lib/json-body.ts';
+import { stripHtml } from '../../lib/net-html.ts';
+import { errorText } from '../../log.ts';
+import type { Texts } from '../texts/catalog.ts';
+import { sessionUser } from '../../signin/logout.ts';
+import { isBusy, type Log, type SessionStore } from '../../signin/store.ts';
+import { language } from '../../visitor.ts';
 import { mailCard, saveMail, type MailForm } from './mail-config.ts';
 import { testText } from './mail-errors.ts';
-import { sendOne } from './send-one.ts';
-import { LOCK_WAIT_MS, type NotifyContext } from './sender.ts';
-import { mailSettings } from './settings.ts';
+import { sendOne } from '../../notify/send-one.ts';
+import { LOCK_WAIT_MS, type NotifyContext } from '../../notify/sender.ts';
+import { mailSettings } from '../../notify/settings.ts';
 
 const ADMIN = ['Admin'];
 /** The most a test mail may take. */

@@ -25,13 +25,13 @@ import type { Log } from '../../signin/store.ts';
 import { Refused } from '../../stock/change.ts';
 import { availableOf, itemById } from '../../stock/item-row.ts';
 import { KIT } from '../../stock/items.ts';
-import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember } from '../../stock/kit-book.ts';
-import { countRequest, countsKits, pendingJson, reconcileKit, type Usage } from '../../stock/kit-count.ts';
+import { checkInKit, checkOutKit, linkMember, markKitLost, setMemberQuantity, unlinkMember } from './kit-book.ts';
+import { countRequest, countsKits, pendingJson, reconcileKit, type Usage } from './kit-count.ts';
 import { pendingReconciliations } from '../../stock/kits.ts';
 import { kitLines } from '../../stock/status.ts';
 import { language } from '../../visitor.ts';
 import type { Texts } from '../texts/catalog.ts';
-import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
+import { bookingRoutes, STAFF, WRITERS } from '../stock/booking.ts';
 
 const MEMBER = { kitId: 'int', componentItemId: 'int' } as const;
 const MEMBER_QUANTITY = { ...MEMBER, quantity: 'int' } as const;
