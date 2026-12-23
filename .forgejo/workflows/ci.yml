@@ -30,7 +30,9 @@ jobs:
       image: node:26.15.0-trixie
       # The small disk that a test of the restore fills up (server/test/restore-stop.test.ts). The runner takes --tmpfs from a
       # job, but not --shm-size.
-      options: --tmpfs /small-disk:size=64m
+      # /tmp is in memory too: each test has databases of its own there, and on a busy disk the tests took 9 to 11 minutes
+      # instead of 2. They need about 100 MB; exec, as some tests start programs from there.
+      options: --tmpfs /small-disk:size=64m --tmpfs /tmp:exec,size=1g
 
     steps:
       - uses: actions/checkout@v7
@@ -52,7 +54,8 @@ jobs:
 
       - name: Test the sources
         working-directory: server
-        run: npm test
+        # A test that hangs: after 10 minutes Node names the files that still run, and the job ends.
+        run: timeout --signal=INT --kill-after=30 600 npm test
 
       - name: Build the bundle
         working-directory: server
