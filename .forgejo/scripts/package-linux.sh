@@ -5,7 +5,8 @@
 #
 #   GIT_SHA=<full sha> sh .forgejo/scripts/package-linux.sh <outDir>
 #
-# Node with server.mjs is the whole server. wwwroot/ and NOTICES.md come from the repository, and app/InventoryStore.App is
+# Node with server.mjs is the whole server. wwwroot/ and NOTICES.md come from the repository, wwwroot/js with the scripts of
+# server/src/modules/<key>/js, and app/InventoryStore.App is
 # the start script of linux/start, the name that installed updaters and older units ask for.
 # It holds no file of the releases with .NET, such as appsettings.json.
 #
@@ -52,6 +53,13 @@ trap 'if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev
 sh .forgejo/scripts/node-folder.sh "$tmp/node" linux-x64
 
 cp -R server/wwwroot "$rel/wwwroot"
+# The scripts of one module lie in its folder (server/src/pages/module-scripts.ts); the installed server reads one folder
+links=$(find server/src/modules -type l -print)
+[ -z "$links" ] || fail "links in the folders of the modules: $links"
+for script in server/src/modules/*/js/*.js; do
+  [ ! -e "$rel/wwwroot/js/${script##*/}" ] || fail "two scripts have the name ${script##*/}: $script is the second"
+  cp "$script" "$rel/wwwroot/js/"
+done
 cp NOTICES.md "$rel/NOTICES.md"
 cp linux/start/InventoryStore.App "$rel/InventoryStore.App"
 chmod 0755 "$rel/InventoryStore.App"
@@ -190,6 +198,10 @@ done
 printf '%s\n' "$files" | grep -Eq '"statics":[1-9][0-9]+,.*"zones":[1-9][0-9]{2}' || fail "static files or time zones are missing: $files"
 grep '"msg":"starting"' "$tmp/out.log" | grep -qF "\"version\":\"$version\"" || fail "the server does not say it is version $version"
 if grep -E '"level":"(warn|error)"' "$tmp/out.log" >&2; then fail "the first start is not without a warning"; fi
+# Every script and style sheet the pages link is in the package
+"$rel/node/node" --input-type=module -e "import { ASSETS } from './server/src/pages/assets.ts';
+  for (const path of ASSETS) { const { status } = await fetch(process.argv[1] + path); if (status !== 200) throw new Error(path + ' answers ' + status); }" \
+  "http://127.0.0.1:$port" || fail "a file the pages link is missing"
 [ "$(docs)" = 404 ] || fail "/api/docs answered $(docs) while the module is off, not 404"
 "$rel/node/node" --input-type=module -e "import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(process.argv[1], { timeout: 5000 });
   db.exec(\"INSERT INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.api.enabled', 'true', '2026-01-01 00:00:00')\"); db.close();" "$tmp/data/inventory.db"

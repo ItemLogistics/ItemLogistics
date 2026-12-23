@@ -1,5 +1,5 @@
 // The hand-written part of the module's screen in the settings: the way to the documentation, a new key, the place where a new
-// key is shown once, and the table of the keys, which wwwroot/js/settings-apikeys.js fills from /api/apikeys. No key is ever in
+// key is shown once, and the table of the keys, which js/settings-apikeys.js fills from /api/apikeys. No key is ever in
 // this markup.
 import { html, type Html } from '../../pages/html.ts';
 import type { View } from '../settings/types.ts';

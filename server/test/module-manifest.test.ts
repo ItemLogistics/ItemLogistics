@@ -25,7 +25,7 @@ import { USER_HEADER } from '../src/visitor.ts';
 import { CURRENT_SQL } from './db-helpers.ts';
 import { newKey } from './helpers.ts';
 import { SECOND, setting, sql } from './notify-helpers.ts';
-import { assets, REPOSITORY_WEBROOT, shell, texts } from './pages-helpers.ts';
+import { assets, shell, texts, webPath } from './pages-helpers.ts';
 import { addConsumable, addKey, STAMP } from './public-api-helpers.ts';
 import { settingsApp, ZONES } from './settings-helpers.ts';
 import { ALEX, NOW, signinDb } from './signin-helpers.ts';
@@ -38,7 +38,7 @@ const manifests = sources.filter((file) => /^modules\/[a-z-]+\/module\.ts$/.test
 /** The source without its comments */
 const code = (file: string): string => readFileSync(join(SRC, file), 'utf8').replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 /** A script of the pages */
-const script = (file: string): string => readFileSync(join(REPOSITORY_WEBROOT, 'js', file), 'utf8');
+const script = (file: string): string => readFileSync(webPath(`/js/${file}`), 'utf8');
 
 const settingsOf = (module: Module): [name: string, setting: Setting][] => Object.entries({ ...module.form, ...module.own });
 const SETTINGS = MODULES.flatMap((module) => settingsOf(module).map(([name, setting]) => ({ module: module.key, name, setting })));

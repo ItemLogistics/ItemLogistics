@@ -83,7 +83,7 @@ the Reports page says that its module is off and links to the modules. All of it
 puts back the settings and items it changes.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.
-`t-settings` checks the scripts of the Settings page (`wwwroot/js/settings-*.js`, #65 step 11): every tab and module section
+`t-settings` checks the scripts of the Settings page (`/js/settings-*.js`, #65 step 11): every tab and module section
 opens without a script error and loads only its own file; then the windows and questions whose values come in data
 attributes (edit and suspend a user, categories and tags with their items, a number template), the windows of the locations
 (add, rename, put two together after the warning, their items, delete), the switch of the public view, vendors,

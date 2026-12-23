@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { webPath } from './script-page.mjs';
 
 // Loads the real libraries and labels.js into an empty page, because the number of bars and squares decides what fits.
 function load() {
@@ -13,7 +14,7 @@ function load() {
     page.document = { addEventListener() {}, getElementById: () => null };
     vm.createContext(page);
     for (const name of ['lib/jsbarcode/JsBarcode.all.min.js', 'lib/qrcode/qrcode.js', 'js/labels.js'])
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(webPath(name), 'utf8'), page);
     return page;
 }
 

@@ -1,4 +1,4 @@
-// t-mail-page.mjs <port>: the card "Email Delivery" (Settings > Modules, #12, wwwroot/js/mail-settings.js, answered by
+// t-mail-page.mjs <port>: the card "Email Delivery" (Settings > Modules, #12, /js/mail-settings.js, answered by
 // Node) with a mail server of its own on 127.0.0.1: the usual ports per encryption, the hint about unsaved changes, a
 // save, the test mail that arrives and one that cannot, a refusal's sentence; the stored password is in no page and no
 // answer and belongs to its server name. In German, dark and at phone width too. Then the page for a forgotten password,

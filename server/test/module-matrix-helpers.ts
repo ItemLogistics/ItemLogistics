@@ -11,7 +11,7 @@ import { GET_HANDLERS, POST_HANDLERS } from '../src/modules/settings/handlers.ts
 import { ROUTES } from '../src/routes/table.ts';
 import { sessionId } from '../src/signin/rules.ts';
 import { setting, sql } from './notify-helpers.ts';
-import { REPOSITORY_WEBROOT } from './pages-helpers.ts';
+import { webPath } from './pages-helpers.ts';
 import { addKey } from './public-api-helpers.ts';
 import { at, KIT, reportDb, reusable, type Seed } from './report-helpers.ts';
 
@@ -121,7 +121,7 @@ const match = matcher(ROUTES);
 /** What is wrong with an address of a page while these modules are on; null: it leads somewhere. */
 export function deadEnd({ method, target }: Address, page: string, modules: ModuleMap): string | null {
     const url = new URL(target, `http://node${page}`);
-    if (method === 'GET' && existsSync(join(REPOSITORY_WEBROOT, decodeOnce(url.pathname))) && url.pathname !== '/') return null;
+    if (method === 'GET' && existsSync(webPath(decodeOnce(url.pathname))) && url.pathname !== '/') return null;
     const found = match(method, url.pathname);
     if (found.kind !== 'route') return 'no route and no file';
     const { entry } = found;

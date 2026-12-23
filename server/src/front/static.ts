@@ -1,5 +1,6 @@
 // The files every visitor may load, without a sign-in and before the first run: the scripts, styles, fonts and pictures
-// under the web root (#65 step 12, PR 12c). Their names are read once at the start into a map, with the bytes, and a
+// under the web root (#65 step 12, PR 12c), and in the repository the scripts in the folders of the modules, too
+// (pages/module-scripts.ts). Their names are read once at the start into a map, with the bytes, and a
 // request only looks its path up there; no path from a request ever reaches the file system. A new file shows after a
 // restart; in Development a changed one shows at once (watch).
 //
@@ -10,6 +11,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { moduleScripts, webFile } from '../pages/module-scripts.ts';
 import type { Step } from './pipeline.ts';
 
 /** The type of each extension under the web root; a file with another one, such as a LICENSE, is not served. */
@@ -49,23 +51,30 @@ function readStatic(path: string): StaticFile {
 
 /**
  * Reads the files under the web root; links to files or folders, hidden ones and unknown extensions are left out. Without
- * the folder it warns and has none; a single file or folder that cannot be read is left out with a warning of its own.
+ * the folder it warns and has none; a single file or folder that cannot be read is left out with a warning of its own. Two
+ * scripts with one name are an error.
  * watch: every request looks at the file's size and time and reads a changed file again.
  */
 export function loadStaticFiles(folder: string, warn: Warn, watch = false): StaticFiles {
-    const files = new Map<string, StaticFile>();
+    const files = new Map<string, StaticFile>(), scripts = moduleScripts(folder);
+    const guarded = (name: string, read: () => void): void => {
+        try {
+            read();
+        } catch (error) {
+            warn('a static file or folder is left out: its path answers 404', { file: name, reason: (error as Error).message });
+        }
+    };
+    const add = (name: string): void => {
+        if (STATIC_TYPES[extname(name)] !== undefined) files.set(name, readStatic(webFile(folder, scripts, name)));
+    };
     // Folder by folder: readdirSync with recursive also goes into a linked folder. An entry that is a link is neither a
     // file nor a folder here.
     const walk = (inside: string): void => {
         for (const entry of readdirSync(join(folder, inside), { withFileTypes: true })) {
             const name = join(inside, entry.name);
             if (entry.name.startsWith('.')) continue;
-            try {
-                if (entry.isDirectory()) walk(name);
-                else if (entry.isFile() && STATIC_TYPES[extname(name)] !== undefined) files.set(name, readStatic(join(folder, name)));
-            } catch (error) {
-                warn('a static file or folder is left out: its path answers 404', { file: name, reason: (error as Error).message });
-            }
+            if (entry.isDirectory()) guarded(name, () => walk(name));
+            else if (entry.isFile()) guarded(name, () => add(name));
         }
     };
     try {
@@ -73,6 +82,7 @@ export function loadStaticFiles(folder: string, warn: Warn, watch = false): Stat
     } catch (error) {
         warn('the static files cannot be read, so the pages have no styles and scripts', { folder, reason: (error as Error).message });
     }
+    for (const name of scripts.keys()) guarded(name, () => add(name));
     return {
         folder,
         names: [...files.keys()].sort(),
@@ -81,7 +91,7 @@ export function loadStaticFiles(folder: string, warn: Warn, watch = false): Stat
             const kept = files.get(name);
             if (!watch || kept === undefined) return kept;
             try {
-                const path = join(folder, name), { size, mtimeMs } = statSync(path);
+                const path = webFile(folder, scripts, name), { size, mtimeMs } = statSync(path);
                 if (size === kept.bytes.byteLength && mtimeMs === kept.mtimeMs) return kept;
                 const changed = readStatic(path);
                 files.set(name, changed);

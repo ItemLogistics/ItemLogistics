@@ -11,6 +11,7 @@ import { maskJson, maskText } from './mask.mjs';
 import { headerOf, rawRequest } from './raw-http.mjs';
 import { WAIT_MS } from './receiver.mjs';
 import { steadyClock } from './steady-clock.mjs';
+import { moduleScripts } from '../../../server/src/pages/module-scripts.ts';
 
 const WWWROOT = new URL('../../../server/wwwroot/', import.meta.url).pathname;
 // Not part of the contract: the framing of the body, the time, and that the connection stays open, which some servers say
@@ -22,9 +23,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // How long an answer took, as the records say it
 export const after = ms => (ms < 4500 ? 'at once' : ms < 15_000 ? 'about 5 s' : ms < 45_000 ? 'about 30 s' : 'later');
 
-// The files served without a sign-in: path under wwwroot -> bytes
+// The files served without a sign-in: path under wwwroot, also of the scripts in the folders of the modules -> bytes
 export const staticFiles = () => new Map(readdirSync(WWWROOT, { recursive: true, withFileTypes: true }).filter(f => f.isFile())
-    .map(f => join(f.parentPath, f.name)).map(path => [relative(WWWROOT, path), readFileSync(path)]));
+    .map(f => join(f.parentPath, f.name)).map(path => [relative(WWWROOT, path), path])
+    .concat([...moduleScripts(WWWROOT)]).map(([name, path]) => [name, readFileSync(path)]));
 
 // runHosting({ port, dataDir, logFile, tlsPort }, cases): sends the cases in order, those marked `apart` beside the
 // others, and returns key -> record, in the order of the cases. A case without a record (its answer cannot be read, no

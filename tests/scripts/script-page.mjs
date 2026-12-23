@@ -1,8 +1,14 @@
 // An empty page for the browser scripts, for scripts.test.mjs and item-window-scripts.test.mjs.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { moduleScripts, webFile } from '../../server/src/pages/module-scripts.ts';
 
-// Loads scripts of wwwroot/js into an empty page. Every element exists and has the given value; elements: those given whole.
+const WEBROOT = fileURLToPath(new URL('../../server/wwwroot', import.meta.url)), MODULE_SCRIPTS = moduleScripts(WEBROOT);
+// The path of a file by its name under the web root, such as js/site.js; the scripts of one module are in its folder.
+export const webPath = name => webFile(WEBROOT, MODULE_SCRIPTS, name);
+
+// Loads scripts by their names under /js/ into an empty page. Every element exists and has the given value; elements: those given whole.
 export function load(scripts, values = {}, elements = {}) {
     const element = id => elements[id] ?? ({ value: values[id] ?? '', dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {} });
     const page = { console, setTimeout, clearTimeout, URL, location: { search: '' }, APP_LOCALE: 'en', t: text => text, tn: (n, one, many) => many };
@@ -11,6 +17,6 @@ export function load(scripts, values = {}, elements = {}) {
     page.document = { addEventListener() {}, getElementById: element, querySelectorAll: () => [], querySelector: () => null };
     vm.createContext(page);
     for (const name of scripts)
-        vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+        vm.runInContext(readFileSync(webPath(`js/${name}`), 'utf8'), page);
     return page;
 }

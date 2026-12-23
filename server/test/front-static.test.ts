@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadStaticFiles, namesEtag, serveStatic, STATIC_TYPES } from '../src/front/static.ts';
 import { ask, hostingAnswers, serveSteps } from './front-files.ts';
+import { MODULE_SCRIPTS, webPath } from './pages-helpers.ts';
 
 const WEBROOT = fileURLToPath(new URL('../wwwroot', import.meta.url));
 const none = (): void => assert.fail('no warning expected');
@@ -16,15 +17,15 @@ const files = loadStaticFiles(WEBROOT, none);
 const API_PAGE = '/api/docs';
 
 const onDisk = readdirSync(WEBROOT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
-    .map((f) => relative(WEBROOT, join(f.parentPath, f.name))).sort();
+    .map((f) => relative(WEBROOT, join(f.parentPath, f.name))).concat([...MODULE_SCRIPTS.keys()]).sort();
 
-test('every file under the web root has a known type and is served; only a LICENSE is not', () => {
+test('every file under the web root and every script of a module has a known type and is served; only a LICENSE is not', () => {
     const unknown = onDisk.filter((name) => STATIC_TYPES[extname(name)] === undefined);
     assert.deepEqual(unknown.filter((name) => !name.endsWith('/LICENSE')), [], 'a new kind of file needs its type in front/static.ts');
     assert.deepEqual(files.names, onDisk.filter((name) => !unknown.includes(name)));
     assert.ok(files.names.includes('sw.js') && files.bytes > 1_000_000);
     assert.deepEqual(Object.keys(STATIC_TYPES).filter((type) => !files.names.some((name) => name.endsWith(type))), [], 'a type no file has');
-    for (const name of files.names) assert.deepEqual(Buffer.from(files.get(name)!.bytes), readFileSync(join(WEBROOT, name)), name);
+    for (const name of files.names) assert.deepEqual(Buffer.from(files.get(name)!.bytes), readFileSync(webPath(name)), name);
 });
 
 test('the recorded cases of the static files', async (t) => {

@@ -4,9 +4,11 @@
 // THtml('...') with a literal first, tn(n, 'one', 'many') with two, in TypeScript and in the scripts of the pages.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '../src/modules/texts/catalog.ts';
+import { ASSETS } from '../src/pages/assets.ts';
+import { MODULE_SCRIPTS } from './pages-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
 const ROOT = new URL('../..', import.meta.url).pathname;
@@ -21,7 +23,7 @@ function files(dir: string, kinds: RegExp): string[] {
 
 const NODE = readdirSync(join(ROOT, 'server/src'), { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile() && e.name.endsWith('.ts')).map((e) => relative(ROOT, join(e.parentPath, e.name))).sort();
-const SCRIPTS = files('server/wwwroot/js', /\.js$/);
+const SCRIPTS = [...files('server/wwwroot/js', /\.js$/), ...[...MODULE_SCRIPTS.values()].map((path) => relative(ROOT, path))].sort();
 
 const LITERAL = String.raw`(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)')`;
 const USED = [
@@ -51,7 +53,8 @@ const translations = LANGUAGES.filter((code) => code !== DEFAULT_LANGUAGE)
 
 test('the texts are read from Node, from the pages\' scripts and from every folder of both', () => {
     assert.ok(NODE.some((f) => f.startsWith('server/src/lib/')) && NODE.some((f) => f.startsWith('server/src/pages/')), 'every folder of server/src');
-    assert.ok(SCRIPTS.some((f) => f.endsWith('/site.js')) && SCRIPTS.length > 30, `${SCRIPTS.length} scripts`);
+    assert.ok(SCRIPTS.some((f) => f.endsWith('/site.js')) && SCRIPTS.some((f) => f.startsWith('server/src/modules/')), 'the shared scripts and those of the modules');
+    assert.deepEqual(SCRIPTS.map((f) => `/js/${basename(f)}`).sort(), ASSETS.filter((a) => a.startsWith('/js/') && a !== '/js/i18n.js').sort(), 'every script but i18n.js');
     const node = [...used.values()].filter((f) => f.startsWith('server/src/')).length;
     assert.ok(node > 500, `${node} texts in Node`);
     assert.ok(translations.length > 0 && translations.every(([, catalog]) => catalog.size > 1000));
