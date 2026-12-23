@@ -74,7 +74,9 @@ own_libraries() {
   expect "$1: of Node, ICU and OpenSSL the server has loaded only the program Node" \
     "$(grep -oE '/(node|lib(icu|ssl|crypto)[^/ ]*)$' /tmp/ctest-maps | sort -u | tr '\n' ' ')" '/node '
 }
-# One browser of the soak: pages, files, a list as CSV and bookings, one after the other until the time $1 (seconds)
+# One browser of the soak: pages, files, a list as CSV, a checkout and its check-in, one after the other until the time $1
+# (seconds). What goes out comes back: the dashboard lists all that is out, and an hour of checkouts alone makes it a
+# page of 17 MB, so that the memory at the end would be the size of that page and not what the server keeps.
 soak() {
   while [ "$(date +%s)" -lt "$1" ]; do
     for p in / /Inventory /Reports '/Reports?handler=ExportCsv' /Clients /Terminal /UserGuide /guide/index.html /js/site.js; do
@@ -82,6 +84,8 @@ soak() {
     done
     r=$(API_OUT=/tmp/soak-api-$2 book "ctest-soak-$2")
     echo "booking $r" >>"/tmp/soak-$2"
+    r=$(API_OUT=/tmp/soak-in-$2 api /api/inventory/checkin "{\"recordId\":$(sed 's/^{"id":\([0-9]*\),.*/\1/' "/tmp/soak-api-$2")}")
+    echo "check-in $r" >>"/tmp/soak-$2"
   done
 }
 
@@ -142,10 +146,10 @@ s_service() {
   # shellcheck disable=SC2086 # process ids
   wait $soaks
   n=$(cat /tmp/soak-[1-4] | wc -l)
-  expect "$minutes min of pages and bookings, 4 at a time: all of $n answered 200" "$(grep -hvc '^\(booking \)\?200$' /tmp/soak-[1-4] | paste -sd+ | xargs -I{} sh -c 'echo $(({}))')" 0
-  expect "  ... the item has as many out as bookings were answered 200, and as many records" \
-    "$(sql "SELECT CheckedOutCount || ' ' || (SELECT sum(Quantity) FROM CheckoutRecords WHERE InventoryItemId = $ITEM) FROM InventoryItems WHERE Id = $ITEM;")" \
-    "$(cat /tmp/soak-[1-4] | grep -c '^booking 200$') $(cat /tmp/soak-[1-4] | grep -c '^booking 200$')"
+  expect "$minutes min of pages and bookings, 4 at a time: all of $n answered 200" "$(grep -hvc '^\(booking \|check-in \)\?200$' /tmp/soak-[1-4] | paste -sd+ | xargs -I{} sh -c 'echo $(({}))')" 0
+  expect "  ... all pieces are back, with a record of each booking answered 200, checked in" \
+    "$(sql "SELECT CheckedOutCount || ' ' || (SELECT count(*) || ' ' || count(CheckedInAt) FROM CheckoutRecords WHERE InventoryItemId = $ITEM) FROM InventoryItems WHERE Id = $ITEM;")" \
+    "0 $(cat /tmp/soak-[1-4] | grep -c '^booking 200$') $(cat /tmp/soak-[1-4] | grep -c '^check-in 200$')"
   rss=$(awk '/^VmRSS/ { print int($2 / 1024) }' "/proc/$(main_pid)/status")
   check "then the server has less than 300 MB of memory ($rss MB)" test "$rss" -lt 300
   own_libraries "then"
