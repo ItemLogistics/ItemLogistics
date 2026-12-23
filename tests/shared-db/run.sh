@@ -12,6 +12,9 @@ E=$(cd "$H/../e2e" && pwd)
 root=$(cd "$H/../.." && pwd)
 port=${PORT:-7191}
 export BASE_URL="http://127.0.0.1:$port"
+# The sender at the installed pace: at app.sh's, ten times as fast, a webhook is sent again after one second without an
+# answer, and on a busy computer the race stands still for longer than that
+export ITEMLOGISTICS_NODE_NOTIFY_MS=${ITEMLOGISTICS_NODE_NOTIFY_MS:-1000}
 data="$E/.data/$port"
 
 trap '"$E/app.sh" stop "$port"; rm -rf "$data"' EXIT
