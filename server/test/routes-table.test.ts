@@ -55,10 +55,13 @@ test('every entry has its route in the app; those with extra are the middleware 
     assert.deepEqual(EXTRA.map(name).sort(), extra.filter((r) => r.kind === 'middleware').map((r) => `${r.method} ${r.path}`).sort());
 });
 
-test('every route of the app is in the table: there is none that only another program could ask for', () => {
+// The page "not found" is asked for by the front itself (front/not-found.ts); a request from outside never gets there
+const OWN = 'GET /internal/not-found/:module?';
+
+test('every route of the app is in the table but the page "not found": there is none that only another program could ask for', () => {
     const outside = appRoutes.filter((r) => !ROUTES.some((f) => f.method === r.method && covers(f.pattern, r.path)));
-    assert.deepEqual(outside.map((r) => `${r.method} ${r.path}`), []);
-    assert.equal(appRoutes.length, ROUTES.length - EXTRA.length);
+    assert.deepEqual(outside.map((r) => `${r.method} ${r.path}`), [OWN]);
+    assert.equal(appRoutes.length, ROUTES.length - EXTRA.length + 1);
 });
 
 test('an upload names a handler of its own page and only roles the entry lets in', () => {

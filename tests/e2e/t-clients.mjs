@@ -1,7 +1,7 @@
 // node t-clients.mjs <port>: the Clients page on a fresh demo database (#65 step 10f): a client added, changed and deleted with
-// the page's windows, its checkouts in its window and kept after the delete, the CSV import with its messages shown once (gone
-// after a reload and after the language switch), a refused file, a name full of markup, and what a Viewer sees. The Terminal
-// makes a new client from a typed name. Customer numbers and the Terminal's bookings are in t-client.
+// the page's windows, its checkouts in its window and kept after the delete, the CSV import with commas or semicolons, its
+// messages shown once (gone after a reload and after the language switch), a refused file, a name full of markup, and what
+// a Viewer sees. The Terminal makes a new client from a typed name. Customer numbers and the Terminal's bookings are in t-client.
 import { DatabaseSync } from 'node:sqlite';
 import { addUsers, launch, ok, open, out, PASS, summary, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], shots = out(port);
@@ -82,6 +82,14 @@ ok((await alerts()).length === 0 && new URL(page.url()).search === '?q=pia' && a
   'the language switch comes back in German without the messages', page.url());
 await upload('Telefon\n1\n'); shown = await alerts();
 ok(shown.length === 2 && shown[1].includes('Spaltennamen'), 'a file without a name column, in German', shown);
+// A file of a spreadsheet with German settings: semicolons, and a comma is text
+await page.click('[data-bs-target="#clientImportModal"]'); await page.locator('#clientImportModal.show').waitFor();
+ok((await page.innerText('#clientImportModal')).includes('durch Kommas oder durch Semikolons getrennt'), 'the import window names both separators');
+await page.goto('/Clients');
+await upload('\ufeffName;Phone;Address\r\nSina Strich;555 0170;"Hauptstr. 1, Hof; links"\r\n'); shown = await alerts();
+const sina = db("select FirstName f, LastName l, Phone p, Address a from Clients where FirstName='Sina'");
+ok(shown.length === 1 && sina.length === 1 && sina[0].l === 'Strich' && sina[0].p === '555 0170' && sina[0].a === 'Hauptstr. 1, Hof; links',
+  'a file with semicolons is imported', { shown, sina });
 await page.goto('/language/en?returnUrl=/Clients');
 
 // The Terminal: a name typed in the bar becomes a client, the same name does not become a second one, and it is booked on

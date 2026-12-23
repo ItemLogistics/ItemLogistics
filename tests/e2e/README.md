@@ -76,9 +76,12 @@ window by itself, and there is no update link; the user guide's frame shows its 
 makes under `/guide/` answers 200 and none goes to another host; Admin and Manager add and delete a client, and for
 every role a sign-out with a wrong token gets 400 while the frame's token signs out. Signed out: the sign-in,
 reset-password, public and offline pages open without errors, the forgot-password address leads to the sign-in page
-while email is off, and the sign-in and public pages set only APP_TZ. Last it switches the Reports module off on the
-Settings page (#65 step 9): no page links to the reports, their page and files answer 404, and all of it is back when the
-module is on again. It puts back the settings and items it changes.
+while email is off, the sign-in and public pages set only APP_TZ, and at an address without a page the browser shows its
+own error page. Last it switches the Reports module off on the Settings page (#65 step 9): no page links to the reports,
+and their page and files answer a script with an empty 404. Opened in the browser (#170), an address without a page shows
+the page "not found" with the menu, in German and after the language switch in English, also through the service worker;
+the Reports page says that its module is off and links to the modules. All of it is back when the module is on again. It
+puts back the settings and items it changes.
 `t-currency` checks that the valuation on the Reports page and on the Settings page shows the currency text exactly as
 entered.
 `t-settings` checks the scripts of the Settings page (`wwwroot/js/settings-*.js`, #65 step 11): every tab and module section
@@ -155,8 +158,8 @@ search, the remembered choice, the labels of locations, and a sign-in that ended
   test. It also turns the `sds` module on for a while, and at the end greps
   the server's output and log file for the barcodes and chemical names it looked up.
 - `t-clients.mjs` covers the Clients page in Node (#65 step 10f): a client added, changed and deleted (its checkout keeps
-  the name), the CSV import with its messages shown once, a name full of markup, the quick client of the Terminal, and
-  what a Viewer and Staff see. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
+  the name), the CSV import with commas or semicolons and its messages shown once, a name full of markup, the quick client
+  of the Terminal, and what a Viewer and Staff see. `t-client.mjs` covers customer numbers and the bookings for a client at the Terminal.
 - `t-notify.mjs` covers pushes and webhooks through Node's queue (#65 step 6c) with a receiver of its own on
   `127.0.0.1`: a checkout and a list of 20 give one push each, a consume below the minimum the low-stock push and two
   webhooks, two answers 500 a third attempt with the same `X-ItemLogistics-Delivery` key, a receiver that is down a

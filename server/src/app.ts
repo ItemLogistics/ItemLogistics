@@ -57,6 +57,7 @@ import type { SessionStore } from './signin/store.ts';
 import type { Assets } from './pages/assets.ts';
 import { registerAccountPage } from './pages/account.ts';
 import { errorAnswer, registerErrorPage } from './pages/error-page.ts';
+import { registerNotFoundPage } from './pages/not-found.ts';
 import { registerOfflinePage } from './pages/offline.ts';
 import { registerUserGuidePage } from './pages/user-guide.ts';
 import { NO_GUIDE, type Guide } from './modules/guide/files.ts';
@@ -162,6 +163,7 @@ export function createApp(key: string, texts: Texts, log: typeof writeLog = writ
     registerGuideRoutes(app, options.guide ?? NO_GUIDE);
     registerHealth(app, db);
     registerErrorPage(app, pages);
+    registerNotFoundPage(app, pages);
     registerRestart(app, host.app.supervised, log);
     registerLocalStatus(app, db, host);
     registerTunnelRoutes(app, db, texts, host, log);

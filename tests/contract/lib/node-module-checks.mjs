@@ -35,6 +35,8 @@ export const HELPERS = {
     'modules/settings/modules.ts': { takes: [], unread: ['`module.${module.key}.enabled`', 'modules[module.key]', 'modules[section]'] },
     'modules/settings/tabs.ts': { takes: ['writersWith'], unread: ['modules[module]'] },
     'modules/stock/read-routes.ts': { takes: ['whileOn'], unread: ['moduleOn(d, module)'] },
+    // The module of the page that was asked for, from the route table
+    'pages/not-found.ts': { takes: [], unread: ['modules[m.key]'] },
 };
 
 /** The functions that are given the key, and which argument it is. */
