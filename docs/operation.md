@@ -158,6 +158,58 @@ as it is. Unlike a restore in the app it keeps nothing of the data before: the H
 is `https.pfx`. Do not copy `inventory.db` alone while the app runs: changes that are still in the `-wal`
 file would be missing.
 
+### Check the audit history
+
+The database can hold an audit history: entries that say who changed what. Each entry has a check value made from its content
+and from the entry before it. This version writes no entries yet, so the check finds 0 of them.
+
+```bash
+cd / && sudo runuser -u itemlogistics -- /opt/itemlogistics/current/node/node \
+  /opt/itemlogistics/current/node/server.mjs audit check --db /var/lib/itemlogistics/inventory.db
+```
+
+The app can keep running, and the check changes nothing in the data. It also works on a file from Download Backup, on another
+Linux computer with the unpacked package: `app/node/node app/node/server.mjs audit check --db <full path of the file>`, as the
+user who owns the folder of the file. It prints:
+
+| Name | Content |
+|---|---|
+| `entries`, `from`, `to` | how many entries were checked without a fault, and the time of the first and the last one (UTC) |
+| `last` | the number and the check value (`hash`) of the last one |
+| `shortened` | how many older entries were deleted at the end of a keep time, and when the last time; `null`: none |
+| `erased` | how many entries no longer have their values, because the client or account they were about was deleted |
+| `fault` | `null`, or the first fault: the number of the entry (`id`) and the `kind` |
+| `entry` | only with `--entry <number>`: that number and its check value; `null` when it is not among the entries checked without a fault |
+
+| `kind` | Meaning |
+|---|---|
+| `changed` | this entry was changed, or put in |
+| `missing` | entries are missing before this number |
+| `values-changed`, `values-missing` | the old and new values of this entry were changed or are gone |
+| `cut` | older entries were deleted, and the history does not say so; the number is that of the first entry left |
+
+The check stops at the first fault, as the entries behind it cannot be judged. The exit code is 0 without a fault, 1 with one
+or when the file could not be checked, 2 for wrong use.
+
+The check values hold no secret, so there are things the check alone cannot see. Somebody who can write to the database file
+can make the check values fit again after
+
+- cutting off entries at the end,
+- changing an entry, up to writing the whole history anew,
+- adding entries at the end, also ones that say that older entries were deleted or that values were erased.
+
+So note the number and the check value of `last` in another place now and then. To compare a note later, add its number to the
+command, for example `--entry 500`, and look at `fault` and `entry`:
+
+- No fault and the noted check value: the entries up to this number are the ones of that time. The note says nothing about
+  the entries behind it, and nothing about whether `shortened` and `erased` have a good reason.
+- No fault and another check value: the history was changed at this number or before it.
+- `null`: if the number is not higher than the one in `shortened`, the entry was deleted at the end of a keep time; use a later
+  note. If it is higher than the number in `last` and there is no fault, entries were cut off at the end.
+
+An older database file that was put back since the note gives `null` too, or another check value once the history has grown
+past the noted number again.
+
 ## Updating
 
 ### Offline, from a USB stick (signed update)

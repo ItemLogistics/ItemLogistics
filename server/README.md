@@ -25,7 +25,7 @@ properties), and imports name the `.ts` file.
 
 | Folder of `src/` | What is in it |
 |---|---|
-| `main.ts` | the commands: `start`, `migrate`, `https`, `notify`, `restore`, `backup` |
+| `main.ts` | the commands: `start`, `migrate`, `https`, `notify`, `audit`, `restore`, `backup` |
 | `front/` | the start and the stop, and the steps a request goes through before the app (below) |
 | `hosting/` | ports, certificates, Let's Encrypt (`acme/`), the log file, the message to systemd |
 | `routes/table.ts` | every route with its method, roles and module |
@@ -34,7 +34,7 @@ properties), and imports name the `.ts` file.
 | `pages/` | the page kit and the frame of the pages ([docs/pages.md](docs/pages.md)) |
 | `stock/` | the rules of the bookings, the items and numbers; every write of the stock but those of the kits, the maintenance and the number templates |
 | `signin/`, `accounts/` | sign-ins, passwords and the pages for them; the accounts |
-| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, and the entries made of both; nothing uses it yet |
+| `audit/` | the audit history: reading what SQLite noted of a change, the list of what is stored of each table, the entries made of both, the chain they are added to and its check (`server.mjs audit check`, [docs/operation.md](../docs/operation.md#check-the-audit-history)); nothing writes an entry yet |
 | `notify/` | the queue of the pushes, webhooks and mails, and what sends them |
 | `lib/` | helpers: answers, dates, numbers, the calls to other servers (`outbound/`) |
 | `db/`, `restore/` | the tables and their migrations; backup and restore |
