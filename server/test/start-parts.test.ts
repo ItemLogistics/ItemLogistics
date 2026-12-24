@@ -9,14 +9,14 @@ import { indexState } from './db-helpers.ts';
 import { addEndpoint, deliveries, fact, notify, notifyDb, receiver, sql, until, type Receiver } from './notify-helpers.ts';
 import { repositoryTexts } from './texts-helpers.ts';
 
-/** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms, so the plan ticks every 500 ms. */
-async function waiting(t: TestContext, cleanUp?: CleanUpTimes): Promise<{ file: string; parts: Parts; hook: Receiver }> {
+/** The parts on a database with a webhook and one notification waiting; a second lasts 100 ms by default, so the plan ticks every 500 ms. */
+async function waiting(t: TestContext, cleanUp?: CleanUpTimes, second = 100): Promise<{ file: string; parts: Parts; hook: Receiver }> {
     const file = notifyDb(t);
     const hook = await receiver(t);
     addEndpoint(file, `${hook.base}/hook`);
     checkout(file);
     const parts = openParts({
-        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second: 100, outbound: 'loopback' },
+        db: file, env: {}, texts: repositoryTexts(), log: () => {}, cleanUp, notify: { second, outbound: 'loopback' },
     });
     t.after(parts.stop);
     assert.ok(parts.sessions !== null && parts.notify !== null && parts.db !== null);
@@ -46,8 +46,8 @@ test('nothing is sent or planned before begin, and nothing new after stop', asyn
 });
 
 test('begin begins the index of the search, without a booking or a search', async (t) => {
-    // The first write of the clean-up would begin it as well
-    const { file, parts } = await waiting(t, { firstMs: 3_600_000, everyMs: 3_600_000 });
+    // The first write of the clean-up or of the mail plan would begin it as well: both come after an hour here
+    const { file, parts } = await waiting(t, { firstMs: 3_600_000, everyMs: 3_600_000 }, 720_000);
     assert.deepEqual(indexState(file).parts, []);
     parts.begin();
     await until(() => indexState(file).parts.join() === 'items');

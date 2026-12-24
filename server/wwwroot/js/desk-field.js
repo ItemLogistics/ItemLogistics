@@ -9,8 +9,9 @@
 //                              similar: the items have only words similar to those of the text,
 //                              past: what the text finds in the past (search-text.js) }
 //   show(text, found, keep, add, message)
-//                              shows it, the first hit chosen; keep: after Enter or a scan, the text stands selected in the
-//                              field, so that the next one replaces it; message, add: as for say, below the hits
+//                              shows it, the first hit chosen; keep: after Enter or a scan, whose text the caller leaves
+//                              selected in the field, so that the next one replaces it, but not while somebody types
+//                              elsewhere (put, desk-scan.js); message, add: as for say, below the hits
 //   say(message, add, past, text)
 //                              the line in place of hits; add: what "Add Item" beside it does; past: what text finds there
 //   marked(text)               the chosen hit if the hits shown are those of this text, a similar one only if it was chosen
@@ -116,7 +117,6 @@
         before(found.past, text);
         open(true);
         if (!similar) mark(0);
-        if (keep) { field.value = text; field.select(); }
     }
 
     function say(message, add, past, text) {

@@ -17,27 +17,27 @@ function desk(answers = {}, { mayBook = true } = {}) {
     const element = (more = {}) => ({
         value: '', isContentEditable: false, classList: { add() {}, remove() {} }, listeners: {}, closest: () => null, matches: () => false,
         addEventListener(type, f) { (this.listeners[type] ||= []).push(f); }, setAttribute() {}, removeAttribute() {}, setSelectionRange() {},
-        select() { this.selected = true; }, focus() { page.active = this; }, ...more
+        select() { this.selected = true; page.active = this; }, focus() { page.active = this; }, ...more
     });
     const inWindow = { closest: s => s === '.modal:not(.show)' && !shown ? modal : null };
     const field = element({ matches: () => true }), sku = element({ matches: () => true, ...inWindow }), body = element(), other = element({ matches: () => true });
-    let shown = false, moving = false;
+    let shown = false, moving = false, second = false;    // second: another window is to be seen
     const modal = { classList: { contains: () => shown }, contains: el => el === sku };
     const later = (f, ms = 0) => { const timer = { f, at: now + ms }; timers.push(timer); return timer; };
     const event = () => ({ target: modal, defaultPrevented: false });
     const page = {
-        log, field, sku, body, other, active: body, listing: false,
+        log, field, sku, body, other, active: body, listing: false, passed: [],
         performance: { now: () => now }, setTimeout: later, clearTimeout: timer => { timers = timers.filter(t => t !== timer); },
         t: (text, ...args) => text.replace(/\{(\d+)\}/g, (_, i) => args[i]), location: {},
         addEventListener: listen('window'),
         document: {
-            addEventListener: listen('document'), getElementById: id => id === 'desk-q' ? field : element(),
-            querySelector: s => s === '.modal.show' ? (shown ? modal : null) : s === '.desk-several' ? (mayBook ? {} : null) : s === '.dropdown-menu.show' ? (menu ? {} : null) : null
+            get activeElement() { return page.active; }, addEventListener: listen('document'), getElementById: id => id === 'desk-q' ? field : element(),
+            querySelector: s => s === '.modal.show' ? (shown ? modal : second ? {} : null) : s === '.desk-several' ? (mayBook ? {} : null) : s === '.dropdown-menu.show' ? (menu ? {} : null) : null
         },
         deskField: {
             find: async text => ({ hits: answers[text]?.[2] || [], more: 0, rest: [] }), marked: () => undefined, picked: () => false, quiet() {},
             clear() { field.value = ''; },
-            show(text, found, keep, add, message) { field.value = text; log.push(`hits ${found.hits.length}${found.rest.map(String)}${message ? ', ' + message : ''}${add ? ', add' : ''}`); },
+            show(text, found, keep, add, message) { log.push(`hits ${found.hits.length}${found.rest.map(String)}${message ? ', ' + message : ''}${add ? ', add' : ''}`); },
             say(message, add) { log.push(`desk: ${message}${add ? ', add' : ''}`); }
         },
         apiGet: url => {
@@ -45,7 +45,7 @@ function desk(answers = {}, { mayBook = true } = {}) {
             return new Promise((resolve, reject) => later(() => typeof answer === 'string' ? reject(answer) : resolve({ items: [], ...answer }), ms));
         },
         canManage: true, isLocationLabel: () => false, listOn: () => page.listing,
-        showToast: message => log.push('toast: ' + message), showActionAlert: message => log.push('window: ' + message),
+        showToast: message => log.push('toast: ' + message), nameMissed: (code, message) => log.push(`window: ${code}: ${message}`), passOver: code => page.passed.push(code),
         // scanner.js
         modalEl: modal, skuInput: sku, windowUsed: -Infinity, lookupNo: 0,
         lookupBarcode: code => { page.windowUsed = now; log.push('look up ' + code); },
@@ -64,8 +64,21 @@ function desk(answers = {}, { mayBook = true } = {}) {
             shown = false; moving = true;
             later(() => { moving = false; if (page.active === sku) page.active = body; tell('document', 'hidden.bs.modal', event()); }, FADE);
         },
-        // Another window, such as that of an item, begins to close
-        leave() { tell('document', 'hide.bs.modal', { target: {}, defaultPrevented: false }); },
+        // Another window, such as that of an item, begins to close; next: once it is closed one more opens, as after Edit or
+        // Save. Bootstrap shows that one after its backdrop, and only then it takes the cursor
+        leave(next) {
+            const old = { target: {}, defaultPrevented: false }, one = { target: {}, defaultPrevented: false };
+            second = false;
+            tell('document', 'hide.bs.modal', old);
+            later(() => {
+                if (next) {
+                    tell('document', 'show.bs.modal', one);
+                    later(() => { second = true; later(() => { page.active = page.body; tell('document', 'shown.bs.modal', one); }, FADE); }, FADE / 2);
+                }
+                log.push('closed');
+                tell('document', 'hidden.bs.modal', old);
+            }, FADE);
+        },
         menu(is) { menu = is; },
         // Goes on for ms, one timer after the other, each with what follows from it
         async wait(ms) {
@@ -112,6 +125,7 @@ test('a scan into the open window stays there when an older one of the desk is a
     await page.scan('CCCC');
     await page.wait(2000);
     assert.deepEqual(page.log, ['open', 'look up AAAA', 'look up CCCC', 'window: BBBB: Not taken. Scan it again.']);
+    assert.deepEqual(page.passed, [], 'CCCC came after it, and what is scanned next belongs to that one');
     assert.equal(page.sku.value, 'CCCC');
 });
 
@@ -133,6 +147,9 @@ test('two scans of the desk go into the window in their order when nothing was d
     await page.scan('BBBB');
     await page.wait(2000);
     assert.deepEqual(page.log, ['open', 'look up AAAA', 'look up BBBB']);
+    // The next scan in the window replaces the code of the desk
+    await page.scan('CCCC');
+    assert.equal(page.log.at(-1), 'look up CCCC');
 });
 
 test('a list in the window takes a late scan all the same', async () => {
@@ -183,11 +200,105 @@ test('a scan without an answer is named, also when the next one is there or has 
     await page.scan('BBBB');
     await page.wait(2000);
     assert.deepEqual(page.log, ['open', 'look up AAAA', `window: BBBB: ${lost}`]);
+    assert.deepEqual(page.passed, ['BBBB']);
+
+    // The one before it still waits for the window to close: that one opens it first
+    page = desk({ AAAA: [100, item(1)], BBBB: [100, lost] });
+    page.show();
+    await page.wait(1000);
+    page.hide();
+    await page.scan('AAAA');
+    await page.scan('BBBB');
+    await page.wait(2000);
+    assert.deepEqual(page.log, ['open', 'look up AAAA', `toast: BBBB: ${lost}`]);
+    assert.deepEqual(page.passed, ['BBBB']);
 
     page = desk({ AAAA: [0, lost] });
     await page.scan('AAAA');
     await page.wait(500);
     assert.deepEqual(page.log, [`desk: ${lost}`]);
+    assert.equal(page.field.value, 'AAAA');
+});
+
+test('a scan with no single thing is named in the window, not looked up there, when the next one is there already', async () => {
+    for (const [answer, why] of [[{}, 'No item found.'], [{ items: [{ id: 1 }, { id: 2 }] }, 'Several matches. Scan it again.'], [{ locationGone: true }, 'This location no longer exists.']]) {
+        let page = desk({ AAAA: [200, item(1)], BBBB: [500, answer], CCCC: [900, item(3)] });
+        for (const code of ['AAAA', 'BBBB', 'CCCC']) await page.scan(code);
+        await page.wait(3000);
+        assert.deepEqual(page.log, ['open', 'look up AAAA', `window: BBBB: ${why}`, 'look up CCCC']);
+        assert.deepEqual(page.passed, ['BBBB'], 'CCCC is not for AAAA');
+        // The last one goes into the window, which says the same; and a list names it by itself
+        page = desk({ AAAA: [200, item(1)], BBBB: [500, answer] });
+        for (const code of ['AAAA', 'BBBB']) await page.scan(code);
+        await page.wait(3000);
+        assert.deepEqual(page.log, ['open', 'look up AAAA', 'look up BBBB']);
+        page = desk({ AAAA: [200, item(1)], BBBB: [500, answer], CCCC: [900, item(3)] });
+        page.listing = true;
+        for (const code of ['AAAA', 'BBBB', 'CCCC']) await page.scan(code);
+        await page.wait(3000);
+        assert.deepEqual(page.log, ['open', 'look up AAAA', 'look up BBBB', 'look up CCCC']);
+    }
+});
+
+test('a scan answered after the window it was emptied for has closed: its code is back in the field, and the page stays', async () => {
+    const lost = 'No connection to the server.', two = { items: [{ id: 1 }, { id: 2 }] };
+    for (const [message, answer, hits] of [[`desk: ${lost}`, lost], ['desk: This location no longer exists.', { locationGone: true }], ['desk: No item found: BBBB, add', {}], ['hits 2', two],
+        ['hits 1, No item found: BBBB, add', {}, [{ item: { id: 3 } }]]]) {
+        const page = desk({ AAAA: [100, item(1)], BBBB: [4000, answer, hits] });
+        await page.scan('AAAA');
+        await page.scan('BBBB');
+        await page.wait(1000);
+        assert.equal(page.field.value, '');
+        page.hide();
+        await page.wait(5000);
+        assert.equal(page.log.at(-1), message);
+        assert.equal(page.field.value, 'BBBB');
+        assert.equal(page.field.selected, true);
+        assert.equal(page.deskBusy(), true, message);
+        page.field.value = '';
+        assert.equal(page.deskBusy(), false);
+    }
+});
+
+test('nor does it take the cursor out of another field that somebody types in meanwhile', async () => {
+    for (const answer of ['No connection to the server.', { locationGone: true }, {}, { items: [{ id: 1 }, { id: 2 }] }]) {
+        const page = desk({ AAAA: [100, item(1)], BBBB: [4000, answer] });
+        await page.scan('AAAA');
+        await page.scan('BBBB');
+        await page.wait(1000);
+        page.hide();
+        await page.wait(1000);
+        page.active = page.other;
+        await page.type('fi');
+        await page.wait(4000);
+        await page.type('lter');
+        assert.equal(page.active, page.other);
+        assert.deepEqual([page.other.value, page.field.value], ['filter', 'BBBB']);
+    }
+});
+
+test('the page is not loaded anew while a scan is being named over it', async () => {
+    const page = desk({ AAAA: [100, item(1)], BBBB: [2000, 'No connection to the server.'], CCCC: [2100, item(3)] });
+    for (const code of ['AAAA', 'BBBB', 'CCCC']) await page.scan(code);
+    await page.wait(1000);
+    page.hide();
+    await page.wait(3000);
+    assert.deepEqual(page.log.slice(2), ['toast: BBBB: No connection to the server.', 'open', 'look up CCCC']);
+    page.hide();
+    await page.wait(400);
+    assert.equal(page.deskBusy(), true);
+    await page.wait(4000);
+    assert.equal(page.deskBusy(), false);
+});
+
+test('words typed by hand and ended with Enter: their hits alone, or that there are none', async () => {
+    const page = desk({ cable: [0, {}, [{ item: { id: 1 } }, { item: { id: 2 } }]] });
+    const type = async text => { for (const key of [...text, 'Enter']) await page.key(key, 120); await page.wait(500); };
+    await type('cable');
+    assert.deepEqual(page.log, ['hits 2, add']);
+    page.field.selected = true;
+    await type('xylo');
+    assert.equal(page.log.at(-1), 'desk: No item found: xylo, add');
 });
 
 test('the second Enter of a scanner does nothing, for one item and for several', async () => {
@@ -262,6 +373,43 @@ test('nor over one that came while the window of an item closed', async () => {
         assert.equal(page.deskBusy(), true);
     }
     page.field.value = '';
+    assert.equal(page.deskBusy(), false);
+});
+
+test('a scan while the window of an item closes opens the scan window only once that one is closed', async () => {
+    for (const ms of [0, 100, 600]) {
+        const page = desk({ AAAA: [ms, item(1)] });
+        page.leave();
+        await page.scan('AAAA');
+        await page.wait(2000);
+        assert.deepEqual(page.log.filter(line => line !== 'desk: Searching…'), ['closed', 'open', 'look up AAAA'], `answer after ${ms} ms`);
+    }
+});
+
+test('a scan while one window follows another, from an item to its edit window: named, and no second window opens', async () => {
+    // From the beginning of the first window's end until the second one has the cursor
+    for (let at = 0; at < 740; at += 20) for (const ms of [0, 200, 900]) {
+        const page = desk({ AAAA: [ms, item(1)] });
+        page.leave(true);
+        await page.wait(at);
+        await page.scan('AAAA');
+        await page.wait(3000);
+        // Once the second one is there, its own rule holds (holdScans, inventory-book.js)
+        assert.deepEqual(page.log.filter(line => line !== 'desk: Searching…'), at < 1.5 * FADE ? ['closed', 'toast: AAAA: Not taken. Scan it again.'] : ['closed'], `after ${at} ms, answer after ${ms} ms`);
+    }
+});
+
+test('what was chosen by hand while one window follows another: its text is back in the field, the scans after it are named', async () => {
+    const page = desk({});
+    page.field.value = 'cable';
+    page.leave(true);
+    page.deskOpen({ item: { id: 7 } });
+    await page.scan('AAAA');
+    await page.scan('BBBB');
+    await page.wait(2000);
+    assert.deepEqual(page.log, ['closed', 'toast: AAAA: Not taken. Scan it again.', 'toast: BBBB: Not taken. Scan it again.']);
+    assert.equal(page.field.value, 'cable');
+    await page.wait(3000);
     assert.equal(page.deskBusy(), false);
 });
 

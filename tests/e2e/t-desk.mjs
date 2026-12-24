@@ -1,7 +1,9 @@
 // t-desk.mjs <port>: the desk field (#199): one field to scan and search on every page. A scan on the overview, the clients and the
 // settings opens the scan window; one that comes while the window opens or is open goes there, one into an ordinary field stays there.
 // Codes of several items, of a client, a location, a location that is gone and nobody's; the second Enter of a scanner; two scans or
-// two searches whose first answer comes late; a scan while the scan window closes or a menu is open; a piece of an item; hits by keyboard, mouse and finger; Tab and Space; what a Viewer sees; a phone.
+// two searches whose first answer comes late; a scan while the scan window closes, while one window follows another
+// or while a menu is open; a slow answer while somebody types elsewhere; a piece of an item; hits by keyboard, mouse and finger; Tab and
+// Space; what a Viewer sees; a phone.
 import { scanKeys, sendKeys, hold, db, ntfy } from './n7/common.mjs';
 import { open, ok, settled, summary, until, watchCalls, WAIT_MS } from './lib.mjs';
 const port = +process.argv[2], errs = [];
@@ -69,6 +71,26 @@ role(0);
   await at('/Inventory'); await p.evaluate(() => openItemModal(1)); await p.locator('#itemDetailModal.show').waitFor(); await settled(p);
   await scanKeys(p, 'SFP-10G-SR'); await settled(p);
   ok(await value() === '' && !await p.locator(scanWindow).count(), 'a scan over another window does not reach the desk field');
+
+  // A scan while one window follows another (Edit, Save): that one opens alone, and the scan is named
+  const windows = () => p.evaluate(() => [...document.querySelectorAll('.modal.show')].map(w => w.id).join());
+  const still = id => p.waitForFunction(id => { const m = bootstrap.Modal.getInstance(document.getElementById(id)); return m && m._isShown && !m._isTransitioning; }, id, { timeout: WAIT_MS });
+  for (const ms of [20, 120, 250]) {
+    await at('/Inventory'); await p.evaluate(() => openItemModal(1)); await still('itemDetailModal'); await settled(p);
+    for (const [button, next] of [['btn-switch-edit', 'editItemModal'], ['edit-save-btn', 'itemDetailModal']]) {
+      await p.evaluate(() => document.getElementById('toast-container').replaceChildren());
+      await until(() => p.locator('#' + button).isEnabled()); await p.evaluate(id => { window.__left = new Promise(done => document.addEventListener('hide.bs.modal', () => done(), { once: true })); document.getElementById(id).click(); }, button);
+      await p.evaluate(ms => __left.then(() => new Promise(done => setTimeout(done, ms))), ms); await scanKeys(p, 'SFP-10G-SR'); await still(next); await settled(p);
+      ok(await until(() => p.locator('.toast', { hasText: 'SFP-10G-SR: Not taken. Scan it again.' }).count()) && await windows() === next, `a scan ${ms} ms after one window began to give way to the next (${next}): named, and no second window`, [await windows(), await p.locator('.toast').allInnerTexts()]);
+    }
+  }
+
+  // Somebody types in another field before the answer is here: the cursor stays there, and the code comes back into the desk field
+  for (const [code, count] of [['TWICE', 2], ['PC-6A', 0]]) {
+    await at('/Inventory'); const slow = await hold(p, new RegExp('/api/scan\\?code=' + code)); await scanKeys(p, code); await slow.come;
+    await p.locator('#inv-q').focus(); await p.keyboard.type('fi'); slow.go(); await until(async () => count ? (await rows()).length === count : (await rows()).length > 1); await p.keyboard.type('lter');
+    ok(await p.inputValue('#inv-q') === 'filter' && await value() === code, `${code}: its hits do not take the cursor out of the field somebody types in`, [await p.inputValue('#inv-q'), await value()]); await slow.off();
+  }
 
   await at('/Clients'); const own = p.locator('main input[name=q]').first(); await own.focus();
   const t0 = Date.now(); await sendKeys(p, [...'SFP-1G-LX'].map((c, i) => [c, t0 + 8 * i]));
@@ -150,6 +172,8 @@ role(0);
   ok(await item(third) && await value() === '', 'Enter opens the chosen hit', third);
   await at('/'); await p.locator(Q).fill('cable'); await until(async () => (await rows()).length === 7); await p.locator('#desk-list li').nth(2).click();
   ok(await item(third), 'a click opens a hit');
+  await at('/'); await p.locator(Q).fill('cable'); await p.keyboard.press('Enter');
+  ok(await until(async () => (await rows()).length === 7) && !(await note()).includes('No item found') && await p.locator('#desk-note button').count() === 1, 'words ended with Enter before their hits are there: the hits, and not that there are none', await note());
   await at('/'); await p.locator(Q).fill(client); await shows(client); await p.locator('#desk-list li', { hasText: client }).click();
   ok(await until(async () => await p.locator(scanWindow).count() && (await p.innerText('#scan-for')).includes(client)), 'a client among the hits is picked in the scan window');
   await at('/'); await p.locator(Q).fill('cable'); await shows('Show all hits'); await Promise.all([p.waitForURL('**/Inventory?q=cable'), p.click('#desk-note a')]);
@@ -187,9 +211,39 @@ role(0);
   await at('/'); late = await hold(p, /\/api\/scan\?code=SFP-10G-SR/);
   await scanKeys(p, 'SFP-1G-LX'); await item('SFP 1G LX'); await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await until(async () => !await p.locator('#scannerModal').isVisible());
   await scanKeys(p, 'SFP-10G-SR'); await late.come; await p.evaluate(() => openScannerModal(null)); await opened(); await scanKeys(p, 'SFP-1G-LX'); await item('SFP 1G LX'); late.go();
-  ok(await until(async () => (await p.innerText('#scanner-action-alert')).includes('SFP-10G-SR: Not taken. Scan it again.')) && await p.innerText('#item-name') === 'SFP 1G LX' && await p.inputValue('#modal-manual-sku') === 'SFP-1G-LX',
+  ok(await until(async () => (await p.innerText('#scanner-missed')).includes('SFP-10G-SR: Not taken. Scan it again.')) && await p.innerText('#item-name') === 'SFP 1G LX' && await p.inputValue('#modal-manual-sku') === 'SFP-1G-LX',
     'a late answer to a scan of the desk leaves the item scanned in the window meanwhile, and is named', [await p.innerText('#item-name'), await p.inputValue('#modal-manual-sku')]);
   await late.off();
+  // Three scans before the first is answered: the window opens for it. What it says about a lost one stays when the next one comes
+  const NO = 'No connection to the server.', missed = async () => await p.locator('#scanner-missed').isVisible() ? (await p.innerText('#scanner-missed')).trim().split('\n') : [];
+  const three = async (second, third, codes = ['SFP-1G-LX', 'MON-27', 'SFP-10G-SR']) => {
+    await at('/'); const held = []; for (const [i, code] of codes.entries()) held.push(await hold(p, new RegExp('/api/scan\\?code=' + code), [undefined, second, third][i]));
+    for (const [i, code] of codes.entries()) { await scanKeys(p, code); await held[i].come; }
+    held[0].go(); await item('SFP 1G LX'); await opened(); held[1].go(); held[2].go(); return () => Promise.all(held.map(h => h.off()));
+  };
+  let off = await three(r => r.abort()); ok(await item('SFP+ 10G SR') && (await missed()).join() === `MON-27: ${NO}`, 'a scan of the desk without an answer stays named in the window when the next one is shown', await missed());
+  await off(); await scanKeys(p, 'MON-27'); ok(await item('Monitor 27 inch') && !(await missed()).length, 'scanned again, its line is gone', await missed());
+  off = await three(r => r.abort()); await item('SFP+ 10G SR'); await p.click('#scanner-result button[onclick="resetScanner()"]');
+  ok(!await p.locator('#scanner-result').isVisible() && (await missed()).join() === `MON-27: ${NO}`, '"Scan Another Item" leaves its line', await missed()); await off();
+  // A label or a customer number is for the item scanned right before it, not for one before a lost scan
+  const place = () => until(async () => (await p.innerText('#scan-location')).includes('Shelf A1')), offer = () => p.locator('#scan-location .alert').count(), card = () => p.locator('#reusable-actions, #consumable-actions').filter({ visible: true }).count();
+  await at('/'); await scanKeys(p, 'SFP-1G-LX'); await item('SFP 1G LX'); await opened(); await scanKeys(p, LOC); ok(await place() && await offer() === 1, 'the label of a location after an item: its card is about that item too');
+  for (const [code, then, why] of [['XX-88', undefined, 'No item found.'], ['MON-27', r => r.abort(), NO]]) {
+    off = await three(then, undefined, ['SFP-1G-LX', code, LOC]); ok(await place() && !await offer() && (await missed()).join() === `${code}: ${why}`, `the same with ${code} lost in between: the card is about no item`, await missed()); await off();
+    off = await three(then, undefined, ['SFP-1G-LX', code, 'K-100']); const his = await until(async () => (await p.innerText('#scan-for')).includes(client)); await settled(p);
+    ok(his && !await card() && (await missed()).join() === `${code}: ${why}`, `nor is there an item to check out to the client scanned after ${code}`, await missed()); await off();
+  }
+  off = await three(r => r.abort(), r => r.abort()); ok(await until(async () => (await missed()).join() === `MON-27: ${NO},SFP-10G-SR: ${NO}`) && await p.innerText('#item-name') === 'SFP 1G LX', 'two of them: both are named', await missed());
+  await off(); await p.evaluate(() => bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide()); await until(async () => !await p.locator('#scannerModal').isVisible());
+  await p.evaluate(() => openScannerModal(null)); await opened(); ok(!(await missed()).length, 'the window opened anew names none of before', await missed());
+
+  // The window of the scan before was closed after a booking, and only then comes the answer
+  await at('/'); late = await hold(p, /\/api\/scan\?code=SFP-1G-LX/); const lost = await hold(p, /\/api\/scan\?code=MON-27/, r => r.abort());
+  await scanKeys(p, 'SFP-1G-LX'); await late.come; await scanKeys(p, 'MON-27'); await lost.come; late.go(); await item('SFP 1G LX'); await opened();
+  await p.evaluate(() => { window.notLoadedAnew = true; _scannerDidAction = true; bootstrap.Modal.getInstance(document.getElementById('scannerModal')).hide(); }); await until(async () => !await p.locator('#scannerModal').isVisible()); lost.go();
+  ok(await until(async () => await value() === 'MON-27' && (await note()) === NO) && await picked(), 'a scan lost after that window was closed: its code is back in the field, with the reason', [await value(), await note()]);
+  await p.waitForTimeout(600); ok(await p.evaluate(() => window.notLoadedAnew === true) && await value() === 'MON-27', 'and the page is not loaded anew over it');
+  await late.off(); await lost.off();
   await p.route('**/api/scan?*', r => r.abort()); await at('/'); await scanKeys(p, 'SFP-1G-LX');
   ok(await until(async () => await hits() && (await note()).length > 0 && !(await note()).includes('Searching')) && await value() === 'SFP-1G-LX', 'no answer from the server: a message, the text stays', await note());
   await browser.close();

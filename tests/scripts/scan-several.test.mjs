@@ -258,7 +258,7 @@ test('one sound for a scan the list took, another for one it did not take, which
     for (const code of ['DRILL', 'K-100', 'LOC00015', 'NOPE', 'KIT', 'CABLE', 'NADA']) scans.code(code);
     await settled();
     assert.deepEqual(played, ['ok', 'ok', 'ok', 'bad', 'bad', 'bad', 'bad']);
-    assert.deepEqual(taken, ['Drill', '@Workbench', 'choose 1 of 2']);
+    assert.deepEqual(taken, ['Drill', '@Workbench', 'choose 1 of 2 for CABLE']);
     assert.deepEqual(clients, ['Muster GmbH']);
     assert.deepEqual(alerts.at(-1), ['NOPE: No item found.', 'danger']);
     assert.equal(alertBox.textContent, 'NOPE: No item found.Kit is a kit.Open kitCABLE: Several matches. Scan it again.NADA: No item found.',

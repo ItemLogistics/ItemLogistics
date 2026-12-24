@@ -10,7 +10,7 @@
 //   field: the search field, which takes scans itself.
 //   active(): the keys are for this page now (no other window over it).
 //   begin(): a scan begins, so what was looked up for one item before is void.
-//   pick(found): several matches to choose from. clear(): the card or the choice of one item goes.
+//   pick(found, query): several matches of query to choose from. clear(): the card or the choice of one item goes.
 //   switched(on): the switch was used, the page shows the list or the card. openKit(kitId): a kit on its card.
 //   done(): optional, a list was booked.
 window.scanSeveral = function (box, look, page) {
@@ -313,7 +313,7 @@ window.scanSeveral = function (box, look, page) {
             if (found && found.displayName) { if (!pick(found, query, since)) return; }
             else if (found && found.contents) taken = list.setPlace(found);
             else if (found && found.id) taken = list.add(found);
-            else if (found && found.length) { page.pick(found); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
+            else if (found && found.length) { page.pick(found, query || ''); choosing = { names: query, message: several }; problem(query, several, 'warning'); return; }
             else if (from.camera) { hold(query, from.frame, from.near, from.format); return; }
             else throw t('No item found.');
             if (taken) drop(function (l) { return quiet(l) && l.names.join() === query; });

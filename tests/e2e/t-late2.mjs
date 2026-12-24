@@ -24,7 +24,7 @@ const V = async s => await page.locator(s).count() ? await page.inputValue(s) : 
 const term = async () => ({ bar: await T('#term-for'), card: await page.locator('#term-result').isVisible(), name: (await page.locator('#term-item-name').textContent()).trim(),
   alert: await T('#term-alert'), qty: await V('#term-co-qty'), job: await V('#term-co-job') });
 const win = async () => ({ bar: await T('#scan-for'), card: await page.locator('#scanner-result').isVisible(), name: (await page.locator('#item-name').textContent()).trim(),
-  alert: await T('#scanner-action-alert'), qty: await V('#action-qty'), notes: await V('#action-notes'), job: await V('#action-job') });
+  alert: (await page.locator('#scanner-missed').filter({ visible: true }).allInnerTexts()).concat(await T('#scanner-action-alert')).join(' '), qty: await V('#action-qty'), notes: await V('#action-notes'), job: await V('#action-job') });
 const free = s => s.bar.includes('Pick a client first');
 const isFor = (s, nr) => s.bar.startsWith('For:') && s.bar.endsWith(nr);
 const lastC = () => run('select Id,InventoryItemId i,ClientId c,CheckedOutBy b,Quantity q,JobNumber j from CheckoutRecords order by Id desc limit 1')[0];
