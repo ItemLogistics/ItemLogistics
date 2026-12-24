@@ -18,8 +18,8 @@ export const importWindow = ({ texts: { t, THtml } }: PageContext, ownNumbers: b
                     <div id="import-alert" class="alert d-none mb-3" role="alert"></div>
                     <p class="mb-3">
                         ${t('CSV columns (header row required):')}<br/>
-                        <code>Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags</code><br/>
-                        ${t('A comma or a semicolon separates the columns.')} ${t('German column names work too, and the message after the import names the columns that were not used.')}<br/>
+                        <code>Type, Name, Quantity, MinimumQuantity, SKU, Location, Category, ExpiryDate, Description, ScanWarning, Tags, SerialNumbers</code><br/>
+                        ${t('A comma or a semicolon separates the columns.')} ${t('German column names work too, and the message after the import names the columns that were not used.')} ${t('A semicolon separates several serial numbers.')}<br/>
                         ${THtml('Type must be <strong>Consumable</strong> or <strong>Reusable</strong>.')} ${t('Categories are created automatically if they don\'t exist.')}
                     </p>
                     <div class="il-f mb-3">

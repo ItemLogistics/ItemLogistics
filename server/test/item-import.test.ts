@@ -1,6 +1,7 @@
 // The rows of an item import (src/modules/inventory/import.ts, #65 step 10i): what each cell means, which rows and which whole
 // files are refused, that everything is saved or nothing, the numbers, the length of the answer, and that the exported
-// inventory comes back as it was. The route: item-import-route.test.ts; the quotation marks one by one: item-csv.test.ts.
+// inventory comes back as it was. The route: item-import-route.test.ts; the quotation marks one by one: item-csv.test.ts. The
+// serial numbers: item-import-serials.test.ts.
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { fileText } from '../src/lib/csv-read.ts';
@@ -283,8 +284,8 @@ test('the exported inventory comes back as it was', async (t) => {
         CategoryId: i % 5 === 0 ? null : tools, ExpiryDate: i % 2 === 0 ? null : '2027-02-28', Description: i % 3 === 0 ? 'First\nsecond, "third"\r\n=fourth' : null, ScanWarning: i % 4 === 1 ? '-careful' : null,
     });
     for (const [i, name] of ['=red', "'+blue", 'plain'].entries()) addTag(f.file, i + 1, name, i + 1, 5);
-    addUnit(f.file, 14, 'A,1');
-    addUnit(f.file, 14, 'B-2');
+    // By item, in the order they were entered: a comma in a number, signs the export guards, marks, a product code
+    for (const [item, serial] of [[14, '=A,1'], [4, 'Z"7'], [14, 'B-2'], [2, "'=Ö"], [4, '4042448563446'], [4, '-a']] as const) addUnit(f.file, item, serial);
     const exported = async (from: typeof f): Promise<string> => {
         const db = openDb(from.file, { readOnly: true });
         try {
@@ -294,16 +295,18 @@ test('the exported inventory comes back as it was', async (t) => {
         }
     };
     const csv = await exported(f);
-    // The serial numbers are in the file, and the import says that it leaves them out
-    assert.ok(csv.includes(',"A,1; B-2"\n'));
-    assert.equal(await other.load(csv), `warn:${names.length} items imported successfully. 1 column was not used: SerialNumbers.`);
-    assert.deepEqual(rows(other.file, 'SELECT * FROM ItemUnits'), []);
+    assert.ok(csv.includes(`,"'=A,1; B-2"\n`));
+    assert.equal(await other.load(csv), `ok:${names.length} items imported successfully.`);
+    const pieces = (from: typeof f): unknown[][] => rows(from.file, `SELECT i.Name, u.SerialNumber, u.SerialKey, u.LocationId, u.RetiredAt, u.LeftStock
+        FROM ItemUnits u JOIN InventoryItems i ON i.Id = u.InventoryItemId ORDER BY i.Name, u.Id`).map((r) => Object.values(r));
+    assert.equal(pieces(other).length, 6);
+    assert.deepEqual(pieces(other), pieces(f));
     const sorted = (from: typeof f): string[] => from.all('Id, Name, ItemType, Quantity, MinimumQuantity, SKU, Location, ExpiryDate, Description, ScanWarning')
         .map(([id, ...cells]) => JSON.stringify([...cells, from.tagsOf(Number(id)).sort()])).sort();
     assert.deepEqual(sorted(other), sorted(f));
     assert.deepEqual([other.names('Categories'), other.names('Tags').sort()], [f.names('Categories'), f.names('Tags').sort()]);
-    // The tags of an item come in the order they were made in, and the serial numbers are missing; everything else of a second file is the same
-    const untagged = (text: string): string => text.replace(/[^,\n]*,(?:"A,1; B-2")?\n/g, '\n');
+    // The tags of an item come in the order they were made in; everything else of a second file is the same
+    const untagged = (text: string): string => text.replace(/[^,\n]*,((?:"(?:[^"]|"")*"|[^,"\n]*)\n)/g, ',$1');
     assert.equal(untagged(await exported(other)), untagged(csv));
     other.sound();
 });

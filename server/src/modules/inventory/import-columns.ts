@@ -3,15 +3,18 @@
 // The columns have a fixed order (COLUMNS). A header that names Type, Name and Quantity, in English or German, and has a
 // known name at another place than this order gives it, but not at its own, goes by its names: any order, a column with an
 // unknown name is left out, and the first of two for the same field wins. Every other file goes by the places, whatever its
-// header says; only a second name for a field that is named before (Menge behind Quantity) is left out there too.
+// header says; only a second name for a field that is named before (Menge behind Quantity) is left out there too, and a
+// column at the place of the serial numbers (#10) that is not called so: files had their own columns there before.
 // The message after the import names what was left out, and what was read by its place under another name.
 import { columnKey, columnList, columnName, notUsed } from '../../lib/csv-columns.ts';
 import type { Translate, TranslatePlural } from '../texts/catalog.ts';
 
-export const COLUMNS = ['Type', 'Name', 'Quantity', 'MinimumQuantity', 'SKU', 'Location', 'Category', 'ExpiryDate', 'Description', 'ScanWarning', 'Tags'] as const;
+export const COLUMNS = ['Type', 'Name', 'Quantity', 'MinimumQuantity', 'SKU', 'Location', 'Category', 'ExpiryDate', 'Description', 'ScanWarning', 'Tags',
+    'SerialNumbers'] as const;
 /** As the German pages call them, in the same order. */
-export const GERMAN = ['Art', 'Name', 'Menge', 'Mindestmenge', 'SKU', 'Lagerort', 'Kategorie', 'Ablaufdatum', 'Beschreibung', 'Scan-Hinweis', 'Schlagwörter'] as const;
-export const MINIMUM = 3;
+export const GERMAN = ['Art', 'Name', 'Menge', 'Mindestmenge', 'SKU', 'Lagerort', 'Kategorie', 'Ablaufdatum', 'Beschreibung', 'Scan-Hinweis', 'Schlagwörter',
+    'Seriennummern'] as const;
+export const MINIMUM = 3, SERIALS = 11;
 /** The minimum quantity in the item window, and in the table of the inventory. */
 const SHORT = ['Min. Menge', 'Min.'];
 
@@ -34,7 +37,7 @@ export function itemColumns(header: readonly string[]): ItemColumns {
     const isAt = (i: number): boolean => fields[i] === i && !second[i];
     if (named && fields.some((field, i) => field !== -1 && !second[i] && !isAt(field)))
         return { order: first, unused: header.filter((name, i) => name !== '' && !first.includes(i)), byPlace: new Map() };
-    const leftOut = (i: number): boolean => i >= COLUMNS.length || (named && second[i] === true);
+    const leftOut = (i: number): boolean => i >= COLUMNS.length || (i === SERIALS && fields[i] !== SERIALS) || (named && second[i] === true);
     return {
         order: COLUMNS.map((_, place) => (leftOut(place) ? -1 : place)), unused: header.filter((name, i) => name !== '' && leftOut(i)),
         byPlace: new Map([...header.slice(0, COLUMNS.length).entries()].filter(([i, name]) => name !== '' && fields[i] !== i && !leftOut(i))),
