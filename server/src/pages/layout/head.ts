@@ -14,6 +14,20 @@ export function languageScripts(ctx: PageContext): Html {
 export const pwaScript = (ctx: PageContext): Html =>
     html`<script src="${ctx.assets.asset('/js/pwa.js')}" data-sw="${ctx.shell.sw}"></script>`;
 
+/**
+ * The app's own style sheets, after Bootstrap: here and on the Terminal. The order counts: a rule of a later file wins over
+ * an equal one before it, and phone.css stays last.
+ */
+export function styleSheets(ctx: PageContext): Html {
+    const a = ctx.assets;
+    return html`<link rel="stylesheet" href="${a.asset('/css/site.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/frame.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/parts.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/print.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/windows.css')}" />
+    <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />`;
+}
+
 /** From <!DOCTYPE html> to <body>: title "{title} - ItemLogistics", theme.js before the style sheets. */
 export function head(ctx: PageContext, title: string | null): Html {
     const a = ctx.assets;
@@ -36,8 +50,7 @@ export function head(ctx: PageContext, title: string | null): Html {
     <link rel="apple-touch-icon" href="${a.asset('/img/apple-touch-icon.png')}">
     <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="${a.asset('/css/site.css')}" />
-    <link rel="stylesheet" href="${a.asset('/css/phone.css')}" />
+    ${styleSheets(ctx)}
 </head>
 <body>
 `;

@@ -54,7 +54,8 @@ function atLeast(least: number, what: string, colour: string | undefined, ground
     assert.match(colour ?? '', /^#[0-9a-f]{6}$/, what);
     for (const ground of grounds) assert.ok(contrast(colour!, ground) >= least, `${what} ${colour} on ${ground}: ${contrast(colour!, ground).toFixed(2)}, wanted ${least}`);
 }
-const SITE = source('server/wwwroot/css/site.css');
+const SITE = source('server/wwwroot/css/site.css'), FRAME = source('server/wwwroot/css/frame.css');
+const CSS = ['site', 'frame', 'parts', 'print', 'windows', 'phone'].map((name) => source(`server/wwwroot/css/${name}.css`)).join('');
 const TEXT = 4.5, SHAPE = 3;
 
 test('contrast: text 4.5, icons and borders 3, in the light and in the dark theme', () => {
@@ -72,13 +73,13 @@ test('contrast: text 4.5, icons and borders 3, in the light and in the dark them
         const numbers = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
         for (const name of ['--brand-accent', '--bs-primary', '--bs-link-color', '--bs-link-hover-color']) assert.equal(get(`${name}-rgb`), numbers(get(name)!), name);
     }
-    const top = block(SITE, '#topnav');
+    const top = block(FRAME, '#topnav');
     for (const name of ['--brand-crate', '--brand-cat']) atLeast(SHAPE, name, top.get(name), [bar]);
     const active = SITE.match(/--topnav-active-bg:\s*(#[0-9a-f]{6})/)![1]!;
     atLeast(TEXT, 'the open page in the bar', '#ffffff', [active, bar]);
     atLeast(SHAPE, 'the open page in the bar', active, [bar]);
     // The kraft of the logo is no colour of the interface
-    assert.equal(SITE.slice(SITE.indexOf('/* What Bootstrap')).replace(/#topnav \{[^}]*\}/, '').search(/--brand-cat|a8763e|d9a76c/i), -1);
+    assert.equal(CSS.slice(CSS.indexOf('/* What Bootstrap')).replace(/#topnav \{[^}]*\}/, '').search(/--brand-cat|a8763e|d9a76c/i), -1);
 });
 
 test('contrast of the offline page and of the user guide, which have their own colours', () => {

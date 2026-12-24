@@ -390,6 +390,13 @@ once, as one identity in one language, in a fixed order (`WRITE_AREAS` in `lib/w
   assistant): `#ai-chat-`, `section=ai` (only at the end of a link), `AI Assistant`, `KI-Assistent`, `module.ai.`, and
   two shape rules for entries without a marker (`SHAPES`): the widget's form, beside a lost `#ai-chat-` button, and
   one module switch (`ToggleModule`), beside the lost `section=ai` link; each at most once per record.
+- **Re-records after a change of the frame (#199).** The desk, the navigation, the menu and the style sheets stand on every
+  page, so a change of them gives every page another shell. `node tests/contract/only-frame.mjs <git ref>` compares
+  `expected/` with that commit and accepts only: shells, each replaced by exactly one other in every record that names it;
+  the versions in `assets.json` and in `setup-assets` of `first-run.json`; and in the digests the entries of its list
+  `ENTRIES`, compared as sets. It prints the lines the shells lost and gained. A change of the frame's own links, buttons,
+  headings, forms or tabs writes them into `ENTRIES`, and an asset or a record that comes or goes with it into `NAMES`: any
+  other is named as a difference, and the records of both sides are compared all the same.
 - **Outside effects.** The routes that act outside the database on any request that gets through (restart, update check)
   have no write case; `NO_WRITE_CASE` in `lib/writes.mjs` gives the reason for each. The
   HTTPS and Let's Encrypt forms, which stop at the lock of the reverse proxy in phase B, are written in the direct

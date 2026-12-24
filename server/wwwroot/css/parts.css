@@ -1,0 +1,239 @@
+/* ── Barcode scanner viewport ────────────────────────────────────────────────
+   Shared by the scan modal, the inline SKU scanners (Inventory add / Edit), and
+   the Terminal. Matches the Terminal's look: the video flows naturally (no
+   JS-forced height), capped and rounded, letterboxed on black. */
+.scanner-viewport {
+    width: 100%;
+    background: #000;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.scanner-viewport video {
+    display: block;
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    background: #000;
+}
+
+/* Scanning several, the camera stays on: the newest rows of the list stay in sight below it, also with a message above
+   them on a low phone screen. There the picture is lower and shows the whole frame, so that what is read is seen; a low
+   desktop window keeps it. A message takes the place of the hint. */
+.scan-listing .scanner-viewport video { max-height: min(320px, 22vh); }
+@media (max-height: 720px) and (pointer: coarse) { .scan-listing .scanner-viewport video { max-height: 15vh; object-fit: contain; } }
+.scan-listing #scanner-active:has(~ #scanner-action-alert:not(.d-none)) #scanner-hint { display: none; }
+.scan-listing #scanStopBtn { margin-left: auto; }
+/* The scans the list did not take: a long list scrolls in its box (the newest line shown), the rows stay in sight */
+.scan-listing #scanner-action-alert { max-height: 10rem; overflow-y: auto; }
+@media (max-height: 720px) { .scan-listing #scanner-action-alert { max-height: 6rem; } }
+@media (max-height: 720px) and (pointer: fine) { .scan-listing #scanner-action-alert { max-height: 4rem; } }
+
+/* ── Stat cards ──────────────────────────────── */
+
+.stat-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+
+/* Let the text column shrink when the card is narrow */
+.stat-card > div:last-child {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.stat-icon { font-size: 2rem; line-height: 1; }
+.stat-value { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.stat-label {
+    font-size: 0.78rem;
+    color: #6c757d;
+    margin-top: 2px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Modal item-detail stat cells — keep all labels on one line */
+#modal-content .row.g-2 .text-muted.small {
+    font-size: .7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ── Detail-modal stat cells ─────────────────── */
+
+.stat-cell {
+    flex: 0 0 auto;
+    width: 104px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    padding: .6rem .4rem;
+    background: var(--bs-body-bg);
+}
+
+.stat-cell-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.stat-cell-label {
+    font-size: .7rem;
+    color: var(--bs-secondary-color);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* "More info" affordance under the product image */
+.more-info-btn {
+    width: 100%;
+    border: 1px dashed var(--bs-border-color);
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: .8rem;
+    font-weight: 500;
+    border-radius: 6px;
+    padding: .35rem .5rem;
+    transition: border-color .12s ease, color .12s ease, background-color .12s ease;
+}
+
+.more-info-btn:hover {
+    border-color: var(--brand-accent);
+    border-style: solid;
+    color: var(--brand-accent);
+    background: rgba(var(--brand-accent-rgb), .06);
+}
+
+/* Consume / restock stepper in the detail modal */
+.stock-stepper .form-control {
+    font-weight: 600;
+}
+.stock-stepper .btn { font-weight: 700; }
+
+/* Pulse the stock number on consume (red) / restock (green) */
+.stat-flash-up   { animation: stat-flash-up   .9s ease-out; }
+.stat-flash-down { animation: stat-flash-down .9s ease-out; }
+
+@keyframes stat-flash-up {
+    0%   { color: var(--bs-success); text-shadow: 0 0 16px rgba(25, 135, 84, .85); transform: scale(1.28); }
+    50%  { color: var(--bs-success); text-shadow: 0 0 10px rgba(25, 135, 84, .55); }
+    100% { transform: scale(1); }
+}
+
+@keyframes stat-flash-down {
+    0%   { color: var(--bs-danger); text-shadow: 0 0 16px rgba(220, 53, 69, .85); transform: scale(1.28); }
+    50%  { color: var(--bs-danger); text-shadow: 0 0 10px rgba(220, 53, 69, .55); }
+    100% { transform: scale(1); }
+}
+
+/* ── Product details (metadata) modal ────────── */
+
+.metadata-hero {
+    background: var(--bs-tertiary-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 10px;
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 140px;
+}
+
+.metadata-hero-img {
+    max-width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.metadata-hero-placeholder {
+    font-size: 3rem;
+    color: var(--bs-secondary-color);
+    opacity: .35;
+}
+
+.metadata-field {
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    padding: .55rem .75rem;
+    height: 100%;
+}
+
+.metadata-field-label {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--bs-secondary-color);
+    margin-bottom: .15rem;
+}
+
+.metadata-field-value {
+    font-size: .9rem;
+    color: var(--bs-body-color);
+    word-break: break-word;
+}
+
+/* Spinning refresh icon (metadata explorer) */
+.spin { animation: icon-spin .7s linear infinite; display: inline-block; }
+@keyframes icon-spin { to { transform: rotate(360deg); } }
+
+/* ── Item-type selection cards ───────────────── */
+
+.type-option {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: .75rem 1rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .12s ease, background-color .12s ease, box-shadow .12s ease;
+}
+
+.type-option > i {
+    font-size: 1.4rem;
+    line-height: 1;
+    color: var(--bs-secondary-color);
+    flex-shrink: 0;
+}
+
+.type-option:hover { border-color: var(--brand-accent); }
+
+.btn-check:checked + .type-option {
+    border-color: var(--brand-accent);
+    background-color: rgba(var(--brand-accent-rgb), .08);
+    box-shadow: inset 0 0 0 1px var(--brand-accent);
+}
+
+.btn-check:checked + .type-option > i { color: var(--brand-accent); }
+
+.btn-check:focus-visible + .type-option {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 2px;
+}
+
+/* ── Cards ───────────────────────────────────── */
+
+.card {
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    border: 1px solid rgba(0,0,0,.08);
+}
+
+.activity-item:last-child { border-bottom: none !important; }
+.min-vh-100 { min-height: 100vh; }
+
