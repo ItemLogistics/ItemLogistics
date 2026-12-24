@@ -58,11 +58,13 @@ function signedInTail(ctx: PageContext, { active, itemPanel }: Page, flags: Fram
     ${ctx.modules['cost'] === true ? html`<script src="${a.asset('/js/item-cost.js')}"></script>` : ''}
     ${ctx.modules['maintenance'] === true ? html`<script src="${a.asset('/js/item-maintenance.js')}"></script>` : ''}
     ${ctx.modules['jobs'] === true ? html`<script src="${a.asset('/js/item-jobs.js')}"></script>` : ''}
+    <script src="${a.asset('/js/item-units.js')}"></script>
     ${itemEdit(ctx, flags)}
     <script src="${a.asset('/js/upc-lookup.js')}"></script>
     ${scanModals(ctx, flags)}
     <script src="${a.asset('/js/barcode-scanner.js')}"></script>
     <script src="${a.asset('/js/location-card.js')}"></script>
+    <script src="${a.asset('/js/unit-card.js')}"></script>
     ${flags.canBookList ? html`
         <script src="${a.asset('/js/scan-pieces.js')}"></script>
         <script src="${a.asset('/js/scan-list-core.js')}"></script>

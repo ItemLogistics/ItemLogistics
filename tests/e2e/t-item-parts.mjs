@@ -102,7 +102,7 @@ for (const [name, on] of [['all on', [...PARTS, ...OTHERS]], ['all off', []], ..
       `${at}, kit: can be checked out and marked lost only while kits is on`);
     if (type === 'tool') {
       const parts = await page.evaluate(() => [[...document.scripts].map(s => s.src.match(/\/js\/item-([\w-]+)\.js/)?.[1]).filter(name => name && !['level', 'panel'].includes(name)).join(), itemParts.map(p => p.module).join()]);
-      ok(parts[0] === names(PARTS.filter(has)) && parts[1] === parts[0], `${at}: the scripts of the modules that are on, no other`, parts.join(' | '));
+      ok(parts[0] === names([...PARTS.filter(has), 'units']) && parts[1] === parts[0], `${at}: the scripts of the modules that are on, no other`, parts.join(' | '));    // the serial numbers belong to no module
     }
     win = await edit(item); shown = await tabs('editItemModal');
     ok(shown === names(['general', 'details', has('sds') && 'safety', has('cost') && 'cost', has('maintenance') && type === 'tool' && 'maintenance']) && !await win.locator('#edit-alert').isVisible(), `${at}, ${type}: the tabs of the edit window`, shown);

@@ -117,7 +117,7 @@ test('a shelf label after an item is for that item and the scanned piece of it, 
         await page.wait(1000);
         await page.scan('LOC1');
         await page.wait(2000);
-        assert.deepEqual(page.log, ['item 1', 'open with item 1 piece 31', 'look up LOC1'], view);
+        assert.deepEqual(page.log, ['item 1 piece 31', 'open with item 1 piece 31', 'look up LOC1'], view);
         page = desk(answers, { view });
         page.isLocationLabel = code => code.startsWith('LOC');
         for (const code of ['AAAA', 'XXXX', 'LOC1']) { await page.scan(code); await page.wait(2000); }
@@ -168,7 +168,7 @@ test('an item that waits, as something is typed for the one that is shown, gets 
         page.typed = false;
         page.goOn();
         await page.wait(2000);
-        assert.deepEqual(page.log.slice(3), ['item 2', 'for Ada'], view);
+        assert.deepEqual(page.log.slice(3), ['item 2 piece 32', 'for Ada'], view);
         assert.deepEqual((await waits(view, 'BBBB', 'CCCC')).log.slice(1), ['item 2 waits', 'item 3 waits'], view);
     }
     assert.deepEqual((await waits('panel', 'BBBB', 'LOC1')).log.slice(1), ['item 2 waits', 'open with item 2 piece 32', 'look up LOC1']);

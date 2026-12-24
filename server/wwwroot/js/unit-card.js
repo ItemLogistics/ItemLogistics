@@ -1,0 +1,92 @@
+// The card of one piece with a serial number (#10), for the scan window, the Terminal and the view of an item: its number, where
+// it belongs, who has it, who had it, and what can be said about it. Built from the status that was asked for with the piece
+// (item.unit, itemStatus in site.js). Every page has this file, also that of a Viewer, who has no scan-pieces.js and no buttons.
+
+// The serial number of a checkout, '' without one
+window.serialText = function (record) { return record.unit ? 'S/N ' + record.unit.serialNumber : ''; };
+
+// Whether two answers are about the same: the item and, if any, the same piece of it
+window.samePiece = function (a, b) {
+    return !!a && !!b && a.id === b.id && (a.unit ? a.unit.id : 0) === (b.unit ? b.unit.id : 0);
+};
+
+// Only pieces with a serial number are left on the shelf: the label of the item alone hands out nothing
+window.needsSerial = function (item) {
+    return !item.unit && !!item.serials && item.serials.withoutNumber < 1 && item.availableQuantity > 0;
+};
+window.needsSerialText = function (item) { return t('Every available piece of {0} has a serial number. Scan the serial number.', item.name); };
+
+(function () {
+    // How a state of a piece is called
+    var STATES = { free: t('On the shelf'), out: t('Checked Out'), check: t('In check'), lost: t('Lost') };
+
+    window.unitState = function (unit) { return STATES[unit.state]; };
+
+    function day(at) { return at ? fmtUtc(at, 'date') : ''; }    // imported data may have no day
+    function line(parts) { return parts.filter(Boolean).map(escHtml).join(' · '); }
+    function withJob(record, parts) { return line(parts.concat(record.jobNumber ? [t('Job {0}', record.jobNumber)] : [])); }
+
+    // What is out without a number and can be this piece: each checkout of a person, and one in check for each place, the oldest
+    function mayBe(item) {
+        var places = [];
+        return (item.activeCheckouts || []).filter(function (r) { return (!r.unit || r.unit.removed) && scanPieces.fits(item.unit, r); })
+            .sort(function (a, b) { return Date.parse(a.checkedOutAt) - Date.parse(b.checkedOutAt) || a.id - b.id; })
+            .filter(function (r) { return !r.check || places.indexOf(r.check.id) < 0 && places.push(r.check.id); });
+    }
+
+    // can: { book, manage }, what the role may do. look: { btn, risk }, the classes of the buttons. on: what they do, each with the
+    // record it is about: back(record, isLinked): it comes back; isLinked: the record does not name the piece yet; found; link:
+    // this lost record is about the piece; lost: only where the card has that button.
+    window.unitCard = function (item, can, look, on) {
+        var unit = item.unit, record = unit.record, records = [], box = document.createElement('div');
+        function button(act, r, text, icon, risk) {
+            records.push(r);
+            return '<button type="button" class="' + (risk ? look.risk : look.btn) + '" data-act="' + act + '" data-at="' + (records.length - 1) + '">' +
+                (icon ? '<i class="bi bi-' + icon + ' me-1"></i>' : '') + escHtml(text) + '</button>';
+        }
+        function row(text, buttons) {
+            return '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2"><div>' + text + '</div>' +
+                (buttons ? '<div class="d-flex flex-wrap gap-2 ms-auto">' + buttons + '</div>' : '') + '</div>';
+        }
+
+        var parts = ['<div><span class="fw-bold fs-5">' + escHtml(serialText({ unit: unit })) + '</span>' +
+            (unit.state === 'removed' ? '' : ' <span class="ms-2" data-state="' + unit.state + '">' + unitState(unit) + '</span>') + '</div>'];
+        if (unit.state === 'removed') parts.push('<div class="mt-1">' + t('This number was removed from the item.') + '</div>');
+        else parts.push('<div class="text-muted" data-place><i class="bi bi-geo-alt me-1"></i>' + escHtml(unit.location || t('no location yet')) + '</div>');
+
+        if (unit.state === 'out' || unit.state === 'check')
+            parts.push(row('<span data-holder><b>' + escHtml(holderText(record)) + '</b> <span class="text-muted">' + withJob(record, [day(record.checkedOutAt)]) + '</span></span>',
+                can.book ? (on.lost && can.manage ? button('lost', record, t('Mark Lost'), '', true) : '') + button('back', record, returnText(record), 'box-arrow-in-down') : ''));
+        if (unit.state === 'lost')
+            parts.push(row('<span data-holder><b>' + escHtml(holderText(record)) + '</b> <span class="text-muted">' +
+                withJob(record, [record.checkedInAt ? t('lost {0}', day(record.checkedInAt)) : '']) + '</span></span>',
+                can.manage ? button('found', record, t('Mark Found'), 'check-circle') : '') +
+                (can.manage ? '' : '<div class="small text-muted mt-1">' + t('An admin or manager has to mark it as found.') + '</div>'));
+
+        if (unit.state === 'free' && can.book) {
+            if (item.availableQuantity < 1) parts.push('<div class="mt-2" data-problem>' + escHtml(scanPieces.notThere(item)) + '</div>');
+            mayBe(item).forEach(function (r) {
+                parts.push('<div data-one>' + row(escHtml(r.check ? t('It was in check at {0}', r.check.name || '-') : t('This is the one from {0}', r.checkedOutBy)) +
+                    ' <span class="text-muted">' + withJob(r, [day(r.checkedOutAt)]) + '</span>', button('link-back', r, returnText(r), 'box-arrow-in-down')) + '</div>');
+            });
+            var lost = can.manage ? (item.lostCheckouts || []).filter(function (r) { return !r.unit; }) : [];
+            if (lost.length) parts.push('<div class="mt-2" data-lost>' + t('This is one of the lost pieces') + '<div class="d-flex flex-wrap gap-2 mt-1">' +
+                lost.map(function (r) { return button('link', r, [holderText(r), day(r.checkedInAt)].filter(Boolean).join(' · ')); }).join('') + '</div></div>');
+        }
+
+        if (unit.history.length) parts.push('<details class="mt-2"><summary>' + t('Checkout History') + ' (' + unit.history.length + ')</summary>' +
+            unit.history.map(function (r) { return '<div class="small mt-1"><b>' + escHtml(holderText(r)) + '</b> <span class="text-muted">' +
+                withJob(r, [day(r.checkedOutAt) + ' – ' + day(r.checkedInAt)]) + '</span></div>'; }).join('') + '</details>');
+
+        box.className = 'border rounded p-3 mb-3 text-break';
+        box.setAttribute('data-unit', unit.id);
+        box.innerHTML = parts.join('');
+        box.addEventListener('click', function (e) {
+            var pressed = e.target.closest('[data-act]');
+            if (!pressed) return;
+            var act = pressed.dataset.act, r = records[+pressed.dataset.at];
+            if (act === 'back' || act === 'link-back') on.back(r, act === 'link-back'); else on[act](r);
+        });
+        return box;
+    };
+}());

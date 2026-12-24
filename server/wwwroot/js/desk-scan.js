@@ -366,7 +366,7 @@
     // is kept for the items that come (kept-client.js). Everything else is looked up by the scan window. A promise if the next scan
     // has to wait for it.
     window.deskOpen = function (hit, code) {
-        if (hit.item) { unit = hit.item.unit ? { of: hit.item.id, unit: hit.item.unit } : null; whenClosed(function () { openItemModal(hit.item.id); }, true); return; }
+        if (hit.item) { unit = hit.item.unit ? { of: hit.item.id, unit: hit.item.unit } : null; whenClosed(function () { openItemModal(hit.item.id, hit.item.unit && { unit: hit.item.unit }); }, true); return; }
         if (hit.location) return scanWindowFor(code || hit.location.code, lastShown());
         if (!mayBook) { desk.clear(); location.href = '/Clients?open=' + hit.client.id; return; }    // nothing to book for the client
         return _itemReady.then(function () {
@@ -384,7 +384,7 @@
     // It waits, as something is typed for the one that is shown: then the client scanned after it waits with it
     function goOnWith(id, hit, code) {
         function go() {
-            openItemModal(id).then(function () {
+            openItemModal(id, unit && unit.of === id ? { unit: unit.unit } : undefined).then(function () {
                 if (_currentItemId === id) deskOpen(hit, code); else if (code) name(code, t('Not taken. Scan it again.'), performance.now());
             });
         }

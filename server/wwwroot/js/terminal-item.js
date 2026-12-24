@@ -6,7 +6,7 @@ function loadItem(item) {
     hideAllCards();
     $('term-result').classList.remove('d-none');
     $('term-item-name').textContent = item.name;
-    $('term-item-meta').textContent = (item.location || '') + (item.sku ? ' · ' + item.sku : '');
+    $('term-item-meta').textContent = item.unit ? item.sku || '' : (item.location || '') + (item.sku ? ' · ' + item.sku : '');
 
     // Scan warning
     if (item.scanWarning) {
@@ -32,7 +32,7 @@ function loadItem(item) {
     var outOfStock = avail <= 0;
 
     // Prominent out-of-stock banner at the top of the card.
-    if (outOfStock) {
+    if (outOfStock && !item.unit) {
         $('term-stock-warning-text').textContent = isKit
             ? t('No complete kits available right now.')
             : isReusable
@@ -64,6 +64,7 @@ function loadItem(item) {
         $('term-kit').classList.add('d-none');
         renderActive(item);
         resetCheckoutInputs();
+        showPiece(item);
         // Nothing available means nothing to hand out.
         $('term-checkout-btn').disabled = outOfStock;
     } else {
@@ -79,6 +80,7 @@ function loadItem(item) {
         // Can't use stock that isn't there; restock (+) stays enabled.
         $('term-consume-btn').disabled = outOfStock;
     }
+    cameraScan.no = -1;    // the label was read for this card: drawn again after a booking, or stopped by hand, the camera stays off
 }
 
 function statCell(value, label, cls) {
@@ -90,13 +92,14 @@ function statCell(value, label, cls) {
 function updateStockBadge(item) {
     var badge = $('term-stock-badge');
     var avail = (item.itemType === 1 || item.itemType === 2) ? item.availableQuantity : item.quantity;
-    if (avail <= 0) { badge.className = 'badge fs-6 bg-danger'; badge.textContent = t('Out of stock'); }
+    if (item.unit) { badge.className = 'badge fs-6 d-none'; badge.textContent = ''; }    // its own card says where the piece is
+    else if (avail <= 0) { badge.className = 'badge fs-6 bg-danger'; badge.textContent = t('Out of stock'); }
     else if (item.isLowStock) { badge.className = 'badge fs-6 bg-warning text-dark'; badge.textContent = t('Low stock'); }
     else { badge.className = 'badge fs-6 d-none'; badge.textContent = ''; }
 }
 
 function renderActive(item) {
-    var checkouts = item.activeCheckouts || [];
+    var checkouts = item.unit ? [] : item.activeCheckouts || [];    // a piece has its own card
     var box = $('term-active');
     var list = $('term-active-list');
     if (!checkouts.length) { box.classList.add('d-none'); list.innerHTML = ''; return; }
@@ -104,12 +107,38 @@ function renderActive(item) {
     list.innerHTML = checkouts.map(function (c) {
         return '<div class="d-flex align-items-center justify-content-between border rounded p-2 mb-2 term-co-item">' +
             '<div><span class="fw-semibold">' + esc(holderText(c)) + '</span>' +
-            '<span class="text-muted ms-1">×' + c.quantity + '</span>' +
+            '<span class="text-muted ms-1">' + (c.unit ? esc(serialText(c)) : '×' + c.quantity) + '</span>' +
             '<div class="text-muted small">' + window.fmtUtc(c.checkedOutAt, 'date') + '</div></div>' +
             '<button class="btn btn-success term-btn px-3" onclick="termCheckin(' + c.id + ',' + !!c.check + ')">' +
             '<i class="bi bi-box-arrow-in-down me-1"></i>' + returnText(c) + '</button>' +
             '</div>';
     }).join('');
+}
+
+// One piece with a serial number (#10): its card, and the checkout for it alone while it is there. On the card of an item whose
+// pieces on the shelf all have a number: ask for one. The next scan is that number: the cursor goes into the field, but no keyboard of a
+// screen opens for it (sendScansTo takes the keys there), and a camera that read the label goes on
+function showPiece(item) {
+    var box = $('term-reusable'), unit = item.unit, manage = !!$('term-restock-btn');
+    box.querySelectorAll('[data-unit], [data-need]').forEach(function (el) { el.remove(); });
+    $('term-checkout-box').classList.toggle('d-none', unit ? unit.state !== 'free' || item.availableQuantity < 1 : needsSerial(item));
+    $('term-co-qty').parentElement.querySelectorAll('button, input').forEach(function (el) { el.disabled = !!unit; });
+    if (unit) {
+        box.prepend(unitCard(item, { book: true, manage: manage }, { btn: 'btn btn-success term-btn px-3' }, {
+            back: function (r, isLinked) { termCheckin(r.id, !!r.check, isLinked ? unit.id : null); },
+            found: function (r) { termOnPiece('/api/inventory/found', { recordId: r.id, notes: null }, t('Marked as found.')); },
+            link: function (r) { termOnPiece('/api/inventory/units/link', { id: unit.id, recordId: r.id }, t('Changes saved.')); }
+        }));
+        return;
+    }
+    if (!needsSerial(item)) return;
+    var note = document.createElement('div');
+    note.className = 'alert alert-info py-3 px-3 fs-5';
+    note.dataset.need = '';
+    note.textContent = needsSerialText(item);
+    box.prepend(note);
+    if (window.matchMedia('(pointer: fine)').matches) { searchInput.focus(); searchInput.select(); }
+    if (cameraScan.no === lookupNo) termStartScan(cameraScan.code);
 }
 
 function resetCheckoutInputs() {

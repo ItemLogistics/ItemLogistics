@@ -27,6 +27,7 @@ var lookupNo          = 0;    // the answer to an earlier lookup is ignored
 var passedNo          = -1;   // the lookup after which a scan of the desk field was only named (passOver)
 var lookupCode        = '';   // what the last lookup was for, until the window opens anew or its mode is switched
 var pickNo            = 0;    // the lookup the picked client is from
+var cameraScan        = { no: -1, code: '' };    // the last lookup of a code the camera read, which stopped it
 var skuInput          = document.getElementById('modal-manual-sku');
 var modalEl           = document.getElementById('scannerModal');
 var windowUsed        = -Infinity; // when it last looked something up or had a key or a press (performance.now(), desk-scan.js)
@@ -152,16 +153,18 @@ captureInput.addEventListener('change', function () {
         });
 });
 
-function startLive() {
+// ignored: a code in front of the camera that was read already (askSerial, scanner-item.js)
+function startLive(ignored) {
     scannerIdle.classList.add('d-none');
     scannerError.classList.add('d-none');
     scannerActive.classList.remove('d-none');
     scanCtl = BarcodeScanner.scanFromVideo(videoEl, {
         // In the list the camera stays on: one label after the other, each counted once while it is in the picture
-        continuous: listOn,
+        continuous: listOn, ignore: ignored,
         onResult: function (text, picture, near, format, counted) {
             if (listOn()) { scans.camera(text, picture, near, format, counted); return; }
             stopLive(false); skuInput.value = codeInField = text; lookupBarcode(text);
+            cameraScan = { no: lookupNo, code: text };
         },
         onError: function (err) {
             stopLive(true);
@@ -335,9 +338,9 @@ function lookUp(title, query, search) {
 function searchByName(query, code) {
     currentScannedSku = null;
     lookUp(t('Searching…'), query, function () {
-        // A scanned customer number works in this mode too
+        // A scanned customer number works in this mode too, and a serial number, which stands for its piece (#10)
         return apiGet('/api/scan?code=' + encodeURIComponent(query)).then(function (found) {
-            return found.client ? findItems(query) : findItemsByName(query, !code);
+            return found.client || found.items.some(function (item) { return item.unit; }) ? findItems(query) : findItemsByName(query, !code);
         });
     });
 }
@@ -359,7 +362,7 @@ function showLocation(location) {
             open: lookupById, scans: scans,
             moved: function (message) {
                 _scannerDidAction = true;
-                showActionAlert(message || t('{0} moved to {1}.', item.name, location.name), 'success');
+                showActionAlert(message || t('{0} moved to {1}.', scanPieces.title(item), location.name), 'success');
                 if (lastItem === item) lastItem = null;
                 if (unbooked === mine) unbooked = nothingUnbooked;
                 if (no !== lookupNo) return;    // the next item was scanned meanwhile
@@ -387,7 +390,7 @@ function showPickDialog(results, query, before) {
         if (r.displayName) return '<button type="button" class="btn il-btn text-start" onclick="pickListedClient()">' +
             '<i class="bi bi-person"></i><span>' + escHtml(r.displayName) + '</span></button>';
         return '<button type="button" class="btn il-btn text-start" onclick="lookupById(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
-            '<span>' + escHtml(r.name) + '</span>' + (r.location ? '<span class="il-pick-say">' + escHtml(r.location) + '</span>' : '') +
+            '<span>' + escHtml(r.name) + '</span>' + (r.unit ? '<span class="il-pick-say">' + escHtml(serialText(r)) + '</span>' : '') + (r.location ? '<span class="il-pick-say">' + escHtml(r.location) + '</span>' : '') +
             '<span class="il-pick-say ms-auto">' + t('{0} avail', Math.max(0, r.availableQuantity)) + '</span></button>';
     }).join('') + (results.first ? '<p class="small text-muted mt-2 mb-0">' + escHtml(t('These are the first {0} hits. More words narrow the search down.', results.first)) + '</p>' : '');
 }
@@ -419,10 +422,20 @@ window.lookupBarcode = function (query) {
 function refreshCurrentItem(no) {
     picked.touch();
     if (!currentItem || no !== lookupNo) return;
-    itemStatus(currentItem.id)
+    itemStatus(currentItem.id, currentItem.unit)
         .then(function (item) { if (no === lookupNo && item && item.id) loadItemStatus(item); })
         .catch(function () {});
 }
+
+// A return was undone, or could not be any more (check-in-undo.js): the card says who has the piece now. The page follows when the window closes
+['checkin-undone', 'checkin-not-undone'].forEach(function (name) {
+    document.addEventListener(name, function (e) {
+        if (!modalEl.classList.contains('show')) return;
+        e.preventDefault();
+        _scannerDidAction = true;
+        refreshCurrentItem(lookupNo);
+    });
+});
 
 var alertTimer = null;
 function showActionAlert(msg, type) {

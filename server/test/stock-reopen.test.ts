@@ -1,7 +1,7 @@
 // A return is taken back (src/stock/reopen.ts, #199): the counters, the record and its note are those from before it, the log keeps
 // both, a receiver gets the checkout again, and a released piece is in check again without any message. Every rule that refuses:
 // another return, too late, sent twice, taken again, lost, written off, a kit, a return into a check place, a piece with a serial
-// number that is out again, pieces that all have a number by now, an item that is gone or no longer reusable, and a check place
+// number that is out again, one the return did not name itself, pieces that all have a number by now, an item that is gone or no longer reusable, and a check place
 // that is none any more.
 import assert from 'node:assert/strict';
 import { apiDate } from '../src/lib/answers.ts';
@@ -18,7 +18,7 @@ import { books, type Pieces } from './unit-helpers.ts';
 
 const NO = 'This check-in can no longer be undone.';
 const SAID = apiDate(NOW_TEXT);
-const undo = (s: Pieces, recordId: number, { now, ...more }: { notes?: string | null; checkedInAt?: string | null; now?: number } = {}) =>
+const undo = (s: Pieces, recordId: number, { now, ...more }: { notes?: string | null; checkedInAt?: string | null; unlink?: boolean; now?: number } = {}) =>
     s.book((c) => reopen(c, { recordId, checkedInAt: SAID, notes: null, ...more }), now === undefined ? {} : { now });
 const refuses = (s: Pieces, recordId: number, more = {}): Promise<void> => s.refuses(() => undo(s, recordId, more), NO);
 const row = (s: Pieces, id: number) => rows(s.file, 'SELECT * FROM CheckoutRecords WHERE Id = ?', id)[0]!;
@@ -157,6 +157,72 @@ books('a piece with a serial number: itself, not another one of its item', async
     sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, a);
     await undo(s, id);
     assert.equal(s.counters(drill).checkedOut, 1);
+});
+
+books('a return that said which piece it was, from the wrong person: the piece is nobody\'s again, and the right one brings it back', async (s) => {
+    const drill = s.reusable('Drill', 4), anna = await s.out(drill, null, { by: 'Anna' }), ben = await s.out(drill, null, { by: 'Ben', quantity: 2 }), a = s.add(drill, 'A');
+    const before = s.counts(drill);
+    const { record: wrong } = await s.back(ben, a);
+    assert.notEqual(wrong.id, ben, 'one of two has a record of its own');
+    s.fresh();
+    // The log line that says so is what makes it a return that named the piece
+    await refuses(s, wrong.id, { unlink: true });
+    const line = (details: string) => sql(s.file, `INSERT INTO ActivityLogs (Username, Action, EntityType, EntityId, Details, Timestamp) VALUES ('alex', 'UnitLinked', 'InventoryItem', ?, ?, ?)`, drill, details, wrong.checkedInAt);
+    line("'Drill (S/N B)' is the piece held by 'Ben'");
+    await refuses(s, wrong.id, { unlink: true });
+    line("'Drill (S/N A)' is the piece held by 'Ben'");
+    const { record } = await undo(s, wrong.id, { unlink: true });
+    assert.deepEqual([record.unit, s.records(drill), s.counts(drill), s.counters(drill).checkedOut],
+        [null, [[anna, 1, null, 'out'], [ben, 1, null, 'out'], [wrong.id, 1, null, 'out']], before, 3]);
+    assert.equal(s.details().at(-1), "'Ben' has 1x 'Drill' again, without S/N A");
+    assert.equal('serialNumber' in (s.messages()[0]![2] as object), false);
+    // Nothing says any more that it came back, so it can be the one from Anna
+    await s.back(anna, a);
+    assert.deepEqual(s.records(drill)[0], [anna, 1, a, 'back']);
+    // Without unlink, or from before the return, the number stays
+    await undo(s, anna);
+    assert.deepEqual(s.records(drill)[0], [anna, 1, a, 'out']);
+});
+
+books('a release that said which piece it was: in check again without it; not while the piece is out with somebody by now', async (s) => {
+    const drill = s.reusable('Drill', 4);
+    await s.check(drill, 1);
+    const held = Number(s.records(drill)[0]![0]), a = s.add(drill, 'A');
+    await s.back(held, a);
+    const kim = await s.out(drill, a, { by: 'Kim' });
+    await refuses(s, held, { unlink: true });
+    await s.back(kim);
+    s.sound();
+    await undo(s, held, { unlink: true });
+    assert.deepEqual([s.records(drill).map((r) => r.slice(1)), s.details().at(-1)], [[[1, null, 'out'], [1, a, 'back']], "1x 'Drill' in check again at 'Returns', without S/N A"]);
+});
+
+books('two pieces came back in one booking, and only one of them got its number by it: the other one keeps its own', async (s) => {
+    const drill = s.reusable('Drill', 4), a = s.add(drill, 'A'), b = s.add(drill, 'B'), known = await s.out(drill, a), plain = await s.out(drill);
+    await s.book((c) => { checkIn(c, known, null, { unitId: a }); checkIn(c, plain, null, { unitId: b }); });
+    await refuses(s, known, { unlink: true });
+    await undo(s, plain, { unlink: true });
+    assert.deepEqual(s.records(drill).map((r) => r.slice(2)), [[a, 'back'], [null, 'out']]);
+});
+
+books('the record named a piece whose number was removed: it names that one again, unless the number was entered again', async (s) => {
+    for (const isBack of [false, true]) {
+        const item = s.reusable(isBack ? 'Saw' : 'Drill', 4), old = s.add(item, isBack ? 'R2' : 'R1'), id = await s.out(item, old), a = s.add(item, isBack ? 'A2' : 'A1');
+        sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, old);
+        await s.back(id, a);
+        assert.deepEqual(s.records(item), [[id, 1, a, 'back']]);
+        if (isBack) sql(s.file, 'UPDATE ItemUnits SET RetiredAt = NULL WHERE Id = ?', old);
+        await undo(s, id, { unlink: true });
+        assert.deepEqual(s.records(item), [[id, 1, isBack ? null : old, 'out']]);
+    }
+});
+
+books('a number the record had before its return is not taken from it', async (s) => {
+    const drill = s.reusable('Drill', 4), a = s.add(drill, 'A'), id = await s.out(drill, a), plain = await s.out(drill);
+    await s.back(id);
+    await refuses(s, id, { unlink: true });
+    await s.back(plain);
+    await refuses(s, plain, { unlink: true });
 });
 
 books('an item that became a consumable, or is gone', async (s) => {

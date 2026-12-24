@@ -61,6 +61,10 @@ export function refuseUnlessTakeable(change: StockChange, item: StockItem & { re
     return piece;
 }
 
+/** The line of the activity log that says which piece a record is about. before: the piece it named until then, whose number was removed. */
+export const linkedText = (item: { readonly name: string }, record: RecordRow, before: Pick<Unit, 'serialNumber'> | null): string =>
+    `'${itemText(item, record)}' is the piece ${record.isLost ? 'lost' : 'held'} by '${record.checkedOutBy}'${before === null ? '' : `, until then S/N ${before.serialNumber}`}`;
+
 /**
  * Says which piece an open or lost record is about. Of several pieces this one gets a record of its own, which is the
  * answer. The kit it went out with and its check stay, and no counter changes. That nothing is available does not matter:
@@ -76,7 +80,7 @@ export function linkUnit(change: StockChange, item: StockItem & { readonly name:
     const one = record.quantity > 1 ? splitOff(change, record, 1) : record;
     run(change.db, 'UPDATE "CheckoutRecords" SET "UnitId" = ? WHERE "Id" = ?', int(piece.id), int(one.id));
     const linked = { ...one, unit: { id: piece.id, serialNumber: piece.serialNumber } };
-    change.log(UNIT_LOG.linked, item.id, `'${itemText(item, linked)}' is the piece ${record.isLost ? 'lost' : 'held'} by '${record.checkedOutBy}'`);
+    change.log(UNIT_LOG.linked, item.id, linkedText(item, linked, record.unit));
     return linked;
 }
 

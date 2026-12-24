@@ -65,6 +65,21 @@ test('the browser is asked for Code 39 and Data Matrix, but only for formats it 
     }
 });
 
+// The label of an item whose pieces all have a number was read: the camera starts again for the sticker beside it
+test('a camera that stops at the first code goes past the one it was told to ignore', async () => {
+    const read = [], shown = [...Array(8).fill(['DRL']), ...Array(8).fill(['DRL', 'FXC'])];
+    let pictures = 0;
+    const page = load(['barcode-scanner.js'], { navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } }, cancelAnimationFrame() {}, setTimeout: f => setImmediate(f) });
+    await new Promise((resolve, reject) => {
+        page.BarcodeDetector = class {
+            static getSupportedFormats = async () => ['code_128'];
+            async detect() { if (!shown.length) reject(new Error('no code taken')); pictures++; return shown.shift().map(rawValue => ({ rawValue, format: 'code_128' })); }
+        };
+        page.BarcodeScanner.scanFromVideo({ readyState: 4, videoWidth: 10, setAttribute() {}, play: async () => {} }, { ignore: 'DRL', onResult: text => { read.push(text); resolve(); }, onError: reject });
+    });
+    assert.deepEqual([read, pictures > 8], [['FXC'], true]);
+});
+
 test('a code read as Code 39 or Data Matrix is never a maker\'s code: beside a label it is a sticker, alone it is named', async () => {
     const EAN = '4006381333931';    // digits with the check digit of an EAN-13, printed as a serial number
     for (const [format, beside] of [['code_39', ''], ['data_matrix', ''], ['ean_13', EAN + QUIET]]) {

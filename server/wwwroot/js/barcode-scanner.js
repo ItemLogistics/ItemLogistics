@@ -161,10 +161,10 @@
         }
 
         // The codes of one picture and their formats. Staying on, every label in it counts; otherwise the first one, and the
-        // camera stops.
+        // camera stops. opts.ignore: a code that was read already and does not stop it (#10).
         function picture(texts, formats) {
             if (stopped || !texts.length) return;
-            if (!isContinuous()) { found(texts[0]); return; }
+            if (!isContinuous()) { found(texts.filter(function (text) { return text !== opts.ignore; })[0]); return; }
             shown.seen(texts, Date.now()).forEach(function (text) {
                 var beside = shown.beside(text);
                 if (!stopped) onResult(text, beside, shown.near(), formats[texts.indexOf(text)], shown.counted(beside));

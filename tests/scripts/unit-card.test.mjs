@@ -1,0 +1,142 @@
+// The card of one piece with a serial number (#10, unit-card.js) by state and role, and the card of a scanned shelf with single
+// pieces on it (location-card.js). Run with: node --test tests/scripts/*.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { plain, later } from './scan-page.mjs';
+
+const text = markup => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// An element with as much of the page as the cards use: what is in it is its markup, and a press finds the button by its attributes
+function element() {
+    const listeners = [], own = [];
+    const all = (el, name) => [...el.innerHTML.matchAll(new RegExp(`<button[^>]*\\bdata-${name}(?:="(\\d+)")?[^>]*>`, 'g'))].map(m =>
+        own.find(b => b.tag === m[0]) ?? own[own.push({ tag: m[0], dataset: { [name]: m[1] }, addEventListener(type, f) { this.click = f; } }) - 1]);
+    return {
+        innerHTML: '', classList: { add() {} }, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener: (type, f) => listeners.push(f),
+        querySelectorAll(selector) { return all(this, selector.slice(6, -1)); }, querySelector(selector) { return all(this, selector.slice(6, -1))[0] ?? null; },
+        press(act, nth = 0) {
+            const at = [...this.innerHTML.matchAll(/data-act="([\w-]+)" data-at="(\d+)"/g)].filter(m => m[1] === act)[nth];
+            assert.ok(at, `no ${act}`);
+            listeners.forEach(f => f({ target: { closest: () => ({ dataset: { act, at: at[2] } }) } }));
+        }
+    };
+}
+const page = { console, Date, Intl, navigator: { languages: ['en'] }, document: { documentElement: { lang: 'en' }, createElement: element }, fmtUtc: at => at.slice(0, 10),
+    escHtml: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
+page.window = page;
+vm.createContext(page);
+for (const name of ['i18n.js', 'location-card.js', 'unit-card.js', 'scan-pieces.js', 'scan-list-core.js'])
+    vm.runInContext(readFileSync(new URL(`../../server/wwwroot/js/${name}`, import.meta.url), 'utf8'), page);
+
+const out = (id, checkedOutBy, more = {}) => ({ id, checkedOutBy, quantity: 1, checkedOutAt: `2026-12-${10 + id}T08:00:00Z`, checkedInAt: null, jobNumber: null, ...more });
+const drill = (more = {}) => ({ id: 7, name: 'Drill', itemType: 1, quantity: 5, availableQuantity: 3, location: 'Shelf A', activeCheckouts: [], lostCheckouts: [], serials: { active: 3, withoutNumber: 0, outWithout: 0 }, ...more });
+const piece = (unit = {}, item = {}) => drill({ unit: { id: 1, serialNumber: 'FXC', state: 'free', location: 'Shelf A', maybeOut: false, record: null, history: [], ...unit }, ...item });
+const viewer = {}, staff = { book: true }, manager = { book: true, manage: true };
+function card(item, can, on = {}) {
+    const did = [], note = name => (r, isLinked) => did.push([name, r.id, ...(isLinked === undefined ? [] : [isLinked])]);
+    const box = page.unitCard(item, can, { btn: 'go', risk: 'risk' }, { back: note('back'), found: note('found'), link: note('link'), ...on });
+    return { box, did, says: text(box.innerHTML), acts: [...box.innerHTML.matchAll(/data-act="([\w-]+)"/g)].map(m => m[1]) };
+}
+
+test('a free piece: its number and its place, nothing to press', () => {
+    for (const can of [viewer, staff, manager]) {
+        const c = card(piece({ location: 'Shelf <B>' }), can);
+        assert.deepEqual([c.says, c.acts], ['S/N FXC On the shelf Shelf &lt;B&gt;', []]);
+    }
+    assert.equal(card(piece({ location: null }), staff).says, 'S/N FXC On the shelf no location yet');
+    const none = piece({}, { availableQuantity: 0, serials: { active: 3, withoutNumber: 0, outWithout: 2 } });
+    assert.match(card(none, staff).says, /S\/N FXC cannot be handed out: nothing of Drill is available. Return the piece first.$/);
+});
+
+test('out, in check: who has it since when, and it comes back from its own record only', () => {
+    const others = [out(3, 'Ben')], lent = piece({ state: 'out', record: out(1, 'Anna <x>', { jobNumber: 'J1' }) }, { activeCheckouts: others });
+    assert.deepEqual([card(lent, viewer).says, card(lent, viewer).acts], ['S/N FXC Checked Out Shelf A Anna &lt;x&gt; 2026-12-11 · Job J1', []]);
+    const c = card(lent, staff);
+    assert.deepEqual(c.acts, ['back']);
+    c.box.press('back');
+    assert.deepEqual(c.did, [['back', 1, false]]);
+    // Mark Lost only where the card has it, and only for the roles that may
+    assert.deepEqual([card(lent, manager).acts, card(lent, manager, { lost() {} }).acts, card(lent, staff, { lost() {} }).acts], [['back'], ['lost', 'back'], ['back']]);
+    const held = card(piece({ state: 'check', record: out(1, 'In check: Returns', { check: { id: 9, name: 'Returns' } }) }), staff);
+    assert.match(held.says, /^S\/N FXC In check Shelf A .*Returns .*OK, back to stock$/);
+});
+
+test('lost: who had it and when it was lost; Admin and Manager find it, Staff read who has to', () => {
+    const lost = piece({ state: 'lost', record: out(1, 'Anna', { isLost: true, checkedInAt: '2026-12-20T08:00:00Z' }) });
+    const c = card(lost, manager); c.box.press('found');
+    assert.deepEqual([c.says, c.acts, c.did], ['S/N FXC Lost Shelf A Anna lost 2026-12-20 Mark Found', ['found'], [['found', 1]]]);
+    for (const can of [staff, viewer]) assert.deepEqual([card(lost, can).says, card(lost, can).acts], ['S/N FXC Lost Shelf A Anna lost 2026-12-20 An admin or manager has to mark it as found.', []]);
+});
+
+test('others are out without a number: one tap links the piece and takes it back, but never from a checkout it came back after', () => {
+    const here = { id: 9, name: 'Returns' }, item = { activeCheckouts: [out(5, 'Cem'), out(4, 'In check: Returns', { check: here }), out(3, 'In check: Returns', { check: here }), out(2, 'Anna', { quantity: 2 }),
+        out(1, 'Ben', { unit: { id: 2, serialNumber: 'FXD' } }), out(6, 'Dana', { unit: { id: 3, serialNumber: 'OLD', removed: true } })] };
+    const c = card(piece({}, item), staff);
+    assert.deepEqual([...c.box.innerHTML.matchAll(/This is the one from \w+|It was in check at \w+/g)].map(m => m[0]), ['This is the one from Anna', 'It was in check at Returns', 'This is the one from Cem', 'This is the one from Dana']);
+    [0, 1, 2, 3].forEach(i => c.box.press('link-back', i));
+    assert.deepEqual(c.did, [2, 3, 5, 6].map(id => ['back', id, true]));
+    assert.deepEqual(card(piece({}, item), viewer).acts, []);
+    const back = card(piece({ history: [out(1, 'Eva', { checkedInAt: '2026-12-14T09:00:00Z' })] }, item), staff);
+    back.box.press('link-back');
+    assert.deepEqual([back.acts, back.did], [['link-back', 'link-back'], [['back', 5, true]]], 'it was on the shelf on the 14th');
+});
+
+test('lost without a number: Admin and Manager say it is this piece; not from a lost checkout that names its own', () => {
+    const lost = [out(1, 'Anna', { isLost: true, checkedInAt: '2026-12-20T08:00:00Z' }), out(2, 'Ben', { isLost: true, unit: { id: 2, serialNumber: 'FXD' } }), out(3, 'Cem', { isLost: true })];
+    const c = card(piece({}, { lostCheckouts: lost }), manager); c.box.press('link', 1);
+    assert.deepEqual([c.says, c.did], ['S/N FXC On the shelf Shelf A This is one of the lost pieces Anna · 2026-12-20 Cem', [['link', 3]]]);
+    assert.deepEqual([card(piece({}, { lostCheckouts: lost }), staff).acts, card(piece({ state: 'out', record: out(4, 'Eva') }, { lostCheckouts: lost }), manager).acts], [[], ['back']]);
+});
+
+test('removed: said, with its history and nothing to press', () => {
+    const c = card(piece({ state: 'removed', location: null, history: [out(1, 'Anna', { checkedInAt: '2026-12-20T08:00:00Z' })] }, { serials: undefined, lostCheckouts: [out(3, 'Cem')], activeCheckouts: [out(2, 'Ben')] }), manager);
+    assert.deepEqual([c.says, c.acts], ['S/N FXC This number was removed from the item. Checkout History (1) Anna 2026-12-11 – 2026-12-20', []]);
+});
+
+test('the same: the item and its piece; the label of an item whose pieces on the shelf all have a number needs one', () => {
+    assert.deepEqual([page.samePiece(drill(), drill()), page.samePiece(piece(), piece()), page.samePiece(piece(), drill()), page.samePiece(piece(), piece({ id: 2 })), page.samePiece(null, drill())], [true, true, false, false, false]);
+    assert.deepEqual([page.needsSerial(drill()), page.needsSerial(piece()), page.needsSerial(drill({ serials: undefined })), page.needsSerial(drill({ availableQuantity: 0 })),
+        page.needsSerial(drill({ serials: { active: 2, withoutNumber: 1, outWithout: 0 } }))], [true, false, false, false, false]);
+    assert.deepEqual([page.serialText({}), page.serialText({ unit: { serialNumber: 'FXC' } })], ['', 'S/N FXC']);
+});
+
+// ── The card of a shelf ──
+const saw = { id: 1, name: 'Saw', location: 'Shelf A', availableQuantity: 2 }, shelfA = contents => ({ id: 4, name: 'Shelf A', canMove: true, contents });
+function shelf(location, item) {
+    const box = element(), did = [];
+    page.apiSend = async (url, body) => { did.push([url, plain(body)]); return {}; };
+    page.showLocationCard(box, location, item, { title: 't', move: 'm', row: 'r' }, { open: (id, unit) => did.push([id, unit?.id ?? null]), moved: () => did.push('moved'), failed: message => did.push(message) });
+    return { box, did, says: text(box.innerHTML) };
+}
+
+test('a shelf: items with their place there, then single pieces of others, each opened as that piece', () => {
+    const pieces = [{ id: 11, serialNumber: 'FXC' }, { id: 12, serialNumber: 'FXD' }];
+    const s = shelf(shelfA([{ id: 7, name: 'Drill', location: 'Shelf B', availableQuantity: 3, pieces }, saw, { id: 2, name: 'Lamp', location: 'Shelf A', availableQuantity: 1, pieces: [{ id: 13, serialNumber: 'LP' }] }]), null);
+    assert.equal(s.says, 'Shelf A 2 items have their place here: Saw 2 avail Lamp S/N LP 1 avail Single pieces here: Drill S/N FXC Drill S/N FXD');
+    for (const button of [...s.box.querySelectorAll('[data-item]'), ...s.box.querySelectorAll('[data-piece]')]) button.click();
+    assert.deepEqual(plain(s.did), [[1, null], [2, null], [7, 11], [7, 12]]);
+    assert.equal(shelf(shelfA([{ id: 7, name: 'Drill', location: null, availableQuantity: 3, pieces: pieces.slice(1) }]), null).says, 'Shelf A Nothing has its place here. Single pieces here: Drill S/N FXD');
+    assert.doesNotMatch(shelf(shelfA([saw]), null).box.innerHTML, /Single|data-piece|S\/N/);
+});
+
+test('a check place: the numbers of what is in check there, and a single one opens as that piece', () => {
+    const held = (more = {}) => ({ id: 7, name: 'Drill', location: 'Shelf B', availableQuantity: 0, inCheck: 1, pieces: [{ id: 11, serialNumber: 'FXC' }], ...more });
+    const s = shelf({ ...shelfA([held()]), name: 'Returns', check: true }, null); s.box.querySelector('[data-item]').click();
+    assert.deepEqual([s.says, plain(s.did)], ['Returns Check place 1 item is in check here: Drill S/N FXC ×1', [[7, 11]]]);
+    const two = shelf({ ...shelfA([held({ inCheck: 2 })]), check: true }, null); two.box.querySelector('[data-item]').click();
+    assert.deepEqual(plain(two.did), [[7, null]], 'one of the two has no number');
+});
+
+test('a scanned piece moves alone, from its own place; an item without one as before', async () => {
+    const moved = async (item, on = shelfA([])) => { const s = shelf(on, item); s.box.querySelector('[data-move]')?.click(); await later(); return s; };
+    let s = await moved(piece({ location: 'Shelf B' }));
+    assert.match(s.says, /Drill \(S\/N FXC\) \(now: Shelf B\) Move to Shelf A/);
+    assert.deepEqual(plain(s.did), [['/api/inventory/move', { itemId: 7, locationId: 4, unitId: 1 }], 'moved']);
+    assert.match(shelf(shelfA([]), piece()).says, /Drill \(S\/N FXC\) is already here\./);
+    assert.match(shelf(shelfA([]), piece({ state: 'out', location: null, record: out(1, 'Anna') })).says, /no location yet\) This changes its usual place/);
+    assert.doesNotMatch(shelf(shelfA([]), piece({ location: 'Shelf B' }, { checkedOutCount: 1, availableQuantity: 2 })).says, /This changes its usual place/, 'the others are out, not this one');
+    assert.doesNotMatch(shelf(shelfA([]), piece({ state: 'removed', location: null })).says, /Move to/);
+    s = await moved(drill({ location: 'Shelf B', serials: undefined }));
+    assert.deepEqual(plain(s.did[0]), ['/api/inventory/move', { itemId: 7, locationId: 4 }]);
+});

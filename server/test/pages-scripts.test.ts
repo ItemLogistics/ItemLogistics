@@ -80,7 +80,7 @@ test('the frame links the part of a module in the item window right after the wi
         for (const modules of states) {
             const page = layout(context({ user: {}, roles: [role], modules }), { title: 'T', active: null, body: html`` }).toString();
             const scripts = [...page.matchAll(/<script src="\/js\/([\w-]+)\.js/g)].map((m) => m[1]!), window = scripts.indexOf('item-panel');
-            const linked = parts.filter((key) => modules[key]).map((key) => `item-${key}`);
+            const linked = [...parts.filter((key) => modules[key]).map((key) => `item-${key}`), 'item-units'];    // the serial numbers belong to no module
             assert.ok(window > 0);
             assert.deepEqual(scripts.slice(window + 1, window + 1 + linked.length), linked, JSON.stringify(modules));
             assert.equal(scripts.filter((name) => name.startsWith('item-') && !['item-level', 'item-panel'].includes(name)).length, linked.length, JSON.stringify(modules));
@@ -198,7 +198,7 @@ test('the Terminal: its scripts in their order, site.js before every one that ch
                 return src.startsWith('/i18n/') ? 'i18n' : src;
             });
             assert.deepEqual(scripts, ['/js/theme.js', ...(lang === 'en' ? [] : ['i18n']), '/js/i18n.js', 'json', '/lib/bootstrap/js/bootstrap.bundle.min.js',
-                ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'client-pick', 'scan-pieces', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
+                ...['app-config', 'barcode-scanner', 'site', 'tag-input', 'location-card', 'unit-card', 'check-in-undo', 'client-pick', 'scan-pieces', 'scan-list-core', 'scan-list', 'scan-keys', 'scan-feedback',
                     'scan-several', 'terminal-item', 'terminal-kits', 'terminal', 'pwa'].map((name) => `/js/${name}.js`)]);
             for (const src of scripts.slice(0, scripts.indexOf('/js/site.js')).filter((s) => s.startsWith('/js/')))
                 assert.equal(changes(readFileSync(webPath(src), 'utf8')), false, src);

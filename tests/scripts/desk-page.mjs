@@ -54,7 +54,7 @@ export function desk(answers = {}, { mayBook = true, view } = {}) {
             mayLeave(go, id) { if (!page.typed) return true; log.push(id ? `item ${id} waits` : 'typed'); page.goOn = go; page.waiting = id ? { id, at: now, waits: true } : null; if (id) page.shownAt = -Infinity; return false; }, wide: () => log.push('wide')
         },
         shownAt: -Infinity, typed: false, waiting: null, _detailModal: { hide() { page.hideItem(); } },
-        openItemModal: async id => { if (id !== page._currentItemId && !page.itemView.mayLeave(() => page.openItemModal(id), id)) return; page.waiting = null; log.push(`item ${id}`); page.shownAt = now; page._currentItemId = id; if (win && !win.isShown) { win.isShown = true; tell('document', 'show.bs.modal', { target: win }); later(() => tell('document', 'shown.bs.modal', { target: win }), FADE); } },
+        openItemModal: async (id, how) => { if (id !== page._currentItemId && !page.itemView.mayLeave(() => page.openItemModal(id), id)) return; page.waiting = null; log.push(`item ${id}${how?.unit ? ` piece ${how.unit.id}` : ''}`); page.shownAt = now; page._currentItemId = id; if (win && !win.isShown) { win.isShown = true; tell('document', 'show.bs.modal', { target: win }); later(() => tell('document', 'shown.bs.modal', { target: win }), FADE); } },
         hideItem() { tell('document', 'hide.bs.modal', { target: win }); win.isShown = false; later(() => { page._currentItemId = null; tell('document', 'hidden.bs.modal', { target: win }); }, FADE); },
         itemStatus: async (id, piece) => ({ id, piece }), bookFor: hit => { if (!page.form) return false; log.push('for ' + hit.displayName); return true; },
         // kept-client.js: let go of by hand `letGo` times

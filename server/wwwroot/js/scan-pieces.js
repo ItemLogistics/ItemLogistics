@@ -34,6 +34,7 @@ window.scanPieces = (function () {
                 : other ? t('Return from {0}. Usual place becomes {1}', record.checkedOutBy, place.name) : t('Return from {0}', record.checkedOutBy) };
     }
 
+    // Why a free piece cannot be handed out while nothing of its item is available
     function notThere(item) {
         return item.serials.outWithout > 0
             ? t('S/N {0} cannot be handed out: nothing of {1} is available. Return the piece first.', item.unit.serialNumber, item.name)
@@ -90,5 +91,5 @@ window.scanPieces = (function () {
     }
     function lessText(row) { return row.less ? t('Less by {0}: in the list by serial number.', row.less) : ''; }
 
-    return { title: title, same: same, meaning: meaning, lower: lower, lessText: lessText };
+    return { title: title, same: same, fits: fits, notThere: notThere, meaning: meaning, lower: lower, lessText: lessText };
 }());

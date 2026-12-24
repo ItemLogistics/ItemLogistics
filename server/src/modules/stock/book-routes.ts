@@ -2,8 +2,9 @@
 // tests/contract/expected), and the two that only the item window's page handlers had:
 //   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId}
 //   POST /api/inventory/checkin     Admin, Manager, Staff   {recordId, notes, unitId}
-//   POST /api/inventory/checkin/undo   Admin, Manager, Staff   {recordId, checkedInAt, notes}: a return of the last minutes is taken
-//                                   back (#199, stock/reopen.ts); checkedInAt as its answer had it, notes from before it
+//   POST /api/inventory/checkin/undo   Admin, Manager, Staff   {recordId, checkedInAt, notes, unlink}: a return of the last minutes is taken
+//                                   back (#199, stock/reopen.ts); checkedInAt as its answer had it, notes from before it; unlink: the
+//                                   return was sent with a unitId the record did not name yet, which it loses again
 //   POST /api/inventory/lost        Admin, Manager          {recordId, notes}
 //   POST /api/inventory/found       Admin, Manager          {recordId, notes}
 //   POST /api/inventory/writeoff    Admin, Manager          {recordId, notes}
@@ -32,7 +33,7 @@ import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
 
 const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?' } as const;
 const CHECKIN = { recordId: 'int', notes: 'string?', unitId: 'int?' } as const;
-const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?' } as const;
+const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?', unlink: 'bool?' } as const;
 const RECORD = { recordId: 'int', notes: 'string?' } as const;
 const CONSUME = { itemId: 'int', quantity: 'int', notes: 'string?', jobNumber: 'string?', clientId: 'int?' } as const;
 const RESTOCK = { itemId: 'int', quantity: 'int', notes: 'string?' } as const;

@@ -69,7 +69,7 @@
 /* One checkout: who has it, with its link at the right, below it the note and the button */
 .il-out { padding: 10px 0 12px; border-top: 1px solid var(--il-line); }
 h3 + .il-out, h3 + div > .il-out:first-child { padding-top: 2px; border-top: 0; }
-#lost-checkouts-section { margin-top: 20px; }
+#lost-checkouts-section, #serials-section { margin-top: 20px; }
 .il-out-say { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .il-out-say p { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 6px 0; overflow-wrap: anywhere; }
 .il-out-say .btn { flex: none; }

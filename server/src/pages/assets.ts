@@ -26,7 +26,7 @@ export const ASSETS = [
     '/css/accents.css', '/css/dashboard.css', '/css/desk.css', '/css/frame.css', '/css/inventory.css', '/css/item.css', '/css/parts.css', '/css/phone.css', '/css/print.css', '/css/reports.css', '/css/settings.css', '/css/site.css', '/css/ui.css', '/css/windows.css',
     '/js/app-config.js', '/js/barcode-scanner.js', '/js/check-in-undo.js', '/js/client-pick.js', '/js/clients.js', '/js/dashboard-todo.js', '/js/dashboard.js', '/js/desk-field.js', '/js/desk-keys.js', '/js/desk-scan.js', '/js/guide-frame.js',
     '/js/i18n.js', '/js/inventory-add.js', '/js/inventory-book.js', '/js/inventory-detail.js', '/js/inventory-edit.js', '/js/inventory-import.js', '/js/inventory-list.js',
-    '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-level.js', '/js/item-maintenance.js', '/js/item-panel.js', '/js/item-sds.js',
+    '/js/item-cost.js', '/js/item-jobs.js', '/js/item-kits.js', '/js/item-level.js', '/js/item-maintenance.js', '/js/item-panel.js', '/js/item-sds.js', '/js/item-units.js',
     '/js/kept-client.js', '/js/label-sizes.js', '/js/labels.js', '/js/location-card.js', '/js/login.js', '/js/mail-notify.js', '/js/mail-settings.js',
     '/js/metadata-explorer.js', '/js/notifications.js', '/js/own-number.js', '/js/phone-bar.js', '/js/public-view.js', '/js/pwa.js',
     '/js/reports-forecast.js', '/js/reports-reconcile.js', '/js/reports-valuation.js', '/js/reports.js',
@@ -36,7 +36,7 @@ export const ASSETS = [
     '/js/settings-info.js', '/js/settings-locations.js', '/js/settings-lookups.js', '/js/settings-network.js', '/js/settings-numbers.js', '/js/settings-public-view.js',
     '/js/settings-sds.js', '/js/settings-users.js', '/js/settings-vendors.js', '/js/settings-webhooks.js',
     '/js/setup-zone.js', '/js/site.js', '/js/sku-scanner.js', '/js/tag-input.js',
-    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/upc-lookup.js',
+    '/js/terminal-item.js', '/js/terminal-kits.js', '/js/terminal.js', '/js/theme.js', '/js/unit-card.js', '/js/upc-lookup.js',
 ] as const;
 
 export type AssetPath = (typeof ASSETS)[number];

@@ -65,6 +65,17 @@ test('undone, the page shows it: the row of the inventory and the item beside it
     assert.deepEqual([await w.undo(), w.did], ['Too late', ['/api/inventory/item/5', 'changed 5']], 'refused, something else has changed');
 });
 
+test('the return said which piece it was: its way back takes that away again, and only then it says so', async () => {
+    for (const isLinked of [true, false]) {
+        const w = desk(), offers = [];
+        w.page.serialText = record => 'S/N ' + record.unit.serialNumber; w.page.offerUndo = offer => offers.push(offer);
+        w.page.offerPieceUndo({ id: 7, inventoryItemId: 5, checkedInAt: OFFER.checkedInAt, notes: null, unit: { id: 1, serialNumber: 'FXC' } }, 'Drill', false, isLinked);
+        assert.equal(offers[0].name, 'Drill (S/N FXC)');
+        await w.page.undoCheckIn(offers[0]);
+        assert.deepEqual(w.sent[0][1], { recordId: 7, checkedInAt: OFFER.checkedInAt, notes: null, ...(isLinked ? { unlink: true } : {}) });
+    }
+});
+
 test('the message stays for 8 seconds, on the next page for the rest of them', () => {
     const { page, kept } = desk(), delays = [];
     page.bootstrap = { Toast: class { constructor(el, { delay }) { delays.push(delay); } show() {} } };

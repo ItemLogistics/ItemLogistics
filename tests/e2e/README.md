@@ -155,6 +155,12 @@ list, out, back, into check and onto a shelf; a box with both labels counts once
 got its number asks where it was; a booking without an answer still knows its piece after a reload and "Discard". A number
 that two items share is chosen on the Terminal, and there and in the scan window a camera with a replaced barcode detector
 reads a box without a number and then one with both labels: two pieces.
+`t-serial-card` covers one such piece (#10) on its card in the scan window and on the Terminal, and in the view of its item:
+where it is, who has it and who had it; the one from Anna back with one scan and one tap, and undone, so that it can be somebody
+else's; into check and out of it with the labels of the places; lost, found, and which piece was lost; handed out from the list of
+the item, also while that list cannot be read; the label of an item whose pieces all have a number asks for it, also
+from a camera with a replaced barcode detector, which goes on past the label it has read; a serial number in the mode "Name";
+the label of a shelf with only single pieces; Staff, a Viewer, German, and a phone, where no keyboard opens.
 `t-item-parts` opens a tool, a consumable and a kit in the item view (beside the list and as the window over another page) and the edit window with every module on, with every
 module off, and with each of kits, sds, cost, maintenance and jobs alone (#49): only the scripts and the tabs of the
 modules that are on are there, no script fails, and nothing asks for a module that is off. Alone, each module does its
