@@ -2,6 +2,8 @@
 // tests/contract/expected), and the two that only the item window's page handlers had:
 //   POST /api/inventory/checkout    Admin, Manager, Staff   {itemId, checkedOutBy, quantity, notes, clientId, jobNumber, unitId}
 //   POST /api/inventory/checkin     Admin, Manager, Staff   {recordId, notes, unitId}
+//   POST /api/inventory/checkin/undo   Admin, Manager, Staff   {recordId, checkedInAt, notes}: a return of the last minutes is taken
+//                                   back (#199, stock/reopen.ts); checkedInAt as its answer had it, notes from before it
 //   POST /api/inventory/lost        Admin, Manager          {recordId, notes}
 //   POST /api/inventory/found       Admin, Manager          {recordId, notes}
 //   POST /api/inventory/writeoff    Admin, Manager          {recordId, notes}
@@ -24,11 +26,13 @@ import { recordJson } from '../../stock/dto.ts';
 import { moveItem, setUnitPlace } from '../../stock/item-location.ts';
 import { putInside } from '../../stock/locations.ts';
 import { checkIn, checkOut, linkRecord, markFound, markLost, writeOff, type Booked } from '../../stock/records.ts';
+import { reopen } from '../../stock/reopen.ts';
 import type { Texts } from '../texts/catalog.ts';
 import { bookingRoutes, STAFF, WRITERS } from './booking.ts';
 
 const CHECKOUT = { itemId: 'int', checkedOutBy: 'string?', quantity: 'int', notes: 'string?', clientId: 'int?', jobNumber: 'string?', unitId: 'int?' } as const;
 const CHECKIN = { recordId: 'int', notes: 'string?', unitId: 'int?' } as const;
+const REOPEN = { recordId: 'int', checkedInAt: 'string?', notes: 'string?' } as const;
 const RECORD = { recordId: 'int', notes: 'string?' } as const;
 const CONSUME = { itemId: 'int', quantity: 'int', notes: 'string?', jobNumber: 'string?', clientId: 'int?' } as const;
 const RESTOCK = { itemId: 'int', quantity: 'int', notes: 'string?' } as const;
@@ -37,11 +41,15 @@ const PUT = { id: 'int', parentId: 'int' } as const;
 const LINK = { id: 'int', recordId: 'int' } as const;
 
 const recordOf = ({ record, item }: Booked): Json => recordJson(record, item.name);
+/** Only the return of a piece that belongs to a kit has kitCheckoutId, at the end: it cannot be undone, so the page does not offer it. */
+const returnOf = ({ record, item }: Booked): Json =>
+    ({ ...(recordJson(record, item.name) as object), ...(record.kitCheckoutId === null ? {} : { kitCheckoutId: record.kitCheckoutId }) });
 
 export function registerBookRoutes(app: Hono, db: DbAccess | null, texts: Texts, now: () => number, log: Log): void {
     const route = bookingRoutes(app, db, texts, now, log);
     route('/api/inventory/checkout', STAFF, CHECKOUT, (change, input) => recordOf(checkOut(change, input)));
-    route('/api/inventory/checkin', STAFF, CHECKIN, (change, input) => recordOf(checkIn(change, input.recordId, input.notes, { unitId: input.unitId })));
+    route('/api/inventory/checkin', STAFF, CHECKIN, (change, input) => returnOf(checkIn(change, input.recordId, input.notes, { unitId: input.unitId })));
+    route('/api/inventory/checkin/undo', STAFF, REOPEN, (change, input) => recordOf(reopen(change, input)));
     route('/api/inventory/lost', WRITERS, RECORD, (change, input) => recordOf(markLost(change, input.recordId, input.notes)));
     route('/api/inventory/found', WRITERS, RECORD, (change, input) => recordOf(markFound(change, input.recordId, input.notes)));
     route('/api/inventory/writeoff', WRITERS, RECORD, (change, input) => recordOf(writeOff(change, input.recordId, input.notes)));

@@ -66,11 +66,13 @@ async function forItem(what, work, { lock = what, once = false, fields = {}, aft
         await work({
             id, isOpen, booking: mine,
             // message: null for a booking that shows its result in another way. The list behind the window is loaded again when it closes.
-            async done(message) {
+            // offer: a toast that says it as well, with "Undo".
+            async done(message, offer) {
                 _needsReload = true;
                 mine.said = message ?? t('Changes saved.');
                 mine.isOn = once;
-                if (!isOpen()) { showToast(late(mine.said)); return; }
+                if (offer) offerUndo(offer, isOpen());
+                if (!isOpen()) { if (!offer) showToast(late(mine.said)); return; }
                 if (isOther()) showAlert('modal-alert', before(mine.said), 'info');
                 else {
                     resetFields(fields);
@@ -167,7 +169,15 @@ function bookRecord(action, recordId, field, done, failed) {
     }, { lock: `record ${recordId}`, once: true });
 }
 
-function handleCheckIn(recordId, check) { return bookRecord('checkin', recordId, 'ci-notes-', check ? t('Back in stock.') : t('Checked in successfully.'), t('Check in failed.')); }
+// A return, with "Undo" (check-in-undo.js)
+function handleCheckIn(recordId, check) {
+    return forItem(`checkin ${recordId}`, async item => {
+        const typed = (document.getElementById('ci-notes-' + recordId)?.value || '').trim(), { name, activeCheckouts } = _currentItemData;
+        const before = activeCheckouts?.find(c => c.id === recordId)?.notes, res = await bookItem('checkin', { recordId, notes: typed });
+        if (res.success) await item.done(check ? t('Back in stock.') : t('Checked in successfully.'), undoOffer(res.answer, { name, check, typed, before }));
+        else item.failed(res.error || t('Check in failed.'));
+    }, { lock: `record ${recordId}`, once: true });
+}
 function handleMarkLost(recordId) { return bookRecord('lost', recordId, 'ci-notes-', t('Marked as lost.'), t('Action failed.')); }
 function handleMarkFound(recordId) { return bookRecord('found', recordId, 'found-notes-', t('Marked as found.'), t('Action failed.')); }
 
@@ -265,9 +275,11 @@ window.handleKitCheckin = async function (kitCheckoutId) {
     kits.countDialog(kitCheckoutId, meta.mode || 'used', meta.lines);
 };
 
-// A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has.
+// A booking (server/src/modules/stock/book-routes.ts). An empty field is sent as none, so a record keeps the note it has. answer: the
+// record; undefined for a booking without one.
 async function bookItem(action, data) {
     for (const name of ['notes', 'jobNumber']) if (data[name] === '') data[name] = null;
-    try { await apiSend('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg }; }
-    return { success: true };
+    let res;
+    try { res = await apiSend('/api/inventory/' + action, data); } catch (msg) { return { success: false, error: msg }; }
+    return { success: true, answer: await res.json().catch(() => undefined) };
 }

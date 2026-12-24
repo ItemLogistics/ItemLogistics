@@ -46,6 +46,7 @@ function signedInTail(ctx: PageContext, active: Active | null, flags: FrameFlags
     ${flags.numbersOn ? html`<script src="${a.asset('/js/own-number.js')}"></script>` : ''}
     <script src="${a.asset('/js/client-pick.js')}"></script>
     <script src="${a.asset('/js/item-level.js')}"></script>
+    <script src="${a.asset('/js/check-in-undo.js')}"></script>
     <script src="${a.asset('/js/inventory-book.js')}"></script>
     <script src="${a.asset('/js/inventory-edit.js')}"></script>
     <script src="${a.asset('/js/inventory-detail.js')}"></script>

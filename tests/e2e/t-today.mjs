@@ -1,9 +1,10 @@
 // t-today.mjs <port>: "To do today" on the overview (#199, U4a; #197). Each action once: a return with and without a note, the
-// release from check, "Refill" and "Send Out" into the item window. A double click books once; a row somebody else has booked
-// says so and goes, and what was typed in the other rows stays; without a connection the row says so and works again after. A
-// kit with two members is one row and comes back as a whole. Of 101 overdue rows Staff sees 100, and the link shows the item of
-// the last. What is away for maintenance is not listed. A Viewer has no button. The rows are reached with the keys.
-import { open, ok, summary, addUsers, apiPost, watchCalls, settled, until, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+// release from check, both taken back by the row, the message and the keyboard (U8), "Refill" and "Send Out" into the item window.
+// A double click books once; a row somebody else has booked says so and goes, and what was typed in the other rows stays; without a
+// connection the row says so and works again after. A kit with two members is one row and comes back as a whole. Of 101 overdue
+// rows Staff sees 100, and the link shows the item of the last. What is away for maintenance is not listed. A Viewer has no button.
+// The rows are reached with the keys.
+import { open, ok, summary, addUsers, apiPost, watchCalls, watchToasts, toasts, settled, until, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
 import { scanKeys, sendKeys } from './keys.mjs';
 const port = +process.argv[2], O = out(port), DAY = 864e5;
 const file = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
@@ -24,7 +25,7 @@ const lend = (id, days, { by = 'Anna Weber', quantity = 1, notes = null, kit = n
   return db('insert into CheckoutRecords (InventoryItemId,CheckedOutBy,Quantity,CheckedOutAt,IsLost,Notes,KitCheckoutId) values (?,?,?,?,0,?,?)', id, by, quantity, ago(days), notes, kit);
 };
 const lent = (name, days, more) => lend(item(name, 1, 5), days, more);
-const plain = lent('Today Plain', 30, { notes: 'take care' }), noted = lent('Today Noted', 29), twice = lent('Today Twice', 28, { quantity: 2 });
+const plain = lent('Today Plain', 30, { notes: 'take care' }), noted = lent('Today Noted', 29, { notes: 'two keys' }), twice = lent('Today Twice', 28, { quantity: 2 });
 const stale = lent('Today Stale', 27), typed = lent('Today Typed', 26), offline = lent('Today Offline', 25), byKey = lent('Today Key', 24), scanned = lent('Today Scanned', 23);
 lent('Today Recent', 2);
 const kit = item('Today Kit', 2, 0), parts = [item('Today Part A', 1, 3), item('Today Part B', 1, 3)];
@@ -32,17 +33,20 @@ for (const part of parts) db('insert into KitComponents (KitItemId,ComponentItem
 const kitOut = db("insert into KitCheckouts (KitItemId,CheckedOutBy,Quantity,CheckedOutAt,IsLost,NeedsReconciliation) values (?,'Anna Weber',1,?,0,0)", kit, ago(12));
 for (const part of parts) lend(part, 12, { kit: kitOut });
 const checked = lent('Today Checked', 3, { quantity: 2, by: 'In check: Today Returns' });
-db('insert into CheckRecords (CheckoutRecordId,LocationId) values (?,?)', checked, db("insert into Locations (Name) values ('Today Returns')"));
+const returns = db("insert into Locations (Name) values ('Today Returns')"); db('insert into CheckPlaces (LocationId) values (?)', returns);
+db('insert into CheckRecords (CheckoutRecordId,LocationId) values (?,?)', checked, returns);
 item('Today Salve', 0, 4, { ExpiryDate: day(-3) }); item('Today Tape', 0, 1, { MinimumQuantity: 6 });
 const saw = item('Today Saw', 1, 2), away = item('Today Away', 1, 1, { OutForMaintenanceCount: 1 });
 for (const id of [saw, away]) db('insert into MaintenanceSchedules (InventoryItemId,LastMaintainedDate,IntervalValue,IntervalUnit,UpdatedAt) values (?,?,1,1,?)', id, day(-60), ago(0));
 db('insert into MaintenanceVisits (InventoryItemId,Quantity,OutForMaintenanceAt) values (?,1,?)', away, ago(1));
 
-const { browser, context, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls });
+const { browser, context, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: async c => { await watchCalls(c); await watchToasts(c); } });
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 const record = id => db('select CheckedInAt back, Notes notes from CheckoutRecords where Id=?', id)[0];
 const row = (name, on = page) => on.locator('.il-job').filter({ has: on.locator('.il-open b', { hasText: new RegExp(`^${name}$`) }) });
 const said = async name => (await row(name).innerText()).replace(/\s+/g, ' ').trim();
+// What stands below the name
+const told = name => row(name).locator('.il-open small').innerText();
 const count = async (state, on = page) => Number(await on.locator(`#todo-list [data-fresh=${state}]`).innerText());
 const figure = async () => Number(await page.locator('.il-sums a').last().locator('.il-num').innerText());
 const button = (name, text, on = page) => row(name, on).getByRole('button', { name: `${text}: ${name}`, exact: true });
@@ -53,6 +57,11 @@ const closed = async () => {
   await until(() => page.evaluate(() => !!document.activeElement.closest('.modal'))); await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.body.classList.contains('modal-open') && !document.querySelector('.modal.show'));
 };
+
+// "Undo" counts from a moment after it came in, so it is pressed until it works; not while its answer is on its way
+const pressIt = (it, isDone) => until(async () => { if (await it.and(page.locator(':enabled')).count()) await it.click({ timeout: 2000 }).catch(() => {}); return isDone(); });
+const pressUndo = (name, isDone) => pressIt(button(name, 'Undo'), isDone);
+const UNDO = '**/api/inventory/checkin/undo';
 
 // Keys at fixed times, gap ms apart, Enter `end` ms after the last one; done once the next key is later than these by more than 300 ms
 const keysAt = async (code, gap, end = gap) => {
@@ -81,13 +90,49 @@ await page.setViewportSize({ width: 1360, height: 900 });
 const place = () => row('Today Plain').evaluate(el => [...el.parentElement.children].indexOf(el)), before = await place();
 await button('Today Plain', 'Check In').click(); await settled(page);
 ok(record(plain).back && record(plain).notes === 'take care', 'a return without a note keeps the note of the checkout', record(plain));
-ok(/Today Plain Checked in\.$/.test(await said('Today Plain')) && await place() === before, 'the row says so and stays where it is', await said('Today Plain'));
+ok(await told('Today Plain') === 'Checked in.' && await place() === before, 'the row says so and stays where it is', await said('Today Plain'));
 ok(await count('late') === 8 && await figure() === 11 && !await row('Today Plain').getByRole('button', { name: /Check In/ }).count(), 'the numbers are read again', [await count('late'), await figure()]);
 await button('Today Noted', 'Notes').click(); await keysAt('cable torn', 60, 400);
 ok(await until(() => record(noted).back) && record(noted).notes === 'cable torn', 'a note, sent with Enter', record(noted)); await settled(page);
 await button('Today Twice', 'Check In').dblclick(); await settled(page);
 const times = db("select count(*) n from ActivityLogs where Action='CheckIn' and Details like '%Today Twice%'")[0].n;
 ok(times === 1 && !await page.locator('.modal.show').count() && record(twice).back, 'a double click books once and opens nothing', times);
+
+// ── Taken back ──
+const undoOf = name => button(name, 'Undo'), message = name => page.locator('#toast-container [data-undone]', { hasText: name });
+const undoneLines = name => db("select count(*) n from ActivityLogs where Action='CheckInUndone' and Details like ?", `%${name}%`)[0].n;
+ok(await undoOf('Today Plain').count() === 1 && record(twice).back, 'a row that is done has "Undo", which the second click of the double click did not press');
+const shownBefore = await count('late'); await toasts(page);
+await pressUndo('Today Noted', () => !record(noted).back); await settled(page);
+ok(!record(noted).back && record(noted).notes === 'two keys' && await count('late') === shownBefore + 1, 'undone it is out again, with the note from before the return', record(noted));
+ok(await row('Today Noted').locator('.il-remark').inputValue() === 'cable torn' && await button('Today Noted', 'Check In').isEnabled(), 'the row is as it was, what was typed too', await said('Today Noted'));
+const heard = await toasts(page); ok(heard.join() === 'Today Noted: Check-in undone.' && !await message('Today Noted').count(), 'a message says it, the one with "Undo" is gone', heard);
+ok(await undoOf('Today Plain').count() === 1, 'the other rows that are done keep theirs');
+await until(async () => { await button('Today Noted', 'Check In').click({ timeout: 2000 }).catch(() => {}); return record(noted).back; }); await settled(page);
+ok(record(noted).notes === 'cable torn' && await message('Today Noted').count() === 1, 'returned again', record(noted));
+// By the message, pressed twice; a click right after it came in still belongs to the return
+await until(async () => { await message('Today Noted').locator('[data-undo]').dblclick({ timeout: 2000 }).catch(() => {}); return !record(noted).back; }); await settled(page);
+ok(undoneLines('Today Noted') === 2 && await button('Today Noted', 'Check In').count() === 1 && record(noted).notes === 'two keys', 'the message undoes it as well, once', [undoneLines('Today Noted'), record(noted)]);
+await until(async () => { await button('Today Noted', 'Check In').click({ timeout: 2000 }).catch(() => {}); return record(noted).back; }); await settled(page);
+// The answer got lost: the row looks whether it is undone, and is as it was
+await page.route(UNDO, async route => { await route.fetch(); await route.abort(); });
+await pressUndo('Today Plain', () => !record(plain).back); await settled(page); await page.unroute(UNDO);
+ok(!record(plain).back && await button('Today Plain', 'Check In').count() === 1 && !await row('Today Plain').locator('.il-wrong').count() && !await message('Today Plain').count(), 'the answer lost, the row shows that it is undone', await said('Today Plain'));
+await until(async () => { await button('Today Plain', 'Check In').click({ timeout: 2000 }).catch(() => {}); return record(plain).back; }); await settled(page);
+// Pressed in the message and in the row, and then without an answer: both say so, and both can be pressed again
+let asked = 0, letGo; const held = new Promise(done => { letGo = done; });
+await page.route(UNDO, async route => { asked++; await held; await route.abort(); });
+const inMessage = message('Today Plain').locator('[data-undo]'); await toasts(page);
+await pressIt(inMessage, () => asked); await pressIt(undoOf('Today Plain'), () => undoOf('Today Plain').isDisabled()); letGo();
+await until(() => row('Today Plain').locator('.il-wrong').count()); await settled(page); const lost = await toasts(page);
+ok(asked === 1 && lost.length === 1 && lost[0].startsWith('Today Plain: ') && await inMessage.isEnabled() && await undoOf('Today Plain').isEnabled() && record(plain).back, 'pressed at two places and refused, both can be pressed again', [asked, lost, await said('Today Plain')]);
+await page.unroute(UNDO); await pressUndo('Today Plain', () => !record(plain).back); await settled(page); ok(await button('Today Plain', 'Check In').count() === 1, 'which undoes it');
+await until(async () => { await button('Today Plain', 'Check In').click({ timeout: 2000 }).catch(() => {}); return record(plain).back; }); await settled(page);
+// Too late: exactly this return, but 11 minutes ago, for the page as well. The row says so
+const old = new Date(Math.floor(Date.now() / 1000) * 1000 - 11 * 6e4 + 123); db('update CheckoutRecords set CheckedInAt=? where Id=?', stamp(+old), twice);
+await page.route(UNDO, route => route.continue({ postData: { ...route.request().postDataJSON(), checkedInAt: old.toISOString() } }));
+await undoOf('Today Twice').click(); await until(() => row('Today Twice').locator('.il-wrong').count()); await settled(page); await page.unroute(UNDO);
+ok((await said('Today Twice')).includes('This check-in can no longer be undone.') && record(twice).back, 'too late, and the row says so', await said('Today Twice'));
 
 // ── Somebody else was faster ──
 await button('Today Typed', 'Notes').click(); await row('Today Typed').locator('.il-remark').fill('half a note');
@@ -106,7 +151,7 @@ const press = (name, done) => until(async () => { await button(name, 'Check In')
 await context.setOffline(true); await press('Today Offline', () => row('Today Offline').locator('.il-wrong').count());
 ok(await button('Today Offline', 'Check In').isEnabled() && !record(offline).back, 'without a connection the row says so and can be tried again', await row('Today Offline').locator('.il-wrong').innerText());
 await context.setOffline(false); await press('Today Offline', () => record(offline).back); await settled(page);
-ok(!await row('Today Offline').locator('.il-wrong').count() && (await said('Today Offline')).endsWith('Checked in.'), 'and works once it is back');
+ok(!await row('Today Offline').locator('.il-wrong').count() && await told('Today Offline') === 'Checked in.', 'and works once it is back');
 
 // ── Keys ──
 await page.goto('/'); await settled(page); const names = await page.locator('#todo .il-open b').allInnerTexts();
@@ -116,6 +161,11 @@ await page.keyboard.press('Enter'); ok(await until(async () => await title.count
 await closed(); ok(await focused() === names[0], 'closed, the cursor is on its name again', await focused());
 await button('Today Key', 'Check In').focus(); await page.keyboard.press('Enter'); await settled(page);
 ok(record(byKey).back && await focused() === 'Today Key', 'booked with the key, the cursor is on the name', await focused());
+// Once, and later than the moment in which it still belongs to the one before
+const pressKey = async text => { const at = Date.now(); await until(() => Date.now() > at + 900); await button('Today Key', text).focus(); await page.keyboard.press('Enter'); };
+await pressKey('Undo'); await until(() => !record(byKey).back); await settled(page);
+ok(!record(byKey).back && await until(async () => await focused() === 'Today Key'), 'undone with the key, it is there again, with the cursor', await focused());
+await pressKey('Check In'); await until(() => record(byKey).back); await settled(page);
 await button('Today Scanned', 'Notes').click(); await scanKeys(page, '4006381333931'); await until(async () => await page.inputValue('#desk-q') === '4006381333931'); await settled(page);
 ok(!record(scanned).back && !await row('Today Scanned').locator('.il-remark').inputValue(), 'a scan into the note books nothing and is no note');
 const remark = row('Today Scanned').locator('.il-remark'), hint = async () => await row('Today Scanned').locator('.il-wrong').count() ? row('Today Scanned').locator('.il-wrong').innerText() : '';
@@ -127,14 +177,18 @@ for (const [code, gap] of [['4006381', 60], ['42', 8]]) {
 await page.route('**/api/inventory/checkin', async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
 await remark.fill('by hand'); await page.keyboard.press('Enter'); await keysAt('99', 8);
 ok(await until(() => record(scanned).back) && record(scanned).notes === 'by hand', 'which books', record(scanned)); await settled(page); await page.unroute('**/api/inventory/checkin');
-ok(await until(async () => (await said('Today Scanned')).endsWith('Checked in. · by hand')) && !await hint(), 'and an Enter while it is on its way leaves no hint', [await said('Today Scanned'), await hint()]);
+ok(await until(async () => await told('Today Scanned') === 'Checked in. · by hand') && !await hint(), 'and an Enter while it is on its way leaves no hint', [await said('Today Scanned'), await hint()]);
 await button('Today Typed', 'Notes').click(); await row('Today Typed').locator('.il-remark').fill('put away'); await page.keyboard.press('Escape');
 await button('Today Typed', 'Check In').click(); ok(await until(() => record(typed).back) && record(typed).notes === null, 'a note that was put away is not sent', record(typed)); await settled(page);
 
 // ── Check, refill, maintenance ──
 await page.goto('/'); await settled(page);
 await button('Today Checked', 'OK, back to stock').click(); await settled(page);
-ok(record(checked).back && (await said('Today Checked')).endsWith('Back in stock.') && await count('check') === 0, 'released from check', await said('Today Checked'));
+ok(record(checked).back && await told('Today Checked') === 'Back in stock.' && await count('check') === 0, 'released from check', await said('Today Checked'));
+await page.screenshot({ path: O + 'today-undo.png' });
+await toasts(page); await pressUndo('Today Checked', () => !record(checked).back); await settled(page);
+ok(await count('check') === 1 && await button('Today Checked', 'OK, back to stock').count() === 1 && (await toasts(page)).join() === 'Today Checked: In check again.', 'and in check again', await said('Today Checked'));
+await until(async () => { await button('Today Checked', 'OK, back to stock').click({ timeout: 2000 }).catch(() => {}); return record(checked).back; }); await settled(page);
 await button('Today Tape', 'Refill').click(); ok(await inWindow('adjust-qty') && await title.innerText() === 'Today Tape', '"Refill" opens the item at its quantity'); await closed();
 await button('Today Saw', 'Send Out').click(); ok(await inWindow('view-tab-maintenance-btn') && await page.locator('#view-pane-maintenance.active').count() === 1, '"Send Out" opens the maintenance of the item'); await closed();
 

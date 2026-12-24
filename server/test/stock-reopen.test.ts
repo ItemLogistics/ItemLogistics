@@ -1,0 +1,162 @@
+// A return is taken back (src/stock/reopen.ts, #199): the counters, the record and its note are those from before it, the log keeps
+// both, a receiver gets the checkout again, and a released piece is in check again without any message. Every rule that refuses:
+// another return, too late, sent twice, taken again, lost, written off, a kit, a return into a check place, a piece with a serial
+// number that is out again, pieces that all have a number by now, an item that is gone or no longer reusable, and a check place
+// that is none any more.
+import assert from 'node:assert/strict';
+import { apiDate } from '../src/lib/answers.ts';
+import { checkInKit, checkOutKit } from '../src/modules/kits/kit-book.ts';
+import { sendOut } from '../src/modules/maintenance/maintenance.ts';
+import { createLocation, deleteLocation, renameLocation, setCheckPlace } from '../src/stock/locations.ts';
+import { checkIn, checkOut } from '../src/stock/records.ts';
+import { reopen, UNDO_MS } from '../src/stock/reopen.ts';
+import { NOW } from './signin-helpers.ts';
+import { ALEX, NOW_TEXT, rows, sql } from './stock-helpers.ts';
+import { AT } from './stock-read-helpers.ts';
+import { books, type Pieces } from './unit-helpers.ts';
+
+const NO = 'This check-in can no longer be undone.';
+const SAID = apiDate(NOW_TEXT);
+const undo = (s: Pieces, recordId: number, { now, ...more }: { notes?: string | null; checkedInAt?: string | null; now?: number } = {}) =>
+    s.book((c) => reopen(c, { recordId, checkedInAt: SAID, notes: null, ...more }), now === undefined ? {} : { now });
+const refuses = (s: Pieces, recordId: number, more = {}): Promise<void> => s.refuses(() => undo(s, recordId, more), NO);
+const row = (s: Pieces, id: number) => rows(s.file, 'SELECT * FROM CheckoutRecords WHERE Id = ?', id)[0]!;
+
+books('a return is taken back: the record, its note and the counters are as before, the log keeps both, a receiver hears of it', async (s) => {
+    const drill = s.reusable('Drill', 5, 'DR-1');
+    const { record } = await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Sam', quantity: 2, notes: 'with case', jobNumber: 'J-7' }));
+    const before = row(s, record.id), counters = s.counters(drill);
+    const back = await s.book((c) => checkIn(c, record.id, 'case torn'));
+    assert.deepEqual([s.counters(drill).checkedOut, row(s, record.id)['Notes']], [0, 'case torn']);
+    s.fresh();
+    // The time as the answer of a real return has it
+    const { record: open } = await undo(s, record.id, { checkedInAt: apiDate(back.record.checkedInAt), notes: 'with case' });
+    assert.deepEqual([open.checkedInAt, row(s, record.id), s.counters(drill)], [null, before, counters]);
+    assert.deepEqual(s.logs().map((l) => [l['Username'], l['Action'], l['Details']]), [[ALEX.username, 'CheckInUndone', "'Sam' has 2x 'Drill' again"]]);
+    assert.deepEqual(s.messages(), [['event', 'item.checkout',
+        { item: { id: drill, name: 'Drill', sku: 'DR-1', quantity: 5 }, actor: 'alex', checkedOutBy: 'Sam', quantity: 2, undone: true }]]);
+    // Sent twice, the second one finds it open. It can come back and be undone again
+    await refuses(s, record.id);
+    await s.back(record.id);
+    await undo(s, record.id);
+    assert.equal(s.counters(drill).checkedOut, 2);
+});
+
+books('a release is taken back: in check again at its place, and nobody is told, as nobody was told of the release', async (s) => {
+    const drill = s.reusable('Drill', 3), a = s.add(drill, 'A');
+    await s.check(drill, 2);
+    const held = Number(s.records(drill)[0]![0]), marks = () => rows(s.file, 'SELECT * FROM CheckRecords');
+    const before = [row(s, held), s.counters(drill), marks()];
+    await s.back(held);
+    s.fresh();
+    await undo(s, held);
+    assert.deepEqual([row(s, held), s.counters(drill), marks()], before);
+    assert.deepEqual([s.details(), s.messages()], [["2x 'Drill' in check again at 'Returns'"], []]);
+    assert.equal(s.unit(a)['RetiredAt'], null);
+});
+
+books('a release is taken back after its check place was changed: under its new name, and not at a place that is none any more', async (s) => {
+    const drill = s.reusable('Drill', 3);
+    await s.check(drill, 2);
+    const held = Number(s.records(drill)[0]![0]), at = Number(rows(s.file, 'SELECT LocationId FROM CheckRecords')[0]!['LocationId']);
+    await s.back(held);
+    await s.book((c) => renameLocation(c, at, 'Bench', null));
+    s.fresh();
+    const { record } = await undo(s, held);
+    assert.deepEqual([record.checkedOutBy, row(s, held)['CheckedOutBy'], s.details()], ['In check: Bench', 'In check: Bench', ["2x 'Drill' in check again at 'Bench'"]]);
+    // Put together with another check place: there
+    await s.back(held);
+    await s.book((c) => createLocation(c, 'Desk'));
+    const desk = Number(rows(s.file, "SELECT Id FROM Locations WHERE Name = 'Desk'")[0]!['Id']);
+    await s.book((c) => setCheckPlace(c, desk, true, null));
+    await s.book((c) => renameLocation(c, at, 'Desk', desk));
+    await undo(s, held);
+    assert.deepEqual([row(s, held)['CheckedOutBy'], rows(s.file, 'SELECT LocationId FROM CheckRecords')[0]!['LocationId']], ['In check: Desk', desk]);
+    // An ordinary location again, and then deleted: while the pieces were in check there, both are refused
+    await s.back(held);
+    await s.book((c) => setCheckPlace(c, desk, false, null));
+    await refuses(s, held);
+    await s.book((c) => deleteLocation(c, desk, 0));
+    await refuses(s, held);
+});
+
+books('only this return, and only for ten minutes', async (s) => {
+    const drill = s.reusable('Drill', 5), id = await s.out(drill);
+    await refuses(s, id);    // still out
+    await s.back(id);
+    for (const checkedInAt of [null, '', NOW_TEXT, '2026-12-15T12:00:00.001Z']) await refuses(s, id, { checkedInAt });
+    await s.refuses(() => undo(s, 999), 'Checkout record not found.');
+    await refuses(s, id, { now: NOW + UNDO_MS + 1 });
+    await undo(s, id, { now: NOW + UNDO_MS });
+});
+
+books('lost, written off, and the pieces of a kit stay as they are', async (s) => {
+    const drill = s.reusable('Drill', 5), kit = s.kit('Case', [[drill, 1]]);
+    const id = await s.out(drill);
+    await s.lose(id);
+    await refuses(s, id);
+    await s.writeOff(id);
+    await refuses(s, id);
+    await s.book((c) => checkOutKit(c, { kitId: kit, quantity: 1, checkedOutBy: 'Bea', clientId: null, notes: null, allowPartialFallback: false, jobNumber: null }));
+    const part = Number(s.records(drill).at(-1)![0]);
+    await s.book((c) => checkInKit(c, 1, null));
+    await refuses(s, part);
+});
+
+books('a return into a check place: the pieces are on a record there, and would be out twice', async (s) => {
+    const drill = s.reusable('Drill', 5), id = await s.out(drill, null, { quantity: 2 });
+    await s.check(drill, 2, id);
+    assert.deepEqual(s.records(drill).map((r) => r[3]), ['back', 'out']);
+    await refuses(s, id);
+    // One of several: the closed part as well
+    const saw = s.reusable('Saw', 5), three = await s.out(saw, null, { quantity: 3 });
+    await s.check(saw, 1, three);
+    const part = Number(s.records(saw).find((r) => r[3] === 'back')![0]);
+    await refuses(s, part);
+});
+
+books('the pieces have to be there still', async (s) => {
+    const drill = s.reusable('Drill', 3), id = await s.out(drill, null, { quantity: 2 });
+    await s.back(id);
+    const other = await s.out(drill, null, { quantity: 2, by: 'Kim' });
+    await refuses(s, id);
+    await s.back(other);
+    await s.book((c) => sendOut(c, { itemId: drill, quantity: 2, vendorId: null, notes: null }));
+    await refuses(s, id);
+    sql(s.file, 'DELETE FROM MaintenanceVisits');
+    sql(s.file, 'UPDATE InventoryItems SET OutForMaintenanceCount = 0 WHERE Id = ?', drill);
+    // By now all but one have a serial number: two without one are not there
+    s.add(drill, 'A');
+    const b = s.add(drill, 'B');
+    await refuses(s, id);
+    sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, b);
+    await undo(s, id);
+});
+
+books('a piece with a serial number: itself, not another one of its item', async (s) => {
+    const drill = s.reusable('Drill', 3), a = s.add(drill, 'A'), id = await s.out(drill, a);
+    await s.back(id);
+    const again = await s.out(drill, a, { by: 'Kim' });
+    await refuses(s, id);
+    await s.back(again);
+    s.fresh();
+    await undo(s, id);
+    assert.deepEqual([s.records(drill).map((r) => r[3]), s.details()], [['out', 'back'], ["'Sam' has 1x 'Drill (S/N A)' again"]]);
+    assert.equal((s.messages()[0]![2] as { serialNumber?: string }).serialNumber, 'A');
+    // Its number was removed since: it counts as one without a number
+    await s.back(id);
+    sql(s.file, 'UPDATE ItemUnits SET RetiredAt = ? WHERE Id = ?', AT, a);
+    await undo(s, id);
+    assert.equal(s.counters(drill).checkedOut, 1);
+});
+
+books('an item that became a consumable, or is gone', async (s) => {
+    const drill = s.reusable('Drill', 3), id = await s.out(drill);
+    await s.back(id);
+    sql(s.file, 'UPDATE InventoryItems SET ItemType = 0 WHERE Id = ?', drill);
+    await refuses(s, id);
+    sql(s.file, 'UPDATE InventoryItems SET ItemType = 1 WHERE Id = ?', drill);
+    sql(s.file, 'UPDATE CheckoutRecords SET InventoryItemId = 999 WHERE Id = ?', id);
+    await refuses(s, id);
+    sql(s.file, 'UPDATE CheckoutRecords SET InventoryItemId = ? WHERE Id = ?', drill, id);
+});

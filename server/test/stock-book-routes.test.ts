@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { holdWrites, releaseWrites } from '../src/lib/db-access.ts';
+import { checkOutKit } from '../src/modules/kits/kit-book.ts';
 import { SENT_HEADER, USER_HEADER } from '../src/visitor.ts';
 import { timed } from './helpers.ts';
 import { answer, JSON_TYPE, rows, sentAgo, stepApp, type Call } from './step7-helpers.ts';
@@ -53,8 +54,8 @@ test('all seven book as the visitor, each with its answer', async (t) => {
 test('the roles: staff take, return and use; only managers and admins do the rest; the right ones pass', async (t) => {
     const f = fixture(t);
     const before = f.everything();
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
-        const staff = ['checkout', 'checkin', 'consume', 'locations/move'].includes(action);
+    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'locations/move', 'units/link', 'units/add', 'units/rename', 'units/remove']) {
+        const staff = ['checkout', 'checkin', 'checkin/undo', 'consume', 'locations/move'].includes(action);
         for (const [roles, allowed] of [[null, false], ['Viewer', false], ['Staff', staff], ['Manager', true], ['Admin', true]] as const) {
             const [status, , text] = await f.post(action, {}, { roles });
             assert.deepEqual([status, text !== ''], allowed ? [400, true] : [403, false], `${action} ${roles}`);
@@ -62,6 +63,31 @@ test('the roles: staff take, return and use; only managers and admins do the res
         assert.equal((await stepApp(null).call(`/api/inventory/${action}`, { method: 'POST', body: {} })).status, 503, 'no database');
     }
     assert.equal(f.everything(), before);
+});
+
+test('a return is taken back with what its answer said, by staff too, once', async (t) => {
+    const f = fixture(t), staff = { roles: 'Staff' }, id = await taken(f, 2);
+    const back = JSON.parse((await f.post('checkin', { recordId: id, notes: 'torn' }, staff))[2]) as { checkedInAt: string };
+    const body = { recordId: id, checkedInAt: back.checkedInAt, notes: null };
+    const [status, type, text] = await f.post('checkin/undo', body, staff);
+    const { checkedInAt, notes, quantity } = JSON.parse(text) as Record<string, unknown>;
+    assert.deepEqual([status, type, checkedInAt, notes, quantity, f.counters(f.drill).checkedOut], [200, JSON_TYPE, null, null, 2, 2]);
+    const before = f.everything();
+    for (const [culture, no] of [['en', 'This check-in can no longer be undone.'], ['de', 'Diese Rückgabe lässt sich nicht mehr rückgängig machen.']] as const)
+        assert.deepEqual(await f.post('checkin/undo', body, { ...staff, culture }), [400, 'text/plain', no]);
+    assert.equal(f.everything(), before);
+});
+
+test('only the return of a piece of a kit names its kit, as it cannot be undone', async (t) => {
+    const f = fixture(t), kit = f.kit('Case', [[f.drill, 1]]);
+    const back = async (recordId: number) => JSON.parse((await f.post('checkin', { recordId }, { roles: 'Staff' }))[2]) as Record<string, unknown>;
+    const own = await taken(f);
+    await f.book((c) => checkOutKit(c, { kitId: kit, quantity: 1, checkedOutBy: 'Bea', clientId: null, notes: null, allowPartialFallback: false, jobNumber: null }));
+    const part = Number(rows(f.file, 'SELECT Id FROM CheckoutRecords WHERE KitCheckoutId = 1')[0]!['Id']);
+    assert.equal('kitCheckoutId' in await back(own), false);
+    const { kitCheckoutId, checkedInAt } = await back(part);
+    assert.equal(kitCheckoutId, 1);
+    assert.deepEqual(await f.post('checkin/undo', { recordId: part, checkedInAt, notes: null }), [400, 'text/plain', 'This check-in can no longer be undone.']);
 });
 
 test('one piece with a serial number: taken, moved, returned, and said later which one a record is about', async (t) => {
@@ -177,7 +203,7 @@ test('without a readable user 503, and nothing is booked', async (t) => {
 test('bodies: null is 400 empty, one that cannot be read 400 with the text; missing members are 0 or none', async (t) => {
     const f = fixture(t);
     const invalid = [400, JSON_TYPE, '{"error":"The request is not valid."}'];
-    for (const action of ['checkout', 'checkin', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
+    for (const action of ['checkout', 'checkin', 'checkin/undo', 'lost', 'found', 'writeoff', 'consume', 'restock', 'units/link']) {
         assert.deepEqual(await f.post(action, 'null'), [400, null, ''], action);
         for (const bad of ['', '{', '[]', ...(action === 'units/link' ? [] : ['{"notes":5}']), '{"itemId":"x","recordId":"x"}', ...(['checkout', 'checkin'].includes(action) ? ['{"unitId":"x"}'] : [])]) assert.deepEqual(await f.post(action, bad), invalid, `${action} ${bad}`);
         assert.deepEqual(await f.post(action, '{}', { type: 'text/plain' }), invalid);

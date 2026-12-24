@@ -118,6 +118,22 @@ test('two clicks count by when they were pressed, not by when a busy page got to
     }
 });
 
+test('a return offers to be undone, with the note from before it; one that was refused does not, nor that of a piece of a kit', async () => {
+    const RECORD = { id: 7, inventoryItemId: 5, checkedInAt: '2026-01-02T03:04:05.678Z', notes: 'kept' };
+    for (const [call, typed, notes, check] of [['handleCheckIn(7)', '', 'kept', false], ['handleCheckIn(7, true)', ' torn ', 'before', true]]) for (const isLate of [false, true]) {
+        const { page, at, type, press, answers, said } = desk(80), offers = [], toasts = [];
+        Object.assign(page, { offerUndo: (offer, isSaid) => offers.push([offer, isSaid]), showToast: text => toasts.push(text), run: () => vm.runInContext(call, page) });
+        vm.runInContext('_currentItemData.activeCheckouts = [{ id: 7, notes: "before" }]', page);
+        answers(() => [200, RECORD]); type({ 'ci-notes-7': typed }); press('run'); if (isLate) vm.runInContext('_currentItemId = 6', page); await at(1000);
+        assert.deepEqual(JSON.parse(JSON.stringify(offers)), [[{ recordId: 7, itemId: 5, checkedInAt: RECORD.checkedInAt, notes, name: 'Drill', check }, !isLate]], `${call} ${isLate}`);
+        assert.deepEqual([toasts, said()], [[], isLate ? '' : `success: ${check ? 'Back in stock.' : 'Checked in successfully.'}`], 'said once');
+    }
+    const part = desk(80), none = []; Object.assign(part.page, { offerUndo: offer => none.push(offer), run: () => vm.runInContext('handleCheckIn(7)', part.page) });
+    part.answers(() => [200, { ...RECORD, kitCheckoutId: 3 }]); part.press('run'); await part.at(1000); assert.deepEqual([none, part.said()], [[], 'success: Checked in successfully.']);
+    const { page, at, press, answers, said } = desk(80), offers = []; page.offerUndo = offer => offers.push(offer); page.run = () => vm.runInContext('handleCheckIn(7)', page);
+    answers(() => [400, 'no']); press('run'); await at(1000); assert.deepEqual([offers.length, said().startsWith('success')], [0, false]);
+});
+
 test('an Enter pressed twice on a booking without a message of its own says that it was booked once', async () => {
     for (const name of ['handleConsume', 'handleRestock']) for (const delay of [10, 80, 300, 3000]) {
         const { at, press, type, said, sent } = desk(delay); type({ 'adjust-qty': '5' });

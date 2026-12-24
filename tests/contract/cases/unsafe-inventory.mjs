@@ -1,4 +1,4 @@
-// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, lost, consume, restock, units/link, units/add, units/rename, units/remove), sent
+// The unsafe routes of single items (/api/inventory: move, locations/move, quick-add, checkout, checkin, checkin/undo, lost, consume, restock, units/link, units/add, units/rename, units/remove), sent
 // so that nothing is changed: the first case of a route goes to all seven identities (the refused ones get 401 or 403),
 // the further ones only to the roles that are let through. Every body is refused by the handler before it writes: a
 // quantity below 1, an id that does not exist, an item of the wrong kind, or a record that is already returned (see the
@@ -54,6 +54,10 @@ export default [...withoutCsrf([
 
     post('checkin-empty', '/api/inventory/checkin', {}),
     post('checkin-returned', '/api/inventory/checkin', { recordId: F.returnedRecord }, { identities: BOOKERS }),
+
+    // A return that was long ago cannot be taken back (#199)
+    post('checkin-undo-empty', '/api/inventory/checkin/undo', {}),
+    post('checkin-undo-old', '/api/inventory/checkin/undo', { recordId: F.returnedRecord, checkedInAt: '2026-01-02T00:00:00.000Z', notes: null }, { identities: BOOKERS }),
 
     post('lost-empty', '/api/inventory/lost', {}),
     post('lost-returned', '/api/inventory/lost', { recordId: F.returnedRecord }, { identities: MANAGERS }),

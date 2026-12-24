@@ -79,6 +79,7 @@
 {"method":"GET","path":"/api/inventory/available","kind":"minimal","handler":"modules/stock/read-routes.ts","auth":"cookie","roles":[],"antiforgery":false,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/categories","kind":"minimal","handler":"modules/stock/item-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/checkin","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
+{"method":"POST","path":"/api/inventory/checkin/undo","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/checkout","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/consume","kind":"minimal","handler":"modules/stock/book-routes.ts","auth":"cookie","roles":["Admin","Manager","Staff"],"antiforgery":true,"group":null,"aliases":[]},
 {"method":"POST","path":"/api/inventory/convert","kind":"minimal","handler":"modules/stock/item-routes.ts","auth":"cookie","roles":["Admin","Manager"],"antiforgery":true,"group":null,"aliases":[]},
