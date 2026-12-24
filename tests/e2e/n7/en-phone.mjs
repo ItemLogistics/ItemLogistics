@@ -69,7 +69,8 @@ let tp=null; for(let i=0;i<6&&!tp;i++){ const p=await page.context().newPage(); 
 ok(!!tp,'a page with a coarse pointer (touch)');
 if(tp){ const pick=await tp.locator('#term-for button').boundingBox(); ok(pick&&pick.height>=44,'6: "Pick a client first" is at least 44 px high on touch',pick&&pick.height);
   const lang=await tp.evaluate(()=>[...document.querySelectorAll('#term-app a.small, #term-app .small a')].filter(a=>a.offsetParent).map(a=>Math.round(a.getBoundingClientRect().height)));
-  await tp.goto('/'); await settled(tp); const links=await tp.evaluate(()=>[...document.querySelectorAll('.btn-link:not(.client-pick-link)')].filter(b=>b.offsetParent).map(b=>getComputedStyle(b).minHeight+'/'+Math.round(b.getBoundingClientRect().height)));
+  // The text links of the reports and the windows are 44 px by rules of their own, so a plain one is put beside the one of the client
+  const links=await tp.evaluate(()=>{ const b=document.createElement('button'); b.className='btn btn-link'; b.textContent='Plain'; document.getElementById('term-for').append(b); const said=getComputedStyle(b).minHeight+'/'+Math.round(b.getBoundingClientRect().height); b.remove(); return [said]; });
   ok(links.length>0&&links.every(l=>l.startsWith('0px/'))&&lang.every(h=>h<44),'6: other text links keep their size (no minimum height; a name on two lines is taller)',links.join()+' | lang '+lang.join()); await tp.close(); }
 // #8: many scans not taken on a low phone screen: the message scrolls in its box, the newest line shown, the rows stay below
 await page.setViewportSize({width:360,height:640}); await w();

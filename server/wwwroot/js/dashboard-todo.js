@@ -1,0 +1,209 @@
+// The list "To do today" of the overview (server/src/modules/dashboard/view/todo.ts): checks a piece in or releases it from
+// check, opens an item where there is something to do, and moves between the rows with the keys. After dashboard.js.
+//
+// A row that is booked says so and stays where it is, so that nothing moves under the finger; then the page is read again for
+// every part with data-fresh. When a booking fails, the list itself is drawn anew as well: somebody else may have been faster, or
+// the answer got lost. What was typed and the cursor stay.
+(function () {
+    const todo = document.getElementById('todo');
+    if (!todo) return;
+    const BRAKE = 700;    // ms in which a second click belongs to the first one
+    const booking = new Set(), failed = new Map();    // the records on their way, and what went wrong with others
+    let pressed = { row: null, at: -Infinity };       // the booking pressed last; without a row: the list was drawn anew
+    let reads = 0, whole = false;
+    const CALM = 300;     // ms without a character before an Enter in a note books (as holdScans, inventory-book.js)
+    let lastKey = -Infinity;
+    const keys = window.scanKeys && scanKeys.reader();
+
+    const buttonOf = id => todo.querySelector(`[data-book="${id}"]`);
+    const noteOf = id => document.getElementById(`note-${id}`);
+    const rowOf = el => el.closest('.il-job');
+    const names = () => [...todo.querySelectorAll('.il-open')];
+    const free = () => document.activeElement === document.body;
+
+    // ── Booking ──────────────────────────────────────────────────────────
+    async function book(button, byKey) {
+        const id = button.dataset.book;
+        if (button.disabled || booking.has(id)) return;
+        const at = names().indexOf(rowOf(button).querySelector('.il-open')), name = rowOf(button).querySelector('.il-open b').textContent;
+        const note = noteOf(id), notes = note?.hidden ? '' : note?.value.trim();    // one that was put away is not sent
+        booking.add(id);
+        failed.delete(id);
+        rowOf(button).querySelector('.il-wrong')?.remove();
+        pressed = { row: rowOf(button), at: performance.now() };
+        button.disabled = true;
+        try {
+            // Without a note none is sent, so that the record keeps the one it has
+            await apiSend('/api/inventory/checkin', notes ? { recordId: Number(id), notes } : { recordId: Number(id) });
+        } catch (message) {
+            booking.delete(id);
+            failed.set(id, { name, message });
+            await readAgain(true);
+            if (byKey && free()) (buttonOf(id) ?? names()[Math.min(at, names().length - 1)])?.focus();
+            return;
+        }
+        booking.delete(id);
+        booked(id, name, notes, byKey);
+        await readAgain(false);
+    }
+
+    function booked(id, name, notes, byKey) {
+        const button = buttonOf(id);
+        if (!button) return;
+        const row = rowOf(button), text = 'check' in button.dataset ? t('Back in stock.') : t('Checked in.');
+        row.classList.add('il-done');
+        row.querySelector('.il-much').innerHTML = '<i class="bi bi-check-lg il-ok" aria-hidden="true"></i>';
+        row.querySelector('.il-open small').textContent = notes ? `${text} · ${notes}` : text;
+        noteOf(id)?.remove();
+        row.querySelector('.il-act').remove();
+        row.querySelector('.il-wrong')?.remove();    // the hint of an Enter in the note meanwhile
+        document.getElementById('todo-said').textContent = `${name}: ${text}`;
+        if (byKey && free()) row.querySelector('.il-open').focus();
+    }
+
+    // Says at each row what went wrong with it; one that is gone by now says it as a note of the page
+    function tell() {
+        for (const [id, { name, message }] of failed) {
+            const button = buttonOf(id);
+            if (!button) { failed.delete(id); showToast(`${name}: ${message}`, 'danger'); continue; }
+            button.disabled = false;
+            sayAt(rowOf(button), message, 'il-bad');
+        }
+    }
+    function sayAt(row, message, tone) {
+        row.querySelector('.il-wrong')?.remove();
+        const line = document.createElement('p');
+        line.className = `il-wrong ${tone}`;
+        line.setAttribute('role', 'alert');
+        fillAlert(line, message);
+        row.append(line);
+    }
+
+    // ── The page read again ──────────────────────────────────────────────
+    // Only the last answer counts; whoever needed the whole list gets it with that one
+    async function readAgain(all) {
+        const mine = ++reads;
+        whole ||= all;
+        let page = null;
+        try {
+            const answer = await apiFetch('/', { cache: 'no-store' });
+            if (answer.ok) page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+        } catch { /* what is shown stays */ }
+        if (mine !== reads) return;
+        if (page?.getElementById('todo-list')) {
+            for (const part of document.querySelectorAll('[data-fresh]')) {
+                const now = page.querySelector(`[data-fresh="${part.dataset.fresh}"]`);
+                if (part.closest('#todo-list')) part.textContent = now ? now.textContent : '0';    // the number of a group
+                else if (now) part.replaceWith(now);
+            }
+            if (whole) drawList(page.getElementById('todo-list'));    // after the numbers, which are read from it
+            hydrateDates();
+            turnPages();
+            loadAvailableItems();
+        }
+        whole = false;
+        tell();
+    }
+
+    function drawList(now) {
+        const typed = [...todo.querySelectorAll('.il-remark:not([hidden])')].map(field => [field.id, field.value]);
+        const on = document.activeElement, was = todo.contains(on) ? on : null, at = was && rowOf(was) ? names().indexOf(rowOf(was).querySelector('.il-open')) : -1;
+        const record = was && rowOf(was)?.querySelector('[data-book]')?.dataset.book, marks = was?.matches('.il-remark') ? [was.selectionStart, was.selectionEnd] : null;
+        const which = was && ['.il-remark', '[data-note]', '[data-book]', '.il-open'].find(kind => was.matches(kind));
+        document.getElementById('todo-list').replaceWith(now);
+        pressed = { row: null, at: performance.now() };
+        for (const [id, value] of typed) {
+            const field = document.getElementById(id);
+            if (field) { showNote(field, true); field.value = value; }
+        }
+        for (const id of booking) if (buttonOf(id)) buttonOf(id).disabled = true;
+        if (!was) return;
+        const row = record && buttonOf(record) ? rowOf(buttonOf(record)) : null;
+        const place = row ? row.querySelector(which ?? '.il-open') : names()[Math.min(Math.max(at, 0), names().length - 1)];
+        place?.focus();
+        if (row && marks) place.setSelectionRange(...marks);
+    }
+
+    // ── The note, and the ways into the item window ──────────────────────
+    function showNote(field, on) {
+        field.hidden = !on;
+        if (!on) rowOf(field).querySelector('.il-wrong.il-info')?.remove();
+        rowOf(field).querySelector('[data-note]').setAttribute('aria-expanded', String(on));
+    }
+
+    // Opens the item and then the place in its window, unless that was closed or shows another item by then. The window takes the
+    // cursor once it is open, so this waits for both
+    async function openAt(id, place) {
+        const win = document.getElementById('itemDetailModal');
+        const open = new Promise(resolve => { win.addEventListener('shown.bs.modal', resolve, { once: true }); });
+        await Promise.all([openItemModal(id), open]);
+        if (_currentItemId === id) place();
+    }
+    const refill = () => { const field = document.getElementById('adjust-qty'); field?.focus(); field?.select(); };
+    const service = () => { activateTab('view-tab-maintenance-btn'); document.getElementById('view-tab-maintenance-btn')?.focus(); };
+
+    // ── Clicks and keys ──────────────────────────────────────────────────
+    // The second click of a double click does nothing, whatever stands there by then
+    todo.addEventListener('click', e => {
+        if (e.timeStamp - pressed.at >= BRAKE || pressed.row && pressed.row !== rowOf(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+    todo.addEventListener('click', e => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        const { book: record, refill: low, service: due } = button.dataset;
+        if (record) book(button, e.detail === 0);
+        else if (low) openAt(Number(low), refill);
+        else if (due) openAt(Number(due), service);
+        else if ('note' in button.dataset) {
+            const field = document.getElementById(button.getAttribute('aria-controls'));
+            showNote(field, field.hidden);
+            if (!field.hidden) field.focus();
+        }
+    });
+
+    todo.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return; }    // a key held down books and opens once
+        if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+        if (e.target.matches('.il-remark')) { noteKey(e); return; }
+        if (e.shiftKey) return;
+        const all = names(), at = all.indexOf(rowOf(e.target)?.querySelector('.il-open'));
+        const to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: all.length - 1 }[e.key];
+        if (at < 0 || to === undefined) return;
+        e.preventDefault();
+        all[to]?.focus();
+    });
+
+    // Enter in a note books, Escape puts it away. The Enter of a scanner books nothing: its code is no note, it goes to the desk
+    // field. An Enter less than CALM after a character may be that of a slow scanner or a short code: it books nothing either, and
+    // a person who types that fast is told to press it again. So does one less than CALM after an Enter held back: some scanners
+    // send two
+    function noteKey(e) {
+        const field = e.target, isCalm = e.timeStamp - lastKey >= CALM;
+        if (e.key?.length === 1) { lastKey = e.timeStamp; keys?.key(e.key, e.timeStamp, field, field.value); return; }
+        if (e.key === 'Escape') { showNote(field, false); rowOf(field).querySelector('[data-note]').focus(); }
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const scan = keys?.enter(e.timeStamp), desk = document.getElementById('desk-q');
+        if (!scan && isCalm) { book(rowOf(field).querySelector('[data-book]'), true); return; }
+        lastKey = e.timeStamp;
+        if (!scan) { sayAt(rowOf(field), t('Press Enter again to book.'), 'il-info'); return; }
+        field.value = scan.before;
+        rowOf(field).querySelector('.il-wrong.il-info')?.remove();
+        desk.focus();
+        desk.value = scan.code;
+        desk.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    }
+
+    // Who opened a window from the page with a key gets the cursor back there. After a click with the mouse it stays away
+    let opener = null;
+    document.addEventListener('click', e => {
+        if (!e.target.closest('.modal')) opener = e.detail === 0 ? e.target.closest('main button') : null;
+    }, true);
+    document.addEventListener('hidden.bs.modal', () => {
+        if (!opener || document.querySelector('.modal.show')) return;
+        if (opener.isConnected && (free() || document.activeElement.closest('.modal'))) opener.focus();
+        opener = null;
+    });
+}());

@@ -1,0 +1,4 @@
+<script src="/js/dashboard.js?v=<v>">
+</script>
+<script src="/js/dashboard-todo.js?v=<v>">
+</script>

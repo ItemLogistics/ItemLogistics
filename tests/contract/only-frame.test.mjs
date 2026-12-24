@@ -103,6 +103,17 @@ test('a new file of records comes by the list only; the shells it names may be n
     assert.deepEqual(compareFile('other.json', null, '{}', shells, ENTRIES, names), ['other.json: added']);
 });
 
+test('a page drawn anew may differ in what it shows, where the list has it, but not in its status or title', () => {
+    const names = { ...NAMES, anew: ['pages.json: a|', 'pages.json: d|'] }, named = new Set(), shells = new Map();
+    const now = change => compareFile('pages.json', JSON.stringify(WAS), JSON.stringify({ ...WAS, ...change }), shells, ENTRIES, names, named);
+    const other = (shell, more = {}) => { const p = print(shell, 'b2'); return { ...p, ...more, fingerprint: { ...p.fingerprint, scripts: 's2' } }; };
+    assert.deepEqual(now({ 'a|admin|en': other('new1'), 'd|admin|en': digest(['/Else'], []) }), []);
+    assert.deepEqual([[...named], [...shells.get('old1')]], [['b1', 'b2', 's1', 's2'], ['new1', 'old1']], 'the shell still counts');
+    assert.equal(now({ 'b|admin|en': other('old1') }).length, 2);
+    assert.deepEqual(now({ 'a|admin|en': other('old1', { status: 404 }) }), ['pages.json: a|admin|en: status changed']);
+    assert.deepEqual(now({ 'd|admin|en': { ...digest([], []), body: { ...digest([], []).body, title: 'U' } } }), ['pages.json: d|admin|en: body.title changed']);
+});
+
 test('versions may change in assets.json and in setup-assets of first-run.json, nowhere else; an asset comes or goes by the list', () => {
     const assets = (was, now) => compareFile('assets.json', JSON.stringify(was), JSON.stringify(now), new Map(), ENTRIES, NAMES);
     assert.deepEqual(assets({ '/a.css': '1', '/old.css': '1' }, { '/a.css': '2', '/b.css': '1' }), []);

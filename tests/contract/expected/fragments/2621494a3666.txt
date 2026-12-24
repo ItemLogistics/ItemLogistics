@@ -1,0 +1,317 @@
+<link href="/css/dashboard.css?v=<v>" rel="stylesheet">
+<div class="il-day">
+<div>
+<h1>
+"To do today"
+</h1>
+<p>
+<time datetime="<date>" id="day">
+"<day>"
+</time>
+</p>
+</div>
+<div class="il-sums" data-fresh="figures">
+<div>
+<b class="il-num">
+"4"
+</b>
+<span>
+"Items"
+</span>
+</div>
+<div>
+<b class="il-num">
+"906"
+</b>
+<span>
+"In Stock"
+</span>
+</div>
+<a href="/Inventory?state=low">
+<b class="il-num">
+"2"
+</b>
+<span>
+"Low Stock"
+</span>
+</a>
+<a href="/Inventory?state=out">
+<b class="il-num">
+"1"
+</b>
+<span>
+"Checked Out"
+</span>
+</a>
+</div>
+</div>
+<div class="il-cols il-over">
+<section aria-label="To do today" class="il-sheet il-todo" id="todo">
+<p class="visually-hidden" id="todo-said" role="status">
+</p>
+<div id="todo-list">
+<div class="il-grp">
+<span class="il-st il-st-bad">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+</span>
+<h2>
+"Overdue"
+</h2>
+<span class="il-cnt" data-fresh="late">
+"1"
+</span>
+<a href="/Reports?tab=checkout&overdue=true">
+"View report"
+</a>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much il-when">
+<b class="il-num il-bad">
+"<days>"
+</b>
+<small>
+"days"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(3)" type="button">
+<b>
+"Cable Tester"
+</b>
+<small>
+<span>
+"With Ada Example"
+</span>
+"·"
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"Job J-100"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-controls="note-2" aria-expanded="false" aria-label="Notes: Cable Tester" class="btn il-btn il-btn-quiet" data-note="" type="button">
+<i aria-hidden="true" class="bi bi-pencil">
+</i>
+<span>
+"Notes"
+</span>
+</button>
+<button aria-label="Check In: Cable Tester" class="btn il-btn" data-book="2" type="button">
+"Check In"
+</button>
+</div>
+<input aria-label="Note for the return: Cable Tester" autocomplete="off" class="form-control il-remark" hidden="" id="note-2" placeholder="Note for the return" type="text">
+</li>
+</ul>
+<div class="il-grp">
+<span class="il-st il-st-warn">
+<i aria-hidden="true" class="bi bi-exclamation-triangle">
+</i>
+</span>
+<h2>
+"Low Stock"
+</h2>
+<span class="il-cnt" data-fresh="low">
+"2"
+</span>
+<a href="/Reports?tab=stock">
+"View report"
+</a>
+</div>
+<ul>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"1"
+</b>
+<small>
+"Min 1"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(3)" type="button">
+<b>
+"Cable Tester"
+</b>
+<small>
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"TL-CABLE"
+</span>
+</small>
+</button>
+</li>
+<li class="il-job">
+<div class="il-much">
+<b class="il-num il-warn">
+"3"
+</b>
+<small>
+"Min 4"
+</small>
+</div>
+<button class="il-open" onclick="openItemModal(2)" type="button">
+<b>
+"Label Tape 12 mm"
+</b>
+<small>
+<span>
+"Workbench"
+</span>
+"·"
+<span>
+"LT-12"
+</span>
+</small>
+</button>
+<div class="il-act">
+<button aria-label="Refill: Label Tape 12 mm" class="btn il-btn" data-refill="2" type="button">
+"Refill"
+</button>
+</div>
+</li>
+</ul>
+</div>
+</section>
+<div class="il-side">
+<section data-can-book="" id="avail">
+<div class="il-bar">
+<h2>
+"Available to Checkout"
+</h2>
+<span class="il-all" data-fresh="free">
+<a href="/Inventory?type=reusable&state=free">
+"All 1"
+</a>
+</span>
+</div>
+<input aria-label="Filter by name or category…" autocomplete="off" class="form-control no-print" id="avail-filter" oninput="filterAvailItems()" placeholder="Filter by name or category…" type="search">
+<p class="il-none" id="avail-loading">
+<span aria-hidden="true" class="spinner-border spinner-border-sm">
+</span>
+"Loading…"
+</p>
+<p class="il-none il-bad d-none" id="avail-error" role="alert">
+<i aria-hidden="true" class="bi bi-exclamation-circle">
+</i>
+"Could not load items."
+</p>
+<div class="il-none d-none" id="avail-empty">
+<span role="status">
+"No reusable items match the filter."
+</span>
+<button class="btn il-btn" onclick="openScannerModal(document.getElementById('avail-filter').value.trim() || null)" type="button">
+<i aria-hidden="true" class="bi bi-plus-lg">
+</i>
+"Add Item"
+</button>
+</div>
+<div class="d-none" id="avail-results">
+<ul id="avail-rows">
+</ul>
+<div class="il-turn">
+<span id="avail-range-label">
+</span>
+<select class="form-select" id="avail-page-size" onchange="changeAvailPageSize(this.value)">
+<option selected="" value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button aria-label="Previous page" class="btn il-btn il-btn-sq" id="avail-prev" onclick="changeAvailPage(-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+</button>
+<button aria-label="Next page" class="btn il-btn il-btn-sq" id="avail-next" onclick="changeAvailPage(1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+</button>
+</div>
+</div>
+</section>
+<div class="il-side" data-fresh="side">
+</div>
+</div>
+<section class="il-log" data-fresh="activity">
+<div class="il-bar">
+<h2>
+"Recent Activity"
+</h2>
+<a href="/Reports?tab=activity">
+"Full log"
+</a>
+</div>
+<ul>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-staff"
+</b>
+": User logged in"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-view"
+</b>
+": User logged in"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-mgr"
+</b>
+": User logged in"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": User logged in"
+</span>
+</li>
+<li>
+<time class="js-dt" data-fmt="datetime-short" datetime="<time>">
+"<time>"
+</time>
+<span>
+<b>
+"c-admin"
+</b>
+": Initial admin account created"
+</span>
+</li>
+</ul>
+</section>
+</div>

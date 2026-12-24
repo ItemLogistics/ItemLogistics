@@ -54,14 +54,6 @@ body #term-app {
     .table { font-size: 14px; }
     .table .badge { --bs-badge-padding-x: .4em; }
     .d-flex:has(> h1) { flex-wrap: wrap; gap: 8px 12px; }
-    /* Dashboard, "Available to Checkout": a category goes over two lines, and a longer word scrolls the list, not the page */
-    #avail-results { overflow-x: auto; }
-    #avail-tbody .badge { white-space: normal; }
-}
-/* On the smallest phones its "Checkout" fits with a little less air */
-@media screen and (max-width: 389.98px) {
-    #avail-results .table { font-size: 13px; }
-    #avail-results .table > * > tr > * { padding-inline: 3px; }
 }
 
 /* ── Settings, Locations: the switch of the check place and the four buttons need the width, the count is in the list of

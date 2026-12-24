@@ -21,10 +21,9 @@
 //                 alone, nobody needs to read it. It is hashed with every run of digits as "#", so that a count of days,
 //                 a size or a date does not change it from day to day. Such a hash starts with "#" and has no file.
 //   maskTimes     for fixtures relative to the clock: the datetime of <time class="js-dt"> and its fallback text become
-//                 <time> (mask.mjs already masks the dates and times in them, but not "Mar 3" or "3 PM"), and in the
-//                 dashboard's checked-out rows (#co-tbody) a count of days above 30 in the fifth cell (the days out of
-//                 the seed's checkouts, which grow by one every day) becomes <days>, those rows in text order
-//                 (sortOldCheckouts)
+//                 <time> (mask.mjs already masks the dates and times in them, but not "Mar 3" or "3 PM"), the day of
+//                 the overview (#day) <day>, and in its rows (.il-when) a date <day> and a count of days above 30
+//                 (the days out of the seed's checkouts, which grow by one every day) <days>
 //   dropOptions   the id or name of a <select> whose options are left out (the time zones of the setup page and of
 //                 Settings: from the machine, labelled and ordered by the offset of the day)
 //   maskPort      a text of four or five digits only is <port>: the listening port on the network tab of Settings
@@ -32,7 +31,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { decodeEntities } from './digest.mjs';
-import { maskText } from './mask.mjs';
+import { maskText, MONTHS_DE, MONTHS_EN } from './mask.mjs';
 import { maskReport } from './report-masks.mjs';
 
 // The named entities the pages write beyond those of the digest, so that "&copy;" and "©" read the same
@@ -104,6 +103,8 @@ export function tokenize(html) {
 const collapse = s => s.replace(/[ \t\n\f\r]+/g, ' ').replace(/^ | $/g, '');
 const quote = v => JSON.stringify(v).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 const TRACE = /\b[0-9A-Z]{13}:[0-9A-F]{8}\b/g;
+// A day of the overview, without the year ("Mar 3", "3. März") or masked with it: which of the two depends on the day of the run
+const DAY = new RegExp(`^(?:<date>|(?:${MONTHS_EN}) \\d{1,2}|\\d{1,2}\\. (?:${MONTHS_DE})\\.?)$`);
 const ACCOUNT_ATTRS = new Set(['data-account', 'data-keep', 'data-forget']);
 const attrOf = (token, name) => token.attrs?.find(([n]) => n === name)?.[1] ?? null;
 const hasClass = (token, cls) => (attrOf(token, 'class') ?? '').split(/\s+/).includes(cls);
@@ -162,42 +163,14 @@ export function normalize(html, options = {}) {
         if (inside(s => s.name === 'footer')) text = text.replace(/\b(?:19|20)\d{2}\b/g, '<year>');
         if (options.maskTimes) {
             if (inside(s => s.name === 'time' && hasClass(s, 'js-dt'))) text = '<time>';
-            if (inside(s => s.name === 'tbody' && attrOf(s, 'id') === 'co-tbody') && stack.at(-1)?.cell === 5
-                && /^\d+$/.test(text) && Number(text) > 30) text = '<days>';
+            if (inside(s => attrOf(s, 'id') === 'day')) text = '<day>';
+            if (inside(s => hasClass(s, 'il-when'))) text = DAY.test(text) ? '<day>' : /^\d+$/.test(text) && Number(text) > 30 ? '<days>' : text;
         }
         lines.push(quote(text));
     }
-    if (options.maskTimes) sortOldCheckouts(lines);
     const script = frame.scanner >= 0 ? frame.scanner : frame.pwa;
     const frameEnd = script < 0 ? -1 : lines.indexOf('</script>', script) + 1;
     return { lines, main, frameEnd, bodyEnd };
-}
-
-// The checked-out rows of the dashboard that maskTimes gave <days> come from the seed, many with the same checkout time.
-// .NET orders the rows by the days out, read from the clock once per row while it sorts, so rows of the same time come
-// in any order; each run of such rows is put in text order. The rows of the run's own fixtures keep their order.
-function sortOldCheckouts(lines) {
-    const start = lines.indexOf('<tbody id="co-tbody">');
-    if (start < 0) return;
-    const end = lines.indexOf('</tbody>', start);
-    const rows = [];
-    for (let i = start + 1; i < end; i++) {
-        if (!lines[i].startsWith('<tr')) continue;
-        const close = lines.indexOf('</tr>', i);
-        rows.push(lines.slice(i, close + 1));
-        i = close;
-    }
-    if (rows.flat().length !== end - start - 1) return;
-    const old = row => row.includes('"<days>"');
-    const sorted = [];
-    for (let i = 0; i < rows.length;) {
-        let j = i;
-        while (j < rows.length && old(rows[j]) === old(rows[i])) j++;
-        const run = rows.slice(i, j);
-        sorted.push(...(old(rows[i]) ? run.sort((a, b) => (a.join('\n') < b.join('\n') ? -1 : 1)) : run));
-        i = j;
-    }
-    lines.splice(start + 1, end - start - 1, ...sorted.flat());
 }
 
 // utcTimes(html, stamps): the <time class="js-dt"> of the page whose datetime is one of stamps (database times, as

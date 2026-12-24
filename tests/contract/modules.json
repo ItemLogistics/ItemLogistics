@@ -212,6 +212,7 @@
   {
     "module": "maintenance",
     "node": [
+      "modules/dashboard/routes.ts",
       "modules/inventory/data.ts",
       "modules/reports/tabs.ts",
       "modules/settings/nav.ts",
@@ -223,6 +224,7 @@
     ],
     "routes": [
       "DELETE /api/vendors/{id:int}",
+      "GET /",
       "GET /Inventory",
       "GET /Reports",
       "GET /api/inventory/maintenance/status/{id:int}",
@@ -238,6 +240,7 @@
       "GET /Terminal"
     ],
     "pages": [
+      "pages/dashboard",
       "reports/reports",
       "reports/reports-maintenance",
       "smoke/settings",

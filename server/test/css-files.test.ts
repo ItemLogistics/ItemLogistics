@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { terminalPage } from '../src/modules/terminal/view.ts';
 import { ASSETS } from '../src/pages/assets.ts';
 import { html } from '../src/pages/html.ts';
@@ -11,8 +12,8 @@ import { layout } from '../src/pages/layout/index.ts';
 import { context, REPOSITORY_WEBROOT } from './pages-helpers.ts';
 
 const ORDER = ['site.css', 'accents.css', 'frame.css', 'parts.css', 'print.css', 'windows.css', 'ui.css', 'desk.css', 'item.css', 'phone.css'];
-/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the page of the reports) */
-const OWN = ['reports.css', 'settings.css'];
+/** Loaded by its own pages only, at the start of their body and so after the others (pages/sheet.ts, the pages of the reports and of the overview) */
+const OWN = ['dashboard.css', 'reports.css', 'settings.css'];
 const files = readdirSync(join(REPOSITORY_WEBROOT, 'css')).sort();
 
 test('no style sheet has more than 500 lines', () => {
@@ -52,6 +53,12 @@ test('every style sheet is linked, with its version, in one order: the colours f
         const early = [...page.toString().matchAll(/<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin \/>/g)].map((m) => m[1]);
         assert.deepEqual(early, ['/fonts/Inter-latin.woff2'], name);
     }
+});
+
+test('the sheet of the overview, which names its parts without a page before them, is linked by the overview only', () => {
+    const src = fileURLToPath(new URL('../src/', import.meta.url));
+    const by = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && readFileSync(join(src, name), 'utf8').includes("asset('/css/dashboard.css')"));
+    assert.deepEqual(by, [join('modules', 'dashboard', 'view', 'page.ts')]);
 });
 
 test('the fonts come from here: each file the style sheets name is there, the same as in the user guide, with its licence', () => {

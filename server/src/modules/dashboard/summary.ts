@@ -1,48 +1,83 @@
-// What the dashboard shows (#65 step 8g, read only), as ReportService.GetDashboardSummaryAsync built it, read in one
-// read transaction:
-//   totals       the number of items (kits too), the sum of their Quantity, the number of low-stock items, the sum of
-//                the open checkouts' Quantity and of the lost ones', each exact however large it is
-//   low stock    the items that are low (stock/items.ts), by Name and then Id: the order of EF's query, which adds the
-//                key for the collections it loads beside
-//   checked out  the open checkouts (not returned, not lost; kit members too), oldest first; the item's name, or
-//                "Unknown" when its row is gone, the client's name (FirstName, and LastName unless it is blank), the
-//                whole days since the checkout, cut toward 0
-//                in check (#9) are not among them, only the sum of their pieces is shown
-//   lost         the lost checkouts, newest first by their return time, else their checkout time
-//   activity     the newest 10 rows of the log (activity/log.ts)
-// Equal keys keep the order SQLite reads them in; no tie-break is added (#65 decision 44). .NET gave open checkouts of
-// the same time in any order (it read the clock once per row while it sorted them); here they keep the read order.
+// What the overview shows (#199, read only), read in one read transaction.
+//   totals       the number of items (kits too), the sum of their Quantity, the number of low-stock items, the sum of the open
+//                checkouts' Quantity and of what is in check (#9), each exact however large it is
+//   to do        what is overdue, in check, expired or about to be, due for maintenance (stock/due.ts) and low (stock/items.ts). What
+//                is in check is never overdue, and an item that is out for maintenance already is not due
+//   beside it    the other open checkouts, the lost ones and the newest 10 rows of the log (activity/log.ts)
+// Checkouts come with the oldest first, lost ones with the newest first (by their return time, else their checkout time), what
+// has a date by it, low stock by Name; then by Id. All members of a kit that is out are one row with the name of the kit: it
+// comes back as a whole, also when all of them were consumables or are back already. Of each list at most LIMIT rows are read out, and its count says how many there are.
+// An item whose row is gone has the name "Unknown"; a client is named with FirstName, and LastName unless it is blank.
 import { all, type Db, type Row } from '../../db/sqlite.ts';
 import type { DbAccess } from '../../lib/db-access.ts';
 import { isBlank } from '../../lib/dotnet-case.ts';
 import { moment } from '../../lib/ef-date.ts';
+import { today } from '../../lib/zone.ts';
 import { activityLog, type LogEntry } from '../../activity/log.ts';
-import { holderInEnglish, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
-import { textOrNull } from '../../stock/dto.ts';
-import { allItems, Availability, byNameThenId, int32, isLowStock, kitMembers } from '../../stock/items.ts';
+import { holderInEnglish, inCheckByItem, MARK_COLUMNS, markJoin, type Holder } from '../../stock/check-places.ts';
+import { intOrNull, textOrNull } from '../../stock/dto.ts';
+import { expiryDue, isOverdueAfter, kitsOut, maintenanceDue, type DatedItem } from '../../stock/due.ts';
+import { allItems, Availability, byNameThenId, CONSUMABLE, int32, isLowStock, kitMembers, REUSABLE, type StockItem } from '../../stock/items.ts';
 
-export interface LowStockRow {
-    readonly id: number;
-    readonly name: string;
-    readonly location: string | null;
-    readonly available: number;
-    readonly minimum: number;
+/** The rows of a list that are shown, and how many there are. */
+export interface Some<T> {
+    readonly count: number;
+    readonly rows: readonly T[];
 }
 
-export interface CheckedOutRow {
+/** An item a row is about. */
+interface ItemRow {
     readonly itemId: number;
     readonly itemName: string;
     readonly itemLocation: string | null;
+}
+
+/** A checkout, or a kit that is out with all its members. */
+export interface OutRow extends Omit<ItemRow, 'itemId'> {
+    /** What opens: the item, or the kit; null: its row is gone */
+    readonly itemId: number | null;
+    /** The record a return is booked on; null: a kit, or there is nothing to book it on any more */
+    readonly recordId: number | null;
+    readonly isKit: boolean;
     readonly checkedOutBy: string;
     readonly clientName: string | null;
+    /** The pieces, of a kit those of its members */
     readonly quantity: number;
+    readonly jobNumber: string | null;
+    readonly notes: string | null;
+    /** The whole days since the checkout, cut toward 0 */
     readonly daysOut: number;
 }
 
-export interface LostRow {
-    readonly itemId: number;
-    readonly itemName: string;
-    readonly itemLocation: string | null;
+export interface InCheckRow extends ItemRow {
+    readonly recordId: number | null;
+    /** The check place; null: that location is gone */
+    readonly place: string | null;
+    readonly quantity: number;
+    readonly notes: string | null;
+    /** The days since then by the calendar of the site's zone, 0: today */
+    readonly days: number;
+}
+
+export interface DueRow extends ItemRow {
+    readonly sku: string | null;
+    readonly quantity: number;
+    /** yyyy-MM-dd */
+    readonly date: string;
+    /** That day is over */
+    readonly isPast: boolean;
+}
+
+export interface LowStockRow extends ItemRow {
+    readonly sku: string | null;
+    readonly available: number;
+    readonly minimum: number;
+    /** A consumable, which can be refilled */
+    readonly isConsumable: boolean;
+}
+
+export interface LostRow extends Omit<ItemRow, 'itemId'> {
+    readonly itemId: number | null;
     readonly lastCheckedOutBy: string;
     readonly quantity: number;
     /** CheckedInAt, else CheckedOutAt, as stored */
@@ -52,22 +87,30 @@ export interface LostRow {
 export interface DashboardSummary {
     readonly totalItems: number;
     readonly totalQuantity: number;
-    readonly lowStockCount: number;
     readonly checkedOutCount: number;
     /** The pieces in check */
     readonly inCheckCount: number;
-    readonly lostItemCount: number;
-    readonly lowStock: readonly LowStockRow[];
-    readonly checkedOut: readonly CheckedOutRow[];
-    readonly lost: readonly LostRow[];
+    readonly overdue: Some<OutRow>;
+    readonly inCheck: Some<InCheckRow>;
+    readonly expiring: Some<DueRow>;
+    readonly maintenance: Some<DueRow>;
+    readonly lowStock: Some<LowStockRow>;
+    readonly otherOut: Some<OutRow>;
+    readonly lost: Some<LostRow>;
+    /** How many items the inventory list shows as available, as checked out and as lost (modules/inventory/data.ts) */
+    readonly items: { readonly free: number; readonly out: number; readonly lost: number };
     readonly activity: readonly Omit<LogEntry, 'action'>[];
 }
 
 export interface SummaryOptions {
     /** The clock, ms since 1970 */
     readonly now: number;
+    /** The site's time zone, for what counts by the day */
+    readonly zone: string;
     /** A provider-hosted site (activity/recent.ts) */
     readonly hosted: boolean;
+    /** Whether the maintenance module is on */
+    readonly maintenance: boolean;
     /** The request's text for an item whose row is gone */
     readonly unknown: string;
     /** The request's text for who has pieces in check; without it in English */
@@ -76,8 +119,11 @@ export interface SummaryOptions {
 
 const DAY_MS = 86_400_000;
 export const RECENT = 10;
+/** The rows shown of one list (#197) */
+export const LIMIT = 100;
 
 const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const some = <T>(rows: readonly T[]): Some<T> => ({ count: rows.length, rows: rows.slice(0, LIMIT) });
 
 /** The sum of whole numbers, exact far beyond an int and beyond what a stock can hold. */
 export function sumOf(values: Iterable<number>): number {
@@ -90,84 +136,121 @@ export function sumOf(values: Iterable<number>): number {
 export const displayName = (first: string, last: string | null): string => (isBlank(last) ? first : `${first} ${last}`);
 
 interface Checkout {
+    readonly id: number;
     readonly itemId: number;
     readonly checkedOutBy: string;
     readonly quantity: number;
     readonly checkedOutAt: string;
     readonly checkedInAt: string | null;
     readonly clientId: number | null;
+    readonly jobNumber: string | null;
+    readonly notes: string | null;
+    /** The checkout of the kit it is a member of, and that kit; kitId null: that row is gone */
+    readonly kitCheckoutId: number | null;
+    readonly kitId: number | null;
     readonly check: { readonly place: string | null } | null;
 }
 
 function checkout(r: Row): Checkout {
     return {
-        itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
-        quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']),
-        checkedInAt: r['CheckedInAt'] === null ? null : String(r['CheckedInAt']),
-        clientId: r['ClientId'] === null ? null : int32(r['ClientId'], 'ClientId'),
+        id: int32(r['Id'], 'Id'), itemId: int32(r['InventoryItemId'], 'InventoryItemId'), checkedOutBy: String(r['CheckedOutBy']),
+        quantity: int32(r['Quantity'], 'Quantity'), checkedOutAt: String(r['CheckedOutAt']), checkedInAt: textOrNull(r['CheckedInAt']),
+        clientId: intOrNull(r['ClientId'], 'ClientId'), jobNumber: textOrNull(r['JobNumber']), notes: textOrNull(r['Notes']),
+        kitCheckoutId: intOrNull(r['KitCheckoutId'], 'KitCheckoutId'), kitId: intOrNull(r['KitItemId'], 'KitItemId'),
         check: r['Marked'] === null ? null : { place: textOrNull(r['CheckName']) },
     };
 }
 
-const CHECKOUT = `SELECT "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId", ${MARK_COLUMNS}
-    FROM "CheckoutRecords" AS "c" ${markJoin('c')}`;
+const CHECKOUT = `SELECT "c"."Id", "c"."InventoryItemId", "c"."CheckedOutBy", "c"."Quantity", "c"."CheckedOutAt", "c"."CheckedInAt", "c"."ClientId",
+        "c"."JobNumber", "c"."Notes", "c"."KitCheckoutId", "kc"."KitItemId", ${MARK_COLUMNS}
+    FROM "CheckoutRecords" AS "c" ${markJoin('c')} LEFT JOIN "KitCheckouts" AS "kc" ON "kc"."Id" = "c"."KitCheckoutId"`;
 const OPEN = 'WHERE "c"."CheckedInAt" IS NULL AND NOT ("c"."IsLost")';
+
+/** The kits that are out without a piece of theirs being out: a checkout of no pieces, of the kit itself. */
+const kitsAlone = (db: Db): Checkout[] => all(db, `SELECT "k"."Id", "k"."KitItemId", "k"."CheckedOutBy", "k"."CheckedOutAt", "k"."ClientId", "k"."JobNumber", "k"."Notes"
+    FROM "KitCheckouts" AS "k" WHERE "k"."CheckedInAt" IS NULL AND NOT "k"."IsLost"
+        AND NOT EXISTS (SELECT 1 FROM "CheckoutRecords" AS "c" ${OPEN} AND "c"."KitCheckoutId" = "k"."Id")`)
+    .map((r) => checkout({ ...r, InventoryItemId: r['KitItemId'], KitCheckoutId: r['Id'], Quantity: 0, CheckedInAt: null, Marked: null } as Row));
 
 /** The names of the clients the open checkouts name (Client.DisplayName). */
 function clientNames(db: Db): Map<number, string> {
     return new Map(all(db, `SELECT "l"."Id", "l"."FirstName", "l"."LastName" FROM "Clients" AS "l"
-        WHERE "l"."Id" IN (SELECT "c"."ClientId" FROM "CheckoutRecords" AS "c" ${OPEN})`)
-        .map((r) => [int32(r['Id'], 'Id'), displayName(String(r['FirstName']), r['LastName'] === null ? null : String(r['LastName']))]));
+        WHERE "l"."Id" IN (SELECT "c"."ClientId" FROM "CheckoutRecords" AS "c" ${OPEN}
+            UNION SELECT "ClientId" FROM "KitCheckouts" WHERE "CheckedInAt" IS NULL AND NOT "IsLost")`)
+        .map((r) => [int32(r['Id'], 'Id'), displayName(String(r['FirstName']), textOrNull(r['LastName']))]));
 }
 
-/** A stable sort (Array.prototype.sort is one), on a copy. */
-const sorted = <T>(rows: readonly T[], compare: (a: T, b: T) => number): T[] => [...rows].sort(compare);
+/** The SKUs of these items, by the Id. */
+const skus = (db: Db, ids: readonly number[]): Map<number, string> => new Map(all(db, `SELECT "Id", "SKU" FROM "InventoryItems"
+    WHERE "SKU" IS NOT NULL AND "Id" IN (SELECT "value" FROM json_each(?))`, JSON.stringify(ids)).map((r) => [int32(r['Id'], 'Id'), String(r['SKU'])]));
 
-export async function dashboardSummary(access: DbAccess, options: SummaryOptions): Promise<DashboardSummary> {
+export async function dashboardSummary(access: DbAccess, { now, zone, hosted, maintenance, unknown, holder = holderInEnglish }: SummaryOptions): Promise<DashboardSummary> {
     return access.readPaged(async (db) => {
-        const activity = await activityLog(db, { range: null, limit: RECENT, hosted: options.hosted });
+        const activity = await activityLog(db, { range: null, limit: RECENT, hosted });
         const items = await allItems(db);
-        const available = new Availability(items, kitMembers(db));
-        // By Name and then Id, as GetAllAsync gave them: the low-stock rows go in this order
-        const byName = sorted([...items.values()], byNameThenId);
-        const lowStock = byName.flatMap((item) => {
-            const count = available.of(item);
-            return isLowStock(item, count)
-                ? [{ id: item.id, name: item.name, location: item.location, available: count, minimum: item.minimum }]
-                : [];
-        });
-        const { out: active = [], held = [] } = Object.groupBy(all(db, `${CHECKOUT} ${OPEN} ORDER BY "c"."CheckedOutAt" DESC`).map(checkout),
-            (r) => (r.check === null ? 'out' : 'held'));
-        const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost" ORDER BY "c"."CheckedInAt" DESC`).map(checkout);
-        const clients = clientNames(db);
+        const stock = [...items.values()], available = new Availability(items, kitMembers(db));
+        const day = today(zone, now), clients = clientNames(db);
+        const about = (id: number): Omit<ItemRow, 'itemId'> => ({ itemName: items.get(id)?.name ?? unknown, itemLocation: items.get(id)?.location ?? null });
+        const canReturn = (r: Checkout): boolean => items.get(r.itemId)?.type === REUSABLE;
 
-        // Oldest first: by the time out, the longest first (whole days are cut only for the page)
-        const byTime = sorted(active.map((r) => ({ r, at: moment(r.checkedOutAt) })), (a, b) => order(a.at.key, b.at.key));
-        const checkedOut = byTime.map(({ r, at }) => {
-            const item = items.get(r.itemId);
-            return {
-                itemId: r.itemId, itemName: item?.name ?? options.unknown, itemLocation: item?.location ?? null,
-                checkedOutBy: r.checkedOutBy, clientName: r.clientId === null ? null : clients.get(r.clientId) ?? null,
-                quantity: r.quantity, daysOut: Math.trunc((options.now - at.ms) / DAY_MS),
+        const { out: active = [], held = [] } = Object.groupBy([...all(db, `${CHECKOUT} ${OPEN}`).map(checkout), ...kitsAlone(db)]
+            .map((r) => ({ r, at: moment(r.checkedOutAt) }))
+            .sort((a, b) => order(a.at.key, b.at.key) || a.r.id - b.r.id), ({ r }) => (r.check === null ? 'out' : 'held'));
+
+        const out: OutRow[] = [], kits = new Map<number, { quantity: number }>();
+        for (const { r, at } of active) {
+            const known = r.kitCheckoutId === null ? undefined : kits.get(r.kitCheckoutId);
+            if (known !== undefined) { known.quantity += r.quantity; continue; }
+            const isKit = r.kitCheckoutId !== null, kit = r.kitId !== null && items.has(r.kitId) ? r.kitId : null;
+            const row = {
+                ...about(kit ?? r.itemId), itemId: kit ?? (isKit || !items.has(r.itemId) ? null : r.itemId), isKit,
+                recordId: !isKit && canReturn(r) ? r.id : null, checkedOutBy: r.checkedOutBy,
+                clientName: r.clientId === null ? null : clients.get(r.clientId) ?? null, quantity: r.quantity, jobNumber: r.jobNumber, notes: r.notes,
+                daysOut: Math.trunc((now - at.ms) / DAY_MS),
             };
-        });
-        const newest = sorted(lostRecords.map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })), (a, b) => order(b.at, a.at));
-        const lost = newest.map(({ r }) => {
-            const item = items.get(r.itemId);
-            return {
-                itemId: r.itemId, itemName: item?.name ?? options.unknown, itemLocation: item?.location ?? null,
-                lastCheckedOutBy: r.check === null ? r.checkedOutBy : (options.holder ?? holderInEnglish)(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt,
-            };
+            if (r.kitCheckoutId !== null) kits.set(r.kitCheckoutId, row);
+            out.push(row);
+        }
+        const inCheck = held.map(({ r, at }) => ({
+            itemId: r.itemId, ...about(r.itemId), recordId: canReturn(r) ? r.id : null, place: r.check!.place, quantity: r.quantity, notes: r.notes,
+            days: Math.max(0, Math.round((Date.parse(day) - Date.parse(today(zone, at.ms))) / DAY_MS)),
+        }));
+        const lostRecords = all(db, `${CHECKOUT} WHERE "c"."IsLost"`).map(checkout)
+            .map((r) => ({ r, at: moment(r.checkedInAt ?? r.checkedOutAt).key })).sort((a, b) => order(b.at, a.at) || a.r.id - b.r.id).map(({ r }) => r);
+
+        const low = stock.filter((item) => isLowStock(item, available.of(item))).sort(byNameThenId);
+        const expiring = expiryDue(db, day), due = maintenance ? maintenanceDue(db, day).filter((i) => !i.away) : [];
+        const sku = skus(db, [low, expiring, due].flatMap((list) => list.slice(0, LIMIT).map((i) => i.id)));
+        const dated = (i: DatedItem): DueRow => ({
+            itemId: i.id, ...about(i.id), sku: sku.get(i.id) ?? null, quantity: items.get(i.id)?.quantity ?? 0, date: i.date, isPast: i.date < day,
         });
 
+        const inCheckOf = inCheckByItem(db), kitsAway = kitsOut(db);
+        const count = (is: (item: StockItem) => boolean): number => stock.filter(is).length;
         return {
             totalItems: items.size,
-            totalQuantity: sumOf(byName.map((i) => i.quantity)),
-            lowStockCount: lowStock.length,
-            checkedOutCount: sumOf(active.map((r) => r.quantity)),
-            inCheckCount: sumOf(held.map((r) => r.quantity)),
-            lostItemCount: sumOf(lostRecords.map((r) => r.quantity)),
-            lowStock, checkedOut, lost, activity,
+            totalQuantity: sumOf(stock.map((i) => i.quantity)),
+            checkedOutCount: sumOf(active.map(({ r }) => r.quantity)),
+            inCheckCount: sumOf(held.map(({ r }) => r.quantity)),
+            overdue: some(out.filter((r) => isOverdueAfter(r.daysOut))),
+            inCheck: some(inCheck),
+            expiring: some(expiring.map(dated)),
+            maintenance: some(due.map(dated)),
+            lowStock: some(low.map((item) => ({
+                itemId: item.id, itemName: item.name, itemLocation: item.location, sku: sku.get(item.id) ?? null, available: available.of(item),
+                minimum: item.minimum, isConsumable: item.type === CONSUMABLE,
+            }))),
+            otherOut: some(out.filter((r) => !isOverdueAfter(r.daysOut))),
+            lost: some(lostRecords.map((r) => ({
+                ...about(r.itemId), itemId: items.has(r.itemId) ? r.itemId : null,
+                lastCheckedOutBy: r.check === null ? r.checkedOutBy : holder(r.check.place), quantity: r.quantity, lostAt: r.checkedInAt ?? r.checkedOutAt,
+            }))),
+            items: {
+                free: count((i) => i.type === REUSABLE && available.of(i) > 0),
+                out: count((i) => i.checkedOut > (inCheckOf.get(i.id) ?? 0) || kitsAway.has(i.id)),
+                lost: count((i) => i.lost > 0),
+            },
+            activity,
         };
     });
 }

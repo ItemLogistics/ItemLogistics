@@ -72,12 +72,16 @@ test('fingerprint: whole pages, hash-only bodies, and a page without the frame',
 });
 
 test('fingerprint: maskTimes and dropOptions', () => {
-    const row = days => `<tbody id="co-tbody"><tr><td>Drill</td><td>Bob</td><td>-</td><td>45</td><td>${days}</td></tr></tbody>`;
+    const row = when => `<li><b>45</b><div class="il-much il-when"><b>${when}</b><small>days</small></div></li>`;
     const time = '<time class="js-dt" datetime="2026-12-18T10:00:00.000Z" data-fmt="date">Dec 18</time>';
     const lines = html => fingerprint(page(html), { maskTimes: true }).parts.find(p => p.dir === 'fragments').lines;
-    assert.deepEqual(lines(row(354)).slice(-5, -3), ['<td>', '"<days>"']);
-    assert.ok(lines(row(354)).includes('"45"'), 'only the fifth cell');
-    assert.ok(lines(row(10)).includes('"10"'), 'a fixture of the run keeps its days');
+    const when = text => lines(row(text)).filter(line => line.startsWith('"'));
+    assert.deepEqual(when(354), ['"45"', '"<days>"', '"days"'], 'only what says when');
+    assert.deepEqual(when(10), ['"45"', '"10"', '"days"'], 'a fixture of the run keeps its days');
+    // The day of the run decides whether a date has its year
+    for (const day of ['Mar 3', 'Mar 3, 2027', '3. März', '3. März 2027', '24. Dez.', '24. Dez. 2026']) assert.equal(when(day)[1], '"<day>"', day);
+    assert.equal(when('today')[1], '"today"');
+    assert.deepEqual(lines('<time id="day" datetime="2026-12-24">Thursday, December 24</time>'), ['<time datetime="<date>" id="day">', '"<day>"', '</time>']);
     assert.deepEqual(lines(time), ['<time class="js-dt" data-fmt="date" datetime="<time>">', '"<time>"', '</time>']);
     const select = '<select id="setup-timezone"><option value="UTC">UTC</option><option>Europe/Berlin</option></select>';
     assert.deepEqual(fingerprint(page(select), { dropOptions: 'setup-timezone' }).parts.find(p => p.dir === 'fragments').lines,
@@ -130,14 +134,6 @@ test('framePage: the signed-in user\'s name goes into page, so two users share a
 
 test('normalize: only HTML white space collapses; U+2028 stays, written escaped', () => {
     assert.deepEqual(normalize('<p> a b  </p>').lines, ['<p>', '"a\\u2028b "', '</p>']);
-});
-
-test('maskTimes: runs of the seed\'s old checkout rows in text order, the run\'s own rows as they came', () => {
-    const tr = (name, days) => `<tr><td>${name}</td><td>b</td><td>c</td><td>1</td><td>${days}</td></tr>`;
-    const body = rows => fingerprint(page(`<table><tbody id="co-tbody">${rows.join('')}</tbody></table>`), { maskTimes: true })
-        .record.body;
-    assert.equal(body([tr('B', 354), tr('A', 354), tr('Z', 10), tr('Y', 3)]), body([tr('A', 354), tr('B', 354), tr('Z', 10), tr('Y', 3)]));
-    assert.notEqual(body([tr('A', 354), tr('Z', 10), tr('Y', 3)]), body([tr('A', 354), tr('Y', 3), tr('Z', 10)]));
 });
 
 test('utcTimes: the fixed dates unmasked, in page order; other times left out', () => {

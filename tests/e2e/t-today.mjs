@@ -1,0 +1,173 @@
+// t-today.mjs <port>: "To do today" on the overview (#199, U4a; #197). Each action once: a return with and without a note, the
+// release from check, "Refill" and "Send Out" into the item window. A double click books once; a row somebody else has booked
+// says so and goes, and what was typed in the other rows stays; without a connection the row says so and works again after. A
+// kit with two members is one row and comes back as a whole. Of 101 overdue rows Staff sees 100, and the link shows the item of
+// the last. What is away for maintenance is not listed. A Viewer has no button. The rows are reached with the keys.
+import { open, ok, summary, addUsers, apiPost, watchCalls, settled, until, out, PASS } from './lib.mjs'; import { DatabaseSync } from 'node:sqlite';
+import { scanKeys, sendKeys } from './keys.mjs';
+const port = +process.argv[2], O = out(port), DAY = 864e5;
+const file = new URL(`./.data/${port}/inventory-dev.db`, import.meta.url).pathname;
+const db = (sql, ...values) => { const d = new DatabaseSync(file, { timeout: 20000 }); try { const q = d.prepare(sql); return /^\s*select/i.test(sql) ? q.all(...values) : Number(q.run(...values).lastInsertRowid); } finally { d.close(); } };
+const stamp = ms => new Date(ms).toISOString().replace('T', ' ').replace('Z', ''), ago = days => stamp(Date.now() - days * DAY - 36e5), day = days => stamp(Date.now() + days * DAY).slice(0, 10);
+
+// Only the rows of this test: what the demo data has lent, short, dated or due is put right
+for (const table of ['CheckRecords', 'CheckoutRecords', 'KitConsumableAllocations', 'KitCheckouts', 'MaintenanceVisits', 'MaintenanceSchedules']) db(`delete from ${table}`);
+db('update InventoryItems set CheckedOutCount=0, LostCount=0, OutForMaintenanceCount=0 where ItemType=1'); db('update InventoryItems set MinimumQuantity=0, ExpiryDate=null');
+db("update AppSettings set Value='true' where Key in ('module.kits.enabled','module.maintenance.enabled')");
+const item = (Name, ItemType, Quantity, more = {}) => {
+  const row = { Name, ItemType, Quantity, Location: 'Today Shelf', LocationRequired: 0, MinimumQuantity: 0, IsPublic: 0, IsMetadataMatched: 0, CreatedAt: ago(0), UpdatedAt: ago(0), CreatedByUserId: 1,
+    ...(ItemType === 1 ? { CheckedOutCount: 0, LostCount: 0, OutForMaintenanceCount: 0 } : {}), ...(ItemType === 2 ? { AllowPartial: 0 } : {}), ...more };
+  return db(`insert into InventoryItems (${Object.keys(row)}) values (${Object.keys(row).map(() => '?')})`, ...Object.values(row));
+};
+const lend = (id, days, { by = 'Anna Weber', quantity = 1, notes = null, kit = null } = {}) => {
+  db('update InventoryItems set CheckedOutCount=CheckedOutCount+? where Id=?', quantity, id);
+  return db('insert into CheckoutRecords (InventoryItemId,CheckedOutBy,Quantity,CheckedOutAt,IsLost,Notes,KitCheckoutId) values (?,?,?,?,0,?,?)', id, by, quantity, ago(days), notes, kit);
+};
+const lent = (name, days, more) => lend(item(name, 1, 5), days, more);
+const plain = lent('Today Plain', 30, { notes: 'take care' }), noted = lent('Today Noted', 29), twice = lent('Today Twice', 28, { quantity: 2 });
+const stale = lent('Today Stale', 27), typed = lent('Today Typed', 26), offline = lent('Today Offline', 25), byKey = lent('Today Key', 24), scanned = lent('Today Scanned', 23);
+lent('Today Recent', 2);
+const kit = item('Today Kit', 2, 0), parts = [item('Today Part A', 1, 3), item('Today Part B', 1, 3)];
+for (const part of parts) db('insert into KitComponents (KitItemId,ComponentItemId,Quantity) values (?,?,1)', kit, part);
+const kitOut = db("insert into KitCheckouts (KitItemId,CheckedOutBy,Quantity,CheckedOutAt,IsLost,NeedsReconciliation) values (?,'Anna Weber',1,?,0,0)", kit, ago(12));
+for (const part of parts) lend(part, 12, { kit: kitOut });
+const checked = lent('Today Checked', 3, { quantity: 2, by: 'In check: Today Returns' });
+db('insert into CheckRecords (CheckoutRecordId,LocationId) values (?,?)', checked, db("insert into Locations (Name) values ('Today Returns')"));
+item('Today Salve', 0, 4, { ExpiryDate: day(-3) }); item('Today Tape', 0, 1, { MinimumQuantity: 6 });
+const saw = item('Today Saw', 1, 2), away = item('Today Away', 1, 1, { OutForMaintenanceCount: 1 });
+for (const id of [saw, away]) db('insert into MaintenanceSchedules (InventoryItemId,LastMaintainedDate,IntervalValue,IntervalUnit,UpdatedAt) values (?,?,1,1,?)', id, day(-60), ago(0));
+db('insert into MaintenanceVisits (InventoryItemId,Quantity,OutForMaintenanceAt) values (?,1,?)', away, ago(1));
+
+const { browser, context, page } = await open(port, { locale: 'en-US', viewport: { width: 1360, height: 900 }, onContext: watchCalls });
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+const record = id => db('select CheckedInAt back, Notes notes from CheckoutRecords where Id=?', id)[0];
+const row = (name, on = page) => on.locator('.il-job').filter({ has: on.locator('.il-open b', { hasText: new RegExp(`^${name}$`) }) });
+const said = async name => (await row(name).innerText()).replace(/\s+/g, ' ').trim();
+const count = async (state, on = page) => Number(await on.locator(`#todo-list [data-fresh=${state}]`).innerText());
+const figure = async () => Number(await page.locator('.il-sums a').last().locator('.il-num').innerText());
+const button = (name, text, on = page) => row(name, on).getByRole('button', { name: `${text}: ${name}`, exact: true });
+const focused = () => page.evaluate(() => document.activeElement.closest('.il-job')?.querySelector('.il-open b').textContent);
+const title = page.locator('#itemDetailModal.show #modal-item-name'), inWindow = id => until(() => page.evaluate(id => document.activeElement.id === id, id));
+// Escape counts only once the window has the cursor
+const closed = async () => {
+  await until(() => page.evaluate(() => !!document.activeElement.closest('.modal'))); await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.body.classList.contains('modal-open') && !document.querySelector('.modal.show'));
+};
+
+// Keys at fixed times, gap ms apart, Enter `end` ms after the last one; done once the next key is later than these by more than 300 ms
+const keysAt = async (code, gap, end = gap) => {
+  const start = Date.now(), last = start + (code.length - 1) * gap + end;
+  await sendKeys(page, [...[...code].map((key, i) => [key, start + i * gap]), ['Enter', last]]); await until(() => Date.now() > last + 400); await settled(page);
+};
+
+// ── What is listed ──
+await page.goto('/'); await settled(page);
+ok(await page.locator('h1').innerText() === 'To do today' && /^[A-Z][a-z]+day, [A-Z][a-z]+ \d+$/.test(await page.innerText('#day')), 'the day', await page.innerText('#day'));
+ok((await page.locator('#todo h2').allInnerTexts()).join() === 'Overdue,In check,Expired or expiring soon,Maintenance due,Low Stock', 'every group');
+ok(await row('Today Kit').count() === 1 && (await said('Today Kit')).includes('2 pieces') && !await row('Today Part A').count(), 'a kit with two members is one row', await said('Today Kit'));
+ok(await row('Today Saw').count() === 1 && !await row('Today Away').count(), 'what is away for maintenance is not listed');
+ok(await count('late') === 9 && await figure() === 12, 'the numbers', [await count('late'), await figure()]);
+await page.screenshot({ path: O + 'today.png', fullPage: true });
+
+// ── Returns ──
+const place = () => row('Today Plain').evaluate(el => [...el.parentElement.children].indexOf(el)), before = await place();
+await button('Today Plain', 'Check In').click(); await settled(page);
+ok(record(plain).back && record(plain).notes === 'take care', 'a return without a note keeps the note of the checkout', record(plain));
+ok(/Today Plain Checked in\.$/.test(await said('Today Plain')) && await place() === before, 'the row says so and stays where it is', await said('Today Plain'));
+ok(await count('late') === 8 && await figure() === 11 && !await row('Today Plain').getByRole('button', { name: /Check In/ }).count(), 'the numbers are read again', [await count('late'), await figure()]);
+await button('Today Noted', 'Notes').click(); await keysAt('cable torn', 60, 400);
+ok(await until(() => record(noted).back) && record(noted).notes === 'cable torn', 'a note, sent with Enter', record(noted)); await settled(page);
+await button('Today Twice', 'Check In').dblclick(); await settled(page);
+const times = db("select count(*) n from ActivityLogs where Action='CheckIn' and Details like '%Today Twice%'")[0].n;
+ok(times === 1 && !await page.locator('.modal.show').count() && record(twice).back, 'a double click books once and opens nothing', times);
+
+// ── Somebody else was faster ──
+await button('Today Typed', 'Notes').click(); await row('Today Typed').locator('.il-remark').fill('half a note');
+ok((await apiPost(page, '/api/inventory/checkin', { recordId: stale })).ok(), 'booked elsewhere');
+await button('Today Stale', 'Check In').click(); await settled(page);
+const toast = page.locator('#toast-container .toast', { hasText: 'Today Stale' }); await toast.waitFor();
+ok((await toast.innerText()).includes('This item is already checked in.') && !await row('Today Stale').count(), 'the row says why and goes', await toast.innerText());
+ok(await row('Today Typed').locator('.il-remark').inputValue() === 'half a note' && !record(typed).back, 'what was typed in another row stays');
+ok(!await row('Today Plain').count(), 'the list was read anew');
+const all5 = []; for (const state of ['late', 'check', 'exp', 'maint', 'low']) all5.push(await count(state));
+ok(all5.join() === '5,1,1,1,1', 'and the numbers of its groups with it', all5);
+
+// ── No connection ──
+// The list was just drawn anew, and for a moment a click counts as the second one of a double click: so it is clicked until it works
+const press = (name, done) => until(async () => { await button(name, 'Check In').click({ timeout: 2000 }).catch(() => {}); return done(); });
+await context.setOffline(true); await press('Today Offline', () => row('Today Offline').locator('.il-wrong').count());
+ok(await button('Today Offline', 'Check In').isEnabled() && !record(offline).back, 'without a connection the row says so and can be tried again', await row('Today Offline').locator('.il-wrong').innerText());
+await context.setOffline(false); await press('Today Offline', () => record(offline).back); await settled(page);
+ok(!await row('Today Offline').locator('.il-wrong').count() && (await said('Today Offline')).endsWith('Checked in.'), 'and works once it is back');
+
+// ── Keys ──
+await page.goto('/'); await settled(page); const names = await page.locator('#todo .il-open b').allInnerTexts();
+await page.locator('#todo .il-open').first().focus(); await page.keyboard.press('ArrowDown'); ok(await focused() === names[1], 'down', await focused());
+await page.keyboard.press('End'); ok(await focused() === names.at(-1), 'through all groups to the last'); await page.keyboard.press('Home'); ok(await focused() === names[0], 'and the first');
+await page.keyboard.press('Enter'); ok(await until(async () => await title.count() === 1 && await title.innerText() === names[0]), 'Enter opens the item');
+await closed(); ok(await focused() === names[0], 'closed, the cursor is on its name again', await focused());
+await button('Today Key', 'Check In').focus(); await page.keyboard.press('Enter'); await settled(page);
+ok(record(byKey).back && await focused() === 'Today Key', 'booked with the key, the cursor is on the name', await focused());
+await button('Today Scanned', 'Notes').click(); await scanKeys(page, '4006381333931'); await until(async () => await page.inputValue('#desk-q') === '4006381333931'); await settled(page);
+ok(!record(scanned).back && !await row('Today Scanned').locator('.il-remark').inputValue(), 'a scan into the note books nothing and is no note');
+const remark = row('Today Scanned').locator('.il-remark'), hint = async () => await row('Today Scanned').locator('.il-wrong').count() ? row('Today Scanned').locator('.il-wrong').innerText() : '';
+for (const [code, gap] of [['4006381', 60], ['42', 8]]) {
+  await remark.fill(''); await remark.focus(); await keysAt(code, gap);
+  ok(!record(scanned).back && await hint() === 'Press Enter again to book.', `nor does ${code} with ${gap} ms per key, and the row says what to do`, [record(scanned), await hint()]);
+}
+// On a slow connection the note still takes keys after its Enter: they change nothing, and no hint stays on a row that is booked
+await page.route('**/api/inventory/checkin', async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
+await remark.fill('by hand'); await page.keyboard.press('Enter'); await keysAt('99', 8);
+ok(await until(() => record(scanned).back) && record(scanned).notes === 'by hand', 'which books', record(scanned)); await settled(page); await page.unroute('**/api/inventory/checkin');
+ok(await until(async () => (await said('Today Scanned')).endsWith('Checked in. · by hand')) && !await hint(), 'and an Enter while it is on its way leaves no hint', [await said('Today Scanned'), await hint()]);
+await button('Today Typed', 'Notes').click(); await row('Today Typed').locator('.il-remark').fill('put away'); await page.keyboard.press('Escape');
+await button('Today Typed', 'Check In').click(); ok(await until(() => record(typed).back) && record(typed).notes === null, 'a note that was put away is not sent', record(typed)); await settled(page);
+
+// ── Check, refill, maintenance ──
+await page.goto('/'); await settled(page);
+await button('Today Checked', 'OK, back to stock').click(); await settled(page);
+ok(record(checked).back && (await said('Today Checked')).endsWith('Back in stock.') && await count('check') === 0, 'released from check', await said('Today Checked'));
+await button('Today Tape', 'Refill').click(); ok(await inWindow('adjust-qty') && await title.innerText() === 'Today Tape', '"Refill" opens the item at its quantity'); await closed();
+await button('Today Saw', 'Send Out').click(); ok(await inWindow('view-tab-maintenance-btn') && await page.locator('#view-pane-maintenance.active').count() === 1, '"Send Out" opens the maintenance of the item'); await closed();
+
+// ── The lists beside it ──
+ok((await page.locator('#co-rows .il-open b').allInnerTexts()).join() === 'Today Recent', 'what is not overdue stands under the other checkouts');
+await page.fill('#avail-filter', 'today saw'); ok((await page.locator('#avail-rows .il-open b').allInnerTexts()).join() === 'Today Saw', 'the filter of what is available');
+const free = page.locator('[data-fresh=free] a'), all = Number((await free.innerText()).match(/\d+$/)[0]); await free.click(); await page.waitForURL(/state=free/);
+ok(await page.locator('#inv-tbody tr').count() === all, '"All" shows as many items as it says', all);
+
+// ── A phone ──
+await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await settled(page);
+ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, '390 px: nothing is wider than the screen');
+const small = await page.locator('main :is(a, button, select, input):visible').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 43.9).map(el => `${el.className}|${el.textContent.trim().slice(0, 20)}|${el.getBoundingClientRect().height}`));
+ok(!small.length, '390 px: everything can be hit with a finger', small.slice(0, 5).join(' ; '));
+
+// ── Staff, with more than fits (#197) ──
+await addUsers(page, [['sam', 'Staff'], ['vic', 'Viewer']]);
+for (const r of db('select Id, InventoryItemId i, Quantity q from CheckoutRecords where CheckedInAt is null and KitCheckoutId is null')) {
+  db('update CheckoutRecords set CheckedInAt=? where Id=?', ago(0), r.Id); db('update InventoryItems set CheckedOutCount=CheckedOutCount-? where Id=?', r.q, r.i);
+}
+for (let i = 1; i <= 100; i++) lent(`Late ${i}`, 200 - i);
+const signed = async name => {
+  const own = await browser.newContext({ baseURL: `http://localhost:${port}`, locale: 'en-US', viewport: { width: 1360, height: 900 } }); await watchCalls(own);
+  const p = await own.newPage(); p.on('pageerror', e => errors.push(`${name}: ${e.message}`)); await p.goto('/Auth/Login');
+  await p.fill('input[name=username]', name); await p.fill('input[type=password]', PASS); await Promise.all([p.waitForNavigation(), p.locator('input[type=password]').press('Enter')]);
+  await p.goto('/'); await settled(p); return p;
+};
+const sam = await signed('sam');
+ok(await count('late', sam) === 101 && await sam.locator('#todo-list ul').first().locator('.il-job').count() === 100 && !await row('Today Kit', sam).count(), '101 are overdue, the oldest 100 are listed');
+ok(!await sam.locator('#todo').getByRole('button', { name: /^(Refill|Send Out)/ }).count() && !await sam.locator('main a[href^="/Reports"]').count(), 'Staff has no button for what it may not do');
+await sam.locator('.il-rest a').click(); await sam.waitForURL(/state=late/);
+ok((await sam.locator('#inv-tbody .il-inv-title b').allInnerTexts()).includes('Today Kit'), 'the link to the rest shows the item of row 101');
+db("update CheckoutRecords set CheckedOutAt=? where InventoryItemId in (select Id from InventoryItems where Name like 'Late %' and Name<>'Late 1')", ago(1));
+await sam.goto('/'); await settled(sam); await button('Today Kit', 'Open kit', sam).click();
+const kitWindow = sam.locator('#itemDetailModal.show'); await kitWindow.locator('#actions-kit').getByRole('button', { name: 'Check In' }).click();
+const kitBack = () => db('select CheckedInAt back from KitCheckouts where Id=?', kitOut)[0].back && !db('select count(*) n from CheckoutRecords where KitCheckoutId=? and CheckedInAt is null', kitOut)[0].n;
+ok(await until(kitBack), 'Staff opens the kit and checks it in with both members'); await settled(sam);
+
+const vic = await signed('vic');
+ok(await row('Late 1', vic).count() === 1 && await vic.locator('#todo h2').count() >= 4 && !await vic.locator('.il-act').count(), 'a Viewer sees the groups without a button');
+ok(!await vic.locator('#avail-rows .il-btn').count() && await vic.locator('#avail-rows .il-line').count() > 0, 'nor one to check something out');
+
+ok(!errors.length, 'no error on a page', errors.join(' ; '));
+await browser.close(); summary();

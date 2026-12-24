@@ -205,8 +205,8 @@ test('dashboard and reports: in check is not checked out, never overdue, and cou
     await s.book((c) => checkOut(c, { itemId: drill, checkedOutBy: 'Anna', quantity: 3, notes: null }));
     await s.into(returns, drill, 2);
     const now = Date.UTC(2026, 11, 15, 12) + 30 * DAY, german = (place: string | null) => `In Prüfung: ${place ?? ''}`;
-    const summary = await dashboardSummary(s.access, { now, hosted: false, unknown: 'Unknown', holder: german });
-    assert.deepEqual([summary.checkedOutCount, summary.inCheckCount, summary.checkedOut.map((r) => r.checkedOutBy)], [1, 2, ['Anna']]);
+    const summary = await dashboardSummary(s.access, { now, zone: 'UTC', hosted: false, maintenance: true, unknown: 'Unknown', holder: german });
+    assert.deepEqual([summary.checkedOutCount, summary.inCheckCount, [...summary.overdue.rows, ...summary.otherOut.rows].map((r) => r.checkedOutBy)], [1, 2, ['Anna']]);
 
     const listed = (filter: Partial<CheckoutFilter> = {}) => s.read((db) => checkoutList(db, { ...FILTER, ...filter }, { zone: 'UTC', now, unknown: 'Unknown', holder: german }));
     const seen = async (filter: Partial<CheckoutFilter> = {}) => (await listed(filter)).map((r) => `${r.checkedOutBy} ${r.quantity} ${r.standing}`).sort();
@@ -226,7 +226,7 @@ test('dashboard and reports: in check is not checked out, never overdue, and cou
     const lost = await s.read((db) => lostReport(db, { unknown: 'Unknown', holder: german }));
     assert.deepEqual(lost.rows.map((r) => r.lastCheckedOutBy), ['In Prüfung: Returns']);
     assert.match((await lostCsv(lost.rows, 'en')).join(''), /,In check: Returns,/);
-    assert.deepEqual((await dashboardSummary(s.access, { now, hosted: false, unknown: 'Unknown', holder: german })).lost.map((r) => r.lastCheckedOutBy), ['In Prüfung: Returns']);
+    assert.deepEqual((await dashboardSummary(s.access, { now, zone: 'UTC', hosted: false, maintenance: true, unknown: 'Unknown', holder: german })).lost.rows.map((r) => r.lastCheckedOutBy), ['In Prüfung: Returns']);
 });
 
 /** A page as an admin gets it, on the tests' clock: the text of its body with single spaces. */

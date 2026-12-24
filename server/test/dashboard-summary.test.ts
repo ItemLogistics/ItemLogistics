@@ -5,11 +5,12 @@
 // newest 10 activity rows without the first admin's on a provider-hosted site, and dates and ints EF did not write, read
 // as EF reads them. Sums beyond the int range are in sums.test.ts.
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { isHosted } from '../src/activity/recent.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
 import { moment } from '../src/lib/ef-date.ts';
-import { dashboardSummary, displayName } from '../src/modules/dashboard/summary.ts';
+import { dashboardSummary, displayName, LIMIT, type OutRow, type SummaryOptions } from '../src/modules/dashboard/summary.ts';
 import { Availability, codePointOrder, CONSUMABLE, int32, KIT, REUSABLE, type StockItem } from '../src/stock/items.ts';
 import { signinDb } from './signin-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
@@ -43,8 +44,9 @@ function checkout(file: string, item: number, at: string, v: { quantity?: number
         item, v.by ?? 'alex', v.quantity ?? 1, at, v.in ?? null, v.lost === true ? 1 : 0, v.client ?? null);
 }
 
+const NONE = { count: 0, rows: [] };
 const efText = (ms: number) => new Date(ms).toISOString().replace('T', ' ').replace('Z', '');
-const summary = (file: string, hosted = false) => dashboardSummary(dbAccess(file), { now: NOW, hosted, unknown: 'Unbekannt' });
+const summary = (file: string, hosted = false, more: Partial<SummaryOptions> = {}) => dashboardSummary(dbAccess(file), { now: NOW, zone: 'Europe/Berlin', hosted, maintenance: true, unknown: 'Unbekannt', ...more });
 
 const stock = (id: number, type: number, quantity: number, more: Partial<StockItem> = {}): StockItem => ({
     id, name: `i${id}`, type: type as StockItem['type'], quantity, minimum: 0, location: null, checkedOut: 0, lost: 0, maintenance: 0, ...more,
@@ -117,15 +119,15 @@ test('the counts and the low-stock list, by name (binary) and then Id, kits and 
     addItem(file, 'Drill', { type: REUSABLE, quantity: 3, out: 1, lost: 1, minimum: 1 });
     addItem(file, 'Zero min', { quantity: 0, minimum: 0 });
     const s = await summary(file);
-    assert.deepEqual(s.lowStock.map((r) => [r.name, r.available, r.minimum]),
+    assert.deepEqual(s.lowStock.rows.map((r) => [r.itemName, r.available, r.minimum]),
         [['Apple', 1, 1], ['Apple', 0, 5], ['Drill', 1, 1], ['Fuel', -3, 1], ['Stove Kit', -3, 2], ['apple', 1, 1]]);
-    assert.equal(s.lowStock[1]!.id, second);
-    assert.equal(s.lowStock[3]!.location, 'Shelf');
-    assert.deepEqual([s.totalItems, s.totalQuantity, s.lowStockCount, s.checkedOutCount, s.lostItemCount], [8, 4, 6, 0, 0]);
-    assert.deepEqual([s.checkedOut, s.lost, s.activity], [[], [], []]);
+    assert.equal(s.lowStock.rows[1]!.itemId, second);
+    assert.equal(s.lowStock.rows[3]!.itemLocation, 'Shelf');
+    assert.deepEqual([s.totalItems, s.totalQuantity, s.lowStock.count, s.checkedOutCount], [8, 4, 6, 0]);
+    assert.deepEqual([s.overdue, s.otherOut, s.lost, s.activity], [NONE, NONE, NONE, []]);
 });
 
-test('the open checkouts, oldest first; days cut; a gone item and the client names', async (t) => {
+test('the open checkouts, oldest first, then by Id; more than 7 whole days are overdue; a gone item and the client names', async (t) => {
     const file = signinDb(t);
     const drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 5, location: 'Shelf A' });
     sql(file, `INSERT INTO Clients (Id, FirstName, LastName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', ' ', '2026-01-01', '2026-01-01'),
@@ -138,17 +140,18 @@ test('the open checkouts, oldest first; days cut; a gone item and the client nam
     checkout(file, drill, efText(NOW - 20 * DAY), { by: 'returned', in: efText(NOW - DAY) });
     checkout(file, drill, efText(NOW - 30 * DAY), { by: 'lost', lost: true, quantity: 4 });
     const s = await summary(file);
-    const rows = s.checkedOut.map((r) => [r.checkedOutBy, r.daysOut, r.itemName, r.itemLocation, r.clientName, r.quantity]);
-    // The two rows of the same time may come in either order (no tie-break, #65 decision 44): only their place is checked
-    const ties = rows.slice(1, 3).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-    assert.deepEqual([rows[0], ...ties, ...rows.slice(3)], [
-        ['ten', 9, 'Drill', 'Shelf A', 'Bob Builder', 2],
-        ['tie-a', 8, 'Drill', 'Shelf A', null, 1],
-        ['tie-b', 8, 'Drill', 'Shelf A', null, 1],
-        ['gone', 5, 'Unbekannt', null, null, 1],
-        ['three', 3, 'Drill', 'Shelf A', 'Ada', 1],
-    ]);
-    assert.deepEqual([s.checkedOutCount, s.lostItemCount], [6, 4]);
+    const seen = (rows: readonly OutRow[]) => rows.map((r) => [r.checkedOutBy, r.daysOut, r.itemName, r.itemLocation, r.clientName, r.quantity, r.recordId]);
+    assert.deepEqual([seen(s.overdue.rows), seen(s.otherOut.rows)], [[
+        ['ten', 9, 'Drill', 'Shelf A', 'Bob Builder', 2, 2],
+        ['tie-a', 8, 'Drill', 'Shelf A', null, 1, 4],
+        ['tie-b', 8, 'Drill', 'Shelf A', null, 1, 5],
+    ], [
+        // Its item is gone: nothing opens, and there is nothing to book a return on
+        ['gone', 5, 'Unbekannt', null, null, 1, null],
+        ['three', 3, 'Drill', 'Shelf A', 'Ada', 1, 1],
+    ]]);
+    assert.deepEqual([...s.overdue.rows, ...s.otherOut.rows].map((r) => r.itemId), [drill, drill, drill, null, drill]);
+    assert.deepEqual([s.checkedOutCount, s.lost.rows.map((r) => r.quantity)], [6, [4]]);
 });
 
 test('the lost checkouts: newest first by their return time, else their checkout time', async (t) => {
@@ -159,7 +162,7 @@ test('the lost checkouts: newest first by their return time, else their checkout
     checkout(file, drill, '2025-02-01 00:00:00', { by: 'c', lost: true, in: '2025-02-02 00:00:00' });
     checkout(file, 999, '2025-02-15 00:00:00', { by: 'd', lost: true });
     const s = await summary(file);
-    assert.deepEqual(s.lost.map((r) => [r.lastCheckedOutBy, r.lostAt, r.itemName]), [
+    assert.deepEqual(s.lost.rows.map((r) => [r.lastCheckedOutBy, r.lostAt, r.itemName]), [
         ['a', '2025-03-01 00:00:00.0000001', 'Drill'], ['b', '2025-03-01 00:00:00', 'Drill'], ['d', '2025-02-15 00:00:00', 'Unbekannt'],
         ['c', '2025-02-02 00:00:00', 'Drill'],
     ]);
@@ -186,5 +189,99 @@ test('every item is read, also past the first page of 1,000', async (t) => {
         INSERT INTO InventoryItems (Name, Quantity, LocationRequired, MinimumQuantity, IsPublic, IsMetadataMatched, CreatedAt, UpdatedAt,
         CreatedByUserId, ItemType) SELECT 'item ' || i, 1, 0, CASE WHEN i % 1000 = 0 THEN 1 ELSE 0 END, 0, 0, '2026-01-01', '2026-01-01', 1, 0 FROM n`);
     const s = await summary(file);
-    assert.deepEqual([s.totalItems, s.totalQuantity, s.lowStock.map((r) => r.name)], [2500, 2500, ['item 1000', 'item 2000']]);
+    assert.deepEqual([s.totalItems, s.totalQuantity, s.lowStock.rows.map((r) => r.itemName)], [2500, 2500, ['item 1000', 'item 2000']]);
+});
+
+/** A row gone as the app's own connections leave it: without the foreign keys what names it stays. */
+function without(file: string, statement: string): void {
+    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    db.exec(statement);
+    db.close();
+}
+
+/** A kit that is out since at, with a record for each of its reusable members. */
+function kitOut(file: string, kit: number, at: string, members: readonly (readonly [item: number, quantity: number])[]): number {
+    sql(file, 'INSERT INTO KitCheckouts (KitItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, Notes, ClientId, JobNumber, NeedsReconciliation) VALUES (?, \'Ada\', 1, ?, 0, \'for the fair\', 1, \'J-7\', 0)', kit, at);
+    const id = Number(rows(file, 'SELECT max(Id) AS Id FROM KitCheckouts')[0]!['Id']);
+    for (const [item, quantity] of members)
+        sql(file, 'INSERT INTO CheckoutRecords (InventoryItemId, CheckedOutBy, Quantity, CheckedOutAt, IsLost, KitCheckoutId, Notes, ClientId, JobNumber) VALUES (?, \'Ada\', ?, ?, 0, ?, \'for the fair\', 1, \'J-7\')',
+            item, quantity, at, id);
+    return id;
+}
+
+test('a kit that is out is one row with the pieces of all its members, also when none of them is out; without the kit it only has a name', async (t) => {
+    const file = signinDb(t), at = efText(NOW - 9 * DAY);
+    sql(file, "INSERT INTO Clients (Id, FirstName, CreatedAt, UpdatedAt) VALUES (1, 'Ada', '2026-01-01', '2026-01-01')");
+    const drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 5, out: 3 }), saw = addItem(file, 'Saw', { type: REUSABLE, quantity: 5, out: 2 });
+    const kit = addItem(file, 'Field Kit', { type: KIT, location: 'Van' }), tape = addItem(file, 'Tape Kit', { type: KIT });
+    kitOut(file, kit, at, [[drill, 1], [saw, 2]]);
+    kitOut(file, kit, efText(NOW - DAY), [[drill, 1]]);
+    kitOut(file, tape, efText(NOW - 8 * DAY), []);
+    const seen = (rows: readonly OutRow[]) => rows.map((r) => [r.itemName, r.itemId, r.recordId, r.isKit, r.quantity, r.daysOut, r.itemLocation, r.clientName, r.jobNumber, r.notes]);
+    const s = await summary(file);
+    assert.deepEqual([seen(s.overdue.rows), seen(s.otherOut.rows)], [[
+        ['Field Kit', kit, null, true, 3, 9, 'Van', 'Ada', 'J-7', 'for the fair'],
+        ['Tape Kit', tape, null, true, 0, 8, null, 'Ada', 'J-7', 'for the fair'],
+    ], [['Field Kit', kit, null, true, 1, 1, 'Van', 'Ada', 'J-7', 'for the fair']]]);
+    // The figure counts pieces, "All" the items the inventory list shows: drill, saw and both kits
+    assert.deepEqual([s.checkedOutCount, s.items], [4, { free: 2, out: 4, lost: 0 }]);
+
+    sql(file, 'DELETE FROM InventoryItems WHERE Id = ?', kit);
+    const [first] = (await summary(file)).overdue.rows;
+    assert.deepEqual([first!.itemName, first!.itemId, first!.recordId, first!.isKit, first!.quantity], ['Drill', null, null, true, 3]);
+    without(file, 'DELETE FROM KitCheckouts');
+    assert.deepEqual((await summary(file)).overdue.rows.map((r) => [r.itemName, r.itemId, r.recordId, r.isKit]), [['Drill', null, null, true]]);
+});
+
+test('in check: by the calendar of the site\'s zone, never overdue, the place by its name', async (t) => {
+    const file = signinDb(t), drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 9, out: 4, location: 'Shelf' });
+    sql(file, "INSERT INTO Locations (Id, Name) VALUES (70, 'Returns'), (71, 'Gone')");
+    const check = (at: string, item: number, place: number, quantity: number) => {
+        checkout(file, item, at, { quantity });
+        sql(file, 'INSERT INTO CheckRecords (CheckoutRecordId, LocationId) SELECT max(Id), ? FROM CheckoutRecords', place);
+    };
+    // NOW is 13:00 in Berlin on the 20th: 23:30 UTC on the 18th is the 19th there
+    check('2026-12-18 23:30:00', drill, 70, 2);
+    check('2026-12-20 01:00:00', drill, 71, 1);
+    check('2026-12-01 12:00:00', 999, 70, 1);
+    without(file, 'DELETE FROM Locations WHERE Id = 71');
+    const seen = async (zone: string) => (await summary(file, false, { zone })).inCheck.rows.map((r) => [r.itemName, r.recordId, r.place, r.quantity, r.days]);
+    assert.deepEqual(await seen('Europe/Berlin'), [['Unbekannt', null, 'Returns', 1, 19], ['Drill', 1, 'Returns', 2, 1], ['Drill', 2, null, 1, 0]]);
+    assert.deepEqual(await seen('UTC'), [['Unbekannt', null, 'Returns', 1, 19], ['Drill', 1, 'Returns', 2, 2], ['Drill', 2, null, 1, 0]]);
+    const s = await summary(file);
+    assert.deepEqual([s.overdue, s.otherOut, s.checkedOutCount, s.inCheckCount, s.items.out], [NONE, NONE, 0, 4, 1]);
+});
+
+test('what has a date: expired and about to be, and due for maintenance, without what is away for it and while the module is on', async (t) => {
+    const file = signinDb(t), glue = addItem(file, 'Glue', { quantity: 3, location: 'Shelf' }), salve = addItem(file, 'Salve'), late = addItem(file, 'Late');
+    for (const [id, date, sku] of [[glue, '2027-01-19', 'G-1'], [salve, '2026-12-19', null], [late, '2027-01-20', null]] as const)
+        sql(file, 'UPDATE InventoryItems SET ExpiryDate = ?, SKU = ? WHERE Id = ?', date, sku, id);
+    const saw = addItem(file, 'Saw', { type: REUSABLE, location: 'Van' }), drill = addItem(file, 'Drill', { type: REUSABLE });
+    for (const [item, last] of [[saw, '2026-11-20'], [drill, '2026-11-01']] as const)
+        sql(file, "INSERT INTO MaintenanceSchedules (InventoryItemId, IntervalValue, IntervalUnit, LastMaintainedDate, UpdatedAt) VALUES (?, 1, 1, ?, '2026-01-01')", item, last);
+    const s = await summary(file);
+    assert.deepEqual(s.expiring.rows, [
+        { itemId: salve, itemName: 'Salve', itemLocation: null, sku: null, quantity: 1, date: '2026-12-19', isPast: true },
+        { itemId: glue, itemName: 'Glue', itemLocation: 'Shelf', sku: 'G-1', quantity: 3, date: '2027-01-19', isPast: false },
+    ]);
+    // Due today is not over yet
+    assert.deepEqual(s.maintenance.rows.map((r) => [r.itemName, r.date, r.isPast]), [['Drill', '2026-12-01', true], ['Saw', '2026-12-20', false]]);
+    assert.deepEqual((await summary(file, false, { maintenance: false })).maintenance, NONE);
+    sql(file, "INSERT INTO MaintenanceVisits (InventoryItemId, OutForMaintenanceAt, Quantity) VALUES (?, '2026-12-19 08:00:00', 1)", drill);
+    assert.deepEqual((await summary(file)).maintenance.rows.map((r) => r.itemName), ['Saw']);
+});
+
+test('at most 100 rows of a list, the oldest first, and how many there are (#197)', async (t) => {
+    const file = signinDb(t), drill = addItem(file, 'Drill', { type: REUSABLE, quantity: 999, out: 210 });
+    for (let i = 0; i < 105; i++) {
+        checkout(file, drill, efText(NOW - 20 * DAY - i * 60_000), { by: `late ${i}` });
+        checkout(file, drill, efText(NOW - DAY - i * 60_000), { by: `out ${i}` });
+        checkout(file, drill, efText(NOW - DAY + i * 60_000), { by: `lost ${i}`, lost: true });
+        addItem(file, `Low ${String(i).padStart(3, '0')}`, { quantity: 0, minimum: 1 });
+    }
+    const s = await summary(file), { overdue, otherOut, lost, lowStock } = s;
+    for (const list of [overdue, otherOut, lost, lowStock]) assert.deepEqual([list.count, list.rows.length], [105, LIMIT]);
+    assert.deepEqual([overdue.rows[0]!.checkedOutBy, overdue.rows[99]!.checkedOutBy, otherOut.rows[0]!.checkedOutBy, lost.rows[0]!.lastCheckedOutBy, lowStock.rows[99]!.itemName],
+        ['late 104', 'late 5', 'out 104', 'lost 104', 'Low 099']);
+    assert.equal(s.checkedOutCount, 210, 'the figure counts all of them');
 });

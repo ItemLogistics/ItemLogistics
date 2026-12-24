@@ -1,19 +1,19 @@
 // The dashboard in Node (#65 step 8g, modules/dashboard): the route for any signed-in visitor, in the frame with the
 // token's headers as recorded, 403 without roles, 503 without the database, 500 without a shell context, the error page
-// in the frame when the page fails after that (a date nobody can read); the body: the empty cards' texts, the
-// rows of the lists, "Add Item" only for Admin and Manager, an overdue row marked, dashboard.js in the Scripts part;
-// PROFESSIONAL_SERVICES_HOSTED read from the environment on each request.
-// The contract test compares the whole page with .NET's on its data fixtures (tests/contract/writes/pages-data.mjs).
+// in the frame when the page fails after that (a date nobody can read); the body (#199): the day and the figures, the groups
+// of "To do today" with their rows, what each role may do, the lists beside it, the links to the reports and the rest of a long
+// list; PROFESSIONAL_SERVICES_HOSTED read from the environment on each request.
+// The contract test records the whole page on its data fixtures (tests/contract/writes/pages-data.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApp, CULTURE_HEADER, KEY_HEADER, ROLES_HEADER } from '../src/app.ts';
 import { dbAccess } from '../src/lib/db-access.ts';
-import { dashboardPage } from '../src/modules/dashboard/view.ts';
-import type { DashboardSummary } from '../src/modules/dashboard/summary.ts';
+import type { DashboardSummary, DueRow, LostRow, LowStockRow, OutRow, Some } from '../src/modules/dashboard/summary.ts';
+import { dashboardPage } from '../src/modules/dashboard/view/page.ts';
 import { encodeShell, SHELL_HEADER } from '../src/pages/context.ts';
 import { ownHeaders } from './contract-records.ts';
-import { allOn, assets, context, shell, texts } from './pages-helpers.ts';
+import { allOn, assets, context, shell, texts, type ContextOptions } from './pages-helpers.ts';
 import { rows, sql } from './notify-helpers.ts';
 import { signinDb } from './signin-helpers.ts';
 
@@ -29,73 +29,132 @@ function request(values: { lang?: string; roles?: string | null; shell?: string 
     return new Request('http://node/', { headers: h, method: values.method ?? 'GET' });
 }
 
-const EMPTY: DashboardSummary = { totalItems: 0, totalQuantity: 0, lowStockCount: 0, checkedOutCount: 0, inCheckCount: 0, lostItemCount: 0,
-    lowStock: [], checkedOut: [], lost: [], activity: [] };
+const NONE = { count: 0, rows: [] };
+const EMPTY: DashboardSummary = { totalItems: 9, totalQuantity: 0, checkedOutCount: 0, inCheckCount: 0, overdue: NONE, inCheck: NONE,
+    expiring: NONE, maintenance: NONE, lowStock: NONE, otherOut: NONE, lost: NONE, items: { free: 0, out: 0, lost: 0 }, activity: [] };
+const TODAY = '2026-12-21';
+const list = <T>(...rows: T[]): Some<T> => ({ count: rows.length, rows });
+const OUT: OutRow = { itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 31, isKit: false, checkedOutBy: 'alex', clientName: null, quantity: 1,
+    jobNumber: null, notes: null, daysOut: 12 };
+const DUE: DueRow = { itemId: 5, itemName: 'Glue', itemLocation: null, sku: null, quantity: 3, date: '2026-12-28', isPast: false };
+const LOW: LowStockRow = { itemId: 7, itemName: 'A <b>', itemLocation: '', sku: 'S-1', available: -3, minimum: 1, isConsumable: true };
+const LOST: LostRow = { itemId: 9, itemName: 'Saw', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567' };
+const FULL: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, checkedOutCount: 5, inCheckCount: 2, items: { free: 6, out: 2, lost: 1 },
+    overdue: list(OUT, { ...OUT, itemId: 40, itemName: 'Field Kit', recordId: null, isKit: true, quantity: 3 }),
+    inCheck: list({ itemId: 8, itemName: 'Drill', itemLocation: 'Shelf', recordId: 32, place: 'Returns', quantity: 2, notes: null, days: 0 }),
+    expiring: list({ ...DUE, date: '2025-12-20', isPast: true }, DUE), maintenance: list({ ...DUE, itemId: 6, itemName: 'Lift' }),
+    lowStock: list(LOW, { ...LOW, itemId: 17, itemName: 'Lamp', isConsumable: false }),
+    otherOut: list({ ...OUT, recordId: 33, daysOut: 7, clientName: 'Ada', quantity: 2 }, { ...OUT, recordId: 34, daysOut: 0, itemId: null, itemName: 'Unknown' }),
+    lost: list(LOST), activity: [{ id: 1, username: 'alex', details: null, timestamp: '2025-03-01 10:20:30' }] };
 
-test('the body: the empty cards, and "Add Item" only for Admin and Manager', () => {
+const pageOf = (s: DashboardSummary, options: ContextOptions = {}): string => {
+    const page = dashboardPage(context({ user: {}, ...options }), s, TODAY).toString();
+    return page.slice(page.indexOf('<main'), page.indexOf('</main>'));
+};
+/** The text of a piece of markup, with single spaces. */
+const textOf = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replaceAll('&#xFC;', 'ü').trim();
+const rowOf = (page: string, name: string): string => page.split(/<li class="il-(?:job|line)">/).slice(1).find((row) => row.includes(`<b>${name}</b>`))!.split('</li>')[0]!;
+const headings = (page: string): string[] => [...page.matchAll(/<h[12][^>]*>([^<]*)</g)].map((m) => m[1]!);
+
+test('nothing to do, and no list beside it but what can be checked out; the filter offers "Add Item" only to Admin and Manager', () => {
     for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
-        const page = dashboardPage(context({ user: {}, roles: [role] }), EMPTY).toString();
-        const body = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
-        assert.equal(body.includes('<i class="bi bi-plus-lg me-1"></i> Add Item'), role === 'Admin' || role === 'Manager', role);
-        for (const text of ['All stock levels OK.', 'No items currently checked out.', 'No lost items recorded.', 'No activity recorded yet.'])
-            assert.ok(body.includes(text), `${role}: ${text}`);
-        assert.doesNotMatch(body, /ls-tbody|co-tbody|lost-tbody|act-list|class="badge bg-(?:warning|info|danger)/);
-        assert.match(page, /<script src="\/js\/dashboard\.js\?v=[0-9A-Za-z_-]+"><\/script>\s*<\/body>/);
+        const body = pageOf(EMPTY, { roles: [role] });
+        assert.deepEqual(headings(body), ['To do today', 'Available to Checkout', 'Recent Activity'], role);
+        assert.equal(body.includes('</i>Add Item</button>'), role === 'Admin' || role === 'Manager', role);
+        for (const text of ['Nothing to do today.', 'No activity recorded yet.']) assert.ok(body.includes(text), `${role}: ${text}`);
+        assert.equal(body.includes('data-can-book'), role !== 'Viewer', role);
+        assert.doesNotMatch(body, /il-job|il-line|state=free/);
     }
+    assert.match(dashboardPage(context({ user: {} }), EMPTY, TODAY).toString(),
+        /<script src="\/js\/dashboard\.js\?v=[\w-]+"><\/script>\s*<script src="\/js\/dashboard-todo\.js\?v=[\w-]+"><\/script>\s*<\/body>/);
 });
 
-test('the body: the rows of the lists, an overdue row marked, the badges by their counts', () => {
-    const s: DashboardSummary = { ...EMPTY, totalItems: 3, totalQuantity: -2, lowStockCount: 1, checkedOutCount: 3, lostItemCount: 4,
-        lowStock: [{ id: 7, name: 'A <b>', location: '', available: -3, minimum: 1 }],
-        checkedOut: [
-            { itemId: 8, itemName: 'Old', itemLocation: 'Shelf', checkedOutBy: 'alex', clientName: null, quantity: 1, daysOut: 8 },
-            { itemId: 9, itemName: 'New', itemLocation: null, checkedOutBy: 'sam', clientName: 'Ada', quantity: 2, daysOut: 7 },
-        ],
-        lost: [{ itemId: 9, itemName: 'New', itemLocation: null, lastCheckedOutBy: 'kim', quantity: 4, lostAt: '2025-03-01 10:20:30.4567' }],
-        activity: [{ id: 1, username: 'alex', details: null, timestamp: '2025-03-01 10:20:30' }] };
-    const page = dashboardPage(context({ user: {}, roles: ['Viewer'], lang: 'de' }), s).toString();
-    assert.match(page, /onclick="openItemModal\(7\)" class="btn btn-link p-0 fw-semibold text-start text-decoration-none">A &lt;b&gt;<\/button>\s*<\/td>/);
-    assert.match(page, /<td class="text-end fw-bold text-danger">-3<\/td>/);
-    assert.match(page, /<tr class="table-warning"\s+style="cursor:pointer" onclick="openItemModal\(8\)">/);
-    assert.match(page, /<tr class=""\s+style="cursor:pointer" onclick="openItemModal\(9\)">/);
-    assert.match(page, /<td class="text-end text-warning fw-bold">8<\/td>/);
-    assert.match(page, /<td class="text-end text-muted">7<\/td>/);
-    assert.match(page, /<td class="small text-muted d-none d-md-table-cell">—<\/td>/);
-    assert.match(page, /<time datetime="2025-03-01T10:20:30\.456Z" data-fmt="date" class="js-dt">Mar 1, 2025<\/time>/);
-    assert.match(page, /<span class="text-muted">: <\/span>/);
-    assert.match(page, /<span class="badge bg-info text-dark ms-2">3<\/span>/);
-    assert.match(page, /<span class="badge bg-danger ms-2">4<\/span>/);
-    assert.match(page, /<div class="stat-value">-2<\/div><div class="stat-label text-wrap">Auf Lager<\/div>/);
-    for (const id of ['ls-pg', 'co-pg', 'lost-pg', 'act-pg'])
-        assert.ok(page.includes(`onchange="pgSz('${id}',this.value)"`) && page.includes(`id="${id}-bar"`), id);
-});
-
-test('the links to the reports, in the cards and in the frame, are there while the Reports module is on', () => {
-    const page = (modules: ReturnType<typeof allOn>): string => dashboardPage(context({ user: {}, modules }), { ...EMPTY, lowStockCount: 5 }).toString();
-    const on = page(allOn()), off = page(allOn('reports'));
-    assert.deepEqual([...on.matchAll(/<a href="(\/Reports[^"]*)"/g)].map((m) => m[1]),
-        ['/Reports', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=stock', '/Reports?tab=checkout', '/Reports?tab=lost', '/Reports?tab=activity', '/Reports']);
-    assert.doesNotMatch(off.replace(/window\.modules[^\n]*/, ''), /\/Reports/);
-    // The cards stay, as cards that lead nowhere
-    assert.match(off, /<div class="stat-card h-100 border-start border-warning border-4">\s*<div class="stat-icon text-warning"><i class="bi bi-exclamation-triangle"><\/i><\/div>\s*<div><div class="stat-value">5<\/div>/);
-    assert.match(off, /<div class="stat-card h-100 border-start border-info border-4">/);
-    assert.doesNotMatch(off, /style="cursor:pointer" title=/);
-    // The page is as before otherwise: the same tags open and close
-    for (const tag of ['div', 'a']) assert.equal(off.split(`<${tag} `).length + off.split(`<${tag}>`).length, off.split(`</${tag}>`).length + 1, tag);
-    assert.ok(off.includes('href="/Settings"'));
-});
-
-test('the links to the reports are only for the roles that may open them', () => {
-    const page = (roles: readonly string[]): string => dashboardPage(context({ user: {}, roles }), { ...EMPTY, lowStockCount: 5 }).toString();
-    const card = /<div class="stat-card h-100 border-start border-warning border-4"( style="cursor:pointer" title="[^"]+")?>/;
-    for (const role of ['Admin', 'Manager', 'Viewer']) {
-        assert.equal(page([role]).match(/<a href="\/Reports\?tab=/g)?.length, 6, role);
-        assert.ok(page([role]).match(card)?.[1], role);
+test('an empty database: the cat, and the way to the first item for Admin and Manager', () => {
+    for (const role of ['Admin', 'Manager', 'Staff', 'Viewer']) {
+        const body = pageOf({ ...EMPTY, totalItems: 0 }, { roles: [role] });
+        assert.deepEqual(headings(body), ['To do today']);
+        assert.ok(body.includes('No items yet. The cat is waiting.') && body.includes('class="brand-mark"'), role);
+        assert.equal(body.includes('</i>Add Item</button>'), role === 'Admin' || role === 'Manager', role);
+        assert.doesNotMatch(body, /id="(?:todo|avail)"/);
     }
-    const staff = page(['Staff']);
-    assert.doesNotMatch(staff, /href="\/Reports/);
-    assert.equal(staff.match(card)?.[1], undefined);
-    assert.match(staff, card);
+    // What was done before the last one was deleted stays in sight
+    assert.deepEqual(headings(pageOf({ ...FULL, totalItems: 0 })), ['To do today', 'Recent Activity']);
+});
+
+test('the day and the figures, in the language of the page; two of them lead to the list for every role', () => {
+    for (const [lang, day, figures] of [['en', 'Monday, December 21', '3 Items -2 In Stock 2 Low Stock 5 Checked Out In check: 2'],
+        ['de', 'Montag, 21. Dezember', '3 Artikel -2 Auf Lager 2 Knapp 5 Ausgeliehen In Prüfung: 2']] as const) {
+        const body = pageOf(FULL, { lang, roles: ['Staff'] });
+        assert.ok(body.includes(`<time id="day" datetime="2026-12-21">${day}</time>`), lang);
+        const part = body.slice(body.indexOf('class="il-sums"'), body.indexOf('id="todo"'));
+        assert.ok(textOf(part.slice(part.indexOf('>') + 1, part.lastIndexOf('<section'))).startsWith(figures), textOf(part));
+        assert.deepEqual([...part.matchAll(/href="([^"]+)"/g)].map((m) => m[1]), ['/Inventory?state=low', '/Inventory?state=out'], lang);
+    }
+    assert.doesNotMatch(pageOf(EMPTY), /In check/);
+});
+
+test('the groups in their order, each with its number, its rows and what there is to do', () => {
+    const body = pageOf(FULL);
+    assert.deepEqual(headings(body), ['To do today', 'Overdue', 'In check', 'Expired or expiring soon', 'Maintenance due', 'Low Stock', 'Available to Checkout',
+        'Other checkouts', 'Lost Items', 'Recent Activity']);
+    assert.deepEqual([...body.matchAll(/data-fresh="(late|check|exp|maint|low)">(\d+)</g)].map((m) => `${m[1]} ${m[2]}`), ['late 2', 'check 1', 'exp 2', 'maint 1', 'low 2']);
+    const rows = body.split('<li class="il-job">').slice(1).map((row) => textOf(row.split('</li>')[0]!));
+    assert.deepEqual(rows, [
+        '12 days Drill With alex · Shelf Notes Check In', '12 days Field Kit Kit · With alex · 3 pieces · Shelf Open kit', 'today Drill 2 pieces · Returns OK, back to stock',
+        'Dec 20, 2025 Expired Glue 3 pieces', 'Dec 28 Expiring soon Glue 3 pieces', 'Dec 28 Due soon Lift Send Out',
+        '-3 Min 1 A &lt;b&gt; S-1 Refill', '-3 Min 1 Lamp S-1']);
+    assert.match(rowOf(body, 'Drill'), /onclick="openItemModal\(8\)"[\s\S]*aria-controls="note-31"[\s\S]*data-book="31" aria-label="Check In: Drill"[\s\S]*id="note-31"[^>]* hidden>/);
+    assert.match(rowOf(body, 'Field Kit'), /class="btn il-btn" onclick="openItemModal\(40\)" aria-label="Open kit: Field Kit"/);
+    assert.match(body, /data-book="32" data-check aria-label="OK, back to stock: Drill"/);
+    assert.match(body, /data-service="6"[\s\S]*data-refill="7"/);
+});
+
+test('a row says who has it, for whom, the job and the note; one whose item is gone has no button at all', () => {
+    const row = (more: Partial<OutRow>): string => rowOf(pageOf({ ...EMPTY, overdue: list({ ...OUT, ...more }) }), more.itemName ?? 'Drill');
+    assert.equal(textOf(row({ clientName: 'Ada Bee', quantity: 2, jobNumber: 'J-7', notes: 'for <b>', daysOut: 8 })),
+        '8 days Drill With alex, Ada Bee · 2 pieces · Shelf · Job J-7 for &lt;b&gt; Notes Check In');
+    assert.ok(textOf(row({ clientName: 'alex' })).startsWith('12 days Drill With alex · Shelf'));
+    assert.doesNotMatch(row({ itemId: null, recordId: null, itemName: 'Unknown' }), /<button/);
+    const kit = row({ itemId: null, recordId: null, isKit: true, itemName: 'Unknown' });
+    assert.ok(!kit.includes('<button') && kit.includes('Kit'), kit);
+});
+
+test('what a role may do: a Viewer has the groups without a button, Staff what it may book, writing is for Admin and Manager', () => {
+    const buttons = (role: string): string[] => [...pageOf(FULL, { roles: [role] }).matchAll(/<div class="il-act">([\s\S]*?)<\/div>/g)].map((m) => textOf(m[1]!));
+    assert.deepEqual(buttons('Viewer'), []);
+    assert.deepEqual(buttons('Staff'), ['Notes Check In', 'Open kit', 'OK, back to stock']);
+    for (const role of ['Admin', 'Manager']) assert.deepEqual(buttons(role), ['Notes Check In', 'Open kit', 'OK, back to stock', 'Send Out', 'Refill'], role);
+    assert.equal(pageOf(FULL, { roles: ['Viewer'] }).split('<li class="il-job">').length, 9);
+});
+
+test('beside the list: other checkouts, lost items and the activity', () => {
+    const body = pageOf(FULL, { lang: 'de' });
+    const lines = body.split('<li class="il-line">').slice(1).map((row) => textOf(row.split('</li>')[0]!));
+    assert.deepEqual(lines, ['Drill Bei alex, Ada · 2 Stück · Shelf vor 7 Tagen', 'Unknown Bei alex · Shelf heute', 'Saw Zuletzt bei: kim · Seit Mar 1, 2025 4 Stück']);
+    assert.doesNotMatch(rowOf(body, 'Unknown'), /<button/);
+    assert.match(body, /<time datetime="2025-03-01T10:20:30\.456Z" data-fmt="date" class="js-dt">Mar 1, 2025<\/time>/);
+    for (const link of ['type=reusable&amp;state=free">Alle 6<', 'state=out">Alle 2<', 'state=lost">Alle 1<']) assert.ok(body.includes(`<a href="/Inventory?${link}`), link);
+    assert.match(body, /<b>alex<\/b>: <\/span>/);
+    assert.doesNotMatch(body, /pg-(?:prev|next)"/);
+    const many = pageOf({ ...EMPTY, lost: { count: 11, rows: Array<LostRow>(11).fill(LOST) } });
+    assert.ok(many.includes(`onclick="pgGo('lost-pg',-1)"`) && many.includes(`onclick="pgGo('lost-pg',1)"`));
+});
+
+test('the rest of a long list is a link to all of them (#197)', () => {
+    const much = <T>(row: T): Some<T> => ({ count: 103, rows: [row] });
+    const body = pageOf({ ...FULL, overdue: much(OUT), inCheck: much(FULL.inCheck.rows[0]!), expiring: much(DUE), maintenance: much(DUE), lowStock: much(LOW), otherOut: much(OUT), lost: much(LOST) });
+    assert.deepEqual([...body.matchAll(/<p class="il-rest"><a href="\/Inventory\?state=(\w+)">([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`),
+        ['late', 'check', 'exp', 'maint', 'low', 'out', 'lost'].map((state) => `${state} ... and 102 more`));
+    assert.doesNotMatch(pageOf(FULL), /il-rest/);
+});
+
+test('the links to the reports are there while the Reports module is on, for the roles that may open them', () => {
+    const links = (options: ContextOptions): (string | undefined)[] => [...pageOf(FULL, options).matchAll(/<a href="(\/Reports[^"]*)"/g)].map((m) => m[1]);
+    for (const role of ['Admin', 'Manager', 'Viewer'])
+        assert.deepEqual(links({ roles: [role] }), ['checkout&amp;overdue=true', 'stock', 'lost', 'activity'].map((tab) => `/Reports?tab=${tab}`), role);
+    assert.deepEqual([links({ roles: ['Staff'] }), links({ modules: allOn('reports') })], [[], []]);
+    const off = pageOf(FULL, { modules: allOn('reports') });
+    for (const tag of ['div', 'a', 'ul', 'li', 'section']) assert.equal(off.split(`<${tag} `).length + off.split(`<${tag}>`).length, off.split(`</${tag}>`).length + 1, tag);
 });
 
 test('GET /: the page in the frame with the token\'s headers, as recorded', async (t) => {
@@ -113,7 +172,8 @@ test('GET /: the page in the frame with the token\'s headers, as recorded', asyn
     const page = await res.text();
     assert.match(page, /<title>Dashboard - ItemLogistics<\/title>/);
     assert.match(page, new RegExp(`onclick="openItemModal\\(${id}\\)"`));
-    assert.match(page, /<td class="text-end text-warning fw-bold">10<\/td>/);
+    assert.match(page, /<b class="il-num il-bad">10<\/b><small>days<\/small>/);
+    assert.match(page, /<time id="day" datetime="2026-12-21">Monday, December 21<\/time>/);
 });
 
 test('GET /: 403 without roles, 503 without the database, 500 without a shell context, the error page after that', async (t) => {
@@ -146,7 +206,7 @@ test('GET /: PROFESSIONAL_SERVICES_HOSTED from the environment hides the first a
     const app = createApp(KEY, texts, () => {}, { assets, db: dbAccess(file), now: () => NOW });
     const shown = async () => {
         const page = await (await app.request(request())).text();
-        return ['first-admin-row', 'other-user-row'].filter((name) => page.includes(`<span class="fw-semibold">${name}</span>`));
+        return ['first-admin-row', 'other-user-row'].filter((name) => page.includes(`<b>${name}</b>:`));
     };
     delete process.env['PROFESSIONAL_SERVICES_HOSTED'];
     assert.deepEqual(await shown(), ['first-admin-row', 'other-user-row']);

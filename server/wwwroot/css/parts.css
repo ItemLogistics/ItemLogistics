@@ -29,36 +29,6 @@
 @media (max-height: 720px) { .scan-listing #scanner-action-alert { max-height: 6rem; } }
 @media (max-height: 720px) and (pointer: fine) { .scan-listing #scanner-action-alert { max-height: 4rem; } }
 
-/* ── Stat cards ──────────────────────────────── */
-
-.stat-card {
-    background: var(--il-sheet);
-    /* Its line: the pages give it a border of their own at the left */
-    box-shadow: 0 0 0 1px var(--il-line);
-    border-radius: 10px;
-    padding: 1.25rem;
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-/* Let the text column shrink when the card is narrow */
-.stat-card > div:last-child {
-    min-width: 0;
-    overflow: hidden;
-}
-
-.stat-icon { font-size: 2rem; line-height: 1; }
-.stat-value { font: 750 24px/1.2 var(--il-font-head); }
-.stat-label {
-    font-size: 13px;
-    color: var(--il-mute);
-    margin-top: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 /* The stock number stands for a moment on red (it went down) or green (it went up). Not by "color" alone: a low stock has its
    own with !important, which no animation overrides */
 .stat-flash-up, .stat-flash-down { border-radius: 6px; }
@@ -82,5 +52,4 @@
 /* A sheet lies flat on the page: shadows are for open windows and lists */
 .card, .card.shadow-sm { box-shadow: none !important; }
 
-.activity-item:last-child { border-bottom: none !important; }
 .min-vh-100 { min-height: 100vh; }
