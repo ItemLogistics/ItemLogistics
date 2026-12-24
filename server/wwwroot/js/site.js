@@ -355,14 +355,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Sync toggle button with current theme
     applyThemeButton(document.documentElement.getAttribute('data-bs-theme') || 'light');
-
-    // What worked goes by itself; a refusal or a warning stays until it is closed
-    document.querySelectorAll('.alert-success.alert-dismissible').forEach(function (alert) {
-        setTimeout(function () {
-            var bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
-            if (bsAlert) bsAlert.close();
-        }, 4000);
-    });
 });
 
 // ── Generic client-side row pager ────────────────────────────────────────────

@@ -201,6 +201,13 @@ for (const [section, link, to] of [['numbers', 'Manage Number Templates', '/Sett
   await page.locator('.page-content a.btn', { hasText: link }).click(); await page.waitForURL(`**${to}`);
   ok(page.url().endsWith(to), `${section}: from the list of the modules over its screen to its own tab`);
 }
+// What a page says after saving stays until it is closed: going by itself, it moved the rows up under the pointer, and a click met another button
+const calm = await page.context().newPage(); await calm.clock.install(); await calm.goto('/Settings?tab=locations&success=Saved.');
+const note = calm.locator('.alert-success.alert-dismissible'), topRow = () => calm.locator('.page-content tbody tr').first().evaluate(e => e.getBoundingClientRect().top), first = await topRow();
+await calm.clock.fastForward(60000);
+// Bootstrap takes the class away at once and the message itself only after it has faded
+ok(await note.evaluate(e => e.classList.contains('show')) && await topRow() === first, 'a minute later the message is still there, and the rows are where they were', [first, await topRow()]);
+await note.locator('.btn-close').click(); await note.waitFor({ state: 'detached', timeout: WAIT_MS }); ok(await topRow() < first, 'closed, it is gone'); await calm.close();
 // On a phone. #content-wrapper is what scrolls in this layout: the document keeps its width, however wide the page is
 await page.setViewportSize({ width: 390, height: 844 });
 db("INSERT OR REPLACE INTO AppSettings (Key, Value, UpdatedAt) VALUES ('module.email.enabled', 'true', '2026-01-01 00:00:00')");
