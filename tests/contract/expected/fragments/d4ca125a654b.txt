@@ -1,0 +1,551 @@
+<link href="/css/reports.css?v=<v>" rel="stylesheet">
+<div class="il-inv-head no-print">
+<h1 class="mb-0">
+"Reports"
+</h1>
+<div>
+<a class="btn il-btn" href="/Reports?handler=ExportLostCsv">
+<i aria-hidden="true" class="bi bi-download">
+</i>
+"Export CSV"
+</a>
+<button class="btn il-btn" id="print-report" onclick="printReport()" type="button">
+<i aria-hidden="true" class="bi bi-printer">
+</i>
+"Print"
+</button>
+</div>
+</div>
+<div class="page-layout">
+<select aria-label="Reports" class="form-select page-sidenav-select no-print" onchange="location.href=this.value">
+<option value="/Reports?tab=stock">
+"Stock Levels"
+</option>
+<option value="/Reports?tab=checkout">
+"Checked Out"
+</option>
+<option selected="selected" value="/Reports?tab=lost">
+"Lost Items"
+</option>
+<option value="/Reports?tab=inventory">
+"Take Inventory"
+</option>
+<option value="/Reports?tab=kits">
+"Incomplete Kits"
+</option>
+<option value="/Reports?tab=reconcile">
+"Reconciliation"
+</option>
+<option value="/Reports?tab=expiry">
+"Expiry"
+</option>
+<option value="/Reports?tab=barcodes">
+"Barcode Sheet"
+</option>
+<option value="/Reports?tab=activity">
+"Activity Log"
+</option>
+<option value="/Reports?tab=maintenance">
+"Maintenance Due"
+</option>
+<option value="/Reports?tab=jobs">
+"Jobs"
+</option>
+</select>
+<nav aria-label="Reports" class="page-sidenav il-side no-print">
+<a class="nav-link il-line" href="/Reports?tab=stock">
+<i aria-hidden="true" class="bi bi-bar-chart">
+</i>
+<span>
+"Stock Levels"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=checkout">
+<i aria-hidden="true" class="bi bi-box-arrow-up-right">
+</i>
+<span>
+"Checked Out"
+</span>
+</a>
+<a aria-current="page" class="nav-link il-line active" href="/Reports?tab=lost">
+<i aria-hidden="true" class="bi bi-x-circle">
+</i>
+<span>
+"Lost Items"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=inventory">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Take Inventory"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=kits">
+<i aria-hidden="true" class="bi bi-box-seam">
+</i>
+<span>
+"Incomplete Kits"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=reconcile">
+<i aria-hidden="true" class="bi bi-clipboard-check">
+</i>
+<span>
+"Reconciliation"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=expiry">
+<i aria-hidden="true" class="bi bi-calendar-x">
+</i>
+<span>
+"Expiry"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=barcodes">
+<i aria-hidden="true" class="bi bi-upc">
+</i>
+<span>
+"Barcode Sheet"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=activity">
+<i aria-hidden="true" class="bi bi-clock-history">
+</i>
+<span>
+"Activity Log"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=maintenance">
+<i aria-hidden="true" class="bi bi-tools">
+</i>
+<span>
+"Maintenance Due"
+</span>
+</a>
+<a class="nav-link il-line" href="/Reports?tab=jobs">
+<i aria-hidden="true" class="bi bi-hash">
+</i>
+<span>
+"Jobs"
+</span>
+</a>
+</nav>
+<div class="page-content il-rep">
+<div class="print-title">
+"Lost Items Report -"
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</div>
+<p class="d-none d-print-block small mb-2" data-unit="items" id="print-filter">
+</p>
+<div aria-label="Lost Items" class="il-chips no-print" role="group">
+<a aria-current="true" class="il-chip" href="/Reports?tab=lost">
+"Lost"
+</a>
+<a class="il-chip" href="/Reports?tab=lost&show=writtenoff">
+"Written off"
+</a>
+</div>
+<div class="alert alert-danger mb-4">
+<i class="bi bi-x-circle me-1">
+</i>
+<strong>
+"13 pieces"
+</strong>
+"marked as lost."
+</div>
+<div class="il-sheet">
+<div class="il-rep-bar no-print">
+<input aria-label="Search" class="form-control" id="f-lost-q" placeholder="Search item or person..." type="search">
+<span id="f-lost-count">
+</span>
+</div>
+<div class="table-responsive">
+<table class="table table-sm mb-0" id="lost-table">
+<thead class="table-light">
+<tr>
+<th>
+"Item"
+</th>
+<th>
+"Location"
+</th>
+<th>
+"Last With"
+</th>
+<th class="d-none d-md-table-cell">
+"Client"
+</th>
+<th class="text-end">
+"Qty"
+</th>
+<th>
+"Date Lost"
+</th>
+</tr>
+</thead>
+<tbody id="rlost-tbody">
+<tr data-search="</script><script>alert(4)</script> '><svg onload=alert(3)> <script>alert(1)</script> '!$()*,;@ x \"><img src=x onerror=alert(2)> <script>alert(1)</script>">
+<td class="fw-semibold">
+"</script><script>alert(4)</script>"
+</td>
+<td class="text-muted small">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td>
+"'><svg onload=alert(3)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"<script>alert(1)</script> '!$()*,;@ x"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"<script>alert(1)</script>"
+</div>
+</td>
+</tr>
+<tr data-search="</script><script>alert(4)</script> '><svg onload=alert(3)> <script>alert(1)</script> '!$()*,;@ x \"><img src=x onerror=alert(2)>">
+<td class="fw-semibold">
+"</script><script>alert(4)</script>"
+</td>
+<td class="text-muted small">
+"\"><img src=x onerror=alert(2)>"
+</td>
+<td>
+"'><svg onload=alert(3)>"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"<script>alert(1)</script> '!$()*,;@ x"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+</tr>
+<tr data-search="R Lamp Rita Report">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"Rita Report"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+</tr>
+<tr data-search="R Lamp x Rhea Report">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"x"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Rhea Report"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 0328 c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 0328"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 0329 c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 0329"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"2"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 0330 c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 0330"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 1024 c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 1024"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 1025 Rhea Report c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 1025"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"Rhea Report"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="R Lamp R write-off 1026 c-admin">
+<td class="fw-semibold">
+"R Lamp"
+</td>
+<td class="text-muted small">
+"-"
+</td>
+<td>
+"R write-off 1026"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+<div class="text-muted">
+"c-admin"
+</div>
+</td>
+</tr>
+<tr data-search="P Found Lamp Bob Builder Shelf A">
+<td class="fw-semibold">
+"P Found Lamp"
+</td>
+<td class="text-muted small">
+"Shelf A"
+</td>
+<td>
+"Bob Builder"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+</tr>
+<tr data-search="P Write Off Meter Bob Builder Shelf A">
+<td class="fw-semibold">
+"P Write Off Meter"
+</td>
+<td class="text-muted small">
+"Shelf A"
+</td>
+<td>
+"Bob Builder"
+</td>
+<td class="text-muted small d-none d-md-table-cell">
+"-"
+</td>
+<td class="text-end fw-bold il-paper-bad">
+"1"
+</td>
+<td class="small">
+<time class="js-dt" data-fmt="date" datetime="<time>">
+"<time>"
+</time>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="il-inv-pager no-print" id="rlost-pg-bar">
+<span id="rlost-pg-range">
+</span>
+<div>
+<select class="form-select" onchange="pgSz('rlost-pg',this.value)">
+<option value="5">
+"5 / page"
+</option>
+<option value="10">
+"10 / page"
+</option>
+<option selected="" value="50">
+"50 / page"
+</option>
+<option value="100">
+"100 / page"
+</option>
+</select>
+<button class="btn il-btn il-btn-sq" id="rlost-pg-prev" onclick="pgGo('rlost-pg',-1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-left">
+</i>
+<span class="visually-hidden">
+"Previous page"
+</span>
+</button>
+<span id="rlost-pg-lbl">
+</span>
+<button class="btn il-btn il-btn-sq" id="rlost-pg-next" onclick="pgGo('rlost-pg',1)" type="button">
+<i aria-hidden="true" class="bi bi-chevron-right">
+</i>
+<span class="visually-hidden">
+"Next page"
+</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>

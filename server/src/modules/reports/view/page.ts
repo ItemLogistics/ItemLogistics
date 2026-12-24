@@ -37,6 +37,7 @@ function head(ctx: PageContext, query: ReportQuery, tabs: readonly Tab[], now: n
     const { t } = ctx.texts;
     const { tab } = query;
     return html`
+<link rel="stylesheet" href="${ctx.assets.asset('/css/reports.css')}" />
 <div class="il-inv-head no-print">
     <h1 class="mb-0">${t('Reports')}</h1>
     <div>

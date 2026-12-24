@@ -1,0 +1,102 @@
+/* The reports (#199, modules/reports). Linked at the start of the body of this page only, so its rules come after those every
+   page has. .il-rep: what stands beside the list of the reports. The look here is for the screen; paper keeps the look of
+   print.css, so what only paper shows is there: a box (il-boxed), a colour (il-paper-). */
+
+/* Figures above a list, each with what it counts */
+.il-rep-figs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 12px 0; }
+.il-rep-figs > div { padding: 0 20px; }
+.il-rep-figs > div + div { border-left: 1px solid var(--il-line); }
+.il-rep-figs .il-num { display: block; font-size: 24px; }
+.il-rep-figs span { font-size: 14px; color: var(--il-mute); }
+
+/* A filter that asks the server, its labels above the fields; and one above the rows of a list, with how many it leaves */
+.il-rep-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding: 12px 12px 14px; }
+.il-rep-form > div { flex: 1 1 140px; max-width: 280px; }
+.il-rep-form label:not(.form-check-label) { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 550; }
+.il-rep-form :is(.form-control, .form-select) { min-height: 40px; font-size: 14px; }
+.il-rep-form .form-check { flex: 0 0 auto; align-self: center; margin: 20px 0 0; font-size: 14px; }
+.il-rep-form .il-rep-go, .il-rep-form .label-size, .il-rep-form > div:has(> #label-dpi) { flex: 0 1 auto; }
+.il-rep-go { display: flex; gap: 8px; }
+.il-rep-form .il-btn { min-height: 40px; }
+.il-rep-form p { flex: 1 0 100%; margin: 0; font-size: 14px; color: var(--il-mute); }
+.il-rep-wrong { padding: 0 12px 12px; margin-top: -6px; font-size: 14px; }
+.il-rep-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; font-size: 14px; }
+.il-rep-form + .il-rep-bar, .il-rep-wrong + .il-rep-bar { border-top: 1px solid var(--il-line); }
+.il-rep-bar :is(.form-control, .form-select) { min-height: 36px; font-size: 14px; }
+.il-rep-bar .form-control { flex: 1 1 220px; max-width: 340px; }
+.il-rep-bar .form-select { flex: 0 1 auto; width: auto; max-width: 220px; }
+.il-rep-bar .form-check { margin: 0; }
+.il-rep-bar > span { margin-left: auto; color: var(--il-mute); }
+.il-rep-bar .btn-link { padding: 0; vertical-align: baseline; }
+
+@media screen {
+    .il-rep-kind { display: inline-flex; align-items: center; gap: 7px; }
+    .il-rep-kind .bi { color: var(--il-mute); }
+    .il-rep .table { --bs-table-bg: transparent; margin: 0; font-size: 14px; }
+    .il-rep .table > * > tr > * { padding: 6px 8px; line-height: 1.35; vertical-align: middle; }
+    .il-rep .table > tbody > tr > * { height: 44px; }
+    .il-rep .table > thead > tr > * { height: 34px; font-size: 13px; font-weight: 550; color: var(--il-mute); }
+    .il-rep .il-sheet .table > * > tr > :first-child { padding-left: 20px; }
+    .il-rep .il-sheet .table > * > tr > :last-child { padding-right: 20px; }
+    .il-rep .table > * > tr > .text-end + :not(.text-end) { padding-left: 20px; }
+    .il-rep .table > tbody > tr:last-child > * { border-bottom: 0; }
+    .il-rep .table > tbody > tr > .il-warn { color: var(--il-warn); }
+    /* Its last two columns are for paper */
+    .il-rep .take-inventory-table > * > tr > .text-end { padding-right: 20px; }
+    .il-rep td.small { font-size: inherit; }
+    .il-late { margin-right: 8px; }
+    .il-rep .il-sheet > .table-responsive:first-child, .il-rep .il-open { border-radius: 9px; }
+    .il-rep .il-open:not(:has(tbody > tr)) { display: none; }
+
+    .il-rep .alert { --bs-alert-color: var(--il-ink); --bs-alert-bg: var(--il-sunk); --bs-alert-border-color: transparent; --bs-alert-padding-y: 10px; --bs-alert-padding-x: 12px; font-size: 14px; }
+    .il-rep .alert-success .bi { color: var(--il-ok); }
+    .il-rep .alert-warning .bi { color: var(--il-warn); }
+    .il-rep .alert-danger { --bs-alert-border-color: var(--il-bad); }
+    .il-rep .alert-danger .bi { color: var(--il-bad); }
+    .il-rep h2 { font-size: 17px; }
+    .il-rep #val-summary { --bs-gutter-x: 40px; }
+    .il-rep #val-summary .fs-5 { font-family: var(--il-font-head); font-size: 24px !important; font-weight: 750 !important; line-height: 1.2; }
+
+    .il-rep .job-card > .card-header { padding: 14px 20px 6px; border: 0; background: none; }
+    .il-rep .job-card > .card-header > :first-child { font-family: var(--il-font-head); font-size: 17px; font-weight: 750 !important; }
+    .il-rep .job-card > .card-body { padding: 4px 20px 16px; }
+    .il-rep .job-card h6 { margin: 12px 0 8px; font-size: 14px; }
+}
+@media screen and (max-width: 899.98px), screen and (pointer: coarse) {
+    .il-rep-form :is(.form-control, .form-select, .il-btn), .il-rep-bar :is(.form-control, .form-select, .btn), .il-rep .il-inv-pager .form-select { min-height: 44px; }
+    .il-rep .form-check { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; }
+    .il-rep .form-check .form-check-input { float: none; flex: none; margin: 0; }
+}
+/* Beside the list of the reports a table has little room up to here */
+@media screen and (min-width: 900px) and (max-width: 1199.98px) {
+    .il-rep .table { font-size: 13px; }
+    .il-rep .table > * > tr > * { padding-inline: 4px; }
+    .il-rep .table > * > tr > .text-end + :not(.text-end) { padding-left: 10px; }
+    .il-rep .il-sheet .table > * > tr > :first-child { padding-left: 10px; }
+    .il-rep .il-sheet .table > * > tr > :last-child { padding-right: 10px; }
+    .il-rep .table .il-st, .il-rep .table .il-rep-kind { gap: 4px; font-size: 13px; }
+}
+@media screen and (max-width: 639.98px) {
+    .il-rep-figs > div { padding: 0 14px; }
+    .il-rep-form > div { max-width: none; }
+    .il-rep-bar .form-control { flex-basis: 100%; max-width: none; }
+    .il-rep-form .form-check { margin-top: 0; }
+    .il-rep .table, .il-rep td.small { font-size: 13px; }
+    .il-rep .table > * > tr > * { padding-inline: 3px; }
+    .il-rep .table > * > tr > .text-end + :not(.text-end) { padding-left: 8px; }
+    .il-rep #val-summary { --bs-gutter-x: 24px; }
+    .il-rep .job-card > .card-body { padding-inline: 10px; }
+    .il-rep .il-sheet .table > * > tr > :first-child { padding-left: 10px; }
+    .il-rep .il-sheet .table > * > tr > :last-child, .il-rep .take-inventory-table > * > tr > .text-end { padding-right: 10px; }
+    .il-rep .table .il-st { gap: 5px; font-size: 13px; }
+    .il-rep .table .il-btn { --bs-btn-padding-x: 8px; }
+    .il-rep .table .il-btn .bi { display: none; }
+    .il-late { display: flex; justify-content: flex-end; margin: 0; }
+    .il-rep .il-inv-pager { flex-wrap: wrap; padding-left: 14px; }
+    /* What was done stands below when and by whom, so that it is read without scrolling sideways */
+    #activity-table > thead { display: none; }
+    #activity-table > tbody > tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--il-line); }
+    #activity-table > tbody > tr > td { height: auto; padding-block: 2px; border: 0; overflow-wrap: anywhere; }
+    #activity-table > tbody > tr > td:last-child { grid-column: 1 / -1; padding-left: 10px; }
+    #activity-table > tbody > tr > td:nth-child(3) { padding-right: 10px; }
+}

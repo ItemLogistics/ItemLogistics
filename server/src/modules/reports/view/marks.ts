@@ -16,7 +16,7 @@ export const mark = (tone: Tone, icon: string, text: string | Html, more = 'il-b
 
 const KINDS = { Reusable: 'reusable', Kit: 'kit', Consumable: 'consumable' } as const satisfies Record<TypeName, keyof typeof KIND_ICON>;
 export const kind = (ctx: PageContext, type: TypeName): Html =>
-    html`<span class="il-kind il-boxed"><i class="bi bi-${KIND_ICON[KINDS[type]]}" aria-hidden="true"></i>${typeText(ctx.texts, type)}</span>`;
+    html`<span class="il-rep-kind il-boxed"><i class="bi bi-${KIND_ICON[KINDS[type]]}" aria-hidden="true"></i>${typeText(ctx.texts, type)}</span>`;
 
 const STANDINGS: Readonly<Record<Standing, readonly [Tone, string]>> = {
     'Checked out': [null, 'box-arrow-up-right'], 'In check': ['info', 'clipboard-check'], Returned: ['ok', 'check-circle'],
@@ -27,6 +27,6 @@ export const standing = (ctx: PageContext, state: Standing): Html => mark(...STA
 
 /** The figures above a list: a number and what it counts. */
 export const figures = (...all: readonly (readonly [number, string])[]): Html => html`
-    <div class="il-sheet il-figs mb-3 no-print">${join(all.map(([number, text]) => html`
+    <div class="il-sheet il-rep-figs mb-3 no-print">${join(all.map(([number, text]) => html`
         <div><b class="il-num">${number}</b><span>${text}</span></div>`))}
     </div>`;
