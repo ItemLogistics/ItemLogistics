@@ -1,9 +1,9 @@
 // t-look.mjs <port>: what the look of the pages (#199) promises beyond the colours server/test/brand.test.ts measures, in the
 // light and in the dark theme: the ring around the entries of the user menu, the row of a suspended user, the stock number
-// that shows a booking also while the stock is low, the stock bar and the states of the Terminal, that the box to tick on a barcode card covers no name on a phone,
+// that shows a booking also while the stock is low, the stock bar and the states of the Terminal, that its choice between items is no wider than a phone, that the box to tick on a barcode card covers no name on a phone,
 // the size and the middle of the buttons and fields with a finger on the pages with one sheet, the public page in a frame of
 // another site, and that nothing moves for whoever wants no movement.
-import { open, ok, addUsers, apiPost, settled, summary, watchCalls, dbFile } from './lib.mjs';
+import { open, ok, addUsers, apiPost, settled, summary, watchCalls, dbFile, out } from './lib.mjs';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 const port = +process.argv[2];
@@ -104,6 +104,20 @@ for (const theme of ['light', 'dark']) {
 {
   const { browser, page } = await open(port, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, onContext: watchCalls });
   page.on('pageerror', e => errs.push(e.message));
+  // The choice between several items on the Terminal: a long name, the number of a piece, the stock and the place in one row
+  const make = async (path, body) => (await apiPost(page, '/api/inventory/' + path, body)).json();
+  for (const [i, name] of ['Pick Fiber Patch Cable LC-LC OM4 Duplex 2 m, Aqua', 'Pick ' + 'Werkzeugkoffer'.repeat(4)].entries()) {
+    const { id } = await make('create', { name, sku: 'PICK-' + i, quantity: 3, minimumQuantity: 0, itemType: 'Reusable', location: 'Storage Room, Cabinet C3, upper shelf', tags: 'fragile,long lead time,spare' });
+    await make('units/add', { itemId: id, serialNumber: 'PICK-SERIAL-NUMBER-2026-000' + i });
+  }
+  await page.goto('/Terminal');
+  for (const text of ['Pick', 'PICK-SERIAL-NUMBER']) {
+    await page.fill('#term-search-input', text); await page.press('#term-search-input', 'Enter'); await page.locator('#term-picker-list .term-btn').nth(1).waitFor(); await settled(page);
+    const wide = await page.evaluate(() => { const card = document.getElementById('term-picker').getBoundingClientRect(); return { page: document.documentElement.scrollWidth - innerWidth, over: [...document.querySelectorAll('#term-picker-list .term-btn, #term-picker-list .term-btn *')]
+      .filter(e => e.getBoundingClientRect().right > (e.matches('.term-btn') ? card : e.closest('.term-btn').getBoundingClientRect()).right).map(e => e.innerText), low: [...document.querySelectorAll('#term-picker-list .term-btn')].filter(e => e.offsetHeight < 64).length }; });
+    ok(wide.page <= 0 && !wide.over.length && !wide.low, `phone: the choice between several items on the Terminal is no wider than the page (${text})`, wide);
+  }
+  await page.screenshot({ path: out(port) + 'terminal-choice.png' });
   await page.goto('/Reports?tab=barcodes'); await settled(page);
   // The letters themselves, not the box around them, which is as wide as the card
   const cards = await page.evaluate(async () => { await document.fonts.ready;

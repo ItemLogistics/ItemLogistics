@@ -9,8 +9,10 @@ body { overflow-x: hidden; }
 .term-input { font-size: 1.4rem; padding: .75rem 1rem; height: auto; }
 .term-btn { min-height: 64px; font-size: 1.2rem; font-weight: 600; border-radius: 14px; padding: .5rem 1rem;
             display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-/* Picker rows opt out of centering so their item text stays left-aligned. */
-.term-btn.text-start { justify-content: flex-start; }
+/* Picker rows opt out of centering so their item text stays left-aligned. A long name, the stock and the place go on in the next line,
+   or the page would be wider than a phone. */
+.term-btn.text-start { justify-content: flex-start; flex-wrap: wrap; column-gap: .75rem; overflow-wrap: anywhere; min-width: 0; }
+.term-btn.text-start > .badge { padding-inline: 0; }
 .term-btn-lg { min-height: 84px; font-size: 1.5rem; }
 .term-stat { border-radius: 14px; padding: .75rem .5rem; }
 .term-stat-value { font: 750 2rem/1 var(--il-font-head); font-feature-settings: "tnum"; }

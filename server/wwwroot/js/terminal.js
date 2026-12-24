@@ -147,15 +147,15 @@ function showPicker(results, before) {
         if (r.displayName) return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPickClient()"><i class="bi bi-person"></i>' +
             '<span class="fw-semibold">' + esc(r.displayName) + '</span></button>';
         var avail = r.availableQuantity > 0
-            ? '<span class="badge bg-success ms-2">' + t('{0} avail', r.availableQuantity) + '</span>'
-            : '<span class="badge bg-secondary ms-2">' + t('{0} avail', 0) + '</span>';
+            ? '<span class="badge bg-success">' + t('{0} avail', r.availableQuantity) + '</span>'
+            : '<span class="badge bg-secondary">' + t('{0} avail', 0) + '</span>';
         var tags = (r.tags && r.tags.length && window.tagPillHtml)
             ? '<div class="d-flex flex-wrap gap-1 mt-1">' +
                 r.tags.map(function (t) { return window.tagPillHtml(t); }).join('') + '</div>'
             : '';
         return '<button class="btn btn-outline-secondary term-btn text-start" onclick="termPick(' + r.id + (r.unit ? ', { id: ' + r.unit.id + ' }' : '') + ')">' +
-            '<span class="fw-semibold">' + esc(r.name) + '</span>' + (r.unit ? '<span class="ms-2">' + esc(serialText(r)) + '</span>' : '') + avail +
-            (r.location ? '<span class="text-muted ms-2">' + esc(r.location) + '</span>' : '') +
+            '<span class="fw-semibold">' + esc(r.name) + '</span>' + (r.unit ? '<span>' + esc(serialText(r)) + '</span>' : '') + avail +
+            (r.location ? '<span class="text-muted">' + esc(r.location) + '</span>' : '') +
             tags +
             '</button>';
     }).join('');
